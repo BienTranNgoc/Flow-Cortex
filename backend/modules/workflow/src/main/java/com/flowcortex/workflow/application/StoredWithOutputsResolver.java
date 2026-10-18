@@ -46,13 +46,8 @@ final class StoredWithOutputsResolver {
                     throw invalid("outputInputs must reference an earlier step");
                 }
                 String encodedOutputs = outputsByOrder.get(sourceOrder);
-                if (encodedOutputs == null) {
-                    if (optional) {
-                        continue;
-                    }
-                    throw invalid("Step " + sourceOrder + " has no accepted outputs");
-                }
-                List<MediaOutput> matches = json.readValue(encodedOutputs, OUTPUTS).stream()
+                List<MediaOutput> recorded = encodedOutputs == null ? List.of() : json.readValue(encodedOutputs, OUTPUTS);
+                List<MediaOutput> matches = recorded.stream()
                         .filter(output -> outputName.equals(output.name()))
                         .toList();
                 if (matches.isEmpty() && optional) {
@@ -156,7 +151,7 @@ final class StoredWithOutputsResolver {
 
     private static int requiredPositiveInt(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        if (value == null || !value.canConvertToInt() || value.intValue() < 1) {
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 1) {
             throw invalid("outputInputs." + field + " must be a positive integer");
         }
         return value.intValue();

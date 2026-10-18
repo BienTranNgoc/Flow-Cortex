@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaDownload;
 import com.flowcortex.media.api.MediaJob;
+import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.UploadRejectedException;
@@ -16,6 +17,7 @@ import com.flowcortex.workflow.api.MediaJobView;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunOutputUrlView;
+import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.domain.RunStatus;
@@ -82,12 +84,13 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     private final MediaJobs mediaJobs;
     private final UserDirectory userDirectory;
     private final TransactionTemplate transactionTemplate;
+    private final RunStartGuards runStartGuards;
     private final boolean workflowEnabled;
 
     WorkflowRunServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
             WorkflowRunRepository workflowRunRepository, RunStepRepository runStepRepository,
             ApplicationEventPublisher events, StepExecutorRegistry registry, MediaJobs mediaJobs,
-            UserDirectory userDirectory, TransactionTemplate transactionTemplate,
+            UserDirectory userDirectory, TransactionTemplate transactionTemplate, RunStartGuards runStartGuards,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled) {
         this.workflowRepository = workflowRepository;
         this.workflowStepRepository = workflowStepRepository;
@@ -98,6 +101,7 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         this.mediaJobs = mediaJobs;
         this.userDirectory = userDirectory;
         this.transactionTemplate = transactionTemplate;
+        this.runStartGuards = runStartGuards;
         this.workflowEnabled = workflowEnabled;
     }
 
@@ -120,14 +124,26 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName) {
-        return startRun(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null);
+        return startRun(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, false);
     }
 
-    // Not @Transactional: the checks and the object-store lookup run before the run's own
-    // transaction opens, so a slow store never holds a database connection.
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, RunOptions options) {
+        return startRun(currentUserId, workflowId, input, uploadId, uploadIds, originalName, options, false);
+    }
+
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, boolean acknowledgeCost) {
+        return startRun(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, acknowledgeCost);
+    }
+
+    // Not @Transactional: the checks, the upload lookup and the copy into the run's inputs all run
+    // before the run's own transaction opens, so no database transaction waits on the object store.
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, RunOptions options, boolean acknowledgeCost) {
         // Kill switch — checked BEFORE anything is persisted: off means no
         // run is created at all, not a run that is immediately refused.
         if (!workflowEnabled) {
@@ -152,35 +168,37 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
             refused.getBody().setProperty("code", "dub_disabled");
             throw refused;
         }
+        runStartGuards.check(currentUserId, workflow.getId(), stepDefs, new StartContext(acknowledgeCost));
 
         boolean mediaWorkflow = !stepDefs.isEmpty() && registry.isRemote(stepDefs.getFirst().getType());
         String runInput = input;
-        final String singleUploadStepInput;
+        boolean singleUpload = false;
         List<MediaAssetInput> assetInputs = List.of();
         if (mediaWorkflow) {
             if (uploadIds != null && !uploadIds.isEmpty()) {
                 assetInputs = mediaJobs.resolveImageUploads(currentUserId, uploadIds);
-                singleUploadStepInput = null;
             } else if (uploadId != null) {
-                singleUploadStepInput = json(mediaJobs.resolveUpload(currentUserId, uploadId));
+                assetInputs = List.of(mediaJobs.resolveUpload(currentUserId, uploadId));
+                singleUpload = true;
             } else {
                 throw new UploadRejectedException("uploadId", "Choose a video or audio file to upload");
             }
             runInput = displayName(originalName);
-        } else {
-            singleUploadStepInput = null;
         }
 
+        UUID runId = UUID.randomUUID();
+        List<MediaAssetInput> copies = assetInputs.isEmpty() ? List.of() : mediaJobs.copyRunInputs(runId, assetInputs);
+        List<MediaJobInput> copied = copies.stream().map(MediaAssetInput::input).toList();
+        // The remote step reads a JSON object as its one input and an array as several.
+        String stepInputJson = copied.isEmpty() ? null : json(singleUpload ? copied.getFirst() : copied);
+
         String displayedInput = runInput;
-        List<MediaAssetInput> storedAssetInputs = assetInputs;
         String runOptions = json(options == null || options.voice() == null ? RunOptions.DEFAULTS : options);
         return transactionTemplate.execute(status -> {
-            WorkflowRun run = workflowRunRepository.save(new WorkflowRun(UUID.randomUUID(), workflow.getId(),
+            WorkflowRun run = workflowRunRepository.save(new WorkflowRun(runId, workflow.getId(),
                     currentUserId, displayedInput, runOptions, Instant.now()));
-            String stepInputJson = singleUploadStepInput;
-            if (!storedAssetInputs.isEmpty()) {
-                stepInputJson = json(mediaJobs.bindRunInputs(run.getId(), storedAssetInputs).stream()
-                        .map(MediaAssetInput::input).toList());
+            if (!copies.isEmpty()) {
+                mediaJobs.bindRunInputs(run.getId(), copies);
             }
             List<RunStep> runSteps = new ArrayList<>();
             for (WorkflowStep stepDef : stepDefs) {

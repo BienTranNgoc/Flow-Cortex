@@ -39,6 +39,17 @@ public interface WorkflowRunService {
     RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, RunOptions options);
 
+    /**
+     * {@link #startRun(UUID, UUID, String, UUID, List, String)} with {@code acknowledgeCost}: the member has
+     * confirmed the run's cost, which a {@link RunStartGuard} may require.
+     */
+    RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, boolean acknowledgeCost);
+
+    /** Starts a run from ordered image uploads or one upload, with the run's {@code options} and {@code acknowledgeCost}. */
+    RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, RunOptions options, boolean acknowledgeCost);
+
     /** {@link #startRun(UUID, UUID, String, UUID, String)} without an upload: a workflow whose first step takes text. */
     RunView startRun(UUID currentUserId, UUID workflowId, String input);
 

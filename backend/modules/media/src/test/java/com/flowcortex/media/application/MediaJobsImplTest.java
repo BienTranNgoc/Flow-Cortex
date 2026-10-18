@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,7 +23,7 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
-import com.flowcortex.media.api.ProviderJob;
+import com.flowcortex.media.api.provider.ProviderJob;
 import com.flowcortex.media.api.UploadGrant;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.media.infrastructure.S3MediaStore;
@@ -68,7 +69,14 @@ import software.amazon.awssdk.core.exception.SdkException;
 @ExtendWith(OutputCaptureExtension.class)
 class MediaJobsImplTest {
 
-    private static final String SIZE_SENTENCE = "Files must be between 1 byte and 500 MB.";
+    private static final String SIZE_SENTENCE =
+            "Files of this type must be at most 500 MB. Accepted: .mp4, .mov, .webm, .mkv.";
+    private static final String AUDIO_SIZE_SENTENCE =
+            "Files of this type must be at most 100 MB. Accepted: .mp3, .wav, .m4a.";
+    private static final String IMAGE_SIZE_SENTENCE =
+            "Files of this type must be at most 10 MB. Accepted: .jpg, .jpeg, .png, .webp.";
+    private static final byte[] MP4_PREFIX = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+    private static final byte[] PNG_PREFIX = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
     private static final String TYPE_SENTENCE =
             "This file type can't be checked yet. Use .mp4, .mov, .webm, .mkv, .m4a, .mp3, .wav, .jpg, .jpeg, .png or .webp.";
     private static final String MEDIA_TYPE_SENTENCE =
@@ -90,7 +98,10 @@ class MediaJobsImplTest {
         "flowcortex.media.provider-video-max-runtime=10m",
         "flowcortex.media.provider-video-queue-timeout=15m",
         "flowcortex.media.presign-ttl=15m",
-        "flowcortex.media.upload.max-bytes=524288000",
+        "flowcortex.media.upload.max-video-bytes=524288000",
+        "flowcortex.media.upload.max-audio-bytes=104857600",
+        "flowcortex.media.upload.max-image-bytes=10485760",
+        "flowcortex.media.upload.content-check.enabled=true",
         "flowcortex.media.upload.extensions=mp4,MOV,webm,mkv,m4a,mp3,wav",
         "flowcortex.media.upload.product-image-extensions=jpg,jpeg,png,webp",
         "flowcortex.media.upload.url-ttl=15m",
@@ -104,6 +115,7 @@ class MediaJobsImplTest {
         "flowcortex.media.s3.secret-key=backend-secret-value",
         "flowcortex.media.s3.api-call-timeout=5s",
         "flowcortex.media.s3.api-call-attempt-timeout=2s",
+        "flowcortex.media.s3.copy-timeout=2m",
     };
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -305,10 +317,13 @@ class MediaJobsImplTest {
             List<MediaAssetInput> uploads = List.of(
                     new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_1", "uploads", "a")),
                     new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_2", "uploads", "b")));
+            uploads.forEach(upload -> givenRegistered(context, upload.assetId(), "image"));
+            when(store.readPrefix(eq("flowcortex-media"), anyString(), eq(16))).thenReturn(Optional.of(PNG_PREFIX));
 
-            List<MediaAssetInput> bound = tx.execute(status -> jobs.bindRunInputs(runId, uploads));
+            List<MediaAssetInput> copies = jobs.copyRunInputs(runId, uploads);
+            tx.executeWithoutResult(status -> jobs.bindRunInputs(runId, copies));
 
-            assertThat(bound).extracting(MediaAssetInput::input)
+            assertThat(copies).extracting(MediaAssetInput::input)
                     .containsExactly(
                             new MediaJobInput("image_1", "flowcortex-media",
                                     "runs/" + runId + "/inputs/image_1"),
@@ -316,9 +331,143 @@ class MediaJobsImplTest {
                                     "runs/" + runId + "/inputs/image_2"));
             org.mockito.InOrder order = org.mockito.Mockito.inOrder(store, bindings);
             order.verify(store).copy("uploads", "a", "flowcortex-media", "runs/" + runId + "/inputs/image_1");
+            order.verify(store).readPrefix("flowcortex-media", "runs/" + runId + "/inputs/image_1", 16);
             order.verify(store).copy("uploads", "b", "flowcortex-media", "runs/" + runId + "/inputs/image_2");
+            order.verify(store).readPrefix("flowcortex-media", "runs/" + runId + "/inputs/image_2", 16);
             order.verify(bindings).saveAll(any());
+            verify(store, never()).readPrefix(eq("uploads"), anyString(), anyInt());
         });
+    }
+
+    @Test
+    void theCopyAndItsContentCheckRunWithNoTransactionOpenAndRefuseToJoinOne() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            TransactionTemplate tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+            UUID assetId = UUID.randomUUID();
+            UUID runId = UUID.randomUUID();
+            givenRegistered(context, assetId, "video");
+            List<Boolean> inTransaction = new ArrayList<>();
+            org.mockito.Mockito.doAnswer(call -> inTransaction.add(
+                    TransactionSynchronizationManager.isActualTransactionActive()))
+                    .when(store).copy(anyString(), anyString(), anyString(), anyString());
+            when(store.readPrefix(anyString(), anyString(), anyInt())).thenAnswer(call -> {
+                inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
+                return Optional.of(MP4_PREFIX);
+            });
+            List<MediaAssetInput> upload = List.of(
+                    new MediaAssetInput(assetId, new MediaJobInput("media", "flowcortex-uploads", "o/u")));
+
+            jobs.copyRunInputs(runId, upload);
+
+            assertThat(inTransaction).containsExactly(false, false);
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.copyRunInputs(runId, upload)))
+                    .isInstanceOf(IllegalTransactionStateException.class);
+            verify(store, org.mockito.Mockito.times(1)).copy(anyString(), anyString(), anyString(), anyString());
+        });
+    }
+
+    @Test
+    void onlyACopyUnderTheRunsOwnInputsCanBeBoundAndOnlyInsideTheCallersTransaction() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            MediaAssetBindingRepository bindings = context.getBean(MediaAssetBindingRepository.class);
+            TransactionTemplate tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+            UUID runId = UUID.randomUUID();
+            UUID assetId = UUID.randomUUID();
+            List<MediaAssetInput> copy = List.of(new MediaAssetInput(assetId,
+                    new MediaJobInput("media", "flowcortex-media", "runs/" + runId + "/inputs/media")));
+
+            assertThatThrownBy(() -> jobs.bindRunInputs(runId, copy))
+                    .isInstanceOf(IllegalTransactionStateException.class);
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.bindRunInputs(runId, List.of(
+                    new MediaAssetInput(assetId, new MediaJobInput("media", "flowcortex-uploads", "o/u"))))))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.bindRunInputs(UUID.randomUUID(), copy)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            verify(bindings, never()).saveAll(any());
+        });
+    }
+
+    @Test
+    void aSingleUploadIsCopiedUnderTheRunAndTheCopyIsWhatIsSniffedAndBound() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            TransactionTemplate tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+            UUID ownerId = UUID.randomUUID();
+            UUID uploadId = UUID.randomUUID();
+            UUID runId = UUID.randomUUID();
+            String copyKey = "runs/" + runId + "/inputs/media";
+            when(store.head("flowcortex-uploads", ownerId + "/" + uploadId))
+                    .thenReturn(Optional.of(new S3MediaStore.StoredObject(16L, "video/mp4")));
+            when(store.readPrefix("flowcortex-media", copyKey, 16)).thenReturn(Optional.of(MP4_PREFIX));
+
+            MediaAssetInput upload = jobs.resolveUpload(ownerId, uploadId);
+            givenRegistered(context, uploadId, "video");
+            List<MediaAssetInput> copies = jobs.copyRunInputs(runId, List.of(upload));
+            tx.executeWithoutResult(status -> jobs.bindRunInputs(runId, copies));
+
+            assertThat(copies).extracting(MediaAssetInput::input)
+                    .containsExactly(new MediaJobInput("media", "flowcortex-media", copyKey));
+            org.mockito.InOrder order = org.mockito.Mockito.inOrder(store);
+            order.verify(store).copy("flowcortex-uploads", ownerId + "/" + uploadId, "flowcortex-media", copyKey);
+            order.verify(store).readPrefix("flowcortex-media", copyKey, 16);
+            verify(store, never()).readPrefix(eq("flowcortex-uploads"), anyString(), anyInt());
+            verify(context.getBean(MediaAssetBindingRepository.class)).saveAll(any());
+        });
+    }
+
+    @Test
+    void aCopyWhoseContentIsNotItsKindIsRefusedOnTheUploadFieldAndNothingIsBound() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID assetId = UUID.randomUUID();
+            UUID runId = UUID.randomUUID();
+            givenRegistered(context, assetId, "video");
+            when(store.readPrefix("flowcortex-media", "runs/" + runId + "/inputs/media", 16))
+                    .thenReturn(Optional.of("my meeting notes".getBytes()));
+
+            assertThatThrownBy(() -> jobs.copyRunInputs(runId, List.of(
+                    new MediaAssetInput(assetId, new MediaJobInput("media", "flowcortex-uploads", "o/u")))))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).isEqualTo("uploadId");
+                        assertThat(e.getMessage())
+                                .isEqualTo("This file isn't a valid video file. Accepted: .mp4, .mov, .webm, .mkv.");
+                    });
+            verify(context.getBean(MediaAssetBindingRepository.class), never()).saveAll(any());
+        });
+    }
+
+    @Test
+    void aSingleUploadGoneBeforeItsCopyIsRefusedOnTheUploadField() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID runId = UUID.randomUUID();
+            doThrow(new UploadRejectedException("uploadIds", "Upload the file again"))
+                    .when(store).copy(anyString(), anyString(), anyString(), anyString());
+
+            assertThatThrownBy(() -> jobs.copyRunInputs(runId, List.of(
+                    new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("media", "flowcortex-uploads", "o/u")))))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).isEqualTo("uploadId");
+                        assertThat(e.getMessage()).isEqualTo("Upload the file again");
+                    });
+            assertThatThrownBy(() -> jobs.copyRunInputs(runId, List.of(
+                    new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_1", "flowcortex-uploads", "o/i")))))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(e.field()).isEqualTo("uploadIds"));
+        });
+    }
+
+    private static void givenRegistered(org.springframework.context.ApplicationContext context, UUID assetId,
+            String kind) {
+        when(context.getBean(MediaAssetRepository.class).findById(assetId)).thenReturn(Optional.of(new MediaAsset(
+                assetId, UUID.randomUUID(), kind, "flowcortex-uploads", "o/" + assetId, kind + "/x", 16L, null,
+                Instant.now())));
     }
 
     @Test
@@ -327,13 +476,12 @@ class MediaJobsImplTest {
             MediaJobs jobs = context.getBean(MediaJobs.class);
             S3MediaStore store = context.getBean(S3MediaStore.class);
             MediaAssetBindingRepository bindings = context.getBean(MediaAssetBindingRepository.class);
-            TransactionTemplate tx = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
             UUID runId = UUID.randomUUID();
             doThrow(new IllegalStateException("store unreachable"))
                     .when(store).copy("uploads", "a", "flowcortex-media", "runs/" + runId + "/inputs/image_1");
 
-            assertThatThrownBy(() -> tx.executeWithoutResult(status -> jobs.bindRunInputs(runId, List.of(
-                    new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_1", "uploads", "a"))))))
+            assertThatThrownBy(() -> jobs.copyRunInputs(runId, List.of(
+                    new MediaAssetInput(UUID.randomUUID(), new MediaJobInput("image_1", "uploads", "a")))))
                     .isInstanceOf(IllegalStateException.class);
             verify(bindings, never()).saveAll(any());
         });
@@ -729,6 +877,28 @@ class MediaJobsImplTest {
     }
 
     @Test
+    void eachKindIsCappedAtItsOwnSizeAndExactlyTheCapIsGranted() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            when(store.presignPut(anyString(), anyString(), anyString(), anyLong(), any())).thenReturn(signed());
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+
+            assertThat(jobs.prepareUpload(UUID.randomUUID(), "voice.wav", 104_857_600L).maxBytes())
+                    .isEqualTo(104_857_600L);
+            assertThat(jobs.prepareUpload(UUID.randomUUID(), "photo.png", 10_485_760L).maxBytes())
+                    .isEqualTo(10_485_760L);
+            assertThatThrownBy(() -> jobs.prepareUpload(UUID.randomUUID(), "voice.wav", 104_857_601L))
+                    .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
+                        assertThat(e.field()).isEqualTo("size");
+                        assertThat(e.getMessage()).isEqualTo(AUDIO_SIZE_SENTENCE);
+                    });
+            assertThatThrownBy(() -> jobs.prepareUpload(UUID.randomUUID(), "photo.png", 10_485_761L))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(e.getMessage()).isEqualTo(IMAGE_SIZE_SENTENCE));
+        });
+    }
+
+    @Test
     void anUploadOutsideTheAllowlistIsRefusedWithTheTypeSentence() {
         runner.run(context -> {
             MediaJobs jobs = context.getBean(MediaJobs.class);
@@ -743,15 +913,35 @@ class MediaJobsImplTest {
     }
 
     @Test
-    void aStoredUploadResolvesToTheObjectAtTheCallersKey() {
+    void aStoredUploadResolvesToTheObjectAtTheCallersKeyWithoutReadingItsContent() {
         runner.run(context -> {
             UUID ownerId = UUID.randomUUID();
             UUID uploadId = UUID.randomUUID();
-            when(context.getBean(S3MediaStore.class).head("flowcortex-uploads", ownerId + "/" + uploadId))
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            when(store.head("flowcortex-uploads", ownerId + "/" + uploadId))
                     .thenReturn(Optional.of(new S3MediaStore.StoredObject(16L, "video/mp4")));
 
             assertThat(context.getBean(MediaJobs.class).resolveUpload(ownerId, uploadId))
-                    .isEqualTo(new MediaJobInput("media", "flowcortex-uploads", ownerId + "/" + uploadId));
+                    .isEqualTo(new MediaAssetInput(uploadId,
+                            new MediaJobInput("media", "flowcortex-uploads", ownerId + "/" + uploadId)));
+            verify(store, never()).readPrefix(anyString(), anyString(), anyInt());
+        });
+    }
+
+    @Test
+    void withTheContentCheckOffTheCopyIsMadeWithoutReadingItsFirstBytes() {
+        runner.withPropertyValues("flowcortex.media.upload.content-check.enabled=false").run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID runId = UUID.randomUUID();
+
+            List<MediaAssetInput> copies = context.getBean(MediaJobs.class).copyRunInputs(runId,
+                    List.of(new MediaAssetInput(UUID.randomUUID(),
+                            new MediaJobInput("media", "flowcortex-uploads", "o/u"))));
+
+            assertThat(copies).singleElement().extracting(input -> input.input().objectKey())
+                    .isEqualTo("runs/" + runId + "/inputs/media");
+            verify(store, never()).readPrefix(anyString(), anyString(), anyInt());
+            verify(context.getBean(MediaAssetRepository.class), never()).findById(any());
         });
     }
 
@@ -795,8 +985,8 @@ class MediaJobsImplTest {
             assertThatThrownBy(() -> context.getBean(MediaJobs.class)
                     .resolveImageUploads(UUID.randomUUID(), List.of(UUID.randomUUID())))
                     .isInstanceOfSatisfying(UploadRejectedException.class, e -> {
-                        assertThat(e.field()).isEqualTo("uploadIds");
-                        assertThat(e.getMessage()).isEqualTo("Each product image must be no larger than 10 MB");
+                        assertThat(e.field()).isEqualTo("uploadId");
+                        assertThat(e.getMessage()).isEqualTo(IMAGE_SIZE_SENTENCE);
                     });
             verify(context.getBean(MediaAssetRepository.class), never()).save(any());
         });

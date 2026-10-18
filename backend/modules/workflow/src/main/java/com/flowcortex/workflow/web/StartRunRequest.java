@@ -17,10 +17,12 @@ import java.util.UUID;
  * server trims it to 255 characters, so a longer name is accepted.
  *
  * <p>{@code options} travel with the run to its steps; omitted, the run gets the defaults.
+ *
+ * <p>{@code acknowledgeCost} is the member's confirmation of the run's cost; absent means not confirmed.
  */
 record StartRunRequest(@Size(max = 10_000) String input, UUID uploadId,
         @Size(min = 1, max = 10) List<UUID> uploadIds, @Size(max = 1024) String originalName,
-        @Valid RunOptionsRequest options) {
+        @Valid RunOptionsRequest options, Boolean acknowledgeCost) {
 
     @AssertTrue(message = "Use uploadId or uploadIds, not both")
     @JsonIgnore

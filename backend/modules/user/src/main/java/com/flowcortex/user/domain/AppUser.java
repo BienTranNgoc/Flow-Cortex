@@ -21,6 +21,8 @@ import java.util.UUID;
 @Table(name = "app_user")
 public class AppUser {
 
+    private static final int NAME_MAX_LENGTH = 255;
+
     @Id
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
@@ -36,6 +38,19 @@ public class AppUser {
 
     @Column(name = "name", nullable = false)
     private String name;
+
+    @Column(name = "first_name")
+    private String firstName;
+
+    @Column(name = "last_name")
+    private String lastName;
+
+    @Column(name = "username")
+    private String username;
+
+    /** {@code null} only for a self-registered account that has not opened its confirmation link yet. */
+    @Column(name = "email_confirmed_at")
+    private Instant emailConfirmedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
@@ -75,7 +90,10 @@ public class AppUser {
         this(id, ownerId, email, passwordHash, name, role, status, true);
     }
 
-    /** Constructor that exposes {@code hasPassword} — used by the OAuth-only path. */
+    /**
+     * Constructor that exposes {@code hasPassword} — used by the OAuth-only path. The account is
+     * created with its email confirmed: only {@link #selfRegistered} can create an unconfirmed one.
+     */
     public AppUser(UUID id, UUID ownerId, String email, String passwordHash, String name, Role role,
             UserStatus status, boolean hasPassword) {
         this.id = id;
@@ -89,6 +107,44 @@ public class AppUser {
         Instant now = Instant.now();
         this.createdAt = now;
         this.updatedAt = now;
+        this.emailConfirmedAt = now;
+    }
+
+    /**
+     * An active MEMBER created by self-registration; {@code name} becomes "first last". A {@code
+     * null} {@code emailConfirmedAt} leaves the account unable to sign in until {@link #confirmEmail}.
+     */
+    public static AppUser selfRegistered(UUID id, UUID ownerId, String email, String passwordHash, String firstName,
+            String lastName, String username, Instant emailConfirmedAt) {
+        AppUser user = new AppUser(id, ownerId, email, passwordHash, firstName + " " + lastName, Role.MEMBER,
+                UserStatus.ACTIVE);
+        user.firstName = firstName;
+        user.lastName = lastName;
+        user.username = username;
+        user.emailConfirmedAt = emailConfirmedAt;
+        return user;
+    }
+
+    /**
+     * An active MEMBER created by a first Google sign-in: linked to {@code subject}, no password, named
+     * as {@link #confirmEmailDroppingUnprovenChoices} names a claimed account.
+     */
+    public static AppUser googleSignedUp(UUID id, UUID ownerId, String email, String subject, String displayName) {
+        AppUser user = new AppUser(id, ownerId, email, "", displayNameOr(displayName, email), Role.MEMBER,
+                UserStatus.ACTIVE, false);
+        user.linkGoogle(subject);
+        return user;
+    }
+
+    /** {@code displayName} trimmed, else the email's local part; capped to the column. */
+    private static String displayNameOr(String displayName, String email) {
+        String chosen = displayName == null || displayName.isBlank() ? emailLocalPart(email) : displayName.trim();
+        return chosen.length() <= NAME_MAX_LENGTH ? chosen : chosen.substring(0, NAME_MAX_LENGTH);
+    }
+
+    private static String emailLocalPart(String email) {
+        int at = email.indexOf('@');
+        return at > 0 ? email.substring(0, at) : email;
     }
 
     public UUID getId() {
@@ -109,6 +165,26 @@ public class AppUser {
 
     public String getName() {
         return name;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
+    }
+
+    public boolean isEmailConfirmed() {
+        return emailConfirmedAt != null;
     }
 
     public Role getRole() {
@@ -164,6 +240,63 @@ public class AppUser {
 
     public void changeName(String name) {
         this.name = name;
+        touch();
+    }
+
+    /**
+     * Confirms the email and drops everything chosen before anyone proved they own the address: the
+     * password (with the failed-login count and lockout that guarded it), the username and the names.
+     * The display name becomes {@code displayName}, or the email's local part when that is blank.
+     * False, changing nothing, when the email was already confirmed.
+     */
+    public boolean confirmEmailDroppingUnprovenChoices(Instant now, String displayName) {
+        if (this.emailConfirmedAt != null) {
+            return false;
+        }
+        this.emailConfirmedAt = now;
+        this.passwordHash = "";
+        this.hasPassword = false;
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+        this.username = null;
+        this.firstName = null;
+        this.lastName = null;
+        this.name = displayNameOr(displayName, email);
+        touch();
+        return true;
+    }
+
+    /** A new registration of the same, still unconfirmed email replaces everything the earlier one chose. */
+    public void replaceUnconfirmedRegistration(String passwordHash, String firstName, String lastName,
+            String username, Instant emailConfirmedAt) {
+        if (this.emailConfirmedAt != null) {
+            throw new IllegalStateException("A confirmed account cannot be registered again");
+        }
+        this.passwordHash = passwordHash;
+        this.hasPassword = true;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.name = firstName + " " + lastName;
+        this.username = username;
+        this.emailConfirmedAt = emailConfirmedAt;
+        touch();
+    }
+
+    /**
+     * First password of an account that has none, with the names and username the member chooses
+     * alongside it ({@code username} may be {@code null}); replacing an existing password goes through
+     * no path here.
+     */
+    public void setUpFirstPassword(String passwordHash, String firstName, String lastName, String username) {
+        if (this.hasPassword) {
+            throw new IllegalStateException("The account already has a password");
+        }
+        this.passwordHash = passwordHash;
+        this.hasPassword = true;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.name = firstName + " " + lastName;
+        this.username = username;
         touch();
     }
 

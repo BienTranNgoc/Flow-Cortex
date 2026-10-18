@@ -51,7 +51,7 @@ class StoredWithOutputsResolverTest {
     void rejectsMissingDuplicateAndForeignOutputs() {
         assertThatThrownBy(() -> resolver.resolve(STORED, CONFIG, Map.of(), RUN_ID, 4))
                 .isInstanceOf(StepFailedException.class)
-                .hasMessageContaining("has no accepted outputs");
+                .hasMessageContaining("exactly one output named speech.wav");
 
         String duplicates = "[" + output("speech.wav", validKey()) + "," + output("speech.wav", validKey()) + "]";
         assertThatThrownBy(() -> resolver.resolve(STORED, CONFIG, Map.of(3, duplicates), RUN_ID, 4))
@@ -140,6 +140,31 @@ class StoredWithOutputsResolverTest {
                 .isInstanceOfSatisfying(StepFailedException.class, e -> {
                     assertThat(e.code()).isEqualTo("contract_violation");
                     assertThat(e.getMessage()).isEqualTo("Step 6 must have exactly one output named accompaniment.wav");
+                });
+    }
+
+    @Test
+    void aStepThatRecordedNoOutputsFailsLikeAMissingNameNamingTheStepAndTheName() {
+        assertThatThrownBy(() -> resolver.resolve(UPLOAD, COMPOSE, Map.of(), RUN_ID, 8))
+                .isInstanceOfSatisfying(StepFailedException.class, e -> {
+                    assertThat(e.code()).isEqualTo("contract_violation");
+                    assertThat(e.getMessage()).isEqualTo("Step 6 must have exactly one output named accompaniment.wav");
+                });
+    }
+
+    @Test
+    void aStepOrderWithAFractionIsMalformedAtCreationAndAtDispatch() {
+        String config = """
+                {"outputInputs":[{"stepOrder":3.7,"outputName":"speech.wav","inputKey":"speech"}]}
+                """;
+
+        assertThat(StoredWithOutputsResolver.declarationFault(config, 4))
+                .isEqualTo("outputInputs.stepOrder must be a positive integer");
+        assertThatThrownBy(() -> resolver.resolve(STORED, config, Map.of(3, outputs("speech.wav", validKey())),
+                RUN_ID, 4))
+                .isInstanceOfSatisfying(StepFailedException.class, e -> {
+                    assertThat(e.code()).isEqualTo("contract_violation");
+                    assertThat(e.getMessage()).isEqualTo("outputInputs.stepOrder must be a positive integer");
                 });
     }
 

@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.web;
 
+import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.WorkflowStepView;
 import com.flowcortex.workflow.api.WorkflowView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -9,14 +11,17 @@ import java.util.UUID;
 
 /**
  * {@code isShared} is what makes a workflow listable to every authenticated user; while
- * {@code available} is false, starting a run of it answers 503.
+ * {@code available} is false, starting a run of it answers 503. {@code estimatedCredits}
+ * is the sum of its steps' configured costs; {@code null} while credits are switched off.
  */
 record WorkflowResponse(
         UUID id, String name, boolean isShared, Instant createdAt, Instant updatedAt,
-        List<WorkflowStepResponse> steps, @Schema(requiredMode = RequiredMode.REQUIRED) boolean available) {
+        List<WorkflowStepResponse> steps, @Schema(requiredMode = RequiredMode.REQUIRED) boolean available,
+        Long estimatedCredits) {
 
-    static WorkflowResponse from(WorkflowView view) {
+    static WorkflowResponse from(WorkflowView view, CreditAccounts credits) {
         return new WorkflowResponse(view.id(), view.name(), view.shared(), view.createdAt(), view.updatedAt(),
-                view.steps().stream().map(WorkflowStepResponse::from).toList(), view.available());
+                view.steps().stream().map(WorkflowStepResponse::from).toList(), view.available(),
+                credits.enabled() ? credits.estimate(view.steps().stream().map(WorkflowStepView::type).toList()) : null);
     }
 }

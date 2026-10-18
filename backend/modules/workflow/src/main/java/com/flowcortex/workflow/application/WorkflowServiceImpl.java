@@ -57,7 +57,7 @@ class WorkflowServiceImpl implements WorkflowService {
     public WorkflowView createWorkflow(UUID ownerId, String name, boolean shared, List<NewWorkflowStep> steps) {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations =
                 validator.validate(new KnownStepTypes.Definition(steps, registry.knownTypes(),
-                        registry.storedInputTypes(), registry.remoteTypes()));
+                        registry.storedInputTypes(), registry.outputInputTypes()));
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }

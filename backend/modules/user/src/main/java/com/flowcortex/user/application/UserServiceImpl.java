@@ -2,6 +2,7 @@ package com.flowcortex.user.application;
 
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.user.api.UserActivatedEvent;
 import com.flowcortex.user.api.UserService;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.user.domain.AppUser;
@@ -10,6 +11,7 @@ import com.flowcortex.user.domain.UserStatus;
 import com.flowcortex.user.infrastructure.AppUserRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,12 +30,14 @@ class UserServiceImpl implements UserService {
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final ApplicationEventPublisher events;
 
     UserServiceImpl(AppUserRepository userRepository, PasswordEncoder passwordEncoder,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService, ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
+        this.events = events;
     }
 
     @Override
@@ -53,7 +57,10 @@ class UserServiceImpl implements UserService {
     private UserView createRow(UUID id, UUID ownerId, String email, String rawPassword, String name, Role role) {
         AppUser user = new AppUser(id, ownerId, email, passwordEncoder.encode(rawPassword), name, role,
                 UserStatus.ACTIVE);
-        return save(user, email);
+        UserView created = save(user, email);
+        // An admin-created account is confirmed on creation, so it is usable at once.
+        events.publishEvent(new UserActivatedEvent(id));
+        return created;
     }
 
     @Override
@@ -93,10 +100,15 @@ class UserServiceImpl implements UserService {
         }
         if (status != null && !status.isBlank()) {
             UserStatus newStatus = parseStatus(status);
+            boolean reactivated = user.getStatus() != UserStatus.ACTIVE && newStatus == UserStatus.ACTIVE;
             user.changeStatus(newStatus);
             if (newStatus == UserStatus.SUSPENDED) {
                 // Refresh tokens would otherwise keep minting access tokens for a suspended account.
                 refreshTokenService.revokeAllFor(id);
+            }
+            // An account confirmed while suspended was never activated; listeners tolerate a repeat.
+            if (reactivated && user.isEmailConfirmed()) {
+                events.publishEvent(new UserActivatedEvent(id));
             }
         }
         return save(user, email);

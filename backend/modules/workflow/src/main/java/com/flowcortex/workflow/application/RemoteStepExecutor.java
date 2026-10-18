@@ -58,6 +58,11 @@ class RemoteStepExecutor implements StepExecutor {
     }
 
     @Override
+    public boolean readsOutputInputs() {
+        return true;
+    }
+
+    @Override
     public InputPolicy inputPolicy(String config) {
         if (config == null || config.isBlank()) {
             return InputPolicy.STORED;

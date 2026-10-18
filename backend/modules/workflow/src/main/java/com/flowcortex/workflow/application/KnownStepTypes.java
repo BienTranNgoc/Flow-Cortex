@@ -36,11 +36,11 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
 
     /**
      * The steps being created, with the types the registry knows, those of them that take the
-     * assets stored at run start, and those of them that run remotely.
+     * assets stored at run start, and those of them that read {@code outputInputs}.
      */
     @KnownStepTypes
     record Definition(List<NewWorkflowStep> steps, Set<String> knownTypes, Set<String> storedInputTypes,
-            Set<String> remoteTypes) {
+            Set<String> outputInputTypes) {
     }
 
     final class Validator implements ConstraintValidator<KnownStepTypes, Definition> {
@@ -71,8 +71,9 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                     valid = false;
                     violation(hibernateContext, "'{type}' needs an uploaded file, so the workflow must start with a media step", type, i);
                 }
-                boolean runsInline = allowedTypes.contains(type) && !definition.remoteTypes().contains(type);
-                String configFault = configFault(steps.get(i), i + 1, runsInline);
+                boolean ignoresOutputInputs = allowedTypes.contains(type)
+                        && !definition.outputInputTypes().contains(type);
+                String configFault = configFault(steps.get(i), i + 1, ignoresOutputInputs);
                 if (configFault != null) {
                     valid = false;
                     // A message parameter is inserted literally, so the caller's text is never interpolated.
@@ -87,10 +88,10 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
         }
 
         /** What is wrong with the {@code outputInputs} step {@code order} declares in its config, or {@code null}. */
-        private static String configFault(NewWorkflowStep step, int order, boolean runsInline) {
+        private static String configFault(NewWorkflowStep step, int order, boolean ignoresOutputInputs) {
             String fault = StoredWithOutputsResolver.declarationFault(step.config(), order);
-            if (fault == null && runsInline && StoredWithOutputsResolver.declaresOutputInputs(step.config())) {
-                return "only a remote step reads outputInputs; '" + step.type() + "' runs inline";
+            if (fault == null && ignoresOutputInputs && StoredWithOutputsResolver.declaresOutputInputs(step.config())) {
+                return "'" + step.type() + "' does not read outputInputs";
             }
             return fault;
         }

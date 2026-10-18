@@ -9,8 +9,8 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
-import com.flowcortex.media.api.ProviderJob;
-import com.flowcortex.media.api.ProviderJobPayload;
+import com.flowcortex.media.api.provider.ProviderJob;
+import com.flowcortex.media.api.provider.ProviderJobPayload;
 import com.flowcortex.media.api.UploadGrant;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.media.infrastructure.S3MediaStore;
@@ -45,7 +45,6 @@ class MediaJobsImpl implements MediaJobs {
 
     private static final Logger LOG = LoggerFactory.getLogger(MediaJobsImpl.class);
     private static final long MEGABYTE = 1024L * 1024;
-    private static final long MAX_IMAGE_BYTES = 10L * MEGABYTE;
     /** The key of the one input a job built from an upload carries. */
     private static final String UPLOAD_INPUT_KEY = "media";
     private static final Pattern PLAIN_FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,254}");
@@ -142,25 +141,31 @@ class MediaJobsImpl implements MediaJobs {
     public MediaLimits limitsFor(String capability) {
         MediaCapability known = MediaCapability.fromValue(capability);
         return new MediaLimits(properties.queueTimeout(), properties.maxRuntime().get(known.value()),
-                properties.upload().maxBytes());
+                largestMediaInputBytes());
     }
 
     @Override
     public MediaLimits providerLimits(String capability) {
         if ("generate_video".equals(capability)) {
             return new MediaLimits(properties.providerVideoQueueTimeout(), properties.providerVideoMaxRuntime(),
-                    properties.upload().maxBytes());
+                    largestMediaInputBytes());
         }
         return new MediaLimits(properties.providerQueueTimeout(), properties.providerMaxRuntime(),
-                properties.upload().maxBytes());
+                largestMediaInputBytes());
+    }
+
+    /** A capability's input is an audio or video upload, so its bound is the larger of those two caps. */
+    private long largestMediaInputBytes() {
+        return Math.max(properties.upload().maxVideoBytes(), properties.upload().maxAudioBytes());
     }
 
     @Override
     public UploadGrant prepareUpload(UUID ownerId, String fileName, long size) {
         String contentType = allowedType(fileName)
                 .orElseThrow(() -> new UploadRejectedException("fileName", typeSentence()));
-        if (!withinLimit(size)) {
-            throw new UploadRejectedException("size", sizeSentence());
+        String kind = MediaProperties.Upload.kindOf(contentType);
+        if (!withinLimit(kind, size)) {
+            throw new UploadRejectedException("size", sizeSentence(kind));
         }
         UUID uploadId = UUID.randomUUID();
         String bucket = properties.s3().uploadBucket();
@@ -168,14 +173,13 @@ class MediaJobsImpl implements MediaJobs {
         S3MediaStore.PresignedPut put = store.presignPut(bucket, key, contentType, size, properties.upload().urlTtl());
         LOG.info("Upload grant issued: bucket={} key={} size={} expiresAt={}", bucket, key, size, put.expiresAt());
         return new UploadGrant(uploadId, put.url(), "PUT", put.headers(), put.expiresAt(),
-                properties.upload().maxBytes());
+                properties.upload().maxBytesOf(kind));
     }
 
     @Override
     @Transactional
-    public MediaJobInput resolveUpload(UUID ownerId, UUID uploadId) {
-        return resolveAndRegister(ownerId, uploadId, UPLOAD_INPUT_KEY, properties.upload().mediaExtensions(), null,
-                properties.upload().maxBytes()).input();
+    public MediaAssetInput resolveUpload(UUID ownerId, UUID uploadId) {
+        return resolveAndRegister(ownerId, uploadId, UPLOAD_INPUT_KEY, properties.upload().mediaExtensions(), null);
     }
 
     @Override
@@ -189,31 +193,62 @@ class MediaJobsImpl implements MediaJobs {
         List<String> anyAllowed = List.copyOf(properties.upload().mimeTypes().keySet());
         for (int index = 0; index < uploadIds.size(); index++) {
             resolved.add(resolveAndRegister(ownerId, uploadIds.get(index), "image_" + (index + 1), anyAllowed,
-                    "image/", MAX_IMAGE_BYTES));
+                    "image/"));
         }
         return List.copyOf(resolved);
     }
 
     @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs) {
+        requireBindable(inputs);
+        List<MediaAssetInput> copies = new java.util.ArrayList<>();
+        for (MediaAssetInput input : inputs) {
+            MediaJobInput source = input.input();
+            String targetKey = runInputKey(runId, source.key());
+            try {
+                store.copy(source.bucket(), source.objectKey(), properties.s3().bucket(), targetKey);
+            } catch (UploadRejectedException e) {
+                if (UPLOAD_INPUT_KEY.equals(source.key())) {
+                    throw new UploadRejectedException("uploadId", e.getMessage());
+                }
+                throw e;
+            }
+            if (properties.upload().contentCheck().enabled()) {
+                checkContent(input.assetId(), properties.s3().bucket(), targetKey);
+            }
+            copies.add(new MediaAssetInput(input.assetId(),
+                    new MediaJobInput(source.key(), properties.s3().bucket(), targetKey)));
+        }
+        return List.copyOf(copies);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public List<MediaAssetInput> bindRunInputs(UUID runId, List<MediaAssetInput> inputs) {
+    public void bindRunInputs(UUID runId, List<MediaAssetInput> copies) {
+        requireBindable(copies);
+        Instant now = Instant.now();
+        List<MediaAssetBinding> rows = new java.util.ArrayList<>();
+        for (int index = 0; index < copies.size(); index++) {
+            MediaAssetInput copy = copies.get(index);
+            MediaJobInput input = copy.input();
+            if (!properties.s3().bucket().equals(input.bucket())
+                    || !runInputKey(runId, input.key()).equals(input.objectKey())) {
+                throw new IllegalArgumentException("Only a copy under the run's inputs can be bound: " + input.key());
+            }
+            rows.add(new MediaAssetBinding(runId, input.key(), copy.assetId(), (short) index, now));
+        }
+        bindings.saveAll(rows);
+    }
+
+    private static void requireBindable(List<MediaAssetInput> inputs) {
         if (inputs == null || inputs.isEmpty() || inputs.size() > 10) {
             throw new IllegalArgumentException("A run must bind between 1 and 10 assets");
         }
-        Instant now = Instant.now();
-        List<MediaAssetBinding> rows = new java.util.ArrayList<>();
-        List<MediaAssetInput> bound = new java.util.ArrayList<>();
-        for (int index = 0; index < inputs.size(); index++) {
-            MediaAssetInput input = inputs.get(index);
-            MediaJobInput source = input.input();
-            String targetKey = "runs/" + runId + "/inputs/" + source.key();
-            store.copy(source.bucket(), source.objectKey(), properties.s3().bucket(), targetKey);
-            rows.add(new MediaAssetBinding(runId, source.key(), input.assetId(), (short) index, now));
-            bound.add(new MediaAssetInput(input.assetId(),
-                    new MediaJobInput(source.key(), properties.s3().bucket(), targetKey)));
-        }
-        bindings.saveAll(rows);
-        return List.copyOf(bound);
+    }
+
+    private static String runInputKey(UUID runId, String bindingKey) {
+        return "runs/" + runId + "/inputs/" + bindingKey;
     }
 
     @Override
@@ -235,14 +270,14 @@ class MediaJobsImpl implements MediaJobs {
                             || legacyPrefix != null && MediaJob.isBelow(legacyPrefix, output.objectKey()))) {
                 throw new IllegalArgumentException("Worker output is outside the current run prefix");
             }
-            return new MediaAsset(UUID.randomUUID(), ownerId, mediaKind(output.mime()), output.bucket(),
+            return new MediaAsset(UUID.randomUUID(), ownerId, MediaProperties.Upload.kindOf(output.mime()), output.bucket(),
                     output.objectKey(), output.mime(), output.bytes(), null, runStepId, attempt, now);
         }).toList();
         assets.saveAll(registered);
     }
 
     private MediaAssetInput resolveAndRegister(UUID ownerId, UUID uploadId, String inputKey,
-            List<String> allowedExtensions, String requiredMimePrefix, long maxBytes) {
+            List<String> allowedExtensions, String requiredMimePrefix) {
         Optional<MediaAsset> existing = assets.findById(uploadId);
         if (existing.isPresent() && !existing.orElseThrow().getOwnerId().equals(ownerId)) {
             throw refused(properties.s3().uploadBucket(), objectKey(ownerId, uploadId), "another owner",
@@ -252,9 +287,6 @@ class MediaJobsImpl implements MediaJobs {
         String key = objectKey(ownerId, uploadId);
         S3MediaStore.StoredObject stored = store.head(bucket, key)
                 .orElseThrow(() -> refused(bucket, key, "no object", "Upload the file again"));
-        if (!withinLimit(stored.size())) {
-            throw refused(bucket, key, stored.size() + " bytes", sizeSentence());
-        }
         Map<String, String> mimeTypes = properties.upload().mimeTypes();
         if (allowedExtensions.stream().map(mimeTypes::get).noneMatch(type -> type.equals(stored.contentType()))) {
             throw refused(bucket, key, "type " + stored.contentType(), typeSentence(allowedExtensions));
@@ -262,19 +294,32 @@ class MediaJobsImpl implements MediaJobs {
         if (requiredMimePrefix != null && !stored.contentType().startsWith(requiredMimePrefix)) {
             throw new UploadRejectedException("uploadIds", "Every product asset must be an image");
         }
-        if (stored.size() > maxBytes) {
-            throw new UploadRejectedException("uploadIds", "Each product image must be no larger than 10 MB");
+        String kind = MediaProperties.Upload.kindOf(stored.contentType());
+        if (!withinLimit(kind, stored.size())) {
+            throw refused(bucket, key, stored.size() + " bytes", sizeSentence(kind));
         }
-        MediaAsset asset = existing.orElseGet(() -> new MediaAsset(uploadId, ownerId, mediaKind(stored.contentType()), bucket, key,
+        MediaAsset asset = existing.orElseGet(() -> new MediaAsset(uploadId, ownerId, kind, bucket, key,
                 stored.contentType(), stored.size(), stored.checksum(), Instant.now()));
         asset.refresh(stored.contentType(), stored.size(), stored.checksum());
         assets.save(asset);
         return new MediaAssetInput(asset.getId(), new MediaJobInput(inputKey, bucket, key));
     }
 
-    private static String mediaKind(String mimeType) {
-        int separator = mimeType.indexOf('/');
-        return separator > 0 ? mimeType.substring(0, separator) : "binary";
+    /**
+     * Sniffs the run's copy rather than the upload: the upload's presigned URL stays valid after the run
+     * starts, while the copy is out of the member's reach. A refused copy stays under the run prefix until
+     * the media bucket's run-input lifecycle rule expires it; the backend may not delete there.
+     */
+    private void checkContent(UUID assetId, String bucket, String key) {
+        String kind = assets.findById(assetId)
+                .orElseThrow(() -> new IllegalStateException("Bound asset is not registered: " + assetId))
+                .getKind();
+        byte[] prefix = store.readPrefix(bucket, key, ContentSniffer.PREFIX_LENGTH)
+                .orElseThrow(() -> refused(bucket, key, "gone before the content check", "Upload the file again"));
+        if (!ContentSniffer.matches(kind, prefix)) {
+            throw refused(bucket, key, "content is not " + kind, "This file isn't a valid " + kind
+                    + " file. Accepted: " + formats(kind) + ".");
+        }
     }
 
     @Override
@@ -333,14 +378,18 @@ class MediaJobsImpl implements MediaJobs {
         return Optional.ofNullable(properties.upload().mimeTypes().get(extension));
     }
 
-    private boolean withinLimit(long size) {
-        return size >= 1 && size <= properties.upload().maxBytes();
+    private boolean withinLimit(String kind, long size) {
+        return size >= 1 && size <= properties.upload().maxBytesOf(kind);
     }
 
-    private String sizeSentence() {
-        long max = properties.upload().maxBytes();
+    private String sizeSentence(String kind) {
+        long max = properties.upload().maxBytesOf(kind);
         String limit = max % MEGABYTE == 0 ? max / MEGABYTE + " MB" : max + " bytes";
-        return "Files must be between 1 byte and " + limit + ".";
+        return "Files of this type must be at most " + limit + ". Accepted: " + formats(kind) + ".";
+    }
+
+    private String formats(String kind) {
+        return String.join(", ", properties.upload().extensionsOf(kind).stream().map(e -> "." + e).toList());
     }
 
     private String typeSentence() {

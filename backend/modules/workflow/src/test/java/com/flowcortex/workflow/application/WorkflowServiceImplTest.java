@@ -145,6 +145,21 @@ class WorkflowServiceImplTest {
     }
 
     @Test
+    void createWorkflowAcceptsAProviderStepAfterAnInlineStepBecauseItNeedsNoUploadedFile() {
+        when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WorkflowView created = service.createWorkflow(UUID.randomUUID(), "Script from text", false, List.of(
+                new NewWorkflowStep("first", "echo", null),
+                new NewWorkflowStep("script", "generate_script", null),
+                new NewWorkflowStep("storyboard", "generate_storyboard", null),
+                new NewWorkflowStep("clip", "generate_video", null)));
+
+        assertThat(created.steps()).extracting(step -> step.type())
+                .containsExactly("echo", "generate_script", "generate_storyboard", "generate_video");
+    }
+
+    @Test
     void createWorkflowAcceptsAMediaFirstStepFollowedByInlineSteps() {
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -263,11 +278,26 @@ class WorkflowServiceImplTest {
                 .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
                         .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                         .containsExactlyInAnyOrder(
-                                "steps[1].config only a remote step reads outputInputs; 'echo' runs inline",
-                                "steps[2].config only a remote step reads outputInputs; 'APPROVAL_CHECKPOINT' "
-                                        + "runs inline"));
+                                "steps[1].config 'echo' does not read outputInputs",
+                                "steps[2].config 'APPROVAL_CHECKPOINT' does not read outputInputs"));
 
         verify(workflowRepository, never()).save(any());
+    }
+
+    @Test
+    void createWorkflowRefusesOutputInputsOnAProviderStepAtThatStepsConfig() {
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("script", "echo", null),
+                new NewWorkflowStep("voice", "generate_speech", null,
+                        "{\"outputInputs\":[" + entry("1", "\"source-audio.wav\"", "\"audio\"") + "]}"));
+
+        assertThatThrownBy(() -> service.createWorkflow(UUID.randomUUID(), "Provider inputs", false, steps))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .containsExactly("steps[1].config 'generate_speech' does not read outputInputs"));
+
+        verify(workflowRepository, never()).save(any());
+        verify(workflowStepRepository, never()).saveAll(any());
     }
 
     private static NewWorkflowStep remote(String name, String outputInputs) {

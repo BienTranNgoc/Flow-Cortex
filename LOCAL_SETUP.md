@@ -151,7 +151,7 @@ sets `SPRING_PROFILES_ACTIVE=dev`, so the stack seeds the demo accounts and the
 three demo workflows of §1 (Echo, Failing, "Check a video file"); remove that
 line for any shared or deployed stack.
 
-`docker compose ps -a` then shows eight services `healthy` and `rabbitmq-init` and
+`docker compose ps -a` then shows nine services `healthy` and `rabbitmq-init` and
 `minio-init` `Exited (0)`:
 
 | Service | What it is | Address (all bound to 127.0.0.1) |
@@ -161,6 +161,7 @@ line for any shared or deployed stack.
 | `minio` | the S3-compatible object store (the Silo image) | S3 API `localhost:9000`, console <http://localhost:9001> (the `MINIO_ROOT_*` account) |
 | `rabbitmq-init` | one-shot: creates the provider workers' restricted broker user (`PROVIDER_RABBITMQ_*`), then exits | — |
 | `minio-init` | one-shot: creates the buckets, the 1-day uploads lifecycle, the run-input expiry and one least-privilege user per service, then exits | — |
+| `mailpit` | the mail sink: catches every email the backend sends (confirmation links); nothing is delivered | web UI <http://localhost:8025>, SMTP `localhost:1025` |
 | `backend` | the API | <http://localhost:8080> (`/livez`, `/readyz`) |
 | `worker` | the Python media worker | none — and no internet access |
 | `provider-worker` | the Python provider worker, on `provider.jobs`: script, storyboard and speech — `SCRIPT_PROVIDER` (fixture or openai) and `SPEECH_PROVIDER` (fixture or edge). Edge TTS is demo-only — it calls Microsoft's undocumented Edge Read Aloud endpoint (no SLA, it has broken before) and sends the approved script there; keep the pinned `edge-tts` current and move production speech to a contracted provider | none |
@@ -208,9 +209,14 @@ What to know about the media path:
   caps request bodies at 100 MB; a later move to Cloudflare R2 would use
   `https://<account>.r2.cloudflarestorage.com`, because R2 presigned URLs cannot
   use custom domains.
-- **Upload limits.** `FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES` (500 MB) and
-  `FLOWCORTEX_MEDIA_UPLOAD_EXTENSIONS` (`mp4,mov,webm,mkv,m4a,mp3,wav`). An upload
+- **Upload limits.** `FLOWCORTEX_MEDIA_UPLOAD_MAX_VIDEO_BYTES` (500 MB),
+  `FLOWCORTEX_MEDIA_UPLOAD_MAX_AUDIO_BYTES` (100 MB), `FLOWCORTEX_MEDIA_UPLOAD_MAX_IMAGE_BYTES`
+  (10 MB) and `FLOWCORTEX_MEDIA_UPLOAD_EXTENSIONS` (`mp4,mov,webm,mkv,m4a,mp3,wav`). The server
+  also reads each file's first bytes and refuses one whose content does not match its extension
+  (`FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED`). An upload
   URL is valid for 15 minutes, and uploaded files are deleted after **1 day**.
+  The video cap used to be `FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES`; a `.env` that still sets only
+  the old name keeps its value, but rename it to `FLOWCORTEX_MEDIA_UPLOAD_MAX_VIDEO_BYTES`.
   A run keeps its own copy of each input image (`runs/<run>/inputs/` in the media
   bucket), tagged so the store deletes it after `RUN_INPUT_RETENTION_DAYS` (30);
   keep that at least as long as a run may wait for its script review.
@@ -241,6 +247,56 @@ apply a change with `docker compose up -d backend`.
   member app is unaffected.
 - `FLOWCORTEX_WORKFLOW_ENABLED=false`: no new runs (503); started and finished runs
   stay readable.
+
+**Demo switches.** Compose turns all five on; `application.yml` keeps the first four
+off for a bare `bootRun` and any environment that does not set them. Same mechanism
+as the kill switches: env var in `.env`, then `docker compose up -d backend`.
+`GET /api/v1/features` (no sign-in needed) answers what the running backend has, and
+the member app reads it once per session.
+
+| Variable | On | Off |
+|---|---|---|
+| `FLOWCORTEX_AUTH_EMAIL_CONFIRMATION_ENABLED` | a new registration must open the emailed link before it can sign in | accounts are confirmed on creation and registering signs in |
+| `FLOWCORTEX_PHONE_VERIFICATION_ENABLED` | the profile offers phone verification by SMS code | the phone endpoints answer 503 and the profile hides the section |
+| `FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED` | an upload whose first bytes do not match its type is refused | the bytes are not checked (the size caps still apply) |
+| `FLOWCORTEX_WORKFLOW_CANCEL_ENABLED` | a member can stop a running run | stopping answers 503 and the button is hidden |
+| `FLOWCORTEX_CREDITS_ENABLED` | runs are charged per step from a 1000-credit signup grant, and refunded on system failures | no balance check, charge or refund, and no balance in the header |
+
+- **Email.** Every email the backend sends lands in Mailpit at
+  <http://localhost:8025>; open the confirmation link from there. The link points
+  at `FLOWCORTEX_APP_PUBLIC_URL` (compose default `http://localhost:5173`) and signs
+  the member in; the app then asks for a name, an optional username and a new
+  password, because confirming drops everything chosen at registration. The page
+  works for 30 minutes; after that, or for an account that left without saving a
+  password, "Email me a link" on the sign-in page mails a one-time set-password
+  link (also to Mailpit). Saving a password ends the account's other sessions and
+  mails a notice. With confirmation on, the backend refuses to
+  start while `FLOWCORTEX_APP_PUBLIC_URL` or `SPRING_MAIL_HOST` is unset; the
+  `dev` profile defaults them to `http://localhost:5173` and `localhost:1025`, so
+  for a bare `bootRun` start the sink first: `docker compose up -d mailpit`.
+  The public overlay (`compose.aws.yaml`) refuses to start until
+  `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (usually 587), `SPRING_MAIL_USERNAME`
+  and `SPRING_MAIL_PASSWORD` name a real SMTP relay, and it turns on SMTP login
+  over STARTTLS, so account mail never lands in a sink there. To try a relay
+  from the local stack, set the same four plus `SPRING_MAIL_SMTP_AUTH=true` and
+  `SPRING_MAIL_SMTP_STARTTLS=true` in `.env`.
+  Accounts still unconfirmed after `FLOWCORTEX_AUTH_UNCONFIRMED_ACCOUNT_RETENTION`
+  (72h) are deleted.
+- **SMS.** No SMS is delivered. Compose sets `FLOWCORTEX_SMS_SENDER=outbox`, so each code
+  goes to the `sms_outbox` table (kept 7 days), which admins read in the console
+  (`GET /api/v1/admin/sms-outbox`, mapped only with that setting), or:
+
+  ```bash
+  docker compose exec postgres psql -U flowcortex flowcortex \
+    -c "SELECT phone_e164, body, created_at FROM sms_outbox ORDER BY created_at DESC LIMIT 5"
+  ```
+
+  A bare `bootRun` has no sender: with `FLOWCORTEX_PHONE_VERIFICATION_ENABLED=true` it refuses
+  to start until `FLOWCORTEX_SMS_SENDER=outbox` and a `FLOWCORTEX_PHONE_HASH_SECRET` of at
+  least 32 characters are set too (compose supplies a dev-only one). The public overlay
+  `compose.aws.yaml` turns phone verification off until a real SMS sender exists. Sending
+  codes is rate-limited per member (10 codes and 3 different numbers a day), per client IP
+  (30 an hour), per number and overall; the `FLOWCORTEX_PHONE_*` variables in `.env.example` set the limits.
 
 **Resetting state.** `docker compose down -v` deletes every volume (database,
 broker, store), so the next `up` seeds from scratch. You need it, or the narrower

@@ -14,6 +14,7 @@ import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.ProductVideoDraft;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.RunStartGuard;
 import com.flowcortex.workflow.domain.ProductVideoInput;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.Workflow;
@@ -25,6 +26,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,7 +51,7 @@ class ProductVideoServiceTest {
 
     private ProductVideoService service(boolean enabled) {
         return new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs, media, registry, events,
-                transactions, enabled, true);
+                transactions, new RunStartGuards(List.of()), enabled, true);
     }
 
     @Test
@@ -59,6 +61,30 @@ class ProductVideoServiceTest {
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value())
                         .isEqualTo(503));
 
+        verify(media, never()).resolveImageUploads(any(), any());
+        verify(runs, never()).save(any());
+    }
+
+    @Test
+    void aRefusingStartGuardStopsTheRunBeforeUploadsAreResolved() {
+        UUID ownerId = UUID.randomUUID();
+        Workflow workflow = new Workflow(ProductVideoWorkflow.ID, UUID.randomUUID(), "Product Video", true);
+        when(media.isEnabled()).thenReturn(true);
+        when(workflows.findVisibleTo(ProductVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(workflow));
+        when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(ProductVideoWorkflow.ID))
+                .thenReturn(List.of(step(1, "generate_script")));
+        List<Boolean> acknowledged = new ArrayList<>();
+        RunStartGuard refusing = (owner, workflowId, steps, context) -> {
+            acknowledged.add(context.acknowledgeCost());
+            throw new IllegalStateException("refused");
+        };
+        ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs, media,
+                registry, events, transactions, new RunStartGuards(List.of(refusing)), true, true);
+
+        assertThatThrownBy(() -> service.start(ownerId, draft(), List.of(UUID.randomUUID()), true))
+                .hasMessage("refused");
+
+        assertThat(acknowledged).containsExactly(true);
         verify(media, never()).resolveImageUploads(any(), any());
         verify(runs, never()).save(any());
     }
@@ -84,9 +110,10 @@ class ProductVideoServiceTest {
         when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(ProductVideoWorkflow.ID))
                 .thenReturn(definitions);
         when(media.resolveImageUploads(ownerId, List.of(firstUpload, secondUpload))).thenReturn(assets);
-        when(media.bindRunInputs(any(), eq(assets))).thenReturn(List.of(
+        List<MediaAssetInput> copies = List.of(
                 new MediaAssetInput(firstUpload, new MediaJobInput("image_1", "media", "runs/x/inputs/image_1")),
-                new MediaAssetInput(secondUpload, new MediaJobInput("image_2", "media", "runs/x/inputs/image_2"))));
+                new MediaAssetInput(secondUpload, new MediaJobInput("image_2", "media", "runs/x/inputs/image_2")));
+        when(media.copyRunInputs(any(), eq(assets))).thenReturn(copies);
         when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(runSteps.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -99,11 +126,14 @@ class ProductVideoServiceTest {
                 .contains("\"price\":\"299.000đ\"")
                 .doesNotContain("claim");
         verify(inputs).save(any(ProductVideoInput.class));
-        verify(media).bindRunInputs(run.getValue().getId(), assets);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(media, runs);
+        order.verify(media).copyRunInputs(run.getValue().getId(), assets);
+        order.verify(runs).save(any());
+        order.verify(media).bindRunInputs(run.getValue().getId(), copies);
         ArgumentCaptor<List<RunStep>> steps = ArgumentCaptor.forClass(List.class);
         verify(runSteps).saveAll(steps.capture());
         assertThat(steps.getValue()).hasSize(5);
-        assertThat(steps.getValue().get(0).getInput()).isNull();
+        assertThat(steps.getValue().get(0).getInput()).contains("image_1", "image_2");
         assertThat(steps.getValue().get(2).getInput()).isNull();
         assertThat(steps.getValue().get(3).getInput()).contains("image_1", "image_2");
         assertThat(steps.getValue().get(4).getInput())

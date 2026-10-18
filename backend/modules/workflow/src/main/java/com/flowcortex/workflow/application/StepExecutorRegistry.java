@@ -74,8 +74,14 @@ class StepExecutorRegistry {
         return find(type).map(executor -> executor.mode() == StepExecutor.Mode.REMOTE).orElse(false);
     }
 
+    /** Whether the step type reads an uploaded file, so a workflow using it must start with a media step. */
     boolean usesStoredInput(String type) {
         return find(type).map(executor -> executor.inputPolicy() != StepExecutor.InputPolicy.RESOLVED).orElse(false);
+    }
+
+    /** Whether a Product Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
+    boolean snapshotsRunInputs(String type) {
+        return find(type).map(StepExecutor::bindsRunInputs).orElse(false);
     }
 
     Set<String> knownTypes() {
@@ -84,6 +90,11 @@ class StepExecutorRegistry {
 
     Set<String> remoteTypes() {
         return byType.keySet().stream().filter(this::isRemote).collect(Collectors.toUnmodifiableSet());
+    }
+
+    Set<String> outputInputTypes() {
+        return byType.values().stream().filter(StepExecutor::readsOutputInputs).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     Set<String> storedInputTypes() {

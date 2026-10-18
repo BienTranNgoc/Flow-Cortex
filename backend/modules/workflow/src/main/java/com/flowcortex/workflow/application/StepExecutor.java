@@ -34,6 +34,16 @@ interface StepExecutor {
         return inputPolicy();
     }
 
+    /** Whether uploaded assets must be snapshotted on this step in addition to its resolved input. */
+    default boolean bindsRunInputs() {
+        return inputPolicy() != InputPolicy.RESOLVED;
+    }
+
+    /** Whether this step's job receives the earlier outputs its config names in {@code outputInputs}. */
+    default boolean readsOutputInputs() {
+        return false;
+    }
+
     /** How long one run of this step may take once picked up; bounds its run deadline. */
     Duration maxRuntime();
 

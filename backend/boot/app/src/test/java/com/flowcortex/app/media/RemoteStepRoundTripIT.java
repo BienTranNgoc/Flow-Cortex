@@ -61,7 +61,10 @@ import tools.jackson.databind.json.JsonMapper;
  * what earlier steps of the same run stored, remote or inline.
  */
 // The reaper's stalled-run sweep also advances runs; an hour apart it cannot be what moves a run here.
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "flowcortex.workflow.reaper-interval-ms=3600000")
+// Startup refuses a registered step type without a credit cost, the test-only storing step included.
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
+        "flowcortex.workflow.reaper-interval-ms=3600000",
+        "flowcortex.credits.step-costs.store_voice=0"})
 @AutoConfigureTestRestTemplate
 @Import(StoringStepTestConfig.class)
 class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
@@ -143,8 +146,12 @@ class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(properties.getContentType()).isEqualTo(MessageProperties.CONTENT_TYPE_JSON);
         JsonNode body = JSON.readTree(run.job().getBody());
         assertThat(jobSchema().validate(body)).isEmpty();
+        String copyKey = "runs/" + run.runId() + "/inputs/media";
         assertThat(body.get("inputs")).isEqualTo(JSON.readTree(
-                "[{\"key\":\"media\",\"bucket\":\"" + UPLOAD_BUCKET + "\",\"objectKey\":\"" + run.objectKey() + "\"}]"));
+                "[{\"key\":\"media\",\"bucket\":\"" + MEDIA_BUCKET + "\",\"objectKey\":\"" + copyKey + "\"}]"));
+        try (S3Client store = objectStore()) {
+            assertThat(store.headObject(o -> o.bucket(MEDIA_BUCKET).key(copyKey)).contentLength()).isPositive();
+        }
 
         publish("progress", "{\"schemaVersion\":\"1\",\"jobId\":\"" + run.stepId() + "\",\"runId\":\"" + run.runId()
                 + "\",\"attempt\":1,\"deliveryCount\":0,\"kind\":\"started\",\"at\":\"" + Instant.now() + "\"}", run);
@@ -164,7 +171,8 @@ class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
                 "SELECT status FROM workflow_run WHERE id = ?", String.class, run.runId())).isEqualTo("completed"));
 
         ResponseEntity<String> read = get("/api/v1/runs/" + run.runId(), run.token(), String.class);
-        assertThat(read.getBody()).contains("\"input\":\"clip.mp4\"").doesNotContain(UPLOAD_BUCKET, run.objectKey());
+        assertThat(read.getBody()).contains("\"input\":\"clip.mp4\"")
+                .doesNotContain(UPLOAD_BUCKET, run.objectKey(), copyKey);
     }
 
     @Test
@@ -196,7 +204,8 @@ class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(jobSchema().validate(body)).isEmpty();
         String voiceKey = "runs/" + probe.runId() + "/steps/2/" + StoringStepTestConfig.OBJECT_NAME;
         assertThat(body.get("inputs")).isEqualTo(JSON.readTree("["
-                + "{\"key\":\"media\",\"bucket\":\"" + UPLOAD_BUCKET + "\",\"objectKey\":\"" + objectKey + "\"},"
+                + "{\"key\":\"media\",\"bucket\":\"" + MEDIA_BUCKET + "\",\"objectKey\":\"runs/" + probe.runId()
+                + "/inputs/media\"},"
                 + "{\"key\":\"details\",\"bucket\":\"" + MEDIA_BUCKET + "\",\"objectKey\":\"runs/" + probe.runId()
                 + "/steps/1/attempts/1/video-details.json\"},"
                 + "{\"key\":\"voice\",\"bucket\":\"" + UPLOAD_BUCKET + "\",\"objectKey\":\"" + voiceKey + "\"}]"));
