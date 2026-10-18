@@ -3,7 +3,18 @@
 from __future__ import annotations
 
 from ..errors import PermanentError
-from . import Handler, HandlerOutcome, OutputFile, align_audio, extract_audio, probe, render_video
+from . import (
+    Handler,
+    HandlerOutcome,
+    OutputFile,
+    align_audio,
+    compose_dub,
+    extract_audio,
+    probe,
+    render_video,
+    separate_audio,
+    transcribe,
+)
 
 __all__ = [
     "HANDLERS",
@@ -18,6 +29,9 @@ HANDLERS: dict[str, Handler] = {
     "extract_audio": extract_audio.handle,
     "align_audio": align_audio.handle,
     "render_video": render_video.handle,
+    "transcribe": transcribe.handle,
+    "separate_audio": separate_audio.handle,
+    "compose_dub": compose_dub.handle,
     }
 
 

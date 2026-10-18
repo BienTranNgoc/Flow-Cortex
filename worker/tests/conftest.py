@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import queue
 import subprocess
 import tempfile
@@ -25,6 +26,8 @@ import pytest
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from flowcortex_worker.runtime import ProcessRunner
+
 RABBITMQ_IMAGE = "rabbitmq:4.3.6-management"
 SILO_IMAGE = (
     "pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
@@ -36,6 +39,21 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 PROVIDER_POLICY = Path(__file__).resolve().parents[2] / "infra" / "minio" / "provider-policy.json"
 
 SPANS = InMemorySpanExporter()
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+MODEL_TESTS_ENV = "FLOWCORTEX_MODEL_TESTS"
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if os.environ.get(MODEL_TESTS_ENV) == "1":
+        return
+    skip = pytest.mark.skip(
+        reason="real-model tier: needs the models baked into the media-test image "
+        f"(docker build --target media-test worker/, run it with -e {MODEL_TESTS_ENV}=1)"
+    )
+    for item in items:
+        if item.get_closest_marker("models") is not None:
+            item.add_marker(skip)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -505,3 +523,45 @@ def make_clip(path: Path) -> Path:
         check=True,
     )  # fmt: skip
     return path
+
+
+# --- a recogniser and a separator that need no model --------------------------------
+
+
+class FakeModels(ProcessRunner):
+    """Runs every command for real except the model processes, which it answers itself.
+
+    `speech` is the JSON the recogniser child process writes; `separate` writes the stems an
+    `audio-separator` run would leave, or nothing when `separation_fails`.
+    """
+
+    def __init__(
+        self,
+        speech: dict[str, Any] | None = None,
+        *,
+        recogniser_fails: bool = False,
+        separate: Callable[[Path, Path], None] | None = None,
+    ) -> None:
+        super().__init__()
+        self.speech = speech
+        self.recogniser_fails = recogniser_fails
+        self.separate = separate
+        self.commands: list[list[str]] = []
+
+    def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+        self.commands.append(argv)
+        if argv[1:3] == ["-m", "flowcortex_worker.speech"]:
+            if self.recogniser_fails or self.speech is None:
+                return subprocess.CompletedProcess(argv, 1, b"", b"recogniser crashed")
+            Path(argv[-1]).write_text(json.dumps(self.speech), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+        if Path(argv[0]).name == "audio-separator":
+            if self.separate is None:
+                return subprocess.CompletedProcess(argv, 1, b"", b"separation crashed")
+            source = Path(argv[1])
+            self.separate(source, Path(argv[argv.index("--output_dir") + 1]))
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+        return super().run(argv)
+
+    def ran(self, executable: str) -> list[list[str]]:
+        return [argv for argv in self.commands if Path(argv[0]).name == executable]
