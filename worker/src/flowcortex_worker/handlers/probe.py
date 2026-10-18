@@ -94,6 +94,23 @@ def summarize(report: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def duration_ms(media: Path, processes: ProcessRunner) -> int | None:
+    """The container duration later steps measure the clip by; `None` when it cannot be read."""
+    completed = processes.run(
+        [
+            "ffprobe", "-v", "error", "-protocol_whitelist", "file",
+            "-print_format", "json", "-show_format", str(media),
+        ]
+    )  # fmt: skip
+    if completed.returncode != 0:
+        return None
+    try:
+        duration = summarize(json.loads(completed.stdout))["durationMs"]
+    except ValueError:
+        return None
+    return int(duration) if duration else None
+
+
 def _still_image(report: Mapping[str, Any]) -> bool:
     streams: list[Mapping[str, Any]] = report.get("streams") or []
     fmt: Mapping[str, Any] = report.get("format") or {}

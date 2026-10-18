@@ -17,6 +17,35 @@ dependencies = [
     "opentelemetry-instrumentation-logging==0.65b0",
 ]
 
+[project.optional-dependencies]
+# The speech and separation models: installed in the media runtime only, never in the provider
+# image. Model code runs in a child process (`python -m flowcortex_worker.speech`,
+# `audio-separator`), so nothing in the worker process imports these.
+media = [
+    "numpy>=2",
+    "faster-whisper==1.2.1",
+    "audio-separator[cpu]==0.47.0",
+    "audioread>=3.1",
+    "torch==2.14.1",
+    "torchvision",
+]
+
+[[tool.uv.index]]
+# PyPI's Linux torch wheels bundle CUDA; the CPU builds are a fraction of the size, and the
+# torchvision build must come from the same index or `torchvision::nms` fails to load.
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv]
+# diffq ships no Linux wheel and serves only quantized Demucs models; the MDX model the worker
+# bundles never imports it, and the image installs wheels only (`--no-build`).
+override-dependencies = ["diffq; sys_platform == 'never'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
 [dependency-groups]
 dev = [
     "pytest>=8",
@@ -51,5 +80,13 @@ plugins = ["pydantic.mypy"]
 module = ["pika.*", "boto3.*", "botocore.*", "jsonschema.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# The `media` extra, installed only in the media image; the default dev environment lacks it.
+module = ["numpy.*", "faster_whisper.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "models: runs the real speech/separation models; only inside the media-test image (CI skips it)",
+]

@@ -224,7 +224,9 @@ def make_silent_clip(path: Path) -> Path:
     return path
 
 
-LIMITS: dict[str, object] = {"maxDurationMs": 60000, "requireAudio": True}
+# The dub workflow's limit: 60 s plus under two frames, because a "60 s" container reads a
+# frame long.
+LIMITS: dict[str, object] = {"maxDurationMs": 60049, "requireAudio": True}
 
 
 def job_with(params: Mapping[str, object]) -> MediaJob:
@@ -238,7 +240,7 @@ def test_a_clip_over_the_duration_limit_is_refused(tmp_path: Path) -> None:
         probe.handle(job_with(LIMITS), {"media": long_clip}, ProcessRunner())
 
     assert failed.value.code == "duration_exceeded"
-    assert "60000" in str(failed.value)
+    assert "60049" in str(failed.value)
     assert str(long_clip) not in str(failed.value)
 
 
@@ -248,6 +250,21 @@ def test_a_clip_of_exactly_the_duration_limit_passes(tmp_path: Path) -> None:
     outcome = probe.handle(job_with(LIMITS), {"media": exact}, ProcessRunner())
 
     assert outcome.data["durationMs"] == 60000
+
+
+def test_a_60_second_mp4_that_reads_a_frame_long_passes(tmp_path: Path) -> None:
+    clip = tmp_path / "sixty.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y",
+         "-f", "lavfi", "-i", "color=size=64x64:rate=30", "-f", "lavfi", "-i", "sine",
+         "-t", "60.03", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(clip)],
+        check=True,
+    )  # fmt: skip
+
+    outcome = probe.handle(job_with(LIMITS), {"media": clip}, ProcessRunner())
+
+    assert 60000 < outcome.data["durationMs"] <= 60049
+    assert outcome.data["audioCodec"] == "aac"
 
 
 def test_a_clip_without_audio_is_refused_when_audio_is_required(tmp_path: Path) -> None:
