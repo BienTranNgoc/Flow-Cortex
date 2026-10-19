@@ -69,6 +69,12 @@ public interface WorkflowRunService {
     PageView<AdminRunView> listAllRuns(int page, int size, String status);
 
     /**
+     * {@code ownerId}'s own runs, newest first — always owner-scoped, an ADMIN included.
+     * {@code status} is a lowercase run status, or {@code null} for all.
+     */
+    PageView<MemberRunView> listOwnRuns(UUID ownerId, int page, int size, String status);
+
+    /**
      * Every remote step across all runs, newest first, for the admin console — not owner-scoped.
      * {@code status} is a lowercase step status, or {@code null} for all.
      */

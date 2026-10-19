@@ -521,6 +521,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowResponse"
+  /api/v1/runs:
+    get:
+      tags:
+      - runs-controller
+      operationId: listMyRuns
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - running
+          - waiting_approval
+          - completed
+          - error
+          - cancelling
+          - cancelled
+          pattern: running|waiting_approval|completed|error|cancelling|cancelled
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewMemberRunResponse"
   /api/v1/runs/{runId}/review-tasks:
     get:
       tags:
@@ -1448,6 +1492,54 @@ components:
           - remote
       required:
       - mode
+    MemberRunResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        input:
+          type: string
+        status:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - startedAt
+      - status
+      - workflowId
+      - workflowName
+    PageViewMemberRunResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberRunResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     OutputUrlResponse:
       type: object
       properties:

@@ -1,5 +1,9 @@
 package com.flowcortex.workflow.web;
 
+import static com.flowcortex.workflow.web.RunListBounds.MAX_PAGE;
+import static com.flowcortex.workflow.web.RunListBounds.MAX_PAGE_SIZE;
+import static com.flowcortex.workflow.web.RunListBounds.RUN_STATUS_PATTERN;
+
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,10 +32,6 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('ADMIN')")
 class AdminRunsController {
 
-    private static final int MAX_PAGE_SIZE = 100;
-    /** Keeps {@code page * size} within an {@code int}, the offset type Spring Data pages with. */
-    private static final int MAX_PAGE = Integer.MAX_VALUE / MAX_PAGE_SIZE;
-
     private final WorkflowRunService workflowRunService;
     private final CurrentUserResolver currentUserResolver;
 
@@ -48,7 +48,7 @@ class AdminRunsController {
             @Parameter(schema = @Schema(allowableValues = {"running", "waiting_approval", "completed", "error",
                     "cancelling", "cancelled"}))
             @RequestParam(required = false)
-            @Pattern(regexp = "running|waiting_approval|completed|error|cancelling|cancelled") String status) {
+            @Pattern(regexp = RUN_STATUS_PATTERN) String status) {
         currentUserResolver.requireAdmin(jwt);
         return ResponseEntity.ok(workflowRunService.listAllRuns(page, size, status).map(AdminRunResponse::from));
     }

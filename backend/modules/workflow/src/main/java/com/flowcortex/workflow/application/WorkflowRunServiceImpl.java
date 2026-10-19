@@ -14,6 +14,7 @@ import com.flowcortex.shared.web.PageView;
 import com.flowcortex.user.api.UserDirectory;
 import com.flowcortex.workflow.api.AdminRunView;
 import com.flowcortex.workflow.api.MediaJobView;
+import com.flowcortex.workflow.api.MemberRunView;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunOutputUrlView;
@@ -289,6 +290,16 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         return new PageView<>(runs.stream()
                 .map(row -> WorkflowMapper.toAdminRunView(row.run(), row.workflowName(),
                         emails.get(row.run().getOwnerId())))
+                .toList(), page, size, runs.getTotalElements());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageView<MemberRunView> listOwnRuns(UUID ownerId, int page, int size, String status) {
+        Page<RunWithWorkflowName> runs = workflowRunRepository.findByOwnerNewestFirst(ownerId,
+                status == null ? null : RunStatus.valueOf(status.toUpperCase(Locale.ROOT)), PageRequest.of(page, size));
+        return new PageView<>(runs.stream()
+                .map(row -> WorkflowMapper.toMemberRunView(row.run(), row.workflowName()))
                 .toList(), page, size, runs.getTotalElements());
     }
 

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.workflow.api.AdminRunView;
 import com.flowcortex.workflow.api.MediaJobView;
+import com.flowcortex.workflow.api.MemberRunView;
 import com.flowcortex.workflow.api.RunStepOutputView;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
@@ -73,6 +74,11 @@ final class WorkflowMapper {
     static AdminRunView toAdminRunView(WorkflowRun run, String workflowName, String ownerEmail) {
         return new AdminRunView(run.getId(), workflowName, ownerEmail, wire(run.getStatus().name()),
                 run.getErrorMessage(), run.getStartedAt(), run.getFinishedAt());
+    }
+
+    static MemberRunView toMemberRunView(WorkflowRun run, String workflowName) {
+        return new MemberRunView(run.getId(), run.getWorkflowId(), workflowName, run.getInput(),
+                wire(run.getStatus().name()), run.getStartedAt(), run.getFinishedAt());
     }
 
     static MediaJobView toMediaJobView(RunStep step) {

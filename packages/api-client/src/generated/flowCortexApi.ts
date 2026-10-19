@@ -396,6 +396,23 @@ export interface WorkflowResponse {
   estimatedCredits?: number;
 }
 
+export interface MemberRunResponse {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  input?: string;
+  status: string;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface PageViewMemberRunResponse {
+  items: MemberRunResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface OutputUrlResponse {
   url: string;
   expiresAt: string;
@@ -476,6 +493,34 @@ export interface PageViewMediaJobResponse {
   size: number;
   total: number;
 }
+
+export type ListMyRunsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @pattern running|waiting_approval|completed|error|cancelling|cancelled
+   */
+  status?: ListMyRunsStatus;
+};
+
+export type ListMyRunsStatus = (typeof ListMyRunsStatus)[keyof typeof ListMyRunsStatus];
+
+export const ListMyRunsStatus = {
+  running: 'running',
+  waiting_approval: 'waiting_approval',
+  completed: 'completed',
+  error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
+} as const;
 
 export type CallbackParams = {
   code?: string;
@@ -1551,6 +1596,40 @@ export const getWorkflow = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowResponse> => {
   return customFetch<getWorkflowResponse>(getGetWorkflowUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listMyRunsResponse200 = {
+  data: PageViewMemberRunResponse;
+  status: 200;
+};
+
+export type listMyRunsResponseSuccess = listMyRunsResponse200 & {
+  headers: Headers;
+};
+export type listMyRunsResponse = listMyRunsResponseSuccess;
+
+export const getListMyRunsUrl = (params?: ListMyRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/runs?${stringifiedParams}` : `/api/v1/runs`;
+};
+
+export const listMyRuns = async (
+  params?: ListMyRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMyRunsResponse> => {
+  return customFetch<listMyRunsResponse>(getListMyRunsUrl(params), {
     ...options,
     method: 'GET',
   });

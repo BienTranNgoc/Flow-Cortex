@@ -73,4 +73,14 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
             + "WHERE (:status IS NULL OR r.status = :status) ORDER BY r.startedAt DESC, r.id DESC",
             countQuery = "SELECT count(r) FROM WorkflowRun r WHERE (:status IS NULL OR r.status = :status)")
     Page<RunWithWorkflowName> findAllNewestFirst(@Param("status") RunStatus status, Pageable page);
+
+    /** {@code ownerId}'s runs, newest first, with their workflow's name; {@code status} {@code null} matches all. */
+    @Query(value = "SELECT new com.flowcortex.workflow.infrastructure.RunWithWorkflowName(r, w.name) "
+            + "FROM WorkflowRun r JOIN Workflow w ON w.id = r.workflowId "
+            + "WHERE r.ownerId = :ownerId AND (:status IS NULL OR r.status = :status) "
+            + "ORDER BY r.startedAt DESC, r.id DESC",
+            countQuery = "SELECT count(r) FROM WorkflowRun r "
+                    + "WHERE r.ownerId = :ownerId AND (:status IS NULL OR r.status = :status)")
+    Page<RunWithWorkflowName> findByOwnerNewestFirst(@Param("ownerId") UUID ownerId,
+            @Param("status") RunStatus status, Pageable page);
 }
