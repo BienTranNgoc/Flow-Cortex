@@ -104,7 +104,7 @@ The member app has two themes. Light is the default (`:root` in `tokens.css`); d
 - Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on every surface.
 - Surface: `paper` is the page, `paper-2` the header, `paper-3` a card, `input-bg` a field and raw output, `card-from` to `card-to` the auth card gradient.
 - Border: `line` for cards and dividers, `line-2` for button outlines, `input-border` for fields (3:1 on every surface a field sits on), `edge` (the same colour) for pipeline connectors and their port dots (3:1 on `paper-2` and `paper-3`).
-- Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
+- Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else — a run waiting on the member, or an inline form message asking the member to change what they entered.
 - Links use `primary`; the header navigation uses `nav-ink` on `header-bg`.
 - Translucent fills and glows are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token (`teal-glow`, `indigo`, `cta-from`, `red-strong`, `green-bright`), never an `rgba()` literal.
 - Workflow categories each pair a `tone-*-text` with its `tone-*-bg` and `tone-*-line`; icon tiles paint `tone-*-from` to `tone-*-to`.

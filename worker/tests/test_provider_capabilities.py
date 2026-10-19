@@ -181,7 +181,7 @@ def test_storyboard_fetches_and_passes_reference_image() -> None:
     assert adapter.generate_storyboard.call_args.kwargs.get("reference_image") == image
 
 
-def test_speech_is_typed_wav_that_fits_the_ten_second_video() -> None:
+def test_speech_is_typed_wav_within_the_speech_limit() -> None:
     outcome = execute(
         ProviderJob.model_validate(
             job(

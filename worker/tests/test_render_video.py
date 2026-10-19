@@ -497,11 +497,11 @@ def test_a_failing_subtitle_pass_renders_again_without_subtitles(
     assert abs(outcome.data["durationSeconds"] - 10.0) <= 0.1
     skipped = skip_lines(records)
     assert [record.getMessage() for record in skipped] == [
-        "subtitles skipped: invalid word timings"
+        "subtitles skipped: subtitle render failed"
     ]
     assert skipped[0].levelno == logging.WARNING
     assert getattr(skipped[0], "runId", None) == str(job.runId)
-    assert completion(records)["subtitlesSkipped"] == "invalid word timings"
+    assert completion(records)["subtitlesSkipped"] == "subtitle render failed"
     text = logged_text(records)
     assert "Giá" not in text
     assert "24.999.000đ" not in text

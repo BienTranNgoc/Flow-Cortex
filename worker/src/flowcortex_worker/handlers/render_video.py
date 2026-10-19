@@ -154,10 +154,10 @@ def handle(
             composed = compose(burn)
         finally:
             subtitles.unlink(missing_ok=True)
-        # The subtitles must never cost the video: a file libass or ffmpeg refuses is treated
-        # like any other unusable timing file and the video is composed again without it.
+        # The subtitles must never cost the video: when the subtitled pass fails for any reason
+        # the video is composed again without them.
         if not composed:
-            skipped = "invalid word timings"
+            skipped = "subtitle render failed"
     if skipped is not None:
         log.warning("subtitles skipped: %s", skipped)
         composed = compose("")
