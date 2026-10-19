@@ -9,7 +9,7 @@ const SENTENCES: Record<string, string> = {
   media_disabled: 'The media engine is switched off right now.',
   contract_violation: 'The media engine rejected this job. Try again later.',
   speech_too_long:
-    'The approved script is too long for the 10-second video. Start a new run with a shorter script.',
+    'The voice-over is longer than 15 seconds. Start a new run with a shorter script.',
   APPROVAL_REJECTED: 'You rejected this content, so the run stopped.',
 };
 

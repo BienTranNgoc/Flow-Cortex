@@ -429,8 +429,8 @@ class RunAdvancer {
 
     /** Returns the rejection of a completed provider step's {@code data} payload, or {@code null}
      * when the step may complete. A payload that does not match its JSON Schema is a
-     * {@code contract_violation}; speech longer than the Product Video would be cut off by the
-     * renderer, so it is {@code speech_too_long}. */
+     * {@code contract_violation}; speech above the Product Video speech limit would need the clips
+     * stretched further than the renderer allows, so it is {@code speech_too_long}. */
     private Rejection rejectProviderData(String capability, String jobInput, Map<String, Object> data) {
         String validationError = validateProviderData(capability, jobInput, data);
         if (validationError != null) {
@@ -438,12 +438,12 @@ class RunAdvancer {
         }
         if ("generate_speech".equals(capability)) {
             int durationMs = objectMapper.convertValue(data, ProviderSpeechData.class).durationMs();
-            if (durationMs > ProductVideoWorkflow.VIDEO_DURATION_SECONDS * 1000) {
-                // Rounded up so a speech just over the limit never reads as exactly the video length.
+            if (durationMs > ProductVideoWorkflow.MAX_SPEECH_SECONDS * 1000) {
+                // Rounded up so a speech just over the limit never reads as exactly the limit.
                 return new Rejection("speech_too_long", String.format(Locale.ROOT,
-                        "The approved script reads for %.1f s, longer than the %d s video. "
+                        "The approved script reads for %.1f s, longer than the %d s limit. "
                                 + "Start a new run with a shorter script.",
-                        Math.ceil(durationMs / 100.0) / 10, ProductVideoWorkflow.VIDEO_DURATION_SECONDS));
+                        Math.ceil(durationMs / 100.0) / 10, ProductVideoWorkflow.MAX_SPEECH_SECONDS));
             }
         }
         return null;

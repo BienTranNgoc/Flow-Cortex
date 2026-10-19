@@ -520,13 +520,13 @@ class RunAdvancerTest {
     }
 
     @Test
-    void speechExactlyAsLongAsTheVideoIsAccepted() {
+    void speechExactlyAsLongAsTheLimitIsAccepted() {
         RunStep step = speechStep("{\"script\":\"Xin chào\",\"sourceRevisionId\":\"" + SPEECH_REVISION + "\"}");
         when(runStepRepository.completeIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
         when(runStepRepository.countByRunIdAndStatusNot(runId, RunStepStatus.COMPLETED)).thenReturn(0L);
 
         advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
-                speechData("durationMs", 10_000), null)));
+                speechData("durationMs", 15_000), null)));
 
         verify(runStepRepository).completeIfRunning(eq(step.getId()), eq(runId), eq((short) 1), any(), any(),
                 eq(NOW));
@@ -534,15 +534,15 @@ class RunAdvancerTest {
     }
 
     @Test
-    void speechLongerThanTheVideoFailsTheStepWithSpeechTooLong() {
+    void speechLongerThanTheLimitFailsTheStepWithSpeechTooLong() {
         RunStep step = speechStep("{\"script\":\"Xin chào\",\"sourceRevisionId\":\"" + SPEECH_REVISION + "\"}");
         when(runStepRepository.failIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
 
         advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
-                speechData("durationMs", 10_001), null)));
+                speechData("durationMs", 15_001), null)));
 
         verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "speech_too_long",
-                "The approved script reads for 10.1 s, longer than the 10 s video. "
+                "The approved script reads for 15.1 s, longer than the 15 s limit. "
                         + "Start a new run with a shorter script.", NOW);
         verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
     }
@@ -553,10 +553,10 @@ class RunAdvancerTest {
         when(runStepRepository.failIfRunning(any(), any(), anyShort(), any(), any(), any())).thenReturn(1);
 
         advancer.onRemoteCompleted(new MediaJobCompleted(result(step, MediaResult.Status.COMPLETED, null,
-                speechData("durationMs", 13_400), null)));
+                speechData("durationMs", 15_040), null)));
 
         verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "speech_too_long",
-                "The approved script reads for 13.4 s, longer than the 10 s video. "
+                "The approved script reads for 15.1 s, longer than the 15 s limit. "
                         + "Start a new run with a shorter script.", NOW);
     }
 

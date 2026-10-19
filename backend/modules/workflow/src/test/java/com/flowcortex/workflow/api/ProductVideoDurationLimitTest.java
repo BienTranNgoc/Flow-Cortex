@@ -11,21 +11,37 @@ import java.nio.file.Path;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
-/** The speech-length check uses the video length the worker renders to. */
+/** The Product Video length limits the backend uses are the ones the worker renders with. */
 class ProductVideoDurationLimitTest {
 
     @Test
-    void theVideoDurationMatchesTheSharedContract() throws IOException {
+    void theVideoLengthLimitsMatchTheSharedContract() throws IOException {
+        JsonNode limits = readLimits();
+
+        assertThat(intLimit(limits, "productVideoMinDurationSeconds"))
+                .as("productVideoMinDurationSeconds in contracts/limits.json")
+                .isEqualTo(ProductVideoWorkflow.MIN_VIDEO_SECONDS);
+        assertThat(intLimit(limits, "productVideoMaxSpeechSeconds"))
+                .as("productVideoMaxSpeechSeconds in contracts/limits.json")
+                .isEqualTo(ProductVideoWorkflow.MAX_SPEECH_SECONDS);
+
+        JsonNode stretch = limits.get("productVideoMaxClipStretch");
+        assertThat(stretch).as("productVideoMaxClipStretch in contracts/limits.json").isNotNull();
+        assertThat(stretch.isNumber()).as("productVideoMaxClipStretch is a number").isTrue();
+    }
+
+    private static int intLimit(JsonNode limits, String key) {
+        JsonNode value = limits.get(key);
+        assertThat(value).as(key + " in contracts/limits.json").isNotNull();
+        assertThat(value.isInt()).as(key + " is an integer").isTrue();
+        return value.intValue();
+    }
+
+    private static JsonNode readLimits() throws IOException {
         String dir = Objects.requireNonNull(System.getProperty("flowcortex.contracts.dir"),
                 "system property flowcortex.contracts.dir is not set (see modules/workflow/build.gradle.kts)");
-        JsonNode limits;
         try (InputStream in = Files.newInputStream(Path.of(dir, "limits.json"))) {
-            limits = new ObjectMapper().readTree(in);
+            return new ObjectMapper().readTree(in);
         }
-
-        JsonNode duration = limits.get("productVideoDurationSeconds");
-        assertThat(duration).as("productVideoDurationSeconds in contracts/limits.json").isNotNull();
-        assertThat(duration.isInt()).as("productVideoDurationSeconds is an integer").isTrue();
-        assertThat(duration.intValue()).isEqualTo(ProductVideoWorkflow.VIDEO_DURATION_SECONDS);
     }
 }
