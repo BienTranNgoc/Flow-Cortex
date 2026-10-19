@@ -320,6 +320,7 @@ services:
       S3_ACCESS_KEY: ${WORKER_S3_ACCESS_KEY:?Set WORKER_S3_ACCESS_KEY (see .env.example)}
       S3_SECRET_KEY: ${WORKER_S3_SECRET_KEY:?Set WORKER_S3_SECRET_KEY (see .env.example)}
       WORKER_ID: ${WORKER_ID:-flow-worker-1}
+      PRODUCT_VIDEO_SUBTITLES_ENABLED: ${PRODUCT_VIDEO_SUBTITLES_ENABLED:-true}
       OTEL_SERVICE_NAME: flow-worker
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318

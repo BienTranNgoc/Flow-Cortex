@@ -241,6 +241,36 @@ def test_word_boundaries_become_millisecond_word_timings(
     assert "Giá" not in json.dumps(lines, ensure_ascii=False)
 
 
+def test_word_timings_take_their_punctuation_back_from_the_script(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class UnpunctuatedCommunicate:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def stream(self) -> Any:
+            yield {"type": "audio", "data": b"mp3"}
+            # Edge reports each word without the punctuation that follows it in the script.
+            boundaries = (
+                ("hè", 0, 3_000_000),
+                ("Giá", 4_000_000, 3_000_000),
+                ("1.290.000đ", 7_000_000, 16_000_000),
+                ("ngay", 24_000_000, 2_000_000),
+            )
+            for text, offset, duration in boundaries:
+                yield {"type": "WordBoundary", "offset": offset, "duration": duration, "text": text}
+
+    monkeypatch.setattr("edge_tts.Communicate", UnpunctuatedCommunicate)
+    monkeypatch.setattr(edge_adapter, "_to_wav", lambda body, abort: _wav())
+
+    speech = edge_adapter.EdgeSpeechAdapter(edge_adapter.EdgeConfig()).generate_speech(
+        SpeechRequest("Mát hè? Giá chỉ 1.290.000đ, mua “ngay!”", REVISION_ID), MagicMock()
+    )
+
+    assert [word.text for word in speech.words] == ["hè?", "Giá", "1.290.000đ,", "“ngay!”"]
+    assert [word.start_ms for word in speech.words] == [0, 400, 700, 2400]
+
+
 def test_a_boundary_missing_its_timing_is_dropped_and_the_speech_completes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

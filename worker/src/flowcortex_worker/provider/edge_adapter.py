@@ -12,7 +12,9 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import string
 import tempfile
+import unicodedata
 import wave
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -36,6 +38,10 @@ from .contracts.provider_job import ProductAdPayload
 
 PROVIDER_EDGE = "edge"
 _TICKS_PER_MS = 10_000
+_ALIGN_LOOKAHEAD = 4
+_SURROUNDING_PUNCTUATION = string.punctuation + "".join(
+    map(chr, (0x201C, 0x201D, 0x2018, 0x2019, 0x2026, 0x2013, 0x2014, 0xAB, 0xBB))
+)
 DEFAULT_EDGE_VOICE = "vi-VN-NamMinhNeural"
 DEFAULT_EDGE_RATE = "+0%"
 DEFAULT_EDGE_TIMEOUT_SECONDS = 60.0
@@ -113,7 +119,7 @@ class EdgeSpeechAdapter:
             provider=PROVIDER_EDGE,
             voice=self.config.voice,
             speed=self.config.rate,
-            words=words,
+            words=_with_script_punctuation(request.script, words),
         )
 
 
@@ -171,6 +177,29 @@ def _boundary_word(chunk: Mapping[str, Any]) -> SpeechWord | None:
     return SpeechWord(
         text, round(offset / _TICKS_PER_MS), round((offset + duration) / _TICKS_PER_MS)
     )
+
+
+def _with_script_punctuation(
+    script: str, words: tuple[SpeechWord, ...]
+) -> tuple[SpeechWord, ...]:
+    # Edge reports bare words; subtitle lines break on the punctuation the script puts after
+    # them, so each word takes back its script token. A word the next few tokens do not match
+    # keeps Edge's text and the alignment does not move.
+    tokens = script.split()
+    position = 0
+    aligned: list[SpeechWord] = []
+    for word in words:
+        text, start_ms, end_ms = word
+        bare = unicodedata.normalize("NFC", text)
+        for index in range(position, min(position + _ALIGN_LOOKAHEAD, len(tokens))):
+            token = tokens[index]
+            if unicodedata.normalize("NFC", token.strip(_SURROUNDING_PUNCTUATION)) == bare:
+                aligned.append(SpeechWord(token, start_ms, end_ms))
+                position = index + 1
+                break
+        else:
+            aligned.append(SpeechWord(text, start_ms, end_ms))
+    return tuple(aligned)
 
 
 def _to_wav(mp3: bytes, abort: Abort) -> bytes:

@@ -320,12 +320,14 @@ def test_transient_budget_matches_the_broker_delivery_limit() -> None:
     assert limits["providerJobDeliveryLimit"] == provider_main.MAX_TRANSIENT_REDELIVERIES
 
 
-def test_render_target_matches_the_shared_video_duration() -> None:
+def test_render_limits_match_the_shared_video_limits() -> None:
     from flowcortex_worker.handlers import render_video
 
     limits = json.loads((CONTRACTS / "limits.json").read_text())
 
-    assert limits["productVideoDurationSeconds"] == render_video.TARGET_DURATION_SECONDS
+    assert limits["productVideoMinDurationSeconds"] == render_video.MIN_DURATION_SECONDS
+    assert limits["productVideoMaxSpeechSeconds"] == render_video.MAX_SPEECH_SECONDS
+    assert limits["productVideoMaxClipStretch"] == render_video.MAX_CLIP_STRETCH
 
 
 def test_fixture_speech_fits_the_video_for_the_longest_script() -> None:
@@ -339,4 +341,4 @@ def test_fixture_speech_fits_the_video_for_the_longest_script() -> None:
         SpeechRequest("a" * 8000, uuid4()), MagicMock()
     )
 
-    assert speech.duration_ms <= limits["productVideoDurationSeconds"] * 1000
+    assert speech.duration_ms <= limits["productVideoMaxSpeechSeconds"] * 1000
