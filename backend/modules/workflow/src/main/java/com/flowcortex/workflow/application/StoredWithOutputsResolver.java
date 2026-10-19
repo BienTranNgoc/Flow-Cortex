@@ -34,6 +34,7 @@ final class StoredWithOutputsResolver {
                 int sourceOrder = requiredPositiveInt(mapping, "stepOrder");
                 String outputName = requiredText(mapping, "outputName");
                 String inputKey = requiredText(mapping, "inputKey");
+                boolean optional = optionalFlag(mapping);
                 if (sourceOrder >= currentStepOrder) {
                     throw invalid("outputInputs must reference an earlier step");
                 }
@@ -44,6 +45,9 @@ final class StoredWithOutputsResolver {
                 List<MediaOutput> matches = json.readValue(encodedOutputs, OUTPUTS).stream()
                         .filter(output -> outputName.equals(output.name()))
                         .toList();
+                if (matches.isEmpty() && optional) {
+                    continue;
+                }
                 if (matches.size() != 1) {
                     throw invalid("Step " + sourceOrder + " must have exactly one output named " + outputName);
                 }
@@ -76,6 +80,21 @@ final class StoredWithOutputsResolver {
             throw invalid("outputInputs." + field + " must be a non-empty string");
         }
         return value.textValue();
+    }
+
+    /**
+     * An optional mapping is skipped when its source step produced outputs but none with this name;
+     * a non-boolean value is rejected so a typo never silently drops an input.
+     */
+    private static boolean optionalFlag(JsonNode node) {
+        JsonNode value = node.get("optional");
+        if (value == null) {
+            return false;
+        }
+        if (!value.isBoolean()) {
+            throw invalid("outputInputs.optional must be a boolean");
+        }
+        return value.booleanValue();
     }
 
     private static void requireUnique(Set<String> keys, String key) {

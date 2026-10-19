@@ -66,6 +66,73 @@ class StoredWithOutputsResolverTest {
                 .hasMessageContaining("unique");
     }
 
+    @Test
+    void skipsAnOptionalMappingWhoseSourceStepLacksTheOutput() throws Exception {
+        String config = """
+                {"profile":"vertical_ad_v1","outputInputs":[
+                  {"stepOrder":4,"outputName":"speech.wav","inputKey":"speech"},
+                  {"stepOrder":4,"outputName":"words.json","inputKey":"speech_words","optional":true}
+                ]}
+                """;
+        String speechKey = stepKey(4, "speech.wav");
+        String olderWorker = "[" + output("speech.wav", speechKey) + ","
+                + output("manifest.json", stepKey(4, "manifest.json")) + "]";
+
+        String resolved = resolver.resolve(STORED, config, Map.of(4, olderWorker), RUN_ID, 7);
+
+        assertThat(json.readValue(resolved, new TypeReference<List<MediaJobInput>>() { }))
+                .extracting(MediaJobInput::key)
+                .containsExactly("image_1", "image_2", "speech");
+
+        String wordsKey = stepKey(4, "words.json");
+        String currentWorker = "[" + output("speech.wav", speechKey) + "," + output("words.json", wordsKey) + "]";
+        assertThat(json.readValue(resolver.resolve(STORED, config, Map.of(4, currentWorker), RUN_ID, 7),
+                new TypeReference<List<MediaJobInput>>() { }))
+                .contains(new MediaJobInput("speech_words", "media", wordsKey));
+    }
+
+    @Test
+    void stillRejectsAMissingOutputThatIsNotOptional() {
+        String config = """
+                {"profile":"vertical_ad_v1","outputInputs":[
+                  {"stepOrder":5,"outputName":"clip.mp4","inputKey":"generated_video_1"}
+                ]}
+                """;
+
+        assertThatThrownBy(() -> resolver.resolve(STORED, config,
+                Map.of(5, outputs("manifest.json", stepKey(5, "manifest.json"))), RUN_ID, 7))
+                .isInstanceOfSatisfying(StepFailedException.class,
+                        e -> assertThat(e.code()).isEqualTo("contract_violation"))
+                .hasMessage("Step 5 must have exactly one output named clip.mp4");
+    }
+
+    @Test
+    void optionalOnlyExcusesAMissingFileOfAStepThatProducedOutputs() {
+        String typo = """
+                {"outputInputs":[{"stepOrder":4,"outputName":"words.json","inputKey":"speech_words",
+                  "optional":"true"}]}
+                """;
+        assertThatThrownBy(() -> resolver.resolve(STORED, typo,
+                Map.of(4, outputs("words.json", stepKey(4, "words.json"))), RUN_ID, 7))
+                .isInstanceOfSatisfying(StepFailedException.class,
+                        e -> assertThat(e.code()).isEqualTo("contract_violation"))
+                .hasMessage("outputInputs.optional must be a boolean");
+
+        String optional = typo.replace("\"true\"", "true");
+        String duplicates = "[" + output("words.json", stepKey(4, "words.json")) + ","
+                + output("words.json", stepKey(4, "words.json")) + "]";
+        assertThatThrownBy(() -> resolver.resolve(STORED, optional, Map.of(4, duplicates), RUN_ID, 7))
+                .isInstanceOf(StepFailedException.class)
+                .hasMessage("Step 4 must have exactly one output named words.json");
+        assertThatThrownBy(() -> resolver.resolve(STORED, optional, Map.of(), RUN_ID, 7))
+                .isInstanceOf(StepFailedException.class)
+                .hasMessage("Step 4 has no accepted outputs");
+    }
+
+    private static String stepKey(int stepOrder, String name) {
+        return "runs/" + RUN_ID + "/steps/" + stepOrder + "/attempts/1/" + name;
+    }
+
     private static String outputs(String name, String key) {
         return "[" + output(name, key) + "]";
     }
