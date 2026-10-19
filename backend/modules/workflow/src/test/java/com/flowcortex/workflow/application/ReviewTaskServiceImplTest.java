@@ -45,7 +45,8 @@ class ReviewTaskServiceImplTest {
     private final ScriptRevisionRepository scriptRevisionRepository = mock(ScriptRevisionRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ReviewTaskServiceImpl service = new ReviewTaskServiceImpl(reviewTaskRepository, runStepRepository,
-            workflowRunRepository, scriptRevisionRepository, events, Clock.fixed(NOW, ZoneOffset.UTC));
+            workflowRunRepository, scriptRevisionRepository, events, DubFixtures.dub(),
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final UUID ownerId = UUID.randomUUID();
     private final WorkflowRun run = new WorkflowRun(UUID.randomUUID(), UUID.randomUUID(), ownerId, "hello", NOW);

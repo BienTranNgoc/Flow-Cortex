@@ -32,8 +32,72 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestRestTemplate
 class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
 
+    private static final UUID DUB_WORKFLOW = UUID.fromString("6b0d5d2a-3c8e-4f1a-9d7b-1e4c5a9f2001");
+    private static final UUID ECHO_DEMO = UUID.fromString("f2c8d6ef-9d9c-4c8a-91b3-7c6a7d2fb101");
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Test
+    void aMemberSeesTheSeededDubWorkflowWithItsEightStepsInOrderAndTheirConfigs() {
+        String memberToken = loginAs(newMember("http-dub-seed"));
+
+        ResponseEntity<WorkflowResponseView[]> list =
+                get("/api/v1/workflows", memberToken, WorkflowResponseView[].class);
+        ResponseEntity<WorkflowResponseView> detail =
+                get("/api/v1/workflows/" + DUB_WORKFLOW, memberToken, WorkflowResponseView.class);
+
+        assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(list.getBody()).filteredOn(workflow -> DUB_WORKFLOW.equals(workflow.id()))
+                .singleElement().satisfies(workflow -> {
+                    assertThat(workflow.name()).isEqualTo("Lồng tiếng Việt");
+                    assertThat(workflow.isShared()).isTrue();
+                });
+        assertThat(detail.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(detail.getBody().steps()).extracting(WorkflowStepResponseView::type).containsExactly(
+                "probe", "extract_audio", "transcribe", "translate", "APPROVAL_CHECKPOINT", "separate_audio", "tts",
+                "compose_dub");
+        assertThat(detail.getBody().steps()).extracting(WorkflowStepResponseView::mode).containsExactly(
+                "remote", "remote", "remote", "inline", "inline", "remote", "inline", "remote");
+        assertThat(dubStepConfigIs(1, "{\"maxDurationMs\":60049,\"requireAudio\":true}")).isTrue();
+        assertThat(dubStepConfigIs(3, "{\"language\":\"zh\",\"outputInputs\":[{\"stepOrder\":2,"
+                + "\"outputName\":\"source-audio.wav\",\"inputKey\":\"audio\"}]}")).isTrue();
+        assertThat(dubStepConfigIs(8, "{\"label\":\"Lồng tiếng AI\",\"outputInputs\":["
+                + "{\"stepOrder\":6,\"outputName\":\"accompaniment.wav\",\"inputKey\":\"music\"},"
+                + "{\"stepOrder\":7,\"outputName\":\"voice.wav\",\"inputKey\":\"voice\",\"optional\":true},"
+                + "{\"stepOrder\":7,\"outputName\":\"voice-manifest.json\",\"inputKey\":\"manifest\"}]}")).isTrue();
+        for (int order : new int[] {2, 4, 5, 6, 7}) {
+            assertThat(dubStepConfigIs(order, "{}")).as("config of step %d", order).isTrue();
+        }
+        assertThat(jdbcTemplate.queryForList("SELECT input_ref FROM workflow_step WHERE workflow_id = ? "
+                + "ORDER BY step_order", String.class, DUB_WORKFLOW))
+                .containsExactly(null, null, null, null, null, null, "{step:5.segments}", null);
+    }
+
+    @Test
+    void aMembersListHasNoEchoDemoWhileItsOwnerStillReadsAnExistingRunOfIt() {
+        UserView member = newMember("http-echo-demo-hidden");
+        String memberToken = loginAs(member);
+        UUID runId = UUID.randomUUID();
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbcTemplate.update("INSERT INTO workflow_run (id, workflow_id, owner_id, status, input, started_at, "
+                + "finished_at) VALUES (?, ?, ?, 'completed', 'https://v.douyin.com/demo', ?, ?)", runId,
+                ECHO_DEMO, member.id(), now, now);
+        jdbcTemplate.update("INSERT INTO run_step (id, run_id, step_order, type, status, output, started_at, "
+                + "finished_at) VALUES (?, ?, 1, 'echo', 'completed', 'https://v.douyin.com/demo', ?, ?)",
+                UUID.randomUUID(), runId, now, now);
+
+        ResponseEntity<WorkflowResponseView[]> list =
+                get("/api/v1/workflows", memberToken, WorkflowResponseView[].class);
+        ResponseEntity<RunResponseView> run = get("/api/v1/runs/" + runId, memberToken, RunResponseView.class);
+
+        assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(list.getBody()).extracting(WorkflowResponseView::name).doesNotContain("Douyin Video Repurpose");
+        assertThat(list.getBody()).extracting(WorkflowResponseView::id).doesNotContain(ECHO_DEMO);
+        assertThat(run.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(run.getBody().id()).isEqualTo(runId);
+        assertThat(run.getBody().workflowId()).isEqualTo(ECHO_DEMO);
+    }
 
     @Test
     void listIncludesSharedWorkflowsFromOtherOwners() {
@@ -245,6 +309,17 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
                 .contains("\"pickedUpAt\"", "\"deliveryCount\":1", "\"progressPercent\":100", "\"attempt\":1")
                 .contains("\"outputs\":[{\"name\":\"video-details.json\",\"mime\":\"application/json\",\"bytes\":42}]")
                 .doesNotContain("objectKey", "flowcortex-media", "flowcortex-uploads", "owner/upload", "bucket");
+    }
+
+    /** A MEMBER, the role the shared workflows are listed for; {@code newUser} makes an admin. */
+    private UserView newMember(String prefix) {
+        UserView admin = newUser(prefix + "-admin");
+        return userService.createUser(admin.id(), uniqueEmail(prefix), "password123", prefix, "MEMBER");
+    }
+
+    private boolean dubStepConfigIs(int order, String config) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT config = ?::jsonb FROM workflow_step "
+                + "WHERE workflow_id = ? AND step_order = ?", Boolean.class, config, DUB_WORKFLOW, order));
     }
 
     private RunResponseView awaitTerminalHttp(String token, UUID runId, Duration timeout) {

@@ -36,6 +36,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class ApprovalCheckpointIT extends AbstractWorkflowHttpIT {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final String TWO_SEGMENTS = segments(
+            segment(1, 500, 3100, "大家好", "Xin chào", false),
+            segment(2, 5000, 9800, "欢迎来到我的频道", "Chào mừng đến kênh của tôi", false));
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -71,6 +74,68 @@ class ApprovalCheckpointIT extends AbstractWorkflowHttpIT {
 
         RunView finished = awaitStatus(owner, runId, "completed");
         assertThat(finished.steps().get(2).output()).isEqualTo("edited");
+    }
+
+    @Test
+    void anEditedSegmentLineIsApprovedWithEditedSetByTheServerAndTheNextStepRuns() {
+        UserView owner = newUser("approve-segment-edit");
+        String token = loginAs(owner);
+        UUID runId = startCheckpointRun(owner, token, TWO_SEGMENTS);
+        ReviewTaskResponseView task = singlePendingTask(token, runId);
+
+        ResponseEntity<ReviewTaskResponseView> approved = post("/api/v1/review-tasks/" + task.id() + "/approve",
+                token, new ApproveRequestView(segments(
+                        segment(1, 500, 3100, "大家好", "Xin chào", true),
+                        segment(2, 5000, 9800, "欢迎来到我的频道", "Xin chào các bạn", false))),
+                ReviewTaskResponseView.class);
+
+        assertThat(approved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        RunView finished = awaitStatus(owner, runId, "completed");
+        assertThat(finished.steps().get(2).output()).isEqualTo("{\"segments\":["
+                + "{\"index\":1,\"startMs\":500,\"endMs\":3100,\"zh\":\"大家好\",\"vi\":\"Xin chào\",\"edited\":false},"
+                + "{\"index\":2,\"startMs\":5000,\"endMs\":9800,\"zh\":\"欢迎来到我的频道\",\"vi\":\"Xin chào các bạn\","
+                + "\"edited\":true}]}");
+    }
+
+    @Test
+    void approvingThreeSegmentsForATwoSegmentTaskIsRefusedNamingSegmentsAndTheRunKeepsWaiting() {
+        UserView owner = newUser("approve-segment-count");
+        String token = loginAs(owner);
+        UUID runId = startCheckpointRun(owner, token, TWO_SEGMENTS);
+        ReviewTaskResponseView task = singlePendingTask(token, runId);
+
+        ResponseEntity<ProblemView> refused = post("/api/v1/review-tasks/" + task.id() + "/approve", token,
+                new ApproveRequestView(segments(
+                        segment(1, 500, 3100, "大家好", "Xin chào", false),
+                        segment(2, 5000, 9800, "欢迎来到我的频道", "Chào mừng đến kênh của tôi", false),
+                        segment(3, 9800, 11000, "", "Thêm một dòng", false))),
+                ProblemView.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().errors()).containsOnlyKeys("segments");
+        assertThat(singlePendingTask(token, runId).status()).isEqualTo("pending");
+        assertThat(workflowRunService.getRun(owner.id(), runId).status()).isEqualTo("waiting_approval");
+    }
+
+    @Test
+    void aLineOverTwiceItsLimitIsRefusedNamingThatLinesViAndTheRunKeepsWaiting() {
+        UserView owner = newUser("approve-segment-long");
+        String token = loginAs(owner);
+        UUID runId = startCheckpointRun(owner, token, TWO_SEGMENTS);
+        ReviewTaskResponseView task = singlePendingTask(token, runId);
+        // Segment 1's slot is 2.6 s: 33 characters at 13 per second, so 66 is the most an edit may have.
+        String tooLong = "a".repeat(67);
+
+        ResponseEntity<ProblemView> refused = post("/api/v1/review-tasks/" + task.id() + "/approve", token,
+                new ApproveRequestView(segments(
+                        segment(1, 500, 3100, "大家好", tooLong, false),
+                        segment(2, 5000, 9800, "欢迎来到我的频道", "Chào mừng đến kênh của tôi", false))),
+                ProblemView.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().errors()).containsOnlyKeys("segments[0].vi");
+        assertThat(singlePendingTask(token, runId).status()).isEqualTo("pending");
+        assertThat(workflowRunService.getRun(owner.id(), runId).status()).isEqualTo("waiting_approval");
     }
 
     @Test
@@ -250,6 +315,16 @@ class ApprovalCheckpointIT extends AbstractWorkflowHttpIT {
         assertThat(task.status()).isEqualTo("pending");
         assertThat(task.reviewType()).isEqualTo("APPROVAL_CHECKPOINT");
         return task;
+    }
+
+    /** A segment review document as the translation step writes it: {@code {"segments":[...]}}. */
+    private static String segments(String... segments) {
+        return "{\"segments\":[" + String.join(",", segments) + "]}";
+    }
+
+    private static String segment(int index, long startMs, long endMs, String zh, String vi, boolean edited) {
+        return "{\"index\":" + index + ",\"startMs\":" + startMs + ",\"endMs\":" + endMs + ",\"zh\":\"" + zh
+                + "\",\"vi\":\"" + vi + "\",\"edited\":" + edited + "}";
     }
 
     private RunView awaitStatus(UserView owner, UUID runId, String status) {

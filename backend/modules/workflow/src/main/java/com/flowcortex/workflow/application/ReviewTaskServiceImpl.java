@@ -1,11 +1,13 @@
 package com.flowcortex.workflow.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ReviewTaskService;
 import com.flowcortex.workflow.api.ReviewTaskView;
 import com.flowcortex.workflow.api.ScriptRevisionView;
+import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.domain.ReviewTask;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.ScriptRevision;
@@ -46,7 +48,10 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
     private final WorkflowRunRepository workflowRunRepository;
     private final ScriptRevisionRepository scriptRevisionRepository;
     private final ApplicationEventPublisher events;
+    private final DubProperties dub;
     private final Clock clock;
+    /** Its own plain mapper: this module runs on Jackson 2 while Boot's context publishes a Jackson 3 bean. */
+    private final ObjectMapper json = new ObjectMapper();
 
     @Autowired
     ReviewTaskServiceImpl(
@@ -54,10 +59,11 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         RunStepRepository runStepRepository,
         WorkflowRunRepository workflowRunRepository,
         ScriptRevisionRepository scriptRevisionRepository,
-        ApplicationEventPublisher events
+        ApplicationEventPublisher events,
+        DubProperties dub
     ) {
         this(reviewTaskRepository, runStepRepository, workflowRunRepository, scriptRevisionRepository,
-                events, Clock.systemUTC());
+                events, dub, Clock.systemUTC());
     }
 
     ReviewTaskServiceImpl(
@@ -66,6 +72,7 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         WorkflowRunRepository workflowRunRepository,
         ScriptRevisionRepository scriptRevisionRepository,
         ApplicationEventPublisher events,
+        DubProperties dub,
         Clock clock
     ) {
         this.reviewTaskRepository = reviewTaskRepository;
@@ -73,6 +80,7 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
         this.workflowRunRepository = workflowRunRepository;
         this.scriptRevisionRepository = scriptRevisionRepository;
         this.events = events;
+        this.dub = dub;
         this.clock = clock;
     }
 
@@ -113,8 +121,13 @@ class ReviewTaskServiceImpl implements ReviewTaskService {
                 throw new UnprocessableEntityException(EMPTY_CONTENT, null,
                         Map.of("reviewedPayload", EMPTY_CONTENT));
             }
-            task.approve(reviewerId, reviewedPayload, clock.instant());
-            payload = reviewedPayload != null ? reviewedPayload : task.getOriginalPayload();
+            String approved = reviewedPayload;
+            List<DubSegments.Segment> segments = ReviewedSegments.of(json, task.getOriginalPayload());
+            if (segments != null && reviewedPayload != null) {
+                approved = ReviewedSegments.approved(json, segments, reviewedPayload, dub.charsPerSecond());
+            }
+            task.approve(reviewerId, approved, clock.instant());
+            payload = approved != null ? approved : task.getOriginalPayload();
         }
         ReviewTaskView view = toView(saveDecision(task));
         events.publishEvent(new ReviewTaskApprovedEvent(
