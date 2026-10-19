@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
 import { isLostRace } from './lostRace';
+import { readingVerdict, type ReadingVerdict } from './speechEstimate';
 import { useSaveRevisionMutation } from './useWorkflows';
 
-/**
- * The script generator aims for 22–30 whitespace-separated words to fill about 10 seconds of
- * speech, and the video is 10 seconds long; past this many words the voice-over likely overruns.
- */
-const MAX_SCRIPT_WORDS = 30;
-
-function wordCount(text: string): number {
-  return text.split(/\s+/).filter(Boolean).length;
-}
+const READING_NOTE_ID = 'script-reading-note';
 
 interface ScriptEditorProps {
   runId: string;
@@ -38,7 +31,9 @@ export function ScriptEditor({
   const save = useSaveRevisionMutation(runId, task.id ?? '');
   const dirty = draft.trim() !== saved.trim();
   const revisionIsCurrent = latest?.id === task.currentRevisionId && task.version !== undefined;
-  const tooLong = wordCount(draft) > MAX_SCRIPT_WORDS;
+  // Only saved text is estimated: it is what gets approved, and a dirty draft cannot be approved.
+  const verdict = dirty ? undefined : readingVerdict(saved);
+  const hasReadingNote = verdict !== undefined && verdict.kind !== 'fits';
 
   // Another tab can move the current revision while this one is open; adopting its text is what
   // makes the 409 below the answer, rather than this editor silently holding text nobody can approve.
@@ -64,17 +59,8 @@ export function ScriptEditor({
           rows={6}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          aria-describedby={tooLong ? 'script-length-warning' : undefined}
+          aria-describedby={hasReadingNote ? READING_NOTE_ID : undefined}
         />
-        {/* The live region stays mounted so the warning is announced when it appears. */}
-        <div aria-live="polite">
-          {tooLong && (
-            <p id="script-length-warning" className="field-hint">
-              This script is likely longer than the 10-second video. Keep it to about{' '}
-              {MAX_SCRIPT_WORDS} words — a voice-over longer than 10 seconds stops the run.
-            </p>
-          )}
-        </div>
       </div>
       <button
         type="button"
@@ -95,7 +81,33 @@ export function ScriptEditor({
             : 'Could not save this revision'}
         </p>
       )}
+      {/* Last in the editor so it sits right above Approve; it stays mounted so a change is announced. */}
+      <div aria-live="polite">
+        {dirty ? (
+          <p className="field-hint">Save to check the reading time</p>
+        ) : (
+          verdict && <ReadingTime verdict={verdict} />
+        )}
+      </div>
     </div>
+  );
+}
+
+function ReadingTime({ verdict }: Readonly<{ verdict: ReadingVerdict }>) {
+  return (
+    <>
+      <p className="field-hint">Estimated reading time ≈ {verdict.seconds.toFixed(1)} s</p>
+      {verdict.kind === 'slower' && (
+        <p id={READING_NOTE_ID} className="field-hint">
+          The video will play a little slower to match the voice.
+        </p>
+      )}
+      {verdict.kind === 'tooLong' && (
+        <p id={READING_NOTE_ID} className="field-hint field-hint--warning">
+          The voice may run over 15 seconds and the video won&apos;t be made. Shorten the script.
+        </p>
+      )}
+    </>
   );
 }
 

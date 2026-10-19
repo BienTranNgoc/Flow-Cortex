@@ -152,4 +152,98 @@ describe('ApprovalPanel', () => {
     );
     expect(await screen.findByText('Could not reject this step')).toBeInTheDocument();
   });
+
+  describe('reading time of the saved script', () => {
+    const MAC_MINI =
+      'Thiết kế siêu nhỏ gọn cùng hiệu năng đỉnh cao! Mac mini tối ưu mượt mà mọi tác vụ đồ họa, giá chỉ từ 24.999.000đ. Mua ngay!';
+    const SANDALS =
+      'Đẹp! Bền! Rẻ! Dép quai ngang êm chân, chống trơn, nhiều màu, hợp mọi tuổi, đi biển, đi phố đều hợp. Chỉ 79k. Mua ngay, kẻo lỡ!';
+    const SLOWER = 'The video will play a little slower to match the voice.';
+    const TOO_LONG =
+      "The voice may run over 15 seconds and the video won't be made. Shorten the script.";
+
+    function renderScript(content: string) {
+      const calls = stubApi({
+        'GET /api/v1/runs/r1/review-tasks': {
+          status: 200,
+          body: [{ ...TASK, version: 3, currentRevisionId: 'rev1' }],
+        },
+        'GET /api/v1/review-tasks/t1/revisions': {
+          status: 200,
+          body: [
+            {
+              id: 'rev1',
+              runId: 'r1',
+              reviewTaskId: 't1',
+              revisionNumber: 1,
+              content,
+              createdBy: 'u1',
+              createdAt: '2026-10-11T00:00:00Z',
+            },
+          ],
+        },
+        [APPROVE]: { status: 200, body: { ...TASK, status: 'approved' } },
+      });
+      renderRoute('/', '/', <ApprovalPanel runId="r1" />);
+      return calls;
+    }
+
+    async function expectApproveEnabled() {
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
+          'aria-disabled',
+          'false',
+        ),
+      );
+    }
+
+    it('shows the estimate and the slower-video note for a script read in over 10 seconds', async () => {
+      renderScript(MAC_MINI);
+
+      expect(await screen.findByText(/≈ 11\.4 s/)).toBeInTheDocument();
+      const note = screen.getByText(SLOWER);
+      expect(note.closest('[aria-live="polite"]')).not.toBeNull();
+      expect(screen.queryByText(TOO_LONG)).not.toBeInTheDocument();
+      await expectApproveEnabled();
+    });
+
+    it('warns next to Approve when the voice may pass 15 seconds, and still approves', async () => {
+      const user = userEvent.setup();
+      const calls = renderScript(SANDALS);
+
+      expect(await screen.findByText(/≈ 15\.3 s/)).toBeInTheDocument();
+      const warning = screen.getByText(TOO_LONG);
+      const liveRegion = warning.closest('[aria-live="polite"]');
+      expect(liveRegion).not.toBeNull();
+      const approve = screen.getByRole('button', { name: 'Approve' });
+      expect(liveRegion?.nextElementSibling).toBeNull();
+      expect(liveRegion?.parentElement?.nextElementSibling).toContainElement(approve);
+      expect(screen.queryByText(SLOWER)).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Script to approve')).toHaveAccessibleDescription(TOO_LONG);
+      await expectApproveEnabled();
+
+      await user.click(approve);
+
+      await waitFor(() =>
+        expect(calls).toContainEqual({
+          method: 'POST',
+          path: '/api/v1/review-tasks/t1/approve',
+          body: { revisionId: 'rev1', expectedVersion: 3 },
+        }),
+      );
+    });
+
+    it('asks for a save before estimating an edited draft', async () => {
+      const user = userEvent.setup();
+      renderScript(SANDALS);
+
+      await screen.findByText(TOO_LONG);
+      await user.type(screen.getByLabelText('Script to approve'), ' Thêm');
+
+      const prompt = await screen.findByText('Save to check the reading time');
+      expect(prompt.closest('[aria-live="polite"]')).not.toBeNull();
+      expect(screen.queryByText(TOO_LONG)).not.toBeInTheDocument();
+      expect(screen.queryByText(/≈ \d/)).not.toBeInTheDocument();
+    });
+  });
 });

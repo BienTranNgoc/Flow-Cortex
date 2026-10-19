@@ -986,32 +986,36 @@ describe('RunProgressPage', () => {
       expect(leaving.defaultPrevented).toBe(true);
     });
 
-    it('warns while editing when the script is likely longer than the 10-second video', async () => {
+    const LONG_SCRIPT =
+      'Đẹp! Bền! Rẻ! Dép quai ngang êm chân, chống trơn, nhiều màu, hợp mọi tuổi, đi biển, đi phố đều hợp. Chỉ 79k. Mua ngay, kẻo lỡ!';
+    const OVER_LIMIT = /may run over 15 seconds and the video won't be made/;
+
+    it('warns when the saved script may run past 15 seconds, and asks for a save once it is edited', async () => {
       const user = userEvent.setup();
-      renderScript([{ ...REVISION, content: Array(30).fill('từ').join(' ') }]);
+      renderScript([{ ...REVISION, content: LONG_SCRIPT }]);
 
-      await screen.findByLabelText('Script to approve');
-      expect(screen.queryByText(/longer than the 10-second video/)).not.toBeInTheDocument();
-
-      await user.type(screen.getByLabelText('Script to approve'), ' thêm');
-
-      const warning = await screen.findByText(/longer than the 10-second video/);
+      const warning = await screen.findByText(OVER_LIMIT);
       expect(warning.closest('[aria-live="polite"]')).not.toBeNull();
       expect(screen.getByLabelText('Script to approve')).toHaveAccessibleDescription(
         warning.textContent ?? '',
       );
+
+      await user.type(screen.getByLabelText('Script to approve'), ' thêm');
+
+      expect(await screen.findByText('Save to check the reading time')).toBeInTheDocument();
+      expect(screen.queryByText(OVER_LIMIT)).not.toBeInTheDocument();
     });
 
     it('lets a long saved script be approved while the warning shows', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([{ ...REVISION, content: Array(31).fill('từ').join(' ') }], {
+      const calls = renderScript([{ ...REVISION, content: LONG_SCRIPT }], {
         [APPROVE]: {
           status: 200,
           body: { ...SCRIPT_TASK, status: 'approved', approvedRevisionId: 'rev1' },
         },
       });
 
-      expect(await screen.findByText(/longer than the 10-second video/)).toBeInTheDocument();
+      expect(await screen.findByText(OVER_LIMIT)).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Approve' }));
 
       await waitFor(() =>
