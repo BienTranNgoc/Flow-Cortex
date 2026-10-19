@@ -18,6 +18,7 @@ import {
   stepState,
   type StepChoice,
 } from './stepDisplay';
+import { displayInput } from './runInput';
 import { NO_MESSAGE } from './stepErrorMessages';
 import { useCancelRunMutation, useRunQuery } from './useWorkflows';
 
@@ -97,19 +98,6 @@ function StopControl({ runId, chargedCredits, onStopped }: Readonly<StopControlP
   );
 }
 
-/**
- * Runs written before uploads existed may hold a JSON reference as their input; that is never a
- * file name, so it is not shown.
- */
-function looksLikeJson(value: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return typeof parsed === 'object' && parsed !== null;
-  } catch {
-    return false;
-  }
-}
-
 /** The state `useTransitionNavigate` attaches when a member has just started this run. */
 function isFocusRequest(state: unknown): boolean {
   return (
@@ -184,7 +172,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const startsWithUpload = steps[0]?.mode === 'remote';
   const fileName =
-    startsWithUpload && run.input && !looksLikeJson(run.input) ? run.input : undefined;
+    startsWithUpload ? displayInput(run.input) : undefined;
   const failedWithoutStep =
     run.status === 'error' && !steps.some((step) => step.status === 'error');
   const backTo = workflowId ?? run.workflowId;

@@ -56,13 +56,16 @@ describe('RunsPage', () => {
       'GET /api/v1/runs': page([
         run({ id: 'r1', status: 'completed', input: 'douyin_p1.mp4' }),
         run({ id: 'r2', status: 'error', workflowId: 'wf-probe', workflowName: 'Probe a Video' }),
+        run({ id: 'r3', status: 'completed', workflowName: 'Product Video', input: '{"productName":"Mac mini"}' }),
       ]),
     });
     renderRuns();
 
     const rows = await screen.findAllByRole('listitem');
-    expect(rows).toHaveLength(2);
-    const [first, second] = rows as [HTMLElement, HTMLElement];
+    expect(rows).toHaveLength(3);
+    const [first, second, third] = rows as [HTMLElement, HTMLElement, HTMLElement];
+    expect(within(third).queryByText('Input')).not.toBeInTheDocument();
+    expect(third).not.toHaveTextContent('productName');
     expect(first).toHaveTextContent('Vietnamese Dub');
     expect(first).toHaveTextContent('douyin_p1.mp4');
     expect(first).toHaveTextContent('Succeeded');

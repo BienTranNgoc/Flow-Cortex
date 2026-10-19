@@ -2,6 +2,7 @@ import { authHeaders, listMyRuns, unwrap, type MemberRunResponse } from '@flow-c
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { displayInput } from '../features/workflow/runInput';
 import './RunsPage.css';
 
 type StatusFilter = 'all' | 'completed' | 'error' | 'waiting_approval' | 'running' | 'cancelled';
@@ -74,6 +75,7 @@ function useMyRunsQuery(filter: StatusFilter, page: number) {
 
 function RunRow({ run }: { readonly run: MemberRunResponse }) {
   const { label, tone } = statusDisplay(run.status);
+  const input = displayInput(run.input);
   return (
     <li className="runs-page__row">
       <div className="runs-page__row-main">
@@ -87,10 +89,10 @@ function RunRow({ run }: { readonly run: MemberRunResponse }) {
       </div>
 
       <dl className="runs-page__row-meta-grid">
-        {run.input && (
+        {input && (
           <div className="runs-page__row-input">
             <dt>Input</dt>
-            <dd>{run.input}</dd>
+            <dd>{input}</dd>
           </div>
         )}
         <div>
