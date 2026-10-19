@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import tempfile
 import wave
 from collections.abc import Callable
@@ -35,6 +36,10 @@ from .seedance_adapter import PROVIDER_SEEDANCE
 
 # Providers that fetch the reference image themselves from a URL instead of taking its bytes.
 _URL_REFERENCE_PROVIDERS = frozenset({PROVIDER_SEEDANCE})
+# The render step maps this output by name; every completed speech step must carry it.
+_WORDS_FILE = "words.json"
+
+log = logging.getLogger("flowcortex_provider_worker.capabilities")
 
 
 class UnsupportedCapability(ValueError):
@@ -143,11 +148,20 @@ def _generate_speech(
         "format": "wav",
     }
     manifest = json.dumps(data, ensure_ascii=False, sort_keys=True).encode()
+    words = json.dumps(
+        [
+            {"text": text, "startMs": start_ms, "endMs": end_ms}
+            for text, start_ms, end_ms in speech.words
+        ],
+        ensure_ascii=False,
+    ).encode()
+    log.info("speech word timings", extra={"wordCount": len(speech.words), "reused": False})
     return ProviderOutcome(
         data=data,
         files=(
             ProviderFile("speech.wav", speech.mime, speech.body),
             ProviderFile("manifest.json", "application/json", manifest),
+            ProviderFile(_WORDS_FILE, "application/json", words),
         ),
     )
 
@@ -375,6 +389,7 @@ def _reuse_existing_artifact(
 ) -> ProviderOutcome | None:
     wav_key = f"{context.output_prefix}speech.wav"
     manifest_key = f"{context.output_prefix}manifest.json"
+    words_key = f"{context.output_prefix}{_WORDS_FILE}"
     if context.storage.head_object(context.bucket, wav_key) is None:
         return None
     if context.storage.head_object(context.bucket, manifest_key) is None:
@@ -395,14 +410,26 @@ def _reuse_existing_artifact(
         return None
     if stored.idempotencyKey != expected_key:
         return None
+    # An artifact stored before word timings existed is regenerated so the step always has them.
+    if context.storage.head_object(context.bucket, words_key) is None:
+        return None
     wav_body = context.storage.fetch_bytes(context.bucket, wav_key, context.abort)
     if not _valid_wav(wav_body, stored.durationMs, identity.sample_rate):
         return None
+    raw_words = context.storage.fetch_bytes(context.bucket, words_key, context.abort)
+    try:
+        words = json.loads(raw_words)
+    except ValueError:
+        return None
+    if not isinstance(words, list):
+        return None
+    log.info("speech word timings", extra={"wordCount": len(words), "reused": True})
     return ProviderOutcome(
         data=stored.model_dump(mode="json"),
         files=(
             ProviderFile("speech.wav", "audio/wav", wav_body, stored=True),
             ProviderFile("manifest.json", "application/json", raw_manifest, stored=True),
+            ProviderFile(_WORDS_FILE, "application/json", raw_words, stored=True),
         ),
     )
 

@@ -108,6 +108,30 @@ def test_generate_script_uses_response_format_json_schema(monkeypatch: pytest.Mo
     assert "cta: Đặt mua ngay" in messages[1]["content"]
 
 
+def test_script_prompt_asks_for_speech_that_fits_the_fifteen_second_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _patch_urlopen(
+        monkeypatch,
+        _http_response(_ok_body(json.dumps({"script": "Mở đầu rồi lợi ích. Đặt mua ngay"}))),
+    )
+
+    _adapter().generate_script(SAMPLE_PAYLOAD)
+
+    system: str = captured["body"]["messages"][0]["content"]
+    duration = system[system.index("DURATION CONSTRAINTS:") :]
+    duration = duration[: duration.index("\n\n")]
+    assert "short (10-15 second) product advertisement" in system
+    assert "10-13 seconds" in duration
+    assert "never more than 15 seconds" in duration
+    assert "read out in full" in duration
+    assert "24.999.000đ is eleven spoken syllables" in duration
+    assert "adds a pause" in duration
+    assert "CTA, price and promotion" in duration
+    assert "22-30" not in system
+    assert "10-second" not in system
+
+
 def test_generate_script_sends_product_image_as_multimodal_input(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

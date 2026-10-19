@@ -5,12 +5,15 @@ import json
 import wave
 from typing import Any
 from unittest.mock import MagicMock
+from uuid import UUID
 
 import pytest
+from conftest import captured_logs
 from pydantic import ValidationError
 
 from flowcortex_worker.provider.adapter import (
     FixtureProviderAdapter,
+    SpeechArtifact,
     SpeechIdentity,
     SpeechRequest,
 )
@@ -193,7 +196,7 @@ def test_speech_is_typed_wav_that_fits_the_ten_second_video() -> None:
 
     ProviderSpeechData.model_validate(outcome.data)
     assert 4_000 <= outcome.data["durationMs"] <= 10_000
-    assert len(outcome.files) == 2
+    assert [file.name for file in outcome.files] == ["speech.wav", "manifest.json", "words.json"]
     assert outcome.data["sourceRevisionId"] == REVISION_ID
     assert outcome.data["provider"] == "fixture"
     assert len(outcome.data["idempotencyKey"]) == 64
@@ -222,36 +225,104 @@ def test_speech_generation_receives_the_job_kill_switch() -> None:
     assert abort is context.abort
 
 
-def test_speech_reuses_existing_artifact_when_manifest_matches() -> None:
-    storage = MagicMock()
-    request = ProviderJob.model_validate(
-        job(
-            "generate_speech",
-            "vi_voice_v1",
-            {"script": "Mua ngay hôm nay", "sourceRevisionId": REVISION_ID},
-        )
+def _speech_job(script: str = "Mua ngay hôm nay") -> ProviderJob:
+    return ProviderJob.model_validate(
+        job("generate_speech", "vi_voice_v1", {"script": script, "sourceRevisionId": REVISION_ID})
     )
-    assert isinstance(request.root, GenerateSpeechJob)
-    stored_wav = _wav(17_500)
-    identity = SpeechIdentity("fixture", "silence", "+0%", 16_000)
-    stored_manifest = {
+
+
+def test_speech_writes_word_timings_beside_the_audio() -> None:
+    with captured_logs() as lines:
+        outcome = execute(_speech_job(), FixtureProviderAdapter(), _empty_context())
+
+    [words] = [file for file in outcome.files if file.name == "words.json"]
+    assert words.mime == "application/json"
+    assert json.loads(words.body) == [
+        {"text": "Mua", "startMs": 0, "endMs": 1000},
+        {"text": "ngay", "startMs": 1000, "endMs": 2000},
+        {"text": "hôm", "startMs": 2000, "endMs": 3000},
+        {"text": "nay", "startMs": 3000, "endMs": 4000},
+    ]
+    assert "hôm" in words.body.decode("utf-8")
+    [logged] = [line for line in lines if "wordCount" in line]
+    assert logged["wordCount"] == 4
+    assert "hôm" not in json.dumps(lines, ensure_ascii=False)
+
+
+def test_speech_writes_empty_word_timings_when_the_provider_reports_none() -> None:
+    adapter = MagicMock()
+    adapter.speech_identity.return_value = SpeechIdentity("edge", "voice", "+0%", 24_000)
+    adapter.generate_speech.return_value = SpeechArtifact(b"wav", 9_000, "edge", "voice", "+0%")
+
+    outcome = execute(_speech_job(), adapter, _empty_context())
+
+    assert [file.name for file in outcome.files] == ["speech.wav", "manifest.json", "words.json"]
+    assert json.loads(outcome.files[2].body) == []
+
+
+def _stored_speech(identity: SpeechIdentity, duration_ms: int) -> tuple[bytes, bytes]:
+    manifest = {
         "profile": "vi_voice_v1",
-        "durationMs": 17_500,
+        "durationMs": duration_ms,
         "provider": identity.provider,
         "voice": identity.voice,
-        "speed": "+0%",
+        "speed": identity.speed,
         "sourceRevisionId": REVISION_ID,
         "idempotencyKey": _speech_idempotency_key(
-            SpeechRequest("Mua ngay hôm nay", request.root.params.payload.sourceRevisionId),
-            identity,
+            SpeechRequest("Mua ngay hôm nay", UUID(REVISION_ID)), identity
         ),
         "format": "wav",
     }
-    storage.head_object.side_effect = [{}, {}]
-    storage.fetch_bytes.side_effect = [
-        json.dumps(stored_manifest, ensure_ascii=False, sort_keys=True).encode("utf-8"),
-        stored_wav,
-    ]
+    return (
+        json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8"),
+        _wav(duration_ms),
+    )
+
+
+def _storage_holding(objects: dict[str, bytes]) -> Any:
+    storage = MagicMock()
+    storage.head_object.side_effect = lambda bucket, key: (
+        {} if key.rsplit("/", 1)[-1] in objects else None
+    )
+    storage.fetch_bytes.side_effect = lambda bucket, key, abort: objects[key.rsplit("/", 1)[-1]]
+    return storage
+
+
+def test_speech_regenerates_a_stored_artifact_without_word_timings() -> None:
+    identity = SpeechIdentity("fixture", "silence", "+0%", 16_000)
+    manifest, wav = _stored_speech(identity, 17_500)
+    storage = _storage_holding({"speech.wav": wav, "manifest.json": manifest})
+    adapter = MagicMock(wraps=FixtureProviderAdapter())
+    adapter.speech_identity.return_value = identity
+
+    outcome = execute(
+        _speech_job(),
+        adapter,
+        ExecutionContext(
+            storage=storage,
+            bucket=BUCKET,
+            output_prefix=f"runs/{RUN_ID}/steps/3/attempts/1/",
+            abort=MagicMock(),
+        ),
+    )
+
+    adapter.generate_speech.assert_called_once()
+    assert not any(file.stored for file in outcome.files)
+    assert [file.name for file in outcome.files] == ["speech.wav", "manifest.json", "words.json"]
+
+
+def test_speech_reuses_existing_artifact_when_manifest_matches() -> None:
+    request = _speech_job()
+    assert isinstance(request.root, GenerateSpeechJob)
+    identity = SpeechIdentity("fixture", "silence", "+0%", 16_000)
+    raw_manifest, stored_wav = _stored_speech(identity, 17_500)
+    stored_manifest = json.loads(raw_manifest)
+    stored_words = json.dumps(
+        [{"text": "Mua", "startMs": 0, "endMs": 400}], ensure_ascii=False
+    ).encode("utf-8")
+    storage = _storage_holding(
+        {"speech.wav": stored_wav, "manifest.json": raw_manifest, "words.json": stored_words}
+    )
 
     adapter = MagicMock()
     adapter.speech_identity.return_value = identity
@@ -274,6 +345,8 @@ def test_speech_reuses_existing_artifact_when_manifest_matches() -> None:
     assert outcome.files[1].body.decode() == json.dumps(
         stored_manifest, ensure_ascii=False, sort_keys=True
     )
+    assert [file.name for file in outcome.files] == ["speech.wav", "manifest.json", "words.json"]
+    assert outcome.files[2].body == stored_words
     adapter.generate_speech.assert_not_called()
 
 

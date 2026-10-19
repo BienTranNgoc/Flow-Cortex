@@ -14,8 +14,10 @@ import io
 import os
 import tempfile
 import wave
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import edge_tts
 from aiohttp import ClientError, WSServerHandshakeError
@@ -29,10 +31,11 @@ from edge_tts.exceptions import (
 
 from ..errors import PermanentError, TransientError
 from ..storage import TEMP_PREFIX
-from .adapter import Abort, SpeechArtifact, SpeechIdentity, SpeechRequest
+from .adapter import Abort, SpeechArtifact, SpeechIdentity, SpeechRequest, SpeechWord
 from .contracts.provider_job import ProductAdPayload
 
 PROVIDER_EDGE = "edge"
+_TICKS_PER_MS = 10_000
 DEFAULT_EDGE_VOICE = "vi-VN-NamMinhNeural"
 DEFAULT_EDGE_RATE = "+0%"
 DEFAULT_EDGE_TIMEOUT_SECONDS = 60.0
@@ -65,7 +68,7 @@ class EdgeSpeechAdapter:
             raise PermanentError("provider_request_failed", "speech script is blank")
         abort.check()
         try:
-            mp3 = _run_download(request.script, self.config, abort)
+            mp3, words = _run_download(request.script, self.config, abort)
         except asyncio.CancelledError as exc:
             # Only a kill cancels the download; check() turns it into the kill's reason.
             abort.check()
@@ -110,17 +113,22 @@ class EdgeSpeechAdapter:
             provider=PROVIDER_EDGE,
             voice=self.config.voice,
             speed=self.config.rate,
+            words=words,
         )
 
 
-def _run_download(script: str, config: EdgeConfig, abort: Abort) -> bytes:
+def _run_download(
+    script: str, config: EdgeConfig, abort: Abort
+) -> tuple[bytes, tuple[SpeechWord, ...]]:
     # ProactorEventLoop needs named-pipe access that restricted Windows runners may deny.
     loop_factory = asyncio.SelectorEventLoop if os.name == "nt" else None
     with asyncio.Runner(loop_factory=loop_factory) as runner:
         return runner.run(_cancellable_download(script, config, abort))
 
 
-async def _cancellable_download(script: str, config: EdgeConfig, abort: Abort) -> bytes:
+async def _cancellable_download(
+    script: str, config: EdgeConfig, abort: Abort
+) -> tuple[bytes, tuple[SpeechWord, ...]]:
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
     assert task is not None
@@ -134,15 +142,35 @@ async def _cancellable_download(script: str, config: EdgeConfig, abort: Abort) -
     return await asyncio.wait_for(_download_mp3(script, config), config.timeout_seconds)
 
 
-async def _download_mp3(script: str, config: EdgeConfig) -> bytes:
+async def _download_mp3(
+    script: str, config: EdgeConfig
+) -> tuple[bytes, tuple[SpeechWord, ...]]:
     chunks = bytearray()
-    communicate = edge_tts.Communicate(script, voice=config.voice, rate=config.rate)
+    words: list[SpeechWord] = []
+    communicate = edge_tts.Communicate(
+        script, voice=config.voice, rate=config.rate, boundary="WordBoundary"
+    )
     async for chunk in communicate.stream():
         if chunk.get("type") == "audio":
             chunks.extend(chunk["data"])
+        elif chunk.get("type") == "WordBoundary" and (word := _boundary_word(chunk)):
+            words.append(word)
     if not chunks:
         raise NoAudioReceived("Edge TTS produced no audio")
-    return bytes(chunks)
+    return bytes(chunks), tuple(words)
+
+
+def _boundary_word(chunk: Mapping[str, Any]) -> SpeechWord | None:
+    # Timings only feed subtitles, so a boundary missing a field is dropped rather than failing
+    # the speech. Edge reports offsets and durations in 100 ns ticks.
+    text, offset, duration = chunk.get("text"), chunk.get("offset"), chunk.get("duration")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    if not isinstance(offset, int | float) or not isinstance(duration, int | float):
+        return None
+    return SpeechWord(
+        text, round(offset / _TICKS_PER_MS), round((offset + duration) / _TICKS_PER_MS)
+    )
 
 
 def _to_wav(mp3: bytes, abort: Abort) -> bytes:

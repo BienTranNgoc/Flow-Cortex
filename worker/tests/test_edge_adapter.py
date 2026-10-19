@@ -80,10 +80,12 @@ def _speak(abort: Any = None) -> None:
 def test_edge_speech_produces_valid_wav_and_safe_manifest(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def download(script: str, config: edge_adapter.EdgeConfig, abort: Any) -> bytes:
+    def download(
+        script: str, config: edge_adapter.EdgeConfig, abort: Any
+    ) -> tuple[bytes, tuple[tuple[str, int, int], ...]]:
         assert script == "Nội dung bí mật"
         assert config.voice == edge_adapter.DEFAULT_EDGE_VOICE
-        return b"mp3"
+        return b"mp3", (("Nội", 100, 300),)
 
     monkeypatch.setattr(edge_adapter, "_run_download", download)
     monkeypatch.setattr(edge_adapter, "_to_wav", lambda body, abort: _wav())
@@ -94,7 +96,8 @@ def test_edge_speech_produces_valid_wav_and_safe_manifest(
     assert outcome.data["provider"] == "edge"
     assert outcome.data["sourceRevisionId"] == str(REVISION_ID)
     assert len(outcome.data["idempotencyKey"]) == 64
-    assert [item.name for item in outcome.files] == ["speech.wav", "manifest.json"]
+    assert [item.name for item in outcome.files] == ["speech.wav", "manifest.json", "words.json"]
+    assert json.loads(outcome.files[2].body) == [{"text": "Nội", "startMs": 100, "endMs": 300}]
     manifest = json.loads(outcome.files[1].body)
     assert manifest == outcome.data
     assert "Nội dung bí mật" not in outcome.files[1].body.decode()
@@ -103,8 +106,10 @@ def test_edge_speech_produces_valid_wav_and_safe_manifest(
 
 
 def test_idempotency_key_changes_with_voice(monkeypatch: pytest.MonkeyPatch) -> None:
-    def download(script: str, config: edge_adapter.EdgeConfig, abort: Any) -> bytes:
-        return b"mp3"
+    def download(
+        script: str, config: edge_adapter.EdgeConfig, abort: Any
+    ) -> tuple[bytes, tuple[tuple[str, int, int], ...]]:
+        return b"mp3", ()
 
     monkeypatch.setattr(edge_adapter, "_run_download", download)
     monkeypatch.setattr(edge_adapter, "_to_wav", lambda body, abort: _wav())
@@ -208,6 +213,57 @@ def test_response_failures_are_permanent_with_their_own_message(
     assert raised.value.message == message
 
 
+def test_word_boundaries_become_millisecond_word_timings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: dict[str, Any] = {}
+
+    class TimedCommunicate:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            built["kwargs"] = kwargs
+
+        async def stream(self) -> Any:
+            yield {"type": "audio", "data": b"mp3"}
+            boundaries = (("Giá", 1_000_000, 3_300_000), ("chỉ", 4_200_000, 2_900_000))
+            for text, offset, duration in boundaries:
+                yield {"type": "WordBoundary", "offset": offset, "duration": duration, "text": text}
+
+    monkeypatch.setattr("edge_tts.Communicate", TimedCommunicate)
+    monkeypatch.setattr(edge_adapter, "_to_wav", lambda body, abort: _wav())
+
+    with captured_logs() as lines:
+        speech = edge_adapter.EdgeSpeechAdapter(edge_adapter.EdgeConfig()).generate_speech(
+            SpeechRequest("Giá chỉ", REVISION_ID), MagicMock()
+        )
+
+    assert speech.words == (("Giá", 100, 430), ("chỉ", 420, 710))
+    assert built["kwargs"]["boundary"] == "WordBoundary"
+    assert "Giá" not in json.dumps(lines, ensure_ascii=False)
+
+
+def test_a_boundary_missing_its_timing_is_dropped_and_the_speech_completes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class PartlyTimedCommunicate:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def stream(self) -> Any:
+            yield {"type": "audio", "data": b"mp3"}
+            timed = {"offset": 1_000_000, "duration": 3_300_000, "text": "Giá"}
+            yield {"type": "WordBoundary", **timed}
+            yield {"type": "WordBoundary", "duration": 2_900_000, "text": "chỉ"}
+
+    monkeypatch.setattr("edge_tts.Communicate", PartlyTimedCommunicate)
+    monkeypatch.setattr(edge_adapter, "_to_wav", lambda body, abort: _wav())
+
+    speech = edge_adapter.EdgeSpeechAdapter(edge_adapter.EdgeConfig()).generate_speech(
+        SpeechRequest("Giá chỉ", REVISION_ID), MagicMock()
+    )
+
+    assert speech.words == (("Giá", 100, 430),)
+
+
 def test_stream_without_audio_chunks_is_transient(monkeypatch: pytest.MonkeyPatch) -> None:
     class SilentCommunicate:
         def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -289,8 +345,10 @@ def test_ffmpeg_failure_is_permanent() -> None:
 
 
 def test_invalid_audio_is_permanent(monkeypatch: pytest.MonkeyPatch) -> None:
-    def download(script: str, config: edge_adapter.EdgeConfig, abort: Any) -> bytes:
-        return b"not-mp3"
+    def download(
+        script: str, config: edge_adapter.EdgeConfig, abort: Any
+    ) -> tuple[bytes, tuple[tuple[str, int, int], ...]]:
+        return b"not-mp3", ()
 
     monkeypatch.setattr(edge_adapter, "_run_download", download)
     monkeypatch.setattr(

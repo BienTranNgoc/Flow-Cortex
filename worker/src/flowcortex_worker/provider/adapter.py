@@ -8,7 +8,7 @@ import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import NamedTuple, Protocol
 from uuid import UUID
 
 from ..errors import PermanentError
@@ -25,6 +25,14 @@ class Abort(Protocol):
     def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]: ...
 
 
+class SpeechWord(NamedTuple):
+    """One spoken word and when it is heard, in milliseconds from the start of the speech."""
+
+    text: str
+    start_ms: int
+    end_ms: int
+
+
 @dataclass(frozen=True)
 class SpeechArtifact:
     body: bytes
@@ -33,6 +41,7 @@ class SpeechArtifact:
     voice: str
     speed: str
     mime: str = "audio/wav"
+    words: tuple[SpeechWord, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -189,7 +198,7 @@ class FixtureProviderAdapter:
 
     def generate_speech(self, request: SpeechRequest, abort: Abort) -> SpeechArtifact:
         abort.check()
-        # Capped at the 10 s video (contracts/limits.json productVideoDurationSeconds): the
+        # Kept within the speech limit (contracts/limits.json productVideoMaxSpeechSeconds): the
         # backend fails a longer speech step, and the offline path must still complete a run.
         duration_ms = min(10_000, max(4_000, len(request.script) * 55))
         frames = duration_ms * 16
@@ -199,7 +208,18 @@ class FixtureProviderAdapter:
             wav.setsampwidth(2)
             wav.setframerate(16_000)
             wav.writeframes(b"\0\0" * frames)
-        return SpeechArtifact(output.getvalue(), duration_ms, "fixture", "silence", "+0%")
+        tokens = request.script.split()
+        words = tuple(
+            SpeechWord(
+                token,
+                index * duration_ms // len(tokens),
+                (index + 1) * duration_ms // len(tokens),
+            )
+            for index, token in enumerate(tokens)
+        )
+        return SpeechArtifact(
+            output.getvalue(), duration_ms, "fixture", "silence", "+0%", words=words
+        )
 
     def video_identity(self) -> VideoIdentity:
         return VideoIdentity(
