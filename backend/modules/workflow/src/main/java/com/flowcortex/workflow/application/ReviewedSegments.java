@@ -16,7 +16,7 @@ import java.util.Objects;
 final class ReviewedSegments {
 
     /** How many times its translation limit a reviewed line may run before the approval is refused. */
-    private static final int LIMIT_FACTOR = 2;
+    static final int LIMIT_FACTOR = 2;
 
     private ReviewedSegments() {
     }

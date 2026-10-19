@@ -20,8 +20,9 @@ import org.springframework.stereotype.Component;
 /**
  * {@code translate} — turns the transcript's segments into one Vietnamese line each, every line within
  * the characters its slot can be read in. An answer with a wrong line count or a line over its limit
- * is asked for once more, naming the offending lines; a second such answer fails the step
- * {@code translation_invalid}.
+ * is asked for once more, naming the offending lines. The second answer is kept when its lines fit within
+ * what a reviewer may approve (the limit times {@link ReviewedSegments#LIMIT_FACTOR}); otherwise the step
+ * fails {@code translation_invalid}.
  */
 @Component
 class TranslateStepExecutor implements StepExecutor {
@@ -79,12 +80,16 @@ class TranslateStepExecutor implements StepExecutor {
         }
         String prompt = prompt(segments);
         Map<Integer, String> lines = ask(prompt);
-        List<String> problems = problems(segments, lines);
+        List<String> problems = problems(segments, lines, 1);
         if (!problems.isEmpty()) {
             LOG.info("Translation answer not accepted, asking once more: {}", problems);
             lines = ask(prompt + "\n\nYour previous answer was not accepted:\n" + String.join("\n", problems)
                     + "\nAnswer again with every line.");
-            problems = problems(segments, lines);
+            List<String> overLimit = problems(segments, lines, 1);
+            if (!overLimit.isEmpty()) {
+                LOG.info("Translation answer kept for review with lines over their limit: {}", overLimit);
+            }
+            problems = problems(segments, lines, ReviewedSegments.LIMIT_FACTOR);
             if (!problems.isEmpty()) {
                 LOG.warn("Translation answer not accepted after asking again: {}", problems);
                 throw new StepFailedException("translation_invalid",
@@ -116,7 +121,7 @@ class TranslateStepExecutor implements StepExecutor {
     }
 
     /** Why the answer cannot be used, one entry per offending line; empty when it can. Never quotes the text. */
-    private List<String> problems(List<DubSegments.Segment> segments, Map<Integer, String> lines) {
+    private List<String> problems(List<DubSegments.Segment> segments, Map<Integer, String> lines, int factor) {
         if (lines == null) {
             return List.of("the answer was not a list of {index, vi} entries");
         }
@@ -128,7 +133,7 @@ class TranslateStepExecutor implements StepExecutor {
         for (DubSegments.Segment segment : segments) {
             indexes.add(segment.index());
             String line = lines.get(segment.index());
-            int limit = DubSegments.limit(dub.charsPerSecond(), segment);
+            int limit = factor * DubSegments.limit(dub.charsPerSecond(), segment);
             if (line == null) {
                 problems.add("line " + segment.index() + ": missing");
             } else if (line.isBlank()) {

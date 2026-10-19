@@ -97,6 +97,27 @@ class TranslateStepExecutorTest {
     }
 
     @Test
+    void aLineStillOverItsLimitAfterTheReAskIsKeptForReviewWithinTwiceTheLimit() {
+        when(gemini.generateJson(anyString(), anyString()))
+                .thenReturn(answer("a".repeat(40), LINE_2), answer("a".repeat(66), LINE_2));
+
+        String output = run(new TranslateStepExecutor(gemini, dub()));
+
+        verify(gemini, times(2)).generateJson(anyString(), anyString());
+        assertThat(output).contains("\"vi\":\"" + "a".repeat(66) + "\"");
+    }
+
+    @Test
+    void aLineOverTwiceItsLimitAfterTheReAskFailsTranslationInvalid() {
+        when(gemini.generateJson(anyString(), anyString()))
+                .thenReturn(answer("a".repeat(40), LINE_2), answer("a".repeat(67), LINE_2));
+
+        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub())))
+                .isInstanceOfSatisfying(StepFailedException.class,
+                        e -> assertThat(e.code()).isEqualTo("translation_invalid"));
+    }
+
+    @Test
     void theLimitFollowsTheConfiguredRate() {
         when(gemini.generateJson(anyString(), anyString()))
                 .thenReturn(answer("a".repeat(27), LINE_2), answer("a".repeat(26), LINE_2));
