@@ -65,7 +65,7 @@ export function App() {
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
-              {demoPagesEnabled() && <Route path="runs" element={<RunsPage />} />}
+              <Route path="runs" element={<RunsPage />} />
               <Route path="runs/:runId" element={<RunProgressPage />} />
               {demoPagesEnabled() && <Route path="integrations" element={<IntegrationsPage />} />}
               <Route path="docs" element={<DocsPage />} />

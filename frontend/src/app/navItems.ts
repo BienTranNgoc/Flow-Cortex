@@ -10,12 +10,10 @@ export interface PrimaryNavItem {
 const CORE_NAV_ITEMS: readonly PrimaryNavItem[] = [
   { to: '/', label: 'Home', end: true },
   { to: '/workflows', label: 'Workflows' },
+  { to: '/runs', label: 'Runs' },
 ];
 
-const DEMO_NAV_ITEMS: readonly PrimaryNavItem[] = [
-  { to: '/runs', label: 'Runs' },
-  { to: '/integrations', label: 'Integrations' },
-];
+const DEMO_NAV_ITEMS: readonly PrimaryNavItem[] = [{ to: '/integrations', label: 'Integrations' }];
 
 /** Header items; the demo pages join only while their flag is on, read on every call like the flag itself. */
 export function primaryNavItems(): readonly PrimaryNavItem[] {

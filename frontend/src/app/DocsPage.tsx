@@ -121,14 +121,7 @@ Content-Type: application/json
             </li>
             <li>
               <strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays{' '}
-              <em>Waiting for review</em>
-              {showDemoPages ? (
-                <>
-                  {' '}on the <Link to="/runs">Runs</Link> page until you act.
-                </>
-              ) : (
-                ' on the run page until you act.'
-              )}
+              <em>Waiting for review</em> on the <Link to="/runs">Runs</Link> page until you act.
             </li>
             {showDemoPages && (
               <li>

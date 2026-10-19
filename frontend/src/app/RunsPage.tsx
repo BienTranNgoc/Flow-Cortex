@@ -1,32 +1,48 @@
-import { useMemo, useState } from 'react';
+import { authHeaders, listMyRuns, unwrap, type MemberRunResponse } from '@flow-cortex/api-client';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DEMO_RUNS, type DemoRun } from './runsDemo';
 import './RunsPage.css';
 
-type StatusFilter = 'all' | 'success' | 'failure' | 'waiting' | 'running';
+type StatusFilter = 'all' | 'completed' | 'error' | 'waiting_approval' | 'running' | 'cancelled';
+type Tone = 'success' | 'failure' | 'waiting' | 'running' | 'cancelled';
 
-const STATUS_LABEL: Record<StatusFilter, string> = {
-  all: 'All',
-  success: 'Succeeded',
-  failure: 'Failed',
-  waiting: 'Waiting for review',
-  running: 'Running',
+interface FilterOption {
+  readonly label: string;
+  readonly emptyText: string;
+}
+
+const FILTERS: Record<StatusFilter, FilterOption> = {
+  all: { label: 'All', emptyText: "You haven't run a workflow yet." },
+  completed: { label: 'Succeeded', emptyText: 'No succeeded runs.' },
+  error: { label: 'Failed', emptyText: 'No failed runs.' },
+  waiting_approval: { label: 'Waiting for review', emptyText: 'No runs waiting for review.' },
+  running: { label: 'Running', emptyText: 'No running runs.' },
+  cancelled: { label: 'Cancelled', emptyText: 'No cancelled runs.' },
 };
 
-const STATUS_TONE: Record<DemoRun['status'], string> = {
-  success: 'runs-page__pill--success',
-  failure: 'runs-page__pill--failure',
-  waiting: 'runs-page__pill--waiting',
-  running: 'runs-page__pill--running',
+const FILTER_ORDER: readonly StatusFilter[] = [
+  'all',
+  'completed',
+  'error',
+  'waiting_approval',
+  'running',
+  'cancelled',
+];
+
+// A stopping run keeps running until its in-flight step finishes, so it reads as Running.
+const STATUS_DISPLAY: Readonly<Record<string, { label: string; tone: Tone }>> = {
+  completed: { label: 'Succeeded', tone: 'success' },
+  error: { label: 'Failed', tone: 'failure' },
+  waiting_approval: { label: 'Waiting for review', tone: 'waiting' },
+  running: { label: 'Running', tone: 'running' },
+  cancelling: { label: 'Running', tone: 'running' },
+  cancelled: { label: 'Cancelled', tone: 'cancelled' },
 };
 
-const TRIGGER_LABEL: Record<DemoRun['trigger'], string> = {
-  manual: 'Manual',
-  webhook: 'Webhook',
-  schedule: 'Scheduled',
-};
-
-const FILTERS: readonly StatusFilter[] = ['all', 'success', 'failure', 'waiting', 'running'];
+function statusDisplay(status: string): { label: string; tone: Tone } {
+  return STATUS_DISPLAY[status] ?? { label: status, tone: 'cancelled' };
+}
 
 function formatDuration(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -38,55 +54,74 @@ function formatDuration(seconds: number): string {
   return remMins > 0 ? `${hours}h ${remMins}m` : `${hours}h`;
 }
 
-function formatRelative(startedAt: string, finishedAt: string | undefined): string {
-  const end = finishedAt ? new Date(finishedAt) : new Date();
-  const diffMs = end.getTime() - new Date(startedAt).getTime();
-  const mins = Math.max(0, Math.round(diffMs / 60_000));
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.round(hours / 24)}d`;
+/** A run without `finishedAt` has not ended, so its duration is the time elapsed so far. */
+function runDuration(run: MemberRunResponse): string {
+  const end = run.finishedAt ? new Date(run.finishedAt).getTime() : Date.now();
+  return formatDuration(Math.max(0, (end - new Date(run.startedAt).getTime()) / 1000));
 }
 
-function CopyButton({ value }: { readonly value: string }) {
-  const [copied, setCopied] = useState(false);
+const startedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function useMyRunsQuery(filter: StatusFilter, page: number) {
+  return useQuery({
+    queryKey: ['my-runs', filter, page],
+    queryFn: () =>
+      unwrap(listMyRuns({ page, ...(filter === 'all' ? {} : { status: filter }) }, authHeaders())),
+    // Keeps the list and pager mounted between pages, so keyboard focus stays on Next/Previous.
+    placeholderData: keepPreviousData,
+  });
+}
+
+function RunRow({ run }: { readonly run: MemberRunResponse }) {
+  const { label, tone } = statusDisplay(run.status);
   return (
-    <button
-      type="button"
-      className="runs-page__copy"
-      aria-label={`Copy ${value}`}
-      title={`Copy ${value}`}
-      onClick={() => {
-        void navigator.clipboard.writeText(value).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    >
-      {copied ? (
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 12l5 5 9-11" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="9" y="9" width="11" height="11" rx="2" />
-          <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-        </svg>
-      )}
-    </button>
+    <li className="runs-page__row">
+      <div className="runs-page__row-main">
+        <Link to={`/workflows/${run.workflowId}/runs/${run.id}`} className="runs-page__row-name">
+          {run.workflowName}
+        </Link>
+        <span className={`runs-page__pill runs-page__pill--${tone}`} data-tone={tone}>
+          {tone === 'running' && <span className="runs-page__pill-spinner" aria-hidden="true" />}
+          {label}
+        </span>
+      </div>
+
+      <dl className="runs-page__row-meta-grid">
+        {run.input && (
+          <div className="runs-page__row-input">
+            <dt>Input</dt>
+            <dd>{run.input}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Started</dt>
+          <dd>
+            <time dateTime={run.startedAt}>{startedFormat.format(new Date(run.startedAt))}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Duration</dt>
+          <dd>{run.finishedAt ? runDuration(run) : `${runDuration(run)} so far`}</dd>
+        </div>
+      </dl>
+    </li>
   );
 }
 
+/** `/runs` — the signed-in member's own runs, newest first, filtered by status on the server. */
 export function RunsPage() {
   const [filter, setFilter] = useState<StatusFilter>('all');
-  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const runsQuery = useMyRunsQuery(filter, page);
+  const data = runsQuery.isError ? undefined : runsQuery.data;
 
-  const visible = useMemo(() => {
-    return DEMO_RUNS.filter((run) => filter === 'all' || run.status === filter).filter((run) =>
-      query.trim() === '' ? true : run.workflowName.toLowerCase().includes(query.trim().toLowerCase()),
-    );
-  }, [filter, query]);
+  const choose = (next: StatusFilter) => {
+    setFilter(next);
+    setPage(0);
+  };
+
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  const hasNext = data ? (data.page + 1) * data.size < data.total : false;
 
   return (
     <main className="runs-page">
@@ -98,125 +133,88 @@ export function RunsPage() {
         </p>
       </header>
 
-      <div className="runs-page__controls">
-        <input
-          className="runs-page__search"
-          type="search"
-          placeholder="Search by workflow name…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label="Search runs"
-        />
-        <fieldset className="runs-page__filters">
-          <legend className="visually-hidden">Filter by status</legend>
-          {FILTERS.map((value) => (
+      <fieldset className="runs-page__filters">
+        <legend className="visually-hidden">Filter by status</legend>
+        {FILTER_ORDER.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={filter === value}
+            className={`runs-page__filter${filter === value ? ' is-active' : ''}`}
+            onClick={() => choose(value)}
+          >
+            {FILTERS[value].label}
+          </button>
+        ))}
+      </fieldset>
+
+      {runsQuery.isPending && <output className="runs-page__status">Loading runs…</output>}
+
+      {runsQuery.isError && (
+        <div role="alert" className="runs-page__error">
+          <p>Couldn&apos;t load your runs. Try again.</p>
+          <button
+            type="button"
+            className="cortex-btn cortex-btn--ghost runs-page__action"
+            onClick={() => void runsQuery.refetch()}
+            disabled={runsQuery.isFetching}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {data?.total === 0 && (
+        <div className="runs-page__empty">
+          <p role="status">{FILTERS[filter].emptyText}</p>
+          {filter === 'all' ? (
+            <Link to="/workflows" className="cortex-btn cortex-btn--ghost runs-page__action">
+              Workflows
+            </Link>
+          ) : (
             <button
-              key={value}
               type="button"
-              aria-pressed={filter === value}
-              className={`runs-page__filter${filter === value ? ' is-active' : ''}`}
-              onClick={() => setFilter(value)}
+              className="cortex-btn cortex-btn--ghost runs-page__action"
+              onClick={() => choose('all')}
             >
-              {STATUS_LABEL[value]}
+              Show all
             </button>
-          ))}
-        </fieldset>
-      </div>
+          )}
+        </div>
+      )}
 
-      {visible.length === 0 ? (
-        <p className="runs-page__empty">No runs match the current filter.</p>
-      ) : (
-        <ul className="runs-page__list">
-          {visible.map((run) => {
-            const durationSec = run.finishedAt
-              ? Math.max(0, (new Date(run.finishedAt).getTime() - new Date(run.startedAt).getTime()) / 1000)
-              : run.expectedDurationSec;
-            return (
-              <li key={run.id} className="runs-page__row">
-                <div className="runs-page__row-main">
-                  <Link to={`/runs/${run.id}`} className="runs-page__row-name">
-                    {run.workflowName}
-                  </Link>
-                  <span
-                    className={`runs-page__pill ${STATUS_TONE[run.status]}`}
-                    data-status={run.status}
-                  >
-                    {run.status === 'running' && (
-                      <span className="runs-page__pill-spinner" aria-hidden="true" />
-                    )}
-                    {STATUS_LABEL[run.status]}
-                  </span>
-                </div>
+      {data && data.total > 0 && (
+        <>
+          <ul className="runs-page__list" aria-busy={runsQuery.isPlaceholderData}>
+            {data.items.map((run) => (
+              <RunRow key={run.id} run={run} />
+            ))}
+          </ul>
 
-                <dl className="runs-page__row-meta-grid">
-                  <div>
-                    <dt>Run ID</dt>
-                    <dd>
-                      <code className="runs-page__run-id">#{run.runHash}</code>
-                      <CopyButton value={run.id} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Trigger</dt>
-                    <dd className="runs-page__trigger">
-                      <span className="runs-page__trigger-dot" data-trigger={run.trigger} aria-hidden="true" />
-                      {TRIGGER_LABEL[run.trigger]}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Started</dt>
-                    <dd>{formatRelative(run.startedAt, undefined)} ago</dd>
-                  </div>
-                  <div>
-                    <dt>Duration</dt>
-                    <dd>
-                      {run.finishedAt
-                        ? formatDuration(durationSec)
-                        : `${formatDuration(durationSec)} · running`}
-                    </dd>
-                  </div>
-                </dl>
-
-                {run.errorMessage && (
-                  <output className="runs-page__row-error">
-                    {run.errorMessage}
-                  </output>
-                )}
-
-                <div className="runs-page__row-actions">
-                  {run.status === 'failure' && (
-                    <button
-                      type="button"
-                      className="cortex-btn cortex-btn--ghost runs-page__retry"
-                      aria-label={`Retry ${run.workflowName}`}
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        width="14"
-                        height="14"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8" />
-                        <path d="M21 3v5h-5" />
-                        <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16" />
-                        <path d="M3 21v-5h5" />
-                      </svg>
-                      Retry
-                    </button>
-                  )}
-                  <Link to={`/runs/${run.id}`} className="runs-page__row-link">
-                    View run detail →
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+          <nav className="runs-page__pager" aria-label="Run pages">
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--ghost runs-page__action"
+              aria-label="Previous page"
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
+              disabled={page === 0}
+            >
+              ← Previous
+            </button>
+            <span className="runs-page__pager-label">
+              Page {data.page + 1} of {pageCount} · {data.total} {data.total === 1 ? 'run' : 'runs'}
+            </span>
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--ghost runs-page__action"
+              aria-label="Next page"
+              onClick={() => setPage((current) => current + 1)}
+              disabled={!hasNext}
+            >
+              Next →
+            </button>
+          </nav>
+        </>
       )}
     </main>
   );

@@ -50,7 +50,7 @@ describe('App', () => {
     expect(nav).toHaveTextContent('Home');
     expect(nav).toHaveTextContent('Workflows');
     expect(nav).toHaveTextContent('Docs');
-    expect(nav).not.toHaveTextContent('Runs');
+    expect(nav).toHaveTextContent('Runs');
     expect(nav).not.toHaveTextContent('Integrations');
     expect(consoleError.mock.calls.filter(([first]) => first === 'client_error')).toEqual([
       ['client_error', { route: '/', name: 'TypeError' }],
@@ -90,24 +90,43 @@ describe('App', () => {
     consoleError.mockRestore();
   });
 
-  it.each(['/runs', '/integrations'])(
-    'sends %s to / while the demo pages are off',
-    async (path) => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      stubApi(MEMBER_ME);
-      setToken('t', true);
-      window.history.pushState({}, '', path);
+  it('sends /integrations to / while the demo pages are off', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubApi(MEMBER_ME);
+    setToken('t', true);
+    window.history.pushState({}, '', '/integrations');
 
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+
+    setToken(null);
+    vi.unstubAllGlobals();
+    consoleError.mockRestore();
+  });
+
+  it('opens the Runs page with the demo pages off', async () => {
+    stubApi({
+      ...MEMBER_ME,
+      'GET /api/v1/runs': { status: 200, body: { items: [], page: 0, size: 20, total: 0 } },
+    });
+    setToken('t', true);
+    window.history.pushState({}, '', '/runs');
+
+    try {
       render(<App />);
 
-      expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
-      expect(window.location.pathname).toBe('/');
-
+      expect(await screen.findByText("You haven't run a workflow yet.")).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/runs');
+      const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+      expect(within(nav).getByRole('link', { name: 'Runs' })).toBeInTheDocument();
+      expect(nav).not.toHaveTextContent('Integrations');
+    } finally {
       setToken(null);
       vi.unstubAllGlobals();
-      consoleError.mockRestore();
-    },
-  );
+    }
+  });
 
   it('lists Runs and Integrations in the nav when the demo pages flag is on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
