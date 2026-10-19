@@ -3,9 +3,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useFeatures } from '../../app/useFeatures';
 import './WorkflowPages.css';
+import { isDubWorkflow } from './dubWorkflow';
 import { Pipeline } from './Pipeline';
 import { StepDetail } from './StepDetail';
 import { StopRunDialog } from './StopRunDialog';
+import { StoredOutputDownload } from './StoredOutputDownload';
 import {
   choiceTakenBack,
   needsYouStep,
@@ -115,6 +117,21 @@ function isFocusRequest(state: unknown): boolean {
   );
 }
 
+/** A finished run's result: the first video its last step stored, when it stored one. */
+function ResultVideo({ run, runId }: Readonly<{ run: RunResponse; runId: string }>) {
+  const last = run.steps?.at(-1);
+  const video = last?.outputs?.find((output) => output.mime?.startsWith('video/'));
+  if (run.status !== 'completed' || !video || last?.stepOrder === undefined) {
+    return null;
+  }
+  return (
+    <section className="run-result" aria-labelledby="run-result-title">
+      <h2 id="run-result-title">Your video</h2>
+      <StoredOutputDownload runId={runId} stepOrder={last.stepOrder} output={video} result />
+    </section>
+  );
+}
+
 interface RunViewProps {
   run: RunResponse;
   runId: string;
@@ -171,6 +188,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const failedWithoutStep =
     run.status === 'error' && !steps.some((step) => step.status === 'error');
   const backTo = workflowId ?? run.workflowId;
+  const dub = isDubWorkflow(steps);
+  const dubAgain = dub && run.status === 'error' && backTo;
 
   const onSelect = (stepId: string) => {
     const waitingOn = needsYouStep(steps, run.status);
@@ -206,6 +225,12 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         </p>
       )}
       {fileName && <p className="run-file">File: {fileName}</p>}
+      {dubAgain && (
+        <Link className="run-dub-again action-link" to={`/workflows/${backTo}`}>
+          Dub another video
+        </Link>
+      )}
+      <ResultVideo run={run} runId={runId} />
       {selected && (
         <div className="run-layout">
           <div className="run-layout-pipeline">
@@ -226,11 +251,12 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
               awaitingApproval={needsYouStep(steps, run.status) !== undefined}
               needsYou={selectedState === 'needs-you'}
               fileName={fileName}
+              dub={dub}
             />
           </div>
         </div>
       )}
-      {backTo && (
+      {backTo && !dubAgain && (
         <Link className="run-back-link action-link" to={`/workflows/${backTo}`}>
           Back to workflow
         </Link>

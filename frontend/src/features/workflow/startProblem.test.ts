@@ -142,4 +142,13 @@ describe('startProblem', () => {
       message: 'Workflow execution is currently disabled.',
     });
   });
+
+  it('says dubbing is switched off for a 503 dub_disabled, whatever the detail', () => {
+    expect(
+      startProblem(refused(503, { code: 'dub_disabled', detail: 'Service Unavailable' })),
+    ).toEqual({
+      kind: 'alert',
+      message: 'Vietnamese dubbing is switched off right now.',
+    });
+  });
 });

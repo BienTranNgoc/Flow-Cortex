@@ -1,6 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@flow-cortex/api-client';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
+import {
+  formatClock,
+  lineLength,
+  lineLimit,
+  parseSegmentPayload,
+  reviewedPayload,
+  segmentRefusal,
+  type SegmentPayload,
+} from './dubSegments';
 import {
   useApproveTaskMutation,
   useRejectTaskMutation,
@@ -163,6 +172,220 @@ function ScriptReview({
   );
 }
 
+const OVER_LIMIT = 'This line may be read faster or cut to fit its time.';
+
+interface CancelVideoDialogProps {
+  open: boolean;
+  onKeep: () => void;
+  onConfirm: () => void;
+}
+
+/**
+ * The confirmation before a dub review is rejected, as a native modal dialog: focus starts on
+ * Cancel, Escape means Cancel, and focus goes back to whatever opened it.
+ */
+function CancelVideoDialog({ open, onKeep, onConfirm }: Readonly<CancelVideoDialogProps>) {
+  const textId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      if (!dialog.open) {
+        openerRef.current =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        dialog.showModal();
+        keepRef.current?.focus();
+      }
+      return;
+    }
+    if (dialog.open) dialog.close();
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (opener?.isConnected) opener.focus();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="stop-run-dialog"
+      aria-label="Cancel this video"
+      aria-describedby={textId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onKeep();
+      }}
+      // A browser may close the dialog on a repeated Escape despite `preventDefault`.
+      onClose={() => {
+        if (open) onKeep();
+      }}
+    >
+      <p id={textId}>This ends the run. To dub this video again you&apos;ll upload it again.</p>
+      <div className="stop-run-actions">
+        <button ref={keepRef} type="button" onClick={onKeep}>
+          Cancel
+        </button>
+        <button type="button" className="stop-run-confirm" onClick={onConfirm}>
+          Confirm
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+interface SegmentReviewProps {
+  runId: string;
+  task: ReviewTaskResponse;
+  payload: SegmentPayload;
+}
+
+/**
+ * The dub review: one editable Vietnamese line per segment, beside its time and its Chinese line.
+ * Segments cannot be added, removed or re-timed, an emptied line stays silent, and a line over
+ * its time only warns — the server re-checks every line and names the first one it refuses.
+ */
+function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
+  const baseId = useId();
+  const [original] = useState(() => payload.segments.map((segment) => segment.vi ?? ''));
+  const [lines, setLines] = useState(original);
+  const [confirming, setConfirming] = useState(false);
+  const approve = useApproveTaskMutation(runId, task.id ?? '');
+  const reject = useRejectTaskMutation(runId, task.id ?? '');
+  const busy = approve.isPending || reject.isPending;
+  const inputs = useRef<(HTMLTextAreaElement | null)[]>([]);
+
+  const refusal =
+    approve.error instanceof ApiError && approve.error.status < 500
+      ? segmentRefusal(approve.error.problem?.errors, lines.length)
+      : null;
+  const firstRefused = refusal && refusal.lines.size > 0 ? Math.min(...refusal.lines.keys()) : null;
+
+  useEffect(() => {
+    if (firstRefused !== null) inputs.current[firstRefused]?.focus();
+  }, [approve.error, firstRefused]);
+
+  const onEdit = (position: number, line: string) => {
+    setLines((current) => current.map((value, at) => (at === position ? line : value)));
+    if (approve.isError) approve.reset();
+  };
+
+  // Busy rather than disabled, so focus stays on the button while the decision is sent.
+  const onApprove = () => {
+    if (busy) return;
+    reject.reset();
+    const changed = lines.some((line, position) => line !== original[position]);
+    approve.mutate({ reviewedPayload: changed ? reviewedPayload(payload, lines) : undefined });
+  };
+  const onConfirmCancel = () => {
+    setConfirming(false);
+    if (busy) return;
+    approve.reset();
+    reject.mutate();
+  };
+
+  return (
+    <section className="approval-panel" aria-label="Review before the run continues">
+      <ol className="dub-segments" aria-label="Lines to voice">
+        {payload.segments.map((segment, position) => {
+          const line = lines[position] ?? '';
+          const id = `${baseId}-${position}`;
+          const overLimit = lineLength(line) > lineLimit(segment);
+          const refused = refusal?.lines.get(position);
+          const described = [
+            `${id}-time`,
+            overLimit ? `${id}-limit` : null,
+            refused ? `${id}-error` : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <li key={segment.index} className="dub-segment">
+              <p id={`${id}-time`} className="dub-segment-time">
+                {formatClock(segment.startMs)} – {formatClock(segment.endMs)}
+              </p>
+              <span className="dub-segment-label">Chinese</span>
+              <p className="dub-segment-zh" lang="zh-Hans">
+                {segment.zh}
+              </p>
+              <label htmlFor={id} className="dub-segment-label">
+                Vietnamese<span className="visually-hidden"> line {position + 1}</span>
+              </label>
+              <textarea
+                id={id}
+                ref={(element) => {
+                  inputs.current[position] = element;
+                }}
+                lang="vi"
+                rows={2}
+                value={line}
+                onChange={(event) => onEdit(position, event.target.value)}
+                aria-invalid={refused ? true : undefined}
+                aria-describedby={described}
+              />
+              <div aria-live="polite">
+                {overLimit && (
+                  <p id={`${id}-limit`} className="field-hint">
+                    {OVER_LIMIT}
+                  </p>
+                )}
+              </div>
+              {refused && (
+                <div id={`${id}-error`} className="field-error" role="alert">
+                  <p className="form-error">{refused}</p>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {refusal?.whole && firstRefused === null && (
+        <p role="alert" className="approval-error">
+          {refusal.whole}
+        </p>
+      )}
+      <div className="approval-actions">
+        <button
+          type="button"
+          onClick={onApprove}
+          aria-disabled={busy}
+          aria-busy={approve.isPending}
+        >
+          {approve.isPending ? 'Approving…' : 'Approve'}
+        </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            if (!busy) setConfirming(true);
+          }}
+          aria-disabled={busy}
+          aria-busy={reject.isPending}
+        >
+          {reject.isPending ? 'Cancelling…' : 'Cancel this video'}
+        </button>
+      </div>
+      {approve.isError && !refusal && (
+        <p role="alert" className="approval-error">
+          {approveError(approve.error, false)}
+        </p>
+      )}
+      {reject.isError && (
+        <p role="alert" className="approval-error">
+          {refusalReason(reject.error) ?? "Couldn't cancel this video. Try again."}
+        </p>
+      )}
+      <CancelVideoDialog
+        open={confirming}
+        onKeep={() => setConfirming(false)}
+        onConfirm={onConfirmCancel}
+      />
+    </section>
+  );
+}
+
 /** The pending review of a paused run: the content can be edited before it is approved. */
 export function ApprovalPanel({ runId }: Readonly<{ runId: string }>) {
   const tasksQuery = useReviewTasksQuery(runId);
@@ -176,6 +399,10 @@ export function ApprovalPanel({ runId }: Readonly<{ runId: string }>) {
   const task = tasksQuery.data?.find((candidate) => candidate.status === 'pending');
   if (!task?.id) {
     return null;
+  }
+  const segments = task.currentRevisionId ? null : parseSegmentPayload(task.originalPayload);
+  if (segments) {
+    return <SegmentReview key={task.id} runId={runId} task={task} payload={segments} />;
   }
   return (
     <ReviewForm key={task.id} runId={runId} task={task} originalPayload={task.originalPayload} />

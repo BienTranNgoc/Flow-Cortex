@@ -145,7 +145,7 @@ describe('StoredOutputDownload for a video', () => {
     serveFreshUrls();
     renderVideo();
 
-    expect(screen.getByText('Ad video (final.mp4)')).toBeInTheDocument();
+    expect(screen.getByText('Video (final.mp4)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Watch video' })).toBeInTheDocument();
   });
 });

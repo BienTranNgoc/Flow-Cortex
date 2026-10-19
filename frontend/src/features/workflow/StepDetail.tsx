@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { ApprovalPanel } from './ApprovalPanel';
 import { StepDownloads } from './StepDownloads';
 import { formatTime, stepDuration, stepKey, stepNameId } from './stepDisplay';
-import { stepErrorSentence } from './stepErrorMessages';
+import { showsErrorCode, stepErrorSentence } from './stepErrorMessages';
 import { StepOutput } from './StepOutput';
 import { StoredOutputDownload } from './StoredOutputDownload';
 
@@ -39,6 +39,8 @@ interface StepDetailProps {
   /** The run is paused on this step: the panel shows the approval form. */
   needsYou: boolean;
   fileName: string | undefined;
+  /** The step belongs to a dub run, which words some failures its own way. */
+  dub: boolean;
 }
 
 /** The details of the selected step: progress, output, downloads, or the failure and its code. */
@@ -50,6 +52,7 @@ export function StepDetail({
   awaitingApproval,
   needsYou,
   fileName,
+  dub,
 }: Readonly<StepDetailProps>) {
   const status = step.status ?? 'pending';
   const outputs = step.outputs ?? [];
@@ -121,9 +124,11 @@ export function StepDetail({
         {status === 'error' && (
           <div className="run-step-failure">
             <p role="alert" className="run-step-error">
-              {stepErrorSentence(step.errorCode, step.errorMessage, step.mode === 'remote')}
+              {stepErrorSentence(step.errorCode, step.errorMessage, step.mode === 'remote', dub)}
             </p>
-            {step.errorCode && <small className="run-step-code">{step.errorCode}</small>}
+            {showsErrorCode(step.errorCode, dub) && (
+              <small className="run-step-code">Error code: {step.errorCode}</small>
+            )}
           </div>
         )}
       </div>

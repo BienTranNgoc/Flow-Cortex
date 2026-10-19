@@ -4,13 +4,25 @@ import type { StartRunRequest } from '@flow-cortex/api-client';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { invalidateBalance } from '../credits/useBalance';
+import { DUB_SWITCHED_OFF, SAVE_FIRST } from './dubWorkflow';
 import { startProblem, type IncompleteWorkflow } from './startProblem';
-import { mediaFileProblem, NO_FILE, type FileProblem } from './startRunSchema';
+import {
+  mediaFileProblem,
+  NO_FILE,
+  voiceSchema,
+  type FileProblem,
+  type Voice,
+} from './startRunSchema';
 import { createStartWithUpload, StartStageError, type StartPhase } from './startWithUpload';
 import { uploadFile } from './uploadFile';
 import { useCreateUploadMutation, useStartRunMutation } from './useWorkflows';
 
 const NEXT_ACTION = 'Try again later, or go back to the Workflows list.';
+
+const VOICES: readonly { value: Voice; label: string }[] = [
+  { value: 'female', label: 'Nữ' },
+  { value: 'male', label: 'Nam' },
+];
 
 type Failure =
   | { kind: 'upload' }
@@ -29,14 +41,20 @@ function startButtonLabel(phase: StartPhase | null): string {
  * picked file and then starts the run, as one sequence; Start stays focusable while it runs and a
  * press during it changes nothing. A refusal because a step is not configured goes to
  * `onIncomplete`, which the page shows next to the pipeline; every new start clears it.
+ * The dub workflow also asks for a voice and says where the speech goes and which videos fit.
  */
 export function MediaStartForm({
   workflowId,
   disabled,
+  dub,
+  unavailable,
   onIncomplete,
 }: Readonly<{
   workflowId: string;
   disabled: boolean;
+  dub: boolean;
+  /** The server reports the workflow switched off: nothing may be started. */
+  unavailable: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
 }>) {
   const { go } = useTransitionNavigate();
@@ -56,6 +74,7 @@ export function MediaStartForm({
   const [fieldProblem, setFieldProblem] = useState<FileProblem | null>(null);
   const [phase, setPhase] = useState<StartPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [voice, setVoice] = useState<Voice>('female');
 
   // A run started from here still starts after the member left, but must not pull them back to it.
   const mounted = useRef(false);
@@ -123,7 +142,7 @@ export function MediaStartForm({
 
   const run = (picked: File) => {
     clearProblems();
-    return settle(start(picked, setPhase));
+    return settle(start(picked, setPhase, dub ? { voice } : undefined));
   };
 
   const runAnyway = (request: StartRunRequest) => {
@@ -133,7 +152,7 @@ export function MediaStartForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (phase) {
+    if (phase || unavailable) {
       return;
     }
     if (!file) {
@@ -147,9 +166,33 @@ export function MediaStartForm({
   };
 
   const resend = failure?.kind === 'credits' ? failure.resend : null;
+  const fileDescription =
+    [dub ? 'run-file-hint' : null, fieldProblem ? 'run-file-problem' : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Start run" className="media-start-form">
+      {dub && (
+        <fieldset className="voice-choice" disabled={phase !== null}>
+          <legend>Voice</legend>
+          {VOICES.map((option) => (
+            <label key={option.value} className="voice-option" lang="vi">
+              <input
+                type="radio"
+                name="voice"
+                value={option.value}
+                checked={voice === option.value}
+                onChange={(event) => {
+                  const picked = voiceSchema.safeParse(event.target.value);
+                  if (picked.success) setVoice(picked.data);
+                }}
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="field">
         <label htmlFor="run-file">Media file</label>
         <input
@@ -158,8 +201,13 @@ export function MediaStartForm({
           required
           onChange={onPick}
           aria-invalid={fieldProblem ? true : undefined}
-          aria-describedby={fieldProblem ? 'run-file-problem' : undefined}
+          aria-describedby={fileDescription}
         />
+        {dub && (
+          <p id="run-file-hint" className="field-hint run-file-hint">
+            <span>Videos up to 60 seconds.</span> <span>{SAVE_FIRST}</span>
+          </p>
+        )}
         {fieldProblem && (
           <div id="run-file-problem" className="field-error" role="alert">
             <p>{fieldProblem.message}</p>
@@ -195,7 +243,13 @@ export function MediaStartForm({
           onRunAnyway={resend ? () => void runAnyway(resend) : undefined}
         />
       )}
-      <button type="submit" aria-busy={phase !== null} disabled={disabled}>
+      {dub && (
+        <p className="field-hint">
+          The speech in your video is sent to Google Gemini to translate and voice it.
+        </p>
+      )}
+      {unavailable && dub && <p className="start-switched-off">{DUB_SWITCHED_OFF}</p>}
+      <button type="submit" aria-busy={phase !== null} disabled={disabled || unavailable}>
         {startButtonLabel(phase)}
       </button>
     </form>

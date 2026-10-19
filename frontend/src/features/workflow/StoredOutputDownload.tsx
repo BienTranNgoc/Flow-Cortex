@@ -1,5 +1,5 @@
 import type { RunStepOutputResponse } from '@flow-cortex/api-client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { openInCurrentTab } from './browser';
 import { useOutputUrlMutation } from './useWorkflows';
 
@@ -7,6 +7,11 @@ interface StoredOutputDownloadProps {
   runId: string;
   stepOrder: number;
   output: RunStepOutputResponse;
+  /**
+   * The video is the run's result: its player is open from the start, without playing, and its
+   * button reads "Download video". The player asks for its own link, so the button stays ready.
+   */
+  result?: boolean;
 }
 
 function label(output: RunStepOutputResponse): string {
@@ -20,8 +25,11 @@ export function StoredOutputDownload({
   runId,
   stepOrder,
   output,
+  result = false,
 }: Readonly<StoredOutputDownloadProps>) {
   const outputUrl = useOutputUrlMutation(runId, stepOrder, output.name);
+  const playerUrl = useOutputUrlMutation(runId, stepOrder, output.name);
+  const videoLink = result ? playerUrl : outputUrl;
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const [videoRetried, setVideoRetried] = useState(false);
@@ -46,7 +54,7 @@ export function StoredOutputDownload({
 
   const loadVideo = () => {
     const current = opening.current;
-    outputUrl.mutate(undefined, {
+    videoLink.mutate(undefined, {
       onSuccess: ({ url }) => {
         if (opening.current !== current) {
           return;
@@ -75,13 +83,68 @@ export function StoredOutputDownload({
   // A link that expired while the player was open fails to load; one fresh link recovers it,
   // and a second failure is not a stale link, so it is reported instead of retried.
   const retryVideo = () => {
-    if (videoRetried || outputUrl.isPending) {
+    if (videoRetried || videoLink.isPending) {
       setVideoFailed(true);
       return;
     }
     setVideoRetried(true);
     loadVideo();
   };
+
+  const openPlayer = playerUrl.mutate;
+  useEffect(() => {
+    if (!result) return;
+    openPlayer(undefined, {
+      onSuccess: ({ url }) => {
+        setVideoUrl(url);
+        setShowVideo(true);
+      },
+    });
+  }, [result, openPlayer]);
+
+  if (result) {
+    return (
+      <div className="video-artifact-card run-result-card">
+        {videoUrl ? (
+          <div className="video-player-frame">
+            <video
+              className="video-player-element"
+              controls
+              playsInline
+              preload="metadata"
+              src={videoUrl}
+              onError={retryVideo}
+            >
+              Your browser cannot play this video.
+            </video>
+          </div>
+        ) : (
+          playerUrl.isPending && <output className="run-result-loading">Loading the video…</output>
+        )}
+        {(videoFailed || playerUrl.isError) && (
+          <p role="alert" className="run-step-download-error">
+            Could not play the video. Download it instead.
+          </p>
+        )}
+        <div className="video-artifact-actions run-step-downloads">
+          <button
+            type="button"
+            className="video-download-btn action-cta"
+            onClick={download}
+            aria-disabled={outputUrl.isPending}
+            aria-busy={outputUrl.isPending}
+          >
+            {outputUrl.isPending ? 'Getting the file…' : 'Download video'}
+          </button>
+        </div>
+        {outputUrl.isError && (
+          <p role="alert" className="run-step-download-error">
+            Could not get download link
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (isVideo) {
     return (
@@ -109,7 +172,7 @@ export function StoredOutputDownload({
               <line x1="17" y1="17" x2="22" y2="17" />
               <line x1="17" y1="7" x2="22" y2="7" />
             </svg>
-            <span>Ad video ({output.name})</span>
+            <span>Video ({output.name})</span>
           </div>
         </div>
 

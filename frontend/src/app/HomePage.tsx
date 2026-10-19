@@ -1,5 +1,7 @@
+import type { WorkflowResponse } from '@flow-cortex/api-client';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../features/auth/useAuth';
+import { DUB_SWITCHED_OFF, isDubWorkflow, SAVE_FIRST } from '../features/workflow/dubWorkflow';
 import { useWorkflowsQuery } from '../features/workflow/useWorkflows';
 import { FilterBar } from '../features/dashboard/FilterBar';
 import { SearchBar } from '../features/dashboard/SearchBar';
@@ -7,10 +9,30 @@ import { useDashboardWorkflows } from '../features/dashboard/useDashboardWorkflo
 import { WorkflowCard } from '../features/dashboard/WorkflowCard';
 import './HomePage.css';
 
+/** The source card: straight to the dub start form, or why it can't be used right now. */
+function DubCard({ workflow }: Readonly<{ workflow: WorkflowResponse }>) {
+  return (
+    <section className="launchpad-dub" aria-labelledby="launchpad-dub-title">
+      <h2 id="launchpad-dub-title" className="launchpad-dub__title">
+        Dub a Chinese video into Vietnamese
+      </h2>
+      <p className="launchpad-dub__line">{SAVE_FIRST}</p>
+      {workflow.available && workflow.id ? (
+        <Link to={`/workflows/${workflow.id}`} className="launchpad-dub__start action-link">
+          Start dubbing →
+        </Link>
+      ) : (
+        <p className="launchpad-dub__off">{DUB_SWITCHED_OFF}</p>
+      )}
+    </section>
+  );
+}
+
 export function HomePage() {
   const meQuery = useMeQuery();
   const workflowsQuery = useWorkflowsQuery();
   const workflows = workflowsQuery.data ?? [];
+  const dubWorkflow = workflows.find((workflow) => isDubWorkflow(workflow.steps));
   const dashboard = useDashboardWorkflows(workflows);
   const { filtered, counts, query, setQuery, category, setCategory, reset } = dashboard;
   const hasWorkflows = workflows.length > 0;
@@ -56,6 +78,8 @@ export function HomePage() {
           One click launches a production-ready pipeline: source, process, review, export.
         </p>
       </section>
+
+      {dubWorkflow && <DubCard workflow={dubWorkflow} />}
 
       <section className="launchpad-cards" aria-labelledby="launchpad-cards-title">
         <header className="launchpad-cards__head">
@@ -119,7 +143,7 @@ export function HomePage() {
               1
             </span>
             <h3>Source</h3>
-            <p>Submit a link or upload a media file. Required fields and limits are checked up front.</p>
+            <p>Upload a media file. Required fields and limits are checked up front.</p>
           </li>
           <li className="launchpad-stage">
             <span className="launchpad-stage-order" aria-hidden="true">

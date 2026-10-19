@@ -10,6 +10,11 @@ export const startRunSchema = z.object({
 
 export type StartRunFormValues = z.infer<typeof startRunSchema>;
 
+/** The voices a dub run accepts (`options.voice`); the server refuses any other value. */
+export const voiceSchema = z.enum(['female', 'male']);
+
+export type Voice = z.infer<typeof voiceSchema>;
+
 const MEGABYTE = 1024 * 1024;
 
 /**

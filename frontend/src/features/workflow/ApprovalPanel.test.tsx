@@ -1,5 +1,5 @@
 import { setToken } from '@flow-cortex/api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
 import { ApprovalPanel } from './ApprovalPanel';
@@ -151,5 +151,260 @@ describe('ApprovalPanel', () => {
       expect(calls.filter((call) => call.path.endsWith('/reject'))).toHaveLength(2),
     );
     expect(await screen.findByText('Could not reject this step')).toBeInTheDocument();
+  });
+});
+
+/**
+ * jsdom has no `showModal`/`close`; these mirror the browser closely enough for the dialog's own
+ * logic, and Escape fires `cancel` the way a browser does for an open modal dialog.
+ */
+function stubModalDialog() {
+  const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+  Object.defineProperties(proto, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        if (!this.hasAttribute('open')) return;
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      },
+    },
+  });
+  const onEscape = (event: KeyboardEvent) => {
+    const open = document.querySelector('dialog[open]');
+    if (event.key === 'Escape' && open instanceof HTMLDialogElement) {
+      if (open.dispatchEvent(new Event('cancel', { cancelable: true }))) open.close();
+    }
+  };
+  document.addEventListener('keydown', onEscape);
+  return () => {
+    document.removeEventListener('keydown', onEscape);
+    delete proto.showModal;
+    delete proto.close;
+  };
+}
+
+describe('ApprovalPanel — a dub review', () => {
+  const SEGMENTS = [
+    { index: 0, startMs: 500, endMs: 3100, zh: '大家好', vi: 'Xin chào' },
+    {
+      index: 1,
+      startMs: 5000,
+      endMs: 9800,
+      zh: '欢迎来到我的频道',
+      vi: 'Chào mừng đến kênh của tôi',
+    },
+  ];
+  const DUB_TASK = { ...TASK, originalPayload: JSON.stringify({ segments: SEGMENTS }) };
+  const OVER_LIMIT = 'This line may be read faster or cut to fit its time.';
+  const CONFIRM_TEXT = "This ends the run. To dub this video again you'll upload it again.";
+  let restoreDialog: () => void;
+
+  function renderDub(decisions: Record<string, Handler> = {}, task: object = DUB_TASK) {
+    const calls = stubApi({
+      'GET /api/v1/runs/r1/review-tasks': { status: 200, body: [task] },
+      ...decisions,
+    });
+    const view = renderRoute('/', '/', <ApprovalPanel runId="r1" />);
+    return { calls, view };
+  }
+
+  function approvals(calls: { path: string; body: unknown }[]) {
+    return calls.filter((call) => call.path.endsWith('/approve'));
+  }
+
+  beforeEach(() => {
+    setToken('t', true);
+    restoreDialog = stubModalDialog();
+  });
+  afterEach(() => {
+    restoreDialog();
+    setToken(null);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows each segment as a time range, a read-only Chinese line and an editable Vietnamese line', async () => {
+    renderDub();
+
+    const first = await screen.findByLabelText('Vietnamese line 1');
+    const second = screen.getByLabelText('Vietnamese line 2');
+    expect(first).toHaveValue('Xin chào');
+    expect(second).toHaveValue('Chào mừng đến kênh của tôi');
+
+    const lines = screen.getAllByRole('listitem');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveTextContent('0:00.5 – 0:03.1');
+    expect(lines[1]).toHaveTextContent('0:05.0 – 0:09.8');
+    expect(within(lines[0]!).getByText('大家好').tagName).toBe('P');
+    expect(within(lines[0]!).getAllByRole('textbox')).toEqual([first]);
+    expect(first).toHaveAccessibleDescription(/0:00\.5 – 0:03\.1/);
+    expect(screen.queryByLabelText('Content to approve')).not.toBeInTheDocument();
+  });
+
+  it('offers no control to add, remove or re-time a segment', async () => {
+    renderDub();
+
+    await screen.findByLabelText('Vietnamese line 1');
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Approve',
+      'Cancel this video',
+    ]);
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+  });
+
+  it('warns about a line over its limit without blocking the approval', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderDub({
+      [APPROVE]: { status: 200, body: { ...DUB_TASK, status: 'approved' } },
+    });
+
+    const first = await screen.findByLabelText('Vietnamese line 1');
+    expect(screen.queryByText(OVER_LIMIT)).not.toBeInTheDocument();
+    // 2.6 s at 13 characters a second allows 33 characters.
+    await user.clear(first);
+    await user.type(first, 'x'.repeat(33));
+    expect(screen.queryByText(OVER_LIMIT)).not.toBeInTheDocument();
+    await user.type(first, 'y');
+    expect(screen.getByText(OVER_LIMIT)).toBeInTheDocument();
+    expect(first).toHaveAccessibleDescription(new RegExp(OVER_LIMIT.replace('.', '\\.')));
+
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approvals(calls)).toHaveLength(1));
+  });
+
+  it('sends the edited lines, an emptied one included, with the original indexes, times and Chinese', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderDub({
+      [APPROVE]: { status: 200, body: { ...DUB_TASK, status: 'approved' } },
+    });
+
+    const second = await screen.findByLabelText('Vietnamese line 2');
+    await user.clear(second);
+    await user.type(second, 'Xin chào các bạn');
+    await user.clear(screen.getByLabelText('Vietnamese line 1'));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(approvals(calls)).toHaveLength(1));
+    const body = approvals(calls)[0]!.body as { reviewedPayload: string };
+    expect(JSON.parse(body.reviewedPayload)).toEqual({
+      segments: [
+        { ...SEGMENTS[0], vi: '' },
+        { ...SEGMENTS[1], vi: 'Xin chào các bạn' },
+      ],
+    });
+  });
+
+  it('approves an untouched review without a payload and never sends an edited flag', async () => {
+    const user = userEvent.setup();
+    const tagged = {
+      ...DUB_TASK,
+      originalPayload: JSON.stringify({ segments: SEGMENTS.map((s) => ({ ...s, edited: true })) }),
+    };
+    const { calls } = renderDub(
+      { [APPROVE]: { status: 200, body: { ...tagged, status: 'approved' } } },
+      tagged,
+    );
+
+    await screen.findByLabelText('Vietnamese line 1');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approvals(calls)).toHaveLength(1));
+    expect(approvals(calls)[0]!.body).toBeUndefined();
+
+    await user.type(screen.getByLabelText('Vietnamese line 1'), '!');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approvals(calls)).toHaveLength(2));
+    const sent = approvals(calls)[1]!.body as { reviewedPayload: string };
+    expect(sent.reviewedPayload).not.toContain('edited');
+  });
+
+  it('shows a refused line beside that segment and moves focus to it', async () => {
+    const user = userEvent.setup();
+    renderDub({
+      [APPROVE]: refusal(400, 'Validation failed', {
+        errors: { 'segments[1].vi': 'This line is too long for its time.' },
+      }),
+    });
+
+    const second = await screen.findByLabelText('Vietnamese line 2');
+    await user.type(second, ' nữa');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    const lines = screen.getAllByRole('listitem');
+    expect(
+      await within(lines[1]!).findByText('This line is too long for its time.'),
+    ).toBeInTheDocument();
+    expect(within(lines[0]!).queryByRole('alert')).not.toBeInTheDocument();
+    expect(second).toHaveAttribute('aria-invalid', 'true');
+    expect(second).toHaveAccessibleDescription(/This line is too long for its time\./);
+    await waitFor(() => expect(second).toHaveFocus());
+  });
+
+  it('shows a refusal of the whole segment list above the actions', async () => {
+    const user = userEvent.setup();
+    renderDub({
+      [APPROVE]: refusal(400, 'Validation failed', {
+        errors: { segments: 'The lines no longer match the review.' },
+      }),
+    });
+
+    await user.type(await screen.findByLabelText('Vietnamese line 1'), '!');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The lines no longer match the review.',
+    );
+  });
+
+  it('loads the open task from the server again on a reload, not an earlier draft', async () => {
+    const user = userEvent.setup();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const { calls, view } = renderDub();
+
+    await user.type(await screen.findByLabelText('Vietnamese line 1'), ' draft');
+    view.unmount();
+
+    const reloaded = renderRoute('/', '/', <ApprovalPanel runId="r1" />);
+    expect(await reloaded.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào');
+    expect(calls.filter((call) => call.path.endsWith('/review-tasks'))).toHaveLength(2);
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
+  });
+
+  it('asks before cancelling: Cancel keeps the task open, Confirm rejects it', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderDub({
+      [REJECT]: { status: 200, body: { ...DUB_TASK, status: 'rejected' } },
+    });
+
+    const opener = await screen.findByRole('button', { name: 'Cancel this video' });
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(CONFIRM_TEXT);
+    const keep = within(dialog).getByRole('button', { name: 'Cancel' });
+    expect(keep).toHaveFocus();
+
+    await user.click(keep);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(calls.some((call) => call.path.endsWith('/reject'))).toBe(false);
+    expect(screen.getByLabelText('Vietnamese line 1')).toBeInTheDocument();
+
+    await user.click(opener);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls.some((call) => call.path.endsWith('/reject'))).toBe(false);
+
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path.endsWith('/reject'))).toHaveLength(1),
+    );
   });
 });

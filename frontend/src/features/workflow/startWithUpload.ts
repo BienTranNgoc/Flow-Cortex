@@ -1,4 +1,5 @@
 import type {
+  RunOptionsRequest,
   RunResponse,
   StartRunRequest,
   UploadRequest,
@@ -49,6 +50,7 @@ async function stage<T>(name: StartStage, work: () => Promise<T>): Promise<T> {
  * so no run is ever started with an upload id whose object is missing. A call made while one is
  * in flight sends nothing and resolves `null`; a call after a failure starts again from `/uploads`.
  * `resend` repeats only the run start of a refused press, sharing the same in-flight guard.
+ * `options` travel with the run start, so a resend carries them too.
  */
 export function createStartWithUpload(deps: StartWithUploadDeps) {
   let inFlight = false;
@@ -82,7 +84,11 @@ export function createStartWithUpload(deps: StartWithUploadDeps) {
     }
   }
 
-  async function start(file: File, onPhase: (phase: StartPhase) => void): Promise<string | null> {
+  async function start(
+    file: File,
+    onPhase: (phase: StartPhase) => void,
+    options?: RunOptionsRequest,
+  ): Promise<string | null> {
     if (inFlight) {
       return null;
     }
@@ -98,7 +104,11 @@ export function createStartWithUpload(deps: StartWithUploadDeps) {
         ),
       );
       onPhase({ kind: 'starting' });
-      return await startRun({ uploadId: grant.uploadId, originalName: file.name });
+      return await startRun({
+        uploadId: grant.uploadId,
+        originalName: file.name,
+        ...(options === undefined ? {} : { options }),
+      });
     } finally {
       inFlight = false;
     }

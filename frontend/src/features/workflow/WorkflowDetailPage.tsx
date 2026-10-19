@@ -9,6 +9,7 @@ import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
 import './WorkflowPages.css';
+import { isDubWorkflow } from './dubWorkflow';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { ProductVideoStartForm } from './ProductVideoStartForm';
@@ -147,8 +148,11 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   const isProductVideo =
     productVideoWorkflowId !== undefined && workflowId === productVideoWorkflowId;
   const startsWithUpload = workflow?.steps?.[0]?.mode === 'remote';
-  // A start against a definition that is loading or failed to load would 404.
-  const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
+  const unavailable = workflow?.available === false;
+  // A start against a definition that is loading or failed to load would 404; one the server
+  // reports switched off would be refused.
+  const startDisabled =
+    workflowQuery.isLoading || workflowQuery.isError || !workflow || unavailable;
   let startForm: ReactNode = null;
   if (isProductVideo) {
     startForm = <ProductVideoStartForm disabled={startDisabled} onIncomplete={setIncomplete} />;
@@ -157,6 +161,8 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       <MediaStartForm
         workflowId={workflowId}
         disabled={startDisabled}
+        dub={isDubWorkflow(workflow.steps)}
+        unavailable={unavailable}
         onIncomplete={setIncomplete}
       />
     ) : (

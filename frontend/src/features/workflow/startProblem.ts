@@ -1,5 +1,6 @@
 import { ApiError, type ProblemDetail } from '@flow-cortex/api-client';
 import { formatCredits } from '../credits/formatCredits';
+import { DUB_SWITCHED_OFF } from './dubWorkflow';
 
 export interface IncompleteStep {
   order: number;
@@ -86,8 +87,18 @@ const readNotEnoughCredits: Reader = (problem, status) => {
   };
 };
 
+const readDubDisabled: Reader = (problem, status) =>
+  status === 503 && problemCode(problem) === 'dub_disabled'
+    ? { kind: 'alert', message: DUB_SWITCHED_OFF }
+    : null;
+
 /** Checked in order; the first reader that recognises the refusal decides what is shown. */
-const READERS: readonly Reader[] = [readIncomplete, readNotEnoughCredits, readFileField];
+const READERS: readonly Reader[] = [
+  readIncomplete,
+  readNotEnoughCredits,
+  readDubDisabled,
+  readFileField,
+];
 
 /**
  * Maps an error from `/uploads` or a run start to what the form shows. Anything no reader

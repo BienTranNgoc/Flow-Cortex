@@ -308,7 +308,7 @@ describe('RunProgressPage', () => {
         expect(codes).toHaveLength(0);
       } else {
         expect([...codes].map((element) => [element.tagName, element.textContent])).toEqual([
-          ['SMALL', code],
+          ['SMALL', `Error code: ${code}`],
         ]);
       }
       expect(screen.getByRole('link', { name: 'Back to workflow' })).toHaveAttribute(
@@ -340,7 +340,9 @@ describe('RunProgressPage', () => {
         await screen.findByText('This step stopped before it finished. Try running again.'),
       ).toBeInTheDocument();
       expect(memberText().toLowerCase()).not.toContain('media engine');
-      expect(screen.getByRole('main').querySelector('.run-step-code')?.textContent).toBe(code);
+      expect(screen.getByRole('main').querySelector('.run-step-code')?.textContent).toBe(
+        `Error code: ${code}`,
+      );
     },
   );
 
@@ -1168,7 +1170,9 @@ describe('RunProgressPage', () => {
       expect(within(panel).getByRole('alert')).toHaveTextContent(
         'You rejected this content, so the run stopped.',
       );
-      expect(panel.querySelector('.run-step-code')?.textContent).toBe('APPROVAL_REJECTED');
+      expect(panel.querySelector('.run-step-code')?.textContent).toBe(
+        'Error code: APPROVAL_REJECTED',
+      );
       expect(screen.queryByLabelText('Content to approve')).not.toBeInTheDocument();
     });
 
@@ -1768,5 +1772,199 @@ describe('RunProgressPage', () => {
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Step 3/ })).toHaveTextContent('Skipped');
     });
+  });
+});
+
+describe('RunProgressPage — a dub run', () => {
+  const scrollIntoView = vi.fn();
+  const DUBBED = { name: 'dubbed.mp4', mime: 'video/mp4', bytes: 2_400_000 };
+  const ACCOMPANIMENT = { name: 'accompaniment.wav', mime: 'audio/wav', bytes: 1_900_000 };
+  const DUBBED_URL = '/api/v1/runs/r1/steps/8/outputs/dubbed.mp4/url';
+  const LINK = { url: 'http://localhost:9000/flowcortex-media/dubbed.mp4?sig=1', expiresAt: 'x' };
+  const TIMEOUT =
+    'This step took longer than expected and was stopped. Try again later, or try a shorter part of the video.';
+  const DUB_STEPS: [string, 'remote' | 'inline'][] = [
+    ['probe', 'remote'],
+    ['extract_audio', 'remote'],
+    ['transcribe', 'remote'],
+    ['translate', 'inline'],
+    ['APPROVAL_CHECKPOINT', 'inline'],
+    ['separate_audio', 'remote'],
+    ['tts', 'inline'],
+    ['compose_dub', 'remote'],
+  ];
+  const OUTPUTS: Record<number, RunStepResponse['outputs']> = {
+    2: [AUDIO],
+    6: [ACCOMPANIMENT],
+    8: [DUBBED],
+  };
+
+  /** A dub run: every step before `failAt` completed, `failAt` in error, the rest pending. */
+  function dubRun(failAt?: { order: number; code: string; message?: string }): RunResponse {
+    return run(
+      DUB_STEPS.map(([type, mode], position) => {
+        const order = position + 1;
+        const state =
+          failAt === undefined || order < failAt.order
+            ? { status: 'completed', outputs: OUTPUTS[order] ?? [] }
+            : order === failAt.order
+              ? {
+                  status: 'error',
+                  errorCode: failAt.code,
+                  ...(failAt.message ? { errorMessage: failAt.message } : {}),
+                }
+              : { status: 'pending' };
+        return step({
+          id: `d${order}`,
+          stepOrder: order,
+          type,
+          mode,
+          pickedUpAt: '2026-10-01T10:00:01Z',
+          ...state,
+        });
+      }),
+      { status: failAt ? 'error' : 'completed', input: 'clip.mp4' },
+    );
+  }
+
+  beforeEach(() => {
+    setToken('t', true);
+    Object.assign(Element.prototype, { scrollIntoView });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    setToken(null);
+    vi.unstubAllGlobals();
+    vi.mocked(openInCurrentTab).mockClear();
+  });
+
+  it('shows the dubbed video first: a player and "Download video" above the step list', async () => {
+    const user = userEvent.setup();
+    const { calls } = renderRun(dubRun(), { [`GET ${DUBBED_URL}`]: { status: 200, body: LINK } });
+
+    const block = await screen.findByRole('region', { name: 'Your video' });
+    await waitFor(() => expect(block.querySelector('video')).toHaveAttribute('src', LINK.url));
+    const main = screen.getByRole('main');
+    expect(main.querySelectorAll('video')).toHaveLength(1);
+    const firstStep = main.querySelector('.pipeline-item');
+    expect(
+      block.compareDocumentPosition(firstStep!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const downloads = within(main)
+      .getAllByRole('button')
+      .filter((button) => button.textContent?.startsWith('Download'));
+    expect(downloads[0]).toHaveTextContent('Download video');
+    expect(within(block).getByRole('button', { name: 'Download video' })).toBe(downloads[0]);
+
+    await user.click(downloads[0]!);
+    await waitFor(() => expect(openInCurrentTab).toHaveBeenCalledWith(LINK.url));
+    expect(calls.filter((call) => call.path === DUBBED_URL)).toHaveLength(2);
+    expect(calls.some((call) => call.path.startsWith('/api/v1/workflows'))).toBe(false);
+  });
+
+  it('shows no "Your video" block on a run whose last step stored no video', async () => {
+    const { queryClient } = renderRun(completedPipeline());
+
+    await screen.findByRole('button', { name: /Extract source audio/ });
+    await settled(queryClient);
+    expect(screen.queryByRole('region', { name: 'Your video' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your video' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      1,
+      'duration_exceeded',
+      'This video is longer than 60 seconds. Trim it to 60 seconds or less and start again.',
+    ],
+    [1, 'no_audio_stream', 'This video has no sound to dub. Upload a video with speech.'],
+    [3, 'no_speech_detected', "We couldn't hear any speech to dub in this video."],
+    [4, 'translation_invalid', 'The translation came back incomplete. Try running again.'],
+    [6, 'separation_failed', "We couldn't separate the music from the voice in this video."],
+    [8, 'compose_failed', "We couldn't build the final video. Try running again."],
+    [7, 'provider_quota_exceeded', "Today's free AI quota is used up. Try again later."],
+    [
+      4,
+      'provider_unavailable',
+      "The AI service isn't answering right now. Try again in a few minutes.",
+    ],
+    [7, 'store_unavailable', "We couldn't save part of this result. Try running again."],
+    [
+      8,
+      'voice_alignment_failed',
+      "We couldn't match the AI voice to the lines. Try running again.",
+    ],
+    [
+      4,
+      'dub_disabled',
+      'Vietnamese dubbing was switched off while this video was being processed. Start again later.',
+    ],
+  ])(
+    'step %i failing with %s shows its sentence and the labelled code',
+    async (order, code, sentence) => {
+      renderRun(dubRun({ order, code }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+      const codes = screen.getByRole('main').querySelectorAll('.run-step-code');
+      expect([...codes].map((element) => [element.tagName, element.textContent])).toEqual([
+        ['SMALL', `Error code: ${code}`],
+      ]);
+    },
+  );
+
+  it('offers "Dub another video", opening the start form, on a failed dub run', async () => {
+    renderRun(dubRun({ order: 8, code: 'compose_failed' }));
+
+    await screen.findByText("We couldn't build the final video. Try running again.");
+    expect(screen.getByRole('link', { name: 'Dub another video' })).toHaveAttribute(
+      'href',
+      '/workflows/w1',
+    );
+    expect(screen.getByRole('main').querySelector('.run-step-code')).toHaveTextContent(
+      'Error code: compose_failed',
+    );
+  });
+
+  it.each([
+    [6, 'a worker step'],
+    [7, 'an inline step'],
+  ])('reads a run_timeout on step %i (%s) with the dub timeout sentence', async (order) => {
+    renderRun(dubRun({ order, code: 'run_timeout', message: 'Step exceeded its max run time' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(TIMEOUT);
+    const text = memberText();
+    expect(text).not.toContain('Try a shorter file.');
+    expect(text).not.toContain('This step stopped before it finished.');
+  });
+
+  it('says "You cancelled this video." with no error code after a cancelled review', async () => {
+    renderRun(dubRun({ order: 5, code: 'APPROVAL_REJECTED', message: 'Approval rejected' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You cancelled this video.');
+    expect(screen.getByRole('alert').textContent).toBe('You cancelled this video.');
+    expect(screen.getByRole('main').querySelector('.run-step-code')).toBeNull();
+    expect(screen.queryByText(/Error code:/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dub another video' })).toHaveAttribute(
+      'href',
+      '/workflows/w1',
+    );
+  });
+
+  it('shows the general sentence and the labelled code for a code it has no sentence for', async () => {
+    renderRun(dubRun({ order: 8, code: 'gpu_melted' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This step stopped with an error.');
+    expect(screen.getByRole('main').querySelector('.run-step-code')).toHaveTextContent(
+      'Error code: gpu_melted',
+    );
+  });
+
+  it('keeps "Back to workflow" and no dub link on a completed dub run', async () => {
+    renderRun(dubRun(), { [`GET ${DUBBED_URL}`]: { status: 200, body: LINK } });
+
+    await screen.findByRole('region', { name: 'Your video' });
+    expect(screen.queryByRole('link', { name: 'Dub another video' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to workflow' })).toBeInTheDocument();
   });
 });
