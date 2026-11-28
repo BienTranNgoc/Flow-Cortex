@@ -3,8 +3,10 @@ package com.flowcortex.workflow.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -41,6 +43,17 @@ class ProductVideoPresetCatalogTest {
                 .singleElement()
                 .extracting(ProductVideoPresetCatalog.TemplateSpec::available)
                 .isEqualTo(true);
+    }
+
+    @Test
+    void quotesTheSingleClipShowroomLayoutWhenNoDefinitionIsInstalled() {
+        CreditAccounts credits = mock(CreditAccounts.class);
+        when(credits.enabled()).thenReturn(true);
+
+        catalog.templates(credits);
+
+        verify(credits).estimate(List.of(
+                "generate_script", "generate_storyboard", "generate_speech", "generate_video", "render_video"));
     }
 
     @Test

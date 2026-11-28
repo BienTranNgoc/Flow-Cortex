@@ -18174,8 +18174,6 @@ components:
       properties:
         id:
           type: string
-        label:
-          type: string
         imageUrl:
           type: string
         resourcePath:
@@ -18184,8 +18182,6 @@ components:
       type: object
       properties:
         id:
-          type: string
-        label:
           type: string
         voiceGender:
           type: string
@@ -18201,10 +18197,6 @@ components:
         version:
           type: integer
           format: int32
-        name:
-          type: string
-        summary:
-          type: string
         estimatedCredits:
           type: integer
           format: int64

@@ -35,6 +35,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import io.micrometer.tracing.Tracer;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,6 +73,7 @@ public class ProductVideoService implements ProductVideoRuns {
     private final boolean mcEnabled;
     private final RunUpdates runUpdates;
     private final Tracer tracer;
+    private final ReviewSettings reviewSettings;
     private final ObjectMapper json = new ObjectMapper();
 
     @Autowired
@@ -80,13 +82,13 @@ public class ProductVideoService implements ProductVideoRuns {
             ReviewTaskRepository reviewTasks, ProductVideoPresetCatalog presetCatalog,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards,
-            ObjectProvider<Tracer> tracer,
+            ObjectProvider<Tracer> tracer, ReviewSettings reviewSettings,
             @Value("${flowcortex.product-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
             @Value("${flowcortex.product-video.mc-enabled:false}") boolean mcEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, reviewTasks, presetCatalog, mediaJobs,
                 registry, events, runUpdates, transactions, runStartGuards,
-                tracer.getIfAvailable(() -> Tracer.NOOP), enabled, workflowEnabled, mcEnabled);
+                tracer.getIfAvailable(() -> Tracer.NOOP), reviewSettings, enabled, workflowEnabled, mcEnabled);
     }
 
     ProductVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -115,6 +117,18 @@ public class ProductVideoService implements ProductVideoRuns {
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
             boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+        this(workflows, workflowSteps, runs, runSteps, productInputs, reviewTasks, presetCatalog, mediaJobs,
+                registry, events, runUpdates, transactions, runStartGuards, tracer,
+                new ReviewSettings(Duration.ofDays(7), false), enabled, workflowEnabled, mcEnabled);
+    }
+
+    ProductVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
+            WorkflowRunRepository runs, RunStepRepository runSteps, ProductVideoInputRepository productInputs,
+            ReviewTaskRepository reviewTasks, ProductVideoPresetCatalog presetCatalog,
+            MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
+            RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
+            ReviewSettings reviewSettings, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+        this.reviewSettings = reviewSettings;
         this.tracer = tracer;
         this.runUpdates = runUpdates;
         this.workflows = workflows;
@@ -400,7 +414,7 @@ public class ProductVideoService implements ProductVideoRuns {
                             new LocalizedMessage("workflow.productVideo.reopenNotAllowed")));
 
             Instant now = Instant.now();
-            scriptTask.reopen(now.plusSeconds(7L * 24 * 3600));
+            scriptTask.reopen(now.plus(reviewSettings.expireAfter()));
             reviewTasks.save(scriptTask);
 
             boolean isMcRun = ProductVideoWorkflow.MC_ID.equals(run.getWorkflowId());
@@ -443,11 +457,7 @@ public class ProductVideoService implements ProductVideoRuns {
 
         workflows.findVisibleTo(original.getWorkflowId(), ownerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.productVideo.notInstalled")));
-        List<WorkflowStep> definitions = workflowSteps.findByWorkflowIdOrderByStepOrderAsc(original.getWorkflowId());
-        List<WorkflowStep> rerunDefs = definitions.stream()
-                .filter(d -> plan.rerunOrders().contains((int) d.getStepOrder()))
-                .toList();
-        runStartGuards.checkSubset(ownerId, original.getWorkflowId(), definitions, rerunDefs,
+        runStartGuards.checkRunSubset(ownerId, original.getWorkflowId(), orderedSteps, plan.rerunSteps(),
                 new StartContext(acknowledgeCost));
 
         UUID newRunId = UUID.randomUUID();

@@ -21,11 +21,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProductVideoPresetCatalog {
 
+    /** Ids are stable; the member app translates each template's name and summary from its id. */
     public record TemplateSpec(
             String id,
             int version,
-            String name,
-            String summary,
             Long estimatedCredits,
             int maxProductImages,
             List<String> requiredRoles,
@@ -35,7 +34,6 @@ public class ProductVideoPresetCatalog {
 
     public record McPreset(
             String id,
-            String label,
             String voiceGender,
             String imageUrl,
             String resourcePath) {
@@ -43,7 +41,6 @@ public class ProductVideoPresetCatalog {
 
     public record BackgroundPreset(
             String id,
-            String label,
             String imageUrl,
             String resourcePath) {
     }
@@ -69,7 +66,7 @@ public class ProductVideoPresetCatalog {
 
     private static final List<String> SHOWROOM_DEFAULT_STEPS = List.of(
             "generate_script", "generate_storyboard", "generate_speech",
-            "generate_video", "generate_video", "render_video");
+            "generate_video", "render_video");
 
     private static final List<String> MC_DEFAULT_STEPS = List.of(
             "generate_script", "generate_storyboard", "generate_speech",
@@ -80,8 +77,6 @@ public class ProductVideoPresetCatalog {
                 new TemplateSpec(
                         "showroom-v1",
                         1,
-                        "Showroom sản phẩm",
-                        "2 cảnh sản phẩm 5s + 5s (toàn cảnh và cận cảnh chi tiết), 480P 9:16",
                         showroomCredits,
                         3,
                         List.of("product"),
@@ -90,8 +85,6 @@ public class ProductVideoPresetCatalog {
                 new TemplateSpec(
                         "mc-v1",
                         1,
-                        "MC giới thiệu sản phẩm",
-                        "5s MC cầm sản phẩm nói trực diện + 5s cận cảnh sản phẩm, 480P 9:16",
                         mcCredits,
                         3,
                         List.of("product", "mc"),
@@ -100,27 +93,27 @@ public class ProductVideoPresetCatalog {
     }
 
     private static final List<McPreset> MC_PRESETS = List.of(
-            new McPreset("mc-nu-tre", "MC Nữ trẻ trung", "female",
+            new McPreset("mc-nu-tre", "female",
                     "/api/v1/product-videos/presets/mc/mc-nu-tre",
                     "product-video-presets/mc/mc-nu-tre.jpg"),
-            new McPreset("mc-nu-thanh-lich", "MC Nữ thanh lịch", "female",
+            new McPreset("mc-nu-thanh-lich", "female",
                     "/api/v1/product-videos/presets/mc/mc-nu-thanh-lich",
                     "product-video-presets/mc/mc-nu-thanh-lich.jpg"),
-            new McPreset("mc-nam-nang-dong", "MC Nam năng động", "male",
+            new McPreset("mc-nam-nang-dong", "male",
                     "/api/v1/product-videos/presets/mc/mc-nam-nang-dong",
                     "product-video-presets/mc/mc-nam-nang-dong.jpg"));
 
     private static final List<BackgroundPreset> BACKGROUND_PRESETS = List.of(
-            new BackgroundPreset("bg-studio-minimal", "Studio tối giản",
+            new BackgroundPreset("bg-studio-minimal",
                     "/api/v1/product-videos/presets/backgrounds/bg-studio-minimal",
                     "product-video-presets/backgrounds/bg-studio-minimal.jpg"),
-            new BackgroundPreset("bg-warm-wood", "Phòng nắng ấm",
+            new BackgroundPreset("bg-warm-wood",
                     "/api/v1/product-videos/presets/backgrounds/bg-warm-wood",
                     "product-video-presets/backgrounds/bg-warm-wood.jpg"),
-            new BackgroundPreset("bg-luxury-dark", "Sang trọng nền tối",
+            new BackgroundPreset("bg-luxury-dark",
                     "/api/v1/product-videos/presets/backgrounds/bg-luxury-dark",
                     "product-video-presets/backgrounds/bg-luxury-dark.jpg"),
-            new BackgroundPreset("bg-cafe-modern", "Quán cà phê hiện đại",
+            new BackgroundPreset("bg-cafe-modern",
                     "/api/v1/product-videos/presets/backgrounds/bg-cafe-modern",
                     "product-video-presets/backgrounds/bg-cafe-modern.jpg"));
 

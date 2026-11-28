@@ -3959,14 +3959,12 @@ export interface CurrentImages {
 
 export interface BackgroundPreset {
   id?: string;
-  label?: string;
   imageUrl?: string;
   resourcePath?: string;
 }
 
 export interface McPreset {
   id?: string;
-  label?: string;
   voiceGender?: string;
   imageUrl?: string;
   resourcePath?: string;
@@ -3975,8 +3973,6 @@ export interface McPreset {
 export interface TemplateSpec {
   id?: string;
   version?: number;
-  name?: string;
-  summary?: string;
   estimatedCredits?: number;
   maxProductImages?: number;
   requiredRoles?: string[];

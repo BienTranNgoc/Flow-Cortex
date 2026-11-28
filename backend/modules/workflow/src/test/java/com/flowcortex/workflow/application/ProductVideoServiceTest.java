@@ -35,6 +35,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import io.micrometer.tracing.Tracer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -500,6 +501,86 @@ class ProductVideoServiceTest {
         verify(media).registerOutputs(eq(ownerId), eq(created.id()), any(), eq(3), eq((short) 1),
                 eq(List.of(copiedSpeech)));
         verify(events).publishEvent(any(WorkflowRunStartedEvent.class));
+    }
+
+    @Test
+    void redoQuotesAShowroomRunStartedBeforeTheSingleClipLayoutFromItsOwnSteps() {
+        UUID ownerId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        Instant now = Instant.now();
+        WorkflowRun original = new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "{}", now);
+        original.markCompleted(now);
+        List<RunStep> steps = List.of(
+                completedStep(runId, 1, "generate_script"),
+                completedStep(runId, 2, HumanSteps.APPROVAL_CHECKPOINT),
+                completedStep(runId, 3, "generate_storyboard"),
+                completedStep(runId, 4, "generate_speech"),
+                completedStep(runId, 5, "generate_video"),
+                completedStep(runId, 6, "generate_video"),
+                completedStep(runId, 7, "render_video"));
+        // The live definition has since dropped the second clip, so its order 6 is the render.
+        List<WorkflowStep> liveDefinition = List.of(
+                configured(5, "generate_video", null, null), configured(6, "render_video", null, null));
+        when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(ProductVideoWorkflow.ID)).thenReturn(liveDefinition);
+        List<String> guarded = new ArrayList<>();
+        RunStartGuard costGuard = (o, wfId, defs, ctx) ->
+                defs.forEach(d -> guarded.add(d.order() + ":" + d.type()));
+
+        when(media.isEnabled()).thenReturn(true);
+        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(original));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(steps);
+        when(workflows.findVisibleTo(ProductVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(
+                new Workflow(ProductVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Product Video", true)));
+        when(media.boundRunInputs(runId)).thenReturn(List.of());
+        when(inputs.findById(runId)).thenReturn(Optional.empty());
+        when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(runSteps.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
+                reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
+                new RunStartGuards(List.of(new WorkflowReadinessGuard(), costGuard)), Tracer.NOOP,
+                true, true, true);
+
+        service.redoSteps(runId, ownerId, List.of(6), null, true);
+
+        assertThat(guarded).containsExactly("6:generate_video", "7:render_video");
+    }
+
+    @Test
+    void reopenedScriptReviewExpiresAfterTheConfiguredReviewWindow() {
+        UUID ownerId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        Instant now = Instant.now();
+        WorkflowRun run = new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "{}", now);
+        run.markError("speech too long", now);
+        RunStep checkpoint = completedStep(runId, 2, HumanSteps.APPROVAL_CHECKPOINT);
+        RunStep speech = new RunStep(UUID.randomUUID(), runId, (short) 4, "generate_speech", null, "{}", null);
+        speech.markRunning(now);
+        speech.markError(null, "speech_too_long", "too long", now);
+        ReviewTask task = new ReviewTask(UUID.randomUUID(), runId, checkpoint.getId(), "approval", "{}", now,
+                now.plusSeconds(60), null);
+        task.approve(ownerId, "{}", now);
+
+        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(List.of(checkpoint, speech));
+        when(reviewTasks.findByRunStepId(checkpoint.getId())).thenReturn(Optional.of(task));
+        ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
+                reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
+                new RunStartGuards(List.of()), Tracer.NOOP, new ReviewSettings(Duration.ofHours(1), false),
+                true, true, true);
+
+        Instant before = Instant.now();
+        service.reopenScriptReview(runId, ownerId);
+        Instant after = Instant.now();
+
+        assertThat(task.getExpiresAt()).isBetween(before.plus(Duration.ofHours(1)), after.plus(Duration.ofHours(1)));
+    }
+
+    private static RunStep completedStep(UUID runId, int order, String type) {
+        RunStep step = new RunStep(UUID.randomUUID(), runId, (short) order, type, null, "{}", null);
+        step.markRunning(Instant.now());
+        step.markCompleted(null, "{}", Instant.now());
+        return step;
     }
 
     private static WorkflowStep step(int order, String type) {
