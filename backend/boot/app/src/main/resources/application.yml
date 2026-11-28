@@ -642,6 +642,14 @@ flowcortex:
   # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
   # answer.
   llm:
+    # Image providers. An empty key leaves its provider unconfigured: a call fails NOT_CONFIGURED
+    # without a request. The Gemini image models use the Gemini key below.
+    fal:
+      api-key: ${FAL_KEY:}
+    ideogram:
+      api-key: ${IDEOGRAM_API_KEY:}
+    image:
+      deadline: 600s
     gemini:
       api-key: ${GEMINI_API_KEY:}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
