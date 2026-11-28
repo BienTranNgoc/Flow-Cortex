@@ -1,4 +1,4 @@
-package com.flowcortex.workflow.application;
+package com.flowcortex.workflow.application.productvideo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

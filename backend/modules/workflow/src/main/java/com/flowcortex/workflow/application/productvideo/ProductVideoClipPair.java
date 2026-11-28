@@ -1,6 +1,7 @@
-package com.flowcortex.workflow.application;
+package com.flowcortex.workflow.application.productvideo;
 
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.application.StepReferences;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.RunStepStatus;
 import java.util.ArrayList;
@@ -11,7 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Identifies the Product Video parallel clip pair in a run snapshot (showroom legacy 5–6 or MC 7–8). */
-final class ProductVideoClipPair {
+public final class ProductVideoClipPair {
 
     private static final int STORYBOARD_ORDER = 3;
     private static final int FIRST_CLIP_ORDER = 5;
@@ -22,13 +23,13 @@ final class ProductVideoClipPair {
     private static final String STORYBOARD_TYPE = "generate_storyboard";
     private static final String VIDEO_TYPE = "generate_video";
 
-    record Pair(List<RunStep> prerequisites, RunStep firstClip, RunStep secondClip) {
+    public record Pair(List<RunStep> prerequisites, RunStep firstClip, RunStep secondClip) {
 
-        boolean prerequisitesCompleted() {
+        public boolean prerequisitesCompleted() {
             return prerequisites.stream().allMatch(step -> step.getStatus() == RunStepStatus.COMPLETED);
         }
 
-        boolean siblingFailed(UUID stepId) {
+        public boolean siblingFailed(UUID stepId) {
             if (firstClip.getId().equals(stepId)) {
                 return secondClip.getStatus() == RunStepStatus.ERROR;
             }
@@ -38,7 +39,7 @@ final class ProductVideoClipPair {
             return false;
         }
 
-        Optional<RunStep> siblingOf(UUID stepId) {
+        public Optional<RunStep> siblingOf(UUID stepId) {
             if (firstClip.getId().equals(stepId)) {
                 return Optional.of(secondClip);
             }
@@ -49,7 +50,7 @@ final class ProductVideoClipPair {
     private ProductVideoClipPair() {
     }
 
-    static Optional<Pair> match(UUID workflowId, List<RunStep> steps) {
+    public static Optional<Pair> match(UUID workflowId, List<RunStep> steps) {
         if (ProductVideoWorkflow.ID.equals(workflowId)) {
             return matchPair(steps, STORYBOARD_ORDER, FIRST_CLIP_ORDER, SECOND_CLIP_ORDER);
         }

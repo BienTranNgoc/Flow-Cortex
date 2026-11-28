@@ -1,4 +1,4 @@
-package com.flowcortex.workflow.web;
+package com.flowcortex.workflow.web.productvideo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.flowcortex.workflow.api.ProductVideoDraft;
@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
-record ProductVideoRunRequest(
+public record ProductVideoRunRequest(
         @NotBlank @Size(max = 200) String productName,
         @NotBlank @Size(max = 4000) String description,
         @Size(max = 500) String cta,
@@ -29,13 +29,13 @@ record ProductVideoRunRequest(
         @Size(max = 500) String sceneNote,
         @Pattern(regexp = "voice_bgm|music_only") String audioMode) {
 
-    ProductVideoRunRequest(String productName, String description, String cta, String price, String promotion,
+    public ProductVideoRunRequest(String productName, String description, String cta, String price, String promotion,
             List<UUID> uploadIds, VideoConfig video, Boolean acknowledgeCost) {
         this(productName, description, cta, price, promotion, uploadIds, video, acknowledgeCost,
                 null, null, null, null, null, null, null, null);
     }
 
-    record VideoConfig(@NotNull @Pattern(regexp = "9:16") String aspectRatio) {
+    public record VideoConfig(@NotNull @Pattern(regexp = "9:16") String aspectRatio) {
     }
 
     @AssertTrue(message = "uploadIds must not contain duplicates")

@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.workflow.application.productvideo.ProductVideoClipPair;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;

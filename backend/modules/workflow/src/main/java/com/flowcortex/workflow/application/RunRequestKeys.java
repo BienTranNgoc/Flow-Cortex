@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /** The run an owner already started under a request key, shared by every start path that accepts one. */
-final class RunRequestKeys {
+public final class RunRequestKeys {
 
     /** Long enough for the winning start to finish its object copy and commit its run. */
     private static final Duration WINNER_WAIT = Duration.ofSeconds(10);
@@ -23,7 +23,7 @@ final class RunRequestKeys {
     private RunRequestKeys() {
     }
 
-    static Optional<RunView> existing(WorkflowRunRepository runs, RunStepRepository runSteps,
+    public static Optional<RunView> existing(WorkflowRunRepository runs, RunStepRepository runSteps,
             StepExecutorRegistry registry, Predicate<String> isDownloadable, RunViewFactsFactory viewFacts,
             UUID ownerId, String requestKey) {
         if (requestKey == null) {
@@ -42,7 +42,7 @@ final class RunRequestKeys {
      * commits. A violation on a start without a key, or one the winner never follows, is not this race and is
      * rethrown.
      */
-    static RunView orWinner(Supplier<RunView> start, WorkflowRunRepository runs, RunStepRepository runSteps,
+    public static RunView orWinner(Supplier<RunView> start, WorkflowRunRepository runs, RunStepRepository runSteps,
             StepExecutorRegistry registry, Predicate<String> isDownloadable, RunViewFactsFactory viewFacts,
             UUID ownerId, String requestKey) {
         try {

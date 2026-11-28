@@ -1,4 +1,4 @@
-package com.flowcortex.workflow.web;
+package com.flowcortex.workflow.web.productvideo;
 
 import com.flowcortex.shared.security.RoleClaimJwtConverter;
 import org.springframework.beans.factory.annotation.Qualifier;

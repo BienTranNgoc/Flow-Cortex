@@ -1,4 +1,4 @@
-package com.flowcortex.workflow.web;
+package com.flowcortex.workflow.web.productvideo;
 
 import jakarta.validation.constraints.Size;
 

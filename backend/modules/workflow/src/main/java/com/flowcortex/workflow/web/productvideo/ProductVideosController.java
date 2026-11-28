@@ -1,8 +1,10 @@
-package com.flowcortex.workflow.web;
+package com.flowcortex.workflow.web.productvideo;
 
 import com.flowcortex.credit.api.CreditAccounts;
-import com.flowcortex.workflow.application.ProductVideoPresetCatalog;
-import com.flowcortex.workflow.application.ProductVideoService;
+import com.flowcortex.workflow.application.productvideo.ProductVideoPresetCatalog;
+import com.flowcortex.workflow.application.productvideo.ProductVideoService;
+import com.flowcortex.workflow.web.CurrentUserResolver;
+import com.flowcortex.workflow.web.RunResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.flowcortex.workflow.application;
+package com.flowcortex.workflow.application.productvideo;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.LocalizedMessage;

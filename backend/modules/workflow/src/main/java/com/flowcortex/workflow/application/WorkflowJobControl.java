@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.workflow.application.productvideo.ProductVideoClipPair;
+
 import com.flowcortex.media.api.MediaControlResponse;
 import com.flowcortex.media.api.MediaJobControl;
 import com.flowcortex.workflow.domain.RunStatus;
