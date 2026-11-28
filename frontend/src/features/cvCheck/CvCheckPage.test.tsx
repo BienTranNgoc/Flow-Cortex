@@ -176,4 +176,60 @@ describe('CvCheckPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/không phải là CV|does not look like a CV/i);
     expect(screen.getByText('This file looks like an invoice.')).toBeInTheDocument();
   });
+
+  it.each([
+    [429, { detail: 'cv-check-rate-limited' }, /quá nhanh|too fast/i],
+    [429, { detail: 'cv-check-quota' }, /hết lượt hôm nay|used all of today/i],
+    [
+      402,
+      { detail: 'Insufficient credits', code: 'INSUFFICIENT_CREDITS', balance: 0, required: 3 },
+      /số dư credit không đủ|credit balance is too low/i,
+    ],
+    [
+      400,
+      { detail: 'cv-too-long: cvText must be at most 20000 characters' },
+      /20\.000 ký tự|20,000 characters/i,
+    ],
+    [
+      400,
+      { detail: 'jd-too-long: jobDescription must be at most 10000 characters' },
+      /10\.000 ký tự|10,000 characters/i,
+    ],
+    [503, { detail: 'cv-check-disabled' }, /tạm tắt|switched off/i],
+    [429, { detail: 'cv-check-busy' }, /quá tải|overloaded/i],
+  ])('shows a specific message for a %i refusal', async (status, body, message) => {
+    stubApi({ 'POST /api/v1/cv-check': { status, body } });
+    const user = userEvent.setup();
+    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    await settled(queryClient);
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4 cv'], 'cv.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: /Analyze CV|Đánh giá CV/i }));
+    await settled(queryClient);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Đã xảy ra lỗi khi phân tích|error occurred while/i);
+  });
+
+  it('shows the credit message in the jobs tab when the recommendation cannot be paid for', async () => {
+    stubApi({
+      ...ROUTES,
+      'POST /api/v1/cv-check/jobs': {
+        status: 402,
+        body: { detail: 'Insufficient credits', code: 'INSUFFICIENT_CREDITS' },
+      },
+    });
+    const user = userEvent.setup();
+    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    await settled(queryClient);
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4 cv'], 'cv.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: /Analyze CV|Đánh giá CV/i }));
+    await settled(queryClient);
+    await user.click(screen.getByRole('button', { name: /Việc làm phù hợp|Matching Jobs/i }));
+
+    expect(await screen.findByText(/số dư credit không đủ|credit balance is too low/i)).toBeInTheDocument();
+  });
 });

@@ -84,24 +84,62 @@ function renderStepIcon(state: StepState) {
   return <span className="cv-check-stepper__dot" />;
 }
 
+const SPECIFIC_ERROR_COPY: Readonly<Record<string, { key: string; fallback: string }>> = {
+  'cv-file-too-large': {
+    key: 'cvCheck.error.fileTooLarge',
+    fallback: 'File PDF vượt quá dung lượng tối đa 8MB. Vui lòng nén nhỏ file hoặc chọn file khác.',
+  },
+  'cv-too-long': {
+    key: 'cvCheck.error.cvTooLong',
+    fallback: 'Nội dung CV vượt quá 20.000 ký tự. Vui lòng rút gọn rồi thử lại.',
+  },
+  'jd-too-long': {
+    key: 'cvCheck.error.jdTooLong',
+    fallback: 'Mô tả công việc vượt quá 10.000 ký tự. Vui lòng rút gọn rồi thử lại.',
+  },
+  'cv-check-rate-limited': {
+    key: 'cvCheck.error.rateLimited',
+    fallback: 'Bạn thao tác quá nhanh. Vui lòng đợi khoảng một phút rồi thử lại.',
+  },
+  'cv-check-quota': {
+    key: 'cvCheck.error.quota',
+    fallback: 'Bạn đã dùng hết lượt hôm nay. Hạn mức được làm mới vào 00:00 (giờ Việt Nam).',
+  },
+  'insufficient-credits': {
+    key: 'cvCheck.error.insufficientCredits',
+    fallback: 'Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.',
+  },
+  'cv-check-disabled': {
+    key: 'cvCheck.error.disabled',
+    fallback: 'Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.',
+  },
+  'cv-check-busy': {
+    key: 'cvCheck.error.busy',
+    fallback: 'Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.',
+  },
+};
+
+function specificErrorMessage(error: unknown, t: TFunction): string | undefined {
+  const code = error instanceof CvCheckError ? error.code : undefined;
+  const copy = code ? SPECIFIC_ERROR_COPY[code] : undefined;
+  return copy ? t(copy.key, copy.fallback) : undefined;
+}
+
 function CvErrorBanner({ error, t }: Readonly<{ error: unknown; t: TFunction }>) {
   const errCode = error instanceof CvCheckError ? error.code : undefined;
   const isNotCv = errCode === 'cv-not-a-cv';
   const extraReason = isNotCv && error instanceof CvCheckError ? error.message : '';
 
-  let message = t(
-    'cvCheck.error.general',
-    'Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút.',
-  );
+  let message =
+    specificErrorMessage(error, t) ??
+    t(
+      'cvCheck.error.general',
+      'Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút.',
+    );
   if (isNotCv) {
     message = t(
       'cvCheck.error.notACv',
       'Có vẻ file PDF này không phải là CV. Vui lòng kiểm tra lại và tải lên đúng hồ sơ xin việc của bạn.',
-    );
-  } else if (errCode === 'cv-file-too-large') {
-    message = t(
-      'cvCheck.error.fileTooLarge',
-      'File PDF vượt quá dung lượng tối đa 8MB. Vui lòng nén nhỏ file hoặc chọn file khác.',
     );
   }
 
@@ -271,6 +309,7 @@ function CvJobsTab({
   jobRecs,
   isPending,
   isError,
+  errorMessage,
   activeLang,
   onRetry,
   t,
@@ -279,6 +318,7 @@ function CvJobsTab({
   jobRecs: JobRecommendationsResponse | null;
   isPending: boolean;
   isError: boolean;
+  errorMessage: string | undefined;
   activeLang: 'en' | 'vi';
   onRetry: (profile: NonNullable<CvCheckReport['jobProfile']>) => void;
   t: TFunction;
@@ -332,10 +372,11 @@ function CvJobsTab({
         <div className="cv-check-jobs-error" role="alert">
           <WarningCircle size={18} weight="fill" aria-hidden="true" />
           <span>
-            {t(
-              'cvCheck.jobs.error',
-              'Không thể tải danh sách tin tuyển dụng lúc này. Bạn có thể thử lại hoặc tìm trực tiếp trên các trang tuyển dụng.',
-            )}
+            {errorMessage ??
+              t(
+                'cvCheck.jobs.error',
+                'Không thể tải danh sách tin tuyển dụng lúc này. Bạn có thể thử lại hoặc tìm trực tiếp trên các trang tuyển dụng.',
+              )}
           </span>
           {report.jobProfile && (
             <button
@@ -450,6 +491,7 @@ function CvDetailedTabs({
   jobRecs,
   jobsPending,
   jobsError,
+  jobsErrorMessage,
   activeLang,
   onRetryJobs,
   t,
@@ -460,6 +502,7 @@ function CvDetailedTabs({
   jobRecs: JobRecommendationsResponse | null;
   jobsPending: boolean;
   jobsError: boolean;
+  jobsErrorMessage: string | undefined;
   activeLang: 'en' | 'vi';
   onRetryJobs: (profile: NonNullable<CvCheckReport['jobProfile']>) => void;
   t: TFunction;
@@ -600,6 +643,7 @@ function CvDetailedTabs({
             jobRecs={jobRecs}
             isPending={jobsPending}
             isError={jobsError}
+            errorMessage={jobsErrorMessage}
             activeLang={activeLang}
             onRetry={onRetryJobs}
             t={t}
@@ -924,6 +968,7 @@ export function CvCheckPage() {
             jobRecs={jobRecs}
             jobsPending={jobsMutation.isPending}
             jobsError={jobsMutation.isError}
+            jobsErrorMessage={specificErrorMessage(jobsMutation.error, t)}
             activeLang={activeLang}
             onRetryJobs={(profile) => void triggerJobSearch(profile)}
             t={t}

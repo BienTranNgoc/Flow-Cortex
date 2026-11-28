@@ -59,10 +59,20 @@ async function readErrorDetail(response: Response): Promise<string> {
 
 const STATUS_ERROR_CODES: Readonly<Record<number, string>> = {
   400: 'cv-check-bad-request',
+  402: 'insufficient-credits',
   413: 'cv-file-too-large',
   429: 'cv-check-busy',
   502: 'cv-check-unavailable',
 };
+
+/** Reasons the backend puts in the problem detail. */
+const DETAIL_ERROR_CODES = [
+  'cv-check-rate-limited',
+  'cv-check-quota',
+  'cv-check-disabled',
+  'cv-too-long',
+  'jd-too-long',
+] as const;
 
 function createCvCheckError(status: number, errorDetail: string): CvCheckError {
   if (status === 422) {
@@ -73,6 +83,11 @@ function createCvCheckError(status: number, errorDetail: string): CvCheckError {
     const reason =
       idx >= 0 ? errorDetail.slice(idx + 'cv-not-a-cv'.length).replace(/^:\s*/, '').trim() : '';
     return new CvCheckError(reason, 422, 'cv-not-a-cv');
+  }
+
+  const detailCode = DETAIL_ERROR_CODES.find((code) => errorDetail.includes(code));
+  if (detailCode) {
+    return new CvCheckError(errorDetail, status, detailCode);
   }
 
   const mappedCode = STATUS_ERROR_CODES[status];
@@ -115,7 +130,7 @@ export async function executeRecommendJobs(
 
   if (!response.ok) {
     const errorDetail = await readErrorDetail(response);
-    throw new CvCheckError(errorDetail || 'cv-jobs-failed', response.status);
+    throw createCvCheckError(response.status, errorDetail);
   }
 
   return (await response.json()) as JobRecommendationsResponse;

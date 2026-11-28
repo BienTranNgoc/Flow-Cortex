@@ -105,6 +105,13 @@
   "error": {
     "notACv": "Có vẻ file PDF này không phải là CV. Vui lòng kiểm tra lại và tải lên đúng hồ sơ xin việc của bạn.",
     "fileTooLarge": "File PDF vượt quá dung lượng tối đa 8MB. Vui lòng nén nhỏ file hoặc chọn file khác.",
+    "cvTooLong": "Nội dung CV vượt quá 20.000 ký tự. Vui lòng rút gọn rồi thử lại.",
+    "jdTooLong": "Mô tả công việc vượt quá 10.000 ký tự. Vui lòng rút gọn rồi thử lại.",
+    "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi khoảng một phút rồi thử lại.",
+    "quota": "Bạn đã dùng hết lượt hôm nay. Hạn mức được làm mới vào 00:00 (giờ Việt Nam).",
+    "insufficientCredits": "Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.",
+    "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
+    "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
     "general": "Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút."
   }
 }

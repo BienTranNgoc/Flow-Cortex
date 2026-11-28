@@ -105,6 +105,13 @@
   "error": {
     "notACv": "This PDF does not look like a CV or resume. Please double-check and upload your actual resume file.",
     "fileTooLarge": "This PDF exceeds the 8MB size limit. Please compress the file or upload a smaller PDF.",
+    "cvTooLong": "The CV text is longer than 20,000 characters. Please shorten it and try again.",
+    "jdTooLong": "The job description is longer than 10,000 characters. Please shorten it and try again.",
+    "rateLimited": "You are going too fast. Please wait about a minute and try again.",
+    "quota": "You have used all of today's checks. The allowance renews at 00:00 (Vietnam time).",
+    "insufficientCredits": "Your credit balance is too low to do this. Please top up your credits and try again.",
+    "disabled": "The CV checker is temporarily switched off. Please come back later.",
+    "busy": "The analysis service is overloaded. Please try again in a few minutes.",
     "general": "An error occurred while evaluating the CV. Please verify your PDF file or try again in a few moments."
   }
 }
