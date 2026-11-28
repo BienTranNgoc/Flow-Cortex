@@ -2,9 +2,9 @@
 
 Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Sơ đồ tổng quan
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.11.26.504`)
 
-Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth và cấu hình runtime có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
+Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
 ```mermaid
 erDiagram
@@ -27,6 +27,7 @@ erDiagram
   workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
   media_asset ||--o| space_asset : "media_asset_id, UNIQUE (no FK)"
+  space_asset ||--o{ space_asset_tag : "asset_id, ON DELETE CASCADE"
 
   app_user {
     uuid id PK
@@ -132,6 +133,16 @@ erDiagram
     uuid run_step_id "NOT NULL exactly when source = run"
     uuid workflow_id
     text workflow_name "copied at registration"
+    timestamptz created_at "index (space_id, created_at DESC, id DESC) serves the newest-first walk"
+    boolean favorite "default false"
+    timestamptz missing_at "set by a link route when the stored file is gone, NULL otherwise"
+    text title_search "generated: asset_search_fold(title), accents/case/d-stroke folded"
+  }
+  space_asset_tag {
+    uuid asset_id PK,FK "ON DELETE CASCADE"
+    uuid space_id "copied for the per-space tag list, no FK"
+    text label "1-40 characters, first label kept per tag_key"
+    text tag_key PK "generated: asset_search_fold(label)"
     timestamptz created_at
   }
   space_asset_registration {
@@ -147,6 +158,18 @@ erDiagram
     uuid lease_token "fences finish and retry"
     timestamptz created_at
     timestamptz updated_at "finished rows deleted after 30 days"
+  }
+  trash_entry {
+    uuid id PK
+    varchar item_type "lowercase key, UNIQUE with item_id; the owning module's provider type"
+    varchar item_id "the trashed row's id in its own module, no FK"
+    uuid owner_id "the account that sees and acts on the entry, no FK"
+    uuid deleted_by "no FK"
+    text name "1-200 characters; NULL = untitled"
+    text name_key "folded search key written by Java; empty when untitled"
+    varchar location_code "message code of where the item lived"
+    timestamptz deleted_at "expiry = deleted_at + retention, never stored"
+    timestamptz reminded_at "NULL until the expiry reminder claims it; cleared when the item is deleted again"
   }
   product_video_input {
     uuid run_id PK,FK
@@ -316,9 +339,9 @@ Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_wo
 `idx_workflow_review_newest` (`workflow_id, created_at DESC, id DESC`), `idx_workflow_review_helpful`
 (`workflow_id, helpful_count DESC, created_at DESC, id DESC`).
 
-Các cột `owner_id` thể hiện quan hệ sở hữu do ứng dụng kiểm soát. Schema giữ ranh giới mô-đun theo ADR-0003. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow.
+Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
-`run_step.id` được dùng làm `jobId` trên broker. Máy chủ xác định khóa đối tượng tải lên trong bucket `flowcortex-uploads`. Trường `outputs` tham chiếu các đối tượng trong `flowcortex-media`. Worker trả `input_rejected` khi đối tượng tải lên bị thiếu hoặc vượt giới hạn kích thước.
+`run_step` chính là job media: `run_step.id` được dùng làm `jobId` trên broker, vì vậy không có bảng job riêng và cũng không có bảng upload. Một lần tải lên là một đối tượng nằm ở khóa do máy chủ xác định. Đối tượng không bao giờ nằm trong cơ sở dữ liệu: đối tượng tải lên ở bucket `flowcortex-uploads`, còn các đối tượng mà `outputs` tham chiếu ở bucket `flowcortex-media`. Worker trả `input_rejected` khi đối tượng tải lên bị thiếu hoặc vượt giới hạn kích thước.
 
 Mỗi lần sửa kịch bản thêm một hàng vào `script_revision` và chuyển `review_task.current_revision_id` sang bản mới. Yêu cầu duyệt gửi mã bản sửa và `version` của tác vụ đã đọc. Phiên bản cũ nhận `409`. Bước `generate_speech` dùng nội dung của bản được duyệt.
 
@@ -359,7 +382,7 @@ erDiagram
 
 Chỉ mục duy nhất `uq_profile_image_current` áp dụng khi `role = 'current'`, bảo đảm mỗi thành viên chỉ có một ảnh hiển thị trên mỗi vị trí ngay cả khi lưu đồng thời. Chỉ mục `idx_profile_image_history` sắp ảnh gốc mới nhất trước với điều kiện `role = 'original'`.
 
-`username_hold` và `account_preference` thuộc mô-đun user và được xóa dây chuyền theo `app_user`. `profile_image` thuộc mô-đun profile. Các hàng ảnh được giữ khi xóa tài khoản vì schema giữ ranh giới mô-đun tại quan hệ này.
+`username_hold` và `account_preference` thuộc mô-đun user và được xóa dây chuyền theo `app_user`. `profile_image` thuộc mô-đun profile và cố ý không có khóa ngoại đến `app_user`, giống các bảng liên mô-đun khác: schema giữ ranh giới mô-đun tại quan hệ này, nên các hàng ảnh được giữ lại khi xóa tài khoản.
 
 ## Máy chủ ủy quyền MCP và kiểm soát yêu cầu qua token (`V2026.11.15.225` – `V2026.11.15.226`)
 
@@ -424,7 +447,7 @@ Các chỉ mục gồm `idx_oauth_client_created_at`, `idx_oauth_code_expires_at
 `idx_api_token_call_user_time` (`user_id, occurred_at`), `idx_api_token_call_occurred_at`,
 `idx_api_token_idempotency_expires_at`.
 
-`api_token_call` và `api_token_idempotency` giữ lịch sử và phản hồi đã lưu sau khi xóa token hoặc tài khoản. Job `user.mcp-oauth-retention` xóa mã đã dùng, client không sử dụng, lịch sử yêu cầu cũ và lượt giữ chỗ đã kết thúc.
+`api_token_call` và `api_token_idempotency` cố ý không có khóa ngoại: lịch sử yêu cầu và phản hồi đã lưu tồn tại lâu hơn token và tài khoản cho đến khi job xóa chúng. Job `user.mcp-oauth-retention` xóa mã đã dùng, client không sử dụng, lịch sử yêu cầu cũ và lượt giữ chỗ đã kết thúc.
 
 ## Cấu hình runtime (`V2026.11.11.180`, `V2026.11.11.320`)
 
@@ -448,6 +471,155 @@ erDiagram
 ```
 
 `app_setting_change` là lịch sử chỉ thêm. Giao dịch lưu hoặc đặt lại giá trị ghi một hàng khi giá trị thay đổi.
+
+## Batch runs (`V2026.11.26.505`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ batch_run : "owner_id (no FK)"
+  workflow ||--o{ batch_run : "workflow_id"
+  batch_run ||--o| batch_run : "parent_batch_id, ON DELETE SET NULL"
+  batch_run ||--|{ batch_run_row : "batch_id, ON DELETE CASCADE"
+  workflow_run ||--o| batch_run_row : "run_id, ON DELETE SET NULL"
+
+  batch_run {
+    uuid id PK
+    uuid owner_id "no FK, like workflow_run.owner_id"
+    uuid workflow_id FK
+    uuid parent_batch_id FK "the batch a retry was made from; unique where set"
+    varchar name "NULL = unnamed; varchar(200)"
+    smallint concurrency "1-10"
+    boolean acknowledge_cost
+    varchar status "running | paused | completed | completed_with_errors | cancelled"
+    varchar pause_reason "member | insufficientCredits | unavailable"
+    varchar cancel_reason "member | workflowUnavailable | ownerInactive"
+    integer total_rows
+    timestamptz created_at
+    timestamptz finished_at "set once no row is pending, starting or running"
+    uuid lease_token "holder of the dispatch lease; every dispatcher write carries it"
+    timestamptz lease_until
+    timestamptz dispatched_at "last dispatch pass; oldest first, NULL first"
+  }
+  batch_run_row {
+    uuid id PK
+    uuid batch_id FK
+    integer row_index "unique per batch"
+    integer source_row_index "set on a retry batch's rows"
+    text input
+    varchar status "pending | starting | running | completed | failed | cancelled; starting is internal, shown as pending"
+    uuid run_id FK "NULL until the run is recorded, and after the run is removed"
+    smallint start_failures
+    boolean stop_requested
+    varchar error_code
+    varchar error_message "varchar(300)"
+    timestamptz claimed_at "when the row was claimed for start"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+```
+
+Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC, id DESC` cho danh sách của thành viên),
+`idx_batch_run_open` (chỉ các hàng có `finished_at IS NULL`, `dispatched_at NULLS FIRST` để chọn lô cho bộ điều phối),
+`uq_batch_run_parent` (duy nhất, chỉ các hàng có `parent_batch_id IS NOT NULL`, bảo đảm mỗi lô chỉ có một lần chạy lại),
+`idx_batch_run_row_open` (chỉ các hàng có `status IN ('pending','starting','running')`, `batch_id, row_index`),
+`idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
+
+`batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
+
+## Space entities (`V2026.11.26.501`)
+
+```mermaid
+erDiagram
+  space ||--o{ space_entity : "space_id (no FK)"
+  space_asset ||--o{ space_entity_part : "asset_id (no FK)"
+  workflow_run ||--o{ space_entity_run : "run_id (no FK)"
+  space_entity ||--o{ space_entity_part : "entity_id, ON DELETE CASCADE"
+  space_entity ||--o{ space_entity_tag : "entity_id, ON DELETE CASCADE"
+  space_entity ||--|{ space_entity_version : "entity_id, ON DELETE CASCADE"
+  space_entity ||--o{ space_entity_run : "entity_id, ON DELETE CASCADE"
+
+  space_entity {
+    uuid id PK
+    uuid space_id "owning space, no FK; UNIQUE (space_id, handle) WHERE deleted_at IS NULL"
+    varchar kind "brand | product | character | voice"
+    varchar handle "2-48 of a-z 0-9 hyphen"
+    text name "1-200 code points"
+    text search_key "normalised key of name, computed in Java"
+    jsonb fields "per-kind field values"
+    varchar category_label "NULL = no category; NULL exactly when category_key is"
+    text category_key
+    integer version "current version, 1 on create"
+    uuid created_by "no FK"
+    timestamptz created_at
+    timestamptz updated_at "INDEX (space_id, updated_at DESC, id) WHERE deleted_at IS NULL"
+    timestamptz deleted_at "trash; NULL exactly when deleted_by is, frees the handle"
+    uuid deleted_by "no FK"
+  }
+  space_entity_part {
+    uuid id PK
+    uuid entity_id FK "UNIQUE (entity_id, sort)"
+    uuid asset_id "library asset, no FK; INDEX"
+    varchar role "checked against the kind by the application"
+    varchar label "optional, up to 60 code points; NULL exactly when label_key is"
+    text label_key
+    integer sort "0-19"
+    timestamptz created_at
+  }
+  space_entity_tag {
+    uuid entity_id PK,FK
+    text tag_key PK "normalised key; INDEX"
+    varchar tag_label "40 code points, the space's first spelling"
+    timestamptz created_at
+  }
+  space_entity_version {
+    uuid entity_id PK,FK
+    integer version PK
+    jsonb snapshot "name, handle, fields, category, tags, parts; no URL"
+    jsonb changes "change codes of this version"
+    timestamptz created_at
+  }
+  space_entity_run {
+    uuid run_id PK "no FK"
+    uuid entity_id PK,FK
+    uuid space_id "no FK"
+    integer version "entity version at the time of the run"
+    uuid workflow_id "no FK"
+    text workflow_name "copied at recording"
+    timestamptz created_at
+    timestamptz completed_at "NULL while the run is open; partial INDEX (entity_id, completed_at DESC, run_id)"
+  }
+```
+
+Thực thể được đưa vào thùng rác bằng cách ghi `deleted_at` và `deleted_by`, không bị xóa hàng. Chỉ mục duy nhất theo
+`handle` chỉ áp dụng cho các hàng chưa xóa, nên `handle` của thực thể trong thùng rác được dùng lại được.
+`ON DELETE CASCADE` chỉ có tác dụng khi có thao tác xóa hẳn sau này.
+
+## Trend taxonomy (`V2026.11.15.260`)
+
+```mermaid
+erDiagram
+  trend_category {
+    varchar key PK "derived from name_vi, 1-64 chars of a-z0-9 joined by single hyphens (CHECK); never changes after create"
+    varchar name_vi "varchar(60)"
+    varchar name_en "varchar(60)"
+    int display_order "ties are read in key order"
+    boolean visible "hidden categories stay stored"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  trend_tag {
+    uuid id PK "generated in the application"
+    varchar name_vi "varchar(30)"
+    varchar name_en "varchar(30)"
+    int display_order "ties are read in creation order"
+    boolean visible
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+Chưa có quan hệ nào: bảng mẫu và khóa ngoại đến danh mục sẽ được thêm cùng thay đổi về mẫu. Migration khởi tạo
+bốn danh mục (`nguoi`, `san-pham`, `thu-cung`, `nhay-chuyen-canh`) và hai khóa quyền `content.trend_template.*`.
 
 ## Các bảng dự kiến
 
