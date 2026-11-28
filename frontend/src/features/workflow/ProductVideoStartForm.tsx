@@ -20,6 +20,10 @@ import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { invalidateBalance } from '../credits/useBalance';
 import { AssetPickerField, type AssetMode } from './AssetPickerField';
 import {
+  backgroundPresetLabel,
+  mcPresetLabel,
+  templateName,
+  templateSummary,
   useProductVideoTemplatesQuery,
   type ProductVideoTemplateId,
   type VoiceGender,
@@ -189,7 +193,8 @@ export function ProductVideoStartForm({
   const queryClient = useQueryClient();
   const createUpload = useCreateUploadMutation();
   const startRun = useStartProductVideoRunMutation();
-  const { data: catalog } = useProductVideoTemplatesQuery();
+  const catalogQuery = useProductVideoTemplatesQuery();
+  const catalog = catalogQuery.data;
   const uploadAll = useMemo(
     () =>
       createMultiUpload({
@@ -307,22 +312,28 @@ export function ProductVideoStartForm({
     };
   }, [bgUploadPreviewUrl]);
 
-  const selectedMcPreset = catalog.mcPresets.find((p) => p.id === mcPresetId) ?? null;
-  const selectedBgPreset = catalog.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
+  const selectedMcPreset = catalog?.mcPresets.find((p) => p.id === mcPresetId) ?? null;
+  const selectedBgPreset = catalog?.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
 
   const { url: mcPreviewUrl, label: mcLabel } = resolveMcPreview(
     templateId,
     mcMode,
     mcUploadPreviewUrl,
     mcFile,
-    selectedMcPreset,
+    selectedMcPreset && {
+      imageUrl: selectedMcPreset.imageUrl,
+      label: mcPresetLabel(t, selectedMcPreset.id),
+    },
   );
   const { url: bgPreviewUrl, label: bgLabel } = resolveBgPreview(
     bgMode,
     bgUploadPreviewUrl,
     bgFile,
     sceneNote,
-    selectedBgPreset,
+    selectedBgPreset && {
+      imageUrl: selectedBgPreset.imageUrl,
+      label: backgroundPresetLabel(t, selectedBgPreset.id),
+    },
   );
 
   const onSelectTemplate = (next: ProductVideoTemplateId) => {
@@ -334,7 +345,7 @@ export function ProductVideoStartForm({
 
   const onSelectMcPreset = (id: string) => {
     setMcPresetId(id);
-    const preset = catalog.mcPresets.find((p) => p.id === id);
+    const preset = catalog?.mcPresets.find((p) => p.id === id);
     if (preset) {
       setVoiceGender(preset.voiceGender);
     }
@@ -537,8 +548,25 @@ export function ProductVideoStartForm({
             <div className="pv-field-header">
               <label id="pv-template-label">{t('workflow.productVideo.templateLabel')}</label>
             </div>
+            {catalogQuery.isPending && (
+              <p className="pv-template-status" role="status">
+                {t('workflow.productVideo.templatesLoading')}
+              </p>
+            )}
+            {catalogQuery.isError && (
+              <div className="field-error" role="alert">
+                <p>{t('workflow.productVideo.templatesError')}</p>
+                <button
+                  type="button"
+                  className="pv-secondary-btn"
+                  onClick={() => void catalogQuery.refetch()}
+                >
+                  {t('workflow.productVideo.templatesRetry')}
+                </button>
+              </div>
+            )}
             <div className="pv-template-grid" role="radiogroup" aria-labelledby="pv-template-label">
-              {catalog.templates.map((tpl) => {
+              {(catalog?.templates ?? []).map((tpl) => {
                 const active = templateId === tpl.id;
                 const unavailable = !tpl.available;
                 return (
@@ -551,8 +579,8 @@ export function ProductVideoStartForm({
                     className={active ? 'pv-template-card pv-template-card--active' : 'pv-template-card'}
                     onClick={() => onSelectTemplate(tpl.id)}
                   >
-                    <span className="pv-template-title">{tpl.name}</span>
-                    <span className="pv-template-summary">{tpl.summary}</span>
+                    <span className="pv-template-title">{templateName(t, tpl.id)}</span>
+                    <span className="pv-template-summary">{templateSummary(t, tpl.id)}</span>
                     {(unavailable || tpl.estimatedCredits != null) && (
                       <span className="pv-template-credits">
                         {unavailable
@@ -749,9 +777,9 @@ export function ProductVideoStartForm({
               id="pv-mc"
               label={t('workflow.productVideo.mcLabel')}
               hint={t('workflow.productVideo.mcHint')}
-              presets={catalog.mcPresets.map((p) => ({
+              presets={(catalog?.mcPresets ?? []).map((p) => ({
                 id: p.id,
-                label: p.label,
+                label: mcPresetLabel(t, p.id),
                 imageUrl: p.imageUrl,
                 badge:
                   p.voiceGender === 'female'
@@ -771,7 +799,11 @@ export function ProductVideoStartForm({
             id="pv-bg"
             label={t('workflow.productVideo.bgLabel')}
             hint={t('workflow.productVideo.bgHint')}
-            presets={catalog.backgroundPresets}
+            presets={(catalog?.backgroundPresets ?? []).map((p) => ({
+              id: p.id,
+              label: backgroundPresetLabel(t, p.id),
+              imageUrl: p.imageUrl,
+            }))}
             mode={bgMode}
             onModeChange={setBgMode}
             selectedPresetId={bgPresetId}

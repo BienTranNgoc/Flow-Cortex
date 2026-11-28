@@ -393,6 +393,30 @@
     "templateLabel": "Choose video template",
     "templateCredits": "~{{credits}} credits",
     "templateComingSoon": "Coming soon",
+    "templatesLoading": "Loading video templates…",
+    "templatesError": "We couldn't load the video templates.",
+    "templatesRetry": "Try again",
+    "template": {
+      "showroom-v1": {
+        "name": "Product showroom",
+        "summary": "One continuous 10s product shot, 480P 9:16"
+      },
+      "mc-v1": {
+        "name": "MC presents the product",
+        "summary": "5s MC holding the product and speaking to camera + 5s product close-up, 480P 9:16"
+      }
+    },
+    "mcPreset": {
+      "mc-nu-tre": "Young woman MC",
+      "mc-nu-thanh-lich": "Elegant woman MC",
+      "mc-nam-nang-dong": "Energetic man MC"
+    },
+    "bgPreset": {
+      "bg-studio-minimal": "Minimal studio",
+      "bg-warm-wood": "Sunlit room",
+      "bg-luxury-dark": "Luxury dark backdrop",
+      "bg-cafe-modern": "Modern café"
+    },
     "mcLabel": "MC presenter",
     "mcHint": "Pick a built-in MC preset or upload your own portrait.",
     "bgLabel": "Background (optional)",

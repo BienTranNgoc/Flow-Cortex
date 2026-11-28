@@ -393,6 +393,30 @@
     "templateLabel": "Chọn mẫu video",
     "templateCredits": "~{{credits}} credits",
     "templateComingSoon": "Sắp ra mắt",
+    "templatesLoading": "Đang tải các mẫu video…",
+    "templatesError": "Không tải được các mẫu video.",
+    "templatesRetry": "Thử lại",
+    "template": {
+      "showroom-v1": {
+        "name": "Showroom sản phẩm",
+        "summary": "1 cảnh quay liền mạch 10s giới thiệu sản phẩm, 480P 9:16"
+      },
+      "mc-v1": {
+        "name": "MC giới thiệu sản phẩm",
+        "summary": "5s MC cầm sản phẩm nói trực diện + 5s cận cảnh sản phẩm, 480P 9:16"
+      }
+    },
+    "mcPreset": {
+      "mc-nu-tre": "MC Nữ trẻ trung",
+      "mc-nu-thanh-lich": "MC Nữ thanh lịch",
+      "mc-nam-nang-dong": "MC Nam năng động"
+    },
+    "bgPreset": {
+      "bg-studio-minimal": "Studio tối giản",
+      "bg-warm-wood": "Phòng nắng ấm",
+      "bg-luxury-dark": "Sang trọng nền tối",
+      "bg-cafe-modern": "Quán cà phê hiện đại"
+    },
     "mcLabel": "Nhân vật MC",
     "mcHint": "Chọn mẫu MC có sẵn hoặc tự tải ảnh chân dung lên.",
     "bgLabel": "Bối cảnh (tùy chọn)",

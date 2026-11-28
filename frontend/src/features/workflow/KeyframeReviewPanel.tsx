@@ -2,7 +2,7 @@ import type { RunStepResponse } from '@flow-cortex/api-client';
 import { ArrowsClockwise, Check } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useProductVideoTemplatesQuery } from './productVideoPresets';
+import { backgroundPresetLabel, useProductVideoTemplatesQuery } from './productVideoPresets';
 import { startProblem } from './startProblem';
 import { useOutputUrlMutation, useRegenerateKeyframeMutation } from './useWorkflows';
 
@@ -165,7 +165,7 @@ export function KeyframeReviewPanel({
                   onClick={() => setBackgroundPresetId(selected ? null : preset.id)}
                 >
                   <img src={preset.imageUrl} alt="" className="pv-keyframe-preset-thumb" />
-                  <span className="pv-keyframe-preset-name">{preset.label}</span>
+                  <span className="pv-keyframe-preset-name">{backgroundPresetLabel(t, preset.id)}</span>
                   {selected && <Check size={14} weight="bold" aria-hidden="true" className="pv-keyframe-preset-check" />}
                 </button>
               );

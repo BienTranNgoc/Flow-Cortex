@@ -28,7 +28,28 @@ describe('KeyframeReviewPanel', () => {
   it('loads 9:16 keyframe preview, lets user pick background + note, and calls regenerate endpoint', async () => {
     const user = userEvent.setup();
     const calls = stubApi({
-      'GET /api/v1/product-videos/templates': { status: 500, body: {} },
+      'GET /api/v1/product-videos/templates': {
+        status: 200,
+        body: {
+          templates: [
+            {
+              id: 'showroom-v1',
+              version: 1,
+              maxProductImages: 3,
+              requiredRoles: ['product'],
+              optionalRoles: ['background'],
+              available: true,
+            },
+          ],
+          mcPresets: [],
+          backgroundPresets: [
+            {
+              id: 'bg-warm-wood',
+              imageUrl: '/api/v1/product-videos/presets/backgrounds/bg-warm-wood',
+            },
+          ],
+        },
+      },
       'GET /api/v1/runs/r1/steps/5/outputs/keyframe.jpg/url': {
         status: 200,
         body: { url: 'https://cdn.example/keyframe.jpg', expiresAt: '2026-12-08T10:00:00Z' },
@@ -67,7 +88,7 @@ describe('KeyframeReviewPanel', () => {
     fireEvent.load(img);
     expect(approveBtn).toBeEnabled();
 
-    await user.click(screen.getByRole('button', { name: /Phòng nắng ấm/i }));
+    await user.click(await screen.findByRole('button', { name: /Sunlit room/i }));
     await user.type(screen.getByLabelText(/Ghi chú bối cảnh|Scene note/i), 'Ánh sáng dịu hơn');
     await user.click(screen.getByRole('button', { name: /Tạo lại ảnh|Regenerate image/i }));
 

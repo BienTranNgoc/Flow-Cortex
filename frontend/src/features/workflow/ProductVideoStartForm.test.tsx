@@ -32,6 +32,50 @@ const GRANT = {
   maxBytes: 10_485_760,
 };
 
+const CATALOG = {
+  templates: [
+    {
+      id: 'showroom-v1',
+      version: 1,
+      estimatedCredits: 700,
+      maxProductImages: 3,
+      requiredRoles: ['product'],
+      optionalRoles: ['background'],
+      available: true,
+    },
+    {
+      id: 'mc-v1',
+      version: 1,
+      estimatedCredits: 1060,
+      maxProductImages: 3,
+      requiredRoles: ['product', 'mc'],
+      optionalRoles: ['background'],
+      available: false,
+    },
+  ],
+  mcPresets: [
+    {
+      id: 'mc-nu-tre',
+      voiceGender: 'female',
+      imageUrl: '/api/v1/product-videos/presets/mc/mc-nu-tre',
+    },
+    {
+      id: 'mc-nam-nang-dong',
+      voiceGender: 'male',
+      imageUrl: '/api/v1/product-videos/presets/mc/mc-nam-nang-dong',
+    },
+  ],
+  backgroundPresets: [
+    {
+      id: 'bg-studio-minimal',
+      imageUrl: '/api/v1/product-videos/presets/backgrounds/bg-studio-minimal',
+    },
+    { id: 'bg-warm-wood', imageUrl: '/api/v1/product-videos/presets/backgrounds/bg-warm-wood' },
+  ],
+};
+
+const TEMPLATES_ROUTE = { 'GET /api/v1/product-videos/templates': { status: 200, body: CATALOG } };
+
 function image(name: string, size = 10) {
   const picked = new File(['0123456789'], name);
   Object.defineProperty(picked, 'size', { value: size });
@@ -41,6 +85,7 @@ function image(name: string, size = 10) {
 
 function renderForm(routes: Record<string, Handler> = {}) {
   const calls = stubApi({
+    ...TEMPLATES_ROUTE,
     'GET /api/v1/workflows': { status: 200, body: [PRODUCT_VIDEO] },
     'GET /api/v1/capabilities': {
       status: 200,
@@ -255,28 +300,76 @@ describe('ProductVideoStartForm', () => {
   it('disables mc-v1 by default until enabled by catalog, and submits mc-v1 when available', async () => {
     renderForm();
     await screen.findByLabelText('Product name *');
-    expect(screen.getByRole('radio', { name: /MC giới thiệu sản phẩm/ })).toBeDisabled();
+    expect(await screen.findByRole('radio', { name: /MC presents the product/ })).toBeDisabled();
     expect(screen.getByText('Coming soon')).toBeInTheDocument();
+  });
+
+  it('prices and names the templates from the API in the member language', async () => {
+    renderForm();
+
+    const showroom = await screen.findByRole('radio', { name: /Product showroom/ });
+    expect(showroom).toHaveTextContent('One continuous 10s product shot');
+    expect(showroom).toHaveTextContent('~700 credits');
+    expect(screen.queryByText(/2 cảnh|5s \+ 5s/)).not.toBeInTheDocument();
+  });
+
+  it('shows a loading line, not a price, while the templates are fetched', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    renderForm({
+      'GET /api/v1/product-videos/templates': async () => {
+        await gate;
+        return { status: 200, body: CATALOG };
+      },
+    });
+
+    expect(await screen.findByText('Loading video templates…')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
+
+    await act(async () => release());
+    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
+    expect(screen.queryByText('Loading video templates…')).not.toBeInTheDocument();
+  });
+
+  it('says the templates could not load, offers a retry and shows no price', async () => {
+    const user = userEvent.setup();
+    let answer: () => { status: number; body: unknown } = () => ({
+      status: 500,
+      body: { status: 500, detail: 'boom' },
+    });
+    const calls = renderForm({
+      'GET /api/v1/product-videos/templates': () => answer(),
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't load the video templates.",
+    );
+    expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Product showroom/ })).not.toBeInTheDocument();
+
+    answer = () => ({ status: 200, body: CATALOG });
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === '/api/v1/product-videos/templates'),
+    ).toHaveLength(2);
   });
 
   it('switches to mc-v1 when available, auto-syncs female voice from MC preset, and submits preset & background fields', async () => {
     const user = userEvent.setup();
-    const { FALLBACK_PRODUCT_VIDEO_CATALOG } = await import('./productVideoPresets');
     const calls = renderForm({
       'GET /api/v1/product-videos/templates': {
         status: 200,
         body: {
-          ...FALLBACK_PRODUCT_VIDEO_CATALOG,
-          templates: FALLBACK_PRODUCT_VIDEO_CATALOG.templates.map((tpl) => ({
-            ...tpl,
-            available: true,
-          })),
+          ...CATALOG,
+          templates: CATALOG.templates.map((tpl) => ({ ...tpl, available: true })),
         },
       },
     });
     await fillRequired(user);
 
-    const mcRadio = screen.getByRole('radio', { name: /MC giới thiệu sản phẩm/ });
+    const mcRadio = await screen.findByRole('radio', { name: /MC presents the product/ });
     await waitFor(() => expect(mcRadio).toBeEnabled());
     await user.click(mcRadio);
     expect(screen.getByRole('radio', { name: 'Female voice' })).toHaveAttribute(
@@ -284,7 +377,7 @@ describe('ProductVideoStartForm', () => {
       'true',
     );
 
-    await user.click(screen.getByRole('button', { name: /Studio tối giản/ }));
+    await user.click(screen.getByRole('button', { name: /Minimal studio/ }));
     await user.click(screen.getByRole('button', { name: 'Start run' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
@@ -382,6 +475,14 @@ describe('ProductVideoStartForm', () => {
       await i18n.changeLanguage('en');
     });
 
+    it('names the templates and describes Showroom as one 10s shot', async () => {
+      renderForm();
+
+      const showroom = await screen.findByRole('radio', { name: /Showroom sản phẩm/ });
+      expect(showroom).toHaveTextContent('1 cảnh quay liền mạch 10s');
+      expect(screen.getByRole('radio', { name: /MC giới thiệu sản phẩm/ })).toBeInTheDocument();
+    });
+
     it('labels every field and names the picked image', async () => {
       const user = userEvent.setup();
       renderForm();
@@ -421,6 +522,7 @@ describe('ProductVideoStartForm', () => {
     };
 
     stubApi({
+      ...TEMPLATES_ROUTE,
       'GET /api/v1/workflows': { status: 200, body: [fullSevenSteps] },
       'GET /api/v1/capabilities': {
         status: 200,
@@ -478,6 +580,7 @@ describe('ProductVideoStartForm', () => {
     });
     const baseFetch = globalThis.fetch;
     stubApi({
+      ...TEMPLATES_ROUTE,
       'GET /api/v1/workflows': { status: 200, body: [PRODUCT_VIDEO] },
       'GET /api/v1/capabilities': {
         status: 200,
@@ -550,6 +653,7 @@ describe('ProductVideoStartForm', () => {
     /** Renders the form arriving with two images to restore; `answer` serves each image URL. */
     function renderRestoring(answer: (url: string) => Promise<Response>) {
       stubApi({
+        ...TEMPLATES_ROUTE,
         'GET /api/v1/workflows': { status: 200, body: [PRODUCT_VIDEO] },
         'GET /api/v1/capabilities': {
           status: 200,
@@ -649,6 +753,7 @@ describe('ProductVideoStartForm', () => {
 
     it('ignores mc and background images when restoring productDraft images', async () => {
       stubApi({
+        ...TEMPLATES_ROUTE,
         'GET /api/v1/workflows': { status: 200, body: [PRODUCT_VIDEO] },
         'GET /api/v1/capabilities': {
           status: 200,
