@@ -122,15 +122,14 @@ class WanAdapter:
                 f"Wan resolution must be 480p or 720p, got '{effective_resolution}'",
             )
         if request.duration_seconds is not None:
-            effective_frames = request.duration_seconds * self.config.frames_per_second + 1
-            if not 81 <= effective_frames <= 121:
-                raise PermanentError(
-                    "contract_violation",
-                    f"Wan does not support durationSeconds={request.duration_seconds} "
-                    f"at {self.config.frames_per_second}fps (num_frames={effective_frames})",
-                )
+            effective_fps, effective_frames = _fit_duration(
+                request.duration_seconds, self.config.frames_per_second
+            )
         else:
-            effective_frames = self.config.num_frames
+            effective_fps, effective_frames = (
+                self.config.frames_per_second,
+                self.config.num_frames,
+            )
         model_path = "/".join(
             urllib.parse.quote(part, safe="") for part in self.config.model.split("/")
         )
@@ -141,7 +140,7 @@ class WanAdapter:
             "resolution": effective_resolution,
             "aspect_ratio": "9:16",
             "sample_shift": 8,
-            "frames_per_second": self.config.frames_per_second,
+            "frames_per_second": effective_fps,
             "disable_safety_checker": False,
         }
         primary_bytes = request.first_frame_image_bytes or request.reference_image_bytes
@@ -373,6 +372,22 @@ class WanAdapter:
             _raise_http_error(exc, gone=RESULT_GONE_STATUSES)
         except (urllib.error.URLError, TimeoutError) as exc:
             raise TransientError(f"Wan video download failed: {type(exc).__name__}") from exc
+
+
+def _fit_duration(duration_seconds: int, configured_fps: int) -> tuple[int, int]:
+    """Frame rate and frame count for a clip of `duration_seconds`.
+
+    Wan accepts 81-121 frames at 5-30 fps. The configured rate is kept when it fits; a longer
+    clip lowers the rate instead (10 s -> 12 fps x 120 + 1 = 121 frames).
+    """
+    for fps in (configured_fps, min(30, 120 // max(duration_seconds, 1))):
+        frames = duration_seconds * fps + 1
+        if 5 <= fps <= 30 and 81 <= frames <= 121:
+            return fps, frames
+    raise PermanentError(
+        "contract_violation",
+        f"Wan does not support durationSeconds={duration_seconds}",
+    )
 
 
 def _string(value: dict[str, Any], field: str) -> str | None:

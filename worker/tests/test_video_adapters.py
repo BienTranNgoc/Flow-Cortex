@@ -214,6 +214,25 @@ def test_seedance_submit_sends_required_parameters(monkeypatch: pytest.MonkeyPat
     assert params["generate_audio"] is False
 
 
+def test_seedance_submits_the_requested_ten_second_duration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_urlopen(monkeypatch)
+    captured["responses"].append({"output": {"task_id": "seedance-task-10"}})
+    captured["responses"].append({"id": "cgt-10"})
+
+    _seedance().submit_video(VideoRequest("prompt", REVISION_ID, duration_seconds=10))
+    assert captured["calls"][0]["body"]["parameters"]["duration"] == 10
+
+    _byteplus().submit_video(VideoRequest("prompt", REVISION_ID, duration_seconds=10))
+    assert captured["calls"][1]["body"]["duration"] == 10
+
+
+def test_seedance_rejects_a_duration_outside_its_range() -> None:
+    with pytest.raises(PermanentError, match="does not support durationSeconds=3"):
+        _seedance().submit_video(VideoRequest("prompt", REVISION_ID, duration_seconds=3))
+
+
 def test_seedance_poll_continues_while_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     adapter = seedance_adapter.SeedanceAdapter(
         _fast_config(_seedance().config, poll_timeout_seconds=5.0)
@@ -527,6 +546,49 @@ def test_video_capability_normalises_and_pads_wan_clip_to_480x854_five_seconds()
     clip, _ = outcome.files
     duration = _assert_normalized_clip(clip.body)
     assert 4.9 <= duration <= 5.1
+
+
+def _ten_second_job() -> ProviderJob:
+    raw = _video_job_dict()
+    raw["params"]["profile"] = "vertical_ad_clip_v2"
+    raw["params"]["payload"]["durationSeconds"] = 10
+    return ProviderJob.model_validate(raw)
+
+
+def test_video_capability_passes_the_ten_second_request_to_seedance() -> None:
+    submitted: list[VideoRequest] = []
+
+    class _Adapter(_NoLedgerAdapter):
+        def video_identity(self) -> VideoIdentity:
+            return VideoIdentity(
+                "seedance", "ByteDance-Seedance-1.5-pro", 5, "9:16", "480p", False
+            )
+
+        def submit_video(self, request: VideoRequest) -> str:
+            submitted.append(request)
+            raise PermanentError("provider_request_failed", "stop after submit")
+
+        def await_video(self, task_id: str, abort: VideoAbort) -> VideoArtifact:
+            raise AssertionError("not reached")
+
+    with pytest.raises(PermanentError, match="stop after submit"):
+        execute(_ten_second_job(), _Adapter(), _empty_context())
+    assert [request.duration_seconds for request in submitted] == [10]
+
+
+def test_video_capability_refuses_a_ten_second_request_on_veo() -> None:
+    class _Adapter(_NoLedgerAdapter):
+        def video_identity(self) -> VideoIdentity:
+            return VideoIdentity("veo", "veo-3.1-fast-generate-preview", 5, "9:16", "720p", False)
+
+        def submit_video(self, request: VideoRequest) -> str:
+            raise AssertionError("a refused job is never submitted")
+
+        def await_video(self, task_id: str, abort: VideoAbort) -> VideoArtifact:
+            raise AssertionError("not reached")
+
+    with pytest.raises(PermanentError, match="does not support vertical_ad_clip_v2 overrides"):
+        execute(_ten_second_job(), _Adapter(), _empty_context())
 
 
 def test_video_capability_uses_existing_checkpoint_without_resubmit(
@@ -1369,18 +1431,16 @@ def test_a_url_video_provider_refuses_to_start_without_a_public_https_store(
     )
 
 
-@pytest.mark.parametrize("provider", ["fixture", "veo"])
 def test_a_bytes_video_provider_starts_without_a_public_store(
-    monkeypatch: pytest.MonkeyPatch, provider: str
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _clear_env(monkeypatch)
-    monkeypatch.setenv("VIDEO_PROVIDER", provider)
-    monkeypatch.setenv("VEO_API_KEY", "veo-key")
+    monkeypatch.setenv("VIDEO_PROVIDER", "fixture")
 
     from flowcortex_worker.provider import __main__ as provider_main
 
     importlib.reload(provider_main)
-    assert provider_main._build_adapter("").video_identity().provider == provider
+    assert provider_main._build_adapter("").video_identity().provider == "fixture"
 
 
 def test_video_provider_wan_starts_with_a_public_https_store(
@@ -1426,7 +1486,11 @@ def test_non_video_worker_does_not_initialize_configured_video_provider(
     importlib.reload(provider_main)
     adapter = provider_main._build_adapter("", video_enabled=False)
     assert isinstance(adapter.video_adapter, FixtureProviderAdapter)
-def test_video_provider_veo_uses_default_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+
+
+def test_video_worker_refuses_veo_which_cannot_make_the_ten_second_clip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _clear_env(monkeypatch)
     monkeypatch.setenv("VIDEO_PROVIDER", "veo")
     monkeypatch.setenv("VEO_API_KEY", "veo-key")
@@ -1434,13 +1498,11 @@ def test_video_provider_veo_uses_default_base_url(monkeypatch: pytest.MonkeyPatc
     from flowcortex_worker.provider import __main__ as provider_main
 
     importlib.reload(provider_main)
-    adapter = provider_main._build_adapter()
+    with pytest.raises(RuntimeError, match="cannot produce the 10 s Showroom clip"):
+        provider_main._build_adapter()
 
-    assert isinstance(adapter.video_adapter, veo_adapter.VeoAdapter)
-    assert adapter.video_adapter.config.base_url == (
-        "https://generativelanguage.googleapis.com/v1beta"
-    )
-    assert adapter.video_adapter.config.model == "veo-3.1-fast-generate-preview"
+    # The provider.jobs worker never builds the video provider, so it still starts.
+    provider_main._build_adapter(video_enabled=False)
 
 
 def test_video_provider_unknown_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:

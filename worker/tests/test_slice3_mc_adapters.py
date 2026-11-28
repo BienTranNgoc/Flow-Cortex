@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import urllib.request
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -17,6 +19,7 @@ from flowcortex_worker.provider.prompts.templates import (
     MC_STORYBOARD_SYSTEM_PROMPT,
     scene_setting_instruction,
 )
+from flowcortex_worker.runtime import ProcessKilled
 
 REV_ID = UUID("a71ea3ba-d72a-4c2c-985c-3a7fd98853c4")
 TINY_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
@@ -66,6 +69,37 @@ class _NoAbort:
         return None
 
 
+class _RunAbort(_NoAbort):
+    """A kill switch whose `run` records the argv and produces the output file ffmpeg would."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.argvs: list[list[str]] = []
+        self.error = error
+
+    def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+        self.argvs.append(argv)
+        if self.error is not None:
+            raise self.error
+        Path(argv[-1]).write_bytes(b"ffmpeg-output")
+        return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+
+def test_keyframe_and_lipsync_ffmpeg_run_under_the_job_kill_switch() -> None:
+    from flowcortex_worker.provider.keyframe_adapter import _normalize_keyframe_jpeg
+    from flowcortex_worker.provider.lipsync_adapter import _upscale_to_720p
+
+    abort = _RunAbort()
+    assert _normalize_keyframe_jpeg(b"raw", abort) == b"ffmpeg-output"
+    assert _upscale_to_720p(TINY_MP4, abort, max_duration_seconds=5.0) == b"ffmpeg-output"
+    assert [argv[0] for argv in abort.argvs] == ["ffmpeg", "ffmpeg"]
+
+    killed = _RunAbort(ProcessKilled("watchdog"))
+    with pytest.raises(ProcessKilled):
+        _normalize_keyframe_jpeg(b"raw", killed)
+    with pytest.raises(ProcessKilled):
+        _upscale_to_720p(TINY_MP4, killed)
+
+
 def test_template_prompts_and_scene_directives() -> None:
     assert "mcHookScript" in MC_SCRIPT_SYSTEM_PROMPT
     assert "productCloseScript" in MC_SCRIPT_SYSTEM_PROMPT
@@ -110,7 +144,7 @@ def test_seedream_keyframe_submit_and_await(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         "flowcortex_worker.provider.keyframe_adapter._normalize_keyframe_jpeg",
-        lambda raw: raw,
+        lambda raw, abort: raw,
     )
 
     adapter = SeedreamKeyframeAdapter(SeedreamConfig(api_key="tok", poll_interval_seconds=0.01))
@@ -156,11 +190,11 @@ def test_kling_lipsync_submit_and_await(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        "flowcortex_worker.provider.lipsync_adapter._upscale_to_720p", lambda raw, **_: raw
+        "flowcortex_worker.provider.lipsync_adapter._upscale_to_720p", lambda raw, abort, **_: raw
     )
 
     adapter = KlingLipsyncAdapter(KlingLipsyncConfig(api_key="tok", poll_interval_seconds=0.01))
-    task_id = adapter.submit_lipsync(LipsyncRequest(TINY_MP4, b"RIFF0000WAVE", REV_ID))
+    task_id = adapter.submit_lipsync(LipsyncRequest(TINY_MP4, b"RIFF0000WAVE", REV_ID), _NoAbort())
     assert task_id == "pred-ls-1"
     artifact = adapter.await_lipsync(task_id, _NoAbort())
     assert artifact.body == TINY_MP4
@@ -312,7 +346,7 @@ def test_veo_api_key_never_leaks_to_replicate_adapters(monkeypatch: pytest.Monke
     monkeypatch.setenv("VEO_API_KEY", "secret-veo-key")
     monkeypatch.setenv("SCRIPT_PROVIDER", "fixture")
     monkeypatch.setenv("SPEECH_PROVIDER", "fixture")
-    built = _build_adapter(video_enabled=True)
+    built = _build_adapter(video_enabled=False)
     assert built.keyframe_adapter is None
     assert built.lipsync_adapter is None
     with pytest.raises(PermanentError, match="Keyframe adapter is not configured"):
@@ -389,7 +423,7 @@ def test_seedance_rejects_unsupported_clip_v2_overrides() -> None:
         execute(job, adapter, ctx)
 
 
-def test_wan_adapter_honors_v2_resolution_first_frame_and_rejects_bad_duration(
+def test_wan_adapter_honors_v2_resolution_first_frame_and_fits_ten_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from flowcortex_worker.errors import PermanentError
@@ -421,9 +455,17 @@ def test_wan_adapter_honors_v2_resolution_first_frame_and_rejects_bad_duration(
     assert sent_input["num_frames"] == 97
     assert "S0VZRlJBTUU=" in sent_input["image"]
 
-    with pytest.raises(PermanentError, match="does not support durationSeconds=10"):
+    # 10 s at the default 24 fps would need 241 frames; the adapter lowers the rate to fit 121.
+    adapter.submit_video(
+        VideoRequest("Product shot", REV_ID, profile="vertical_ad_clip_v2", duration_seconds=10)
+    )
+    sent_input = captured["body"]["input"]  # type: ignore[index]
+    assert sent_input["num_frames"] == 121
+    assert sent_input["frames_per_second"] == 12
+
+    with pytest.raises(PermanentError, match="does not support durationSeconds=30"):
         adapter.submit_video(
-            VideoRequest("Product shot", REV_ID, profile="vertical_ad_clip_v2", duration_seconds=10)
+            VideoRequest("Product shot", REV_ID, profile="vertical_ad_clip_v2", duration_seconds=30)
         )
 
     # v1 clip with 30fps / 121 frames must keep config num_frames when duration_seconds is None
@@ -709,7 +751,7 @@ def test_mc_script_split_wav_marker_and_lipsync_trim(monkeypatch: pytest.MonkeyP
     captured: dict[str, object] = {}
 
     class _RecordingLipsync(FixtureProviderAdapter):
-        def submit_lipsync(self, request: LipsyncRequest) -> str:
+        def submit_lipsync(self, request: LipsyncRequest, abort: object) -> str:
             captured["duration_seconds"] = request.duration_seconds
             captured["audio_bytes"] = request.audio_bytes
             return "ls-trim-1"

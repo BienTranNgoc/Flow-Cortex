@@ -64,6 +64,11 @@ from .vendor_jobs import (
 
 # Providers that fetch the reference image themselves from a URL instead of taking its bytes.
 _URL_REFERENCE_PROVIDERS = frozenset({PROVIDER_SEEDANCE})
+# A clip length other than the adapter's default (the 10 s Showroom shot) needs the vendor to
+# accept it. Veo only offers 4/6/8 s, so it is refused when the video worker boots.
+_DURATION_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture", PROVIDER_SEEDANCE})
+# Resolution and first-frame overrides (the MC clips) are narrower.
+_FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture"})
 _CLIP_WIDTH = 480
 _CLIP_HEIGHT = 854
 _CLIP_CRF = "18"
@@ -319,21 +324,21 @@ def _generate_video(
         raise UnsupportedCapability("generate_video received the wrong job shape")
     payload = job.params.payload
     base_identity = adapter.video_identity()
-    has_v2_override = (
-        (
-            payload.durationSeconds is not None
-            and payload.durationSeconds != base_identity.duration_seconds
-        )
-        or (
-            payload.resolution is not None
-            and payload.resolution.lower() != base_identity.resolution.lower()
-        )
-        or payload.firstFrameKey is not None
+    has_duration_override = (
+        payload.durationSeconds is not None
+        and payload.durationSeconds != base_identity.duration_seconds
     )
-    if has_v2_override and base_identity.provider not in {"minimax", "wan", "fixture"}:
+    has_other_override = (
+        payload.resolution is not None
+        and payload.resolution.lower() != base_identity.resolution.lower()
+    ) or payload.firstFrameKey is not None
+    provider = base_identity.provider
+    if (has_duration_override and provider not in _DURATION_OVERRIDE_PROVIDERS) or (
+        has_other_override and provider not in _FULL_OVERRIDE_PROVIDERS
+    ):
         raise PermanentError(
             "provider_capability_unavailable",
-            f"Provider '{base_identity.provider}' does not support vertical_ad_clip_v2 "
+            f"Provider '{provider}' does not support vertical_ad_clip_v2 "
             "overrides (durationSeconds/resolution/firstFrameKey)",
         )
     effective_duration = payload.durationSeconds or base_identity.duration_seconds
@@ -1140,7 +1145,7 @@ def _resolve_lipsync_task(
     if attached is not None:
         task_id = attached.vendorJobId
     else:
-        task_id = adapter.submit_lipsync(request)
+        task_id = adapter.submit_lipsync(request, context.abort)
         if ledger is not None:
             _report_running_vendor_task(
                 context,

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import subprocess
 import tempfile
 import time
 import urllib.error
@@ -16,7 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from ..errors import PermanentError, TransientError
-from .adapter import KeyframeArtifact, KeyframeRequest, VendorProbe, VideoAbort
+from .adapter import Abort, KeyframeArtifact, KeyframeRequest, VendorProbe, VideoAbort
 from .vendor_jobs import (
     RESULT_GONE_STATUSES,
     WORKER_USER_AGENT,
@@ -87,7 +86,7 @@ class SeedreamKeyframeAdapter:
             )
         return task_id
 
-    def await_keyframe(self, task_id: str, abort: VideoAbort) -> KeyframeArtifact:
+    def await_keyframe(self, task_id: str, abort: Abort) -> KeyframeArtifact:
         deadline = time.monotonic() + self.config.poll_timeout_seconds
         task_url = f"{self.config.base_url.rstrip('/')}/predictions/{urllib.parse.quote(task_id)}"
         while True:
@@ -103,7 +102,7 @@ class SeedreamKeyframeAdapter:
                 raw = self._download_image(
                     image_url, task_id=task_id, abort=abort, deadline=deadline
                 )
-                normalized = _normalize_keyframe_jpeg(raw)
+                normalized = _normalize_keyframe_jpeg(raw, abort)
                 return KeyframeArtifact(
                     body=normalized,
                     width=_KEYFRAME_WIDTH,
@@ -250,12 +249,12 @@ def _extract_output_url(output: Any) -> str | None:
     return None
 
 
-def _normalize_keyframe_jpeg(raw: bytes) -> bytes:
+def _normalize_keyframe_jpeg(raw: bytes, abort: Abort) -> bytes:
     with tempfile.TemporaryDirectory(prefix="flowcortex-kf-") as directory:
         src = Path(directory) / "in.img"
         dst = Path(directory) / "keyframe.jpg"
         src.write_bytes(raw)
-        completed = subprocess.run(
+        completed = abort.run(
             [
                 "ffmpeg",
                 "-nostdin",
@@ -271,9 +270,7 @@ def _normalize_keyframe_jpeg(raw: bytes) -> bytes:
                 "-q:v",
                 "3",
                 str(dst),
-            ],
-            capture_output=True,
-            check=False,
+            ]
         )
         if completed.returncode != 0 or not dst.is_file() or dst.stat().st_size == 0:
             raise PermanentError(

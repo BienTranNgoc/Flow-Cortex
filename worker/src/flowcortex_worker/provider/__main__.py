@@ -365,6 +365,11 @@ def _build_adapter(
             "PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED only supports VIDEO_PROVIDER 'wan', "
             f"'minimax' or 'fixture', got '{configured_video_provider}'"
         )
+    if video_enabled and configured_video_provider == PROVIDER_VEO:
+        raise RuntimeError(
+            "VIDEO_PROVIDER 'veo' cannot produce the 10 s Showroom clip (Veo offers 4, 6 or 8 s "
+            "only); use 'minimax', 'seedance', 'wan' or 'fixture'"
+        )
     video_provider = configured_video_provider if video_enabled else PROVIDER_FIXTURE
     legacy_openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
     script_api_key = (

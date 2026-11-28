@@ -190,13 +190,13 @@ class VideoAdapter(Protocol):
 
 class KeyframeAdapter(Protocol):
     def submit_keyframe(self, request: KeyframeRequest) -> str: ...
-    def await_keyframe(self, task_id: str, abort: VideoAbort) -> KeyframeArtifact: ...
+    def await_keyframe(self, task_id: str, abort: Abort) -> KeyframeArtifact: ...
     def probe_keyframe(self, task_id: str) -> VendorProbe: ...
     def vendor_scope(self) -> dict[str, str]: ...
 
 
 class LipsyncAdapter(Protocol):
-    def submit_lipsync(self, request: LipsyncRequest) -> str: ...
+    def submit_lipsync(self, request: LipsyncRequest, abort: Abort) -> str: ...
     def await_lipsync(self, task_id: str, abort: VideoAbort) -> VideoArtifact: ...
     def probe_lipsync(self, task_id: str) -> VendorProbe: ...
     def vendor_scope(self) -> dict[str, str]: ...
@@ -297,14 +297,14 @@ class CapabilityProviderAdapter:
     def submit_keyframe(self, request: KeyframeRequest) -> str:
         return self._require_keyframe_adapter().submit_keyframe(request)
 
-    def await_keyframe(self, task_id: str, abort: VideoAbort) -> KeyframeArtifact:
+    def await_keyframe(self, task_id: str, abort: Abort) -> KeyframeArtifact:
         return self._require_keyframe_adapter().await_keyframe(task_id, abort)
 
     def probe_keyframe(self, task_id: str) -> VendorProbe:
         return self._require_keyframe_adapter().probe_keyframe(task_id)
 
-    def submit_lipsync(self, request: LipsyncRequest) -> str:
-        return self._require_lipsync_adapter().submit_lipsync(request)
+    def submit_lipsync(self, request: LipsyncRequest, abort: Abort) -> str:
+        return self._require_lipsync_adapter().submit_lipsync(request, abort)
 
     def await_lipsync(self, task_id: str, abort: VideoAbort) -> VideoArtifact:
         return self._require_lipsync_adapter().await_lipsync(task_id, abort)
@@ -485,7 +485,7 @@ class FixtureProviderAdapter:
                 provider_task_id=task_id,
             )
 
-    def submit_lipsync(self, request: LipsyncRequest) -> str:
+    def submit_lipsync(self, request: LipsyncRequest, abort: Abort) -> str:
         digest = hashlib.sha256(
             f"{request.source_revision_id}|{len(request.video_bytes)}".encode()
         ).hexdigest()[:16]

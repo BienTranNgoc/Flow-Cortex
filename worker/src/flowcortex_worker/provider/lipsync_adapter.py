@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import subprocess
 import tempfile
 import time
 import urllib.error
@@ -16,7 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from ..errors import PermanentError, TransientError
-from .adapter import LipsyncRequest, VendorProbe, VideoAbort, VideoArtifact
+from .adapter import Abort, LipsyncRequest, VendorProbe, VideoAbort, VideoArtifact
 from .vendor_jobs import (
     RESULT_GONE_STATUSES,
     WORKER_USER_AGENT,
@@ -51,12 +50,12 @@ class KlingLipsyncConfig:
 class KlingLipsyncAdapter:
     config: KlingLipsyncConfig
 
-    def submit_lipsync(self, request: LipsyncRequest) -> str:
+    def submit_lipsync(self, request: LipsyncRequest, abort: Abort) -> str:
         model_path = "/".join(
             urllib.parse.quote(part, safe="") for part in self.config.model.split("/")
         )
         video_720p = _upscale_to_720p(
-            request.video_bytes, max_duration_seconds=request.duration_seconds
+            request.video_bytes, abort, max_duration_seconds=request.duration_seconds
         )
         video_url = self._upload_binary(video_720p, "clip_720p.mp4", "video/mp4")
         audio_url = self._upload_binary(request.audio_bytes, "mc_hook.wav", "audio/wav")
@@ -227,7 +226,7 @@ class KlingLipsyncAdapter:
 
 
 def _upscale_to_720p(
-    video_bytes: bytes, *, max_duration_seconds: float | None = None
+    video_bytes: bytes, abort: Abort, *, max_duration_seconds: float | None = None
 ) -> bytes:
     """kwaivgi/kling-lip-sync requires >= 720p input; local ffmpeg upscale is free."""
     with tempfile.TemporaryDirectory(prefix="flowcortex-lipsync-") as directory:
@@ -259,7 +258,7 @@ def _upscale_to_720p(
             "yuv420p",
             str(dst),
         ])
-        completed = subprocess.run(cmd, capture_output=True, check=False)
+        completed = abort.run(cmd)
         if completed.returncode != 0 or not dst.is_file() or dst.stat().st_size == 0:
             raise PermanentError(
                 "provider_response_invalid", "video could not be upscaled for lip-sync"
