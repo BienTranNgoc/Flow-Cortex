@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
-import { isLostRace } from './lostRace';
-import { useSaveRevisionMutation } from './useWorkflows';
+import { isLostRace } from '../lostRace';
+import { useSaveRevisionMutation } from '../useWorkflows';
 
 /**
  * The script generator aims for 22–30 whitespace-separated words to fill about 10 seconds of

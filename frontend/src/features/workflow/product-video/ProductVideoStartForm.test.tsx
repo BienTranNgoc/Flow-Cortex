@@ -3,10 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import i18n from '../../lib/i18n';
-import { renderRoute, stubApi, type Handler, type RecordedCall } from '../../test/fakeApi';
-import { FakeXhr } from '../../test/fakeXhr';
-import { WorkflowDetailPage } from './WorkflowDetailPage';
+import i18n from '../../../lib/i18n';
+import { renderRoute, stubApi, type Handler, type RecordedCall } from '../../../test/fakeApi';
+import { FakeXhr } from '../../../test/fakeXhr';
+import { WorkflowDetailPage } from '../WorkflowDetailPage';
 
 const PRODUCT_VIDEO_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14301';
 

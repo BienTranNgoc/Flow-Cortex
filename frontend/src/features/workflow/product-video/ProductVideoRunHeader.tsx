@@ -2,9 +2,9 @@ import type { RunStepResponse } from '@flow-cortex/api-client';
 import { Clock } from '@phosphor-icons/react';
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeading } from '../../app/PageHeading';
-import { StatusGlyph } from './stepGlyphs';
-import { useElapsedClock } from './useElapsedClock';
+import { PageHeading } from '../../../app/PageHeading';
+import { StatusGlyph } from '../stepGlyphs';
+import { useElapsedClock } from '../useElapsedClock';
 
 interface ProductVideoRunHeaderProps {
   title: string;

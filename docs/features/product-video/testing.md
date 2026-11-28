@@ -32,15 +32,15 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 ### PV-CT-01
 
-Gửi biểu mẫu thiếu ảnh hoặc thiếu tên sản phẩm. Kỳ vọng hiển thị lỗi tương ứng và không gửi yêu cầu. [Thiếu ảnh](../../../frontend/src/features/workflow/ProductVideoStartForm.test.tsx#L155) · [Thiếu tên](../../../frontend/src/features/workflow/ProductVideoStartForm.test.tsx#L168)
+Gửi biểu mẫu thiếu ảnh hoặc thiếu tên sản phẩm. Kỳ vọng hiển thị lỗi tương ứng và không gửi yêu cầu. [Thiếu ảnh](../../../frontend/src/features/workflow/product-video/ProductVideoStartForm.test.tsx#L203) · [Thiếu tên](../../../frontend/src/features/workflow/product-video/ProductVideoStartForm.test.tsx#L216)
 
 ### PV-CT-02
 
-Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng báo lỗi định dạng hoặc dung lượng và không gửi yêu cầu. [Định dạng](../../../frontend/src/features/workflow/ProductVideoStartForm.test.tsx#L201) · [Dung lượng](../../../frontend/src/features/workflow/ProductVideoStartForm.test.tsx#L212)
+Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng báo lỗi định dạng hoặc dung lượng và không gửi yêu cầu. [Định dạng](../../../frontend/src/features/workflow/product-video/ProductVideoStartForm.test.tsx#L249) · [Dung lượng](../../../frontend/src/features/workflow/product-video/ProductVideoStartForm.test.tsx#L260)
 
 ### PV-CT-03
 
-Điền dữ liệu hợp lệ và mô phỏng tải ảnh thành công. Kỳ vọng tạo upload trước, gửi yêu cầu khởi chạy với mã upload và tỉ lệ 9:16 rồi mở trang lượt chạy. [Khởi chạy](../../../frontend/src/features/workflow/ProductVideoStartForm.test.tsx#L229)
+Điền dữ liệu hợp lệ và mô phỏng tải ảnh thành công. Kỳ vọng tạo upload trước, gửi yêu cầu khởi chạy với mã upload và tỉ lệ 9:16 rồi mở trang lượt chạy. [Khởi chạy](../../../frontend/src/features/workflow/product-video/ProductVideoStartForm.test.tsx#L277)
 
 ## Integration test
 

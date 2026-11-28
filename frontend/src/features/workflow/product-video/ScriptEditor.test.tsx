@@ -1,7 +1,7 @@
 import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi } from '../../test/fakeApi';
+import { renderRoute, stubApi } from '../../../test/fakeApi';
 import { joinMcScript, ScriptEditor, splitMcScript } from './ScriptEditor';
 
 const TASK = {

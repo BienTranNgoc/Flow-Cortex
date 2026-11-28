@@ -3,10 +3,10 @@ import { ArrowsClockwise, CheckCircle, DownloadSimple, Play } from '@phosphor-ic
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { openInCurrentTab } from './browser';
+import { openInCurrentTab } from '../browser';
 import { parseVideoOutput } from './productVideoSchemas';
-import { startProblem } from './startProblem';
-import { useOutputUrlMutation, useRedoProductVideoMutation } from './useWorkflows';
+import { startProblem } from '../startProblem';
+import { useOutputUrlMutation, useRedoProductVideoMutation } from '../useWorkflows';
 
 const MAX_REDO_NOTE = 500;
 

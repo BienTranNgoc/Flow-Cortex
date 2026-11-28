@@ -2,10 +2,10 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { linkNeedsRenewal } from '../../lib/signedLinks';
+import { linkNeedsRenewal } from '../../../lib/signedLinks';
 import type { ProductBrief } from './productVideoSchemas';
 import { MAX_IMAGES } from './productVideoUpload';
-import { useRunInputsQuery } from './useWorkflows';
+import { useRunInputsQuery } from '../useWorkflows';
 
 interface ProductBriefBannerProps {
   runId: string;

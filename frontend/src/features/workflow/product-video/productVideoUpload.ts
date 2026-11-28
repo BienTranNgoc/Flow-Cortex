@@ -1,5 +1,5 @@
 import type { UploadRequest, UploadResponse } from '@flow-cortex/api-client';
-import { extensionOf, IMAGE, sizeProblem, type FileProblem } from './startRunSchema';
+import { extensionOf, IMAGE, sizeProblem, type FileProblem } from '../startRunSchema';
 
 export interface MultiUploadDeps {
   requestUpload: (body: UploadRequest) => Promise<UploadResponse>;

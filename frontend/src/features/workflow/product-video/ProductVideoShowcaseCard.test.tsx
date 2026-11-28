@@ -1,7 +1,7 @@
 import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi } from '../../test/fakeApi';
+import { renderRoute, stubApi } from '../../../test/fakeApi';
 import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
 
 const NOT_EDITABLE = { editable: false, editableFields: [], editRevision: 1 };

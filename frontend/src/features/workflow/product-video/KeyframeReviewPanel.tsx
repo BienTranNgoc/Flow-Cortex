@@ -3,8 +3,8 @@ import { ArrowsClockwise, Check } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { backgroundPresetLabel, useProductVideoTemplatesQuery } from './productVideoPresets';
-import { startProblem } from './startProblem';
-import { useOutputUrlMutation, useRegenerateKeyframeMutation } from './useWorkflows';
+import { startProblem } from '../startProblem';
+import { useOutputUrlMutation, useRegenerateKeyframeMutation } from '../useWorkflows';
 
 const MAX_SCENE_NOTE = 500;
 
