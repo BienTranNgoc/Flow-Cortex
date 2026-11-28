@@ -1001,6 +1001,8 @@ Cho phép bước cha chờ một lượt chạy con và dùng kết quả của
 
 ## ADR-0029 — A member's account deletion is a request with a grace deadline
 
+Yêu cầu xóa tài khoản của thành viên là một bản ghi kèm hạn chờ khôi phục. Trạng thái được suy ra từ hạn chờ, các điều kiện chặn do từng mô-đun đóng góp qua SPI, còn việc xóa dữ liệu thực tế thuộc thay đổi finalizer riêng. Các phần bên dưới mô tả bản ghi, cổng chặn, quy tắc hủy và hệ quả.
+
 - **Context:** A member can ask to leave, but erasing an account is
   irreversible and must wait for a recovery window. Access tokens are
   stateless and live 15 minutes, so ending sessions does not end a token

@@ -54,3 +54,35 @@ classDiagram
 ```
 
 Xem [Tạo video quảng cáo](features/product-video/README.md) để theo dõi một ví dụ có các bước tạo clip song song.
+
+## Kiểm tra kết quả của nhà cung cấp tại biên tin cậy
+
+Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì worker đã kiểm tra đầu vào. Adapter dùng fixture không tạo ra các lỗi mà API thật có thể trả, như nội dung rỗng, từ chối chế độ JSON hoặc độ dài vượt giới hạn. Vì vậy `RunAdvancer.applyResult` kiểm tra `data` của các bước nhà cung cấp trước khi đánh dấu bước hoàn thành. [`RunAdvancer.java`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/RunAdvancer.java)
+
+- Các năng lực `generate_script`, `generate_storyboard`, `generate_speech` và `generate_video` được chuyển thành bản ghi có kiểu (`ProviderScriptData`, `ProviderStoryboardData`, `ProviderSpeechData`, `ProviderVideoData`) rồi kiểm tra bằng Bean Validation. Kết quả không khớp làm bước thất bại với `error_code = contract_violation`, không được lưu vào `run_step.output` như dữ liệu hợp lệ. Việc này diễn ra trước khi bước chuyển sang `COMPLETED`.
+- Kết quả của `generate_speech` còn phải ghi đúng bản sửa kịch bản mà đầu vào của tác vụ yêu cầu. Lời đọc dài hơn thời lượng video làm bước thất bại với `speech_too_long`, vì bộ kết xuất sẽ cắt cụt lời đọc.
+- Các bước media khác (`probe`, `extract_audio`, `render_video` và tương tự) được kiểm tra theo hợp đồng ở [contracts](../contracts/README.md), không đi qua nhánh này.
+- Khi bước được đánh dấu thất bại vì lý do này, bộ đếm `media.late_result_discarded` không tăng, vì đây là lỗi thật chứ không phải kết quả đến muộn.
+
+## Căn chỉnh lời đọc với timeline (`align_audio`)
+
+`align_audio` là năng lực media đã đăng ký ở worker, nhưng chưa có workflow nào được seed dùng nó. Bước này đưa track lời đọc từ `generate_speech` về đúng thời lượng đích `params.targetDurationSeconds`. Nếu không khớp được, bước thất bại thay vì xuất ra video lệch: một track ngắn hơn đích chỉ được đệm im lặng, một track dài hơn đích được tăng tốc, và lời đọc không bao giờ bị cắt đuôi.
+
+`plan_alignment` là hàm thuần nhận hai số thực (thời lượng lời đọc, thời lượng đích) và trả về `(tempo, pad)`. Mọi quy tắc đệm và tăng tốc được quyết định ở hàm này và kiểm thử bằng fixture, không nằm ngầm trong cờ của ffmpeg. `handle` chỉ dựng đồ thị bộ lọc từ cặp kết quả. Đệm nằm ở tham số `apad` và tăng tốc nằm ở `atempo`.
+
+| ID | Quy tắc | Nơi thể hiện |
+|---|---|---|
+| `R-ALIGN-1` | `align_audio` là năng lực media thuộc tập đóng, có thể bị từ chối như các năng lực khác; năng lực không biết bị từ chối, không được gán mặc định. | [`MediaCapability.ALIGN_AUDIO`](../backend/modules/media/src/main/java/com/flowcortex/media/api/MediaCapability.java), [`registry.py`](../worker/src/flowcortex_worker/handlers/registry.py) |
+| `R-ALIGN-2` | Tập năng lực có một nguồn sự thật duy nhất là JSON Schema. Model Python được sinh lại từ schema, không sửa tay. | [`media-job.schema.json`](../contracts/media-job.schema.json), [`gen_contracts.sh`](../worker/scripts/gen_contracts.sh) |
+| `R-ALIGN-3` | Quyết định đệm và tempo nằm trong một hàm thuần. | [`align_audio.py`](../worker/src/flowcortex_worker/handlers/align_audio.py) · [`test_align_audio.py`](../worker/tests/test_align_audio.py) |
+| `R-ALIGN-4` | Track ngắn hơn đích được đệm im lặng, không được kéo giãn thời gian, vì kéo giãn làm hỏng giọng đọc. `plan_alignment` trả `tempo == 1.0`. | `test_speech_shorter_than_target_is_padded_not_stretched` |
+| `R-ALIGN-5` | Track dài hơn đích được tăng tốc trong giới hạn, không bao giờ bị cắt, vì cắt đuôi làm mất một đoạn lời. `tempo = speech / target`. | `test_speech_longer_than_target_is_sped_up_never_truncated` |
+| `R-ALIGN-6` | Cần đệm vượt `MAX_PAD_RATIO` hoặc cần tăng tốc vượt `MAX_SPEEDUP` thì bước thất bại vĩnh viễn với mã riêng `audio_alignment_out_of_range`, không xuất video lệch. | `test_padding_beyond_the_relative_cap_is_refused_as_silence`, `test_a_speed_up_beyond_the_limit_is_a_permanent_error` |
+| `R-ALIGN-7` | Tổng mức tăng tốc tối đa là 1.5 lần (`MAX_SPEEDUP = 1.5`), vì nói nhanh hơn thì khó nghe. Mức này nằm trong một lần dùng `atempo` (0.5–2.0), nên không cần nối chuỗi bộ lọc. | `test_a_speed_up_up_to_the_limit_is_planned_as_is` |
+| `R-ALIGN-8` | Bước xuất `alignment-manifest.json` ghi thời lượng nguồn, thời lượng đích, tempo và phần đệm. Nội dung manifest bằng `data` của kết quả. | `test_padded_speech_meets_the_target_duration` |
+| `R-ALIGN-9` | Bước từ chối thiếu thời lượng đích, sai profile (`vi_voice_v1`) hoặc đầu vào khác đúng một khóa `speech` bằng `contract_violation` ngay tại biên hợp đồng. | `test_a_missing_target_duration_is_a_contract_violation`, `test_the_wrong_profile_is_refused`, `test_a_missing_speech_input_is_a_contract_violation` |
+| `R-ALIGN-10` | Mã lỗi mới được khai báo ở nguồn trong cùng thay đổi: `ErrorCode` ở Python và `MediaErrorCode` trong `media-result.schema.json`. Nếu chỉ sửa một nơi, worker phát ra kết quả mà hợp đồng của chính nó từ chối. | [`errors.py`](../worker/src/flowcortex_worker/errors.py), [`media-result.schema.json`](../contracts/media-result.schema.json) |
+
+Giới hạn đệm là tương đối, không tuyệt đối. `MAX_PAD_RATIO = 1.25` so với thời lượng lời đọc: phần im lặng được thêm không được vượt 1.25 lần phần lời đọc đứng trước nó. Một ngưỡng tuyệt đối không dùng được. Từng thử giới hạn 0.5 giây, nhưng track 4 giây với đích 6 giây cần đệm 2 giây, nên một quảng cáo ngắn bình thường bị từ chối. Ngoài ra số giây cố định có nghĩa khác nhau giữa clip 15 giây và clip 2 giây. Vượt giới hạn tương đối thì track quá thưa để căn chỉnh, và lượt chạy cần quay lại bước duyệt thay vì xuất video có nhiều giây im lặng.
+
+Đồ thị bộ lọc không dùng `atrim`. `apad` đã đưa đuôi track về đúng thời lượng đích, còn `atrim` cắt phần lời đọc vừa được đệm thêm, làm ra tệp 2 giây thay vì 6 giây. ffmpeg vẫn thoát với mã 0 và ghi tệp WAV hợp lệ nhưng sai độ dài, nên unit test không bắt được. Các test của handler đo tệp đầu ra bằng `ffprobe` thay vì tin mã thoát. Năng lực này được tính giá 50 credit mỗi yêu cầu trong [rate card](../backend/boot/app/src/main/resources/db/migration/V2026.11.10.100__rate_card.sql) (`V2026.11.10.100`; `V2026.11.11.292` ghi lại cùng mức giá khi thêm `separate_audio`).
