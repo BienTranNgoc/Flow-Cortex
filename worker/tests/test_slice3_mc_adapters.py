@@ -6,6 +6,7 @@ import io
 import json
 import subprocess
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
@@ -67,6 +68,12 @@ class _FakeResp:
 class _NoAbort:
     def check(self) -> None:
         return None
+
+    def on_kill(self, callback: Callable[[], None]) -> None:
+        return None
+
+    def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(argv, check=False, capture_output=True)
 
 
 class _RunAbort(_NoAbort):
@@ -604,7 +611,7 @@ def test_edge_adapter_rejects_oversized_scene2_instead_of_truncating(
                 mc_hook_script="Hook.",
                 product_close_script="Close that is six seconds long.",
             ),
-            _NoAbort(),  # type: ignore[arg-type]
+            _NoAbort(),
         )
 
 

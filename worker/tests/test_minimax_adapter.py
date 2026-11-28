@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
 
@@ -234,6 +236,12 @@ def test_replicate_download_fail_fast_handshake_and_retry_across_adapters(
     class _AbortWithWait:
         def check(self) -> None:
             return None
+
+        def on_kill(self, callback: Callable[[], None]) -> None:
+            return None
+
+        def run(self, argv: list[str]) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.run(argv, check=False, capture_output=True)
 
         def wait(self, delay: float) -> None:
             sleeps.append(delay)
