@@ -19,7 +19,7 @@ Hệ thống kết hợp mô hình Bi-Encoder Transformer tự huấn luyện th
 | **1** | **Đối tượng sử dụng** | **Ứng viên (Candidate-First)** | Tập trung tối ưu trải nghiệm người tìm việc: soi chiếu CV theo chuẩn ATS, phát hiện lỗ hổng, viết lại kinh nghiệm và tìm việc làm phù hợp. |
 | **2** | **Phạm vi MVP** | **1 CV + 1 JD / run** | Tập trung vào chiều sâu phân tích và đối soát chính xác giữa 1 hồ sơ và 1 bản mô tả công việc mục tiêu. |
 | **3** | **Xử lý PDF Scan / Canva** | **Hybrid 2 tầng** | Tầng 1: `PyMuPDF` trích xuất nhanh; Tầng 2: tự động kích hoạt **Gemini Vision OCR** trên `provider-worker` khi text trích xuất bị rỗng/chất lượng kém. |
-| **4** | **Bảo mật Dữ liệu (PII)** | **Zero-PII-to-LLM Mặc định** | Che toàn bộ số điện thoại, email, định danh cá nhân trước khi gửi tới LLM bên ngoài (tuân thủ `LlmJsonRequest` của Flow-Cortex). |
+| **4** | **Bảo mật Dữ liệu (PII)** | **Zero-PII-to-LLM Mặc định** | Che toàn bộ số điện thoại, email, định danh cá nhân trước khi gửi tới LLM bên ngoài (tuân thủ `LlmJsonRequest` của Flow-Cortex). **Hiện trạng module `cvcheck` (standalone):** che email, số điện thoại và link (`[EMAIL_REDACTED]`, `[PHONE_REDACTED]`, `[LINK_REDACTED]`) trước khi gọi Gemini; **chưa che họ tên** vì không thể tách tên khỏi các từ viết hoa khác một cách tin cậy nếu không có bộ nhận dạng thực thể (NER). Bộ kiểm toán tất định (`CvDeterministicAuditor`) vẫn chạy trên văn bản gốc. |
 | **5** | **Chỉnh sửa CV** | **`rewrite_cv` + `APPROVAL_CHECKPOINT`** | Tự động viết lại bullet points theo chuẩn STAR/XYZ (No-Fake-Metrics) và dừng tại checkpoint để người dùng chủ động duyệt trước khi hoàn tất. |
 | **6** | **Nạp Kho Việc làm** | **Job Ingestion CLI** | Script ngoại tuyến nạp 200–1000 tin tuyển dụng thực tế (kèm `source_url` & `expires_at`), sinh HYRE và nhúng vector bằng mô hình ConFit-v2 ONNX. |
 | **7** | **Gợi ý Việc làm** | **Bước `recommend_jobs` có Toggle** | Chạy mặc định ở cuối workflow; người dùng có thể chủ động bật/tắt trên Form khởi chạy nếu chỉ muốn chấm điểm CV đơn thuần. |
@@ -120,7 +120,7 @@ Workflow `check_cv` được tổ chức dưới dạng Directed Acyclic Graph (
     - Điện thoại $\rightarrow$ `[PHONE_REDACTED]`
     - Email $\rightarrow$ `[EMAIL_REDACTED]`
     - Link cá nhân $\rightarrow$ `[LINK_REDACTED]`
-    - Họ tên ứng viên $\rightarrow$ `[CANDIDATE_NAME]`
+    - Họ tên ứng viên $\rightarrow$ `[CANDIDATE_NAME]` (thiết kế của workflow; module `cvcheck` standalone chưa che họ tên, xem quyết định #4)
   - Chia toàn bộ nội dung CV thành danh sách các khối `blocks` có định danh duy nhất `blockId` (ví dụ: `exp_0_bullet_1`, `edu_1`).
 - **Nhúng Mô hình ConFit-v2 ONNX:**
   - Tải file trọng số `confit_v2.onnx` trên CPU thông qua thư viện `onnxruntime` và `tokenizers`.
@@ -293,6 +293,8 @@ INSERT INTO capability_pricing (capability, cost_cents, credit_units) VALUES
     ('recommend_jobs', 5, 1)
 ON CONFLICT (capability) DO NOTHING;
 ```
+
+> **Module `cvcheck` (standalone):** hai endpoint thu cước theo đúng hai năng lực này qua `capability_pricing` + `rate_card` hiện có (migration `V2026.11.27.903`): `evaluate_cv` = 3 credit mỗi lần chấm CV, `recommend_jobs` = 1 credit mỗi lần gợi ý việc làm. Credit chỉ bị trừ sau khi request qua các bước kiểm tra nội dung, và được hoàn lại khi không có kết quả trả về. Ngoài ra mỗi thành viên bị giới hạn theo phút và theo ngày, và có công tắc `FLOWCORTEX_CV_CHECK_ENABLED` (xem `.env.example`).
 
 ### 6.2. JSON Schema Kết quả Đánh giá (`contracts/cv-evaluation.schema.json`)
 ```json

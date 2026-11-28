@@ -329,6 +329,11 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
       JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
+      # CV checker kill switch and per-member limits (calls per minute; evaluations and job lookups per day).
+      FLOWCORTEX_CV_CHECK_ENABLED: ${FLOWCORTEX_CV_CHECK_ENABLED:-true}
+      FLOWCORTEX_CV_CHECK_PER_MINUTE: ${FLOWCORTEX_CV_CHECK_PER_MINUTE:-6}
+      FLOWCORTEX_CV_CHECK_DAILY_QUOTA: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:-20}
+      FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:-40}
       GEMINI_SAFETY_THRESHOLD: ${GEMINI_SAFETY_THRESHOLD:-BLOCK_MEDIUM_AND_ABOVE}
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}

@@ -43,7 +43,7 @@ class ShippedGeminiSlotsTest {
         assertThatCode(ShippedGeminiSlotsTest::bind).doesNotThrowAnyException();
 
         assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-speech", "support-assistant",
-                "qa-questions", "cv-check");
+                "qa-questions", "cv-check", "cv-rank");
     }
 
     @Test

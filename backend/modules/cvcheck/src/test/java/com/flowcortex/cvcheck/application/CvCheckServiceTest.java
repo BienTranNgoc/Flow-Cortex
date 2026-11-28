@@ -8,6 +8,8 @@ import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSlots;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CvCheckServiceTest {
@@ -61,6 +63,46 @@ class CvCheckServiceTest {
                 .check(SAMPLE_CV);
         assertThat(outcome).isInstanceOf(Outcome.Report.class);
         assertThat(((Outcome.Report) outcome).report().get("overallScore").asInt()).isEqualTo(85);
+    }
+
+    @Test
+    void sendsTheModelNoEmailPhoneOrLinkOfTheCv() {
+        List<String> prompts = new ArrayList<>();
+        LlmSlots capturing = new LlmSlots() {
+            @Override
+            public LlmJsonResult generateJson(LlmSlotRequest request) {
+                prompts.add(request.userText());
+                return new LlmJsonResult.Answered("{\"isCv\":true,\"overallScore\":85}", "m", 1, 1);
+            }
+
+            @Override
+            public com.flowcortex.llm.api.LlmSpeechResult speak(String slot, String text, String voice) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Duration jsonWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public Duration speechWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+        CvCheckService service = new CvCheckService(capturing);
+
+        service.check(SAMPLE_CV);
+        service.check(SAMPLE_CV, "JD text");
+
+        assertThat(prompts).hasSize(2).allSatisfy(prompt -> assertThat(prompt)
+                .contains("Nguyen Van An", "[EMAIL_REDACTED]", "[PHONE_REDACTED]", "[LINK_REDACTED]")
+                .doesNotContain("an@example.com", "0912345678", "github.com/an-dev"));
     }
 
     @Test

@@ -2,12 +2,48 @@ package com.flowcortex.cvcheck.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class JobFeedClientTest {
 
     private final JobFeedClient client = new JobFeedClient();
+
+    @Test
+    void bothProvidersShareOneTimeBudget() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        when(http.send(any(), any())).thenThrow(new IOException("down"));
+        JobFeedClient limited = new JobFeedClient(http, "serp-key", "jsearch-key", Duration.ofSeconds(5));
+
+        assertThat(limited.searchVietnamJobs("java developer", "Hanoi")).isEmpty();
+
+        ArgumentCaptor<HttpRequest> requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(2)).send(requests.capture(), any());
+        assertThat(requests.getAllValues()).allSatisfy(request ->
+                assertThat(request.timeout().orElseThrow()).isLessThanOrEqualTo(Duration.ofSeconds(5)));
+    }
+
+    @Test
+    void noRequestIsSentOnceTheBudgetIsUsedUp() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        JobFeedClient spent = new JobFeedClient(http, "serp-key", "jsearch-key", Duration.ZERO);
+
+        assertThat(spent.searchVietnamJobs("java developer", "Hanoi")).isEmpty();
+
+        verify(http, never()).send(any(), any());
+    }
 
     @Test
     void normalizesVietnamLocations() {

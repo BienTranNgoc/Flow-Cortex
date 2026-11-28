@@ -1,39 +1,53 @@
 package com.flowcortex.cvcheck.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 
 class PdfTextExtractorTest {
 
-    @Test
-    void extractsTextFromGeneratedPdf() throws IOException {
-        byte[] pdfBytes;
+    private static byte[] save(PDDocument document) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        document.save(out);
+        return out.toByteArray();
+    }
+
+    private static void writeText(PDDocument document, PDPage page, String text) throws IOException {
+        try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+            stream.beginText();
+            stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+            stream.newLineAtOffset(100, 700);
+            stream.showText(text);
+            stream.endText();
+        }
+    }
+
+    private static byte[] onePagePdf(String text) throws IOException {
         try (PDDocument document = new PDDocument()) {
             PDPage page = new PDPage();
             document.addPage(page);
-
-            try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
-                stream.beginText();
-                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
-                stream.newLineAtOffset(100, 700);
-                stream.showText("Nguyen Van An - Java Developer");
-                stream.endText();
-            }
-
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            document.save(out);
-            pdfBytes = out.toByteArray();
+            writeText(document, page, text);
+            return save(document);
         }
+    }
 
-        String extracted = PdfTextExtractor.extract(pdfBytes);
+    @Test
+    void extractsTextFromGeneratedPdf() throws IOException {
+        String extracted = PdfTextExtractor.extract(onePagePdf("Nguyen Van An - Java Developer"));
         assertThat(extracted).contains("Nguyen Van An - Java Developer");
     }
 
@@ -41,5 +55,61 @@ class PdfTextExtractorTest {
     void emptyBytesReturnsEmpty() throws IOException {
         assertThat(PdfTextExtractor.extract(new byte[0])).isEmpty();
         assertThat(PdfTextExtractor.extract(null)).isEmpty();
+    }
+
+    @Test
+    void aPageTreeBombIsRefusedBeforeAnyTextIsRead() throws IOException {
+        byte[] bomb;
+        try (PDDocument document = new PDDocument()) {
+            for (int i = 0; i < 1_000; i++) {
+                PDPage page = new PDPage();
+                document.addPage(page);
+                writeText(document, page, "page " + i);
+            }
+            bomb = save(document);
+        }
+
+        PdfTextExtractor.ExtractedPdf extracted = PdfTextExtractor.extractWithMeta(bomb, Duration.ofSeconds(-1));
+
+        assertThat(extracted.pageCount()).isEqualTo(1_000);
+        assertThat(extracted.text()).isEmpty();
+    }
+
+    @Test
+    void aSmallFileThatInflatesIntoMillionsOfOperatorsIsStoppedByTheDeadline() throws IOException {
+        byte[] bomb;
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            COSStream content = document.getDocument().createCOSStream();
+            try (OutputStream out = content.createOutputStream(COSName.FLATE_DECODE)) {
+                byte[] chunk = "q Q ".repeat(256 * 1024).getBytes(StandardCharsets.US_ASCII);
+                for (int i = 0; i < 40; i++) {
+                    out.write(chunk);
+                }
+            }
+            page.setContents(new PDStream(content));
+            bomb = save(document);
+        }
+        assertThat(bomb.length).isLessThan(1024 * 1024);
+
+        assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta(bomb, Duration.ofSeconds(1)))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("deadline");
+    }
+
+    @Test
+    void extractionPastTheDeadlineIsRefused() throws IOException {
+        byte[] pdf = onePagePdf("Nguyen Van An - Java Developer");
+
+        assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta(pdf, Duration.ofSeconds(-1)))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("deadline");
+    }
+
+    @Test
+    void bytesThatAreNotAPdfAreAnIoError() {
+        assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta("not a pdf".getBytes()))
+                .isInstanceOf(IOException.class);
     }
 }

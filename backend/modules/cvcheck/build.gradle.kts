@@ -5,8 +5,10 @@ plugins {
 dependencies {
     implementation(project(":modules:llm"))
     implementation(project(":modules:jobs"))
+    implementation(project(":modules:credit"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
+    implementation(project(":shared:ratelimit"))
 
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-web")
@@ -17,4 +19,6 @@ dependencies {
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation(testFixtures(project(":shared:ratelimit")))
+    testImplementation("io.micrometer:micrometer-core")
 }

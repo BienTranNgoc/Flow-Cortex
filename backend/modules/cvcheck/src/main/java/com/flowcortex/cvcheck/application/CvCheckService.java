@@ -129,9 +129,10 @@ public class CvCheckService {
                 ? "English"
                 : "Vietnamese (Tiếng Việt — even if the CV is written in English, every explanation, "
                         + "strength, weakness, rewritten bullet, and interview question MUST be in natural Vietnamese)";
+        String promptCv = CvPiiMasker.mask(cvText);
         String prompt = (jobDescription == null || jobDescription.isBlank())
-                ? STANDALONE_PROMPT.formatted(outputLang, outputLang, cvText)
-                : JD_PROMPT.formatted(outputLang, jobDescription, cvText);
+                ? STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv)
+                : JD_PROMPT.formatted(outputLang, jobDescription, promptCv);
         LlmJsonResult result = llm.generateJson(SLOT, prompt, SCHEMA);
         return switch (result) {
             case LlmJsonResult.Answered answered -> parse(answered.json(), cvText, pageCount, lang);

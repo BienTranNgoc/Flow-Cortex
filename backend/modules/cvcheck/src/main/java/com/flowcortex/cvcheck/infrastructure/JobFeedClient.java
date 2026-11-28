@@ -34,7 +34,11 @@ public class JobFeedClient {
     private static final String JSEARCH_URL_TEMPLATE =
             "https://jsearch.p.rapidapi.com/search?query=%s&page=1&num_pages=1&country=vn&date_posted=month";
 
-    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
+    /** All providers of one search share this budget, so a degraded feed cannot hold the caller for minutes. */
+    public static final Duration FEED_BUDGET = Duration.ofSeconds(30);
+    private static final Duration MIN_REQUEST_TIME = Duration.ofSeconds(1);
     private static final int MAX_DESC_CHARS = 500;
     private static final Pattern HTML_TAG = Pattern.compile("<[^>]+>");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
@@ -43,27 +47,29 @@ public class JobFeedClient {
     private final ObjectMapper json = new ObjectMapper();
     private final String serpApiKey;
     private final String jSearchApiKey;
+    private final Duration feedBudget;
 
     @Autowired
     public JobFeedClient(
             @Value("${flowcortex.cvcheck.serpapi-api-key:}") String serpApiKey,
             @Value("${flowcortex.cvcheck.jsearch-api-key:}") String jSearchApiKey) {
         this(HttpClient.newBuilder()
-                        .connectTimeout(TIMEOUT)
+                        .connectTimeout(CONNECT_TIMEOUT)
                         .followRedirects(HttpClient.Redirect.NORMAL)
                         .version(HttpClient.Version.HTTP_1_1)
                         .build(),
-                serpApiKey, jSearchApiKey);
+                serpApiKey, jSearchApiKey, FEED_BUDGET);
     }
 
     JobFeedClient() {
-        this("", "");
+        this(null, "", "", FEED_BUDGET);
     }
 
-    JobFeedClient(HttpClient http, String serpApiKey, String jSearchApiKey) {
+    JobFeedClient(HttpClient http, String serpApiKey, String jSearchApiKey, Duration feedBudget) {
         this.http = http;
         this.serpApiKey = serpApiKey == null ? "" : serpApiKey.strip();
         this.jSearchApiKey = jSearchApiKey == null ? "" : jSearchApiKey.strip();
+        this.feedBudget = feedBudget;
     }
 
     public boolean configured() {
@@ -72,22 +78,23 @@ public class JobFeedClient {
 
     public List<JobPosting> searchVietnamJobs(String roleQuery, String location) {
         String vnLocation = normalizeVietnamLocation(location);
+        long deadline = System.nanoTime() + feedBudget.toNanos();
         if (!serpApiKey.isEmpty()) {
-            List<JobPosting> serpJobs = fetchSerpApi(roleQuery, vnLocation);
+            List<JobPosting> serpJobs = fetchSerpApi(roleQuery, vnLocation, deadline);
             if (!serpJobs.isEmpty()) {
                 return serpJobs;
             }
         }
         if (!jSearchApiKey.isEmpty()) {
-            return fetchJSearch(roleQuery + " " + vnLocation);
+            return fetchJSearch(roleQuery + " " + vnLocation, deadline);
         }
         return List.of();
     }
 
-    private List<JobPosting> fetchSerpApi(String query, String location) {
+    private List<JobPosting> fetchSerpApi(String query, String location, long deadline) {
         try {
             String url = SERPAPI_URL_TEMPLATE.formatted(encode(query), encode(location), encode(serpApiKey));
-            return parseSerpApi(get(url, Map.of()));
+            return parseSerpApi(get(url, Map.of(), deadline));
         } catch (Exception ex) {
             LOG.warn("cvcheck.job_feed source=serpapi query={} outcome=failed error={}",
                     query, ex.getClass().getSimpleName());
@@ -95,13 +102,13 @@ public class JobFeedClient {
         }
     }
 
-    private List<JobPosting> fetchJSearch(String query) {
+    private List<JobPosting> fetchJSearch(String query, long deadline) {
         try {
             Map<String, String> headers = Map.of(
                     "X-RapidAPI-Key", jSearchApiKey,
                     "X-RapidAPI-Host", "jsearch.p.rapidapi.com");
             String url = JSEARCH_URL_TEMPLATE.formatted(encode(query));
-            return parseJSearch(get(url, headers));
+            return parseJSearch(get(url, headers, deadline));
         } catch (Exception ex) {
             LOG.warn("cvcheck.job_feed source=jsearch query={} outcome=failed error={}",
                     query, ex.getClass().getSimpleName());
@@ -189,9 +196,13 @@ public class JobFeedClient {
         return "Vietnam";
     }
 
-    private String get(String url, Map<String, String> headers) throws IOException, InterruptedException {
+    private String get(String url, Map<String, String> headers, long deadline) throws IOException, InterruptedException {
+        Duration left = Duration.ofNanos(deadline - System.nanoTime());
+        if (left.compareTo(MIN_REQUEST_TIME) < 0) {
+            throw new IOException("job feed time budget used up");
+        }
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                .timeout(TIMEOUT)
+                .timeout(left.compareTo(REQUEST_TIMEOUT) < 0 ? left : REQUEST_TIMEOUT)
                 .header("Accept", "application/json")
                 .header("User-Agent", "FlowCortex-CvCheck/1.0")
                 .GET();

@@ -7,10 +7,10 @@ public final class CvValidityGate {
 
     private static final int MIN_WORDS = 40;
     private static final int MAX_WORDS = 4_000;
-    private static final int MAX_PAGES = 8;
+    static final int MAX_PAGES = 8;
     private static final int MIN_SIGNAL_SCORE = 2;
 
-    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
+    static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("(?:\\+?\\d[\\d\\s().-]{7,}\\d)");
     private static final Pattern PROFILE_LINK = Pattern.compile(
             "(?:github\\.com|linkedin\\.com|gitlab\\.com|portfolio)", Pattern.CASE_INSENSITIVE);

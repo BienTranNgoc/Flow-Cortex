@@ -26,6 +26,8 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 public class CvJobRecommendationService {
 
+    static final String RANK_SLOT = "cv-rank";
+
     private static final int MAX_CACHE_ENTRIES = 200;
     private static final int ROLE_POOL_LIMIT = 30;
     private static final int CANDIDATE_POOL_SIZE = 15;
@@ -65,7 +67,7 @@ public class CvJobRecommendationService {
     private final CvJobPostingRepository repository;
     private final CvJobFeedSyncJob syncJob;
     private final ObjectMapper json = new ObjectMapper();
-    private final Map<String, CachedEntry> memoryCache = new ConcurrentHashMap<>();
+    private final Map<String, CachedPool> poolCache = new ConcurrentHashMap<>();
 
     CvJobRecommendationService(LlmSlots llm, CvJobPostingRepository repository, CvJobFeedSyncJob syncJob) {
         this.llm = llm;
@@ -79,7 +81,6 @@ public class CvJobRecommendationService {
 
     public Outcome recommend(String primaryRole, String seniority, List<String> topSkills, String location, String lang) {
         boolean en = CvDeterministicAuditor.isEnglish(lang);
-        String langCode = en ? "en" : "vi";
         String role = primaryRole.strip();
         String level = (seniority == null || seniority.isBlank()) ? "Middle" : seniority.strip();
         String loc = (location == null || location.isBlank()) ? "Vietnam" : location.strip();
@@ -90,40 +91,38 @@ public class CvJobRecommendationService {
                 .toList();
 
         String roleKey = normalizeRoleKey(role);
-        String cacheKey = roleKey + "|" + langCode;
         Instant now = Instant.now();
-        Instant freshSince = now.minus(syncJob.refreshWindow());
 
-        CachedEntry memHit = memoryCache.get(cacheKey);
-        if (memHit != null && memHit.expiresAt().isAfter(now)) {
-            ObjectNode copy = memHit.payload().deepCopy();
-            copy.put("cached", true);
-            return new Outcome.Found(copy);
+        boolean servedFromStore = true;
+        List<JobPosting> roleJobs;
+        Optional<Instant> syncedAt;
+        CachedPool pool = poolCache.get(roleKey);
+        if (pool != null && pool.expiresAt().isAfter(now)) {
+            roleJobs = pool.jobs();
+            syncedAt = pool.syncedAt();
+        } else {
+            roleJobs = repository.findFreshByRoleKey(roleKey, now.minus(syncJob.refreshWindow()), ROLE_POOL_LIMIT);
+            syncedAt = repository.lastSyncedAtForRole(roleKey);
+            if (roleJobs.isEmpty()) {
+                servedFromStore = false;
+                roleJobs = syncJob.fetchAndStoreForRole(roleKey, role, loc);
+                syncedAt = roleJobs.isEmpty() ? Optional.empty() : Optional.of(now);
+            }
+            if (!roleJobs.isEmpty()) {
+                putPool(roleKey, new CachedPool(roleJobs, syncedAt, syncedAt.orElse(now).plus(syncJob.refreshWindow())),
+                        now);
+            }
         }
 
-        boolean servedFromDb = true;
-        List<JobPosting> roleJobs = repository.findFreshByRoleKey(roleKey, freshSince, ROLE_POOL_LIMIT);
-        Optional<Instant> syncedAt = repository.lastSyncedAtForRole(roleKey);
-
         if (roleJobs.isEmpty()) {
-            servedFromDb = false;
-            roleJobs = syncJob.fetchAndStoreForRole(roleKey, role, loc);
-            syncedAt = roleJobs.isEmpty() ? Optional.empty() : Optional.of(now);
-        }
-
-        if (roleJobs.isEmpty()) {
-            ObjectNode empty = buildBasePayload(role, skills, loc, syncedAt, false, syncJob.providerConfigured());
-            return new Outcome.Found(empty);
+            return new Outcome.Found(buildBasePayload(role, skills, loc, syncedAt, false, syncJob.providerConfigured()));
         }
 
         List<ScoredJob> candidates = preRank(roleJobs, role, level, skills, loc);
         final Optional<Instant> effectiveSynced = syncedAt;
-        final boolean isCached = servedFromDb;
+        final boolean isCached = servedFromStore;
         ObjectNode payload = rankWithLlm(candidates, role, level, skills, loc, effectiveSynced, isCached, en)
                 .orElseGet(() -> fallbackPayload(candidates, role, skills, loc, effectiveSynced, isCached, en));
-
-        Instant expiresAt = effectiveSynced.orElse(now).plus(syncJob.refreshWindow());
-        putCache(cacheKey, payload, expiresAt, now);
         return new Outcome.Found(payload);
     }
 
@@ -158,8 +157,9 @@ public class CvJobRecommendationService {
         }
 
         String skillsText = skills.isEmpty() ? role : String.join(", ", skills);
-        String prompt = RANK_PROMPT.formatted(en ? "English" : "Vietnamese", role, level, skillsText, location, jobList);
-        LlmJsonResult result = llm.generateJson(CvCheckService.SLOT, prompt, RANK_SCHEMA);
+        String prompt = RANK_PROMPT.formatted(en ? "English" : "Vietnamese", CvPiiMasker.mask(role),
+                CvPiiMasker.mask(level), CvPiiMasker.mask(skillsText), CvPiiMasker.mask(location), jobList);
+        LlmJsonResult result = llm.generateJson(RANK_SLOT, prompt, RANK_SCHEMA);
         if (!(result instanceof LlmJsonResult.Answered answered)) {
             return Optional.empty();
         }
@@ -340,20 +340,21 @@ public class CvJobRecommendationService {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
-    private void putCache(String roleKey, ObjectNode payload, Instant expiresAt, Instant now) {
-        if (memoryCache.size() >= MAX_CACHE_ENTRIES) {
-            memoryCache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(now));
-            if (memoryCache.size() >= MAX_CACHE_ENTRIES) {
-                memoryCache.clear();
+    private void putPool(String roleKey, CachedPool pool, Instant now) {
+        if (poolCache.size() >= MAX_CACHE_ENTRIES) {
+            poolCache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(now));
+            if (poolCache.size() >= MAX_CACHE_ENTRIES) {
+                poolCache.clear();
             }
         }
-        memoryCache.put(roleKey, new CachedEntry(payload.deepCopy(), expiresAt));
+        poolCache.put(roleKey, pool);
     }
 
     private record ScoredJob(JobPosting job, int score, List<String> matchedSkills) {
     }
 
-    private record CachedEntry(ObjectNode payload, Instant expiresAt) {
+    /** The postings of one role, shared by every member; nothing derived from a member's profile is kept here. */
+    private record CachedPool(List<JobPosting> jobs, Optional<Instant> syncedAt, Instant expiresAt) {
     }
 
     public sealed interface Outcome permits Outcome.Found, Outcome.Refused {

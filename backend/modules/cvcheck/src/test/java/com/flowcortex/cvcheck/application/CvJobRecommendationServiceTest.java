@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +19,7 @@ import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmSpeechResult;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -37,11 +39,16 @@ class CvJobRecommendationServiceTest {
                     "https://www.topcv.vn/viec-lam/vn-2", SYNCED_AT));
 
     private static LlmSlots slots(LlmJsonResult result, AtomicInteger calls) {
+        return slots(result, calls, new ArrayList<>());
+    }
+
+    private static LlmSlots slots(LlmJsonResult result, AtomicInteger calls, List<String> prompts) {
         return new LlmSlots() {
             @Override
             public LlmJsonResult generateJson(LlmSlotRequest request) {
                 calls.incrementAndGet();
-                assertThat(request.slot()).isEqualTo(CvCheckService.SLOT);
+                prompts.add(request.userText());
+                assertThat(request.slot()).isEqualTo(CvJobRecommendationService.RANK_SLOT);
                 return result;
             }
 
@@ -68,7 +75,7 @@ class CvJobRecommendationServiceTest {
     }
 
     @Test
-    void reusesRoleCacheForDifferentUsersWithSameRoleWithoutExternalCalls() {
+    void sharesTheRolePostingsButRanksAndPersonalisesPerRequest() {
         CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
         CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
         when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
@@ -76,29 +83,48 @@ class CvJobRecommendationServiceTest {
         when(repo.findFreshByRoleKey(eq("java backend developer"), any(), anyInt())).thenReturn(VN_POSTINGS);
         when(repo.lastSyncedAtForRole("java backend developer")).thenReturn(Optional.of(SYNCED_AT));
 
-        String llmAnswer = """
-                {"picks":[
-                  {"index":0,"matchScore":92,"matchedSkills":["Java","Spring Boot"],
-                   "summary":"Phù hợp rất tốt với kỹ năng Java & Spring Boot tại TP.HCM."}
-                ]}
-                """;
         AtomicInteger llmCalls = new AtomicInteger();
-        CvJobRecommendationService service = new CvJobRecommendationService(
-                slots(new LlmJsonResult.Answered(llmAnswer, "gemini-3.5-flash-lite", 10, 20), llmCalls),
-                repo, syncJob);
+        List<String> prompts = new ArrayList<>();
+        LlmSlots llm = slots(new LlmJsonResult.Answered("""
+                {"picks":[{"index":0,"matchScore":92,"matchedSkills":["Java"],"summary":"Fits."}]}
+                """, "gemini-3.5-flash-lite", 10, 20), llmCalls, prompts);
+        CvJobRecommendationService service = new CvJobRecommendationService(llm, repo, syncJob);
 
-        Outcome first = service.recommend("Java Backend Developer", "Middle", List.of("Java", "Spring Boot"), "TP.HCM");
-        Outcome second = service.recommend("Java Backend Developer", "Junior", List.of("Java"), "Hà Nội");
+        Outcome first = service.recommend("Java Backend Developer", "Middle", List.of("Spring Boot", "Java"), "TP.HCM");
+        Outcome second = service.recommend("Java Backend Developer", "Junior", List.of("Python"), "Hà Nội");
 
         verify(syncJob, never()).fetchAndStoreForRole(any(), any(), any());
-        assertThat(llmCalls.get()).isEqualTo(1);
+        verify(repo, times(1)).findFreshByRoleKey(any(), any(), anyInt());
+        assertThat(llmCalls.get()).isEqualTo(2);
+        assertThat(prompts.get(0)).contains("Middle", "Spring Boot, Java", "TP.HCM");
+        assertThat(prompts.get(1)).contains("Junior", "Python", "Hà Nội")
+                .doesNotContain("Middle", "TP.HCM");
 
         JsonNode firstPayload = ((Outcome.Found) first).payload();
         JsonNode secondPayload = ((Outcome.Found) second).payload();
         assertThat(firstPayload.path("jobs")).hasSize(1);
-        assertThat(firstPayload.path("cached").asBoolean()).isTrue();
-        assertThat(secondPayload.path("cached").asBoolean()).isTrue();
         assertThat(firstPayload.path("jobs").get(0).path("company").asString()).isEqualTo("VNG");
+        assertThat(secondPayload.path("cached").asBoolean()).isTrue();
+        assertThat(firstPayload.path("searchLinks").toString()).contains("Spring+Boot").doesNotContain("Python");
+        assertThat(secondPayload.path("searchLinks").toString()).contains("Python").doesNotContain("Spring");
+    }
+
+    @Test
+    void sendsTheModelNoContactDetailFromTheProfile() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+        List<String> prompts = new ArrayList<>();
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Answered("{}", "m", 1, 1), new AtomicInteger(), prompts), repo, syncJob);
+
+        service.recommend("Java Developer", "Middle", List.of("Java", "an@example.com"), "0912345678");
+
+        assertThat(prompts).singleElement().satisfies(prompt -> assertThat(prompt)
+                .contains("[EMAIL_REDACTED]", "[PHONE_REDACTED]")
+                .doesNotContain("an@example.com", "0912345678"));
     }
 
     @Test

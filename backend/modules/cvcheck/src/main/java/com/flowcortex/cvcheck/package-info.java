@@ -6,6 +6,7 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "CV check",
-        allowedDependencies = {"llm :: api", "jobs :: api", "shared :: web", "shared :: security"}
+        allowedDependencies = {"llm :: api", "jobs :: api", "credit :: api", "shared :: web", "shared :: security",
+                "shared :: ratelimit"}
 )
 package com.flowcortex.cvcheck;
