@@ -548,7 +548,7 @@
 }
 
 .auth-shell .auth-reveal:active:not(:disabled) {
-  transform: translateY(-50%) scale(0.96);
+  transform: translateY(-50%) scale(0.98);
 }
 
 .auth-remember {
@@ -907,6 +907,11 @@ output.auth-subtitle {
   .auth-btn:hover,
   .auth-btn:active {
     transform: none !important;
+  }
+
+  /* Keeps the vertical centring; `none` would drop the icon out of place. */
+  .auth-shell .auth-reveal:active:not(:disabled) {
+    transform: translateY(-50%);
   }
 
   ::view-transition-group(*),
