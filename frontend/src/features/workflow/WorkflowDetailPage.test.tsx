@@ -210,6 +210,21 @@ describe('WorkflowDetailPage', () => {
     expect(calls.filter((call) => call.path === '/api/v1/workflows/w1')).toHaveLength(2);
   });
 
+  it('shows a 404 as an error with a link back to the workflows, and no Retry', async () => {
+    const calls = renderForm(ECHO, {
+      'GET /api/v1/workflows/w1': { status: 404, body: { status: 404 } },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This workflow does not exist or is no longer available.');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Back to workflows' })).toHaveAttribute(
+      'href',
+      '/workflows',
+    );
+    expect(calls.filter((call) => call.path === '/api/v1/workflows/w1')).toHaveLength(1);
+  });
+
   it('shows the Product Video form for the workflow the capabilities name as Product Video', async () => {
     renderForm(CHECK, {
       'GET /api/v1/capabilities': {

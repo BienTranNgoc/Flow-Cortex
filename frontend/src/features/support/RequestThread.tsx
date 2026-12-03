@@ -1,6 +1,8 @@
 import { type SupportRequestDetail, type SupportRequestMessage } from '@flow-cortex/api-client';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { formatDateTime } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { LoadFailed, RefreshFailed } from './GuidesTab';
@@ -285,9 +287,9 @@ export function RequestThread({ number }: Readonly<{ number: number }>) {
 
   if (detail.isPending) {
     return (
-      <p className="support-state" role="status">
-        {t('support.common.loading')}
-      </p>
+      <BusyRegion label={t('support.common.loading')} className="support-state">
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
     );
   }
   // A failed background read keeps the thread, and the reply being typed, on screen; only an

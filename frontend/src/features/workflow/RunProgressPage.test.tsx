@@ -224,15 +224,14 @@ describe('RunProgressPage', () => {
     expect(container.querySelector('.skeleton-card')).not.toBeNull();
   });
 
-  it.each([
-    ['a server error', 500],
-    ['an unknown run id', 404],
-  ])('shows an error block for %s, and Retry asks for the run again', async (_name, status) => {
+  it('shows an error block for a server error, and Retry asks for the run again', async () => {
     let answered = 0;
     const calls = stubApi({
       'GET /api/v1/runs/r1': () => {
         answered += 1;
-        return answered === 1 ? { status, body: { status } } : { status: 200, body: run([step()]) };
+        return answered === 1
+          ? { status: 500, body: { status: 500 } }
+          : { status: 200, body: run([step()]) };
       },
     });
     renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
@@ -243,6 +242,22 @@ describe('RunProgressPage', () => {
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(calls.filter((call) => call.path === '/api/v1/runs/r1')).toHaveLength(2);
+  });
+
+  it('shows a persistent 404 as an error with a link back to the runs, and no Retry', async () => {
+    const calls = stubApi({
+      'GET /api/v1/runs/r1': { status: 404, body: { status: 404 } },
+    });
+    renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This run does not exist or is no longer available.');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Back to runs' })).toHaveAttribute(
+      'href',
+      '/runs',
+    );
+    expect(calls.filter((call) => call.path === '/api/v1/runs/r1')).toHaveLength(1);
   });
 
   it('names the checked file as text', async () => {

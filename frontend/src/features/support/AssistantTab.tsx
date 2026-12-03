@@ -2,6 +2,8 @@ import type { SupportAssistantHistoryMessage } from '@flow-cortex/api-client';
 import { Markdown } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { Link } from 'react-router-dom';
 import { LoadFailed } from './GuidesTab';
 import { ContactLine } from './HomeTab';
@@ -338,9 +340,9 @@ export function AssistantTab() {
         <p className="assistant-intro">{t('support.assistant.intro')}</p>
       )}
       {history.isPending && (
-        <p className="support-state" role="status">
-          {t('support.common.loading')}
-        </p>
+        <BusyRegion label={t('support.common.loading')} className="support-state">
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
       )}
       {history.isError &&
         (isSuspended(history.error) ? (

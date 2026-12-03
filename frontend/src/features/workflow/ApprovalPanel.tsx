@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import type { TFunction } from 'i18next';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
 import { activeLocale } from '../../lib/i18n';
@@ -186,7 +188,11 @@ function ScriptReview({
   const { t } = useTranslation();
   const revisions = useRevisionsQuery(task.id);
   if (revisions.isLoading) {
-    return <output>{t('workflow.approval.loadingScript')}</output>;
+    return (
+      <BusyRegion label={t('workflow.approval.loadingScript')}>
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
   }
   if (revisions.isError) {
     return <p role="alert">{t('workflow.approval.scriptLoadError')}</p>;
@@ -225,7 +231,11 @@ export function ApprovalPanel({ runId }: Readonly<{ runId: string }>) {
   const tasksQuery = useReviewTasksQuery(runId);
 
   if (tasksQuery.isLoading) {
-    return <output>{t('workflow.approval.loadingTask')}</output>;
+    return (
+      <BusyRegion label={t('workflow.approval.loadingTask')}>
+        <Skeleton shape="row" count={2} />
+      </BusyRegion>
+    );
   }
   if (tasksQuery.isError) {
     return <p role="alert">{t('workflow.approval.taskLoadError')}</p>;

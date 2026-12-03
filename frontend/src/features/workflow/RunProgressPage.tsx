@@ -368,6 +368,16 @@ export function RunProgressPage() {
     );
   }
   if (runQuery.isError || !runQuery.data) {
+    // A run that is gone stays gone: retrying cannot help, so the way out is the list (R-012).
+    if (runQuery.error instanceof ApiError && runQuery.error.status === 404) {
+      return (
+        <StatusBlock
+          kind="error"
+          message={problemDetailOf(runQuery.error) ?? t('workflow.run.notFound')}
+          action={{ label: t('workflow.run.backToRuns'), to: '/runs' }}
+        />
+      );
+    }
     return (
       <StatusBlock
         kind="error"

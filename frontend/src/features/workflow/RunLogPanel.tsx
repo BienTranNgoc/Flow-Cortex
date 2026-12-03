@@ -1,6 +1,8 @@
 import { GetRunLogLevel, type RunLogEntry, type RunStepResponse } from '@flow-cortex/api-client';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { activeLocale } from '../../lib/i18n';
 import { formatTime, stepDuration, stepLabel } from './stepDisplay';
 import { useRunLogQuery } from './useWorkflows';
@@ -150,7 +152,11 @@ export function RunLogPanel({ runId }: Readonly<{ runId: string }>) {
                 </button>
               ))}
             </div>
-            {query.isPending && <output>{t('workflow.runLog.loading')}</output>}
+            {query.isPending && (
+              <BusyRegion label={t('workflow.runLog.loading')}>
+                <Skeleton shape="row" count={3} />
+              </BusyRegion>
+            )}
             {query.isError && (
               <div role="alert" className="run-log-error">
                 <p>{t('workflow.runLog.loadError')}</p>

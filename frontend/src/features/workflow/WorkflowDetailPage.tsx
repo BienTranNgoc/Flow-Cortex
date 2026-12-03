@@ -243,13 +243,20 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           )}
         </div>
       )}
-      {workflowQuery.isError && (
-        <StatusBlock
-          kind="error"
-          message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.loadError')}
-          action={{ label: t('common.state.retry'), onClick: () => void workflowQuery.refetch() }}
-        />
-      )}
+      {workflowQuery.isError &&
+        (workflowQuery.error instanceof ApiError && workflowQuery.error.status === 404 ? (
+          <StatusBlock
+            kind="error"
+            message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.notFound')}
+            action={{ label: t('workflow.detail.backToWorkflows'), to: '/workflows' }}
+          />
+        ) : (
+          <StatusBlock
+            kind="error"
+            message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.loadError')}
+            action={{ label: t('common.state.retry'), onClick: () => void workflowQuery.refetch() }}
+          />
+        ))}
       {(workflowQuery.isLoading || capabilitiesQuery.isPending) && (
         <BusyRegion label={t('workflow.detail.loading')}>
           <Skeleton shape="card" />

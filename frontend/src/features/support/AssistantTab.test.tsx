@@ -191,6 +191,18 @@ afterEach(() => {
 });
 
 describe('AssistantTab', () => {
+  it('holds the history in a busy region with a hidden label, and no bare loading sentence', () => {
+    setToken('member', true);
+    api({ [MEMBER_LATEST]: () => new Promise<FakeReply>(() => {}) });
+    renderTab();
+
+    const busy = document.querySelector<HTMLElement>('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading…')).toHaveClass('visually-hidden');
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+    expect(document.querySelectorAll('p[role="status"]')).toHaveLength(0);
+  });
+
   it('answers with its source, which opens the article in the panel', async () => {
     setToken('member', true);
     const calls = api({ [MEMBER_ASK]: reply('answered') });

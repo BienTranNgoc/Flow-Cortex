@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { HomePrompt } from './HomePrompt';
@@ -95,6 +95,31 @@ describe('ChatPage', () => {
     expect(screen.queryByText('Assistant')).not.toBeInTheDocument();
   });
 
+});
+
+describe('ChatPage loading states', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('holds the thread, the conversation list and the folders in busy regions with hidden labels', () => {
+    const never = () => new Promise<FakeReply>(() => {});
+    stubApi({
+      'GET /api/v1/chat/conversations': never,
+      'GET /api/v1/chat/folders': never,
+      'GET /api/v1/chat/conversations/c1/messages': never,
+    });
+    const { container } = renderChat();
+
+    const busy = [...container.querySelectorAll<HTMLElement>('[aria-busy="true"]')];
+    for (const label of ['Loading messages…', 'Loading conversations…', 'Loading folders…']) {
+      const region = busy.find((node) => node.textContent?.includes(label));
+      expect(region, label).toBeDefined();
+      expect(within(region as HTMLElement).getByText(label)).toHaveClass('visually-hidden');
+      expect(region?.querySelector('.skeleton-row')).not.toBeNull();
+    }
+    expect(container.querySelectorAll('p[role="status"]')).toHaveLength(0);
+  });
 });
 
 describe('ChatPage new conversation', () => {

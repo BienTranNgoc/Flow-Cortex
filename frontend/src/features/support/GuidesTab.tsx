@@ -2,6 +2,8 @@ import { ApiError } from '@flow-cortex/api-client';
 import { Markdown } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { problemMessage } from './supportProblems';
 import { useSupportPanel } from './supportPanelState';
 import {
@@ -55,9 +57,9 @@ export function RefreshFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
 function Loading() {
   const { t } = useTranslation();
   return (
-    <p className="support-state" role="status">
-      {t('support.common.loading')}
-    </p>
+    <BusyRegion label={t('support.common.loading')} className="support-state">
+      <Skeleton shape="row" count={3} />
+    </BusyRegion>
   );
 }
 

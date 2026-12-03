@@ -120,6 +120,24 @@ afterEach(() => {
 });
 
 describe('RequestsTab', () => {
+  it.each([
+    ['the request list', 'requests', { [`GET ${REQUESTS}`]: () => new Promise<FakeReply>(() => {}) }],
+    [
+      'a request thread',
+      'request-12',
+      { [`GET ${REQUESTS}/12`]: () => new Promise<FakeReply>(() => {}) },
+    ],
+  ])('holds %s in a busy region with a hidden label, and no bare loading sentence', async (_name, target, routes) => {
+    stubApi(api(routes));
+    const { panel } = await openRequests(target);
+
+    const busy = panel().querySelector<HTMLElement>('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading…')).toHaveClass('visually-hidden');
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+    expect(panel().querySelectorAll('p[role="status"]')).toHaveLength(0);
+  });
+
   it('files a request with a PNG and shows #13 in "New" with the description and the image', async () => {
     const created = detail({
       number: 13,

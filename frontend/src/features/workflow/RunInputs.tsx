@@ -1,6 +1,8 @@
 import type { RunInputResponse } from '@flow-cortex/api-client';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { linkNeedsRenewal } from '../../lib/signedLinks';
 import { useRunInputsQuery } from './useWorkflows';
 
@@ -73,7 +75,11 @@ export function RunInputs({ runId }: Readonly<RunInputsProps>) {
     );
   }
   if (query.isPending) {
-    return <output className="run-inputs-status">{t('workflow.inputs.loading')}</output>;
+    return (
+      <BusyRegion label={t('workflow.inputs.loading')} className="run-inputs-status">
+        <Skeleton shape="row" />
+      </BusyRegion>
+    );
   }
   const inputs = query.data;
   if (inputs.length === 0) {
