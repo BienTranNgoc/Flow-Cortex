@@ -208,6 +208,29 @@ describe('HomePage — launchpad cards', () => {
     expect(heading).toHaveTextContent(/^Hello$/);
   });
 
+  it('shows a page skeleton in a busy region, with the loading label, while the profile loads', async () => {
+    let release: (reply: { status: number; body: unknown }) => void = () => undefined;
+    stubApi({
+      'GET /api/v1/auth/me': () =>
+        new Promise<{ status: number; body: unknown }>((resolve) => {
+          release = resolve;
+        }),
+      'GET /api/v1/workflows': { status: 200, body: [] },
+    });
+
+    const { container } = renderHome();
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(busy?.textContent).toContain('Loading…');
+    expect(busy?.querySelectorAll('.skeleton-card').length).toBeGreaterThan(0);
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+
+    release({ status: 200, body: ME });
+    await screen.findByRole('heading', { level: 1 });
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it('shows card placeholders in a busy grid region until the workflows arrive', async () => {
     let release: (reply: { status: number; body: unknown }) => void = () => undefined;
     const pending = new Promise<{ status: number; body: unknown }>((resolve) => {

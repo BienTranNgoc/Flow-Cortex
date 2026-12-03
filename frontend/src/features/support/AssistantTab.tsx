@@ -2,6 +2,8 @@ import type { SupportAssistantHistoryMessage } from '@flow-cortex/api-client';
 import { Markdown } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { Link } from 'react-router-dom';
 import { LoadFailed } from './GuidesTab';
 import { ContactLine } from './HomeTab';
@@ -195,7 +197,8 @@ function UnavailableNotice() {
   const { t } = useTranslation();
   const { dispatch, member } = useSupportPanel();
   return (
-    <div className="support-state assistant-notice" role="status">
+    // Block children (a <p> and a button): <output> only takes phrasing content, so role=status stays.
+    <div className="support-state assistant-notice" role="status" /* NOSONAR */>
       <p>{t('support.assistant.unavailableNotice')}</p>
       {member ? (
         <button
@@ -338,9 +341,9 @@ export function AssistantTab() {
         <p className="assistant-intro">{t('support.assistant.intro')}</p>
       )}
       {history.isPending && (
-        <p className="support-state" role="status">
-          {t('support.common.loading')}
-        </p>
+        <BusyRegion label={t('support.common.loading')} className="support-state">
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
       )}
       {history.isError &&
         (isSuspended(history.error) ? (
@@ -354,7 +357,7 @@ export function AssistantTab() {
         role="log"
         aria-live="polite"
         aria-label={t('support.assistant.logLabel')}
-        tabIndex={0}
+        tabIndex={0} // NOSONAR: scrollable role=log region must stay keyboard-focusable (WCAG 2.1.1) and is focused programmatically
       >
         {messages.map((message, index) =>
           message.role === 'user' ? (
@@ -370,9 +373,7 @@ export function AssistantTab() {
         {unsent !== undefined && <UserMessage text={unsent} />}
       </ol>
       {ask.isPending && (
-        <p className="assistant-typing" role="status">
-          {t('support.assistant.typing')}
-        </p>
+        <output className="assistant-typing">{t('support.assistant.typing')}</output>
       )}
       {ask.isError &&
         !serverOff &&

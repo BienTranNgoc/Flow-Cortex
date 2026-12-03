@@ -145,7 +145,8 @@
       "platform": "Platform",
       "system": "System",
       "ai": "AI",
-      "payment": "Payments"
+      "payment": "Payments",
+      "moderation": "Moderation"
     },
     "features": {
       "user": {
@@ -171,13 +172,19 @@
       },
       "system": {
         "role": "Roles",
-        "admin_account": "Admin accounts"
+        "admin_account": "Admin accounts",
+        "audit_log": "Audit log"
       },
       "ai": {
-        "provider": "AI providers"
+        "provider": "AI providers",
+        "model": "AI models"
       },
       "payment": {
         "setting": "Payment settings"
+      },
+      "moderation": {
+        "report": "Workflow reports",
+        "content": "Workflow content"
       }
     },
     "actions": {
@@ -189,7 +196,8 @@
           "change_role": "Change roles",
           "suspend": "Suspend accounts",
           "delete": "Delete accounts",
-          "export": "Export accounts"
+          "export": "Export accounts",
+          "view_pii": "Reveal member contact details"
         }
       },
       "workflow": {
@@ -251,18 +259,35 @@
         "admin_account": {
           "view": "View admin accounts",
           "manage": "Manage admin accounts"
+        },
+        "audit_log": {
+          "view": "View the audit log",
+          "export": "Export the audit log"
         }
       },
       "ai": {
         "provider": {
           "view": "View AI providers",
           "update": "Change AI providers"
+        },
+        "model": {
+          "view": "View AI models",
+          "update": "Change AI models"
         }
       },
       "payment": {
         "setting": {
           "view": "View payment settings",
           "update": "Change payment settings"
+        }
+      },
+      "moderation": {
+        "report": {
+          "view": "View workflow reports",
+          "resolve": "Resolve workflow reports"
+        },
+        "content": {
+          "hide": "Hide or remove workflows"
         }
       }
     }

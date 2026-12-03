@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.workflow.api.RunStartGuard;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
+import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,44 @@ class RunStartGuards {
         for (RunStartGuard guard : guards) {
             guard.check(ownerId, workflowId, defs, context);
         }
+    }
+
+    /**
+     * Validates structural readiness against the full workflow while charging/checking per-step guards
+     * only for the single step being regenerated.
+     */
+    void checkSingleStep(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, WorkflowStep targetStep,
+            StartContext context) {
+        checkSubset(ownerId, workflowId, allSteps, List.of(targetStep), context);
+    }
+
+    /**
+     * Validates structural readiness against the full workflow while charging/checking per-step guards
+     * only for the subset of steps being re-executed.
+     */
+    void checkSubset(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, List<WorkflowStep> targetSteps,
+            StartContext context) {
+        checkSubsetDefs(ownerId, workflowId, defsOf(allSteps), defsOf(targetSteps), context);
+    }
+
+    /** {@link #checkSubset} over a run's own persisted steps, which keep the shape the run was started with. */
+    void checkRunSubset(UUID ownerId, UUID workflowId, List<RunStep> allSteps, List<RunStep> targetSteps,
+            StartContext context) {
+        checkSubsetDefs(ownerId, workflowId, defsOfRun(allSteps), defsOfRun(targetSteps), context);
+    }
+
+    private void checkSubsetDefs(UUID ownerId, UUID workflowId, List<StepDef> allDefs, List<StepDef> subsetDefs,
+            StartContext context) {
+        for (RunStartGuard guard : guards) {
+            guard.check(ownerId, workflowId, guard instanceof WorkflowReadinessGuard ? allDefs : subsetDefs, context);
+        }
+    }
+
+    private static List<StepDef> defsOfRun(List<RunStep> steps) {
+        return steps.stream()
+                .map(step -> new StepDef(step.getStepOrder(), step.getType(), step.getType(), step.getConfig(),
+                        step.getInputRef()))
+                .toList();
     }
 
     private static List<StepDef> defsOf(List<WorkflowStep> steps) {
