@@ -2,6 +2,8 @@ import type { RunResponse } from '@flow-cortex/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { BusyRegion } from '../../../app/BusyRegion';
+import { Skeleton } from '../../../app/Skeleton';
 import { stateWord, stepKey, stepLabel, stepState } from '../../workflow/stepDisplay';
 import { runQueryOptions } from './runQuery';
 
@@ -27,9 +29,9 @@ export function RunCard({ runId }: Readonly<{ runId: string }>) {
 
   if (query.isPending) {
     return (
-      <p className="chat-card-note" role="status">
-        {t('chat.run.loading')}
-      </p>
+      <BusyRegion label={t('chat.run.loading')} className="chat-card-note">
+        <Skeleton shape="row" count={2} />
+      </BusyRegion>
     );
   }
   if (!run) {

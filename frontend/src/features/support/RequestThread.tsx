@@ -1,6 +1,8 @@
 import { type SupportRequestDetail, type SupportRequestMessage } from '@flow-cortex/api-client';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { formatDateTime } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { LoadFailed, RefreshFailed } from './GuidesTab';
@@ -112,9 +114,9 @@ function ReplyForm({ number }: Readonly<{ number: number }>) {
       setBody('');
       setFiles([]);
       inputRef.current?.focus();
-    } catch (caught) {
-      setFailed({ error: caught });
-      const text = failureOf(caught, t).fields.body;
+    } catch (error_) {
+      setFailed({ error: error_ });
+      const text = failureOf(error_, t).fields.body;
       setError(text ? { text } : null);
     } finally {
       busyRef.current = false;
@@ -225,7 +227,7 @@ function Actions({
         </button>
       )}
       {allowed.cancel && askingCancel && (
-        <div className="support-state" role="group" aria-label={t('support.requests.cancel')}>
+        <fieldset className="support-state" aria-label={t('support.requests.cancel')}>
           <p>{t('support.requests.cancelQuestion')}</p>
           <button
             type="button"
@@ -243,7 +245,7 @@ function Actions({
           >
             {t('support.requests.cancelNo')}
           </button>
-        </div>
+        </fieldset>
       )}
       {action.isError && (
         <FailureNotice
@@ -285,9 +287,9 @@ export function RequestThread({ number }: Readonly<{ number: number }>) {
 
   if (detail.isPending) {
     return (
-      <p className="support-state" role="status">
-        {t('support.common.loading')}
-      </p>
+      <BusyRegion label={t('support.common.loading')} className="support-state">
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
     );
   }
   // A failed background read keeps the thread, and the reply being typed, on screen; only an

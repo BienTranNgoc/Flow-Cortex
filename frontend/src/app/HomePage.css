@@ -5,13 +5,6 @@
   margin: 0 auto;
 }
 
-.dashboard-loading {
-  display: block;
-  padding: 3rem 0;
-  text-align: center;
-  color: var(--ink-3);
-}
-
 .home-prompt {
   display: flex;
   flex-direction: column;
@@ -78,7 +71,9 @@
 
 .launchpad-section-title {
   margin: 0;
-  font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -131,7 +126,7 @@
   }
 }
 
-@container (min-width: 900px) {
+@container (min-width: 960px) {
   .workflow-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -151,7 +146,9 @@
 
 .launchpad-stages h2 {
   margin: 0 0 1rem;
-  font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -165,15 +162,13 @@
 }
 
 .launchpad-stage {
-  padding: 0.85rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
+  padding: 0.25rem 0;
 }
 
 .launchpad-stage h3 {
   margin: 0.35rem 0 0.35rem;
-  font-size: 0.95rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -185,31 +180,23 @@
 }
 
 .launchpad-stage-order {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 800;
+  display: block;
+  background: transparent;
+  color: var(--ink-3);
+  font-weight: 600;
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ===== Responsive ======================================================= */
 
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .launchpad-stages-list {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 680px) {
-  .launchpad-stages-list {
-    grid-template-columns: 1fr;
-  }
-
   .launchpad-cards__controls {
     flex-direction: column;
     align-items: stretch;

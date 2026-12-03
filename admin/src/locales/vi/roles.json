@@ -145,7 +145,8 @@
       "platform": "Nền tảng",
       "system": "Hệ thống",
       "ai": "AI",
-      "payment": "Thanh toán"
+      "payment": "Thanh toán",
+      "moderation": "Kiểm duyệt"
     },
     "features": {
       "user": {
@@ -171,13 +172,19 @@
       },
       "system": {
         "role": "Vai trò",
-        "admin_account": "Tài khoản quản trị"
+        "admin_account": "Tài khoản quản trị",
+        "audit_log": "Nhật ký kiểm toán"
       },
       "ai": {
-        "provider": "Nhà cung cấp AI"
+        "provider": "Nhà cung cấp AI",
+        "model": "Mô hình AI"
       },
       "payment": {
         "setting": "Cài đặt thanh toán"
+      },
+      "moderation": {
+        "report": "Báo cáo quy trình",
+        "content": "Nội dung quy trình"
       }
     },
     "actions": {
@@ -189,7 +196,8 @@
           "change_role": "Đổi vai trò",
           "suspend": "Tạm khóa tài khoản",
           "delete": "Xóa tài khoản",
-          "export": "Xuất danh sách tài khoản"
+          "export": "Xuất danh sách tài khoản",
+          "view_pii": "Xem thông tin liên hệ của thành viên"
         }
       },
       "workflow": {
@@ -251,18 +259,35 @@
         "admin_account": {
           "view": "Xem tài khoản quản trị",
           "manage": "Quản lý tài khoản quản trị"
+        },
+        "audit_log": {
+          "view": "Xem nhật ký kiểm toán",
+          "export": "Xuất nhật ký kiểm toán"
         }
       },
       "ai": {
         "provider": {
           "view": "Xem nhà cung cấp AI",
           "update": "Đổi nhà cung cấp AI"
+        },
+        "model": {
+          "view": "Xem mô hình AI",
+          "update": "Đổi mô hình AI"
         }
       },
       "payment": {
         "setting": {
           "view": "Xem cài đặt thanh toán",
           "update": "Đổi cài đặt thanh toán"
+        }
+      },
+      "moderation": {
+        "report": {
+          "view": "Xem báo cáo quy trình",
+          "resolve": "Xử lý báo cáo quy trình"
+        },
+        "content": {
+          "hide": "Ẩn hoặc gỡ quy trình"
         }
       }
     }

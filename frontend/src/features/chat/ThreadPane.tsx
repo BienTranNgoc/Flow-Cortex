@@ -2,6 +2,8 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { isLiveRunStatus } from '../workflow/useRunEvents';
 import { threadRunIds } from './cards/cardModel';
 import { runQueryOptions } from './cards/runQuery';
@@ -11,7 +13,7 @@ import { useChatStream } from './stream/useChatStream';
 import { useStopTurn } from './stream/useStopTurn';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
-import { useMessages, useSendMessage } from './useConversations';
+import { invalidateConversationViews, useMessages, useSendMessage } from './useConversations';
 
 interface ThreadPaneProps {
   conversationId: string;
@@ -84,6 +86,20 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
     endRef.current?.scrollIntoView?.({ block: 'end' });
   }, [items.length, lastStatus, streamedLength]);
 
+  // The answer's terminal write sets the row preview without bumping last activity, and no list
+  // write follows it, so the sidebar's preview stays the question until this refresh.
+  const last = items[lastIndex];
+  const answerId = last?.role === 'assistant' ? last.id : undefined;
+  const answerStatus = last?.role === 'assistant' ? last.status : undefined;
+  const previousAnswer = useRef<{ id: string | undefined; status: string | undefined }>({ id: undefined, status: undefined });
+  useEffect(() => {
+    const before = previousAnswer.current;
+    previousAnswer.current = { id: answerId, status: answerStatus };
+    if (before.status === 'streaming' && before.id === answerId && answerStatus && answerStatus !== 'streaming') {
+      void invalidateConversationViews(queryClient);
+    }
+  }, [answerId, answerStatus, queryClient]);
+
   const loadProblem = messages.error ? chatProblem(messages.error, t) : null;
   const sendProblem = send.error ? chatProblem(send.error, t) : null;
   if (loadProblem?.kind === 'not-found' || sendProblem?.kind === 'not-found') return <NotFound />;
@@ -94,7 +110,11 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
   return (
     <>
       <div className="chat-thread">
-        {messages.isPending && <p role="status">{t('chat.thread.loading')}</p>}
+        {messages.isPending && (
+          <BusyRegion label={t('chat.thread.loading')}>
+            <Skeleton shape="row" count={3} />
+          </BusyRegion>
+        )}
         {loadProblem && (
           <div className="chat-state" role="alert">
             <p>{t('chat.thread.loadFailed')}</p>
@@ -122,9 +142,7 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
         <div ref={endRef} />
       </div>
       {chatOff ? (
-        <p className="chat-off" role="status">
-          {t('chat.problems.off')}
-        </p>
+        <output className="chat-off">{t('chat.problems.off')}</output>
       ) : (
         <Composer
           busy={answering}

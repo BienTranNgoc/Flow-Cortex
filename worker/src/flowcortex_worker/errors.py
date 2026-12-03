@@ -16,11 +16,16 @@ ErrorCode = Literal[
     "run_timeout",
     "duration_exceeded",
     "no_audio_stream",
+    "speech_too_long",
     "sibling_failed",
     "separation_failed",
     "diarization_failed",
     "beat_detection_failed",
     "no_beats_detected",
+    "compose_failed",
+    "audio_mix_failed",
+    "video_concat_failed",
+    "too_many_segments_dropped",
 ]
 
 

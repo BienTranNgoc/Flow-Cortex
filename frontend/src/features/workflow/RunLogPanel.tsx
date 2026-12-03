@@ -1,6 +1,8 @@
 import { GetRunLogLevel, type RunLogEntry, type RunStepResponse } from '@flow-cortex/api-client';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { activeLocale } from '../../lib/i18n';
 import { formatTime, stepDuration, stepLabel } from './stepDisplay';
 import { useRunLogQuery } from './useWorkflows';
@@ -102,10 +104,10 @@ function TraceId({ traceId }: Readonly<{ traceId: string }>) {
       <button type="button" className="run-log-copy" onClick={() => void onCopy()}>
         {t('workflow.runLog.copyTrace')}
       </button>
-      <span role="status" className="run-log-copied">
+      <output className="run-log-copied">
         {copy === 'copied' && t('workflow.runLog.copied')}
         {copy === 'failed' && t('workflow.runLog.copyFailed')}
-      </span>
+      </output>
     </div>
   );
 }
@@ -137,7 +139,7 @@ export function RunLogPanel({ runId }: Readonly<{ runId: string }>) {
       <div id={bodyId} className="run-log-body" hidden={!open}>
         {open && (
           <>
-            <div role="group" aria-label={t('workflow.runLog.filter.label')} className="run-log-filters">
+            <fieldset aria-label={t('workflow.runLog.filter.label')} className="run-log-filters">
               {FILTERS.map((filter) => (
                 <button
                   key={filter.level}
@@ -149,8 +151,12 @@ export function RunLogPanel({ runId }: Readonly<{ runId: string }>) {
                   {t(filter.key)}
                 </button>
               ))}
-            </div>
-            {query.isPending && <output>{t('workflow.runLog.loading')}</output>}
+            </fieldset>
+            {query.isPending && (
+              <BusyRegion label={t('workflow.runLog.loading')}>
+                <Skeleton shape="row" count={3} />
+              </BusyRegion>
+            )}
             {query.isError && (
               <div role="alert" className="run-log-error">
                 <p>{t('workflow.runLog.loadError')}</p>

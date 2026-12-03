@@ -1,8 +1,10 @@
 import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { ApprovalPanel } from './ApprovalPanel';
+
+const never = () => new Promise<FakeReply>(() => {});
 
 const APPROVE = 'POST /api/v1/review-tasks/t1/approve';
 const REJECT = 'POST /api/v1/review-tasks/t1/reject';
@@ -56,6 +58,34 @@ describe('ApprovalPanel', () => {
   afterEach(() => {
     setToken(null);
     vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [
+      'the step to review',
+      'Loading the step to review…',
+      { 'GET /api/v1/runs/r1/review-tasks': never },
+      TASK,
+    ],
+    [
+      'the script',
+      'Loading the script…',
+      { 'GET /api/v1/review-tasks/t1/revisions': never },
+      { ...TASK, currentRevisionId: 'rev1' },
+    ],
+  ])('holds %s in a busy region with a hidden label, and no bare loading sentence', async (_name, label, routes, task) => {
+    renderPanel(routes, task);
+
+    const busy = await waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>('[aria-busy="true"]')].find((node) =>
+        node.textContent?.includes(label),
+      );
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
+    expect(within(busy).getByText(label)).toHaveClass('visually-hidden');
+    expect(busy.querySelector('.skeleton-row')).not.toBeNull();
+    expect(document.querySelectorAll('output')).toHaveLength(0);
   });
 
   it('refuses a cleared text box at the field without sending anything', async () => {
