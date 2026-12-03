@@ -47,8 +47,9 @@ class StepExecutorRegistryTest {
     void theDemoTypesAndEveryMediaCapabilityAreKnown() {
         assertThat(registry.knownTypes())
                 .containsExactlyInAnyOrder("echo", "fail", "generate_script", "generate_storyboard",
-                        "generate_speech", "generate_video", "probe", "extract_audio", "align_audio",
-                        "render_video", "separate_audio", "fetch_video", "compose_dub", "ingest_video", "ingest_image");
+                        "generate_speech", "generate_keyframe", "generate_video", "lipsync_video", "probe",
+                        "extract_audio", "align_audio", "render_video", "separate_audio", "fetch_video",
+                        "compose_dub", "ingest_video", "ingest_image");
     }
 
     @Test
