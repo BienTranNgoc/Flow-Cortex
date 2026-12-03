@@ -85,11 +85,11 @@ dependencies {
 
 tasks.withType<Test> {
     // Every distinct @SpringBootTest property set is its own cached context, each a full application.
-    // Evicting the least recently used keeps at most 6 alive. Each context grows with every module, and
-    // 2 GB..5 GB ran out in CI as the modules grew, so cap the cache at 6 contexts with a 6 GB heap
-    // (one test JVM, 16 GB runners).
+    // Evicting the least recently used keeps at most 8 alive. Each context grows with every module, and
+    // 2 GB, 3 GB, 4 GB, then 5 GB, ran out in CI as the modules grew with eight full contexts alive, so the
+    // heap is 6 GB (one test JVM, 16 GB runners).
     maxHeapSize = "6g"
-    systemProperty("spring.test.context.cache.maxSize", "6")
+    systemProperty("spring.test.context.cache.maxSize", "8")
     // A real env var, as a deployed environment would set it; clearly a test fixture.
     environment("JWT_SECRET", "test-only-jwt-signing-secret-not-a-real-credential-32b")
     // Absolute path to the committed OpenAPI snapshot; the repo root is backend/'s parent.
@@ -110,9 +110,36 @@ tasks.withType<Test> {
 
 // ITs tagged multi-instance boot extra full app contexts of their own; sharing the main suite's
 // heap with its context cache runs it out of memory, so they get a JVM of their own.
+val testShardIndex = providers.gradleProperty("testShardIndex").orNull?.toInt()
+val testShardTotal = providers.gradleProperty("testShardTotal").orNull?.toInt()
+
+if (testShardTotal != null || testShardIndex != null) {
+    require(testShardTotal != null && testShardIndex != null && testShardTotal > 0 && testShardIndex in 0 until testShardTotal) {
+        "Both -PtestShardIndex (0..N-1) and -PtestShardTotal (> 0) must be set together."
+    }
+}
+
 tasks.test {
     useJUnitPlatform {
         excludeTags("multi-instance")
+    }
+    if (testShardTotal != null && testShardIndex != null) {
+        inputs.property("testShardIndex", testShardIndex)
+        inputs.property("testShardTotal", testShardTotal)
+        val testSourceRoot = file("src/test/java")
+        val allTestSources = fileTree(testSourceRoot) { include("**/*.java") }
+            .files
+            .map { it.relativeTo(testSourceRoot).invariantSeparatorsPath }
+            // OpenApiSnapshotTest runs in the dedicated OpenAPI drift-check job in CI.
+            .filterNot { it == "com/flowcortex/app/openapi/OpenApiSnapshotTest.java" }
+            .sorted()
+        val start = testShardIndex * allTestSources.size / testShardTotal
+        val end = (testShardIndex + 1) * allTestSources.size / testShardTotal
+        val shardPatterns = allTestSources.subList(start, end).flatMap { relPath ->
+            val base = relPath.removeSuffix(".java")
+            listOf("$base.class", "$base\$*.class")
+        }
+        include(shardPatterns)
     }
 }
 
