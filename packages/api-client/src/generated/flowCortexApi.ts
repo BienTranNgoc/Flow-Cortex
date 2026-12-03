@@ -3101,8 +3101,6 @@ export interface BillingProfileRequest {
   isDefault?: boolean;
 }
 
-export interface JsonNode {}
-
 export type BillingProfileResponseType =
   (typeof BillingProfileResponseType)[keyof typeof BillingProfileResponseType];
 

@@ -18855,7 +18855,6 @@ components:
         isDefault:
           type: boolean
           description: true makes this the default; false and absence change nothing
-    JsonNode: {}
     BillingProfileResponse:
       type: object
       properties:
