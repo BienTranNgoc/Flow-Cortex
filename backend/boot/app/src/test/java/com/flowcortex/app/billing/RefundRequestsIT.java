@@ -90,10 +90,16 @@ class RefundRequestsIT extends AbstractPostgresBootTest {
         Timestamp opened = Timestamp.from(paidAt == null ? PAID : paidAt);
         jdbc.update("""
                 INSERT INTO payment_transaction (id, user_id, kind, item_ref, description, amount_vnd, provider,
-                    merchant_code, order_ref, request_ref, status, created_at, updated_at, succeeded_at)
-                VALUES (?, ?, ?, ?, 'Payment', 199000, 'momo', 'MOMOBKUN20180529', ?, ?, ?, ?, ?, ?)
+                    merchant_code, order_ref, request_ref, status, created_at, updated_at, succeeded_at,
+                    base_amount_vnd, tax_amount_vnd, tax_rate_bps, tax_rate_id, tax_inclusive)
+                VALUES (?, ?, ?, ?, 'Payment', 199000, 'momo', 'MOMOBKUN20180529', ?, ?, ?, ?, ?, ?,
+                    CASE WHEN ? THEN 199000 - 199000 / 11 END, CASE WHEN ? THEN 199000 / 11 END,
+                    CASE WHEN ? THEN 1000 END,
+                    CASE WHEN ? THEN (SELECT id FROM vat_rate WHERE valid_from = DATE '1900-01-01') END,
+                    CASE WHEN ? THEN TRUE END)
                 """, id, member, kind, itemRef, "fc_" + id.toString().replace("-", ""), UUID.randomUUID(), status,
-                opened, opened, paidAt == null ? null : Timestamp.from(paidAt));
+                opened, opened, paidAt == null ? null : Timestamp.from(paidAt),
+                paidAt != null, paidAt != null, paidAt != null, paidAt != null, paidAt != null);
         return id;
     }
 
