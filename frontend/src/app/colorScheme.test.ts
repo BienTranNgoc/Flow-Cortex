@@ -69,6 +69,18 @@ describe('colour scheme', () => {
     expect(Math.min(...stops)).toBeGreaterThanOrEqual(90);
   });
 
+  it('presses the reveal toggle to 0.98 and keeps it centred without scaling under reduced motion', () => {
+    const css = read('../features/auth/AuthShell.css');
+    const pressed = '.auth-shell .auth-reveal:active:not(:disabled)';
+
+    expect(rule(css, pressed)).toMatch(/transform:\s*translateY\(-50%\)\s+scale\(0\.98\);/);
+
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(
+      /\.auth-shell \.auth-reveal:active:not\(:disabled\)\s*\{\s*transform:\s*translateY\(-50%\);\s*\}/,
+    );
+  });
+
   it('finds the member stylesheets', () => {
     expect(stylesheets.length).toBeGreaterThanOrEqual(2);
   });

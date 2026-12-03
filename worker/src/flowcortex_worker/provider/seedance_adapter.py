@@ -1,4 +1,4 @@
-"""Alibaba Cloud Model Studio adapter for one five-second Seedance video clip."""
+"""Alibaba Cloud Model Studio and BytePlus ModelArk adapter for one Seedance video clip."""
 
 from __future__ import annotations
 
@@ -43,6 +43,9 @@ PROVIDER_SEEDANCE = "seedance"
 _MAX_VIDEO_BYTES = 100 * 1024 * 1024
 _TERMINAL_FAILURES = {"FAILED", "CANCELED", "UNKNOWN"}
 _BYTEPLUS_TERMINAL_FAILURES = {"failed", "cancelled", "canceled", "expired"}
+_DEFAULT_DURATION_SECONDS = 5
+_MIN_DURATION_SECONDS = 4
+_MAX_DURATION_SECONDS = 12
 
 
 @dataclass(frozen=True)
@@ -103,8 +106,14 @@ class SeedanceAdapter:
         )
 
     def submit_video(self, request: VideoRequest) -> str:
+        duration = request.duration_seconds or _DEFAULT_DURATION_SECONDS
+        if not _MIN_DURATION_SECONDS <= duration <= _MAX_DURATION_SECONDS:
+            raise PermanentError(
+                "contract_violation",
+                f"Seedance does not support durationSeconds={duration}",
+            )
         if self._uses_byteplus():
-            return self._submit_byteplus(request)
+            return self._submit_byteplus(request, duration)
         image_url = request.reference_image_url
         input_body: dict[str, Any] = {"prompt": request.prompt}
         if image_url:
@@ -114,7 +123,7 @@ class SeedanceAdapter:
                 "model": self.config.model,
                 "input": input_body,
                 "parameters": {
-                    "duration": 5,
+                    "duration": duration,
                     "resolution": self.config.resolution,
                     "ratio": "9:16",
                     "generate_audio": False,
@@ -167,7 +176,7 @@ class SeedanceAdapter:
             remaining = max(0.0, deadline - time.monotonic())
             time.sleep(min(self.config.poll_interval_seconds, remaining))
 
-    def _submit_byteplus(self, request: VideoRequest) -> str:
+    def _submit_byteplus(self, request: VideoRequest, duration: int) -> str:
         content: list[dict[str, Any]] = [{"type": "text", "text": request.prompt}]
         if request.reference_image_url:
             content.append({"type": "image_url", "image_url": {"url": request.reference_image_url}})
@@ -175,7 +184,7 @@ class SeedanceAdapter:
             {
                 "model": self.config.model,
                 "content": content,
-                "duration": 5,
+                "duration": duration,
                 "resolution": self.config.resolution,
                 "ratio": "9:16",
                 "generate_audio": False,

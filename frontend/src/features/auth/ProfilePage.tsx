@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { accountStatsEnabled } from '../../app/featureFlags';
+import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
 import { useFeatures } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
@@ -39,6 +41,16 @@ const NAME_FIELDS = [
     placeholder: 'lastNamePlaceholder',
   },
 ] as const;
+
+/** Row placeholders in a busy region while the profile reads load. */
+function ProfileLoading() {
+  const { t } = useTranslation();
+  return (
+    <BusyRegion label={t('auth.profile.loading')}>
+      <Skeleton shape="row" count={3} />
+    </BusyRegion>
+  );
+}
 
 function savedNames(
   displayName: string | null | undefined,
@@ -87,7 +99,7 @@ export function ProfilePage() {
   if (meQuery.isLoading) {
     return (
       <div className="profile-page">
-        <output>{t('auth.profile.loading')}</output>
+        <ProfileLoading />
       </div>
     );
   }
@@ -107,7 +119,7 @@ export function ProfilePage() {
   if (!meQuery.data) {
     return (
       <div className="profile-page">
-        <output>{t('auth.profile.loading')}</output>
+        <ProfileLoading />
       </div>
     );
   }
@@ -216,7 +228,7 @@ export function ProfilePage() {
           <h2 className="profile-card__title">{t('auth.profile.editTitle')}</h2>
           <p className="profile-card__hint">{t('auth.profile.editHint')}</p>
 
-          {!ownProfile.data && (ownProfileError || <output>{t('auth.profile.loading')}</output>)}
+          {!ownProfile.data && (ownProfileError || <ProfileLoading />)}
           {ownProfile.data && (
             <form onSubmit={onSubmit} noValidate>
               {NAME_FIELDS.map(({ name, id, label, placeholder }) => (
