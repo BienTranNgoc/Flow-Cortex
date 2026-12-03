@@ -16,22 +16,12 @@ describe('primaryNavItems', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists Home, Workflows and Runs while the demo pages flag is off', () => {
+  it('lists Home, Workflows, Runs and Integrations while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    expect(labels()).toEqual(['Home', 'Workflows', 'Runs']);
-  });
-
-  it('adds Integrations once the flag turns on, without re-importing the module', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    expect(labels()).toEqual(['Home', 'Workflows', 'Runs']);
-
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
     expect(labels()).toEqual(['Home', 'Workflows', 'Runs', 'Integrations']);
   });
 
   it('gives every entry its icon, and Docs the shared docs icon', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
-
     expect(primaryNavItems().map((item) => [item.label, item.icon])).toEqual([
       ['Home', House],
       ['Workflows', FlowArrow],
@@ -42,7 +32,6 @@ describe('primaryNavItems', () => {
   });
 
   it('adds Chat after Runs only while the chat switch is on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
     const withChat = primaryNavItems(undefined, { chat: true });
     expect(withChat.map((item) => item.label)).toEqual([
       'Home',
@@ -59,7 +48,6 @@ describe('primaryNavItems', () => {
   });
 
   it('adds Drive after Runs, and after Chat when both switches are on', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
     const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
       primaryNavItems(undefined, options).map((item) => item.label);
 
