@@ -1684,6 +1684,167 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: getAdminAiCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: replaceAdminAiCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCapabilityRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/model:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: getAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: replaceAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogModelReplaceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "400":
+          description: "validation-failed (errors), catalog-model-invalid (errors)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: deleteAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/account-deletion/block-conditions/{key}:
     put:
       tags:
@@ -7039,6 +7200,89 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/models:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiCatalogModels
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewCatalogModel"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: createAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogModelCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "400":
+          description: "validation-failed (errors), catalog-model-invalid (errors)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: catalog-model-exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/accounts/{id}/deactivate:
     post:
       tags:
@@ -8829,6 +9073,58 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/users/{id}/identity:
+    get:
+      tags:
+      - user-identity-controller
+      operationId: revealUserIdentity
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityResponse"
+  /api/v1/users/{id}/activity:
+    get:
+      tags:
+      - user-activity-controller
+      operationId: getUserActivity
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPageResponse"
   /api/v1/users/stats:
     get:
       tags:
@@ -10854,6 +11150,37 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/topup-packages:
+    get:
+      tags:
+      - catalogue-controller
+      summary: List the top-up packages on sale
+      description: "Anyone may read it. Packages by position, then price."
+      operationId: listTopupPackages
+      responses:
+        "200":
+          description: The top-up packages on sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupPackageListResponse"
+      security: []
+  /api/v1/billing/plans:
+    get:
+      tags:
+      - catalogue-controller
+      summary: List the plans on sale
+      description: "Anyone may read it. Tiers by position, each with the cycles it\
+        \ is sold on."
+      operationId: listBillingPlans
+      responses:
+        "200":
+          description: The tiers on sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanListResponse"
+      security: []
   /api/v1/batches:
     get:
       tags:
@@ -12291,6 +12618,155 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/audit-log:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: listAuditLog
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorUserId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - failed
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPage"
+  /api/v1/admin/audit-log/facets:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: getAuditLogFacets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogFacets"
+  /api/v1/admin/audit-log/export:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: exportAuditLog
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorUserId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - failed
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+            application/problem+json:
+              schema:
+                type: string
+                format: byte
   /api/v1/admin/assignees:
     get:
       tags:
@@ -12360,6 +12836,32 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/model-descriptors:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiModelDescriptors
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModelDescriptor"
+  /api/v1/admin/ai/capabilities:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiCapabilities
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapabilityList"
   /api/v1/admin/accounts:
     get:
       tags:
@@ -13101,6 +13603,11 @@ components:
             - user.account.export
             - content.trend_template.view
             - content.trend_template.manage
+            - ai.model.view
+            - ai.model.update
+            - system.audit_log.view
+            - system.audit_log.export
+            - user.account.view_pii
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
@@ -13729,6 +14236,11 @@ components:
             - user.account.export
             - content.trend_template.view
             - content.trend_template.manage
+            - ai.model.view
+            - ai.model.update
+            - system.audit_log.view
+            - system.audit_log.export
+            - user.account.view_pii
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
@@ -14157,6 +14669,220 @@ components:
       - supportsAudio
       - supportsVision
       - updatedAt
+    CatalogCapabilityRequest:
+      type: object
+      properties:
+        category:
+          type: string
+          minLength: 1
+          pattern: ^(ingest|analyze|generate|transform|present|review|deliver|control)$
+        uiGroup:
+          type: string
+          minLength: 1
+          pattern: ^(input|generate|edit|replace|analyze|deliver|control)$
+        uiIcon:
+          type: string
+          pattern: "^[a-z0-9-]{1,64}$"
+      required:
+      - category
+      - uiGroup
+    CatalogCapability:
+      type: object
+      properties:
+        capability:
+          type: string
+        category:
+          type: string
+        uiGroup:
+          type: string
+        uiIcon:
+          type:
+          - string
+          - "null"
+        registered:
+          type: boolean
+        modelCount:
+          type: integer
+          format: int64
+        enabledModelCount:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - capability
+      - category
+      - createdAt
+      - enabledModelCount
+      - modelCount
+      - registered
+      - uiGroup
+      - updatedAt
+    CatalogModelReplaceRequest:
+      type: object
+      properties:
+        providerKey:
+          type: string
+          minLength: 1
+          pattern: "^[a-z0-9._-]{1,64}$"
+        vendorLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        makerLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        mode:
+          type: string
+          minLength: 1
+          pattern: ^(text|image|video|audio|transform|deliver|ingest|control)$
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+      required:
+      - mode
+      - providerKey
+    CatalogModel:
+      type: object
+      properties:
+        capability:
+          type: string
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        vendorLabel:
+          type:
+          - string
+          - "null"
+        makerLabel:
+          type:
+          - string
+          - "null"
+        mode:
+          type: string
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+        descriptor:
+          type: "null"
+          $ref: "#/components/schemas/ModelDescriptor"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - capability
+      - createdAt
+      - enabled
+      - mode
+      - modelKey
+      - notImplemented
+      - providerKey
+      - updatedAt
+    ModelDescriptor:
+      type: object
+      properties:
+        id:
+          type: string
+        providerKey:
+          type: string
+        family:
+          type: string
+        inputModalities:
+          type: array
+          items:
+            type: string
+            enum:
+            - text
+            - image
+            - video
+            - audio
+            - pdf
+        limits:
+          $ref: "#/components/schemas/ModelDescriptorLimits"
+        functionCalling:
+          type: boolean
+        structuredOutput:
+          type: string
+          enum:
+          - response_schema
+          - none
+        thinking:
+          $ref: "#/components/schemas/ModelDescriptorThinking"
+        temperatureSupported:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - stable
+          - preview
+          - deprecated
+        shutdownDate:
+          type:
+          - string
+          - "null"
+          format: date
+        successorId:
+          type:
+          - string
+          - "null"
+        rateCardRef:
+          type:
+          - string
+          - "null"
+      required:
+      - family
+      - functionCalling
+      - id
+      - inputModalities
+      - limits
+      - providerKey
+      - status
+      - structuredOutput
+      - temperatureSupported
+      - thinking
+    ModelDescriptorLimits:
+      type: object
+      properties:
+        context:
+          type: integer
+          format: int32
+        output:
+          type: integer
+          format: int32
+      required:
+      - context
+      - output
+    ModelDescriptorThinking:
+      type: object
+      properties:
+        knob:
+          type: string
+          enum:
+          - budget
+          - level
+          - none
+        values:
+          type: array
+          items:
+            type: string
+        defaultValue:
+          type:
+          - string
+          - "null"
+      required:
+      - knob
+      - values
     DeletionBlockConditionUpdate:
       type: object
       properties:
@@ -14456,6 +15182,45 @@ components:
       - itemIndex
       - outputs
       - status
+    RunStepFailureResponse:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - validation
+          - handoff
+          - configuration
+          - contract
+          - review_rejected
+          - insufficient_credits
+          - timeout
+          - provider_error
+          - quota_exceeded
+          - unavailable
+          - processing
+          - internal
+        source:
+          type: string
+          enum:
+          - user
+          - provider
+          - system
+        retryable:
+          type: boolean
+        recovery:
+          type: string
+          enum:
+          - retry
+          - top_up
+          - change_input
+          - edit_workflow
+          - none
+      required:
+      - category
+      - recovery
+      - retryable
+      - source
     RunStepOutputResponse:
       type: object
       properties:
@@ -14522,6 +15287,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunStepChildResponse"
+        failure:
+          $ref: "#/components/schemas/RunStepFailureResponse"
       required:
       - attempt
       - children
@@ -17353,6 +18120,38 @@ components:
           type: array
           items:
             type: string
+    CatalogModelCreateRequest:
+      type: object
+      properties:
+        modelKey:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+        providerKey:
+          type: string
+          minLength: 1
+          pattern: "^[a-z0-9._-]{1,64}$"
+        vendorLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        makerLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        mode:
+          type: string
+          minLength: 1
+          pattern: ^(text|image|video|audio|transform|deliver|ingest|control)$
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+      required:
+      - mode
+      - modelKey
+      - providerKey
     AdminAccountResponse:
       type: object
       properties:
@@ -18246,6 +19045,59 @@ components:
       - page
       - size
       - total
+    IdentityResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+    ActivityItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - admin_action
+          - auth
+          - workflow
+          - workflow_run
+          - support_request
+        action:
+          type: string
+        actorType:
+          type: string
+          enum:
+          - admin
+          - user
+        actorLabel:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: string
+        objectLabel:
+          type: string
+        status:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    ActivityPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItemResponse"
+        nextCursor:
+          type: string
     UserStats:
       type: object
       properties:
@@ -20108,6 +20960,145 @@ components:
       - at
       - code
       - kind
+    TopupPackageItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type:
+          - string
+          - "null"
+        description:
+          type:
+          - string
+          - "null"
+        descriptionEn:
+          type:
+          - string
+          - "null"
+        eyebrow:
+          type:
+          - string
+          - "null"
+        eyebrowEn:
+          type:
+          - string
+          - "null"
+        priceVnd:
+          type: integer
+          format: int64
+        credits:
+          type: integer
+          format: int64
+        groupKey:
+          type:
+          - string
+          - "null"
+        sortOrder:
+          type: integer
+          format: int32
+      required:
+      - credits
+      - description
+      - descriptionEn
+      - eyebrow
+      - eyebrowEn
+      - groupKey
+      - id
+      - name
+      - nameEn
+      - priceVnd
+      - sortOrder
+    TopupPackageListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopupPackageItem"
+      required:
+      - data
+    PlanCycle:
+      type: object
+      properties:
+        billingCycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        priceVnd:
+          type: integer
+          format: int64
+        includedCreditsPerMonth:
+          type: integer
+          format: int64
+      required:
+      - billingCycle
+      - includedCreditsPerMonth
+      - priceVnd
+    PlanItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type:
+          - string
+          - "null"
+        taglineVi:
+          type:
+          - string
+          - "null"
+        taglineEn:
+          type:
+          - string
+          - "null"
+        marketingFeatures:
+          $ref: "#/components/schemas/PlanMarketingFeatures"
+        isPopular:
+          type: boolean
+        cycles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanCycle"
+      required:
+      - cycles
+      - id
+      - isPopular
+      - marketingFeatures
+      - name
+      - nameEn
+      - taglineEn
+      - taglineVi
+    PlanListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanItem"
+      required:
+      - data
+    PlanMarketingFeatures:
+      type: object
+      properties:
+        vi:
+          type: array
+          items:
+            type: string
+        en:
+          type: array
+          items:
+            type: string
+      required:
+      - en
+      - vi
     PageViewBatchResponse:
       type: object
       properties:
@@ -21064,6 +22055,11 @@ components:
           - user.account.export
           - content.trend_template.view
           - content.trend_template.manage
+          - ai.model.view
+          - ai.model.update
+          - system.audit_log.view
+          - system.audit_log.export
+          - user.account.view_pii
           - moderation.report.view
           - moderation.report.resolve
           - moderation.content.hide
@@ -21383,6 +22379,79 @@ components:
       - sections
       - seoMeta
       - version
+    AuditLogItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        actorUserId:
+          type: string
+          format: uuid
+        actorEmail:
+          type:
+          - string
+          - "null"
+        actorName:
+          type:
+          - string
+          - "null"
+        action:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type:
+          - string
+          - "null"
+        resourceLabel:
+          type:
+          - string
+          - "null"
+        changeSummary:
+          type: "null"
+          $ref: "#/components/schemas/JsonNode"
+        status:
+          type: string
+        errorCode:
+          type:
+          - string
+          - "null"
+        ip:
+          type:
+          - string
+          - "null"
+        userAgent:
+          type:
+          - string
+          - "null"
+        origin:
+          type: string
+    AuditLogPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+    AuditLogFacets:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+        resourceTypes:
+          type: array
+          items:
+            type: string
     AdminAssignee:
       type: object
       properties:
@@ -21469,6 +22538,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AiModel"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    CatalogCapabilityList:
+      type: object
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogCapability"
+        uncatalogued:
+          type: array
+          items:
+            type: string
+      required:
+      - capabilities
+      - uncatalogued
+    PageViewCatalogModel:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogModel"
         page:
           type: integer
           format: int32

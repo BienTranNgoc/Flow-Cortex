@@ -1,5 +1,6 @@
 import { createAppI18n } from '@flow-cortex/i18n';
 import enAdminAccounts from '../locales/en/adminAccounts.json';
+import enAudit from '../locales/en/audit.json';
 import enAuth from '../locales/en/auth.json';
 import enChat from '../locales/en/chat.json';
 import enCommon from '../locales/en/common.json';
@@ -7,6 +8,7 @@ import enContent from '../locales/en/content.json';
 import enDashboard from '../locales/en/dashboard.json';
 import enFeatureSwitches from '../locales/en/featureSwitches.json';
 import enMediaJobs from '../locales/en/mediaJobs.json';
+import enModelCatalog from '../locales/en/modelCatalog.json';
 import enOnboarding from '../locales/en/onboarding.json';
 import enRoles from '../locales/en/roles.json';
 import enPhoneVerification from '../locales/en/phoneVerification.json';
@@ -21,6 +23,7 @@ import enUsers from '../locales/en/users.json';
 import enWorkflowReports from '../locales/en/workflowReports.json';
 import enWorkflows from '../locales/en/workflows.json';
 import viAdminAccounts from '../locales/vi/adminAccounts.json';
+import viAudit from '../locales/vi/audit.json';
 import viAuth from '../locales/vi/auth.json';
 import viChat from '../locales/vi/chat.json';
 import viCommon from '../locales/vi/common.json';
@@ -28,6 +31,7 @@ import viContent from '../locales/vi/content.json';
 import viDashboard from '../locales/vi/dashboard.json';
 import viFeatureSwitches from '../locales/vi/featureSwitches.json';
 import viMediaJobs from '../locales/vi/mediaJobs.json';
+import viModelCatalog from '../locales/vi/modelCatalog.json';
 import viOnboarding from '../locales/vi/onboarding.json';
 import viRoles from '../locales/vi/roles.json';
 import viPhoneVerification from '../locales/vi/phoneVerification.json';
@@ -51,7 +55,9 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     users: viUsers,
     adminAccounts: viAdminAccounts,
     roles: viRoles,
+    audit: viAudit,
     providers: viProviders,
+    modelCatalog: viModelCatalog,
     runs: viRuns,
     workflows: viWorkflows,
     workflowReports: viWorkflowReports,
@@ -74,7 +80,9 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     users: enUsers,
     adminAccounts: enAdminAccounts,
     roles: enRoles,
+    audit: enAudit,
     providers: enProviders,
+    modelCatalog: enModelCatalog,
     runs: enRuns,
     workflows: enWorkflows,
     workflowReports: enWorkflowReports,

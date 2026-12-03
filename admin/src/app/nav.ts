@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Books,
   ChatsCircle,
   ChatText,
   ClipboardText,
@@ -113,6 +114,12 @@ export const NAV: NavGroup[] = [
         key: 'ai.provider.view',
       },
       {
+        label: 'common.shell.nav.items.modelCatalog',
+        path: '/model-catalog',
+        icon: Books,
+        key: 'ai.model.view',
+      },
+      {
         label: 'common.shell.nav.items.paymentSettings',
         path: '/payment-settings',
         icon: CreditCard,
@@ -164,8 +171,7 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.auditLog',
         path: '/audit',
         icon: ClipboardText,
-        disabled: true,
-        tag: COMING_SOON,
+        key: 'system.audit_log.view',
       },
     ],
   },

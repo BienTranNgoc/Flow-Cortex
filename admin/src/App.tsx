@@ -11,6 +11,7 @@ import { RequireAdminApp } from './app/RequireAdminApp';
 import { LoginPage } from './features/auth/LoginPage';
 import { useMeQuery } from './features/auth/useAuth';
 import { AdminAccountsPage } from './features/adminAccounts/AdminAccountsPage';
+import { AuditLogPage } from './features/audit/AuditLogPage';
 import { ChatSettingsPage } from './features/chat/ChatSettingsPage';
 import { DocumentEditorPage } from './features/content/DocumentEditorPage';
 import { DocumentsPage } from './features/content/DocumentsPage';
@@ -18,6 +19,8 @@ import { MediaLibraryPage } from './features/content/MediaLibraryPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { FeatureSwitchesPage } from './features/featureSwitches/FeatureSwitchesPage';
 import { MediaJobsPage } from './features/mediaJobs/MediaJobsPage';
+import { CapabilityPage } from './features/modelCatalog/CapabilityPage';
+import { ModelCatalogPage } from './features/modelCatalog/ModelCatalogPage';
 import { OnboardingSamplePage } from './features/onboarding/OnboardingSamplePage';
 import { RoleDetailPage } from './features/roles/RoleDetailPage';
 import { RolesPage } from './features/roles/RolesPage';
@@ -49,6 +52,7 @@ const PAGES: Record<string, ReactElement> = {
   '/workflow-reports': <WorkflowReportsPage />,
   '/users': <UsersPage />,
   '/providers': <ProvidersPage />,
+  '/model-catalog': <ModelCatalogPage />,
   '/sms-outbox': <SmsOutboxPage />,
   '/phone-verification': <PhoneVerificationStatusPage />,
   '/settings': <SettingsPage />,
@@ -57,6 +61,7 @@ const PAGES: Record<string, ReactElement> = {
   '/onboarding-sample': <OnboardingSamplePage />,
   '/admin-accounts': <AdminAccountsPage />,
   '/roles': <RolesPage />,
+  '/audit': <AuditLogPage />,
   '/payment-settings': <PaymentSettingsPage />,
   '/support/articles': <ArticlesPage />,
   '/support/groups': <TopicGroupsPage />,
@@ -78,6 +83,7 @@ const CHILD_PAGES: { parent: string; path: string; element: ReactElement }[] = [
     element: <WorkflowReportDetailPage />,
   },
   { parent: '/users', path: '/users/:userId', element: <UserDetailPage /> },
+  { parent: '/model-catalog', path: '/model-catalog/:capability', element: <CapabilityPage /> },
   { parent: '/roles', path: '/roles/new', element: <RoleDetailPage /> },
   { parent: '/roles', path: '/roles/:code', element: <RoleDetailPage /> },
   { parent: '/support/articles', path: '/support/articles/:articleId', element: <ArticleEditorPage /> },
