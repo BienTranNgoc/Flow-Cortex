@@ -1,0 +1,733 @@
+import type { TFunction } from 'i18next';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@flow-cortex/api-client';
+import type { WorkflowResponse, WorkflowStepResponse } from '@flow-cortex/api-client';
+import { BusyRegion } from '../../app/BusyRegion';
+import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
+import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
+import { builderUpdateWorkflow, stepRevertBody, type StepEditBody } from './builderApi';
+import { mapRefusal, type Refusal } from './builderErrors';
+import { invalidateWorkflow } from './builderKeys';
+import { isTypingTarget, shortcutOf } from './builderShortcuts';
+import { ReadersDialog } from './ReadersDialog';
+import { ReadsFromDialog } from './ReadsFromDialog';
+import { referenceText } from './referenceText';
+import { RefusalLine } from './RefusalLine';
+import { stepDisplayName } from './stepCatalog';
+import { StepList } from './StepList';
+import { StepPalette } from './StepPalette';
+import { ShortcutsDialog } from './ShortcutsDialog';
+import { StepPanel } from './StepPanel';
+import { findReaders, type StepReader } from './stepReaders';
+import { UnsavedTextBlock } from './UnsavedTextBlock';
+import { HistoryReplayError, useBuilderHistory } from './useBuilderHistory';
+import { useBuilderSteps } from './useBuilderSteps';
+import { useBuilderWorkflow, useReloadBuilder } from './useBuilderWorkflow';
+import { useWorkflowGraph } from './useWorkflowGraph';
+import { WorkflowSettings } from './WorkflowSettings';
+import './WorkflowBuilderPage.css';
+
+// The canvas library stays out of the list view's bundle: it is requested when Canvas is first shown.
+const BuilderCanvas = lazy(() => import('./BuilderCanvas'));
+
+/** Where focus goes after a change: the new step's name, an Add step button, or a row's or node's button. */
+type FocusTarget = 'name' | 'add' | `edit:${string}` | `node:${string}`;
+
+type View = 'list' | 'canvas';
+
+const WIDE_QUERY = '(min-width: 768px)';
+
+/** Canvas where it has room to be useful; List below 768 px and wherever `matchMedia` is missing. */
+const defaultView = (): View =>
+  typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches
+    ? 'canvas'
+    : 'list';
+
+const KEY = 'workflowBuilder.errors.';
+
+const refusalText = (t: TFunction, r: Refusal) =>
+  [t(r.key, r.params), r.serverLine].filter(Boolean).join(' ');
+
+const isForbidden = (error: unknown) => error instanceof ApiError && error.status === 403;
+
+/** A delete the server refused because other steps read the step, with those readers. */
+interface BlockedDelete {
+  readonly step: WorkflowStepResponse;
+  readonly serverLine: string | undefined;
+  readonly readers: readonly StepReader[];
+  readonly refusal: Refusal | null;
+  /** Repeats what the dialog's Retry should repeat when that is not the delete (an undo). */
+  readonly retry?: () => void;
+}
+
+interface BuilderEditorProps {
+  readonly workflow: WorkflowResponse;
+}
+
+function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const workflowId = workflow.id ?? '';
+  const refetch = useReloadBuilder(workflowId);
+  const { add, edit, remove, reorder, optimisticIds, enqueue } = useBuilderSteps(workflowId);
+  const history = useBuilderHistory();
+  /** Every reload replaces the steps from the server, so undo and redo entries naming old ids or orders are dropped. */
+  const reload = () => {
+    history.clear();
+    return refetch();
+  };
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const flushRef = useRef<(() => void) | null>(null);
+
+  // Ctrl/Cmd+S is the one shortcut that works anywhere on the page, and the browser's save dialog never opens.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (shortcutOf(event) !== 'save') return;
+      event.preventDefault();
+      flushRef.current?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [addRefusal, setAddRefusal] = useState<Refusal | null>(null);
+  const [listRefusal, setListRefusal] = useState<Refusal | null>(null);
+  const [blocked, setBlocked] = useState<BlockedDelete | null>(null);
+  // Set once any write answers 403: the typed text that was not saved (may be empty).
+  const [ownerOnlyText, setOwnerOnlyText] = useState<string | null>(null);
+  const [view, setView] = useState<View>(defaultView);
+  const [readsFromId, setReadsFromId] = useState<string | null>(null);
+  const [connectRefusal, setConnectRefusal] = useState<Refusal | null>(null);
+  const retryReorder = useRef<(() => void) | null>(null);
+  const retryConnect = useRef<(() => void) | null>(null);
+  /**
+   * A step re-created by a redone add gets a new id. `rootOf` maps every id such an add produced to the
+   * first one, and `liveId` maps that first id to the id now alive, so an edit entry follows the step.
+   */
+  const rootOf = useRef(new Map<string, string>());
+  const liveId = useRef(new Map<string, string>());
+  /** Reads the id `stepId` has when the request goes, so a history entry follows a re-created step. */
+  const follow = (stepId: string) => {
+    const root = rootOf.current.get(stepId) ?? stepId;
+    return () => liveId.current.get(root) ?? stepId;
+  };
+  const lastAdd = useRef<{ type: string; name: string | undefined } | null>(null);
+  const [deleting, setDeleting] = useState<WorkflowStepResponse | null>(null);
+  const [deleteRefusal, setDeleteRefusal] = useState<Refusal | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [pendingFocus, setPendingFocus] = useState<FocusTarget | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const headingId = useId();
+
+  const served = workflow.steps;
+  const ordered = useMemo(() => {
+    const byOrder = [...(served ?? [])].sort((a, b) => (a.stepOrder ?? 0) - (b.stepOrder ?? 0));
+    if (!optimisticIds) return byOrder;
+    return optimisticIds.flatMap((id) => byOrder.find((step) => step.id === id) ?? []);
+  }, [served, optimisticIds]);
+
+  // The target mounts after a refetch, so the effect retries on every list change until it exists.
+  useEffect(() => {
+    if (!pendingFocus) return;
+    let target: HTMLElement | null | undefined;
+    if (pendingFocus === 'name') target = rootRef.current?.querySelector('[data-panel-name]');
+    else if (pendingFocus === 'add') {
+      // Only the empty state's button: the header one unmounts as the last row leaves.
+      target = emptyRef.current?.querySelector('button');
+    } else {
+      const canvasNode = pendingFocus.startsWith('node:');
+      const stepId = pendingFocus.slice(canvasNode ? 'node:'.length : 'edit:'.length);
+      const attribute = canvasNode ? 'nodeFor' : 'editFor';
+      target = Array.from(
+        rootRef.current?.querySelectorAll<HTMLElement>(
+          canvasNode ? '[data-node-for]' : '[data-edit-for]',
+        ) ?? [],
+      ).find((button) => button.dataset[attribute] === stepId);
+    }
+    if (!target) return;
+    target.focus();
+    setPendingFocus(null);
+  }, [pendingFocus, ordered]);
+
+  // A step that vanished (deleted in another window) must not leave its panel or node selected.
+  // A step just added is selected before the refetch that lists it lands, so only an id that was
+  // listed and then left counts as vanished.
+  const listedSelection = useRef<string | null>(null);
+  useEffect(() => {
+    if (selectedId === null) {
+      listedSelection.current = null;
+      return;
+    }
+    if (ordered.some((step) => step.id === selectedId)) {
+      listedSelection.current = selectedId;
+      return;
+    }
+    if (listedSelection.current !== selectedId) return;
+    listedSelection.current = null;
+    setSelectedId(null);
+    if (view === 'canvas')
+      rootRef.current?.querySelector<HTMLElement>('[data-canvas-heading]')?.focus();
+  }, [selectedId, ordered, view]);
+
+  // The graph read is shared with the canvas through one query key; a failed read shows no problem lines.
+  const graph = useWorkflowGraph(workflowId);
+  const graphProblems = graph.data?.problems ?? [];
+  const pickerSteps = ordered.flatMap((step, index) =>
+    step.id
+      ? [
+          {
+            id: step.id,
+            order: index + 1,
+            name: step.name,
+            type: step.type,
+            problems: graphProblems.flatMap((p) => (p.stepId === step.id ? p.kind : [])),
+          },
+        ]
+      : [],
+  );
+
+  const selected = ordered.find((step) => step.id === selectedId);
+  const selectedOrder = selected ? ordered.indexOf(selected) + 1 : 0;
+
+  const openPalette = () => {
+    setAddRefusal(null);
+    setPaletteOpen(true);
+  };
+
+  const addStep = async (type: string, name: string | undefined) => {
+    lastAdd.current = { type, name };
+    setAddRefusal(null);
+    try {
+      const body = name ? { type, name } : { type };
+      const created = await add.mutateAsync(body);
+      let currentId = created.id;
+      const root = created.id;
+      history.record({
+        label: t('workflowBuilder.history.labels.add'),
+        operation: 'deleteStep',
+        stepId: () => currentId,
+        undo: () => remove.mutateAsync(currentId ?? ''),
+        redo: async () => {
+          currentId = (await add.mutateAsync(body)).id;
+          if (root && currentId) {
+            rootOf.current.set(currentId, root);
+            liveId.current.set(root, currentId);
+          }
+        },
+      });
+      setPaletteOpen(false);
+      setSelectedId(created.id ?? null);
+      setPendingFocus('name');
+    } catch (error) {
+      if (isForbidden(error)) {
+        setPaletteOpen(false);
+        setOwnerOnlyText('');
+        return;
+      }
+      setAddRefusal(mapRefusal('addStep', error, { max: ordered.length + 1 }));
+    }
+  };
+
+  const retryAdd = () => {
+    const last = lastAdd.current;
+    if (last) void addStep(last.type, last.name);
+  };
+
+  const reloadSteps = async () => {
+    await reload();
+    setListRefusal(null);
+  };
+
+  /** Sends a sequence; true when the server took it. A refusal shows above the steps. */
+  const sendOrder = async (ids: string[], retry: () => void): Promise<boolean> => {
+    retryReorder.current = retry;
+    setListRefusal(null);
+    const previous = ordered.flatMap((entry) => entry.id ?? []);
+    try {
+      await reorder.mutateAsync(ids);
+      const previousIds = previous.map(follow);
+      const nextIds = ids.map(follow);
+      history.record({
+        label: t('workflowBuilder.history.labels.reorder'),
+        operation: 'reorderSteps',
+        undo: () => reorder.mutateAsync(previousIds.map((id) => id())),
+        redo: () => reorder.mutateAsync(nextIds.map((id) => id())),
+      });
+      return true;
+    } catch (error) {
+      if (isForbidden(error)) setOwnerOnlyText('');
+      else setListRefusal(mapRefusal('reorderSteps', error));
+      return false;
+    }
+  };
+
+  const moveStep = async (index: number, direction: -1 | 1) => {
+    const step = ordered[index];
+    const ids = ordered.flatMap((entry) => entry.id ?? []);
+    const target = index + direction;
+    if (!step || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target] as string, ids[index] as string];
+    const sent = await sendOrder(ids, () => void moveStep(index, direction));
+    if (!sent) return;
+    setAnnouncement(
+      t('workflowBuilder.list.moved', {
+        name: stepDisplayName(t, step),
+        position: target + 1,
+        total: ids.length,
+      }),
+    );
+  };
+
+  /** The sequence a drag on the canvas ended on. */
+  const dragOrder = (ids: string[]) => {
+    void sendOrder(ids, () => dragOrder(ids));
+  };
+
+  const retryMove = () => retryReorder.current?.();
+
+  /** One step edit; once the server took it, the way back and the way forward join the history. */
+  const editStep = async (stepId: string, body: StepEditBody) => {
+    const before = ordered.find((entry) => entry.id === stepId);
+    const result = await edit.mutateAsync({ stepId, body });
+    if (before) {
+      const back = stepRevertBody(before, body);
+      // The step may be one an undone and redone add re-created, so the id is read when the request goes.
+      const currentId = follow(stepId);
+      history.record({
+        label: t('workflowBuilder.history.labels.edit'),
+        // A name change is worded as a rename (409: other steps read the name), as in the panel.
+        operation: body.name === undefined ? 'editStep' : 'renameStep',
+        stepId: currentId,
+        undo: () => edit.mutateAsync({ stepId: currentId(), body: back }),
+        redo: () => edit.mutateAsync({ stepId: currentId(), body }),
+      });
+    }
+    return result;
+  };
+
+  /** Makes `targetId` read `sourceId` through its input reference, written as the text of `referenceText`. */
+  const connect = async (sourceId: string, targetId: string) => {
+    const source = ordered.findIndex((step) => step.id === sourceId) + 1;
+    const target = ordered.findIndex((step) => step.id === targetId) + 1;
+    if (source < 1 || target < 1) return;
+    const inputRef = referenceText(source, ordered);
+    retryConnect.current = () => void connect(sourceId, targetId);
+    setConnectRefusal(null);
+    if (ordered[target - 1]?.inputRef?.trim() === inputRef) return;
+    try {
+      await editStep(targetId, { inputRef });
+      setAnnouncement(t('workflowBuilder.canvas.connected', { target, source }));
+    } catch (error) {
+      if (isForbidden(error)) setOwnerOnlyText('');
+      else setConnectRefusal(mapRefusal('editStep', error));
+    }
+  };
+
+  const readsFromTarget = ordered.findIndex((step) => step.id === readsFromId);
+  const readsFromOptions = ordered.slice(0, Math.max(readsFromTarget, 0)).flatMap((step, index) =>
+    step.id
+      ? [
+          {
+            id: step.id,
+            order: index + 1,
+            name: stepDisplayName(t, step),
+            current:
+              ordered[readsFromTarget]?.inputRef?.trim() === referenceText(index + 1, ordered),
+          },
+        ]
+      : [],
+  );
+
+  const deleteStep = async (step: WorkflowStepResponse | null) => {
+    if (!step?.id) return;
+    const index = ordered.findIndex((entry) => entry.id === step.id);
+    const neighbour = ordered[index + 1] ?? ordered[index - 1];
+    setDeleteRefusal(null);
+    try {
+      await remove.mutateAsync(step.id);
+      setDeleting(null);
+      setBlocked(null);
+      if (selectedId === step.id) setSelectedId(null);
+      setAnnouncement(t('workflowBuilder.list.removed', { name: stepDisplayName(t, step) }));
+      const kind = view === 'canvas' ? 'node' : 'edit';
+      setPendingFocus(neighbour?.id ? `${kind}:${neighbour.id}` : 'add');
+    } catch (error) {
+      if (isForbidden(error)) {
+        setDeleting(null);
+        setBlocked(null);
+        setOwnerOnlyText('');
+        return;
+      }
+      const refusal = mapRefusal('deleteStep', error);
+      if (refusal.key === `${KEY}referenced`) {
+        const readers = await findReaders(queryClient, workflowId, step.id);
+        setDeleting(null);
+        setBlocked({ step, serverLine: refusal.serverLine, readers, refusal: null });
+      } else if (blocked) setBlocked({ ...blocked, refusal });
+      else setDeleteRefusal(refusal);
+    }
+  };
+
+  const renameWorkflow = (to: string) =>
+    enqueue(() => builderUpdateWorkflow(workflowId, { name: to })).then(() =>
+      invalidateWorkflow(queryClient, workflowId),
+    );
+
+  const recordRename = (from: string, to: string) =>
+    history.record({
+      label: t('workflowBuilder.history.labels.rename'),
+      operation: 'renameWorkflow',
+      undo: () => renameWorkflow(from),
+      redo: () => renameWorkflow(to),
+    });
+
+  /** Replays the newest undo or redo; a refusal leaves the history as it was and is shown where the owner works. */
+  const runHistory = async (direction: 'undo' | 'redo') => {
+    setListRefusal(null);
+    retryReorder.current = () => void runHistory(direction);
+    try {
+      const entry = await history[direction]();
+      if (!entry) return;
+      setAnnouncement(
+        t(
+          direction === 'undo'
+            ? 'workflowBuilder.history.undone'
+            : 'workflowBuilder.history.redone',
+          {
+            label: entry.label,
+          },
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof HistoryReplayError)) throw error;
+      if (isForbidden(error.cause)) {
+        setOwnerOnlyText('');
+        return;
+      }
+      const refusal = mapRefusal(error.entry.operation, error.cause);
+      const blockedStep = ordered.find((step) => step.id === error.entry.stepId?.());
+      if (refusal.key === `${KEY}referenced` && blockedStep?.id) {
+        const readers = await findReaders(queryClient, workflowId, blockedStep.id);
+        setBlocked({
+          step: blockedStep,
+          serverLine: refusal.serverLine,
+          readers,
+          refusal: null,
+          retry: () => void runHistory(direction),
+        });
+      } else setListRefusal(refusal);
+    }
+  };
+
+  /** Keys that act on the steps; they run only while focus is inside the builder and outside a field or dialog. */
+  const onBuilderKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || isTypingTarget(event.target)) return;
+    const action = shortcutOf(event);
+    const selectedIndex = ordered.findIndex((step) => step.id === selectedId);
+    if (!action || action === 'save') return;
+    if (action === 'delete' || action === 'moveUp' || action === 'moveDown') {
+      if (selectedIndex < 0) return;
+    }
+    event.preventDefault();
+    if (action === 'add') openPalette();
+    else if (action === 'help') setShortcutsOpen(true);
+    else if (action === 'undo' || action === 'redo') void runHistory(action);
+    else if (action === 'delete') {
+      setDeleteRefusal(null);
+      setDeleting(ordered[selectedIndex] ?? null);
+    } else void moveStep(selectedIndex, action === 'moveUp' ? -1 : 1);
+  };
+
+  if (ownerOnlyText !== null) {
+    return (
+      <>
+        <StatusBlock
+          kind="empty"
+          message={t('workflowBuilder.errors.ownerOnly')}
+          action={{ label: t('workflowBuilder.page.toDetail'), to: `/workflows/${workflowId}` }}
+        />
+        <UnsavedTextBlock text={ownerOnlyText} />
+      </>
+    );
+  }
+
+  const stepList = (
+    <StepList
+      steps={ordered}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+      onMove={(index, direction) => void moveStep(index, direction)}
+      onDelete={(step) => {
+        setDeleteRefusal(null);
+        setDeleting(step);
+      }}
+      onAdd={openPalette}
+      emptyRef={emptyRef}
+    />
+  );
+
+  return (
+    <div className="wb-page" ref={rootRef}>
+      <PageHeading
+        title={workflow.name ?? ''}
+        actions={
+          <WorkflowSettings
+            workflowId={workflowId}
+            name={workflow.name ?? ''}
+            onRenamed={recordRename}
+            enqueue={enqueue}
+          />
+        }
+      />
+      <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
+        <section className="wb-list" aria-labelledby={headingId}>
+          <div className="wb-list__head">
+            <h2 id={headingId} className="wb-list__title">
+              {t('workflowBuilder.page.stepsHeading')}
+            </h2>
+            {ordered.length > 0 && (
+              <button type="button" onClick={openPalette}>
+                {t('workflowBuilder.list.addStep')}
+              </button>
+            )}
+          </div>
+          <div className="wb-history" role="group" aria-label={t('workflowBuilder.history.group')}>
+            <button
+              type="button"
+              aria-disabled={!history.canUndo || undefined}
+              onClick={() => history.canUndo && void runHistory('undo')}
+            >
+              {t('workflowBuilder.history.undo')}
+            </button>
+            <button
+              type="button"
+              aria-disabled={!history.canRedo || undefined}
+              onClick={() => history.canRedo && void runHistory('redo')}
+            >
+              {t('workflowBuilder.history.redo')}
+            </button>
+            <button type="button" onClick={() => setShortcutsOpen(true)}>
+              {t('workflowBuilder.shortcuts.open')}
+            </button>
+          </div>
+          {listRefusal?.key === `${KEY}orderStale` ? (
+            <StatusBlock
+              kind="error"
+              message={t(listRefusal.key, listRefusal.params)}
+              action={{
+                label: t('workflowBuilder.recovery.reloadSteps'),
+                onClick: () => void reloadSteps(),
+              }}
+            />
+          ) : (
+            <RefusalLine
+              refusal={listRefusal}
+              onRetry={retryMove}
+              onReload={() => void reloadSteps()}
+            />
+          )}
+          <div className="wb-view" role="group" aria-label={t('workflowBuilder.view.label')}>
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+              {t('workflowBuilder.view.list')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'canvas'}
+              onClick={() => setView('canvas')}
+            >
+              {t('workflowBuilder.view.canvas')}
+            </button>
+          </div>
+          {view === 'canvas' && ordered.length > 0 && (
+            <>
+              <RefusalLine
+                refusal={connectRefusal}
+                onRetry={() => retryConnect.current?.()}
+                onReload={() => void reload()}
+              />
+              <Suspense
+                fallback={
+                  <BusyRegion label={t('workflowBuilder.canvas.loading')}>
+                    <Skeleton shape="card" count={1} />
+                  </BusyRegion>
+                }
+              >
+                <BuilderCanvas
+                  workflowId={workflowId}
+                  orderIds={optimisticIds}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onMove={moveStep}
+                  onDeleteStep={(stepId) => {
+                    const step = ordered.find((entry) => entry.id === stepId);
+                    if (!step) return;
+                    setDeleteRefusal(null);
+                    setDeleting(step);
+                  }}
+                  onReadsFrom={setReadsFromId}
+                  onConnect={(source, target) => void connect(source, target)}
+                  onReorder={dragOrder}
+                />
+              </Suspense>
+            </>
+          )}
+          {/* In Canvas view the list stays one press away, folded under its count. */}
+          {view === 'canvas' && ordered.length > 0 ? (
+            <details className="wb-list__fold">
+              <summary>
+                {t('workflowBuilder.canvas.listSummary', { count: ordered.length })}
+              </summary>
+              {stepList}
+            </details>
+          ) : (
+            stepList
+          )}
+        </section>
+        {selected && (
+          <StepPanel
+            key={selected.id}
+            step={selected}
+            order={selectedOrder}
+            onSave={editStep}
+            flushRef={flushRef}
+            onClose={() => setSelectedId(null)}
+            onSelectStep={setSelectedId}
+            onReload={() => void reload()}
+            onForbidden={setOwnerOnlyText}
+            readersOf={(stepId) => findReaders(queryClient, workflowId, stepId)}
+            steps={pickerSteps}
+            problems={graphProblems.flatMap((p) => (p.stepId === selected.id ? p.kind : []))}
+            onFocusStepName={(stepId) => {
+              setSelectedId(stepId);
+              setPendingFocus('name');
+            }}
+          />
+        )}
+      </div>
+      <ReadsFromDialog
+        open={readsFromId !== null && readsFromTarget >= 0}
+        order={readsFromTarget + 1}
+        options={readsFromOptions}
+        onChoose={(sourceId) => {
+          const targetId = readsFromId;
+          setReadsFromId(null);
+          if (targetId) void connect(sourceId, targetId);
+        }}
+        onClose={() => setReadsFromId(null)}
+      />
+      <StepPalette
+        open={paletteOpen}
+        busy={add.isPending}
+        refusal={addRefusal}
+        onClose={() => setPaletteOpen(false)}
+        onChoose={(type, name) => void addStep(type, name)}
+        onRetry={retryAdd}
+        onReload={() => void reload()}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t('workflowBuilder.list.deleteTitle')}
+        message={t('workflowBuilder.list.deleteMessage', {
+          name: deleting ? stepDisplayName(t, deleting) : '',
+        })}
+        confirmLabel={t('workflowBuilder.list.deleteConfirm')}
+        busyLabel={t('workflowBuilder.list.deleting')}
+        error={deleteRefusal ? refusalText(t, deleteRefusal) : null}
+        busy={remove.isPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => void deleteStep(deleting)}
+      />
+      <ReadersDialog
+        open={blocked !== null}
+        serverLine={blocked?.serverLine}
+        readers={blocked?.readers ?? []}
+        busy={remove.isPending}
+        refusal={blocked?.refusal ?? null}
+        onEdit={(stepId) => {
+          setBlocked(null);
+          setSelectedId(stepId);
+          setPendingFocus('name');
+        }}
+        onRetry={() => (blocked?.retry ? blocked.retry() : void deleteStep(blocked?.step ?? null))}
+        onReload={() => {
+          setBlocked(null);
+          void reload();
+        }}
+        onClose={() => setBlocked(null)}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <p role="status" aria-live="polite" className="visually-hidden">
+        {announcement}
+      </p>
+    </div>
+  );
+}
+
+/** The owner-only editor at `/workflows/:id/edit`: loads the workflow and refuses everyone else. */
+export function WorkflowBuilderPage() {
+  const { t } = useTranslation();
+  const { id = '' } = useParams();
+  const query = useBuilderWorkflow(id);
+
+  if (query.isPending) {
+    return (
+      <BusyRegion label={t('workflowBuilder.page.loading')}>
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
+  }
+  if (query.isError) {
+    const status = query.error instanceof ApiError ? query.error.status : undefined;
+    if (status === 404) {
+      return (
+        <StatusBlock
+          kind="empty"
+          message={t('workflowBuilder.errors.notFound')}
+          action={{ label: t('workflowBuilder.page.toList'), to: '/workflows' }}
+        />
+      );
+    }
+    if (status === 403) {
+      return (
+        <StatusBlock
+          kind="empty"
+          message={t('workflowBuilder.errors.ownerOnly')}
+          action={{ label: t('workflowBuilder.page.toDetail'), to: `/workflows/${id}` }}
+        />
+      );
+    }
+    return (
+      <StatusBlock
+        kind="error"
+        message={t('workflowBuilder.page.loadFailed')}
+        action={{ label: t('workflowBuilder.page.retry'), onClick: () => void query.refetch() }}
+      />
+    );
+  }
+  if (!query.data.owned) {
+    return (
+      <StatusBlock
+        kind="empty"
+        message={t('workflowBuilder.errors.ownerOnly')}
+        action={{ label: t('workflowBuilder.page.toDetail'), to: `/workflows/${id}` }}
+      />
+    );
+  }
+  return <BuilderEditor workflow={query.data} />;
+}
