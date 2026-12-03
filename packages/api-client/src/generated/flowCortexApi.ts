@@ -5320,6 +5320,67 @@ export interface RefundEligibilityResponse {
   cancellable: boolean;
 }
 
+export interface TopupPackageItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  descriptionEn: string | null;
+  /** @nullable */
+  eyebrow: string | null;
+  /** @nullable */
+  eyebrowEn: string | null;
+  priceVnd: number;
+  credits: number;
+  /** @nullable */
+  groupKey: string | null;
+  sortOrder: number;
+}
+
+export interface TopupPackageListResponse {
+  data: TopupPackageItem[];
+}
+
+export type PlanCycleBillingCycle =
+  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
+
+export const PlanCycleBillingCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export interface PlanCycle {
+  billingCycle: PlanCycleBillingCycle;
+  priceVnd: number;
+  includedCreditsPerMonth: number;
+}
+
+export interface PlanMarketingFeatures {
+  vi: string[];
+  en: string[];
+}
+
+export interface PlanItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  taglineVi: string | null;
+  /** @nullable */
+  taglineEn: string | null;
+  marketingFeatures: PlanMarketingFeatures;
+  isPopular: boolean;
+  cycles: PlanCycle[];
+}
+
+export interface PlanListResponse {
+  data: PlanItem[];
+}
+
 export type ChangeOfMindRightViewKind =
   (typeof ChangeOfMindRightViewKind)[keyof typeof ChangeOfMindRightViewKind];
 
@@ -5382,67 +5443,6 @@ export interface ChangeOfMindResponse {
   right: ChangeOfMindRightView;
   /** @nullable */
   turns: TurnsView;
-}
-
-export interface TopupPackageItem {
-  id: string;
-  name: string;
-  /** @nullable */
-  nameEn: string | null;
-  /** @nullable */
-  description: string | null;
-  /** @nullable */
-  descriptionEn: string | null;
-  /** @nullable */
-  eyebrow: string | null;
-  /** @nullable */
-  eyebrowEn: string | null;
-  priceVnd: number;
-  credits: number;
-  /** @nullable */
-  groupKey: string | null;
-  sortOrder: number;
-}
-
-export interface TopupPackageListResponse {
-  data: TopupPackageItem[];
-}
-
-export type PlanCycleBillingCycle =
-  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
-
-export const PlanCycleBillingCycle = {
-  monthly: 'monthly',
-  yearly: 'yearly',
-} as const;
-
-export interface PlanCycle {
-  billingCycle: PlanCycleBillingCycle;
-  priceVnd: number;
-  includedCreditsPerMonth: number;
-}
-
-export interface PlanMarketingFeatures {
-  vi: string[];
-  en: string[];
-}
-
-export interface PlanItem {
-  id: string;
-  name: string;
-  /** @nullable */
-  nameEn: string | null;
-  /** @nullable */
-  taglineVi: string | null;
-  /** @nullable */
-  taglineEn: string | null;
-  marketingFeatures: PlanMarketingFeatures;
-  isPopular: boolean;
-  cycles: PlanCycle[];
-}
-
-export interface PlanListResponse {
-  data: PlanItem[];
 }
 
 export interface PageViewBatchResponse {
@@ -25121,43 +25121,6 @@ export const getBillingTransactionByOrder = async (
   );
 };
 
-export type getChangeOfMindRightResponse200 = {
-  data: ChangeOfMindResponse;
-  status: 200;
-};
-
-export type getChangeOfMindRightResponse401 = {
-  data: void;
-  status: 401;
-};
-
-export type getChangeOfMindRightResponseSuccess = getChangeOfMindRightResponse200 & {
-  headers: Headers;
-};
-export type getChangeOfMindRightResponseError = getChangeOfMindRightResponse401 & {
-  headers: Headers;
-};
-
-export type getChangeOfMindRightResponse =
-  getChangeOfMindRightResponseSuccess | getChangeOfMindRightResponseError;
-
-export const getGetChangeOfMindRightUrl = () => {
-  return `/api/v1/billing/change-of-mind`;
-};
-
-/**
- * With the surface switch off nothing is computed. Otherwise the verdict of the member's newest collected plan purchase, with its latest request, and the member's turn standing.
- * @summary Read the change-of-mind right of the latest plan purchase
- */
-export const getChangeOfMindRight = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getChangeOfMindRightResponse> => {
-  return customFetch<getChangeOfMindRightResponse>(getGetChangeOfMindRightUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
 export type listTopupPackagesResponse200 = {
   data: TopupPackageListResponse;
   status: 200;
@@ -25207,6 +25170,43 @@ export const listBillingPlans = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listBillingPlansResponse> => {
   return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getChangeOfMindRightResponse200 = {
+  data: ChangeOfMindResponse;
+  status: 200;
+};
+
+export type getChangeOfMindRightResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getChangeOfMindRightResponseSuccess = getChangeOfMindRightResponse200 & {
+  headers: Headers;
+};
+export type getChangeOfMindRightResponseError = getChangeOfMindRightResponse401 & {
+  headers: Headers;
+};
+
+export type getChangeOfMindRightResponse =
+  getChangeOfMindRightResponseSuccess | getChangeOfMindRightResponseError;
+
+export const getGetChangeOfMindRightUrl = () => {
+  return `/api/v1/billing/change-of-mind`;
+};
+
+/**
+ * With the surface switch off nothing is computed. Otherwise the verdict of the member's newest collected plan purchase, with its latest request, and the member's turn standing.
+ * @summary Read the change-of-mind right of the latest plan purchase
+ */
+export const getChangeOfMindRight = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChangeOfMindRightResponse> => {
+  return customFetch<getChangeOfMindRightResponse>(getGetChangeOfMindRightUrl(), {
     ...options,
     method: 'GET',
   });
