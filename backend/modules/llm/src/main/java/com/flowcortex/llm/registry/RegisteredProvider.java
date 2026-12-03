@@ -35,7 +35,8 @@ public interface RegisteredProvider {
     List<SlotView> slots();
 
     enum ProviderCategory {
-        TEXT
+        TEXT,
+        IMAGE
     }
 
     record ConfigStatus(boolean configured, List<String> missingSettings) {

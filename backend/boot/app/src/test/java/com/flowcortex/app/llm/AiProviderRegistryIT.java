@@ -281,4 +281,27 @@ class AiProviderRegistryIT extends AbstractPostgresBootTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("gemini").doesNotContain(API_KEY);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theOverviewListsTheImageProvidersWithTheirMissingKeys() {
+        String token = adminToken("image-overview");
+
+        ResponseEntity<Map> response = call(HttpMethod.GET, "/api/v1/admin/ai/providers", token, null, Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> categories = (List<Map<String, Object>>) response.getBody().get("categories");
+        Map<String, Object> image = categories.stream()
+                .filter(group -> "image".equals(group.get("category")))
+                .findFirst()
+                .orElseThrow();
+        Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
+        ((List<Map<String, Object>>) image.get("providers")).forEach(view -> byKey.put((String) view.get("key"), view));
+        assertThat(byKey).containsOnlyKeys("fal", "gemini-image", "ideogram");
+        assertThat(byKey.get("fal")).containsEntry("configured", false).containsEntry("missingSettings", List.of("FAL_KEY"));
+        assertThat(byKey.get("ideogram")).containsEntry("configured", false)
+                .containsEntry("missingSettings", List.of("IDEOGRAM_API_KEY"));
+        assertThat(byKey.get("gemini-image")).containsEntry("configured", true);
+        assertThat(byKey.values()).allSatisfy(view -> assertThat(view).containsEntry("liveCheckable", false));
+    }
 }

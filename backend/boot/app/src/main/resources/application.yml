@@ -508,6 +508,18 @@ flowcortex:
         enabled: ${FLOWCORTEX_BILLING_LEDGER_APPLY_ENABLED:true}
         interval: ${FLOWCORTEX_BILLING_LEDGER_APPLY_INTERVAL:PT5S}
         batch-size: ${FLOWCORTEX_BILLING_LEDGER_APPLY_BATCH_SIZE:100}
+    # Asks the provider about payments whose callback never came (ageing) or that may be recorded wrongly (daily);
+    # switched off, a pass asks nothing and only the ageing pass still measures what is unresolved.
+    reconcile:
+      floor: ${FLOWCORTEX_BILLING_RECONCILE_FLOOR:PT15M}
+      ageing:
+        enabled: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_INTERVAL:PT5M}
+        batch-size: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_BATCH_SIZE:50}
+      daily:
+        enabled: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_INTERVAL:PT10M}
+        batch-size: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_BATCH_SIZE:50}
     # Reports a plan ladder whose order disagrees with its prices, after startup and then every interval; never blocks.
     catalogue:
       check:
@@ -649,6 +661,14 @@ flowcortex:
   # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
   # answer.
   llm:
+    # Image providers. An empty key leaves its provider unconfigured: a call fails NOT_CONFIGURED
+    # without a request. The Gemini image models use the Gemini key below.
+    fal:
+      api-key: ${FAL_KEY:}
+    ideogram:
+      api-key: ${IDEOGRAM_API_KEY:}
+    image:
+      deadline: 600s
     gemini:
       api-key: ${GEMINI_API_KEY:}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
