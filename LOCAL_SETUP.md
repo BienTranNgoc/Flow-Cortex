@@ -686,3 +686,14 @@ docker compose exec postgres psql -U flowcortex -d flowcortex -c 'DROP ROLE IF E
 - **The backend never turns healthy** → `docker compose logs backend`. The ERROR
   "The media broker topology could not be declared" means a changed queue setting
   on an existing broker (see "Resetting state" in §3).
+- **The backend stops at startup with `Detected resolved migration not applied to
+  database: 2026.11.26.530`** → your local database ran `V2026.11.26.610` or
+  `V2026.11.26.900` before the model catalog migration `V2026.11.26.530` reached
+  `development` (it merged after them), and Flyway refuses an older version than
+  one already applied. Start the backend once with
+  `SPRING_FLYWAY_OUT_OF_ORDER=true` added to the `bootRun` environment (or to
+  the `backend` service in compose): Flyway applies `.530` and anything else
+  pending, then later starts no longer need the flag. Throwaway data can instead
+  be reset as in "Resetting state" (§3). Shared environments deploy from `main`,
+  which receives these migrations together in version order, so they are not
+  affected.
