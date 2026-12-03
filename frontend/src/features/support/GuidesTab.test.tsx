@@ -69,7 +69,7 @@ describe('GuidesTab', () => {
     expect(busy).not.toBeNull();
     expect(within(busy as HTMLElement).getByText('Loading…')).toHaveClass('visually-hidden');
     expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
-    expect(panel.querySelectorAll('p[role="status"]')).toHaveLength(0);
+    expect(panel.querySelectorAll('output, p[role="status"]')).toHaveLength(0);
   });
 
   it('lists the published articles grouped by topic in the admin group order', async () => {

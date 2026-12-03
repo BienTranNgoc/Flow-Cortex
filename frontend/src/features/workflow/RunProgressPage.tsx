@@ -1,6 +1,14 @@
-import { ApiError, type RunResponse } from '@flow-cortex/api-client';
+import { ApiError, type RunResponse, type RunStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
@@ -144,6 +152,57 @@ function isFocusRequest(state: unknown): boolean {
   );
 }
 
+/** The uploaded file's name when the run starts from an upload and its input is a plain name. */
+function uploadedFileName(run: RunResponse, steps: readonly RunStepResponse[]): string | undefined {
+  const startsWithUpload = steps[0]?.mode === 'remote';
+  return startsWithUpload && run.input && !looksLikeJson(run.input) ? run.input : undefined;
+}
+
+/** A run that failed without any step carrying the error, so the page must say so itself. */
+function hasErrorWithoutStep(run: RunResponse, steps: readonly RunStepResponse[]): boolean {
+  return run.status === 'error' && !steps.some((step) => step.status === 'error');
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+interface RunHeaderProps {
+  run: RunResponse;
+  steps: readonly RunStepResponse[];
+  isProductVideo: boolean;
+  headingRef: RefObject<HTMLHeadingElement>;
+  stopButton: ReactNode;
+}
+
+/** The run's heading (the product-video run gets its own header with the status pill) and the stop control. */
+function RunHeader({ run, steps, isProductVideo, headingRef, stopButton }: Readonly<RunHeaderProps>) {
+  const { t } = useTranslation();
+  if (isProductVideo) {
+    return (
+      <ProductVideoRunHeader
+        title={runHeading(run.status, t)}
+        headingRef={headingRef}
+        status={run.status}
+        statusLabel={t(RUN_BADGE_KEYS[run.status ?? ''] ?? 'workflow.step.state.pending')}
+        startedAt={run.startedAt}
+        finishedAt={run.finishedAt}
+        steps={steps}
+        stopControl={stopButton}
+      />
+    );
+  }
+  return (
+    <>
+      <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
+      {stopButton}
+    </>
+  );
+}
+
 interface RunViewProps {
   run: RunResponse;
   runId: string;
@@ -201,11 +260,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     }
   }, [selectedKey, announcement]);
 
-  const startsWithUpload = steps[0]?.mode === 'remote';
-  const fileName =
-    startsWithUpload && run.input && !looksLikeJson(run.input) ? run.input : undefined;
-  const failedWithoutStep =
-    run.status === 'error' && !steps.some((step) => step.status === 'error');
+  const fileName = uploadedFileName(run, steps);
+  const failedWithoutStep = hasErrorWithoutStep(run, steps);
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
   const finalVideo =
@@ -218,10 +274,10 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       runStatus: run.status,
       needsYouId: waitingOn && stepKey(waitingOn),
     });
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panelRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    panelRef.current?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
   };
 
   const pipelineSteps = steps.map((step) => ({
@@ -254,27 +310,15 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     />
   ) : null;
 
-  const statusPillLabel = t(RUN_BADGE_KEYS[run.status ?? ''] ?? 'workflow.step.state.pending');
-
   return (
     <div className={isProductVideo ? 'pv-run-shell' : undefined}>
-      {isProductVideo ? (
-        <ProductVideoRunHeader
-          title={runHeading(run.status, t)}
-          headingRef={headingRef}
-          status={run.status}
-          statusLabel={statusPillLabel}
-          startedAt={run.startedAt}
-          finishedAt={run.finishedAt}
-          steps={steps}
-          stopControl={stopButton}
-        />
-      ) : (
-        <>
-          <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
-          {stopButton}
-        </>
-      )}
+      <RunHeader
+        run={run}
+        steps={steps}
+        isProductVideo={isProductVideo}
+        headingRef={headingRef}
+        stopButton={stopButton}
+      />
       <div role="status" className="visually-hidden">
         {announced}
       </div>

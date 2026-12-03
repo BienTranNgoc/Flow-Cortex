@@ -255,9 +255,7 @@ export function MemoryTab() {
           if (hideTarget) void confirmHide(hideTarget);
         }}
       />
-      <div role="status" className="visually-hidden">
-        {announcement}
-      </div>
+      <output className="visually-hidden">{announcement}</output>
     </div>
   );
 }

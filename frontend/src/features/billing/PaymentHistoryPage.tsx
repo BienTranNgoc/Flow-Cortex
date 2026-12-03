@@ -71,7 +71,7 @@ export function PaymentHistoryPage() {
               role="table"
               aria-label={t('billing.history.tableLabel')}
             >
-              <thead role="rowgroup">
+              <thead /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup">
                 <tr role="row">
                   {COLUMNS.map((column) => (
                     <th key={column} role="columnheader" scope="col" data-column={column}>
@@ -80,26 +80,26 @@ export function PaymentHistoryPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody role="rowgroup">
+              <tbody /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup">
                 {rows.map((row) => (
                   <tr key={row.id} role="row" className="billing-row">
-                    <td role="cell" data-column="date">
+                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="date">
                       <time dateTime={row.openedAt}>
                         {formatDateTime(row.openedAt, locale, OPENED_AT_FORMAT)}
                       </time>
                     </td>
-                    <td role="cell" data-column="description">
+                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="description">
                       <Link to={`/billing/transactions/${row.id}`} className="billing-row__link">
                         {row.description}
                       </Link>
                     </td>
-                    <td role="cell" data-column="kind">
+                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="kind">
                       {t(`billing.kind.${row.kind}`)}
                     </td>
-                    <td role="cell" data-column="amount">
+                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="amount">
                       {t('billing.amount', { amount: formatNumber(row.amountVnd, locale) })}
                     </td>
-                    <td role="cell" data-column="status">
+                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="status">
                       <StatusChip status={row.status} />
                     </td>
                   </tr>

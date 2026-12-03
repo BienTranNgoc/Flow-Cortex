@@ -276,7 +276,15 @@ body.support-widget-on {
   color: var(--ink-3);
 }
 
-.support-state p {
+/* A <fieldset> element: drop its default frame so it lays out like the div it replaced. */
+fieldset.support-state {
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.support-state p,
+.support-state output {
   margin: 0;
 }
 

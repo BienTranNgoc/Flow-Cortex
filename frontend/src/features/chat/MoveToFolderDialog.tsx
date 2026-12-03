@@ -1,4 +1,5 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
+import type { TFunction } from 'i18next';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../app/BusyRegion';
@@ -14,6 +15,11 @@ interface MoveToFolderDialogProps {
 
 export function MoveToFolderDialog({ conversation, onClose }: Readonly<MoveToFolderDialogProps>) {
   return conversation ? <MoveForm conversation={conversation} onClose={onClose} /> : null;
+}
+
+/** A folder deleted behind the dialog's back reads as "gone"; anything else is the usual chat problem. */
+function moveProblem(error: unknown, t: TFunction): string {
+  return chatProblemCode(error) === 'chat-folder-not-found' ? t('chat.folders.gone') : chatProblem(error, t).message;
 }
 
 /** Mounted only while open: it opens as a native modal and gives focus back to what had it. */
@@ -68,11 +74,7 @@ function MoveForm({
     );
   };
 
-  const problem = move.isError
-    ? chatProblemCode(move.error) === 'chat-folder-not-found'
-      ? t('chat.folders.gone')
-      : chatProblem(move.error, t).message
-    : null;
+  const problem = move.isError ? moveProblem(move.error, t) : null;
 
   return (
     <dialog
@@ -107,7 +109,7 @@ function MoveForm({
           {folders.data.map((folder) => option(folder.id ?? '', folder.name ?? '', folder.conversationCount))}
         </ul>
       )}
-      {move.isPending && <p role="status">{t('chat.move.moving')}</p>}
+      {move.isPending && <output className="chat-move__status">{t('chat.move.moving')}</output>}
       {problem && (
         <p role="alert" className="form-error">
           {problem}

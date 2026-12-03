@@ -57,7 +57,7 @@ function TokenReveal({
   };
 
   return (
-    <div className="api-tokens-reveal" role="group" aria-labelledby={`${fieldId}-title`}>
+    <fieldset className="api-tokens-reveal" aria-labelledby={`${fieldId}-title`}>
       <h3 id={`${fieldId}-title`}>{t('auth.apiTokens.reveal.title', { name: created.name })}</h3>
       <p className="api-tokens-reveal__warning">{t('auth.apiTokens.reveal.warning')}</p>
       <div className="field">
@@ -81,7 +81,7 @@ function TokenReveal({
         {copy === 'copied' && t('auth.apiTokens.reveal.copied')}
         {copy === 'failed' && t('auth.apiTokens.reveal.copyFailed')}
       </p>
-    </div>
+    </fieldset>
   );
 }
 
@@ -130,9 +130,8 @@ function TokenRow({
         </span>
       </div>
       {confirming ? (
-        <div
+        <fieldset
           className="api-tokens-row__confirm"
-          role="group"
           aria-label={t('auth.apiTokens.revokeConfirm', { name: token.name })}
         >
           <p>{t('auth.apiTokens.revokeConfirm', { name: token.name })}</p>
@@ -154,7 +153,7 @@ function TokenRow({
           >
             {revoking ? t('auth.apiTokens.revoking') : t('auth.apiTokens.revokeConfirmAction')}
           </button>
-        </div>
+        </fieldset>
       ) : (
         <button
           id={`api-token-revoke-${token.id}`}

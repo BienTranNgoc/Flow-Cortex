@@ -118,7 +118,7 @@ describe('ChatPage loading states', () => {
       expect(within(region as HTMLElement).getByText(label)).toHaveClass('visually-hidden');
       expect(region?.querySelector('.skeleton-row')).not.toBeNull();
     }
-    expect(container.querySelectorAll('p[role="status"]')).toHaveLength(0);
+    expect(container.querySelectorAll('output, p[role="status"]')).toHaveLength(0);
   });
 });
 
