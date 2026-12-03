@@ -3192,69 +3192,6 @@ export interface ImportReviewResponse {
   outboundTargets: OutboundTargetResponse[];
 }
 
-/**
- * @nullable
- * @pattern VN
- */
-export type PublishVatRateRequestJurisdiction =
-  (typeof PublishVatRateRequestJurisdiction)[keyof typeof PublishVatRateRequestJurisdiction] | null;
-
-export const PublishVatRateRequestJurisdiction = {
-  VN: 'VN',
-} as const;
-
-/**
- * @nullable
- * @pattern it_services
- */
-export type PublishVatRateRequestCategory =
-  (typeof PublishVatRateRequestCategory)[keyof typeof PublishVatRateRequestCategory] | null;
-
-export const PublishVatRateRequestCategory = {
-  it_services: 'it_services',
-} as const;
-
-export interface PublishVatRateRequest {
-  /**
-   * @nullable
-   * @pattern VN
-   */
-  jurisdiction?: PublishVatRateRequestJurisdiction;
-  /**
-   * @nullable
-   * @pattern it_services
-   */
-  category?: PublishVatRateRequestCategory;
-  /**
-   * @minimum 0
-   * @maximum 10000
-   */
-  rateBps: number;
-  /**
-   * @minLength 0
-   * @maxLength 1000
-   * @nullable
-   */
-  sourceNote?: string | null;
-}
-
-export interface VatRateView {
-  id: string;
-  rateBps: number;
-  validFrom: string;
-  /** @nullable */
-  validTo?: string | null;
-  /** @nullable */
-  sourceNote?: string | null;
-}
-
-export interface VatRatePublishedResponse {
-  jurisdiction: string;
-  category: string;
-  rates: VatRateView[];
-  publishedRateId: string;
-}
-
 export interface ModerationRequest {
   /**
    * @maxLength 1000
@@ -3391,6 +3328,69 @@ export interface WorkflowReportDetailResponse {
   workflow: ReportedWorkflowResponse;
   internalNote?: string;
   history: ModerationHistoryEntryResponse[];
+}
+
+/**
+ * @nullable
+ * @pattern VN
+ */
+export type PublishVatRateRequestJurisdiction =
+  (typeof PublishVatRateRequestJurisdiction)[keyof typeof PublishVatRateRequestJurisdiction] | null;
+
+export const PublishVatRateRequestJurisdiction = {
+  VN: 'VN',
+} as const;
+
+/**
+ * @nullable
+ * @pattern it_services
+ */
+export type PublishVatRateRequestCategory =
+  (typeof PublishVatRateRequestCategory)[keyof typeof PublishVatRateRequestCategory] | null;
+
+export const PublishVatRateRequestCategory = {
+  it_services: 'it_services',
+} as const;
+
+export interface PublishVatRateRequest {
+  /**
+   * @nullable
+   * @pattern VN
+   */
+  jurisdiction?: PublishVatRateRequestJurisdiction;
+  /**
+   * @nullable
+   * @pattern it_services
+   */
+  category?: PublishVatRateRequestCategory;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  rateBps: number;
+  /**
+   * @minLength 0
+   * @maxLength 1000
+   * @nullable
+   */
+  sourceNote?: string | null;
+}
+
+export interface VatRateView {
+  id: string;
+  rateBps: number;
+  validFrom: string;
+  /** @nullable */
+  validTo?: string | null;
+  /** @nullable */
+  sourceNote?: string | null;
+}
+
+export interface VatRatePublishedResponse {
+  jurisdiction: string;
+  category: string;
+  rates: VatRateView[];
+  publishedRateId: string;
 }
 
 export interface AdminTrendTagCreateRequest {
@@ -5329,9 +5329,70 @@ export interface TransactionDetailResponse {
   timeline: TransactionTimelineEvent[];
 }
 
+export interface TopupPackageItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  descriptionEn: string | null;
+  /** @nullable */
+  eyebrow: string | null;
+  /** @nullable */
+  eyebrowEn: string | null;
+  priceVnd: number;
+  credits: number;
+  /** @nullable */
+  groupKey: string | null;
+  sortOrder: number;
+}
+
+export interface TopupPackageListResponse {
+  data: TopupPackageItem[];
+}
+
 export interface DefaultBillingProfileResponse {
   /** @nullable */
   profile: BillingProfileResponse;
+}
+
+export type PlanCycleBillingCycle =
+  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
+
+export const PlanCycleBillingCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export interface PlanCycle {
+  billingCycle: PlanCycleBillingCycle;
+  priceVnd: number;
+  includedCreditsPerMonth: number;
+}
+
+export interface PlanMarketingFeatures {
+  vi: string[];
+  en: string[];
+}
+
+export interface PlanItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  taglineVi: string | null;
+  /** @nullable */
+  taglineEn: string | null;
+  marketingFeatures: PlanMarketingFeatures;
+  isPopular: boolean;
+  cycles: PlanCycle[];
+}
+
+export interface PlanListResponse {
+  data: PlanItem[];
 }
 
 export interface AgreementListMeta {
@@ -5407,67 +5468,6 @@ export interface AgreementDetailResponse {
   sections: string;
   /** The document's SEO text as published: {title, description} in vi and en */
   seoMeta: JsonNode;
-}
-
-export interface TopupPackageItem {
-  id: string;
-  name: string;
-  /** @nullable */
-  nameEn: string | null;
-  /** @nullable */
-  description: string | null;
-  /** @nullable */
-  descriptionEn: string | null;
-  /** @nullable */
-  eyebrow: string | null;
-  /** @nullable */
-  eyebrowEn: string | null;
-  priceVnd: number;
-  credits: number;
-  /** @nullable */
-  groupKey: string | null;
-  sortOrder: number;
-}
-
-export interface TopupPackageListResponse {
-  data: TopupPackageItem[];
-}
-
-export type PlanCycleBillingCycle =
-  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
-
-export const PlanCycleBillingCycle = {
-  monthly: 'monthly',
-  yearly: 'yearly',
-} as const;
-
-export interface PlanCycle {
-  billingCycle: PlanCycleBillingCycle;
-  priceVnd: number;
-  includedCreditsPerMonth: number;
-}
-
-export interface PlanMarketingFeatures {
-  vi: string[];
-  en: string[];
-}
-
-export interface PlanItem {
-  id: string;
-  name: string;
-  /** @nullable */
-  nameEn: string | null;
-  /** @nullable */
-  taglineVi: string | null;
-  /** @nullable */
-  taglineEn: string | null;
-  marketingFeatures: PlanMarketingFeatures;
-  isPopular: boolean;
-  cycles: PlanCycle[];
-}
-
-export interface PlanListResponse {
-  data: PlanItem[];
 }
 
 export interface PageViewBatchResponse {
@@ -5692,12 +5692,6 @@ export interface WorkflowReportResponse {
   series: DayCountResponse[];
 }
 
-export interface VatRateTimelineResponse {
-  jurisdiction: string;
-  category: string;
-  rates: VatRateView[];
-}
-
 export type WorkflowReportRowResponseStatus =
   (typeof WorkflowReportRowResponseStatus)[keyof typeof WorkflowReportRowResponseStatus];
 
@@ -5738,6 +5732,12 @@ export interface PageViewWorkflowReportRowResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface VatRateTimelineResponse {
+  jurisdiction: string;
+  category: string;
+  rates: VatRateView[];
 }
 
 export interface AdminTrendTaxonomy {
@@ -18069,16 +18069,6 @@ export const reviewAdminWorkflowImport = async (
   });
 };
 
-export type getVatRateTimelineResponse200 = {
-  data: VatRateTimelineResponse;
-  status: 200;
-};
-
-export type getVatRateTimelineResponse400 = {
-  data: ProblemDetail;
-  status: 400;
-};
-
 export type restoreWorkflowReportResponse200 = {
   data: WorkflowReportDetailResponse;
   status: 200;
@@ -18089,69 +18079,6 @@ export type restoreWorkflowReportResponse400 = {
   status: 400;
 };
 
-export type getVatRateTimelineResponse403 = {
-  data: ProblemDetail;
-  status: 403;
-};
-
-export type getVatRateTimelineResponseSuccess = getVatRateTimelineResponse200 & {
-  headers: Headers;
-};
-export type getVatRateTimelineResponseError = (
-  getVatRateTimelineResponse400 | getVatRateTimelineResponse403
-) & {
-  headers: Headers;
-};
-
-export type getVatRateTimelineResponse =
-  getVatRateTimelineResponseSuccess | getVatRateTimelineResponseError;
-
-export const getGetVatRateTimelineUrl = (params?: GetVatRateTimelineParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value));
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/v1/admin/vat-rates?${stringifiedParams}`
-    : `/api/v1/admin/vat-rates`;
-};
-
-export const getVatRateTimeline = async (
-  params?: GetVatRateTimelineParams,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getVatRateTimelineResponse> => {
-  return customFetch<getVatRateTimelineResponse>(getGetVatRateTimelineUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type publishVatRateResponse200 = {
-  data: VatRatePublishedResponse;
-  status: 200;
-};
-
-export type publishVatRateResponse400 = {
-  data: ProblemDetail;
-  status: 400;
-};
-
-export type publishVatRateResponse403 = {
-  data: ProblemDetail;
-  status: 403;
-};
-
-export type publishVatRateResponse409 = {
-  data: ProblemDetail;
-  status: 409;
-};
-
 export type restoreWorkflowReportResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -18160,15 +18087,6 @@ export type restoreWorkflowReportResponse404 = {
 export type restoreWorkflowReportResponse409 = {
   data: ProblemDetail;
   status: 409;
-};
-
-export type publishVatRateResponseSuccess = publishVatRateResponse200 & {
-  headers: Headers;
-};
-export type publishVatRateResponseError = (
-  publishVatRateResponse400 | publishVatRateResponse403 | publishVatRateResponse409
-) & {
-  headers: Headers;
 };
 
 export type restoreWorkflowReportResponse422 = {
@@ -18186,43 +18104,6 @@ export type restoreWorkflowReportResponseError = (
   | restoreWorkflowReportResponse422
 ) & {
   headers: Headers;
-};
-
-export type publishVatRateResponse = publishVatRateResponseSuccess | publishVatRateResponseError;
-
-export const getPublishVatRateUrl = () => {
-  return `/api/v1/admin/vat-rates`;
-};
-
-export const publishVatRate = async (
-  publishVatRateRequest: PublishVatRateRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<publishVatRateResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<publishVatRateResponse>(getPublishVatRateUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(publishVatRateRequest),
-  });
 };
 
 export type restoreWorkflowReportResponse =
@@ -18565,6 +18446,125 @@ export const dismissWorkflowReport = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type getVatRateTimelineResponse200 = {
+  data: VatRateTimelineResponse;
+  status: 200;
+};
+
+export type getVatRateTimelineResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getVatRateTimelineResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getVatRateTimelineResponseSuccess = getVatRateTimelineResponse200 & {
+  headers: Headers;
+};
+export type getVatRateTimelineResponseError = (
+  getVatRateTimelineResponse400 | getVatRateTimelineResponse403
+) & {
+  headers: Headers;
+};
+
+export type getVatRateTimelineResponse =
+  getVatRateTimelineResponseSuccess | getVatRateTimelineResponseError;
+
+export const getGetVatRateTimelineUrl = (params?: GetVatRateTimelineParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/vat-rates?${stringifiedParams}`
+    : `/api/v1/admin/vat-rates`;
+};
+
+export const getVatRateTimeline = async (
+  params?: GetVatRateTimelineParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getVatRateTimelineResponse> => {
+  return customFetch<getVatRateTimelineResponse>(getGetVatRateTimelineUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type publishVatRateResponse200 = {
+  data: VatRatePublishedResponse;
+  status: 200;
+};
+
+export type publishVatRateResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type publishVatRateResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type publishVatRateResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type publishVatRateResponseSuccess = publishVatRateResponse200 & {
+  headers: Headers;
+};
+export type publishVatRateResponseError = (
+  publishVatRateResponse400 | publishVatRateResponse403 | publishVatRateResponse409
+) & {
+  headers: Headers;
+};
+
+export type publishVatRateResponse = publishVatRateResponseSuccess | publishVatRateResponseError;
+
+export const getPublishVatRateUrl = () => {
+  return `/api/v1/admin/vat-rates`;
+};
+
+export const publishVatRate = async (
+  publishVatRateRequest: PublishVatRateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<publishVatRateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<publishVatRateResponse>(getPublishVatRateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publishVatRateRequest),
   });
 };
 
@@ -25377,6 +25377,33 @@ export const getBillingTransactionByOrder = async (
   );
 };
 
+export type listTopupPackagesResponse200 = {
+  data: TopupPackageListResponse;
+  status: 200;
+};
+
+export type listTopupPackagesResponseSuccess = listTopupPackagesResponse200 & {
+  headers: Headers;
+};
+export type listTopupPackagesResponse = listTopupPackagesResponseSuccess;
+
+export const getListTopupPackagesUrl = () => {
+  return `/api/v1/billing/topup-packages`;
+};
+
+/**
+ * Anyone may read it. Packages by position, then price.
+ * @summary List the top-up packages on sale
+ */
+export const listTopupPackages = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTopupPackagesResponse> => {
+  return customFetch<listTopupPackagesResponse>(getListTopupPackagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getDefaultBillingProfileResponse200 = {
   data: DefaultBillingProfileResponse;
   status: 200;
@@ -25414,28 +25441,28 @@ export const getDefaultBillingProfile = async (
   });
 };
 
-export type listTopupPackagesResponse200 = {
-  data: TopupPackageListResponse;
+export type listBillingPlansResponse200 = {
+  data: PlanListResponse;
   status: 200;
 };
 
-export type listTopupPackagesResponseSuccess = listTopupPackagesResponse200 & {
+export type listBillingPlansResponseSuccess = listBillingPlansResponse200 & {
   headers: Headers;
 };
-export type listTopupPackagesResponse = listTopupPackagesResponseSuccess;
+export type listBillingPlansResponse = listBillingPlansResponseSuccess;
 
-export const getListTopupPackagesUrl = () => {
-  return `/api/v1/billing/topup-packages`;
+export const getListBillingPlansUrl = () => {
+  return `/api/v1/billing/plans`;
 };
 
 /**
- * Anyone may read it. Packages by position, then price.
- * @summary List the top-up packages on sale
+ * Anyone may read it. Tiers by position, each with the cycles it is sold on.
+ * @summary List the plans on sale
  */
-export const listTopupPackages = async (
+export const listBillingPlans = async (
   options?: Parameters<typeof customFetch>[1],
-): Promise<listTopupPackagesResponse> => {
-  return customFetch<listTopupPackagesResponse>(getListTopupPackagesUrl(), {
+): Promise<listBillingPlansResponse> => {
+  return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
     ...options,
     method: 'GET',
   });
@@ -25551,33 +25578,6 @@ export const getPurchaseAgreement = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getPurchaseAgreementResponse> => {
   return customFetch<getPurchaseAgreementResponse>(getGetPurchaseAgreementUrl(transactionId), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type listBillingPlansResponse200 = {
-  data: PlanListResponse;
-  status: 200;
-};
-
-export type listBillingPlansResponseSuccess = listBillingPlansResponse200 & {
-  headers: Headers;
-};
-export type listBillingPlansResponse = listBillingPlansResponseSuccess;
-
-export const getListBillingPlansUrl = () => {
-  return `/api/v1/billing/plans`;
-};
-
-/**
- * Anyone may read it. Tiers by position, each with the cycles it is sold on.
- * @summary List the plans on sale
- */
-export const listBillingPlans = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listBillingPlansResponse> => {
-  return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
     ...options,
     method: 'GET',
   });
