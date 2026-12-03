@@ -27,7 +27,7 @@ fail() {
 csp_of() {
   curl -fsS -D - -o /dev/null "$1" \
     | tr -d '\r' \
-    | awk -F': ' 'tolower($1) == "content-security-policy" { print $2 }' \
+    | awk 'tolower($1) == "content-security-policy:" { sub(/^[^ ]+ /, ""); print }' \
     | sed -E 's/ +;/;/g; s/ +/ /g'
 }
 

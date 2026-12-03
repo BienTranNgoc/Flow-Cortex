@@ -2947,6 +2947,14 @@ export interface ChatCardConfirmed {
   card?: ChatMessage;
 }
 
+export interface StepUpProofRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof: string;
+}
+
 export interface TotpSetupResponse {
   secret: string;
   otpauthUri: string;
@@ -2962,6 +2970,10 @@ export interface TotpCodeRequest {
   code: string;
 }
 
+export interface TotpRecoveryCodesResponse {
+  recoveryCodes: string[];
+}
+
 export interface TotpEnableRequest {
   /**
    * @minLength 0
@@ -2974,18 +2986,6 @@ export interface TotpEnableRequest {
    * @maxLength 128
    */
   stepUpProof: string;
-}
-
-export interface StepUpProofRequest {
-  /**
-   * @minLength 0
-   * @maxLength 128
-   */
-  stepUpProof: string;
-}
-
-export interface TotpRecoveryCodesResponse {
-  recoveryCodes: string[];
 }
 
 export interface TotpEnableResponse {

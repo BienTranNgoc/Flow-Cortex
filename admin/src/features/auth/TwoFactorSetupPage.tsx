@@ -147,10 +147,10 @@ function PasswordForm({ pending, failure, onSubmit }: Readonly<PasswordFormProps
       aria-label={t('auth.setup.title')}
       className="auth-form"
     >
-      <p className="two-factor-setup__note">{t('auth.setup.passwordHint')}</p>
+      <p className="two-factor-setup__note">{t('auth.setup.confirmHint')}</p>
       <div className="auth-form__field">
         <label htmlFor="setup-password" className="auth-form__label">
-          {t('auth.setup.password')}
+          {t('auth.setup.confirmLabel')}
         </label>
         <input
           id="setup-password"
@@ -182,7 +182,7 @@ function PasswordForm({ pending, failure, onSubmit }: Readonly<PasswordFormProps
           </>
         ) : (
           <>
-            {t('auth.setup.passwordSubmit')}
+            {t('auth.setup.confirmSubmit')}
             <ArrowRight aria-hidden="true" size={16} />
           </>
         )}

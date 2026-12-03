@@ -281,8 +281,8 @@ describe('TwoFactorSetupPage', () => {
       renderSetup();
 
       expect(await screen.findByRole('heading', { name: viAuth.setup.title })).toBeInTheDocument();
-      await user.type(await screen.findByLabelText(viAuth.setup.password), 'correct horse');
-      await user.click(screen.getByRole('button', { name: viAuth.setup.passwordSubmit }));
+      await user.type(await screen.findByLabelText(viAuth.setup.confirmLabel), 'correct horse');
+      await user.click(screen.getByRole('button', { name: viAuth.setup.confirmSubmit }));
       expect(await screen.findByLabelText(viAuth.setup.code)).toBeInTheDocument();
       expect(screen.getByRole('img', { name: viAuth.setup.qrAlt })).toBeInTheDocument();
     } finally {
