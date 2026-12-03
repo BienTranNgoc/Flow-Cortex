@@ -14,6 +14,11 @@ import enRunHistory from '../locales/en/runHistory.json';
 import enNotifications from '../locales/en/notifications.json';
 import enSupport from '../locales/en/support.json';
 import enWorkflow from '../locales/en/workflow.json';
+import enWorkflowBuilder from '../locales/en/workflowBuilder.json';
+import enVersions from '../locales/en/versions.json';
+import enSchedules from '../locales/en/schedules.json';
+import enBatches from '../locales/en/batches.json';
+import enRunResume from '../locales/en/runResume.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
 import viChat from '../locales/vi/chat.json';
@@ -29,6 +34,11 @@ import viRunHistory from '../locales/vi/runHistory.json';
 import viNotifications from '../locales/vi/notifications.json';
 import viSupport from '../locales/vi/support.json';
 import viWorkflow from '../locales/vi/workflow.json';
+import viWorkflowBuilder from '../locales/vi/workflowBuilder.json';
+import viVersions from '../locales/vi/versions.json';
+import viSchedules from '../locales/vi/schedules.json';
+import viBatches from '../locales/vi/batches.json';
+import viRunResume from '../locales/vi/runResume.json';
 
 export type { Locale } from '@flow-cortex/i18n';
 
@@ -49,6 +59,11 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     driveMemory: viDriveMemory,
     billing: viBilling,
     legal: viLegal,
+    workflowBuilder: viWorkflowBuilder,
+    versions: viVersions,
+    schedules: viSchedules,
+    batches: viBatches,
+    runResume: viRunResume,
   },
   en: {
     common: enCommon,
@@ -66,6 +81,11 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     driveMemory: enDriveMemory,
     billing: enBilling,
     legal: enLegal,
+    workflowBuilder: enWorkflowBuilder,
+    versions: enVersions,
+    schedules: enSchedules,
+    batches: enBatches,
+    runResume: enRunResume,
   },
 });
 
