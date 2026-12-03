@@ -18,18 +18,24 @@ import { ProductVideoRunHeader } from './ProductVideoRunHeader';
 import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
 import {
   findFinalVideoArtifact,
+  isMcProductVideoRun,
   isProductVideoRun,
   parseProductBrief,
 } from './productVideoSchemas';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
+import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
 import { RunLogPanel } from './RunLogPanel';
+import { RunMetaRow } from './RunMetaRow';
+import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { StepDetail } from './StepDetail';
 import { StopRunDialog } from './StopRunDialog';
 import { looksLikeJson } from './runCanvasModel';
 import {
+  RUN_INPUT_KEY,
   choiceTakenBack,
+  inputPicked,
   needsYouStep,
   selectedStep,
   stateWord,
@@ -144,6 +150,31 @@ function isFocusRequest(state: unknown): boolean {
   );
 }
 
+function findMcKeyframeStep(
+  steps: NonNullable<RunResponse['steps']>,
+  isMcTemplate: boolean,
+  waitingStep: NonNullable<RunResponse['steps']>[number] | undefined,
+) {
+  if (!isMcTemplate || waitingStep?.type !== 'APPROVAL_CHECKPOINT' || waitingStep.stepOrder === undefined) {
+    return undefined;
+  }
+  return steps.find(
+    (s) => s.stepOrder === waitingStep.stepOrder! - 1 && s.type === 'generate_keyframe',
+  );
+}
+
+function isSingleShotProductVideo(
+  steps: NonNullable<RunResponse['steps']>,
+  isProductVideo: boolean,
+  isMcTemplate: boolean,
+): boolean {
+  return (
+    isProductVideo &&
+    !isMcTemplate &&
+    steps.filter((s) => s.type === 'generate_video').length === 1
+  );
+}
+
 interface RunViewProps {
   run: RunResponse;
   runId: string;
@@ -154,6 +185,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const { t } = useTranslation();
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const inputPanelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -185,21 +217,28 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const capabilitiesQuery = useCapabilitiesQuery();
   const isProductVideo = isProductVideoRun(run, capabilitiesQuery.data?.productVideoWorkflowId);
+  const isMcTemplate = isMcProductVideoRun(run);
+  const waitingStep = needsYouStep(steps, run.status);
+  const keyframeStep = findMcKeyframeStep(steps, isMcTemplate, waitingStep);
   const selectedState = selected ? stepState(selected, steps, run.status) : undefined;
-  const announcement =
-    selected && selectedState
-      ? `${stepLabel(selected, t, steps, isProductVideo)}, ${stateWord(selectedState, t)}`
-      : '';
+  // The run input is shown only where the canvas is, and never on a Product Video run.
+  const inputShown = wide && !isProductVideo && inputPicked(steps, run.status, choice);
+  let announcement = '';
+  if (inputShown) {
+    announcement = t('workflow.inputPanel.title');
+  } else if (selected && selectedState) {
+    announcement = `${stepLabel(selected, t, steps, isProductVideo)}, ${stateWord(selectedState, t)}`;
+  }
 
-  const selectedKey = selected && stepKey(selected);
+  const shownKey = inputShown ? RUN_INPUT_KEY : selected && stepKey(selected);
   const [announced, setAnnounced] = useState('');
-  const previousKey = useRef(selectedKey);
+  const previousKey = useRef(shownKey);
   useEffect(() => {
-    if (previousKey.current !== selectedKey) {
-      previousKey.current = selectedKey;
+    if (previousKey.current !== shownKey) {
+      previousKey.current = shownKey;
       setAnnounced(announcement);
     }
-  }, [selectedKey, announcement]);
+  }, [shownKey, announcement]);
 
   const startsWithUpload = steps[0]?.mode === 'remote';
   const fileName =
@@ -211,17 +250,31 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const finalVideo =
     isProductVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
 
+  // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
+  // the render the pick causes.
+  const scrollPending = useRef(false);
+  useEffect(() => {
+    if (!scrollPending.current) {
+      return;
+    }
+    scrollPending.current = false;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (inputShown ? inputPanelRef : panelRef).current?.scrollIntoView({
+      block: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  });
+
   const onSelect = (stepId: string) => {
     const waitingOn = needsYouStep(steps, run.status);
+    scrollPending.current = true;
     setChoice({
       stepId,
       runStatus: run.status,
       needsYouId: waitingOn && stepKey(waitingOn),
     });
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panelRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   };
 
   const pipelineSteps = steps.map((step) => ({
@@ -229,20 +282,43 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     name: stepLabel(step, t, steps, isProductVideo),
     run: step,
   }));
+  // The step details stay mounted behind the input panel, so an unsaved approval edit survives a look
+  // at the input.
   const detail = selected && (
     <div className="run-layout-detail">
-      <StepDetail
-        id={panelId}
-        panelRef={panelRef}
-        runId={runId}
-        step={selected}
-        awaitingApproval={needsYouStep(steps, run.status) !== undefined}
-        needsYou={selectedState === 'needs-you'}
-        fileName={fileName}
-        isProductVideo={isProductVideo}
-        stepTitle={stepLabel(selected, t, steps, isProductVideo)}
-        productName={brief?.productName}
-      />
+      {inputShown && (
+        <RunInputPanel id={panelId} panelRef={inputPanelRef} run={run} runId={runId} />
+      )}
+      <div hidden={inputShown}>
+        <StepDetail
+          id={inputShown ? `${panelId}-step` : panelId}
+          panelRef={panelRef}
+          runId={runId}
+          step={selected}
+          awaitingApproval={waitingStep !== undefined}
+          needsYou={selectedState === 'needs-you'}
+          state={stepState(selected, steps, run.status)}
+          position={stepPosition(steps, selected)}
+          name={stepLabel(selected, t, steps, isProductVideo)}
+          runStatus={run.status}
+          runStartedAt={run.startedAt}
+          fileName={fileName}
+          isProductVideo={isProductVideo}
+          isMcTemplate={isMcTemplate}
+          isSingleShot={isSingleShotProductVideo(steps, isProductVideo, isMcTemplate)}
+          keyframeStep={keyframeStep}
+          stepTitle={stepLabel(selected, t, steps, isProductVideo)}
+          productName={brief?.productName}
+          onReopenScript={() => {
+            const cp1 = steps.find(
+              (s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT',
+            );
+            if (cp1) {
+              onSelect(stepKey(cp1));
+            }
+          }}
+        />
+      </div>
     </div>
   );
 
@@ -272,6 +348,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       ) : (
         <>
           <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
+          <RunMetaRow run={run} />
           {stopButton}
         </>
       )}
@@ -300,6 +377,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           workflowId={backTo}
           renderStep={finalVideo.step}
           artifact={finalVideo.artifact}
+          steps={steps}
         />
       )}
       {selected && wide && (
@@ -312,9 +390,10 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
             <RunCanvas
               run={run}
               steps={pipelineSteps}
-              selectedId={stepKey(selected)}
+              selectedId={shownKey}
               onSelect={onSelect}
               panelId={panelId}
+              inputSelectable={!isProductVideo}
             />
           </div>
           <RunSplitHandle binding={split.handle} />
