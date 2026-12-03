@@ -57,6 +57,27 @@ describe('ProfilePage', () => {
     expect(screen.queryByRole('button', { name: 'Request deletion' })).not.toBeInTheDocument();
   });
 
+  it('shows row placeholders in a busy region, with the loading label, while the profile loads', async () => {
+    let release: (reply: FakeReply) => void = () => undefined;
+    stubApi({
+      'GET /api/v1/auth/me': () =>
+        new Promise<FakeReply>((resolve) => {
+          release = resolve;
+        }),
+    });
+
+    const { container } = renderProfile();
+
+    const busy = screen.getByRole('status');
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveTextContent('Loading…');
+    expect(busy.querySelector('.skeleton-row')).not.toBeNull();
+
+    release({ status: 200, body: ME });
+    expect(await screen.findByRole('heading', { name: 'Identity' })).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull());
+  });
+
   it('offers no API key, since the backend issues none', async () => {
     stubApi({ 'GET /api/v1/auth/me': { status: 200, body: ME } });
 

@@ -391,6 +391,14 @@ export const MeResponsePermissionsItem = {
   useraccountexport: 'user.account.export',
   contenttrend_templateview: 'content.trend_template.view',
   contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
 } as const;
 
 export interface MeResponse {
@@ -783,6 +791,14 @@ export const RoleResponsePermissionsItem = {
   useraccountexport: 'user.account.export',
   contenttrend_templateview: 'content.trend_template.view',
   contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
 } as const;
 
 export interface RoleResponse {
@@ -1072,6 +1088,144 @@ export interface AiModel {
   updatedAt: string;
 }
 
+export interface CatalogCapabilityRequest {
+  /**
+   * @minLength 1
+   * @pattern ^(ingest|analyze|generate|transform|present|review|deliver|control)$
+   */
+  category: string;
+  /**
+   * @minLength 1
+   * @pattern ^(input|generate|edit|replace|analyze|deliver|control)$
+   */
+  uiGroup: string;
+  /** @pattern ^[a-z0-9-]{1,64}$ */
+  uiIcon?: string;
+}
+
+export interface CatalogCapability {
+  capability: string;
+  category: string;
+  uiGroup: string;
+  /** @nullable */
+  uiIcon?: string | null;
+  registered: boolean;
+  modelCount: number;
+  enabledModelCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogModelReplaceRequest {
+  /**
+   * @minLength 1
+   * @pattern ^[a-z0-9._-]{1,64}$
+   */
+  providerKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  vendorLabel?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  makerLabel?: string;
+  /**
+   * @minLength 1
+   * @pattern ^(text|image|video|audio|transform|deliver|ingest|control)$
+   */
+  mode: string;
+  enabled?: boolean;
+  notImplemented?: boolean;
+}
+
+export type ModelDescriptorInputModalitiesItem =
+  (typeof ModelDescriptorInputModalitiesItem)[keyof typeof ModelDescriptorInputModalitiesItem];
+
+export const ModelDescriptorInputModalitiesItem = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+  pdf: 'pdf',
+} as const;
+
+export interface ModelDescriptorLimits {
+  context: number;
+  output: number;
+}
+
+export type ModelDescriptorStructuredOutput =
+  (typeof ModelDescriptorStructuredOutput)[keyof typeof ModelDescriptorStructuredOutput];
+
+export const ModelDescriptorStructuredOutput = {
+  response_schema: 'response_schema',
+  none: 'none',
+} as const;
+
+export type ModelDescriptorThinkingKnob =
+  (typeof ModelDescriptorThinkingKnob)[keyof typeof ModelDescriptorThinkingKnob];
+
+export const ModelDescriptorThinkingKnob = {
+  budget: 'budget',
+  level: 'level',
+  none: 'none',
+} as const;
+
+export interface ModelDescriptorThinking {
+  knob: ModelDescriptorThinkingKnob;
+  values: string[];
+  /** @nullable */
+  defaultValue?: string | null;
+}
+
+export type ModelDescriptorStatus =
+  (typeof ModelDescriptorStatus)[keyof typeof ModelDescriptorStatus];
+
+export const ModelDescriptorStatus = {
+  stable: 'stable',
+  preview: 'preview',
+  deprecated: 'deprecated',
+} as const;
+
+export interface ModelDescriptor {
+  id: string;
+  providerKey: string;
+  family: string;
+  inputModalities: ModelDescriptorInputModalitiesItem[];
+  limits: ModelDescriptorLimits;
+  functionCalling: boolean;
+  structuredOutput: ModelDescriptorStructuredOutput;
+  thinking: ModelDescriptorThinking;
+  temperatureSupported: boolean;
+  status: ModelDescriptorStatus;
+  /** @nullable */
+  shutdownDate?: string | null;
+  /** @nullable */
+  successorId?: string | null;
+  /** @nullable */
+  rateCardRef?: string | null;
+}
+
+export interface CatalogModel {
+  capability: string;
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel?: string | null;
+  /** @nullable */
+  makerLabel?: string | null;
+  mode: string;
+  enabled: boolean;
+  notImplemented: boolean;
+  /** @nullable */
+  descriptor?: ModelDescriptor;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DeletionBlockConditionUpdate {
   enabled: boolean;
   /**
@@ -1262,6 +1416,51 @@ export interface RunStepChildResponse {
   outputs: RunStepOutputResponse[];
 }
 
+export type RunStepFailureResponseCategory =
+  (typeof RunStepFailureResponseCategory)[keyof typeof RunStepFailureResponseCategory];
+
+export const RunStepFailureResponseCategory = {
+  validation: 'validation',
+  handoff: 'handoff',
+  configuration: 'configuration',
+  contract: 'contract',
+  review_rejected: 'review_rejected',
+  insufficient_credits: 'insufficient_credits',
+  timeout: 'timeout',
+  provider_error: 'provider_error',
+  quota_exceeded: 'quota_exceeded',
+  unavailable: 'unavailable',
+  processing: 'processing',
+  internal: 'internal',
+} as const;
+
+export type RunStepFailureResponseSource =
+  (typeof RunStepFailureResponseSource)[keyof typeof RunStepFailureResponseSource];
+
+export const RunStepFailureResponseSource = {
+  user: 'user',
+  provider: 'provider',
+  system: 'system',
+} as const;
+
+export type RunStepFailureResponseRecovery =
+  (typeof RunStepFailureResponseRecovery)[keyof typeof RunStepFailureResponseRecovery];
+
+export const RunStepFailureResponseRecovery = {
+  retry: 'retry',
+  top_up: 'top_up',
+  change_input: 'change_input',
+  edit_workflow: 'edit_workflow',
+  none: 'none',
+} as const;
+
+export interface RunStepFailureResponse {
+  category: RunStepFailureResponseCategory;
+  source: RunStepFailureResponseSource;
+  retryable: boolean;
+  recovery: RunStepFailureResponseRecovery;
+}
+
 export interface RunStepResponse {
   id?: string;
   stepOrder?: number;
@@ -1280,6 +1479,7 @@ export interface RunStepResponse {
   outputs: RunStepOutputResponse[];
   mode: RunStepResponseMode;
   children: RunStepChildResponse[];
+  failure?: RunStepFailureResponse;
 }
 
 export interface RunResponse {
@@ -1375,6 +1575,33 @@ export interface UploadResponse {
   headers: UploadResponseHeaders;
   expiresAt: string;
   maxBytes: number;
+}
+
+export type ReportWorkflowRequestReason =
+  (typeof ReportWorkflowRequestReason)[keyof typeof ReportWorkflowRequestReason];
+
+export const ReportWorkflowRequestReason = {
+  spam: 'spam',
+  harmful: 'harmful',
+  scam: 'scam',
+  inappropriate: 'inappropriate',
+  copyright: 'copyright',
+  pii_data_leak: 'pii_data_leak',
+  misleading: 'misleading',
+  other: 'other',
+} as const;
+
+export interface ReportWorkflowRequest {
+  reason?: ReportWorkflowRequestReason;
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  details?: string | null;
+}
+
+export interface ReportWorkflowResponse {
+  reported: boolean;
 }
 
 export type ShareSettingsResponseVisibility =
@@ -1846,6 +2073,58 @@ export interface ProductVideoRunRequest {
    */
   uploadIds: string[];
   video: VideoConfig;
+  acknowledgeCost?: boolean;
+  /** @pattern showroom-v1|mc-v1 */
+  templateId?: string;
+  /** @pattern male|female */
+  voiceGender?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  mcPresetId?: string;
+  mcUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  backgroundUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  /** @pattern voice_bgm|music_only */
+  audioMode?: string;
+}
+
+export interface RedoProductVideoRequest {
+  /**
+   * @minItems 0
+   * @maxItems 3
+   * @items.exclusiveMinimum 0
+   */
+  redoSteps: number[];
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
+}
+
+export interface RegenerateKeyframeRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
   acknowledgeCost?: boolean;
 }
 
@@ -2976,6 +3255,144 @@ export interface VatRatePublishedResponse {
   publishedRateId: string;
 }
 
+export interface ModerationRequest {
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  reason?: string | null;
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  internalNote?: string | null;
+}
+
+export type ModerationHistoryEntryResponseAction =
+  (typeof ModerationHistoryEntryResponseAction)[keyof typeof ModerationHistoryEntryResponseAction];
+
+export const ModerationHistoryEntryResponseAction = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export type ModerationHistoryEntryResponseSource =
+  (typeof ModerationHistoryEntryResponseSource)[keyof typeof ModerationHistoryEntryResponseSource];
+
+export const ModerationHistoryEntryResponseSource = {
+  report: 'report',
+  direct: 'direct',
+} as const;
+
+export type ModerationHistoryEntryResponseModerationStatus =
+  (typeof ModerationHistoryEntryResponseModerationStatus)[keyof typeof ModerationHistoryEntryResponseModerationStatus];
+
+export const ModerationHistoryEntryResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ModerationHistoryEntryResponse {
+  id: string;
+  action: ModerationHistoryEntryResponseAction;
+  source: ModerationHistoryEntryResponseSource;
+  reportId?: string;
+  moderatorId: string;
+  moderatorName?: string;
+  reason?: string;
+  internalNote?: string;
+  moderationStatus: ModerationHistoryEntryResponseModerationStatus;
+  createdAt: string;
+}
+
+export interface ModerationPersonResponse {
+  id: string;
+  name?: string;
+  email?: string;
+}
+
+export interface ModerationReviewerResponse {
+  id: string;
+  name?: string;
+}
+
+export type ReportedWorkflowResponseStatus =
+  (typeof ReportedWorkflowResponseStatus)[keyof typeof ReportedWorkflowResponseStatus];
+
+export const ReportedWorkflowResponseStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type ReportedWorkflowResponseVisibility =
+  (typeof ReportedWorkflowResponseVisibility)[keyof typeof ReportedWorkflowResponseVisibility];
+
+export const ReportedWorkflowResponseVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type ReportedWorkflowResponseModerationStatus =
+  (typeof ReportedWorkflowResponseModerationStatus)[keyof typeof ReportedWorkflowResponseModerationStatus];
+
+export const ReportedWorkflowResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ReportedWorkflowResponse {
+  id: string;
+  name: string;
+  status: ReportedWorkflowResponseStatus;
+  visibility: ReportedWorkflowResponseVisibility;
+  moderationStatus: ReportedWorkflowResponseModerationStatus;
+  deleted: boolean;
+  owner: ModerationPersonResponse;
+}
+
+export type WorkflowReportDetailResponseStatus =
+  (typeof WorkflowReportDetailResponseStatus)[keyof typeof WorkflowReportDetailResponseStatus];
+
+export const WorkflowReportDetailResponseStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type WorkflowReportDetailResponseResolution =
+  (typeof WorkflowReportDetailResponseResolution)[keyof typeof WorkflowReportDetailResponseResolution];
+
+export const WorkflowReportDetailResponseResolution = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export interface WorkflowReportDetailResponse {
+  id: string;
+  reason: string;
+  details?: string;
+  status: WorkflowReportDetailResponseStatus;
+  resolution?: WorkflowReportDetailResponseResolution;
+  reviewedAt?: string;
+  createdAt: string;
+  reporter: ModerationPersonResponse;
+  reviewer?: ModerationReviewerResponse;
+  workflow: ReportedWorkflowResponse;
+  internalNote?: string;
+  history: ModerationHistoryEntryResponse[];
+}
+
 export interface AdminTrendTagCreateRequest {
   /**
    * @minLength 0
@@ -3096,6 +3513,20 @@ export interface CreateRoleRequest {
   permissionKeys?: string[];
 }
 
+export type ModerationOutcomeResponseModerationStatus =
+  (typeof ModerationOutcomeResponseModerationStatus)[keyof typeof ModerationOutcomeResponseModerationStatus];
+
+export const ModerationOutcomeResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ModerationOutcomeResponse {
+  id: string;
+  moderationStatus: ModerationOutcomeResponseModerationStatus;
+}
+
 export interface RegisterContentMediaRequest {
   /** The upload id of a granted, uploaded file */
   uploadId: string;
@@ -3172,6 +3603,37 @@ export interface ProbeResult {
   latencyMs?: number;
   outputTokens?: number;
   missingSettings?: string[];
+}
+
+export interface CatalogModelCreateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  modelKey: string;
+  /**
+   * @minLength 1
+   * @pattern ^[a-z0-9._-]{1,64}$
+   */
+  providerKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  vendorLabel?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  makerLabel?: string;
+  /**
+   * @minLength 1
+   * @pattern ^(text|image|video|audio|transform|deliver|ingest|control)$
+   */
+  mode: string;
+  enabled?: boolean;
+  notImplemented?: boolean;
 }
 
 export interface AdminAccountResponse {
@@ -3762,6 +4224,49 @@ export interface PageViewUserResponse {
   total: number;
 }
 
+export interface IdentityResponse {
+  id?: string;
+  email?: string;
+  name?: string;
+}
+
+export type ActivityItemResponseSource =
+  (typeof ActivityItemResponseSource)[keyof typeof ActivityItemResponseSource];
+
+export const ActivityItemResponseSource = {
+  admin_action: 'admin_action',
+  auth: 'auth',
+  workflow: 'workflow',
+  workflow_run: 'workflow_run',
+  support_request: 'support_request',
+} as const;
+
+export type ActivityItemResponseActorType =
+  (typeof ActivityItemResponseActorType)[keyof typeof ActivityItemResponseActorType];
+
+export const ActivityItemResponseActorType = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export interface ActivityItemResponse {
+  id?: string;
+  source?: ActivityItemResponseSource;
+  action?: string;
+  actorType?: ActivityItemResponseActorType;
+  actorLabel?: string;
+  objectType?: string;
+  objectId?: string;
+  objectLabel?: string;
+  status?: string;
+  occurredAt?: string;
+}
+
+export interface ActivityPageResponse {
+  items?: ActivityItemResponse[];
+  nextCursor?: string;
+}
+
 export interface UserStats {
   total?: number;
   active?: number;
@@ -4025,6 +4530,35 @@ export interface RunTrayResponse {
 export interface CurrentImages {
   avatar?: ProfileImageView;
   cover?: ProfileImageView;
+}
+
+export interface BackgroundPreset {
+  id?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface McPreset {
+  id?: string;
+  voiceGender?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface TemplateSpec {
+  id?: string;
+  version?: number;
+  estimatedCredits?: number;
+  maxProductImages?: number;
+  requiredRoles?: string[];
+  optionalRoles?: string[];
+  available?: boolean;
+}
+
+export interface TemplatesResponse {
+  templates?: TemplateSpec[];
+  mcPresets?: McPreset[];
+  backgroundPresets?: BackgroundPreset[];
 }
 
 export interface OnboardingSampleWorkflow {
@@ -4875,6 +5409,67 @@ export interface AgreementDetailResponse {
   seoMeta: JsonNode;
 }
 
+export interface TopupPackageItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  descriptionEn: string | null;
+  /** @nullable */
+  eyebrow: string | null;
+  /** @nullable */
+  eyebrowEn: string | null;
+  priceVnd: number;
+  credits: number;
+  /** @nullable */
+  groupKey: string | null;
+  sortOrder: number;
+}
+
+export interface TopupPackageListResponse {
+  data: TopupPackageItem[];
+}
+
+export type PlanCycleBillingCycle =
+  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
+
+export const PlanCycleBillingCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export interface PlanCycle {
+  billingCycle: PlanCycleBillingCycle;
+  priceVnd: number;
+  includedCreditsPerMonth: number;
+}
+
+export interface PlanMarketingFeatures {
+  vi: string[];
+  en: string[];
+}
+
+export interface PlanItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  taglineVi: string | null;
+  /** @nullable */
+  taglineEn: string | null;
+  marketingFeatures: PlanMarketingFeatures;
+  isPopular: boolean;
+  cycles: PlanCycle[];
+}
+
+export interface PlanListResponse {
+  data: PlanItem[];
+}
+
 export interface PageViewBatchResponse {
   items: BatchResponse[];
   page: number;
@@ -5101,6 +5696,48 @@ export interface VatRateTimelineResponse {
   jurisdiction: string;
   category: string;
   rates: VatRateView[];
+}
+
+export type WorkflowReportRowResponseStatus =
+  (typeof WorkflowReportRowResponseStatus)[keyof typeof WorkflowReportRowResponseStatus];
+
+export const WorkflowReportRowResponseStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type WorkflowReportRowResponseResolution =
+  (typeof WorkflowReportRowResponseResolution)[keyof typeof WorkflowReportRowResponseResolution];
+
+export const WorkflowReportRowResponseResolution = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export interface WorkflowReportRowResponse {
+  id: string;
+  reason: string;
+  details?: string;
+  status: WorkflowReportRowResponseStatus;
+  resolution?: WorkflowReportRowResponseResolution;
+  reviewedAt?: string;
+  createdAt: string;
+  reporter: ModerationPersonResponse;
+  reviewer?: ModerationReviewerResponse;
+  workflow: ReportedWorkflowResponse;
+}
+
+export interface PageViewWorkflowReportRowResponse {
+  items: WorkflowReportRowResponse[];
+  page: number;
+  size: number;
+  total: number;
 }
 
 export interface AdminTrendTaxonomy {
@@ -5335,6 +5972,14 @@ export const PermissionCatalogEntryKey = {
   useraccountexport: 'user.account.export',
   contenttrend_templateview: 'content.trend_template.view',
   contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -5470,6 +6115,43 @@ export interface ContentDocumentRevision {
   createdAt: string;
 }
 
+export interface AuditLogItem {
+  id?: string;
+  occurredAt?: string;
+  actorUserId?: string;
+  /** @nullable */
+  actorEmail?: string | null;
+  /** @nullable */
+  actorName?: string | null;
+  action?: string;
+  resourceType?: string;
+  /** @nullable */
+  resourceId?: string | null;
+  /** @nullable */
+  resourceLabel?: string | null;
+  /** @nullable */
+  changeSummary?: JsonNode;
+  status?: string;
+  /** @nullable */
+  errorCode?: string | null;
+  /** @nullable */
+  ip?: string | null;
+  /** @nullable */
+  userAgent?: string | null;
+  origin?: string;
+}
+
+export interface AuditLogPage {
+  items?: AuditLogItem[];
+  /** @nullable */
+  nextCursor?: string | null;
+}
+
+export interface AuditLogFacets {
+  actions?: string[];
+  resourceTypes?: string[];
+}
+
 export interface AdminAssignee {
   id: string;
   email: string;
@@ -5515,6 +6197,18 @@ export interface VendorModels {
 
 export interface PageViewAiModel {
   items: AiModel[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface CatalogCapabilityList {
+  capabilities: CatalogCapability[];
+  uncatalogued: string[];
+}
+
+export interface PageViewCatalogModel {
+  items: CatalogModel[];
   page: number;
   size: number;
   total: number;
@@ -5569,6 +6263,33 @@ export type ApiTokenDailyLimitResponse = ProblemDetail;
  * Optional on POST and PATCH made with a personal access token. A repeat of the same request within 24 hours returns the stored answer with Idempotent-Replayed: true.
  */
 export type IdempotencyKeyParameter = string;
+
+export type GetAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
+
+export type ReplaceAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
+
+export type DeleteAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
 
 export type ListWorkflowVersionsParams = {
   /**
@@ -5796,6 +6517,19 @@ export type ListAdminAiModelsParams = {
   size?: number;
 };
 
+export type ListAdminAiCatalogModelsParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
 export type GetWorkflowParams = {
   key?: string;
 };
@@ -5876,6 +6610,15 @@ export type ListBookmarkedWorkflowsParams = {
    * @maximum 50
    */
   size?: number;
+};
+
+export type GetUserActivityParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string;
 };
 
 export type ExportUsersParams = {
@@ -6482,6 +7225,39 @@ export const ExportAdminWorkflowsStatus = {
   published: 'published',
 } as const;
 
+export type ListWorkflowReportsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @pattern pending|dismissed|resolved|hidden|removed
+   */
+  status?: ListWorkflowReportsStatus;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q?: string;
+};
+
+export type ListWorkflowReportsStatus =
+  (typeof ListWorkflowReportsStatus)[keyof typeof ListWorkflowReportsStatus];
+
+export const ListWorkflowReportsStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
 export type ListAdminSupportRequestsParams = {
   status?: ListAdminSupportRequestsStatus;
   type?: ListAdminSupportRequestsType;
@@ -6773,6 +7549,48 @@ export type ListContentDocumentRevisionsParams = {
    */
   size?: number;
 };
+
+export type ListAuditLogParams = {
+  q?: string;
+  action?: string;
+  resourceType?: string;
+  resourceId?: string;
+  actorUserId?: string;
+  status?: ListAuditLogStatus;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListAuditLogStatus = (typeof ListAuditLogStatus)[keyof typeof ListAuditLogStatus];
+
+export const ListAuditLogStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
+
+export type ExportAuditLogParams = {
+  q?: string;
+  action?: string;
+  resourceType?: string;
+  resourceId?: string;
+  actorUserId?: string;
+  status?: ExportAuditLogStatus;
+  from?: string;
+  to?: string;
+};
+
+export type ExportAuditLogStatus = (typeof ExportAuditLogStatus)[keyof typeof ExportAuditLogStatus];
+
+export const ExportAuditLogStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
 
 export type ListAdminAssigneesParams = {
   /**
@@ -9684,6 +10502,291 @@ export const deleteAdminAiModel = async (
   });
 };
 
+export type getAdminAiCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type getAdminAiCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminAiCapabilityResponseSuccess = getAdminAiCapabilityResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiCapabilityResponseError = getAdminAiCapabilityResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminAiCapabilityResponse =
+  getAdminAiCapabilityResponseSuccess | getAdminAiCapabilityResponseError;
+
+export const getGetAdminAiCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}`;
+};
+
+export const getAdminAiCapability = async (
+  capability: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiCapabilityResponse> => {
+  return customFetch<getAdminAiCapabilityResponse>(getGetAdminAiCapabilityUrl(capability), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type replaceAdminAiCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type replaceAdminAiCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminAiCapabilityResponseSuccess = replaceAdminAiCapabilityResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiCapabilityResponseError = (
+  replaceAdminAiCapabilityResponse400 | replaceAdminAiCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiCapabilityResponse =
+  replaceAdminAiCapabilityResponseSuccess | replaceAdminAiCapabilityResponseError;
+
+export const getReplaceAdminAiCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}`;
+};
+
+export const replaceAdminAiCapability = async (
+  capability: string,
+  catalogCapabilityRequest: CatalogCapabilityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiCapabilityResponse>(getReplaceAdminAiCapabilityUrl(capability), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(catalogCapabilityRequest),
+  });
+};
+
+export type getAdminAiCatalogModelResponse200 = {
+  data: CatalogModel;
+  status: 200;
+};
+
+export type getAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminAiCatalogModelResponseSuccess = getAdminAiCatalogModelResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiCatalogModelResponseError = getAdminAiCatalogModelResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminAiCatalogModelResponse =
+  getAdminAiCatalogModelResponseSuccess | getAdminAiCatalogModelResponseError;
+
+export const getGetAdminAiCatalogModelUrl = (
+  capability: string,
+  params: GetAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const getAdminAiCatalogModel = async (
+  capability: string,
+  params: GetAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiCatalogModelResponse> => {
+  return customFetch<getAdminAiCatalogModelResponse>(
+    getGetAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type replaceAdminAiCatalogModelResponse200 = {
+  data: CatalogModel;
+  status: 200;
+};
+
+export type replaceAdminAiCatalogModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminAiCatalogModelResponseSuccess = replaceAdminAiCatalogModelResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiCatalogModelResponseError = (
+  replaceAdminAiCatalogModelResponse400 | replaceAdminAiCatalogModelResponse404
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiCatalogModelResponse =
+  replaceAdminAiCatalogModelResponseSuccess | replaceAdminAiCatalogModelResponseError;
+
+export const getReplaceAdminAiCatalogModelUrl = (
+  capability: string,
+  params: ReplaceAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const replaceAdminAiCatalogModel = async (
+  capability: string,
+  catalogModelReplaceRequest: CatalogModelReplaceRequest,
+  params: ReplaceAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiCatalogModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiCatalogModelResponse>(
+    getReplaceAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogModelReplaceRequest),
+    },
+  );
+};
+
+export type deleteAdminAiCatalogModelResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminAiCatalogModelResponseSuccess = deleteAdminAiCatalogModelResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminAiCatalogModelResponseError = deleteAdminAiCatalogModelResponse404 & {
+  headers: Headers;
+};
+
+export type deleteAdminAiCatalogModelResponse =
+  deleteAdminAiCatalogModelResponseSuccess | deleteAdminAiCatalogModelResponseError;
+
+export const getDeleteAdminAiCatalogModelUrl = (
+  capability: string,
+  params: DeleteAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const deleteAdminAiCatalogModel = async (
+  capability: string,
+  params: DeleteAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminAiCatalogModelResponse> => {
+  return customFetch<deleteAdminAiCatalogModelResponse>(
+    getDeleteAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'DELETE',
+    },
+  );
+};
+
 export type updateAdminDeletionBlockConditionResponse200 = {
   data: DeletionBlockConditionView;
   status: 200;
@@ -10649,6 +11752,93 @@ export const createReviewImageUpload = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(uploadRequest),
+  });
+};
+
+export type reportWorkflowResponse200 = {
+  data: ReportWorkflowResponse;
+  status: 200;
+};
+
+export type reportWorkflowResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reportWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type reportWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reportWorkflowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reportWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type reportWorkflowResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reportWorkflowResponseSuccess = reportWorkflowResponse200 & {
+  headers: Headers;
+};
+export type reportWorkflowResponseError = (
+  | reportWorkflowResponse400
+  | reportWorkflowResponse403
+  | reportWorkflowResponse404
+  | reportWorkflowResponse409
+  | reportWorkflowResponse422
+  | reportWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type reportWorkflowResponse = reportWorkflowResponseSuccess | reportWorkflowResponseError;
+
+export const getReportWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/report`;
+};
+
+export const reportWorkflow = async (
+  id: string,
+  reportWorkflowRequest: ReportWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reportWorkflowResponse>(getReportWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reportWorkflowRequest),
   });
 };
 
@@ -12975,6 +14165,212 @@ export const startProductVideoRun = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(productVideoRunRequest),
+  });
+};
+
+export type reopenProductVideoScriptResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type reopenProductVideoScriptResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reopenProductVideoScriptResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reopenProductVideoScriptResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type reopenProductVideoScriptResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reopenProductVideoScriptResponseSuccess = reopenProductVideoScriptResponse200 & {
+  headers: Headers;
+};
+export type reopenProductVideoScriptResponseError = (
+  | reopenProductVideoScriptResponse400
+  | reopenProductVideoScriptResponse409
+  | reopenProductVideoScriptResponse422
+  | reopenProductVideoScriptResponse429
+) & {
+  headers: Headers;
+};
+
+export type reopenProductVideoScriptResponse =
+  reopenProductVideoScriptResponseSuccess | reopenProductVideoScriptResponseError;
+
+export const getReopenProductVideoScriptUrl = (runId: string) => {
+  return `/api/v1/product-videos/runs/${runId}/script/reopen`;
+};
+
+export const reopenProductVideoScript = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reopenProductVideoScriptResponse> => {
+  return customFetch<reopenProductVideoScriptResponse>(getReopenProductVideoScriptUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type redoProductVideoStepsResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type redoProductVideoStepsResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type redoProductVideoStepsResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type redoProductVideoStepsResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type redoProductVideoStepsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type redoProductVideoStepsResponseSuccess = redoProductVideoStepsResponse200 & {
+  headers: Headers;
+};
+export type redoProductVideoStepsResponseError = (
+  | redoProductVideoStepsResponse400
+  | redoProductVideoStepsResponse409
+  | redoProductVideoStepsResponse422
+  | redoProductVideoStepsResponse429
+) & {
+  headers: Headers;
+};
+
+export type redoProductVideoStepsResponse =
+  redoProductVideoStepsResponseSuccess | redoProductVideoStepsResponseError;
+
+export const getRedoProductVideoStepsUrl = (runId: string) => {
+  return `/api/v1/product-videos/runs/${runId}/redo`;
+};
+
+export const redoProductVideoSteps = async (
+  runId: string,
+  redoProductVideoRequest: RedoProductVideoRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<redoProductVideoStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<redoProductVideoStepsResponse>(getRedoProductVideoStepsUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(redoProductVideoRequest),
+  });
+};
+
+export type regenerateKeyframeResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type regenerateKeyframeResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateKeyframeResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type regenerateKeyframeResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateKeyframeResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
+  headers: Headers;
+};
+export type regenerateKeyframeResponseError = (
+  | regenerateKeyframeResponse400
+  | regenerateKeyframeResponse409
+  | regenerateKeyframeResponse422
+  | regenerateKeyframeResponse429
+) & {
+  headers: Headers;
+};
+
+export type regenerateKeyframeResponse =
+  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
+
+export const getRegenerateKeyframeUrl = (runId: string) => {
+  return `/api/v1/product-videos/runs/${runId}/keyframes/regenerate`;
+};
+
+export const regenerateKeyframe = async (
+  runId: string,
+  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateKeyframeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(regenerateKeyframeRequest),
   });
 };
 
@@ -16683,6 +18079,16 @@ export type getVatRateTimelineResponse400 = {
   status: 400;
 };
 
+export type restoreWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type restoreWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
 export type getVatRateTimelineResponse403 = {
   data: ProblemDetail;
   status: 403;
@@ -16746,11 +18152,38 @@ export type publishVatRateResponse409 = {
   status: 409;
 };
 
+export type restoreWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
 export type publishVatRateResponseSuccess = publishVatRateResponse200 & {
   headers: Headers;
 };
 export type publishVatRateResponseError = (
   publishVatRateResponse400 | publishVatRateResponse403 | publishVatRateResponse409
+) & {
+  headers: Headers;
+};
+
+export type restoreWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type restoreWorkflowReportResponseSuccess = restoreWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type restoreWorkflowReportResponseError = (
+  | restoreWorkflowReportResponse400
+  | restoreWorkflowReportResponse404
+  | restoreWorkflowReportResponse409
+  | restoreWorkflowReportResponse422
 ) & {
   headers: Headers;
 };
@@ -16789,6 +18222,349 @@ export const publishVatRate = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(publishVatRateRequest),
+  });
+};
+
+export type restoreWorkflowReportResponse =
+  restoreWorkflowReportResponseSuccess | restoreWorkflowReportResponseError;
+
+export const getRestoreWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/restore`;
+};
+
+export const restoreWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreWorkflowReportResponse>(getRestoreWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type resolveWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type resolveWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type resolveWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resolveWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type resolveWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type resolveWorkflowReportResponseSuccess = resolveWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type resolveWorkflowReportResponseError = (
+  | resolveWorkflowReportResponse400
+  | resolveWorkflowReportResponse404
+  | resolveWorkflowReportResponse409
+  | resolveWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type resolveWorkflowReportResponse =
+  resolveWorkflowReportResponseSuccess | resolveWorkflowReportResponseError;
+
+export const getResolveWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/resolve`;
+};
+
+export const resolveWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resolveWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resolveWorkflowReportResponse>(getResolveWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type removeWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type removeWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type removeWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type removeWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type removeWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type removeWorkflowReportResponseSuccess = removeWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type removeWorkflowReportResponseError = (
+  | removeWorkflowReportResponse400
+  | removeWorkflowReportResponse404
+  | removeWorkflowReportResponse409
+  | removeWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type removeWorkflowReportResponse =
+  removeWorkflowReportResponseSuccess | removeWorkflowReportResponseError;
+
+export const getRemoveWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/remove`;
+};
+
+export const removeWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<removeWorkflowReportResponse>(getRemoveWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type hideWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type hideWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type hideWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type hideWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type hideWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type hideWorkflowReportResponseSuccess = hideWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type hideWorkflowReportResponseError = (
+  | hideWorkflowReportResponse400
+  | hideWorkflowReportResponse404
+  | hideWorkflowReportResponse409
+  | hideWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type hideWorkflowReportResponse =
+  hideWorkflowReportResponseSuccess | hideWorkflowReportResponseError;
+
+export const getHideWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/hide`;
+};
+
+export const hideWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<hideWorkflowReportResponse>(getHideWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type dismissWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type dismissWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type dismissWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type dismissWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type dismissWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type dismissWorkflowReportResponseSuccess = dismissWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type dismissWorkflowReportResponseError = (
+  | dismissWorkflowReportResponse400
+  | dismissWorkflowReportResponse404
+  | dismissWorkflowReportResponse409
+  | dismissWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type dismissWorkflowReportResponse =
+  dismissWorkflowReportResponseSuccess | dismissWorkflowReportResponseError;
+
+export const getDismissWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/dismiss`;
+};
+
+export const dismissWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<dismissWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<dismissWorkflowReportResponse>(getDismissWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
   });
 };
 
@@ -17419,6 +19195,231 @@ export const createAdminRole = async (
   });
 };
 
+export type restoreWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type restoreWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type restoreWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type restoreWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type restoreWorkflowResponseSuccess = restoreWorkflowResponse200 & {
+  headers: Headers;
+};
+export type restoreWorkflowResponseError = (
+  | restoreWorkflowResponse400
+  | restoreWorkflowResponse404
+  | restoreWorkflowResponse409
+  | restoreWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type restoreWorkflowResponse = restoreWorkflowResponseSuccess | restoreWorkflowResponseError;
+
+export const getRestoreWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/restore`;
+};
+
+export const restoreWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreWorkflowResponse>(getRestoreWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type removeWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type removeWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type removeWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type removeWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type removeWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type removeWorkflowResponseSuccess = removeWorkflowResponse200 & {
+  headers: Headers;
+};
+export type removeWorkflowResponseError = (
+  | removeWorkflowResponse400
+  | removeWorkflowResponse404
+  | removeWorkflowResponse409
+  | removeWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type removeWorkflowResponse = removeWorkflowResponseSuccess | removeWorkflowResponseError;
+
+export const getRemoveWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/remove`;
+};
+
+export const removeWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<removeWorkflowResponse>(getRemoveWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type hideWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type hideWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type hideWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type hideWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type hideWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type hideWorkflowResponseSuccess = hideWorkflowResponse200 & {
+  headers: Headers;
+};
+export type hideWorkflowResponseError = (
+  | hideWorkflowResponse400
+  | hideWorkflowResponse404
+  | hideWorkflowResponse409
+  | hideWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type hideWorkflowResponse = hideWorkflowResponseSuccess | hideWorkflowResponseError;
+
+export const getHideWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/hide`;
+};
+
+export const hideWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<hideWorkflowResponse>(getHideWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
 export type listContentMediaResponse200 = {
   data: PageViewContentMediaItem;
   status: 200;
@@ -17823,6 +19824,132 @@ export const testAdminAiModel = async (
     ...options,
     method: 'POST',
   });
+};
+
+export type listAdminAiCatalogModelsResponse200 = {
+  data: PageViewCatalogModel;
+  status: 200;
+};
+
+export type listAdminAiCatalogModelsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listAdminAiCatalogModelsResponseSuccess = listAdminAiCatalogModelsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiCatalogModelsResponseError = listAdminAiCatalogModelsResponse404 & {
+  headers: Headers;
+};
+
+export type listAdminAiCatalogModelsResponse =
+  listAdminAiCatalogModelsResponseSuccess | listAdminAiCatalogModelsResponseError;
+
+export const getListAdminAiCatalogModelsUrl = (
+  capability: string,
+  params?: ListAdminAiCatalogModelsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/models?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/models`;
+};
+
+export const listAdminAiCatalogModels = async (
+  capability: string,
+  params?: ListAdminAiCatalogModelsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiCatalogModelsResponse> => {
+  return customFetch<listAdminAiCatalogModelsResponse>(
+    getListAdminAiCatalogModelsUrl(capability, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type createAdminAiCatalogModelResponse201 = {
+  data: CatalogModel;
+  status: 201;
+};
+
+export type createAdminAiCatalogModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createAdminAiCatalogModelResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminAiCatalogModelResponseSuccess = createAdminAiCatalogModelResponse201 & {
+  headers: Headers;
+};
+export type createAdminAiCatalogModelResponseError = (
+  | createAdminAiCatalogModelResponse400
+  | createAdminAiCatalogModelResponse404
+  | createAdminAiCatalogModelResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminAiCatalogModelResponse =
+  createAdminAiCatalogModelResponseSuccess | createAdminAiCatalogModelResponseError;
+
+export const getCreateAdminAiCatalogModelUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/models`;
+};
+
+export const createAdminAiCatalogModel = async (
+  capability: string,
+  catalogModelCreateRequest: CatalogModelCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminAiCatalogModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminAiCatalogModelResponse>(
+    getCreateAdminAiCatalogModelUrl(capability),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogModelCreateRequest),
+    },
+  );
 };
 
 export type deactivateAdminAccountResponse200 = {
@@ -20660,6 +22787,67 @@ export const listWorkflowExamples = async (
   });
 };
 
+export type revealUserIdentityResponse200 = {
+  data: IdentityResponse;
+  status: 200;
+};
+
+export type revealUserIdentityResponseSuccess = revealUserIdentityResponse200 & {
+  headers: Headers;
+};
+export type revealUserIdentityResponse = revealUserIdentityResponseSuccess;
+
+export const getRevealUserIdentityUrl = (id: string) => {
+  return `/api/v1/users/${id}/identity`;
+};
+
+export const revealUserIdentity = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revealUserIdentityResponse> => {
+  return customFetch<revealUserIdentityResponse>(getRevealUserIdentityUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getUserActivityResponse200 = {
+  data: ActivityPageResponse;
+  status: 200;
+};
+
+export type getUserActivityResponseSuccess = getUserActivityResponse200 & {
+  headers: Headers;
+};
+export type getUserActivityResponse = getUserActivityResponseSuccess;
+
+export const getGetUserActivityUrl = (id: string, params?: GetUserActivityParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/users/${id}/activity?${stringifiedParams}`
+    : `/api/v1/users/${id}/activity`;
+};
+
+export const getUserActivity = async (
+  id: string,
+  params?: GetUserActivityParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUserActivityResponse> => {
+  return customFetch<getUserActivityResponse>(getGetUserActivityUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getUserStatsResponse200 = {
   data: UserStats;
   status: 200;
@@ -21511,6 +23699,54 @@ export const getCurrentProfileImages = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getCurrentProfileImagesResponse> => {
   return customFetch<getCurrentProfileImagesResponse>(getGetCurrentProfileImagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listTemplatesResponse200 = {
+  data: TemplatesResponse;
+  status: 200;
+};
+
+export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
+  headers: Headers;
+};
+export type listTemplatesResponse = listTemplatesResponseSuccess;
+
+export const getListTemplatesUrl = () => {
+  return `/api/v1/product-videos/templates`;
+};
+
+export const listTemplates = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTemplatesResponse> => {
+  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPresetImageResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
+  headers: Headers;
+};
+export type getPresetImageResponse = getPresetImageResponseSuccess;
+
+export const getGetPresetImageUrl = (category: string, id: string) => {
+  return `/api/v1/product-videos/presets/${category}/${id}`;
+};
+
+export const getPresetImage = async (
+  category: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPresetImageResponse> => {
+  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
     ...options,
     method: 'GET',
   });
@@ -23178,6 +25414,33 @@ export const getDefaultBillingProfile = async (
   });
 };
 
+export type listTopupPackagesResponse200 = {
+  data: TopupPackageListResponse;
+  status: 200;
+};
+
+export type listTopupPackagesResponseSuccess = listTopupPackagesResponse200 & {
+  headers: Headers;
+};
+export type listTopupPackagesResponse = listTopupPackagesResponseSuccess;
+
+export const getListTopupPackagesUrl = () => {
+  return `/api/v1/billing/topup-packages`;
+};
+
+/**
+ * Anyone may read it. Packages by position, then price.
+ * @summary List the top-up packages on sale
+ */
+export const listTopupPackages = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTopupPackagesResponse> => {
+  return customFetch<listTopupPackagesResponse>(getListTopupPackagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listPurchaseAgreementsResponse200 = {
   data: AgreementListResponse;
   status: 200;
@@ -23288,6 +25551,33 @@ export const getPurchaseAgreement = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getPurchaseAgreementResponse> => {
   return customFetch<getPurchaseAgreementResponse>(getGetPurchaseAgreementUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBillingPlansResponse200 = {
+  data: PlanListResponse;
+  status: 200;
+};
+
+export type listBillingPlansResponseSuccess = listBillingPlansResponse200 & {
+  headers: Headers;
+};
+export type listBillingPlansResponse = listBillingPlansResponseSuccess;
+
+export const getListBillingPlansUrl = () => {
+  return `/api/v1/billing/plans`;
+};
+
+/**
+ * Anyone may read it. Tiers by position, each with the cycles it is sold on.
+ * @summary List the plans on sale
+ */
+export const listBillingPlans = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBillingPlansResponse> => {
+  return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
     ...options,
     method: 'GET',
   });
@@ -23869,6 +26159,126 @@ export const exportAdminWorkflows = async (
   });
 };
 
+export type listWorkflowReportsResponse200 = {
+  data: PageViewWorkflowReportRowResponse;
+  status: 200;
+};
+
+export type listWorkflowReportsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listWorkflowReportsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listWorkflowReportsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type listWorkflowReportsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type listWorkflowReportsResponseSuccess = listWorkflowReportsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowReportsResponseError = (
+  | listWorkflowReportsResponse400
+  | listWorkflowReportsResponse404
+  | listWorkflowReportsResponse409
+  | listWorkflowReportsResponse422
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowReportsResponse =
+  listWorkflowReportsResponseSuccess | listWorkflowReportsResponseError;
+
+export const getListWorkflowReportsUrl = (params?: ListWorkflowReportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/workflow-reports?${stringifiedParams}`
+    : `/api/v1/admin/workflow-reports`;
+};
+
+export const listWorkflowReports = async (
+  params?: ListWorkflowReportsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowReportsResponse> => {
+  return customFetch<listWorkflowReportsResponse>(getListWorkflowReportsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type getWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type getWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type getWorkflowReportResponseSuccess = getWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowReportResponseError = (
+  | getWorkflowReportResponse400
+  | getWorkflowReportResponse404
+  | getWorkflowReportResponse409
+  | getWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowReportResponse =
+  getWorkflowReportResponseSuccess | getWorkflowReportResponseError;
+
+export const getGetWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}`;
+};
+
+export const getWorkflowReport = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowReportResponse> => {
+  return customFetch<getWorkflowReportResponse>(getGetWorkflowReportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listAdminTrendTaxonomyResponse200 = {
   data: AdminTrendTaxonomy;
   status: 200;
@@ -24423,6 +26833,61 @@ export const listPaymentSettingHistory = async (
   });
 };
 
+export type getWorkflowModerationHistoryResponse200 = {
+  data: ModerationHistoryEntryResponse[];
+  status: 200;
+};
+
+export type getWorkflowModerationHistoryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowModerationHistoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowModerationHistoryResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type getWorkflowModerationHistoryResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type getWorkflowModerationHistoryResponseSuccess =
+  getWorkflowModerationHistoryResponse200 & {
+    headers: Headers;
+  };
+export type getWorkflowModerationHistoryResponseError = (
+  | getWorkflowModerationHistoryResponse400
+  | getWorkflowModerationHistoryResponse404
+  | getWorkflowModerationHistoryResponse409
+  | getWorkflowModerationHistoryResponse422
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowModerationHistoryResponse =
+  getWorkflowModerationHistoryResponseSuccess | getWorkflowModerationHistoryResponseError;
+
+export const getGetWorkflowModerationHistoryUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/history`;
+};
+
+export const getWorkflowModerationHistory = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowModerationHistoryResponse> => {
+  return customFetch<getWorkflowModerationHistoryResponse>(getGetWorkflowModerationHistoryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listAdminMediaJobsResponse200 = {
   data: PageViewMediaJobResponse;
   status: 200;
@@ -24597,6 +27062,108 @@ export const getContentDocumentRevision = async (
   );
 };
 
+export type listAuditLogResponse200 = {
+  data: AuditLogPage;
+  status: 200;
+};
+
+export type listAuditLogResponseSuccess = listAuditLogResponse200 & {
+  headers: Headers;
+};
+export type listAuditLogResponse = listAuditLogResponseSuccess;
+
+export const getListAuditLogUrl = (params?: ListAuditLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/audit-log?${stringifiedParams}`
+    : `/api/v1/admin/audit-log`;
+};
+
+export const listAuditLog = async (
+  params?: ListAuditLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAuditLogResponse> => {
+  return customFetch<listAuditLogResponse>(getListAuditLogUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAuditLogFacetsResponse200 = {
+  data: AuditLogFacets;
+  status: 200;
+};
+
+export type getAuditLogFacetsResponseSuccess = getAuditLogFacetsResponse200 & {
+  headers: Headers;
+};
+export type getAuditLogFacetsResponse = getAuditLogFacetsResponseSuccess;
+
+export const getGetAuditLogFacetsUrl = () => {
+  return `/api/v1/admin/audit-log/facets`;
+};
+
+export const getAuditLogFacets = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAuditLogFacetsResponse> => {
+  return customFetch<getAuditLogFacetsResponse>(getGetAuditLogFacetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAuditLogResponse200TextCsv = {
+  data: string;
+  status: 200;
+};
+
+export type exportAuditLogResponse200ApplicationProblemJson = {
+  data: string;
+  status: 200;
+};
+
+export type exportAuditLogResponseSuccess = (
+  exportAuditLogResponse200TextCsv | exportAuditLogResponse200ApplicationProblemJson
+) & {
+  headers: Headers;
+};
+export type exportAuditLogResponse = exportAuditLogResponseSuccess;
+
+export const getExportAuditLogUrl = (params?: ExportAuditLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/audit-log/export?${stringifiedParams}`
+    : `/api/v1/admin/audit-log/export`;
+};
+
+export const exportAuditLog = async (
+  params?: ExportAuditLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAuditLogResponse> => {
+  return customFetch<exportAuditLogResponse>(getExportAuditLogUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listAdminAssigneesResponse200 = {
   data: AdminAssignee[];
   status: 200;
@@ -24708,6 +27275,52 @@ export const listAdminAiProviderModels = async (
       method: 'GET',
     },
   );
+};
+
+export type listAdminAiModelDescriptorsResponse200 = {
+  data: ModelDescriptor[];
+  status: 200;
+};
+
+export type listAdminAiModelDescriptorsResponseSuccess = listAdminAiModelDescriptorsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiModelDescriptorsResponse = listAdminAiModelDescriptorsResponseSuccess;
+
+export const getListAdminAiModelDescriptorsUrl = () => {
+  return `/api/v1/admin/ai/model-descriptors`;
+};
+
+export const listAdminAiModelDescriptors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiModelDescriptorsResponse> => {
+  return customFetch<listAdminAiModelDescriptorsResponse>(getListAdminAiModelDescriptorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAiCapabilitiesResponse200 = {
+  data: CatalogCapabilityList;
+  status: 200;
+};
+
+export type listAdminAiCapabilitiesResponseSuccess = listAdminAiCapabilitiesResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiCapabilitiesResponse = listAdminAiCapabilitiesResponseSuccess;
+
+export const getListAdminAiCapabilitiesUrl = () => {
+  return `/api/v1/admin/ai/capabilities`;
+};
+
+export const listAdminAiCapabilities = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiCapabilitiesResponse> => {
+  return customFetch<listAdminAiCapabilitiesResponse>(getListAdminAiCapabilitiesUrl(), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listAdminAccountsResponse200 = {

@@ -4,7 +4,9 @@
   border: 1px solid var(--card-edge);
   border-radius: var(--radius-lg);
   background: var(--paper-2);
-  transition: transform var(--dur-standard) var(--ease-standard);
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
 }
 
 .workflow-card::after {
@@ -15,7 +17,7 @@
   pointer-events: none;
   box-shadow: var(--shadow);
   opacity: 0;
-  transition: opacity var(--dur-standard) var(--ease-standard);
+  transition: opacity var(--dur-quick) var(--ease-standard);
 }
 
 .workflow-card:hover,
@@ -92,7 +94,8 @@
 
 .workflow-card__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
   color: var(--ink);
   line-height: 1.3;
   display: -webkit-box;
@@ -170,7 +173,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workflow-card,
+  .workflow-card {
+    transition: border-color var(--dur-quick) var(--ease-standard);
+  }
+
   .workflow-card::after {
     transition: none;
   }

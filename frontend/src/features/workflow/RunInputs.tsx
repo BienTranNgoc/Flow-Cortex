@@ -1,6 +1,8 @@
 import type { RunInputResponse } from '@flow-cortex/api-client';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { linkNeedsRenewal } from '../../lib/signedLinks';
 import { useRunInputsQuery } from './useWorkflows';
 
@@ -29,7 +31,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   };
   if (input.kind === 'video') {
     return (
-      <video
+      <video // NOSONAR: member-uploaded run input; the data model has no caption source, an empty track would not provide captions
         className="run-input-media run-input-video"
         controls
         preload="metadata"
@@ -40,7 +42,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   }
   if (input.kind === 'audio') {
     return (
-      <audio
+      <audio // NOSONAR: member-uploaded run input; the data model has no caption source, an empty track would not provide captions
         className="run-input-media run-input-audio"
         controls
         src={input.url}
@@ -73,7 +75,11 @@ export function RunInputs({ runId }: Readonly<RunInputsProps>) {
     );
   }
   if (query.isPending) {
-    return <output className="run-inputs-status">{t('workflow.inputs.loading')}</output>;
+    return (
+      <BusyRegion label={t('workflow.inputs.loading')} className="run-inputs-status">
+        <Skeleton shape="row" />
+      </BusyRegion>
+    );
   }
   const inputs = query.data;
   if (inputs.length === 0) {
