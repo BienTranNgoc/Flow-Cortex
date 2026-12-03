@@ -164,6 +164,35 @@ class MarketplaceEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void bookmarkToggleSavesAndUnsavesAndRepeatingChangesNothing() {
+        UserView ana = newUser("mk-toggle-ana");
+        UserView ben = member(ana, "mk-toggle-ben");
+        UUID workflow = publicWorkflow(ana);
+        String token = loginAs(ben);
+        String route = "/api/v1/workflows/" + workflow + "/bookmark";
+
+        ResponseEntity<Map> saved = call(route, HttpMethod.PUT, token, Map.of("bookmarked", true));
+        ResponseEntity<Map> savedAgain = call(route, HttpMethod.PUT, token, Map.of("bookmarked", true));
+        Object flagAfterSave = call(route, token, null).getBody().get("bookmarked");
+        Object savedTotal = ((Map<?, ?>) call("/api/v1/workflows/bookmarked", token, null).getBody().get("meta"))
+                .get("total");
+        ResponseEntity<Map> removed = call(route, HttpMethod.PUT, token, Map.of("bookmarked", false));
+        ResponseEntity<Map> removedAgain = call(route, HttpMethod.PUT, token, Map.of("bookmarked", false));
+        Object flagAfterRemove = call(route, token, null).getBody().get("bookmarked");
+        Object totalAfterRemove = ((Map<?, ?>) call("/api/v1/workflows/bookmarked", token, null).getBody().get("meta"))
+                .get("total");
+
+        assertThat(saved.getBody()).isEqualTo(Map.of("bookmarked", true));
+        assertThat(savedAgain.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(flagAfterSave).isEqualTo(true);
+        assertThat(savedTotal).isEqualTo(1);
+        assertThat(removed.getBody()).isEqualTo(Map.of("bookmarked", false));
+        assertThat(removedAgain.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(flagAfterRemove).isEqualTo(false);
+        assertThat(totalAfterRemove).isEqualTo(0);
+    }
+
+    @Test
     void systemOwnedItemHasNullAuthor() {
         UserView ana = newUser("mk-system-ana");
         String token = loginAs(ana);

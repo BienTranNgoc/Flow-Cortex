@@ -1,5 +1,3 @@
-import { LABELLED_STEP_TYPES } from './stepTypeLabels';
-
 /** The orders the catalogue route accepts, by their wire name. */
 export const EXPLORE_SORTS = ['trending', 'popular', 'newest', 'topRated', 'name'] as const;
 export type ExploreSort = (typeof EXPLORE_SORTS)[number];
@@ -40,10 +38,16 @@ function searchOf(params: URLSearchParams): string {
   return tooLong || tooManyTerms ? '' : q;
 }
 
+/**
+ * The shape of a step type name. The engine's registry decides which names exist and the facets
+ * list them, so the address keeps any name of this shape instead of a hard-coded list.
+ */
+const STEP_TYPE_SHAPE = /^[A-Za-z][\w.-]{0,63}$/;
+
 function typesOf(params: URLSearchParams): string[] {
   const types = params.getAll('type').map((type) => type.trim());
-  const known = types.filter((type) => LABELLED_STEP_TYPES.includes(type));
-  return [...new Set(known)].slice(0, MAX_STEP_TYPES);
+  const shaped = types.filter((type) => STEP_TYPE_SHAPE.test(type));
+  return [...new Set(shaped)].slice(0, MAX_STEP_TYPES);
 }
 
 /** The address read as state; every value that is not valid falls back to its default. */

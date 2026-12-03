@@ -90,12 +90,20 @@ describe('exploreSearchParams', () => {
     expect(parse(params(eleven)).types).toHaveLength(10);
   });
 
-  it('dropsATypeTheEngineDoesNotKnow', () => {
-    expect(parse(params('type=teleport&type=tts&type=TTS&type=workflow.call')).types).toEqual([
+  it('keepsAnyStepTypeTheBackendCanReturn', () => {
+    expect(parse(params('type=future_step&type=tts&type=TTS&type=workflow.call')).types).toEqual([
+      'future_step',
       'tts',
+      'TTS',
       'workflow.call',
     ]);
-    expect(isCanonical(params('type=teleport'))).toBe(false);
+    expect(isCanonical(params('type=future_step&type=APPROVAL_CHECKPOINT'))).toBe(true);
+  });
+
+  it('dropsATypeThatIsNotShapedLikeAStepType', () => {
+    expect(parse(params('type=a%20b&type=1x&type=%3Cb%3E&type=tts')).types).toEqual(['tts']);
+    expect(parse(params(`type=${'a'.repeat(65)}`)).types).toEqual([]);
+    expect(isCanonical(params('type=a%20b'))).toBe(false);
   });
 
   it('dropsASearchOfMoreThanEightTerms', () => {
