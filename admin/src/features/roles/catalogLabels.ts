@@ -49,6 +49,9 @@ export const ACTION_LABEL_KEYS = {
   'user.account.view_pii': 'roles.catalog.actions.user.account.view_pii',
   'system.audit_log.view': 'roles.catalog.actions.system.audit_log.view',
   'system.audit_log.export': 'roles.catalog.actions.system.audit_log.export',
+  'moderation.report.view': 'roles.catalog.actions.moderation.report.view',
+  'moderation.report.resolve': 'roles.catalog.actions.moderation.report.resolve',
+  'moderation.content.hide': 'roles.catalog.actions.moderation.content.hide',
 } satisfies Record<PermissionKey, string>;
 
 const ACTION_KEYS: Readonly<Record<string, string>> = ACTION_LABEL_KEYS;

@@ -2,7 +2,7 @@
 
 Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.11.26.504`)
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.100`)
 
 Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
@@ -26,6 +26,9 @@ erDiagram
   workflow_review ||--o{ workflow_review_image : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_report : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_moderation_action : "workflow_id, ON DELETE CASCADE"
+  workflow_report ||--o{ workflow_moderation_action : "report_id, ON DELETE SET NULL"
   media_asset ||--o| space_asset : "media_asset_id, UNIQUE (no FK)"
   space_asset ||--o{ space_asset_tag : "asset_id, ON DELETE CASCADE"
 
@@ -46,6 +49,7 @@ erDiagram
     uuid owner_id
     varchar name
     boolean is_shared "true = listed to every authenticated user"
+    varchar moderation_status "visible | hidden | removed, default visible; only a visible workflow reaches non-owners"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -266,6 +270,31 @@ erDiagram
     varchar details "up to 1000"
     timestamptz created_at
   }
+  workflow_report {
+    uuid id PK
+    uuid workflow_id FK "UNIQUE (workflow_id, reporter_id) — one report per member"
+    uuid reporter_id "no FK"
+    varchar reason "spam | harmful | scam | inappropriate | copyright | pii_data_leak | misleading | other"
+    varchar details "up to 1000"
+    varchar status "pending | dismissed | resolved | hidden | removed"
+    varchar resolution "dismiss | resolve | hide | remove | restore; NULL while pending"
+    uuid reviewer_id "no FK; NULL exactly while pending, with reviewed_at and resolution"
+    timestamptz reviewed_at
+    varchar internal_note "staff only, up to 1000"
+    timestamptz created_at
+  }
+  workflow_moderation_action {
+    uuid id PK
+    uuid workflow_id FK
+    uuid report_id FK "NULL for a direct action, and after the report is deleted"
+    varchar source "report | direct"
+    varchar action "dismiss | resolve | hide | remove | restore; a direct action is hide, remove or restore"
+    uuid moderator_id "no FK"
+    varchar reason "required (non-blank) for hide, remove and restore"
+    varchar internal_note "up to 1000"
+    varchar moderation_status "the workflow status after the action"
+    timestamptz created_at
+  }
   event_publication {
     uuid id PK "Spring Modulith event publication registry (transactional outbox)"
     text listener_id
@@ -337,7 +366,11 @@ Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_wo
 `idx_event_publication_completion_date`,
 `idx_workflow_bookmark_page` (`user_id, created_at DESC, workflow_id DESC` cho danh sách đã lưu),
 `idx_workflow_review_newest` (`workflow_id, created_at DESC, id DESC`), `idx_workflow_review_helpful`
-(`workflow_id, helpful_count DESC, created_at DESC, id DESC`).
+(`workflow_id, helpful_count DESC, created_at DESC, id DESC`),
+`idx_workflow_report_queue` (`created_at DESC, id DESC` — the report queue), `idx_workflow_report_status_queue`
+(`status, created_at DESC, id DESC` — the queue filtered by status), `idx_workflow_report_reporter`
+(`reporter_id, created_at DESC` — the per-reporter hourly bound), `idx_wma_workflow_history`
+(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history).
 
 Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
