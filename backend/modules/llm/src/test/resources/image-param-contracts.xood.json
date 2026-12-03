@@ -1,0 +1,236 @@
+{
+  "nano-banana": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "auto",
+        "1:1",
+        "16:9",
+        "9:16",
+        "4:3",
+        "3:4",
+        "3:2",
+        "5:4",
+        "4:5",
+        "2:3",
+        "21:9"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": true,
+      "values": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "default": 1
+    },
+    "negativePrompt": {
+      "present": false
+    },
+    "seed": {
+      "present": false
+    },
+    "outputFormat": {
+      "present": true,
+      "values": [
+        "jpeg",
+        "png"
+      ],
+      "default": "jpeg"
+    },
+    "referenceImages": {
+      "present": true,
+      "maxItems": 10
+    }
+  },
+  "nano-banana-pro": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "9:16",
+        "16:9",
+        "21:9"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": false
+    },
+    "outputFormat": {
+      "present": false
+    },
+    "negativePrompt": {
+      "present": false
+    },
+    "referenceImages": {
+      "present": true,
+      "maxItems": 14
+    }
+  },
+  "nano-banana-2": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "1:1",
+        "1:4",
+        "1:8",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:1",
+        "4:3",
+        "4:5",
+        "5:4",
+        "8:1",
+        "9:16",
+        "16:9",
+        "21:9"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": false
+    },
+    "outputFormat": {
+      "present": false
+    },
+    "negativePrompt": {
+      "present": false
+    },
+    "referenceImages": {
+      "present": true,
+      "maxItems": 14
+    }
+  },
+  "nano-banana-2-lite": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": false
+    },
+    "outputFormat": {
+      "present": false
+    },
+    "negativePrompt": {
+      "present": false
+    },
+    "referenceImages": {
+      "present": true,
+      "maxItems": 14
+    }
+  },
+  "imagen-4": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "1:1",
+        "16:9",
+        "9:16",
+        "4:3",
+        "3:4"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": true,
+      "values": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "default": 1
+    },
+    "negativePrompt": {
+      "present": false
+    },
+    "seed": {
+      "present": false
+    },
+    "outputFormat": {
+      "present": false
+    },
+    "referenceImages": {
+      "present": false
+    }
+  },
+  "ideogram": {
+    "aspectRatio": {
+      "present": true,
+      "values": [
+        "1:1",
+        "16:9",
+        "9:16",
+        "4:3",
+        "3:4"
+      ],
+      "default": "1:1"
+    },
+    "numImages": {
+      "present": true,
+      "values": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "default": 1
+    },
+    "negativePrompt": {
+      "present": true
+    },
+    "seed": {
+      "present": true
+    },
+    "style": {
+      "present": true,
+      "values": [
+        "auto",
+        "photoreal",
+        "illustration",
+        "vector",
+        "graphic_design"
+      ]
+    },
+    "magicPrompt": {
+      "present": true,
+      "values": [
+        "AUTO",
+        "ON",
+        "OFF"
+      ]
+    },
+    "outputFormat": {
+      "present": false
+    },
+    "referenceImages": {
+      "present": true,
+      "maxItems": 1
+    },
+    "imageWeight": {
+      "present": true
+    }
+  }
+}
