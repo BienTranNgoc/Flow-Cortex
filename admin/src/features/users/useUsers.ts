@@ -9,6 +9,7 @@ import {
   getUser,
   getUserStats,
   listUsers,
+  resetUserTotp,
   revealUserIdentity,
   unwrap,
   update,
@@ -95,6 +96,20 @@ export function useUpdateUserMutation() {
         invalidateDirectory(queryClient),
         queryClient.invalidateQueries({ queryKey: ['user', id] }),
         queryClient.invalidateQueries({ queryKey: userActivityKey(id) }),
+      ]);
+    },
+  });
+}
+
+/** Deletes the account's second factor so its next sign-in starts over; the user record is refetched. */
+export function useResetTotpMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(resetUserTotp(id, authHeaders())),
+    onSuccess: async (_data, id) => {
+      await Promise.all([
+        invalidateDirectory(queryClient),
+        queryClient.invalidateQueries({ queryKey: ['user', id] }),
       ]);
     },
   });
