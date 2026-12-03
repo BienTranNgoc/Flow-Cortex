@@ -26,6 +26,7 @@
     "no_beats_detected": { "category": "validation", "source": "system" },
     "drive_folder_missing": { "category": "validation", "source": "system" },
     "drive_not_a_folder": { "category": "validation", "source": "system" },
+    "too_many_segments_dropped": { "category": "validation", "source": "system" },
     "input_unresolved": { "category": "handoff", "source": "system" },
     "iterate_source_not_list": { "category": "handoff", "source": "system" },
     "iterate_item_field_missing": { "category": "handoff", "source": "system" },
@@ -83,6 +84,9 @@
     "iterate_item_failed": { "category": "processing", "source": "system" },
     "sibling_failed": { "category": "processing", "source": "system" },
     "beat_detection_failed": { "category": "processing", "source": "system" },
+    "compose_failed": { "category": "processing", "source": "system" },
+    "audio_mix_failed": { "category": "processing", "source": "system" },
+    "video_concat_failed": { "category": "processing", "source": "system" },
     "store_unavailable": { "category": "internal", "source": "system" },
     "unsupported_step_type": { "category": "internal", "source": "system" }
   },
