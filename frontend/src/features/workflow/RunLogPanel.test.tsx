@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi } from '../../test/fakeApi';
+import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
 import { RunLogPanel } from './RunLogPanel';
 
 const LOG_PATH = '/api/v1/runs/r1/logs';
@@ -41,6 +41,21 @@ function renderPanel() {
 }
 
 describe('RunLogPanel', () => {
+  it('holds the log in a busy region with a hidden label, and no bare loading sentence', async () => {
+    const user = userEvent.setup();
+    stubApi({ [`GET ${LOG_PATH}`]: () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderPanel();
+    await user.click(screen.getByRole('button', { name: 'Run log' }));
+
+    const busy = container.querySelector<HTMLElement>('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading the run log…')).toHaveClass(
+      'visually-hidden',
+    );
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+    expect(container.querySelectorAll('output')).toHaveLength(0);
+  });
+
   it('copies the trace id and announces it', async () => {
     const user = userEvent.setup();
     stubApi({ [`GET ${LOG_PATH}`]: { status: 200, body: FAILED_LOG } });
@@ -61,6 +76,7 @@ describe('RunLogPanel', () => {
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'Run log' }));
     await screen.findByText('No log entries at this level.');
+    expect(screen.getByRole('group', { name: 'Show' }).tagName).toBe('FIELDSET');
 
     await user.click(screen.getByRole('button', { name: 'Errors' }));
 

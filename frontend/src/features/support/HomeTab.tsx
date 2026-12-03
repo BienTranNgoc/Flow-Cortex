@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { LoadFailed } from './GuidesTab';
 import { useSupportPanel } from './supportPanelState';
 import { useFeaturedArticles, useSupportContact } from './useSupportKb';
@@ -32,9 +34,9 @@ function StartArticles() {
         {t('support.home.startHeading')}
       </h3>
       {featured.isPending && (
-        <p className="support-state" role="status">
-          {t('support.common.loading')}
-        </p>
+        <BusyRegion label={t('support.common.loading')} className="support-state">
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
       )}
       {featured.isError && <LoadFailed error={featured.error} onRetry={() => featured.refetch()} />}
       {featured.isSuccess && (

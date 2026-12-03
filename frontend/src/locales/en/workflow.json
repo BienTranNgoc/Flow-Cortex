@@ -12,7 +12,10 @@
     "run_timeout": "This file took too long to process and was stopped. Try a shorter file.",
     "media_disabled": "The media engine is switched off right now.",
     "contract_violation": "The media engine rejected this job. Try again later.",
-    "speech_too_long": "The approved script is too long for the 10-second video. Start a new run with a shorter script.",
+    "speech_too_long": "The approved script is too long for the 10-second video. You can go back to edit and shorten the script, then continue.",
+    "speech_too_long_scene": "{{segment}} speech is {{actual}}s, exceeding the {{limit}}s scene limit. Click «Back to edit script» to shorten this segment and continue.",
+    "speechSegmentMc": "Scene 1 (MC)",
+    "speechSegmentProduct": "Scene 2 (product close-up)",
     "provider_capability_unavailable": "The AI capability for this step is currently unavailable. Try again later.",
     "provider_request_failed": "The AI service is temporarily unavailable and could not finish this step. Try running again in a few minutes.",
     "provider_response_invalid": "The AI service returned an unexpected result for this step. Try running again.",
@@ -42,7 +45,27 @@
     "load_template_missing_input": "Some required inputs for the template are missing.",
     "load_template_missing_input_fields": "Missing required template inputs: {{fields}}.",
     "reapedInline": "This step stopped before it finished. Try running again.",
-    "noMessage": "This step stopped with an error."
+    "noMessage": "This step stopped with an error.",
+    "category": {
+      "validation": "The input given to this step can't be used.",
+      "handoff": "This step couldn't read what an earlier step produced.",
+      "configuration": "This step is set up in a way that can't run.",
+      "contract": "This step returned a result we couldn't use.",
+      "review_rejected": "The review ended without approval, so the run stopped.",
+      "insufficient_credits": "You don't have enough credits for this step.",
+      "timeout": "This step took too long and was stopped.",
+      "provider_error": "The service this step relies on returned an error.",
+      "quota_exceeded": "The service this step relies on has reached its usage limit for now.",
+      "unavailable": "This step can't run right now.",
+      "processing": "Something went wrong while this step was processing.",
+      "internal": "Something went wrong on our side."
+    },
+    "recovery": {
+      "retry": "You can run this step again.",
+      "change_input": "Start a new run with a different file or input.",
+      "edit_workflow": "Fix this step in the workflow, then start a new run.",
+      "top_up": "Top up your credits, then run this step again."
+    }
   },
   "step": {
     "state": {
@@ -60,11 +83,14 @@
       "extract_audio": "Extract source audio",
       "review": "Review",
       "reviewScript": "Review script",
+      "reviewKeyframe": "Review keyframe",
       "generate_script": "Write script",
       "generate_storyboard": "Storyboard",
       "generate_speech": "Voice-over",
+      "generate_keyframe": "Generate keyframe",
       "generate_video": "Video clip",
       "generate_video_numbered": "Video clip {{n}}",
+      "lipsync_video": "Lip-sync MC",
       "render_video": "Final render",
       "qaReview": "QA review",
       "load_template": "Load a template"
@@ -72,6 +98,9 @@
     "fallback": "Step {{order}}",
     "progress": "Step {{order}} progress",
     "waitingToStart": "Waiting to start…",
+    "reopenScript": "Back to edit script",
+    "reopeningScript": "Reopening script review…",
+    "reopenScriptFailed": "Could not reopen script review. Please try again.",
     "activity": {
       "elapsed": "Elapsed {{time}}",
       "waitingPickup": "Waiting to start…",
@@ -80,7 +109,9 @@
         "generate_script": "Writing script…",
         "generate_storyboard": "Planning 2 vertical scenes…",
         "generate_speech": "Generating voice-over…",
+        "generate_keyframe": "Generating 9:16 keyframe…",
         "generate_video": "Generating 9:16 video clip…",
+        "lipsync_video": "Syncing MC lip movement…",
         "render_video": "Assembling clips and audio…",
         "fallback": "Working on this step…"
       },
@@ -136,6 +167,56 @@
     "minimap": "Diagram overview",
     "splitHandle": "Resize diagram and details"
   },
+  "result": {
+    "label": "Result",
+    "working": "Working on it…",
+    "savedNote": "The result is saved when the step finishes — you can leave this page.",
+    "longRunNote": "This run keeps going on the server even if you close this tab.",
+    "veryLongRunNote": "Taking longer than usual — still running. You can close this tab.",
+    "noResultYet": "No result for this step yet.",
+    "skipped": "This step was skipped.",
+    "empty": "This step finished without a result.",
+    "tableSummary": "1 table · {{rows}} rows · {{cols}} columns",
+    "tableLimited": "Showing the first {{shown}} of {{total}} rows.",
+    "tableRegion": "Result table",
+    "sortBy": "Sort by {{column}}",
+    "characters_one": "{{n}} character",
+    "characters_other": "{{n}} characters",
+    "textRegion": "Result text",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Select the text instead.",
+    "files": {
+      "video_one": "{{count}} video",
+      "video_other": "{{count}} videos",
+      "audio_one": "{{count}} audio file",
+      "audio_other": "{{count}} audio files",
+      "image_one": "{{count}} image",
+      "image_other": "{{count}} images",
+      "file_one": "{{count}} file",
+      "file_other": "{{count}} files"
+    },
+    "viewImage": "View image",
+    "hideImage": "Hide image",
+    "loadingImage": "Loading the image…",
+    "imageFailed": "This image can't be shown right now.",
+    "iterateSummary": "{{succeeded}} of {{total}} items succeeded",
+    "item": "Item {{n}}",
+    "itemFiles_one": "{{count}} file",
+    "itemFiles_other": "{{count}} files"
+  },
+  "runMeta": {
+    "label": "Run details",
+    "position": "Step {{current}} of {{total}} · {{name}}",
+    "credits_one": "{{amount}} credit",
+    "credits_other": "{{amount}} credits"
+  },
+  "inputPanel": {
+    "title": "Input",
+    "file": "File: {{name}}",
+    "empty": "This run started without input.",
+    "textRegion": "Run input text"
+  },
   "run": {
     "heading": {
       "pending": "Run pending",
@@ -151,7 +232,9 @@
     "back": "Back to workflow",
     "noRun": "No run selected.",
     "loading": "Loading run…",
-    "loadError": "Could not load this run."
+    "loadError": "Could not load this run.",
+    "notFound": "This run does not exist or is no longer available.",
+    "backToRuns": "Back to runs"
   },
   "runLog": {
     "title": "Run log",
@@ -262,6 +345,10 @@
   },
   "script": {
     "label": "Script to approve",
+    "mcHookLabel": "Scene 1 — MC speech (0–5s)",
+    "productCloseLabel": "Scene 2 — Product voice-over (5–10s)",
+    "segmentMeter": "{{words}} / {{max}} words · ~{{seconds}}s",
+    "bothSegmentsRequired": "Both scenes need spoken text before saving.",
     "tooLong": "This script is likely longer than the 10-second video. Keep it to about {{max}} words — a voice-over longer than 10 seconds stops the run.",
     "meter": "{{words}} / {{max}} words · Est. ~{{seconds}}s / 10s",
     "save": "Save revision",
@@ -276,8 +363,38 @@
     "loadRevision": "Load revision {{number}} into editor",
     "clickToLoadHint": "Select an earlier revision to restore its text."
   },
+  "keyframeReview": {
+    "region": "Review keyframe",
+    "imageAlt": "9:16 keyframe preview (attempt #{{attempt}})",
+    "loadingImage": "Loading image…",
+    "reloadImage": "Reload image",
+    "imageLoadError": "Could not load keyframe preview.",
+    "meta": "Attempt #{{attempt}} · 9:16",
+    "backgroundLabel": "Background",
+    "sceneNoteLabel": "Scene note",
+    "sceneNotePlaceholder": "Warmer light, near a window",
+    "regenerate": "Regenerate image",
+    "regenerating": "Regenerating…",
+    "regenerateFailed": "Could not regenerate keyframe.",
+    "confirmCostPrompt": "Regenerating the image uses extra credits.",
+    "confirmCostAction": "Confirm regenerate",
+    "approveAndGenerate": "Approve & generate video"
+  },
+  "redo": {
+    "scene": "Redo Scene {{n}}",
+    "lipsync": "Re-sync lip movement",
+    "noteLabel": "Scene adjustment note",
+    "notePlaceholder": "Slower camera move, keep product centered",
+    "confirm": "Confirm redo",
+    "running": "Starting new run…",
+    "cancel": "Cancel",
+    "failed": "Could not start selective redo.",
+    "confirmCostAction": "Confirm anyway"
+  },
   "storyboard": {
     "heading": "2-scene storyboard",
+    "singleShotHeading": "Continuous shot storyboard",
+    "singleShotTitle": "Continuous master shot (8–10s)",
     "scene1Title": "Scene 1 · Product hook (0s – 5s)",
     "scene2Title": "Scene 2 · Feature & close (5s – 10s)",
     "referenceImage": "Source product image",
@@ -344,7 +461,57 @@
     "retryWithBrief": "Edit details & start new run",
     "restoringImages": "Restoring the product photos from the previous run…",
     "restoreFailed_one": "{{count}} photo from the previous run could not be restored. Add it again before you start.",
-    "restoreFailed_other": "{{count}} photos from the previous run could not be restored. Add them again before you start."
+    "restoreFailed_other": "{{count}} photos from the previous run could not be restored. Add them again before you start.",
+    "templateLabel": "Choose video template",
+    "templateCredits": "~{{credits}} credits",
+    "templateComingSoon": "Coming soon",
+    "templatesLoading": "Loading video templates…",
+    "templatesError": "We couldn't load the video templates.",
+    "templatesRetry": "Try again",
+    "template": {
+      "showroom-v1": {
+        "name": "Product showroom",
+        "summary": "One continuous 10s product shot, 480P 9:16"
+      },
+      "mc-v1": {
+        "name": "MC presents the product",
+        "summary": "5s MC holding the product and speaking to camera + 5s product close-up, 480P 9:16"
+      }
+    },
+    "mcPreset": {
+      "mc-nu-tre": "Young woman MC",
+      "mc-nu-thanh-lich": "Elegant woman MC",
+      "mc-nam-nang-dong": "Energetic man MC"
+    },
+    "bgPreset": {
+      "bg-studio-minimal": "Minimal studio",
+      "bg-warm-wood": "Sunlit room",
+      "bg-luxury-dark": "Luxury dark backdrop",
+      "bg-cafe-modern": "Modern café"
+    },
+    "mcLabel": "MC presenter",
+    "mcHint": "Pick a built-in MC preset or upload your own portrait.",
+    "bgLabel": "Background (optional)",
+    "bgHint": "Pick a 9:16 background preset, upload a space photo, or describe it.",
+    "voiceLabel": "Voice-over gender",
+    "audioModeLabel": "Audio",
+    "audioVoiceBgm": "Voice + Music",
+    "audioMusicOnly": "Music only",
+    "voiceMale": "Male voice",
+    "voiceFemale": "Female voice",
+    "tabPreset": "Presets",
+    "tabUpload": "Upload",
+    "tabNote": "Describe",
+    "pickImageFromDevice": "Choose image from device (JPG/PNG/WebP)",
+    "sceneNotePlaceholder": "e.g. Warm wooden counter with golden light, luxury dark backdrop...",
+    "previewMetaTemplate": "Template:",
+    "previewMetaTemplateMc": "MC (5s MC + 5s product)",
+    "previewMetaTemplateShowroom": "Showroom (8–10s continuous)",
+    "previewMetaImages": "Product photos:",
+    "previewMetaImagesValue": "{{count}}/3 photos",
+    "previewMetaMc": "MC presenter:",
+    "previewMetaBg": "Background:",
+    "previewMetaVoice": "Voice:"
   },
   "validation": {
     "noFile": "Choose a video or audio file to upload",
@@ -376,7 +543,9 @@
     "heading": "Workflow",
     "shared": "Shared with every member.",
     "loadError": "Could not load this workflow. Try again, or pick another one.",
-    "loading": "Loading workflow…"
+    "loading": "Loading workflow…",
+    "notFound": "This workflow does not exist or is no longer available.",
+    "backToWorkflows": "Back to workflows"
   },
   "examples": {
     "heading": "Start from an example",

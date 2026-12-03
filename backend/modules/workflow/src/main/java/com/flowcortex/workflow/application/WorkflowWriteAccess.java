@@ -43,7 +43,7 @@ class WorkflowWriteAccess {
         Workflow workflow = workflowRepository.findByIdAndDeletedAtIsNull(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
         requireOwnerOrAdmin(caller, workflow);
-        if (ProductVideoWorkflow.ID.equals(workflow.getId())) {
+        if (ProductVideoWorkflow.isProductVideo(workflow.getId())) {
             throw new ConflictException(new LocalizedMessage("workflow.system.readOnly"));
         }
         return workflow;
@@ -88,7 +88,7 @@ class WorkflowWriteAccess {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations =
                 validator.validate(new KnownStepTypes.Definition(steps, registry.knownTypes(),
                         registry.storedInputTypes(), registry.remoteTypes(), registry.ingestTypes(),
-                        registry.iterateChildTypes()));
+                        registry.iterateChildTypes(), StepFileOutputs.all()));
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }

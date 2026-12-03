@@ -38,6 +38,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper-3);
+  /* A <fieldset> element: margin, padding and border are set above; only its min-content width is reset. */
+  min-inline-size: 0;
 }
 
 .api-tokens-reveal h3 {
@@ -134,6 +136,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  /* A <fieldset> element: drop its default frame so it lays out like the div it replaced. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .api-tokens-row__confirm p {

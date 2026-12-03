@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { LoadFailed } from './GuidesTab';
 import { RequestForm, SuspendedNotice } from './RequestForm';
 import { RequestThread, StatusChip } from './RequestThread';
@@ -14,9 +16,9 @@ function RequestList() {
 
   if (list.isPending) {
     return (
-      <p className="support-state" role="status">
-        {t('support.common.loading')}
-      </p>
+      <BusyRegion label={t('support.common.loading')} className="support-state">
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
     );
   }
   if (list.isError) {
@@ -70,7 +72,18 @@ export function RequestsTab() {
   const { t } = useTranslation();
   const { state, dispatch } = useSupportPanel();
   const { request, newRequest } = state;
-  const view = request !== null ? `request-${request}` : newRequest ? 'new' : 'list';
+  let view = 'list';
+  let title = t('support.requests.listHeading');
+  let body = <RequestList />;
+  if (request !== null) {
+    view = `request-${request}`;
+    title = t('support.requests.selected', { number: request });
+    body = <RequestThread key={request} number={request} />;
+  } else if (newRequest) {
+    view = 'new';
+    title = t('support.requests.newRequest');
+    body = <RequestForm prefill={state.prefill} />;
+  }
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownView = useRef(view);
 
@@ -80,13 +93,6 @@ export function RequestsTab() {
     shownView.current = view;
     headingRef.current?.focus();
   }, [view]);
-
-  const title =
-    request !== null
-      ? t('support.requests.selected', { number: request })
-      : newRequest
-        ? t('support.requests.newRequest')
-        : t('support.requests.listHeading');
 
   return (
     <div className="support-requests">
@@ -102,13 +108,7 @@ export function RequestsTab() {
       <h3 ref={headingRef} className="support-requests__title" tabIndex={-1}>
         {title}
       </h3>
-      {request !== null ? (
-        <RequestThread key={request} number={request} />
-      ) : newRequest ? (
-        <RequestForm prefill={state.prefill} />
-      ) : (
-        <RequestList />
-      )}
+      {body}
     </div>
   );
 }

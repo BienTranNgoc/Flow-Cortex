@@ -2,6 +2,8 @@ import type { ChatConversationList, ChatConversationListItem } from '@flow-corte
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BusyRegion } from '../../../app/BusyRegion';
+import { Skeleton } from '../../../app/Skeleton';
 import '../chat.css';
 import { chatProblemCode } from '../chatProblem';
 import { ConversationRow } from '../ConversationRow';
@@ -169,7 +171,13 @@ function HistoryResults({
     earlier: counts.data?.earlier,
   };
 
-  if (pinnedPages.isPending || restPages.isPending) return <p role="status">{t('chat.list.loading')}</p>;
+  if (pinnedPages.isPending || restPages.isPending) {
+    return (
+      <BusyRegion label={t('chat.list.loading')}>
+        <Skeleton shape="row" count={4} />
+      </BusyRegion>
+    );
+  }
   if ((pinnedPages.isError && !pinnedPages.data) || (restPages.isError && !restPages.data)) {
     const retry = () => {
       if (pinnedPages.isError && !pinnedPages.data) void pinnedPages.refetch();
@@ -427,7 +435,11 @@ export function HistoryPage() {
         </div>
       );
     }
-    return <p role="status">{t('chat.folders.loading')}</p>;
+    return (
+      <BusyRegion label={t('chat.folders.loading')}>
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
   };
 
   const wholeHistory = () => (
@@ -436,7 +448,11 @@ export function HistoryPage() {
         <h2 id="chat-history-folders" className="chat-section__title">
           {t('chat.list.folders')}
         </h2>
-        {folders.isPending && <p role="status">{t('chat.folders.loading')}</p>}
+        {folders.isPending && (
+          <BusyRegion label={t('chat.folders.loading')}>
+            <Skeleton shape="row" count={2} />
+          </BusyRegion>
+        )}
         {folders.isError && !folders.data && (
           <div role="alert" className="chat-state">
             <p>{t('chat.folders.loadFailed')}</p>
