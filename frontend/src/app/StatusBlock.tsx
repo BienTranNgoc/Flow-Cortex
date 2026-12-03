@@ -11,7 +11,8 @@ interface StatusAction {
 interface StatusBlockProps {
   readonly kind: 'error' | 'empty';
   readonly message: string;
-  readonly action: StatusAction;
+  /** Omitted when nothing the member does resolves it (R-012). */
+  readonly action?: StatusAction | undefined;
 }
 
 /** One line and one action: an inline error with its retry, or an empty or no-match result with its way out. */
@@ -22,11 +23,12 @@ export function StatusBlock({ kind, message, action }: Readonly<StatusBlockProps
       role={kind === 'error' ? 'alert' : undefined}
     >
       <p className="status-block__message">{message}</p>
-      {action.to ? (
+      {action?.to && (
         <Link to={action.to} className="action-link">
           {action.label}
         </Link>
-      ) : (
+      )}
+      {action && !action.to && (
         <button type="button" onClick={action.onClick}>
           {action.label}
         </button>

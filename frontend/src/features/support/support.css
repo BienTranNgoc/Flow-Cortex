@@ -4,6 +4,17 @@ body.support-widget-on {
   padding-bottom: var(--support-launcher-clearance);
 }
 
+/* Inside .app-shell the clearance sits on the footer: body padding would move the sticky .sidebar's bottom edge. */
+@supports selector(:has(*)) {
+  body.support-widget-on:has(.app-shell) {
+    padding-bottom: 0;
+  }
+
+  body.support-widget-on .app-shell .cortex-footer {
+    padding-bottom: calc(0.5rem + var(--support-launcher-clearance));
+  }
+}
+
 .support-launcher {
   position: fixed;
   right: max(20px, env(safe-area-inset-right, 0px));
@@ -276,7 +287,15 @@ body.support-widget-on {
   color: var(--ink-3);
 }
 
-.support-state p {
+/* A <fieldset> element: drop its default frame so it lays out like the div it replaced. */
+fieldset.support-state {
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.support-state p,
+.support-state output {
   margin: 0;
 }
 

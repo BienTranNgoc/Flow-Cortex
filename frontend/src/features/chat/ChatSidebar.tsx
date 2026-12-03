@@ -2,6 +2,8 @@ import type { ChatConversationListItem } from '@flow-cortex/api-client';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { ConversationRow } from './ConversationRow';
 import { DeleteDialog } from './DeleteDialog';
 import { FolderNameDialog } from './FolderNameDialog';
@@ -46,7 +48,13 @@ function ConversationList({
     return [...byId.values()];
   }, [pages.data]);
 
-  if (pages.isPending) return <p role="status">{t('chat.list.loading')}</p>;
+  if (pages.isPending) {
+    return (
+      <BusyRegion label={t('chat.list.loading')}>
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
+  }
   if (pages.isError && !pages.data) {
     return (
       <div role="alert" className="chat-state">
@@ -109,7 +117,11 @@ function FolderList({
 
   return (
     <>
-      {folders.isPending && <p role="status">{t('chat.folders.loading')}</p>}
+      {folders.isPending && (
+        <BusyRegion label={t('chat.folders.loading')}>
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
+      )}
       {folders.isError && (
         <div role="alert" className="chat-state">
           <p>{t('chat.folders.loadFailed')}</p>
@@ -173,7 +185,8 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
   const nothingPinned = pinned.isSuccess && (pinned.data.pages[0]?.items ?? []).length === 0;
   const inFolders = (folders.data ?? []).some((folder) => (folder.conversationCount ?? 0) > 0);
   // An empty Recent says "none yet" only when nothing is pinned or filed either.
-  const recentEmpty = nothingPinned ? t(inFolders ? 'chat.list.recentEmpty' : 'chat.list.empty') : undefined;
+  const emptyKey = inFolders ? 'chat.list.recentEmpty' : 'chat.list.empty';
+  const recentEmpty = nothingPinned ? t(emptyKey) : undefined;
 
   const handlers: ListHandlers = {
     activeId,

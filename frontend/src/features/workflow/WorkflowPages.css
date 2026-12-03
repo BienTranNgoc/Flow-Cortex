@@ -181,6 +181,7 @@
 .field-hint {
   color: var(--ink-3);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
   margin: 0.35rem 0 0;
 }
 
@@ -435,7 +436,9 @@
 
 .stop-run-dialog h2 {
   margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .stop-run-dialog p {
@@ -515,7 +518,9 @@
 
 .run-log-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .run-log-toggle {
@@ -576,6 +581,10 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0 0 0.75rem;
+  /* A <fieldset> element: drop its default frame so it lays out like the div it replaced. */
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .run-log-filter,

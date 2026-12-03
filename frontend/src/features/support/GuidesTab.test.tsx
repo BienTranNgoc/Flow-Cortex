@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import i18n from '../../lib/i18n';
-import { stubApi, type Handler } from '../../test/fakeApi';
+import { stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { SupportWidget } from './SupportWidget';
 
 const GROUPS = [
@@ -60,6 +60,18 @@ afterEach(() => {
 });
 
 describe('GuidesTab', () => {
+  it('holds the guide list in a busy region with a hidden label, and no bare loading sentence', async () => {
+    const { panel } = await openGuides({
+      'GET /api/v1/support/kb/groups': () => new Promise<FakeReply>(() => {}),
+    });
+
+    const busy = panel.querySelector<HTMLElement>('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading…')).toHaveClass('visually-hidden');
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+    expect(panel.querySelectorAll('output, p[role="status"]')).toHaveLength(0);
+  });
+
   it('lists the published articles grouped by topic in the admin group order', async () => {
     const { panel } = await openGuides({
       'GET /api/v1/support/kb/groups': { status: 200, body: GROUPS },

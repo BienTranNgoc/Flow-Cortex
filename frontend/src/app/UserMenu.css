@@ -11,8 +11,8 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--input-bg) 60%, transparent);
   cursor: pointer;
-  width: max(38px, var(--control-h));
-  height: max(38px, var(--control-h));
+  width: var(--control-h);
+  height: var(--control-h);
 }
 
 .cortex-user-menu__trigger:hover,
@@ -141,7 +141,7 @@
   text-decoration: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  min-height: 38px;
+  min-height: var(--control-h);
   text-align: left;
   width: 100%;
   margin: 0;

@@ -6,9 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router-dom';
 import { ApiError, type StartRunRequest, type WorkflowStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
+import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { activeLocale } from '../../lib/i18n';
+import { problemDetailOf } from '../../lib/problemMessage';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
@@ -18,6 +22,7 @@ import './ProductVideoStudio.css';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { ProductVideoStartForm } from './ProductVideoStartForm';
+import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
@@ -61,13 +66,9 @@ function InlineStartForm({
   // rather than a bare error or a spinner that never resolves.
   const isExecutionDisabled =
     startRunMutation.error instanceof ApiError && startRunMutation.error.status === 503;
+  const disabledReason = isExecutionDisabled ? t('workflow.start.executionDisabled') : undefined;
   const problem = startRunMutation.error
-    ? startProblem(
-        startRunMutation.error,
-        isExecutionDisabled ? t('workflow.start.executionDisabled') : undefined,
-        t,
-        activeLocale(),
-      )
+    ? startProblem(startRunMutation.error, disabledReason, t, activeLocale())
     : null;
   const alertMessage =
     problem?.kind === 'field' || problem?.kind === 'alert' ? problem.message : null;
@@ -140,7 +141,11 @@ function InlineStartForm({
           }
         />
       )}
-      <button type="submit" disabled={startRunMutation.isPending || disabled}>
+      <button
+        type="submit"
+        className="cortex-btn cortex-btn--primary"
+        disabled={startRunMutation.isPending || disabled}
+      >
         {startRunMutation.isPending ? t('workflow.start.starting') : t('workflow.start.button')}
       </button>
     </form>
@@ -188,13 +193,20 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
   // generic form is safe — the server refuses a Product Video start through the generic route.
   const productVideoWorkflowId = capabilitiesQuery.data?.productVideoWorkflowId;
+  const isMcWorkflow = workflowId === PRODUCT_VIDEO_MC_WORKFLOW_ID;
   const isProductVideo =
-    productVideoWorkflowId !== undefined && workflowId === productVideoWorkflowId;
+    (productVideoWorkflowId !== undefined && workflowId === productVideoWorkflowId) || isMcWorkflow;
   // A start against a definition that is loading or failed to load would 404.
   const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
   let startForm: ReactNode = null;
   if (isProductVideo) {
-    startForm = <ProductVideoStartForm disabled={startDisabled} onIncomplete={setIncomplete} />;
+    startForm = (
+      <ProductVideoStartForm
+        disabled={startDisabled}
+        onIncomplete={setIncomplete}
+        initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
+      />
+    );
   } else if (workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
     startForm =
@@ -235,9 +247,25 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           )}
         </div>
       )}
-      {workflowQuery.isError && <p role="alert">{t('workflow.detail.loadError')}</p>}
+      {workflowQuery.isError &&
+        (workflowQuery.error instanceof ApiError && workflowQuery.error.status === 404 ? (
+          <StatusBlock
+            kind="error"
+            message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.notFound')}
+            action={{ label: t('workflow.detail.backToWorkflows'), to: '/workflows' }}
+          />
+        ) : (
+          <StatusBlock
+            kind="error"
+            message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.loadError')}
+            action={{ label: t('common.state.retry'), onClick: () => void workflowQuery.refetch() }}
+          />
+        ))}
       {(workflowQuery.isLoading || capabilitiesQuery.isPending) && (
-        <output>{t('workflow.detail.loading')}</output>
+        <BusyRegion label={t('workflow.detail.loading')}>
+          <Skeleton shape="card" />
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
       )}
       {workflow?.steps && workflow.steps.length > 0 && (!isProductVideo || incomplete) && (
         <Pipeline

@@ -2,6 +2,8 @@ import { ApiError } from '@flow-cortex/api-client';
 import { Markdown } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { problemMessage } from './supportProblems';
 import { useSupportPanel } from './supportPanelState';
 import {
@@ -55,9 +57,9 @@ export function RefreshFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
 function Loading() {
   const { t } = useTranslation();
   return (
-    <p className="support-state" role="status">
-      {t('support.common.loading')}
-    </p>
+    <BusyRegion label={t('support.common.loading')} className="support-state">
+      <Skeleton shape="row" count={3} />
+    </BusyRegion>
   );
 }
 
@@ -187,12 +189,14 @@ export function ArticleView({ slug }: Readonly<{ slug: string }>) {
   const backRef = useRef<HTMLButtonElement>(null);
   const goneRef = useRef<HTMLButtonElement>(null);
   const gone = article.error instanceof ApiError && article.error.status === 404;
-  const status = article.isSuccess ? 'loaded' : gone ? 'gone' : 'other';
+  let status: 'loaded' | 'gone' | 'other' = 'other';
+  if (article.isSuccess) status = 'loaded';
+  else if (gone) status = 'gone';
 
   // The button that opened the article is gone from the DOM, so focus must land somewhere inside.
   useEffect(() => {
-    const target = status === 'loaded' ? headingRef : status === 'gone' ? goneRef : backRef;
-    target.current?.focus();
+    const targets = { loaded: headingRef, gone: goneRef, other: backRef };
+    targets[status].current?.focus();
   }, [status]);
 
   const back = (
@@ -218,7 +222,7 @@ export function ArticleView({ slug }: Readonly<{ slug: string }>) {
     if (gone) {
       return (
         <div className="support-article support-state">
-          <p role="status">{t('support.article.notPublished')}</p>
+          <output>{t('support.article.notPublished')}</output>
           <button
             ref={goneRef}
             type="button"

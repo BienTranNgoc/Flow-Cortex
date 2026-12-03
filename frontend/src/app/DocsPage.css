@@ -17,12 +17,15 @@
 
 .docs-page__section h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .docs-page__section h3 {
   margin: 0.4rem 0 0.2rem;
-  font-size: 0.95rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
   color: var(--ink-2);
 }
 

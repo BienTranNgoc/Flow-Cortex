@@ -2,7 +2,6 @@
   "empty": {
     "title": "No results in your memory yet",
     "noMatchTitle": "No result matches",
-    "noMatchHint": "Try other words or fewer filters.",
     "clear": "Clear filters"
   },
   "toolbar": {

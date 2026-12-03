@@ -223,7 +223,12 @@ export function MediaStartForm({
           onRunAnyway={resend ? () => void runAnyway(resend) : undefined}
         />
       )}
-      <button type="submit" aria-busy={phase !== null} disabled={disabled}>
+      <button
+        type="submit"
+        className="cortex-btn cortex-btn--primary"
+        aria-busy={phase !== null}
+        disabled={disabled}
+      >
         {startButtonLabel(phase, t)}
       </button>
     </form>

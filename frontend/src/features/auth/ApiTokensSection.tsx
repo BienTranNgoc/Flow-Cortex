@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, StepUpRequestPurpose } from '@flow-cortex/api-client';
 import type { ApiTokenView, CreatedApiToken } from '@flow-cortex/api-client';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { formatDateTime } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { StepUpDialog } from './StepUpDialog';
@@ -55,7 +57,7 @@ function TokenReveal({
   };
 
   return (
-    <div className="api-tokens-reveal" role="group" aria-labelledby={`${fieldId}-title`}>
+    <fieldset className="api-tokens-reveal" aria-labelledby={`${fieldId}-title`}>
       <h3 id={`${fieldId}-title`}>{t('auth.apiTokens.reveal.title', { name: created.name })}</h3>
       <p className="api-tokens-reveal__warning">{t('auth.apiTokens.reveal.warning')}</p>
       <div className="field">
@@ -79,7 +81,7 @@ function TokenReveal({
         {copy === 'copied' && t('auth.apiTokens.reveal.copied')}
         {copy === 'failed' && t('auth.apiTokens.reveal.copyFailed')}
       </p>
-    </div>
+    </fieldset>
   );
 }
 
@@ -128,9 +130,8 @@ function TokenRow({
         </span>
       </div>
       {confirming ? (
-        <div
+        <fieldset
           className="api-tokens-row__confirm"
-          role="group"
           aria-label={t('auth.apiTokens.revokeConfirm', { name: token.name })}
         >
           <p>{t('auth.apiTokens.revokeConfirm', { name: token.name })}</p>
@@ -152,7 +153,7 @@ function TokenRow({
           >
             {revoking ? t('auth.apiTokens.revoking') : t('auth.apiTokens.revokeConfirmAction')}
           </button>
-        </div>
+        </fieldset>
       ) : (
         <button
           id={`api-token-revoke-${token.id}`}
@@ -309,7 +310,11 @@ export function ApiTokensSection() {
       />
 
       <h3 ref={listTitleRef} tabIndex={-1} className="api-tokens-list-title">{t('auth.apiTokens.listTitle')}</h3>
-      {tokens.isLoading && <output>{t('auth.apiTokens.loading')}</output>}
+      {tokens.isLoading && (
+        <BusyRegion label={t('auth.apiTokens.loading')}>
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
+      )}
       {tokens.isError && (
         <p role="alert" className="form-error">
           {t('auth.apiTokens.loadError')}{' '}

@@ -7,7 +7,7 @@
   margin: 0 0 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--paper);
+  background: var(--paper-2);
 }
 
 .pipeline-list {
@@ -126,6 +126,7 @@ button.pipeline-node:hover {
   background: var(--line);
   color: var(--ink-3);
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 

@@ -35,7 +35,7 @@ describe('ApiTokensSection', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows a loading note, then the empty state when the member holds no tokens', async () => {
+  it('shows row placeholders in a busy region, then the empty state when the member holds no tokens', async () => {
     let release: (reply: FakeReply) => void = () => {};
     stubApi({
       [LIST]: () =>
@@ -46,10 +46,13 @@ describe('ApiTokensSection', () => {
 
     renderSection();
 
-    expect(await screen.findByText('Loading your tokens…')).toBeInTheDocument();
+    const busy = await screen.findByRole('status');
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveTextContent('Loading your tokens…');
+    expect(busy.querySelector('.skeleton-row')).not.toBeNull();
     release({ status: 200, body: [] });
     expect(await screen.findByText('You have no API tokens.')).toBeInTheDocument();
-    expect(screen.queryByText('Loading your tokens…')).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
   it('says the list could not load and offers a retry that reloads it', async () => {

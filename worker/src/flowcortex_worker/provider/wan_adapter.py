@@ -115,22 +115,38 @@ class WanAdapter:
         )
 
     def submit_video(self, request: VideoRequest) -> str:
+        effective_resolution = request.resolution or self.config.resolution
+        if effective_resolution not in {"480p", "720p"}:
+            raise PermanentError(
+                "contract_violation",
+                f"Wan resolution must be 480p or 720p, got '{effective_resolution}'",
+            )
+        if request.duration_seconds is not None:
+            effective_fps, effective_frames = _fit_duration(
+                request.duration_seconds, self.config.frames_per_second
+            )
+        else:
+            effective_fps, effective_frames = (
+                self.config.frames_per_second,
+                self.config.num_frames,
+            )
         model_path = "/".join(
             urllib.parse.quote(part, safe="") for part in self.config.model.split("/")
         )
         input_body: dict[str, Any] = {
             "prompt": request.prompt,
             "go_fast": True,
-            "num_frames": self.config.num_frames,
-            "resolution": self.config.resolution,
+            "num_frames": effective_frames,
+            "resolution": effective_resolution,
             "aspect_ratio": "9:16",
             "sample_shift": 8,
-            "frames_per_second": self.config.frames_per_second,
+            "frames_per_second": effective_fps,
             "disable_safety_checker": False,
         }
-        if request.reference_image_bytes:
-            mime = _image_mime(request.reference_image_bytes)
-            encoded = base64.b64encode(request.reference_image_bytes).decode("ascii")
+        primary_bytes = request.first_frame_image_bytes or request.reference_image_bytes
+        if primary_bytes:
+            mime = _image_mime(primary_bytes)
+            encoded = base64.b64encode(primary_bytes).decode("ascii")
             input_body["image"] = f"data:{mime};base64,{encoded}"
         elif request.reference_image_url:
             input_body["image"] = request.reference_image_url
@@ -181,55 +197,63 @@ class WanAdapter:
             else:
                 time.sleep(delay)
 
+    def _cancel_video_attempt(
+        self, url: str, task_id: str, attempt: int
+    ) -> tuple[CancelResult | None, str]:
+        request = urllib.request.Request(
+            url,
+            data=b"",
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self.config.api_key}",
+                "User-Agent": WORKER_USER_AGENT,
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=_CANCEL_TIMEOUT_SECONDS) as response:
+                parsed = json.loads(response.read())
+            if not isinstance(parsed, dict):
+                return None, "cancel response was not a JSON object"
+            status = (_string(parsed, "status") or "").lower()
+            if status in _CANCEL_SETTLED_STATUSES:
+                log.info(
+                    "Wan prediction cancel settled",
+                    extra={"providerTaskId": task_id, "taskStatus": status},
+                )
+                return CancelResult(confirmed=True, status=status), ""
+            return None, f"unexpected prediction status '{status or 'missing'}'"
+        except urllib.error.HTTPError as exc:
+            reason = f"HTTP {exc.code}"
+            log.warning(
+                "Wan prediction cancel HTTP error",
+                extra={
+                    "providerTaskId": task_id,
+                    "status": exc.code,
+                    "cancelAttempt": attempt,
+                },
+            )
+            if exc.code not in (408, 429) and not (500 <= exc.code < 600):
+                return CancelResult(confirmed=False, reason=reason), reason
+            return None, reason
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            reason = type(exc).__name__
+            log.warning(
+                "Wan prediction cancel failed",
+                extra={
+                    "providerTaskId": task_id,
+                    "errorType": reason,
+                    "cancelAttempt": attempt,
+                },
+            )
+            return None, reason
+
     def cancel_video(self, task_id: str) -> CancelResult:
         url = f"{self._task_url(task_id)}/cancel"
         last_reason = "cancel request failed"
         for attempt in range(1, _CANCEL_ATTEMPTS + 1):
-            request = urllib.request.Request(
-                url,
-                data=b"",
-                method="POST",
-                headers={
-                    "Authorization": f"Bearer {self.config.api_key}",
-                    "User-Agent": WORKER_USER_AGENT,
-                },
-            )
-            try:
-                with urllib.request.urlopen(request, timeout=_CANCEL_TIMEOUT_SECONDS) as response:
-                    parsed = json.loads(response.read())
-                if not isinstance(parsed, dict):
-                    last_reason = "cancel response was not a JSON object"
-                else:
-                    status = (_string(parsed, "status") or "").lower()
-                    if status in _CANCEL_SETTLED_STATUSES:
-                        log.info(
-                            "Wan prediction cancel settled",
-                            extra={"providerTaskId": task_id, "taskStatus": status},
-                        )
-                        return CancelResult(confirmed=True, status=status)
-                    last_reason = f"unexpected prediction status '{status or 'missing'}'"
-            except urllib.error.HTTPError as exc:
-                last_reason = f"HTTP {exc.code}"
-                log.warning(
-                    "Wan prediction cancel HTTP error",
-                    extra={
-                        "providerTaskId": task_id,
-                        "status": exc.code,
-                        "cancelAttempt": attempt,
-                    },
-                )
-                if exc.code not in (408, 429) and not (500 <= exc.code < 600):
-                    return CancelResult(confirmed=False, reason=last_reason)
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
-                last_reason = type(exc).__name__
-                log.warning(
-                    "Wan prediction cancel failed",
-                    extra={
-                        "providerTaskId": task_id,
-                        "errorType": last_reason,
-                        "cancelAttempt": attempt,
-                    },
-                )
+            result, last_reason = self._cancel_video_attempt(url, task_id, attempt)
+            if result is not None:
+                return result
             if attempt < _CANCEL_ATTEMPTS:
                 time.sleep(_CANCEL_RETRY_DELAYS[attempt - 1])
         log.warning(
@@ -348,6 +372,22 @@ class WanAdapter:
             _raise_http_error(exc, gone=RESULT_GONE_STATUSES)
         except (urllib.error.URLError, TimeoutError) as exc:
             raise TransientError(f"Wan video download failed: {type(exc).__name__}") from exc
+
+
+def _fit_duration(duration_seconds: int, configured_fps: int) -> tuple[int, int]:
+    """Frame rate and frame count for a clip of `duration_seconds`.
+
+    Wan accepts 81-121 frames at 5-30 fps. The configured rate is kept when it fits; a longer
+    clip lowers the rate instead (10 s -> 12 fps x 120 + 1 = 121 frames).
+    """
+    for fps in (configured_fps, min(30, 120 // max(duration_seconds, 1))):
+        frames = duration_seconds * fps + 1
+        if 5 <= fps <= 30 and 81 <= frames <= 121:
+            return fps, frames
+    raise PermanentError(
+        "contract_violation",
+        f"Wan does not support durationSeconds={duration_seconds}",
+    )
 
 
 def _string(value: dict[str, Any], field: str) -> str | None:
