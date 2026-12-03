@@ -1,12 +1,10 @@
-# Entity–Relationship Diagram — Flow-Cortex
+# Sơ đồ thực thể và quan hệ — Flow-Cortex
 
-Source of truth for the schema is the Flyway migration set under
-`backend/boot/app/src/main/resources/db/migration/` (ADR-0004: migration-first,
-Hibernate `ddl-auto: validate`). This diagram mirrors those files and is updated
-in the same PR as any migration that changes it. Column notes list only what a
-reader cannot infer from the name.
+Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Current schema (`V2026.09.22.001` – `V2026.11.11.280`)
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.100`)
+
+Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
 ```mermaid
 erDiagram
@@ -28,6 +26,9 @@ erDiagram
   workflow_review ||--o{ workflow_review_image : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_report : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_moderation_action : "workflow_id, ON DELETE CASCADE"
+  workflow_report ||--o{ workflow_moderation_action : "report_id, ON DELETE SET NULL"
   media_asset ||--o| space_asset : "media_asset_id, UNIQUE (no FK)"
   space_asset ||--o{ space_asset_tag : "asset_id, ON DELETE CASCADE"
 
@@ -48,6 +49,7 @@ erDiagram
     uuid owner_id
     varchar name
     boolean is_shared "true = listed to every authenticated user"
+    varchar moderation_status "visible | hidden | removed, default visible; only a visible workflow reaches non-owners"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -268,6 +270,31 @@ erDiagram
     varchar details "up to 1000"
     timestamptz created_at
   }
+  workflow_report {
+    uuid id PK
+    uuid workflow_id FK "UNIQUE (workflow_id, reporter_id) — one report per member"
+    uuid reporter_id "no FK"
+    varchar reason "spam | harmful | scam | inappropriate | copyright | pii_data_leak | misleading | other"
+    varchar details "up to 1000"
+    varchar status "pending | dismissed | resolved | hidden | removed"
+    varchar resolution "dismiss | resolve | hide | remove | restore; NULL while pending"
+    uuid reviewer_id "no FK; NULL exactly while pending, with reviewed_at and resolution"
+    timestamptz reviewed_at
+    varchar internal_note "staff only, up to 1000"
+    timestamptz created_at
+  }
+  workflow_moderation_action {
+    uuid id PK
+    uuid workflow_id FK
+    uuid report_id FK "NULL for a direct action, and after the report is deleted"
+    varchar source "report | direct"
+    varchar action "dismiss | resolve | hide | remove | restore; a direct action is hide, remove or restore"
+    uuid moderator_id "no FK"
+    varchar reason "required (non-blank) for hide, remove and restore"
+    varchar internal_note "up to 1000"
+    varchar moderation_status "the workflow status after the action"
+    timestamptz created_at
+  }
   event_publication {
     uuid id PK "Spring Modulith event publication registry (transactional outbox)"
     text listener_id
@@ -331,32 +358,27 @@ erDiagram
   }
 ```
 
-Indexes: `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_workflow_run_owner_id`,
-`idx_workflow_run_workflow_id`, `idx_workflow_run_started_at` (`started_at DESC, id DESC` — the admin Runs
-list, newest first), `idx_run_step_run_id`, `idx_run_step_running` (partial, `WHERE status = 'running'` —
-the reaper scan), `idx_review_task_run_id`, `idx_review_task_pending_expiry` (partial, `WHERE status = 'pending'` — the
-expiry sweep), `idx_script_revision_run`,
-`idx_step_up_proof_expires_at`, `idx_pat_user_live` (partial, `WHERE revoked_at IS NULL`), `idx_event_publication_serialized_event` (hash),
+Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_workflow_run_owner_id`,
+`idx_workflow_run_workflow_id`, `idx_workflow_run_started_at` (`started_at DESC, id DESC` cho danh sách lượt chạy phía admin),
+`idx_run_step_run_id`, `idx_run_step_running` (chỉ các hàng có `status = 'running'` để quét bước chạy),
+`idx_review_task_run_id`, `idx_review_task_pending_expiry` (chỉ các hàng có `status = 'pending'` để quét tác vụ hết hạn),
+`idx_script_revision_run`, `idx_step_up_proof_expires_at`, `idx_pat_user_live` (chỉ các hàng có `revoked_at IS NULL`), `idx_event_publication_serialized_event` (hash),
 `idx_event_publication_completion_date`,
-`idx_workflow_bookmark_page` (`user_id, created_at DESC, workflow_id DESC` — the saved list),
+`idx_workflow_bookmark_page` (`user_id, created_at DESC, workflow_id DESC` cho danh sách đã lưu),
 `idx_workflow_review_newest` (`workflow_id, created_at DESC, id DESC`), `idx_workflow_review_helpful`
-(`workflow_id, helpful_count DESC, created_at DESC, id DESC`).
+(`workflow_id, helpful_count DESC, created_at DESC, id DESC`),
+`idx_workflow_report_queue` (`created_at DESC, id DESC` — the report queue), `idx_workflow_report_status_queue`
+(`status, created_at DESC, id DESC` — the queue filtered by status), `idx_workflow_report_reporter`
+(`reporter_id, created_at DESC` — the per-reporter hourly bound), `idx_wma_workflow_history`
+(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history).
 
-`owner_id` columns carry no foreign key on purpose: the user module owns `app_user`, the workflow module
-owns the other tables, and the module boundary (ADR-0003) is kept at the schema level too — ownership is
-enforced in the application, not by a cross-module constraint.
+Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
-`run_step` *is* the media job: its `id` is the `jobId` on the broker, so no separate job table exists, and
-no upload table either — an upload is an object at a server-derived key. `input_rejected` = the uploaded
-object was missing or over size when the worker checked it. Objects never live in the database: uploads in
-the bucket `flowcortex-uploads`, the objects `outputs` references in `flowcortex-media`.
+`run_step` chính là job media: `run_step.id` được dùng làm `jobId` trên broker, vì vậy không có bảng job riêng và cũng không có bảng upload. Một lần tải lên là một đối tượng nằm ở khóa do máy chủ xác định. Đối tượng không bao giờ nằm trong cơ sở dữ liệu: đối tượng tải lên ở bucket `flowcortex-uploads`, còn các đối tượng mà `outputs` tham chiếu ở bucket `flowcortex-media`. Worker trả `input_rejected` khi đối tượng tải lên bị thiếu hoặc vượt giới hạn kích thước.
 
-`script_revision` is append-only: an edit inserts a row and moves `review_task.current_revision_id`
-forward, never overwrites one. Approval names a revision id and the task `version` it read, so a browser
-tab holding older text loses the approval with a 409 instead of approving something it never showed. The
-payload `generate_speech` consumes is the approved revision's content, not whatever sits in the task.
+Mỗi lần sửa kịch bản thêm một hàng vào `script_revision` và chuyển `review_task.current_revision_id` sang bản mới. Yêu cầu duyệt gửi mã bản sửa và `version` của tác vụ đã đọc. Phiên bản cũ nhận `409`. Bước `generate_speech` dùng nội dung của bản được duyệt.
 
-## Profile settings and images (`V2026.11.11.090` – `V2026.11.11.091`)
+## Cấu hình và ảnh hồ sơ (`V2026.11.11.090` – `V2026.11.11.091`)
 
 ```mermaid
 erDiagram
@@ -391,16 +413,11 @@ erDiagram
   }
 ```
 
-Indexes: `uq_profile_image_current` (unique, partial `WHERE role = 'current'` — one shown image per member
-and slot, which also makes concurrent saves exactly-once), `idx_profile_image_history` (partial
-`WHERE role = 'original'`, newest first).
+Chỉ mục duy nhất `uq_profile_image_current` áp dụng khi `role = 'current'`, bảo đảm mỗi thành viên chỉ có một ảnh hiển thị trên mỗi vị trí ngay cả khi lưu đồng thời. Chỉ mục `idx_profile_image_history` sắp ảnh gốc mới nhất trước với điều kiện `role = 'original'`.
 
-`username_hold` and `account_preference` live in the user module and cascade with `app_user`.
-`profile_image` belongs to the profile module and carries no foreign key to `app_user`, like the other
-cross-module tables: the module boundary is kept at the schema level, and a deleted account leaves its
-rows behind.
+`username_hold` và `account_preference` thuộc mô-đun user và được xóa dây chuyền theo `app_user`. `profile_image` thuộc mô-đun profile và cố ý không có khóa ngoại đến `app_user`, giống các bảng liên mô-đun khác: schema giữ ranh giới mô-đun tại quan hệ này, nên các hàng ảnh được giữ lại khi xóa tài khoản.
 
-## MCP authorization server and token call guards (`V2026.11.15.225` – `V2026.11.15.226`)
+## Máy chủ ủy quyền MCP và kiểm soát yêu cầu qua token (`V2026.11.15.225` – `V2026.11.15.226`)
 
 ```mermaid
 erDiagram
@@ -459,15 +476,13 @@ erDiagram
   }
 ```
 
-Indexes: `idx_oauth_client_created_at`, `idx_oauth_code_expires_at`, `idx_oauth_issued_token_client`,
+Các chỉ mục gồm `idx_oauth_client_created_at`, `idx_oauth_code_expires_at`, `idx_oauth_issued_token_client`,
 `idx_api_token_call_user_time` (`user_id, occurred_at`), `idx_api_token_call_occurred_at`,
 `idx_api_token_idempotency_expires_at`.
 
-`api_token_call` and `api_token_idempotency` carry no foreign key on purpose: the audit trail and the
-stored answers outlive the token and the account until the retention job deletes them.
-`user.mcp-oauth-retention` deletes spent codes, unused clients, old call rows and ended reservations.
+`api_token_call` và `api_token_idempotency` cố ý không có khóa ngoại: lịch sử yêu cầu và phản hồi đã lưu tồn tại lâu hơn token và tài khoản cho đến khi job xóa chúng. Job `user.mcp-oauth-retention` xóa mã đã dùng, client không sử dụng, lịch sử yêu cầu cũ và lượt giữ chỗ đã kết thúc.
 
-## Runtime settings (`V2026.11.11.180`, `V2026.11.11.320`)
+## Cấu hình runtime (`V2026.11.11.180`, `V2026.11.11.320`)
 
 ```mermaid
 erDiagram
@@ -488,8 +503,7 @@ erDiagram
   }
 ```
 
-`app_setting_change` is append-only history; one row is committed in the transaction that stores or resets
-the value, and a write of the value already stored records none.
+`app_setting_change` là lịch sử chỉ thêm. Giao dịch lưu hoặc đặt lại giá trị ghi một hàng khi giá trị thay đổi.
 
 ## Batch runs (`V2026.11.26.505`)
 
@@ -537,13 +551,13 @@ erDiagram
   }
 ```
 
-Indexes: `idx_batch_run_owner_created` (`owner_id, created_at DESC, id DESC` — the member's list),
-`idx_batch_run_open` (partial `WHERE finished_at IS NULL`, `dispatched_at NULLS FIRST` — the dispatcher's
-candidates), `uq_batch_run_parent` (unique, partial `WHERE parent_batch_id IS NOT NULL` — one retry per batch),
-`idx_batch_run_row_open` (partial `WHERE status IN ('pending','starting','running')`, `batch_id, row_index`),
-`idx_batch_run_row_status` (`batch_id, status, row_index` — the grouped counts and the row list).
+Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC, id DESC` cho danh sách của thành viên),
+`idx_batch_run_open` (chỉ các hàng có `finished_at IS NULL`, `dispatched_at NULLS FIRST` để chọn lô cho bộ điều phối),
+`uq_batch_run_parent` (duy nhất, chỉ các hàng có `parent_batch_id IS NOT NULL`, bảo đảm mỗi lô chỉ có một lần chạy lại),
+`idx_batch_run_row_open` (chỉ các hàng có `status IN ('pending','starting','running')`, `batch_id, row_index`),
+`idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
 
-Row counts are not stored on `batch_run`; they are one grouped read over `idx_batch_run_row_status`.
+`batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
 
 ## Space entities (`V2026.11.26.501`)
 
@@ -609,9 +623,9 @@ erDiagram
   }
 ```
 
-An entity is trashed by stamping `deleted_at`/`deleted_by`, never deleted; the partial unique index on
-`handle` only covers live rows, so a trashed entity's handle is free again. `ON DELETE CASCADE` matters only
-for a future purge.
+Thực thể được đưa vào thùng rác bằng cách ghi `deleted_at` và `deleted_by`, không bị xóa hàng. Chỉ mục duy nhất theo
+`handle` chỉ áp dụng cho các hàng chưa xóa, nên `handle` của thực thể trong thùng rác được dùng lại được.
+`ON DELETE CASCADE` chỉ có tác dụng khi có thao tác xóa hẳn sau này.
 
 ## Trend taxonomy (`V2026.11.15.260`)
 
@@ -637,15 +651,14 @@ erDiagram
   }
 ```
 
-No relations yet: the template table and its category foreign key arrive with the template change. The
-migration seeds four categories (`nguoi`, `san-pham`, `thu-cung`, `nhay-chuyen-canh`) and the two
-`content.trend_template.*` permission keys.
+Chưa có quan hệ nào: bảng mẫu và khóa ngoại đến danh mục sẽ được thêm cùng thay đổi về mẫu. Migration khởi tạo
+bốn danh mục (`nguoi`, `san-pham`, `thu-cung`, `nhay-chuyen-canh`) và hai khóa quyền `content.trend_template.*`.
 
-## Roadmap tables (each arrives with its own change)
+## Các bảng dự kiến
 
-| Table | Purpose | Arrives with |
+| Bảng | Mục đích | Hạng mục triển khai |
 |---|---|---|
-| `provider` | provider catalogue + fallback order per capability | Providers page / first real capability |
-| `usage_event` | per-step provider units and cost | first paid provider |
-| `audit_log` | admin actions with before/after | first admin write beyond Users |
-| `channel_account` | publish targets with encrypted tokens | Publish step |
+| `provider` | Danh mục nhà cung cấp và thứ tự dự phòng theo năng lực | Trang nhà cung cấp hoặc năng lực đầu tiên |
+| `usage_event` | Mức sử dụng và chi phí nhà cung cấp theo bước | Nhà cung cấp trả phí đầu tiên |
+| `audit_log` | Thao tác quản trị và dữ liệu trước/sau | Thao tác ghi đầu tiên ngoài quản lý người dùng |
+| `channel_account` | Đích xuất bản và token mã hóa | Bước xuất bản |
