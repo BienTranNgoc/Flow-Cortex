@@ -31,7 +31,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   };
   if (input.kind === 'video') {
     return (
-      <video
+      <video // NOSONAR: member-uploaded run input; the data model has no caption source, an empty track would not provide captions
         className="run-input-media run-input-video"
         controls
         preload="metadata"
@@ -42,7 +42,7 @@ function InputItem({ input, imageNumber, onLoadError }: Readonly<InputItemProps>
   }
   if (input.kind === 'audio') {
     return (
-      <audio
+      <audio // NOSONAR: member-uploaded run input; the data model has no caption source, an empty track would not provide captions
         className="run-input-media run-input-audio"
         controls
         src={input.url}

@@ -76,6 +76,7 @@ describe('RunLogPanel', () => {
     renderPanel();
     await user.click(screen.getByRole('button', { name: 'Run log' }));
     await screen.findByText('No log entries at this level.');
+    expect(screen.getByRole('group', { name: 'Show' }).tagName).toBe('FIELDSET');
 
     await user.click(screen.getByRole('button', { name: 'Errors' }));
 

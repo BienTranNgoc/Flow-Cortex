@@ -115,14 +115,16 @@ function ReviewForm({
 
   return (
     <section className="approval-panel" aria-label={t('workflow.approval.region')}>
-      {scripted ? (
+      {/* pickOptions is undefined while scripted, so the three bodies are mutually exclusive. */}
+      {scripted && (
         <ScriptReview
           task={task}
           runId={runId}
           isMcTemplate={isMcTemplate}
           onApprovalBlockedChange={setScriptApprovalBlocked}
         />
-      ) : pickOptions ? (
+      )}
+      {pickOptions && (
         <PickList
           name={`pick-${task.id}`}
           options={pickOptions}
@@ -139,7 +141,8 @@ function ReviewForm({
           }}
           ownError={contentError}
         />
-      ) : (
+      )}
+      {!scripted && !pickOptions && (
         <div className="field">
           <label htmlFor="approval-payload">{t('workflow.approval.contentLabel')}</label>
           <textarea

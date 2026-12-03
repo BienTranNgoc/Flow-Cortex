@@ -88,8 +88,8 @@ function PickerBody({
       const uploadId = await uploadProfileImage(file, file.name);
       await recordOriginal.mutateAsync(uploadId);
       openCrop(URL.createObjectURL(file));
-    } catch (failure) {
-      setError(failureLine(failure, t('auth.profile.images.uploadFailed')));
+    } catch (error_) {
+      setError(failureLine(error_, t('auth.profile.images.uploadFailed')));
     } finally {
       setBusy(false);
     }
@@ -116,8 +116,8 @@ function PickerBody({
       const uploadId = await uploadProfileImage(blob, 'crop.jpg');
       await setCurrent.mutateAsync(uploadId);
       onClose();
-    } catch (failure) {
-      setError(failureLine(failure, t('auth.profile.images.saveFailed')));
+    } catch (error_) {
+      setError(failureLine(error_, t('auth.profile.images.saveFailed')));
       setBusy(false);
     }
   };

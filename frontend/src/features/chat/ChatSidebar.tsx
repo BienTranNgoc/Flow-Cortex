@@ -185,7 +185,8 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
   const nothingPinned = pinned.isSuccess && (pinned.data.pages[0]?.items ?? []).length === 0;
   const inFolders = (folders.data ?? []).some((folder) => (folder.conversationCount ?? 0) > 0);
   // An empty Recent says "none yet" only when nothing is pinned or filed either.
-  const recentEmpty = nothingPinned ? t(inFolders ? 'chat.list.recentEmpty' : 'chat.list.empty') : undefined;
+  const emptyKey = inFolders ? 'chat.list.recentEmpty' : 'chat.list.empty';
+  const recentEmpty = nothingPinned ? t(emptyKey) : undefined;
 
   const handlers: ListHandlers = {
     activeId,

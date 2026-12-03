@@ -142,9 +142,7 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
         <div ref={endRef} />
       </div>
       {chatOff ? (
-        <p className="chat-off" role="status">
-          {t('chat.problems.off')}
-        </p>
+        <output className="chat-off">{t('chat.problems.off')}</output>
       ) : (
         <Composer
           busy={answering}

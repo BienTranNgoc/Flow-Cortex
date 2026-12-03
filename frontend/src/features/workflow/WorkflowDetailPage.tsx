@@ -66,13 +66,9 @@ function InlineStartForm({
   // rather than a bare error or a spinner that never resolves.
   const isExecutionDisabled =
     startRunMutation.error instanceof ApiError && startRunMutation.error.status === 503;
+  const disabledReason = isExecutionDisabled ? t('workflow.start.executionDisabled') : undefined;
   const problem = startRunMutation.error
-    ? startProblem(
-        startRunMutation.error,
-        isExecutionDisabled ? t('workflow.start.executionDisabled') : undefined,
-        t,
-        activeLocale(),
-      )
+    ? startProblem(startRunMutation.error, disabledReason, t, activeLocale())
     : null;
   const alertMessage =
     problem?.kind === 'field' || problem?.kind === 'alert' ? problem.message : null;

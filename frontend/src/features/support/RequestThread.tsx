@@ -114,9 +114,9 @@ function ReplyForm({ number }: Readonly<{ number: number }>) {
       setBody('');
       setFiles([]);
       inputRef.current?.focus();
-    } catch (caught) {
-      setFailed({ error: caught });
-      const text = failureOf(caught, t).fields.body;
+    } catch (error_) {
+      setFailed({ error: error_ });
+      const text = failureOf(error_, t).fields.body;
       setError(text ? { text } : null);
     } finally {
       busyRef.current = false;
@@ -227,7 +227,7 @@ function Actions({
         </button>
       )}
       {allowed.cancel && askingCancel && (
-        <div className="support-state" role="group" aria-label={t('support.requests.cancel')}>
+        <fieldset className="support-state" aria-label={t('support.requests.cancel')}>
           <p>{t('support.requests.cancelQuestion')}</p>
           <button
             type="button"
@@ -245,7 +245,7 @@ function Actions({
           >
             {t('support.requests.cancelNo')}
           </button>
-        </div>
+        </fieldset>
       )}
       {action.isError && (
         <FailureNotice

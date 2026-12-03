@@ -138,6 +138,7 @@ describe('RunHistoryPage', () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('link', { name: 'Open run Launch cut' });
+    expect(within(screen.getByRole('group', { name: 'Period' })).getAllByRole('button')).toHaveLength(3);
 
     await user.click(screen.getByRole('button', { name: '7 days' }));
     await waitFor(() =>

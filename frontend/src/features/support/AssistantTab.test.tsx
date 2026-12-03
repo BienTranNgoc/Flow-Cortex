@@ -200,7 +200,7 @@ describe('AssistantTab', () => {
     expect(busy).not.toBeNull();
     expect(within(busy as HTMLElement).getByText('Loading…')).toHaveClass('visually-hidden');
     expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
-    expect(document.querySelectorAll('p[role="status"]')).toHaveLength(0);
+    expect(document.querySelectorAll('output, p[role="status"]')).toHaveLength(0);
   });
 
   it('answers with its source, which opens the article in the panel', async () => {

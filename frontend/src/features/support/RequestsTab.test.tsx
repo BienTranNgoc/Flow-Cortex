@@ -393,6 +393,7 @@ describe('RequestsTab', () => {
 
     await user.click(await within(panel()).findByRole('button', { name: 'Cancel request' }));
     expect(cancels()).toEqual([]);
+    expect(within(panel()).getByRole('group', { name: 'Cancel request' })).toBeInTheDocument();
     await user.click(within(panel()).getByRole('button', { name: 'No' }));
     expect(cancels()).toEqual([]);
     expect(within(panel()).getByRole('button', { name: 'Cancel request' })).toHaveFocus();

@@ -390,6 +390,11 @@
 .usage-card__range {
   display: inline-flex;
   gap: 0.35rem;
+  /* A <fieldset> element: drop its default frame so it lays out like the div it replaced. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .usage-card__range-button {
