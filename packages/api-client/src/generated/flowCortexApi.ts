@@ -232,6 +232,40 @@ export interface UserResponse {
   totpEnabled?: boolean;
 }
 
+export type RunFeedbackRequestVerdict =
+  (typeof RunFeedbackRequestVerdict)[keyof typeof RunFeedbackRequestVerdict];
+
+export const RunFeedbackRequestVerdict = {
+  up: 'up',
+  down: 'down',
+} as const;
+
+export type RunFeedbackRequestIssue =
+  (typeof RunFeedbackRequestIssue)[keyof typeof RunFeedbackRequestIssue];
+
+export const RunFeedbackRequestIssue = {
+  wrong_request: 'wrong_request',
+  low_quality: 'low_quality',
+  off_brand: 'off_brand',
+  technical_error: 'technical_error',
+  inappropriate: 'inappropriate',
+  other: 'other',
+} as const;
+
+export interface RunFeedbackRequest {
+  verdict?: RunFeedbackRequestVerdict;
+  issue?: RunFeedbackRequestIssue;
+  /** @maxLength 1000 */
+  detail?: string;
+}
+
+export interface RunFeedbackResponse {
+  verdict: string;
+  issue?: string;
+  detail?: string;
+  updatedAt: string;
+}
+
 export interface UploadedImageRequest {
   uploadId: string;
 }
@@ -1341,6 +1375,7 @@ export interface WorkflowResponse {
   /** @nullable */
   forkedFromId?: string | null;
   startInput: WorkflowResponseStartInput;
+  generateInsight: boolean;
 }
 
 export interface SaveVersionRequest {
@@ -1396,6 +1431,19 @@ export interface CreateStepRequest {
    */
   inputRef?: string;
   config?: string;
+}
+
+export interface EditableFieldResponse {
+  pointer: string;
+  label: string;
+  index?: number;
+  source?: string;
+  text: string;
+}
+
+export interface RunInsightResponse {
+  headline: string;
+  highlights: string[];
 }
 
 export interface RunStepOutputResponse {
@@ -1488,6 +1536,17 @@ export interface RunStepResponse {
   mode: RunStepResponseMode;
   children: RunStepChildResponse[];
   failure?: RunStepFailureResponse;
+  /** Whether the member may correct this step's text */
+  editable: boolean;
+  /** The editable texts with their current value; empty unless editable */
+  editableFields: EditableFieldResponse[];
+  /** The whole result with the member's edit applied; null when no edit is current */
+  editedOutput?: string;
+  editedAt?: string;
+  /** How far the edit is from the original, 0 to 100; null when no edit is current */
+  editDiffPct?: number;
+  /** The token an edit must send back */
+  editRevision: number;
 }
 
 export interface RunResponse {
@@ -1500,6 +1559,9 @@ export interface RunResponse {
   finishedAt?: string;
   steps?: RunStepResponse[];
   chargedCredits?: number;
+  feedback?: RunFeedbackResponse;
+  insight?: RunInsightResponse;
+  insightPending: boolean;
 }
 
 /**
@@ -1972,6 +2034,16 @@ export interface SupportAssistantReply {
   conversationId: string;
   message: SupportAssistantReplyMessage;
   quota: SupportAssistantQuota;
+}
+
+export interface StepEditResponse {
+  runId: string;
+  stepId: string;
+  editedOutput?: string;
+  fields: EditableFieldResponse[];
+  editDiffPct?: number;
+  editedAt?: string;
+  revision: number;
 }
 
 export interface RetryRunRequest {
@@ -2947,6 +3019,44 @@ export interface ChatCardConfirmed {
   card?: ChatMessage;
 }
 
+export interface RefundRequestBody {
+  /**
+   * @minLength 10
+   * @maxLength 2000
+   * @nullable
+   */
+  reason?: string | null;
+}
+
+export type RefundRequestViewStatus =
+  (typeof RefundRequestViewStatus)[keyof typeof RefundRequestViewStatus];
+
+export const RefundRequestViewStatus = {
+  pending: 'pending',
+  auto_approved: 'auto_approved',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+} as const;
+
+export interface RefundRequestView {
+  id: string;
+  code: string;
+  status: RefundRequestViewStatus;
+  reason: string;
+  requestedAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decisionNote: string | null;
+  /** @nullable */
+  processingAt: string | null;
+  /** @nullable */
+  rejectedAt: string | null;
+  /** @nullable */
+  rejectionReason: string | null;
+}
+
 export type BillingProfileRequestType =
   (typeof BillingProfileRequestType)[keyof typeof BillingProfileRequestType];
 
@@ -3744,6 +3854,7 @@ export interface UpdateWorkflowRequest {
   /** @pattern draft|published */
   status?: UpdateWorkflowRequestStatus;
   allowFork?: boolean;
+  generateInsight?: boolean;
 }
 
 /**
@@ -3789,6 +3900,21 @@ export interface UpdateStepRequest {
 
 export interface PublishedVersionRequest {
   versionId?: string;
+}
+
+export interface FieldEditRequest {
+  pointer: string;
+  text: string;
+}
+
+export interface EditStepOutputRequest {
+  /**
+   * @minItems 1
+   * @maxItems 2000
+   */
+  fields: FieldEditRequest[];
+  /** @minimum 1 */
+  expectedRevision: number;
 }
 
 export interface UpdateRunRequest {
@@ -4261,6 +4387,11 @@ export interface DataEntryListResponse {
 export interface AccessLogPageResponse {
   data?: Entry[];
   meta?: Meta;
+}
+
+export interface WorkflowCountsResponse {
+  mine: number;
+  saved: number;
 }
 
 export interface SharedWorkflowResponse {
@@ -4904,6 +5035,50 @@ export interface DeletionEligibilityView {
   reasons: DeletionReasonView[];
 }
 
+export interface MarketplaceRating {
+  /** @nullable */
+  average?: number | null;
+  count: number;
+}
+
+export interface MarketplaceItem {
+  workflow: WorkflowResponse;
+  /** @nullable */
+  authorName?: string | null;
+  rating: MarketplaceRating;
+  membersLast30Days: number;
+  bookmarked: boolean;
+}
+
+export interface MarketplacePageMeta {
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface MarketplacePageResponse {
+  data: MarketplaceItem[];
+  meta: MarketplacePageMeta;
+}
+
+export interface MarketplaceItemsResponse {
+  data: MarketplaceItem[];
+}
+
+export interface MarketplaceStatsResponse {
+  totalWorkflows: number;
+  totalBuilders: number;
+}
+
+export interface MarketplaceStepTypeFacet {
+  type: string;
+  count: number;
+}
+
+export interface MarketplaceFacetsResponse {
+  stepTypes: MarketplaceStepTypeFacet[];
+}
+
 export interface HealthResponse {
   /** Overall service health status. */
   status?: string;
@@ -5404,6 +5579,81 @@ export interface TransactionDetailResponse {
   timeline: TransactionTimelineEvent[];
 }
 
+export interface LatestRefundRequestResponse {
+  /** @nullable */
+  request: RefundRequestView;
+}
+
+export type RightViewKind = (typeof RightViewKind)[keyof typeof RightViewKind];
+
+export const RightViewKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type RightViewCycle = (typeof RightViewCycle)[keyof typeof RightViewCycle];
+
+export const RightViewCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export type RightViewVerdict = (typeof RightViewVerdict)[keyof typeof RightViewVerdict];
+
+export const RightViewVerdict = {
+  permitted: 'permitted',
+  refused: 'refused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RightViewRefusal = (typeof RightViewRefusal)[keyof typeof RightViewRefusal] | null;
+
+export const RightViewRefusal = {
+  already_refunded: 'already_refunded',
+  not_settled: 'not_settled',
+  previously_rejected: 'previously_rejected',
+  window_elapsed: 'window_elapsed',
+  turn_limit_reached: 'turn_limit_reached',
+} as const;
+
+export interface RightView {
+  transactionId: string;
+  amountVnd: number;
+  currency: string;
+  kind: RightViewKind;
+  cycle: RightViewCycle;
+  windowDays: number;
+  /** @nullable */
+  deadlineAt: string | null;
+  daysRemaining: number;
+  verdict: RightViewVerdict;
+  /** @nullable */
+  refusal: RightViewRefusal;
+}
+
+export interface TurnsView {
+  enabled: boolean;
+  used: number;
+  limit: number;
+  windowMonths: number;
+  /** @nullable */
+  nextTurnAt: string | null;
+}
+
+export interface RefundEligibilityResponse {
+  right: RightView;
+  turns: TurnsView;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  daysElapsed: number | null;
+  /** @nullable */
+  request: RefundRequestView;
+  cancellable: boolean;
+}
+
 export interface TopupPackageItem {
   id: string;
   name: string;
@@ -5468,6 +5718,70 @@ export interface PlanItem {
 
 export interface PlanListResponse {
   data: PlanItem[];
+}
+
+export type ChangeOfMindRightViewKind =
+  (typeof ChangeOfMindRightViewKind)[keyof typeof ChangeOfMindRightViewKind];
+
+export const ChangeOfMindRightViewKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type ChangeOfMindRightViewCycle =
+  (typeof ChangeOfMindRightViewCycle)[keyof typeof ChangeOfMindRightViewCycle];
+
+export const ChangeOfMindRightViewCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export type ChangeOfMindRightViewVerdict =
+  (typeof ChangeOfMindRightViewVerdict)[keyof typeof ChangeOfMindRightViewVerdict];
+
+export const ChangeOfMindRightViewVerdict = {
+  permitted: 'permitted',
+  refused: 'refused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ChangeOfMindRightViewRefusal =
+  (typeof ChangeOfMindRightViewRefusal)[keyof typeof ChangeOfMindRightViewRefusal] | null;
+
+export const ChangeOfMindRightViewRefusal = {
+  already_refunded: 'already_refunded',
+  not_settled: 'not_settled',
+  previously_rejected: 'previously_rejected',
+  window_elapsed: 'window_elapsed',
+  turn_limit_reached: 'turn_limit_reached',
+} as const;
+
+export interface ChangeOfMindRightView {
+  transactionId: string;
+  amountVnd: number;
+  currency: string;
+  kind: ChangeOfMindRightViewKind;
+  cycle: ChangeOfMindRightViewCycle;
+  windowDays: number;
+  /** @nullable */
+  deadlineAt: string | null;
+  daysRemaining: number;
+  verdict: ChangeOfMindRightViewVerdict;
+  /** @nullable */
+  refusal: ChangeOfMindRightViewRefusal;
+  /** @nullable */
+  request: RefundRequestView;
+}
+
+export interface ChangeOfMindResponse {
+  surfaceEnabled: boolean;
+  available: boolean;
+  /** @nullable */
+  right: ChangeOfMindRightView;
+  /** @nullable */
+  turns: TurnsView;
 }
 
 export interface AgreementListMeta {
@@ -6931,6 +7245,38 @@ export const GetUnreadNotificationCountAudience = {
   member: 'member',
   admin: 'admin',
 } as const;
+
+export type ListMarketplaceWorkflowsParams = {
+  q?: string;
+  stepType?: string[];
+  sort?: string;
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListSimilarWorkflowsParams = {
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
+
+export type ListRecommendedWorkflowsParams = {
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
 
 export type ListEntityVersionsParams = {
   /**
@@ -8490,6 +8836,73 @@ export const _delete = async (
   return customFetch<_deleteResponse>(getDeleteUrl(id), {
     ...options,
     method: 'DELETE',
+  });
+};
+
+export type putRunFeedbackResponse200 = {
+  data: RunFeedbackResponse;
+  status: 200;
+};
+
+export type putRunFeedbackResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type putRunFeedbackResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type putRunFeedbackResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type putRunFeedbackResponseSuccess = putRunFeedbackResponse200 & {
+  headers: Headers;
+};
+export type putRunFeedbackResponseError = (
+  putRunFeedbackResponse400 | putRunFeedbackResponse404 | putRunFeedbackResponse429
+) & {
+  headers: Headers;
+};
+
+export type putRunFeedbackResponse = putRunFeedbackResponseSuccess | putRunFeedbackResponseError;
+
+export const getPutRunFeedbackUrl = (runId: string) => {
+  return `/api/v1/runs/${runId}/feedback`;
+};
+
+export const putRunFeedback = async (
+  runId: string,
+  runFeedbackRequest: RunFeedbackRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<putRunFeedbackResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<putRunFeedbackResponse>(getPutRunFeedbackUrl(runId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(runFeedbackRequest),
   });
 };
 
@@ -13328,6 +13741,66 @@ export const askSupportAssistantAsGuest = async (
   });
 };
 
+export type undoRunStepEditResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type undoRunStepEditResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type undoRunStepEditResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type undoRunStepEditResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type undoRunStepEditResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type undoRunStepEditResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type undoRunStepEditResponseSuccess = undoRunStepEditResponse200 & {
+  headers: Headers;
+};
+export type undoRunStepEditResponseError = (
+  | undoRunStepEditResponse400
+  | undoRunStepEditResponse404
+  | undoRunStepEditResponse409
+  | undoRunStepEditResponse422
+  | undoRunStepEditResponse429
+) & {
+  headers: Headers;
+};
+
+export type undoRunStepEditResponse = undoRunStepEditResponseSuccess | undoRunStepEditResponseError;
+
+export const getUndoRunStepEditUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit/undo`;
+};
+
+export const undoRunStepEdit = async (
+  runId: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<undoRunStepEditResponse> => {
+  return customFetch<undoRunStepEditResponse>(getUndoRunStepEditUrl(runId, stepId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
 export type retryRunStepResponse200 = {
   data: RunResponse;
   status: 200;
@@ -17065,6 +17538,192 @@ export const confirmChatCard = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(chatCardConfirm),
+  });
+};
+
+export type getLatestRefundRequestResponse200 = {
+  data: LatestRefundRequestResponse;
+  status: 200;
+};
+
+export type getLatestRefundRequestResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getLatestRefundRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getLatestRefundRequestResponseSuccess = getLatestRefundRequestResponse200 & {
+  headers: Headers;
+};
+export type getLatestRefundRequestResponseError = (
+  getLatestRefundRequestResponse401 | getLatestRefundRequestResponse404
+) & {
+  headers: Headers;
+};
+
+export type getLatestRefundRequestResponse =
+  getLatestRefundRequestResponseSuccess | getLatestRefundRequestResponseError;
+
+export const getGetLatestRefundRequestUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request`;
+};
+
+/**
+ * @summary Read the latest refund request on a payment
+ */
+export const getLatestRefundRequest = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getLatestRefundRequestResponse> => {
+  return customFetch<getLatestRefundRequestResponse>(getGetLatestRefundRequestUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type requestRefundResponse200 = {
+  data: RefundRequestView;
+  status: 200;
+};
+
+export type requestRefundResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type requestRefundResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type requestRefundResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type requestRefundResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type requestRefundResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type requestRefundResponseSuccess = requestRefundResponse200 & {
+  headers: Headers;
+};
+export type requestRefundResponseError = (
+  | requestRefundResponse400
+  | requestRefundResponse401
+  | requestRefundResponse404
+  | requestRefundResponse409
+  | requestRefundResponse429
+) & {
+  headers: Headers;
+};
+
+export type requestRefundResponse = requestRefundResponseSuccess | requestRefundResponseError;
+
+export const getRequestRefundUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request`;
+};
+
+/**
+ * Answers the payment's pending request when there is one; otherwise records a pending request when the right is permitted.
+ * @summary Ask for the change-of-mind refund of a payment
+ */
+export const requestRefund = async (
+  transactionId: string,
+  refundRequestBody?: RefundRequestBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestRefundResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestRefundResponse>(getRequestRefundUrl(transactionId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(refundRequestBody),
+  });
+};
+
+export type cancelRefundRequestResponse200 = {
+  data: RefundRequestView;
+  status: 200;
+};
+
+export type cancelRefundRequestResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type cancelRefundRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type cancelRefundRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type cancelRefundRequestResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type cancelRefundRequestResponseSuccess = cancelRefundRequestResponse200 & {
+  headers: Headers;
+};
+export type cancelRefundRequestResponseError = (
+  | cancelRefundRequestResponse401
+  | cancelRefundRequestResponse404
+  | cancelRefundRequestResponse409
+  | cancelRefundRequestResponse429
+) & {
+  headers: Headers;
+};
+
+export type cancelRefundRequestResponse =
+  cancelRefundRequestResponseSuccess | cancelRefundRequestResponseError;
+
+export const getCancelRefundRequestUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request/cancel`;
+};
+
+/**
+ * @summary Cancel the pending refund request of a payment
+ */
+export const cancelRefundRequest = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelRefundRequestResponse> => {
+  return customFetch<cancelRefundRequestResponse>(getCancelRefundRequestUrl(transactionId), {
+    ...options,
+    method: 'POST',
   });
 };
 
@@ -21111,6 +21770,131 @@ export const setPublishedWorkflowVersion = async (
   });
 };
 
+export type discardRunStepEditResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type discardRunStepEditResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type discardRunStepEditResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type discardRunStepEditResponseSuccess = discardRunStepEditResponse200 & {
+  headers: Headers;
+};
+export type discardRunStepEditResponseError = (
+  discardRunStepEditResponse404 | discardRunStepEditResponse429
+) & {
+  headers: Headers;
+};
+
+export type discardRunStepEditResponse =
+  discardRunStepEditResponseSuccess | discardRunStepEditResponseError;
+
+export const getDiscardRunStepEditUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit`;
+};
+
+export const discardRunStepEdit = async (
+  runId: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<discardRunStepEditResponse> => {
+  return customFetch<discardRunStepEditResponse>(getDiscardRunStepEditUrl(runId, stepId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type editRunStepOutputResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type editRunStepOutputResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type editRunStepOutputResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type editRunStepOutputResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type editRunStepOutputResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type editRunStepOutputResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type editRunStepOutputResponseSuccess = editRunStepOutputResponse200 & {
+  headers: Headers;
+};
+export type editRunStepOutputResponseError = (
+  | editRunStepOutputResponse400
+  | editRunStepOutputResponse404
+  | editRunStepOutputResponse409
+  | editRunStepOutputResponse422
+  | editRunStepOutputResponse429
+) & {
+  headers: Headers;
+};
+
+export type editRunStepOutputResponse =
+  editRunStepOutputResponseSuccess | editRunStepOutputResponseError;
+
+export const getEditRunStepOutputUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit`;
+};
+
+export const editRunStepOutput = async (
+  runId: string,
+  stepId: string,
+  editStepOutputRequest: EditStepOutputRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<editRunStepOutputResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<editRunStepOutputResponse>(getEditRunStepOutputUrl(runId, stepId), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(editStepOutputRequest),
+  });
+};
+
 export type getRunResponse200 = {
   data: RunResponse;
   status: 200;
@@ -23129,6 +23913,29 @@ export const getWorkflowAccessLog = async (
   });
 };
 
+export type getWorkflowCountsResponse200 = {
+  data: WorkflowCountsResponse;
+  status: 200;
+};
+
+export type getWorkflowCountsResponseSuccess = getWorkflowCountsResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowCountsResponse = getWorkflowCountsResponseSuccess;
+
+export const getGetWorkflowCountsUrl = () => {
+  return `/api/v1/workflows/counts`;
+};
+
+export const getWorkflowCounts = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowCountsResponse> => {
+  return customFetch<getWorkflowCountsResponse>(getGetWorkflowCountsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getWorkflowByShareKeyResponse200 = {
   data: SharedWorkflowResponse;
   status: 200;
@@ -24510,6 +25317,170 @@ export const getAccountDeletionEligibility = async (
   });
 };
 
+export type listMarketplaceWorkflowsResponse200 = {
+  data: MarketplacePageResponse;
+  status: 200;
+};
+
+export type listMarketplaceWorkflowsResponseSuccess = listMarketplaceWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listMarketplaceWorkflowsResponse = listMarketplaceWorkflowsResponseSuccess;
+
+export const getListMarketplaceWorkflowsUrl = (params?: ListMarketplaceWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['stepType'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/workflows?${stringifiedParams}`
+    : `/api/v1/marketplace/workflows`;
+};
+
+export const listMarketplaceWorkflows = async (
+  params?: ListMarketplaceWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMarketplaceWorkflowsResponse> => {
+  return customFetch<listMarketplaceWorkflowsResponse>(getListMarketplaceWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listSimilarWorkflowsResponse200 = {
+  data: MarketplaceItemsResponse;
+  status: 200;
+};
+
+export type listSimilarWorkflowsResponseSuccess = listSimilarWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listSimilarWorkflowsResponse = listSimilarWorkflowsResponseSuccess;
+
+export const getListSimilarWorkflowsUrl = (id: string, params?: ListSimilarWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/workflows/${id}/similar?${stringifiedParams}`
+    : `/api/v1/marketplace/workflows/${id}/similar`;
+};
+
+export const listSimilarWorkflows = async (
+  id: string,
+  params?: ListSimilarWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSimilarWorkflowsResponse> => {
+  return customFetch<listSimilarWorkflowsResponse>(getListSimilarWorkflowsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMarketplaceStatsResponse200 = {
+  data: MarketplaceStatsResponse;
+  status: 200;
+};
+
+export type getMarketplaceStatsResponseSuccess = getMarketplaceStatsResponse200 & {
+  headers: Headers;
+};
+export type getMarketplaceStatsResponse = getMarketplaceStatsResponseSuccess;
+
+export const getGetMarketplaceStatsUrl = () => {
+  return `/api/v1/marketplace/stats`;
+};
+
+export const getMarketplaceStats = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMarketplaceStatsResponse> => {
+  return customFetch<getMarketplaceStatsResponse>(getGetMarketplaceStatsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listRecommendedWorkflowsResponse200 = {
+  data: MarketplaceItemsResponse;
+  status: 200;
+};
+
+export type listRecommendedWorkflowsResponseSuccess = listRecommendedWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listRecommendedWorkflowsResponse = listRecommendedWorkflowsResponseSuccess;
+
+export const getListRecommendedWorkflowsUrl = (params?: ListRecommendedWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/recommended?${stringifiedParams}`
+    : `/api/v1/marketplace/recommended`;
+};
+
+export const listRecommendedWorkflows = async (
+  params?: ListRecommendedWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRecommendedWorkflowsResponse> => {
+  return customFetch<listRecommendedWorkflowsResponse>(getListRecommendedWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMarketplaceFacetsResponse200 = {
+  data: MarketplaceFacetsResponse;
+  status: 200;
+};
+
+export type getMarketplaceFacetsResponseSuccess = getMarketplaceFacetsResponse200 & {
+  headers: Headers;
+};
+export type getMarketplaceFacetsResponse = getMarketplaceFacetsResponseSuccess;
+
+export const getGetMarketplaceFacetsUrl = () => {
+  return `/api/v1/marketplace/facets`;
+};
+
+export const getMarketplaceFacets = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMarketplaceFacetsResponse> => {
+  return customFetch<getMarketplaceFacetsResponse>(getGetMarketplaceFacetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type healthResponse200 = {
   data: HealthResponse;
   status: 200;
@@ -25788,6 +26759,50 @@ export const getBillingTransaction = async (
   });
 };
 
+export type getRefundEligibilityResponse200 = {
+  data: RefundEligibilityResponse;
+  status: 200;
+};
+
+export type getRefundEligibilityResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getRefundEligibilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getRefundEligibilityResponseSuccess = getRefundEligibilityResponse200 & {
+  headers: Headers;
+};
+export type getRefundEligibilityResponseError = (
+  getRefundEligibilityResponse401 | getRefundEligibilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type getRefundEligibilityResponse =
+  getRefundEligibilityResponseSuccess | getRefundEligibilityResponseError;
+
+export const getGetRefundEligibilityUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-eligibility`;
+};
+
+/**
+ * @summary Read the refund right over one of the member's payments
+ */
+export const getRefundEligibility = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRefundEligibilityResponse> => {
+  return customFetch<getRefundEligibilityResponse>(getGetRefundEligibilityUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getBillingTransactionByOrderResponse200 = {
   data: TransactionDetailResponse;
   status: 200;
@@ -25922,6 +26937,43 @@ export const listBillingPlans = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listBillingPlansResponse> => {
   return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getChangeOfMindRightResponse200 = {
+  data: ChangeOfMindResponse;
+  status: 200;
+};
+
+export type getChangeOfMindRightResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getChangeOfMindRightResponseSuccess = getChangeOfMindRightResponse200 & {
+  headers: Headers;
+};
+export type getChangeOfMindRightResponseError = getChangeOfMindRightResponse401 & {
+  headers: Headers;
+};
+
+export type getChangeOfMindRightResponse =
+  getChangeOfMindRightResponseSuccess | getChangeOfMindRightResponseError;
+
+export const getGetChangeOfMindRightUrl = () => {
+  return `/api/v1/billing/change-of-mind`;
+};
+
+/**
+ * With the surface switch off nothing is computed. Otherwise the verdict of the member's newest collected plan purchase, with its latest request, and the member's turn standing.
+ * @summary Read the change-of-mind right of the latest plan purchase
+ */
+export const getChangeOfMindRight = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChangeOfMindRightResponse> => {
+  return customFetch<getChangeOfMindRightResponse>(getGetChangeOfMindRightUrl(), {
     ...options,
     method: 'GET',
   });

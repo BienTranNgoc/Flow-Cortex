@@ -576,6 +576,12 @@ flowcortex:
     # or the reaper closes it as lease_expired; the reaper runs every interval.
     lease-seconds: 120
     reaper-interval-ms: 30000
+    # The pass that refreshes the Explore trending and popular figures runs once per interval.
+    discovery:
+      stats-interval-ms: ${FLOWCORTEX_WORKFLOW_DISCOVERY_STATS_INTERVAL_MS:600000}
+      # A workflow joins another's similar list only when at least this many other members ran both, so no
+      # listed workflow can be traced back to fewer members. Below 1 is read as 1. Env var + restart.
+      similar-min-support: ${FLOWCORTEX_WORKFLOW_DISCOVERY_SIMILAR_MIN_SUPPORT:3}
     # A review nobody decided within expire-after ends as `expired` and stops its run (REVIEW_EXPIRED);
     # the sweep looks every sweep-interval-ms. Env var + restart.
     review:
@@ -592,6 +598,17 @@ flowcortex:
       # The model call runs on its own threads so it never starves the shared async pool. `size` run
       # at once, `queue-capacity` wait; a task arriving with both full gets the standard questions at
       # once.
+      pool:
+        size: 2
+        queue-capacity: 50
+    # A short reading (headline and highlights) of a table result, for workflows that ask for it.
+    run-insight:
+      # ON SENDS RUN CONTENT TO GEMINI: at most the first 60 rows and 20 columns of the final table, each
+      # cell cut to 300 characters (no names or ids), leave for the provider. Off: no insight is written
+      # whatever a workflow asks for. Env var + restart.
+      enabled: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:false}
+      # The model call runs on its own threads so it never starves the shared async pool. `size` run
+      # at once, `queue-capacity` wait; a run arriving with both full gets no insight.
       pool:
         size: 2
         queue-capacity: 50
@@ -720,6 +737,12 @@ flowcortex:
           call-timeout: 60s
         # Questions for a QA review; its worst case (about 42 s) stays under qa-review.generating-timeout.
         qa-questions:
+          models: gemini-3.5-flash-lite
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: 20s
+        # The insight of a table result; the same values as qa-questions, nothing waits on it.
+        run-insight:
           models: gemini-3.5-flash-lite
           attempts: 2
           retry-waits: 2s

@@ -502,6 +502,45 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/runs/{runId}/feedback:
+    put:
+      tags:
+      - run-feedback-controller
+      operationId: putRunFeedback
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunFeedbackRequest"
+        required: true
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunFeedbackResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/profile/images/{slot}:
     put:
       tags:
@@ -3437,6 +3476,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/runs/{runId}/steps/{stepId}/edit/undo:
+    post:
+      tags:
+      - run-step-edits-controller
+      operationId: undoRunStepEdit
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: step_not_editable or nothing_to_undo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/retry:
     post:
       tags:
@@ -5743,6 +5829,117 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/transactions/{transactionId}/refund-request:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the latest refund request on a payment
+      operationId: getLatestRefundRequest
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The latest request, or null when there is none"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LatestRefundRequestResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - refund-requests-controller
+      summary: Ask for the change-of-mind refund of a payment
+      description: Answers the payment's pending request when there is one; otherwise
+        records a pending request when the right is permitted.
+      operationId: requestRefund
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequestBody"
+      responses:
+        "200":
+          description: The pending request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequestView"
+        "400":
+          description: The reason is present and not 10 to 2000 characters (code validation-failed)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "The right is refused (code refund_not_eligible, with refusal)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: More than 10 requests or cancels in a minute; Retry-After gives
+            the wait
+  /api/v1/billing/transactions/{transactionId}/refund-request/cancel:
+    post:
+      tags:
+      - refund-requests-controller
+      summary: Cancel the pending refund request of a payment
+      operationId: cancelRefundRequest
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The cancelled request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequestView"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: No pending request (code refund_request_not_cancellable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: More than 10 requests or cancels in a minute; Retry-After gives
+            the wait
   /api/v1/billing/profiles:
     get:
       tags:
@@ -8216,6 +8413,95 @@ paths:
           $ref: "#/components/responses/IdempotencyInProgress"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/runs/{runId}/steps/{stepId}/edit:
+    delete:
+      tags:
+      - run-step-edits-controller
+      operationId: discardRunStepEdit
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    patch:
+      tags:
+      - run-step-edits-controller
+      operationId: editRunStepOutput
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditStepOutputRequest"
+        required: true
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: step_not_editable or output_revision_conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}:
     get:
       tags:
@@ -9542,6 +9828,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccessLogPageResponse"
+  /api/v1/workflows/counts:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getWorkflowCounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowCountsResponse"
   /api/v1/workflows/by-key/{key}:
     get:
       tags:
@@ -10695,6 +10993,128 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/marketplace/workflows:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listMarketplaceWorkflows
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: stepType
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 42949672
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplacePageResponse"
+  /api/v1/marketplace/workflows/{id}/similar:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listSimilarWorkflows
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 8
+          maximum: 20
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItemsResponse"
+  /api/v1/marketplace/stats:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getMarketplaceStats
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceStatsResponse"
+  /api/v1/marketplace/recommended:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listRecommendedWorkflows
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 20
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItemsResponse"
+  /api/v1/marketplace/facets:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getMarketplaceFacets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceFacetsResponse"
   /api/v1/health:
     get:
       tags:
@@ -11715,6 +12135,33 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/transactions/{transactionId}/refund-eligibility:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the refund right over one of the member's payments
+      operationId: getRefundEligibility
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The verdict, the turn standing and the latest request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundEligibilityResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/transactions/by-order/{orderRef}:
     get:
       tags:
@@ -11789,6 +12236,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlanListResponse"
       security: []
+  /api/v1/billing/change-of-mind:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the change-of-mind right of the latest plan purchase
+      description: "With the surface switch off nothing is computed. Otherwise the\
+        \ verdict of the member's newest collected plan purchase, with its latest\
+        \ request, and the member's turn standing."
+      operationId: getChangeOfMindRight
+      responses:
+        "200":
+          description: "The right, or none"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeOfMindResponse"
+        "401":
+          description: Not signed in
   /api/v1/billing/agreements:
     get:
       tags:
@@ -14082,6 +14547,41 @@ components:
           type: boolean
       required:
       - roleName
+    RunFeedbackRequest:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        issue:
+          type: string
+          enum:
+          - wrong_request
+          - low_quality
+          - off_brand
+          - technical_error
+          - inappropriate
+          - other
+        detail:
+          type: string
+          maxLength: 1000
+    RunFeedbackResponse:
+      type: object
+      properties:
+        verdict:
+          type: string
+        issue:
+          type: string
+        detail:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - updatedAt
+      - verdict
     UploadedImageRequest:
       type: object
       properties:
@@ -15724,10 +16224,13 @@ components:
           - image
           - upload
           - text
+        generateInsight:
+          type: boolean
       required:
       - allowFork
       - available
       - forkCount
+      - generateInsight
       - startInput
     WorkflowStepResponse:
       type: object
@@ -15838,6 +16341,36 @@ components:
           type: string
       required:
       - type
+    EditableFieldResponse:
+      type: object
+      properties:
+        pointer:
+          type: string
+        label:
+          type: string
+        index:
+          type: integer
+          format: int32
+        source:
+          type: string
+        text:
+          type: string
+      required:
+      - label
+      - pointer
+      - text
+    RunInsightResponse:
+      type: object
+      properties:
+        headline:
+          type: string
+        highlights:
+          type: array
+          items:
+            type: string
+      required:
+      - headline
+      - highlights
     RunResponse:
       type: object
       properties:
@@ -15866,6 +16399,14 @@ components:
         chargedCredits:
           type: integer
           format: int64
+        feedback:
+          $ref: "#/components/schemas/RunFeedbackResponse"
+        insight:
+          $ref: "#/components/schemas/RunInsightResponse"
+        insightPending:
+          type: boolean
+      required:
+      - insightPending
     RunStepChildResponse:
       type: object
       properties:
@@ -16009,10 +16550,36 @@ components:
             $ref: "#/components/schemas/RunStepChildResponse"
         failure:
           $ref: "#/components/schemas/RunStepFailureResponse"
+        editable:
+          type: boolean
+          description: Whether the member may correct this step's text
+        editableFields:
+          type: array
+          description: The editable texts with their current value; empty unless editable
+          items:
+            $ref: "#/components/schemas/EditableFieldResponse"
+        editedOutput:
+          type: string
+          description: The whole result with the member's edit applied; null when
+            no edit is current
+        editedAt:
+          type: string
+          format: date-time
+        editDiffPct:
+          type: number
+          description: "How far the edit is from the original, 0 to 100; null when\
+            \ no edit is current"
+        editRevision:
+          type: integer
+          format: int32
+          description: The token an edit must send back
       required:
       - attempt
       - children
       - deliveryCount
+      - editRevision
+      - editable
+      - editableFields
       - mode
       - outputs
     RunOptionsRequest:
@@ -16659,6 +17226,34 @@ components:
       required:
       - slug
       - title
+    StepEditResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        stepId:
+          type: string
+          format: uuid
+        editedOutput:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/EditableFieldResponse"
+        editDiffPct:
+          type: number
+        editedAt:
+          type: string
+          format: date-time
+        revision:
+          type: integer
+          format: int32
+      required:
+      - fields
+      - revision
+      - runId
+      - stepId
     RetryRunRequest:
       type: object
       properties:
@@ -18078,6 +18673,70 @@ components:
           format: uuid
         card:
           $ref: "#/components/schemas/ChatMessage"
+    RefundRequestBody:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 2000
+          minLength: 10
+    RefundRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - auto_approved
+          - approved
+          - rejected
+          - cancelled
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        decisionNote:
+          type:
+          - string
+          - "null"
+        processingAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        rejectedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        rejectionReason:
+          type:
+          - string
+          - "null"
+      required:
+      - code
+      - decidedAt
+      - decisionNote
+      - id
+      - processingAt
+      - reason
+      - rejectedAt
+      - rejectionReason
+      - requestedAt
+      - status
     BillingProfileRequest:
       type: object
       properties:
@@ -19247,6 +19906,8 @@ components:
           pattern: draft|published
         allowFork:
           type: boolean
+        generateInsight:
+          type: boolean
     SetVisibilityRequest:
       type: object
       properties:
@@ -19292,6 +19953,32 @@ components:
         versionId:
           type: string
           format: uuid
+    EditStepOutputRequest:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldEditRequest"
+          maxItems: 2000
+          minItems: 1
+        expectedRevision:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - expectedRevision
+      - fields
+    FieldEditRequest:
+      type: object
+      properties:
+        pointer:
+          type: string
+        text:
+          type: string
+      required:
+      - pointer
+      - text
     UpdateRunRequest:
       type: object
       properties:
@@ -20000,6 +20687,18 @@ components:
             $ref: "#/components/schemas/Entry"
         meta:
           $ref: "#/components/schemas/Meta"
+    WorkflowCountsResponse:
+      type: object
+      properties:
+        mine:
+          type: integer
+          format: int64
+        saved:
+          type: integer
+          format: int64
+      required:
+      - mine
+      - saved
     SharedWorkflowResponse:
       type: object
       properties:
@@ -21088,6 +21787,108 @@ components:
       required:
       - key
       - message
+    MarketplaceItem:
+      type: object
+      properties:
+        workflow:
+          $ref: "#/components/schemas/WorkflowResponse"
+        authorName:
+          type:
+          - string
+          - "null"
+        rating:
+          $ref: "#/components/schemas/MarketplaceRating"
+        membersLast30Days:
+          type: integer
+          format: int32
+        bookmarked:
+          type: boolean
+      required:
+      - bookmarked
+      - membersLast30Days
+      - rating
+      - workflow
+    MarketplacePageMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+      required:
+      - page
+      - size
+      - total
+    MarketplacePageResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceItem"
+        meta:
+          $ref: "#/components/schemas/MarketplacePageMeta"
+      required:
+      - data
+      - meta
+    MarketplaceRating:
+      type: object
+      properties:
+        average:
+          type:
+          - number
+          - "null"
+        count:
+          type: integer
+          format: int32
+      required:
+      - count
+    MarketplaceItemsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceItem"
+      required:
+      - data
+    MarketplaceStatsResponse:
+      type: object
+      properties:
+        totalWorkflows:
+          type: integer
+          format: int64
+        totalBuilders:
+          type: integer
+          format: int64
+      required:
+      - totalBuilders
+      - totalWorkflows
+    MarketplaceFacetsResponse:
+      type: object
+      properties:
+        stepTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceStepTypeFacet"
+      required:
+      - stepTypes
+    MarketplaceStepTypeFacet:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+          format: int64
+      required:
+      - count
+      - type
     HealthResponse:
       type: object
       properties:
@@ -22064,6 +22865,126 @@ components:
       - at
       - code
       - kind
+    LatestRefundRequestResponse:
+      type: object
+      properties:
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+      required:
+      - request
+    RefundEligibilityResponse:
+      type: object
+      properties:
+        right:
+          $ref: "#/components/schemas/RightView"
+        turns:
+          $ref: "#/components/schemas/TurnsView"
+        paidAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysElapsed:
+          type:
+          - integer
+          - "null"
+          format: int32
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+        cancellable:
+          type: boolean
+      required:
+      - cancellable
+      - daysElapsed
+      - paidAt
+      - request
+      - right
+      - turns
+    RightView:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        amountVnd:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        cycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        windowDays:
+          type: integer
+          format: int32
+        deadlineAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysRemaining:
+          type: integer
+          format: int32
+        verdict:
+          type: string
+          enum:
+          - permitted
+          - refused
+        refusal:
+          type:
+          - string
+          - "null"
+          enum:
+          - already_refunded
+          - not_settled
+          - previously_rejected
+          - window_elapsed
+          - turn_limit_reached
+      required:
+      - amountVnd
+      - currency
+      - cycle
+      - daysRemaining
+      - deadlineAt
+      - kind
+      - refusal
+      - transactionId
+      - verdict
+      - windowDays
+    TurnsView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        used:
+          type: integer
+          format: int32
+        limit:
+          type: integer
+          format: int32
+        windowMonths:
+          type: integer
+          format: int32
+        nextTurnAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - enabled
+      - limit
+      - nextTurnAt
+      - used
+      - windowMonths
     TopupPackageItem:
       type: object
       properties:
@@ -22211,6 +23132,86 @@ components:
       required:
       - en
       - vi
+    ChangeOfMindResponse:
+      type: object
+      properties:
+        surfaceEnabled:
+          type: boolean
+        available:
+          type: boolean
+        right:
+          type: "null"
+          $ref: "#/components/schemas/ChangeOfMindRightView"
+        turns:
+          type: "null"
+          $ref: "#/components/schemas/TurnsView"
+      required:
+      - available
+      - right
+      - surfaceEnabled
+      - turns
+    ChangeOfMindRightView:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        amountVnd:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        cycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        windowDays:
+          type: integer
+          format: int32
+        deadlineAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysRemaining:
+          type: integer
+          format: int32
+        verdict:
+          type: string
+          enum:
+          - permitted
+          - refused
+        refusal:
+          type:
+          - string
+          - "null"
+          enum:
+          - already_refunded
+          - not_settled
+          - previously_rejected
+          - window_elapsed
+          - turn_limit_reached
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+      required:
+      - amountVnd
+      - currency
+      - cycle
+      - daysRemaining
+      - deadlineAt
+      - kind
+      - refusal
+      - request
+      - transactionId
+      - verdict
+      - windowDays
     AgreementListMeta:
       type: object
       properties:
