@@ -24,7 +24,9 @@ server {
     # redirects there; a browser applies the CSP again after that redirect. MEDIA_ORIGIN
     # (scheme://host[:port], the origin S3_PUBLIC_ENDPOINT is signed for) is the one origin
     # allowed beyond 'self'; empty leaves 'self' alone. The image start script fills it in.
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' ${MEDIA_ORIGIN}; media-src 'self' ${MEDIA_ORIGIN}; connect-src 'self' ${MEDIA_ORIGIN}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'" always;
+    # img-src also takes data: for the two-factor setup QR code, which the API returns as a
+    # data: URI image; no other directive does.
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: ${MEDIA_ORIGIN}; media-src 'self' ${MEDIA_ORIGIN}; connect-src 'self' ${MEDIA_ORIGIN}; frame-ancestors 'none'; object-src 'none'; base-uri 'none'" always;
 
     # SPA client-side routing: serve index.html for any unmatched path.
     location / {

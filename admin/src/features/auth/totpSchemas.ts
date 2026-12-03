@@ -12,6 +12,13 @@ export const enrollCodeSchema = z.object({
     .regex(TOTP_CODE, 'auth.validation.codeShape'),
 });
 
+/** The password check before a setup; the server's own limit is 72 bytes. */
+export const stepUpPasswordSchema = z.object({
+  password: z.string().min(1, 'auth.validation.passwordRequired').max(72),
+});
+
+export type StepUpPasswordValues = z.infer<typeof stepUpPasswordSchema>;
+
 /** Sign-in takes an authenticator code or a recovery code. */
 export const signInCodeSchema = z.object({
   code: z

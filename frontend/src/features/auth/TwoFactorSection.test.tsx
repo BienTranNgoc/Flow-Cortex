@@ -8,6 +8,7 @@ import { TwoFactorSection } from './TwoFactorSection';
 import { useMeQuery } from './useAuth';
 
 const STATUS = 'GET /api/v1/auth/totp';
+const STEP_UP = 'POST /api/v1/me/step-up';
 const SETUP = 'POST /api/v1/auth/totp/setup';
 const ENABLE = 'POST /api/v1/auth/totp/enable';
 const DISABLE = 'POST /api/v1/auth/totp/disable';
@@ -38,6 +39,20 @@ const CODES = Array.from({ length: 10 }, (_, index) => `ABCDE-2345${index % 8}`)
 
 const START_BUTTON = 'Set up two-factor authentication';
 
+/** Each password check answers with the next proof, so a test can tell which call carried which. */
+function stepUpAnswers(): () => FakeReply {
+  let issued = 0;
+  return () => {
+    issued += 1;
+    return reply(200, { stepUpProof: `proof-${issued}`, expiresAt: '2026-12-03T10:05:00Z' });
+  };
+}
+
+async function confirmPassword(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('Password'), 'correct horse');
+  await user.click(screen.getByRole('button', { name: 'Confirm' }));
+}
+
 function renderSection() {
   return renderRoute('/profile', '/profile', <TwoFactorSection />);
 }
@@ -65,6 +80,7 @@ describe('TwoFactorSection', () => {
     async function enrollTo(status: { current: typeof OFF | typeof ON }) {
       const calls = stubApi({
         [STATUS]: () => reply(200, status.current),
+        [STEP_UP]: stepUpAnswers(),
         [SETUP]: reply(200, SETUP_BODY),
         [ENABLE]: () => {
           status.current = ON;
@@ -74,6 +90,7 @@ describe('TwoFactorSection', () => {
       const user = userEvent.setup();
       renderSection();
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));
+      await confirmPassword(user);
       return { calls, user };
     }
 
@@ -91,6 +108,7 @@ describe('TwoFactorSection', () => {
 
       await user.type(screen.getByLabelText('Code from your app'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
 
       const group = await screen.findByRole('group', {
         name: 'Two-factor authentication is on. Save your recovery codes',
@@ -100,8 +118,12 @@ describe('TwoFactorSection', () => {
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual(CODES);
+      expect(calls.find((call) => call.path === '/api/v1/auth/totp/setup')?.body).toEqual({
+        stepUpProof: 'proof-1',
+      });
       expect(calls.find((call) => call.path === '/api/v1/auth/totp/enable')?.body).toEqual({
         code: '123456',
+        stepUpProof: 'proof-2',
       });
       expect(getToken()).toBe('jwt-new');
       expect(window.localStorage.getItem('flowcortex.auth.token')).toBe('jwt-new');
@@ -117,6 +139,7 @@ describe('TwoFactorSection', () => {
       const { user } = await enrollTo({ current: OFF });
       await user.type(await screen.findByLabelText('Code from your app'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
       await screen.findByRole('button', { name: 'I saved them' });
 
       await user.click(screen.getByRole('button', { name: 'Copy codes' }));
@@ -146,6 +169,7 @@ describe('TwoFactorSection', () => {
     it('says a wrong code is wrong and stays on the QR code so the member can try again', async () => {
       stubApi({
         [STATUS]: reply(200, OFF),
+        [STEP_UP]: stepUpAnswers(),
         [SETUP]: reply(200, SETUP_BODY),
         [ENABLE]: reply(422, {
           status: 422,
@@ -156,15 +180,53 @@ describe('TwoFactorSection', () => {
       const user = userEvent.setup();
       renderSection();
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));
+      await confirmPassword(user);
 
       await user.type(await screen.findByLabelText('Code from your app'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'That code is not correct. Check the code and try again.',
       );
       expect(screen.getByLabelText('Code from your app')).toHaveValue('');
       expect(getToken()).toBe('jwt-old');
+    });
+
+    it('asks for the password once more only when the server refuses the proof, not after a wrong code', async () => {
+      let enables = 0;
+      const calls = stubApi({
+        [STATUS]: reply(200, OFF),
+        [STEP_UP]: stepUpAnswers(),
+        [SETUP]: reply(200, SETUP_BODY),
+        [ENABLE]: () => {
+          enables += 1;
+          if (enables === 1) return reply(422, { status: 422, code: 'TOTP_INVALID_CODE' });
+          if (enables === 2) return reply(403, { status: 403, code: 'STEP_UP_REQUIRED' });
+          return reply(200, { recoveryCodes: CODES, accessToken: 'jwt-new', expiresIn: 900 });
+        },
+      });
+      const user = userEvent.setup();
+      renderSection();
+      await user.click(await screen.findByRole('button', { name: START_BUTTON }));
+      await confirmPassword(user);
+
+      await user.type(await screen.findByLabelText('Code from your app'), '123456');
+      await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
+      await screen.findByRole('alert');
+      await user.type(screen.getByLabelText('Code from your app'), '654321');
+      await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await waitFor(() => expect(enables).toBe(2));
+      await user.type(await screen.findByLabelText('Code from your app'), '111111');
+      await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
+
+      await screen.findByRole('button', { name: 'I saved them' });
+      const proofs = calls
+        .filter((call) => call.path === '/api/v1/auth/totp/enable')
+        .map((call) => (call.body as { stepUpProof: string }).stepUpProof);
+      expect(proofs).toEqual(['proof-2', 'proof-2', 'proof-3']);
     });
 
     it('refuses a code of the wrong shape without sending it', async () => {
@@ -183,14 +245,17 @@ describe('TwoFactorSection', () => {
       const lockedUntil = new Date(Date.now() + 10 * 60_000).toISOString();
       stubApi({
         [STATUS]: reply(200, OFF),
+        [STEP_UP]: stepUpAnswers(),
         [SETUP]: reply(200, SETUP_BODY),
         [ENABLE]: reply(423, { status: 423, code: 'TOTP_LOCKED', detail: 'Locked.', lockedUntil }),
       });
       const user = userEvent.setup();
       renderSection();
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));
+      await confirmPassword(user);
       await user.type(await screen.findByLabelText('Code from your app'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         /^Too many wrong codes\. Try again at .+\.$/,
@@ -222,6 +287,7 @@ describe('TwoFactorSection', () => {
           role: 'MEMBER',
         }),
         [STATUS]: () => reply(200, status.current),
+        [STEP_UP]: stepUpAnswers(),
         [SETUP]: reply(200, SETUP_BODY),
         [ENABLE]: () => {
           status.current = ON;
@@ -238,11 +304,13 @@ describe('TwoFactorSection', () => {
         </>,
       );
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));
+      await confirmPassword(user);
       await waitFor(() => expect(seen.at(-1)).toBe('ready'));
       const before = seen.length;
 
       await user.type(await screen.findByLabelText('Code from your app'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
+      await confirmPassword(user);
       await screen.findByRole('button', { name: 'I saved them' });
 
       expect(getToken()).toBe('jwt-new');

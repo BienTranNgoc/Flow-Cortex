@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Checks the admin console's Content-Security-Policy lets the browser reach the object store's
-# public origin (uploads, thumbnails, previews) and nothing else beyond 'self'.
+# public origin (uploads, thumbnails, previews) and nothing else beyond 'self' (plus data: images).
 #
 #   scripts/check-admin-csp.sh                      # image mode: runs the image with and without MEDIA_ORIGIN
 #   ADMIN_URL=http://localhost:5174 EXPECTED_MEDIA_ORIGIN=http://localhost:9000 \
@@ -38,7 +38,9 @@ expect_origin() {
   [ -n "$csp" ] || fail "$1 sent no Content-Security-Policy"
   case "$csp" in *'$'* | *'{'*) fail "unrendered placeholder in: $csp" ;; esac
   for directive in img-src media-src connect-src; do
+    # img-src alone also allows data: (the two-factor setup QR code is a data: URI image).
     want="$directive 'self'${2:+ $2};"
+    [ "$directive" != img-src ] || want="img-src 'self' data:${2:+ $2};"
     case "$csp" in *"$want"*) ;; *) fail "expected \"$want\" in: $csp" ;; esac
   done
   case "$csp" in *"default-src 'self';"*) ;; *) fail "default-src is no longer 'self' alone: $csp" ;; esac

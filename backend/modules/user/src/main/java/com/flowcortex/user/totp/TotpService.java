@@ -3,6 +3,8 @@ package com.flowcortex.user.totp;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.AuthSession;
+import com.flowcortex.user.api.StepUpProofs;
+import com.flowcortex.user.api.StepUpPurpose;
 import com.flowcortex.user.application.AuditEventWriter;
 import com.flowcortex.user.application.AuthEventType;
 import com.flowcortex.user.application.RefreshTokenService;
@@ -72,6 +74,7 @@ public class TotpService {
     private final RoleCatalog roles;
     private final AppUserRepository users;
     private final RefreshTokenService sessions;
+    private final StepUpProofs stepUpProofs;
     private final AuditEventWriter audit;
     private final Clock clock;
     private final TransactionTemplate transaction;
@@ -79,7 +82,7 @@ public class TotpService {
 
     TotpService(UserTotpRepository totps, RecoveryCodeRepository recoveryCodes, LoginChallengeRepository challenges,
             TotpSecretCipher cipher, TotpProperties properties, TotpRequirement requirement, RoleCatalog roles,
-            AppUserRepository users, RefreshTokenService sessions,
+            AppUserRepository users, RefreshTokenService sessions, StepUpProofs stepUpProofs,
             AuditEventWriter audit, Clock clock, PlatformTransactionManager transactionManager) {
         this.totps = totps;
         this.recoveryCodes = recoveryCodes;
@@ -90,6 +93,7 @@ public class TotpService {
         this.roles = roles;
         this.users = users;
         this.sessions = sessions;
+        this.stepUpProofs = stepUpProofs;
         this.audit = audit;
         this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
@@ -114,9 +118,16 @@ public class TotpService {
         return requirement.adminRequired() && roles.require(roleCode).isAdminAccount();
     }
 
-    /** Starts a setup, replacing an unconfirmed secret. The failure count and any lock are kept. */
-    public Setup setup(UUID userId) {
+    /**
+     * Starts a setup, replacing an unconfirmed secret. The failure count and any lock are kept. The secret
+     * is only released against a fresh {@link StepUpPurpose#TOTP_SETUP} proof, so a stolen access token
+     * alone cannot enrol an authenticator of its own.
+     *
+     * @throws com.flowcortex.user.api.StepUpRequiredException when the proof is missing, spent, expired or not theirs
+     */
+    public Setup setup(UUID userId, String stepUpProof) {
         AppUser user = requireUser(userId);
+        stepUpProofs.consume(userId, StepUpPurpose.TOTP_SETUP, stepUpProof);
         String secret = TotpCodes.newSecret(random);
         if (totps.savePending(userId, cipher.encrypt(userId, secret)) == 0) {
             throw refused("setup", "already_enabled", userId, new AlreadyEnabled());
@@ -129,9 +140,13 @@ public class TotpService {
     /**
      * Confirms the pending secret with a code, stores the recovery codes and replaces every session of the
      * account with one that passed TOTP, keeping the remember-me of the session whose refresh token the
-     * request carried. Of several concurrent calls one wins.
+     * request carried. Of several concurrent calls one wins. A {@link StepUpPurpose#TOTP_ENABLE} proof is
+     * spent once the code matched, so a mistyped code does not cost the member their password check.
+     *
+     * @throws com.flowcortex.user.api.StepUpRequiredException when the proof is missing, spent, expired or not theirs
      */
-    public EnableResult enable(UUID userId, String code, String ip, String agent, String presentedRefreshToken) {
+    public EnableResult enable(UUID userId, String code, String stepUpProof, String ip, String agent,
+            String presentedRefreshToken) {
         AppUser user = requireUser(userId);
         UserTotp row = totps.findByUserId(userId)
                 .orElseThrow(() -> refused("enable", "not_set_up", userId, new NotSetUp()));
@@ -141,6 +156,7 @@ public class TotpService {
         requireNotLocked(row, "enable");
         long step = stepOf(userId, row, code, "enable")
                 .orElseThrow(() -> wrongCode(userId, "enable", ip, agent));
+        stepUpProofs.consume(userId, StepUpPurpose.TOTP_ENABLE, stepUpProof);
         boolean rememberMe = presentedRefreshToken != null && sessions.rememberMeOf(userId, presentedRefreshToken);
         Instant now = now();
 

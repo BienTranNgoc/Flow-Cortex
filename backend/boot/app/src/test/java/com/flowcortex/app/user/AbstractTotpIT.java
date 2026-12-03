@@ -171,13 +171,30 @@ abstract class AbstractTotpIT extends AbstractUserModuleIT {
         return call(HttpMethod.POST, "/api/v1/auth/refresh", null, null, Map.of(REFRESH_COOKIE, refreshCookie), false);
     }
 
+    /** Mints a one-use proof of the password for {@code purpose}, as the apps do before a sensitive call. */
+    protected String stepUpProof(Session session, String purpose) {
+        Reply minted = post("/api/v1/me/step-up", session.accessToken(),
+                Map.of("password", PASSWORD, "purpose", purpose));
+        assertThat(minted.status()).as("step-up for %s: %s", purpose, minted.body()).isEqualTo(200);
+        return minted.text("stepUpProof");
+    }
+
     protected Reply setup(Session session) {
-        return post("/api/v1/auth/totp/setup", session.accessToken(), null);
+        return setup(session, stepUpProof(session, "TOTP_SETUP"));
+    }
+
+    protected Reply setup(Session session, String stepUpProof) {
+        return post("/api/v1/auth/totp/setup", session.accessToken(), Map.of("stepUpProof", stepUpProof));
     }
 
     protected Reply enable(Session session, String code) {
-        return call(HttpMethod.POST, "/api/v1/auth/totp/enable", session.accessToken(), Map.of("code", code),
-                Map.of(REFRESH_COOKIE, session.refreshCookie()), false);
+        return enable(session, code, stepUpProof(session, "TOTP_ENABLE"));
+    }
+
+    protected Reply enable(Session session, String code, String stepUpProof) {
+        return call(HttpMethod.POST, "/api/v1/auth/totp/enable", session.accessToken(),
+                Map.of("code", code, "stepUpProof", stepUpProof), Map.of(REFRESH_COOKIE, session.refreshCookie()),
+                false);
     }
 
     /**

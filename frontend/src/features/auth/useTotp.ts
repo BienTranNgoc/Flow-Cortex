@@ -50,18 +50,20 @@ export function useTotpStatusQuery() {
 }
 
 /**
- * Starts (or restarts, while unconfirmed) the setup; the answer carries the secret once. `gcTime: 0` drops
- * the finished mutation from the cache as soon as the caller resets it, so the secret lives in the section.
+ * Starts (or restarts, while unconfirmed) the setup with a `TOTP_SETUP` step-up proof; the answer carries the
+ * secret once. `gcTime: 0` drops the finished mutation from the cache as soon as the caller resets it, so the
+ * secret lives in the section.
  */
 export function useStartTotpSetupMutation() {
   return useMutation({
     gcTime: 0,
-    mutationFn: () => unwrap(startTotpSetupRequest(authHeaders())),
+    mutationFn: (stepUpProof: string) =>
+      unwrap(startTotpSetupRequest({ stepUpProof }, authHeaders())),
   });
 }
 
 /**
- * Confirms the pending secret with a code. The server ends every session of the account and answers with
+ * Confirms the pending secret with a code and a `TOTP_ENABLE` step-up proof. The server ends every session of the account and answers with
  * the one that passed the code, so the new token replaces this browser's (keeping where it was stored);
  * the recovery codes in the answer are shown once. `gcTime: 0` keeps them out of the mutation cache.
  */
@@ -69,7 +71,8 @@ export function useEnableTotpMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     gcTime: 0,
-    mutationFn: (code: string) => unwrap(enableTotpRequest({ code }, authHeaders())),
+    mutationFn: ({ code, stepUpProof }: { code: string; stepUpProof: string }) =>
+      unwrap(enableTotpRequest({ code, stepUpProof }, authHeaders())),
     onSuccess: (data) => {
       // `/me` is keyed by token. Without an entry for the new one, the gates above the profile fall back
       // to "checking" and unmount the page, and with it the recovery codes that are shown only once.

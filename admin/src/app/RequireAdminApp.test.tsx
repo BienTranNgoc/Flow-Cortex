@@ -270,6 +270,10 @@ describe('RequireAdminApp', () => {
           status: 200,
           body: { ...ADMIN_ME, totp: enrolled ? totp(true, true) : totp(false, false) },
         }),
+        'POST /api/v1/me/step-up': {
+          status: 200,
+          body: { stepUpProof: 'proof', expiresAt: '2026-12-03T10:05:00Z' },
+        },
         'POST /api/v1/auth/totp/setup': { status: 200, body: SETUP },
         'POST /api/v1/auth/totp/enable': () => {
           enrolled = true;
@@ -288,12 +292,14 @@ describe('RequireAdminApp', () => {
       expect(
         await screen.findByRole('heading', { name: 'Set up two-factor authentication' }),
       ).toBeInTheDocument();
-      expect(screen.getByRole('img', { name: /QR code/ })).toBeInTheDocument();
       expect(
         screen.queryByRole('navigation', { name: 'Admin navigation' }),
       ).not.toBeInTheDocument();
 
       const user = userEvent.setup();
+      await user.type(await screen.findByLabelText('Password'), 'correct horse');
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByRole('img', { name: /QR code/ })).toBeInTheDocument();
       await user.type(await screen.findByLabelText('6-digit code'), '123456');
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
       expect(

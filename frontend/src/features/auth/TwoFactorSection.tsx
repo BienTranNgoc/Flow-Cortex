@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@flow-cortex/api-client';
-import type { TotpSetupResponse } from '@flow-cortex/api-client';
+import { StepUpRequestPurpose, type TotpSetupResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import { activeLocale } from '../../lib/i18n';
+import { StepUpDialog } from './StepUpDialog';
 import { lockEndText, RECOVERY_CODE_SHAPE, TOTP_CODE_SHAPE, totpFailureFrom } from './totpFailure';
 import {
   useDisableTotpMutation,
@@ -26,6 +27,9 @@ type View =
   | { name: 'codes'; codes: string[]; origin: 'enabled' | 'regenerated' };
 
 type DialogName = 'regenerate' | 'disable';
+
+/** The password check being asked for; `enable` remembers the code that triggered it. */
+type StepUpAsk = { for: 'setup' } | { for: 'enable'; code: string };
 
 /** What a refused request says to the member, from its problem code first and its status after. */
 function refusalText(t: TFunction, error: unknown): string {
@@ -485,6 +489,11 @@ export function TwoFactorSection() {
   const [view, setView] = useState<View>({ name: 'idle' });
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [turnedOff, setTurnedOff] = useState(false);
+  const [stepUpAsk, setStepUpAsk] = useState<StepUpAsk | null>(null);
+  // The enable proof stays valid across a mistyped code, since the server spends it only for a right one.
+  const enableProof = useRef<string | null>(null);
+  // What had focus when the password was asked for, to give focus back when the member cancels.
+  const stepUpOpener = useRef<HTMLElement | null>(null);
 
   const data = status.data;
   const statusLock = data?.lockedUntil ? new Date(data.lockedUntil) : null;
@@ -497,10 +506,21 @@ export function TwoFactorSection() {
     setDialog(name);
   };
 
+  const askStepUp = (ask: StepUpAsk) => {
+    stepUpOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setStepUpAsk(ask);
+  };
+
   const beginSetup = () => {
     setTurnedOff(false);
     enable.reset();
-    start.mutate(undefined, {
+    enableProof.current = null;
+    askStepUp({ for: 'setup' });
+  };
+
+  const startSetup = (stepUpProof: string) => {
+    start.mutate(stepUpProof, {
       onSuccess: (setup) => setView({ name: 'scan', setup }),
       onError: (error) => {
         // Already on: the status was stale, so the panel redraws from the server's answer.
@@ -514,25 +534,43 @@ export function TwoFactorSection() {
   const cancelSetup = () => {
     start.reset();
     enable.reset();
+    enableProof.current = null;
     setView({ name: 'idle' });
   };
 
-  const confirmSetup = (code: string) => {
-    enable.mutate(code, {
-      onSuccess: (result) => {
-        start.reset();
-        enable.reset();
-        setView({ name: 'codes', codes: result.recoveryCodes, origin: 'enabled' });
-      },
-      onError: (error) => {
-        const problemCode = error instanceof ApiError ? error.problem?.code : undefined;
-        if (problemCode === 'TOTP_NOT_SET_UP' || problemCode === 'TOTP_ALREADY_ENABLED') {
+  const confirmSetup = (code: string, stepUpProof = enableProof.current) => {
+    if (stepUpProof === null) {
+      askStepUp({ for: 'enable', code });
+      return;
+    }
+    enableProof.current = stepUpProof;
+    enable.mutate(
+      { code, stepUpProof },
+      {
+        onSuccess: (result) => {
           start.reset();
-          setView({ name: 'idle' });
-          void status.refetch();
-        }
+          enable.reset();
+          enableProof.current = null;
+          setView({ name: 'codes', codes: result.recoveryCodes, origin: 'enabled' });
+        },
+        onError: (error) => {
+          const problemCode = error instanceof ApiError ? error.problem?.code : undefined;
+          if (problemCode === 'STEP_UP_REQUIRED') enableProof.current = null;
+          if (problemCode === 'TOTP_NOT_SET_UP' || problemCode === 'TOTP_ALREADY_ENABLED') {
+            start.reset();
+            setView({ name: 'idle' });
+            void status.refetch();
+          }
+        },
       },
-    });
+    );
+  };
+
+  const onStepUpProof = (proof: string) => {
+    const ask = stepUpAsk;
+    setStepUpAsk(null);
+    if (ask?.for === 'setup') startSetup(proof);
+    else if (ask?.for === 'enable') confirmSetup(ask.code, proof);
   };
 
   const submitRegenerate = (code: string) =>
@@ -653,6 +691,22 @@ export function TwoFactorSection() {
       )}
       {body}
 
+      {/* Mounted only while asking, so a page that shows another password field has one at a time. */}
+      {stepUpAsk && (
+        <StepUpDialog
+          purpose={
+            stepUpAsk.for === 'enable'
+              ? StepUpRequestPurpose.TOTP_ENABLE
+              : StepUpRequestPurpose.TOTP_SETUP
+          }
+          open
+          onProof={onStepUpProof}
+          onCancel={() => {
+            setStepUpAsk(null);
+            stepUpOpener.current?.focus();
+          }}
+        />
+      )}
       <CodeDialog
         open={dialog === 'regenerate'}
         title={t('auth.twoFactor.regenerate.title')}

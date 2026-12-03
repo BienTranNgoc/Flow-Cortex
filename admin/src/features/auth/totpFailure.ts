@@ -11,6 +11,10 @@ export type TotpFailure =
   | { kind: 'unavailable' }
   | { kind: 'restart' }
   | { kind: 'alreadyEnabled' }
+  | { kind: 'invalidPassword' }
+  | { kind: 'passwordRequired' }
+  | { kind: 'rateLimited' }
+  | { kind: 'stepUpExpired' }
   | { kind: 'other'; detail: string | undefined };
 
 /** The state a code, setup or sign-in request ended in, read from the problem's status and code. */
@@ -23,6 +27,12 @@ export function totpFailure(error: unknown): TotpFailure {
   if (error.status === 503 && code === 'TOTP_UNAVAILABLE') return { kind: 'unavailable' };
   if (error.status === 409 && code === 'TOTP_NOT_SET_UP') return { kind: 'restart' };
   if (error.status === 409 && code === 'TOTP_ALREADY_ENABLED') return { kind: 'alreadyEnabled' };
+  if (error.status === 422 && code === 'STEP_UP_INVALID_PASSWORD')
+    return { kind: 'invalidPassword' };
+  if (error.status === 409 && code === 'STEP_UP_PASSWORD_REQUIRED')
+    return { kind: 'passwordRequired' };
+  if (error.status === 429) return { kind: 'rateLimited' };
+  if (error.status === 403 && code === 'STEP_UP_REQUIRED') return { kind: 'stepUpExpired' };
   return { kind: 'other', detail: error.problem?.detail };
 }
 
@@ -45,6 +55,14 @@ export function totpFailureMessage(failure: TotpFailure, t: TFunction, locale: L
       return t('auth.totp.setupGone');
     case 'alreadyEnabled':
       return t('auth.totp.alreadyEnabled');
+    case 'invalidPassword':
+      return t('auth.totp.invalidPassword');
+    case 'passwordRequired':
+      return t('auth.totp.passwordRequired');
+    case 'rateLimited':
+      return t('auth.totp.rateLimited');
+    case 'stepUpExpired':
+      return t('auth.totp.stepUpExpired');
     case 'other':
       return failure.detail || t('common.errors.requestFailed');
   }

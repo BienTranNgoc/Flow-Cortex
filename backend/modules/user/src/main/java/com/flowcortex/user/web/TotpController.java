@@ -62,11 +62,14 @@ class TotpController {
     @Operation(operationId = "startTotpSetup")
     @ApiResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
             schema = @Schema(implementation = TotpSetupResponse.class)))
+    @ApiResponse(responseCode = "403", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
-    @PostMapping(value = "/totp/setup", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TotpSetupResponse> setup(@AuthenticationPrincipal Jwt jwt) {
-        TotpService.Setup setup = totp.setup(subjectId(jwt));
+    @PostMapping(value = "/totp/setup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<TotpSetupResponse> setup(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody StepUpProofRequest request) {
+        TotpService.Setup setup = totp.setup(subjectId(jwt), request.stepUpProof());
         return noStore(new TotpSetupResponse(setup.secret(), setup.otpauthUri(), setup.qrDataUrl()));
     }
 
@@ -77,6 +80,8 @@ class TotpController {
     @Operation(operationId = "enableTotp")
     @ApiResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
             schema = @Schema(implementation = TotpEnableResponse.class)))
+    @ApiResponse(responseCode = "403", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -86,9 +91,9 @@ class TotpController {
     @PostMapping(value = "/totp/enable", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<TotpEnableResponse> enable(@AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody TotpCodeRequest request, HttpServletRequest servletRequest,
+            @Valid @RequestBody TotpEnableRequest request, HttpServletRequest servletRequest,
             HttpServletResponse servletResponse) {
-        TotpService.EnableResult result = totp.enable(subjectId(jwt), request.code(),
+        TotpService.EnableResult result = totp.enable(subjectId(jwt), request.code(), request.stepUpProof(),
                 servletRequest.getRemoteAddr(), servletRequest.getHeader(HttpHeaders.USER_AGENT),
                 cookieSupport.readRefreshCookie(servletRequest));
         AuthSession session = result.session();
@@ -180,6 +185,18 @@ class TotpController {
     record TotpCodeRequest(
             @NotBlank @Size(max = 32) @Pattern(regexp = CODE_SHAPE)
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code) {
+    }
+
+    /** {@code stepUpProof}: a proof minted at {@code POST /api/v1/me/step-up} for purpose {@code TOTP_SETUP}. */
+    record StepUpProofRequest(
+            @NotBlank @Size(max = 128) @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String stepUpProof) {
+    }
+
+    /** {@code stepUpProof}: a proof minted at {@code POST /api/v1/me/step-up} for purpose {@code TOTP_ENABLE}. */
+    record TotpEnableRequest(
+            @NotBlank @Size(max = 32) @Pattern(regexp = CODE_SHAPE)
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            @NotBlank @Size(max = 128) @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String stepUpProof) {
     }
 
     /**

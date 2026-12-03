@@ -60,6 +60,58 @@ class TotpEnrollmentIT extends AbstractTotpIT {
     }
 
     @Test
+    void setupWithoutAFreshPasswordCheckIsRefusedAndStartsNothing() {
+        Account member = member();
+        Session session = passwordSession(member.email());
+
+        Reply forged = setup(session, "not-a-minted-proof");
+        Reply wrongPurpose = setup(session, stepUpProof(session, "TOTP_ENABLE"));
+        String spent = stepUpProof(session, "TOTP_SETUP");
+        Reply first = setup(session, spent);
+        Reply replayed = setup(session, spent);
+
+        assertThat(forged.status()).isEqualTo(403);
+        assertThat(forged.text("code")).isEqualTo("STEP_UP_REQUIRED");
+        assertThat(wrongPurpose.status()).isEqualTo(403);
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(replayed.status()).as("a proof is single use").isEqualTo(403);
+        assertThat(replayed.text("code")).isEqualTo("STEP_UP_REQUIRED");
+        assertThat(post(TOTP + "/setup", session.accessToken(), Map.of()).status()).as("no proof at all")
+                .isEqualTo(400);
+    }
+
+    @Test
+    void enableWithoutAFreshPasswordCheckIsRefusedAndKeepsTheSetupPending() {
+        Account member = member();
+        Session session = passwordSession(member.email());
+        String secret = setup(session).text("secret");
+
+        Reply forged = enable(session, currentCode(secret), "not-a-minted-proof");
+        Reply wrongPurpose = enable(session, currentCode(secret), stepUpProof(session, "TOTP_SETUP"));
+        Reply right = enable(session, currentCode(secret));
+
+        assertThat(forged.status()).isEqualTo(403);
+        assertThat(forged.text("code")).isEqualTo("STEP_UP_REQUIRED");
+        assertThat(wrongPurpose.status()).isEqualTo(403);
+        assertThat(right.status()).as("the refused calls did not enable it").isEqualTo(200);
+        assertThat(eventCount("TOTP_ENABLED", member.id())).isEqualTo(1);
+    }
+
+    @Test
+    void aMistypedEnableCodeDoesNotSpendTheProof() {
+        Account member = member();
+        Session session = passwordSession(member.email());
+        String secret = setup(session).text("secret");
+        String proof = stepUpProof(session, "TOTP_ENABLE");
+
+        Reply wrong = enable(session, "000000", proof);
+        Reply right = enable(session, currentCode(secret), proof);
+
+        assertThat(wrong.status()).isEqualTo(422);
+        assertThat(right.status()).isEqualTo(200);
+    }
+
+    @Test
     void setupAgainBeforeConfirming() {
         Account member = member();
         Session session = passwordSession(member.email());

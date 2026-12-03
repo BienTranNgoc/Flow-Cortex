@@ -5,6 +5,8 @@ import {
   enableTotp,
   setToken,
   startTotpSetup,
+  stepUp,
+  StepUpRequestPurpose,
   unwrap,
 } from '@flow-cortex/api-client';
 
@@ -37,10 +39,31 @@ async function successBody<T>(response: Promise<{ status: number; data: unknown 
   return (await unwrap(response)) as T;
 }
 
-/** Creates (or replaces) the account's pending secret. */
+/** A setup, with the one-use proof that lets its first code turn TOTP on. */
+export interface TotpSetupStarted extends TotpSetup {
+  enableProof: string;
+}
+
+async function mintProof(password: string, purpose: StepUpRequestPurpose): Promise<string> {
+  const granted = await successBody<{ stepUpProof: string }>(
+    stepUp({ password, purpose }, authHeaders()),
+  );
+  return granted.stepUpProof;
+}
+
+/**
+ * Creates (or replaces) the account's pending secret behind a password check. The password is spent on the
+ * setup proof and, once the secret exists, on the enable proof, so it is never kept for the code step.
+ */
 export function useStartTotpSetupMutation() {
   return useMutation({
-    mutationFn: () => successBody<TotpSetup>(startTotpSetup(authHeaders())),
+    mutationFn: async (password: string): Promise<TotpSetupStarted> => {
+      const setupProof = await mintProof(password, StepUpRequestPurpose.TOTP_SETUP);
+      const setup = await successBody<TotpSetup>(
+        startTotpSetup({ stepUpProof: setupProof }, authHeaders()),
+      );
+      return { ...setup, enableProof: await mintProof(password, StepUpRequestPurpose.TOTP_ENABLE) };
+    },
   });
 }
 
@@ -50,7 +73,8 @@ export function useStartTotpSetupMutation() {
  */
 export function useEnableTotpMutation() {
   return useMutation({
-    mutationFn: (code: string) => successBody<TotpEnabled>(enableTotp({ code }, authHeaders())),
+    mutationFn: ({ code, stepUpProof }: { code: string; stepUpProof: string }) =>
+      successBody<TotpEnabled>(enableTotp({ code, stepUpProof }, authHeaders())),
   });
 }
 

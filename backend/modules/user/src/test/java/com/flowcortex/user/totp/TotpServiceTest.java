@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -12,6 +13,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.user.api.AuthSession;
+import com.flowcortex.user.api.StepUpProofs;
+import com.flowcortex.user.api.StepUpPurpose;
+import com.flowcortex.user.api.StepUpRequiredException;
 import com.flowcortex.user.application.AuditEventWriter;
 import com.flowcortex.user.application.AuthEventType;
 import com.flowcortex.user.application.RefreshTokenService;
@@ -58,6 +62,7 @@ class TotpServiceTest {
     private static final String IP = "127.0.0.1";
     private static final String AGENT = "test-agent";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String PROOF = "step-up-proof";
 
     private final FakeTotps totps = new FakeTotps();
     private final FakeRecoveryCodes recovery = new FakeRecoveryCodes();
@@ -65,6 +70,7 @@ class TotpServiceTest {
     private final AppUserRepository users = mock(AppUserRepository.class);
     private final RoleCatalog roles = mock(RoleCatalog.class);
     private final RefreshTokenService sessions = mock(RefreshTokenService.class);
+    private final StepUpProofs stepUpProofs = mock(StepUpProofs.class);
     private final AuditEventWriter audit = mock(AuditEventWriter.class);
     private final AtomicBoolean adminRequired = new AtomicBoolean(true);
     private final TotpProperties properties = new TotpProperties(Map.of("k1", key()), "k1", true, 10,
@@ -74,7 +80,7 @@ class TotpServiceTest {
     private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
 
     private final TotpService service = new TotpService(totps, recovery, challenges, cipher, properties,
-            adminRequired::get, roles, users, sessions, audit, Clock.fixed(NOW, ZoneOffset.UTC), transactions);
+            adminRequired::get, roles, users, sessions, stepUpProofs, audit, Clock.fixed(NOW, ZoneOffset.UTC), transactions);
 
     private static String key() {
         byte[] bytes = new byte[32];
@@ -309,11 +315,37 @@ class TotpServiceTest {
     }
 
     @Test
+    void setupSpendsATotpSetupProofFirstAndStartsNothingWithoutIt() {
+        doThrow(new StepUpRequiredException()).when(stepUpProofs).consume(USER, StepUpPurpose.TOTP_SETUP, "bad");
+
+        assertThatThrownBy(() -> service.setup(USER, "bad")).isInstanceOf(StepUpRequiredException.class);
+        assertThat(totps.rows).isEmpty();
+
+        service.setup(USER, PROOF);
+        verify(stepUpProofs).consume(USER, StepUpPurpose.TOTP_SETUP, PROOF);
+    }
+
+    @Test
+    void enableSpendsATotpEnableProofOnlyOnceTheCodeMatched() {
+        String secret = service.setup(USER, PROOF).secret();
+
+        assertThatThrownBy(() -> service.enable(USER, wrongCode(secret), PROOF, IP, AGENT, null))
+                .isInstanceOf(InvalidCode.class);
+        verify(stepUpProofs, never()).consume(USER, StepUpPurpose.TOTP_ENABLE, PROOF);
+
+        doThrow(new StepUpRequiredException()).when(stepUpProofs).consume(USER, StepUpPurpose.TOTP_ENABLE, "bad");
+        assertThatThrownBy(() -> service.enable(USER, TotpCodes.codeAt(secret, STEP), "bad", IP, AGENT, null))
+                .isInstanceOf(StepUpRequiredException.class);
+        assertThat(totps.rows.get(USER).isEnabled()).isFalse();
+        verify(sessions, never()).revokeAllFor(any());
+    }
+
+    @Test
     void setupAfterALockKeepsTheLock() {
         totps.rows.put(USER, new UserTotp(USER, cipher.encrypt(USER, "OLDSECRETOLDSECRETOLDSECRETOLDSE"), null,
                 null, 3, NOW.plusSeconds(300)));
 
-        TotpService.Setup setup = service.setup(USER);
+        TotpService.Setup setup = service.setup(USER, PROOF);
 
         assertThat(setup.secret()).hasSize(32);
         assertThat(totps.rows.get(USER).lockedUntil()).isEqualTo(NOW.plusSeconds(300));
@@ -323,7 +355,7 @@ class TotpServiceTest {
 
     @Test
     void setupDescribesTheSecretForAnAuthenticatorApp() {
-        TotpService.Setup setup = service.setup(USER);
+        TotpService.Setup setup = service.setup(USER, PROOF);
 
         assertThat(setup.otpauthUri()).startsWith("otpauth://totp/Nodi:person@example.com?secret=" + setup.secret())
                 .contains("issuer=Nodi");
@@ -336,7 +368,7 @@ class TotpServiceTest {
         enrolled();
         String before = totps.rows.get(USER).secretEncrypted();
 
-        assertThatThrownBy(() -> service.setup(USER)).isInstanceOf(AlreadyEnabled.class);
+        assertThatThrownBy(() -> service.setup(USER, PROOF)).isInstanceOf(AlreadyEnabled.class);
 
         assertThat(totps.rows.get(USER).secretEncrypted()).isEqualTo(before);
     }
@@ -346,9 +378,9 @@ class TotpServiceTest {
         AuthSession session = new AuthSession("access", 900L, "refresh", NOW.plusSeconds(3600), true);
         when(sessions.rememberMeOf(USER, "cookie")).thenReturn(true);
         when(sessions.issueFor(member, IP, AGENT, true, NOW)).thenReturn(session);
-        String secret = service.setup(USER).secret();
+        String secret = service.setup(USER, PROOF).secret();
 
-        TotpService.EnableResult result = service.enable(USER, TotpCodes.codeAt(secret, STEP), IP, AGENT, "cookie");
+        TotpService.EnableResult result = service.enable(USER, TotpCodes.codeAt(secret, STEP), PROOF, IP, AGENT, "cookie");
 
         assertThat(result.recoveryCodes()).hasSize(10);
         assertThat(result.session()).isSameAs(session);
@@ -361,23 +393,23 @@ class TotpServiceTest {
 
     @Test
     void enableWithoutSetupIsRefused() {
-        assertThatThrownBy(() -> service.enable(USER, "123456", IP, AGENT, null)).isInstanceOf(NotSetUp.class);
+        assertThatThrownBy(() -> service.enable(USER, "123456", PROOF, IP, AGENT, null)).isInstanceOf(NotSetUp.class);
     }
 
     @Test
     void enableWhileEnabledIsRefused() {
         Enrolment e = enrolled();
 
-        assertThatThrownBy(() -> service.enable(USER, TotpCodes.codeAt(e.secret(), STEP), IP, AGENT, null))
+        assertThatThrownBy(() -> service.enable(USER, TotpCodes.codeAt(e.secret(), STEP), PROOF, IP, AGENT, null))
                 .isInstanceOf(AlreadyEnabled.class);
         verify(sessions, never()).revokeAllFor(any());
     }
 
     @Test
     void enableWithAWrongCodeCountsAndStaysPending() {
-        String secret = service.setup(USER).secret();
+        String secret = service.setup(USER, PROOF).secret();
 
-        assertThatThrownBy(() -> service.enable(USER, wrongCode(secret), IP, AGENT, null))
+        assertThatThrownBy(() -> service.enable(USER, wrongCode(secret), PROOF, IP, AGENT, null))
                 .isInstanceOf(InvalidCode.class);
 
         assertThat(totps.rows.get(USER).failedAttempts()).isEqualTo(1);
@@ -387,10 +419,10 @@ class TotpServiceTest {
 
     @Test
     void enableLosingTheRaceIsAlreadyEnabled() {
-        String secret = service.setup(USER).secret();
+        String secret = service.setup(USER, PROOF).secret();
         totps.enableBehindTheBack = true;
 
-        assertThatThrownBy(() -> service.enable(USER, TotpCodes.codeAt(secret, STEP), IP, AGENT, null))
+        assertThatThrownBy(() -> service.enable(USER, TotpCodes.codeAt(secret, STEP), PROOF, IP, AGENT, null))
                 .isInstanceOf(AlreadyEnabled.class);
 
         verify(sessions, never()).revokeAllFor(any());

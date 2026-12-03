@@ -6,6 +6,7 @@ import viAuth from '../../locales/vi/auth.json';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { TwoFactorSetupPage } from './TwoFactorSetupPage';
 
+const STEP_UP_PATH = 'POST /api/v1/me/step-up';
 const SETUP_PATH = 'POST /api/v1/auth/totp/setup';
 const ENABLE_PATH = 'POST /api/v1/auth/totp/enable';
 const SETUP = {
@@ -19,7 +20,27 @@ function renderSetup() {
   return renderRoute('/setup', '/setup', <TwoFactorSetupPage email="admin@flowcortex.dev" />);
 }
 
+/** Each password check answers with the next proof, so a test can tell which call carried which. */
+function stepUpStub() {
+  let issued = 0;
+  return {
+    [STEP_UP_PATH]: () => {
+      issued += 1;
+      return {
+        status: 200,
+        body: { stepUpProof: `proof-${issued}`, expiresAt: '2026-12-03T10:05:00Z' },
+      };
+    },
+  };
+}
+
+async function confirmPassword(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText('Password'), 'correct horse');
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+}
+
 async function enterCode(user: ReturnType<typeof userEvent.setup>, code: string) {
+  await confirmPassword(user);
   await user.type(await screen.findByLabelText('6-digit code'), code);
   await user.click(screen.getByRole('button', { name: 'Turn on' }));
 }
@@ -32,9 +53,14 @@ afterEach(() => {
 });
 
 describe('TwoFactorSetupPage', () => {
-  it('starts one setup, shows the QR code and the key in groups of four', async () => {
-    const calls = stubApi({ [SETUP_PATH]: { status: 200, body: SETUP } });
+  it('asks for the password first, then starts one setup and shows the QR code and the key in groups of four', async () => {
+    const calls = stubApi({ ...stepUpStub(), [SETUP_PATH]: { status: 200, body: SETUP } });
+    const user = userEvent.setup();
     renderSetup();
+
+    expect(screen.queryByRole('img', { name: /QR code/ })).not.toBeInTheDocument();
+    expect(calls).toEqual([]);
+    await confirmPassword(user);
 
     expect(await screen.findByRole('img', { name: /QR code/ })).toHaveAttribute(
       'src',
@@ -42,28 +68,44 @@ describe('TwoFactorSetupPage', () => {
     );
     expect(screen.getByText('JBSW Y3DP EHPK 3PXP')).toBeInTheDocument();
     expect(calls.filter((call) => call.path === '/api/v1/auth/totp/setup')).toHaveLength(1);
+    expect(
+      calls.filter((call) => call.path === '/api/v1/me/step-up').map((call) => call.body),
+    ).toEqual([
+      { password: 'correct horse', purpose: 'TOTP_SETUP' },
+      { password: 'correct horse', purpose: 'TOTP_ENABLE' },
+    ]);
+    expect(calls.find((call) => call.path === '/api/v1/auth/totp/setup')?.body).toEqual({
+      stepUpProof: 'proof-1',
+    });
   });
 
-  it('offers a retry when the setup cannot start', async () => {
-    let attempt = 0;
-    stubApi({
-      [SETUP_PATH]: () => {
-        attempt += 1;
-        return attempt === 1
-          ? { status: 500, body: { status: 500 } }
-          : { status: 200, body: SETUP };
+  it('says a wrong password is wrong, starts no setup, and lets the admin try again', async () => {
+    let attempts = 0;
+    const calls = stubApi({
+      [STEP_UP_PATH]: () => {
+        attempts += 1;
+        return attempts === 1
+          ? { status: 422, body: { status: 422, code: 'STEP_UP_INVALID_PASSWORD' } }
+          : {
+              status: 200,
+              body: { stepUpProof: `proof-${attempts}`, expiresAt: '2026-12-03T10:05:00Z' },
+            };
       },
+      [SETUP_PATH]: { status: 200, body: SETUP },
     });
     const user = userEvent.setup();
     renderSetup();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await confirmPassword(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That password is not correct.');
+    expect(calls.some((call) => call.path === '/api/v1/auth/totp/setup')).toBe(false);
+    await confirmPassword(user);
+
     expect(await screen.findByRole('img', { name: /QR code/ })).toBeInTheDocument();
   });
 
   it('refuses a code that is not six digits before calling the server', async () => {
-    const calls = stubApi({ [SETUP_PATH]: { status: 200, body: SETUP } });
+    const calls = stubApi({ ...stepUpStub(), [SETUP_PATH]: { status: 200, body: SETUP } });
     const user = userEvent.setup();
     renderSetup();
 
@@ -77,6 +119,7 @@ describe('TwoFactorSetupPage', () => {
 
   it('says a wrong code is not valid and empties the field', async () => {
     stubApi({
+      ...stepUpStub(),
       [SETUP_PATH]: { status: 200, body: SETUP },
       [ENABLE_PATH]: { status: 422, body: { status: 422, code: 'TOTP_INVALID_CODE' } },
     });
@@ -92,6 +135,7 @@ describe('TwoFactorSetupPage', () => {
   it('keeps submit off while the account is locked', async () => {
     const lockedUntil = new Date(Date.now() + 15 * 60_000).toISOString();
     stubApi({
+      ...stepUpStub(),
       [SETUP_PATH]: { status: 200, body: SETUP },
       [ENABLE_PATH]: { status: 423, body: { status: 423, code: 'TOTP_LOCKED', lockedUntil } },
     });
@@ -107,6 +151,7 @@ describe('TwoFactorSetupPage', () => {
   it('starts over when the pending setup is gone', async () => {
     let setups = 0;
     stubApi({
+      ...stepUpStub(),
       [SETUP_PATH]: () => {
         setups += 1;
         return { status: 200, body: SETUP };
@@ -119,14 +164,36 @@ describe('TwoFactorSetupPage', () => {
     await enterCode(user, '123456');
     expect(await screen.findByRole('alert')).toHaveTextContent('The setup was reset.');
     await user.click(screen.getByRole('button', { name: 'Start again' }));
+    await confirmPassword(user);
 
     expect(await screen.findByLabelText('6-digit code')).toBeInTheDocument();
     expect(setups).toBe(2);
   });
 
+  it('goes back to the password check when the server refuses the enable proof', async () => {
+    const calls = stubApi({
+      ...stepUpStub(),
+      [SETUP_PATH]: { status: 200, body: SETUP },
+      [ENABLE_PATH]: { status: 403, body: { status: 403, code: 'STEP_UP_REQUIRED' } },
+    });
+    const user = userEvent.setup();
+    renderSetup();
+
+    await enterCode(user, '123456');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The password check has expired.');
+    await user.click(screen.getByRole('button', { name: 'Start again' }));
+
+    expect(await screen.findByLabelText('Password')).toBeInTheDocument();
+    expect(calls.find((call) => call.path === '/api/v1/auth/totp/enable')?.body).toEqual({
+      code: '123456',
+      stepUpProof: 'proof-2',
+    });
+  });
+
   describe('once on', () => {
     async function turnOn() {
       stubApi({
+        ...stepUpStub(),
         [SETUP_PATH]: { status: 200, body: SETUP },
         [ENABLE_PATH]: {
           status: 200,
@@ -194,6 +261,7 @@ describe('TwoFactorSetupPage', () => {
 
   it('signs out from the setup screen', async () => {
     const calls = stubApi({
+      ...stepUpStub(),
       [SETUP_PATH]: { status: 200, body: SETUP },
       'POST /api/v1/auth/logout': { status: 204 },
     });
@@ -208,10 +276,13 @@ describe('TwoFactorSetupPage', () => {
   it('shows the screen in Vietnamese', async () => {
     await i18n.changeLanguage('vi');
     try {
-      stubApi({ [SETUP_PATH]: { status: 200, body: SETUP } });
+      stubApi({ ...stepUpStub(), [SETUP_PATH]: { status: 200, body: SETUP } });
+      const user = userEvent.setup();
       renderSetup();
 
       expect(await screen.findByRole('heading', { name: viAuth.setup.title })).toBeInTheDocument();
+      await user.type(await screen.findByLabelText(viAuth.setup.password), 'correct horse');
+      await user.click(screen.getByRole('button', { name: viAuth.setup.passwordSubmit }));
       expect(await screen.findByLabelText(viAuth.setup.code)).toBeInTheDocument();
       expect(screen.getByRole('img', { name: viAuth.setup.qrAlt })).toBeInTheDocument();
     } finally {

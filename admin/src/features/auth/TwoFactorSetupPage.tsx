@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { setToken } from '@flow-cortex/api-client';
@@ -10,7 +10,12 @@ import { AppLanguageToggle } from '../../lib/AppLanguageToggle';
 import { activeLocale } from '../../lib/i18n';
 import { AuthBrand } from './AuthBrand';
 import { totpFailure, totpFailureMessage } from './totpFailure';
-import { enrollCodeSchema, type CodeFormValues } from './totpSchemas';
+import {
+  enrollCodeSchema,
+  stepUpPasswordSchema,
+  type CodeFormValues,
+  type StepUpPasswordValues,
+} from './totpSchemas';
 import { logout } from './useAuth';
 import { useIsLocked } from './useIsLocked';
 import { useEnableTotpMutation, useStartTotpSetupMutation, type TotpEnabled } from './useTotp';
@@ -50,14 +55,6 @@ export function TwoFactorSetupPage({ email }: Readonly<{ email: string | undefin
   const queryClient = useQueryClient();
   const setup = useStartTotpSetupMutation();
   const enable = useEnableTotpMutation();
-  const { mutate: startSetup } = setup;
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    startSetup();
-  }, [startSetup]);
 
   const enableFailure = enable.error ? totpFailure(enable.error) : undefined;
   useEffect(() => {
@@ -66,9 +63,10 @@ export function TwoFactorSetupPage({ email }: Readonly<{ email: string | undefin
     }
   }, [enableFailure?.kind, queryClient]);
 
+  // Back to the password check: the secret, its proof or the setup itself is gone.
   const restart = () => {
     enable.reset();
-    startSetup();
+    setup.reset();
   };
   const finish = (enabled: TotpEnabled) => {
     setToken(enabled.accessToken, true);
@@ -92,26 +90,20 @@ export function TwoFactorSetupPage({ email }: Readonly<{ email: string | undefin
                 <h1>{t('auth.setup.title')}</h1>
                 <p>{t('auth.setup.subtitle')}</p>
               </header>
-              {setup.isPending || setup.isIdle ? (
-                <output className="two-factor-setup__note">{t('auth.setup.preparing')}</output>
-              ) : setup.isError ? (
-                <div className="auth-form">
-                  <p className="auth-form__error auth-form__error--server" role="alert">
-                    <WarningCircle aria-hidden="true" size={14} />
-                    {totpFailureMessage(totpFailure(setup.error), t, activeLocale())}
-                  </p>
-                  <button type="button" className="cortex-admin-btn" onClick={() => startSetup()}>
-                    {t('auth.setup.retry')}
-                  </button>
-                </div>
-              ) : (
+              {setup.isSuccess ? (
                 <ConfirmForm
                   qrDataUrl={setup.data.qrDataUrl}
                   secret={setup.data.secret}
                   pending={enable.isPending}
                   failure={enableFailure}
-                  onConfirm={(code) => enable.mutate(code)}
+                  onConfirm={(code) => enable.mutate({ code, stepUpProof: setup.data.enableProof })}
                   onRestart={restart}
+                />
+              ) : (
+                <PasswordForm
+                  pending={setup.isPending}
+                  failure={setup.error ? totpFailure(setup.error) : undefined}
+                  onSubmit={(password) => setup.mutate(password)}
                 />
               )}
             </>
@@ -125,6 +117,77 @@ export function TwoFactorSetupPage({ email }: Readonly<{ email: string | undefin
         </footer>
       </section>
     </main>
+  );
+}
+
+interface PasswordFormProps {
+  readonly pending: boolean;
+  readonly failure: ReturnType<typeof totpFailure> | undefined;
+  readonly onSubmit: (password: string) => void;
+}
+
+/** The password check that opens a setup; the password goes to the server once and is not kept. */
+function PasswordForm({ pending, failure, onSubmit }: Readonly<PasswordFormProps>) {
+  const { t } = useTranslation();
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    formState: { errors },
+  } = useForm<StepUpPasswordValues>({ resolver: zodResolver(stepUpPasswordSchema) });
+  const message = failure ? totpFailureMessage(failure, t, activeLocale()) : undefined;
+
+  return (
+    <form
+      onSubmit={handleSubmit((values) => {
+        onSubmit(values.password);
+        resetField('password');
+      })}
+      noValidate
+      aria-label={t('auth.setup.title')}
+      className="auth-form"
+    >
+      <p className="two-factor-setup__note">{t('auth.setup.passwordHint')}</p>
+      <div className="auth-form__field">
+        <label htmlFor="setup-password" className="auth-form__label">
+          {t('auth.setup.password')}
+        </label>
+        <input
+          id="setup-password"
+          type="password"
+          autoComplete="current-password"
+          className={`auth-form__input${errors.password ? ' is-invalid' : ''}`}
+          aria-invalid={errors.password ? true : undefined}
+          aria-describedby={errors.password ? 'setup-password-error' : undefined}
+          {...register('password')}
+        />
+        {errors.password?.message && (
+          <p id="setup-password-error" className="auth-form__error" role="alert">
+            <WarningCircle aria-hidden="true" size={14} />
+            {t(errors.password.message)}
+          </p>
+        )}
+      </div>
+      {message && (
+        <p className="auth-form__error auth-form__error--server" role="alert">
+          <WarningCircle aria-hidden="true" size={14} />
+          {message}
+        </p>
+      )}
+      <button type="submit" className="auth-form__submit" disabled={pending}>
+        {pending ? (
+          <>
+            <CircleNotch aria-hidden="true" size={16} className="auth-form__spinner" />
+            {t('auth.setup.preparing')}
+          </>
+        ) : (
+          <>
+            {t('auth.setup.passwordSubmit')}
+            <ArrowRight aria-hidden="true" size={16} />
+          </>
+        )}
+      </button>
+    </form>
   );
 }
 
@@ -220,7 +283,7 @@ function ConfirmForm({
           </>
         )}
       </button>
-      {failure?.kind === 'restart' && (
+      {(failure?.kind === 'restart' || failure?.kind === 'stepUpExpired') && (
         <button type="button" className="cortex-admin-btn" onClick={onRestart}>
           {t('auth.setup.restart')}
         </button>

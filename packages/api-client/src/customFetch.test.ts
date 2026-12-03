@@ -162,7 +162,7 @@ describe('customFetch', () => {
       const calls = stubFetch(refreshingOnExpiry);
 
       await completeTotpSignIn({ code: '123456' });
-      await enableTotp({ code: '123456' });
+      await enableTotp({ code: '123456', stepUpProof: 'proof' });
 
       const marked = Object.fromEntries(calls.map((c) => [c.path, c.client]));
       expect(marked['/api/v1/auth/login/totp']).toBe('admin');
