@@ -71,6 +71,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("generate_storyboard", "generate/generate"),
             Map.entry("generate_speech", "generate/generate"),
             Map.entry("generate_video", "generate/generate"),
+            Map.entry("generate_keyframe", "generate/generate"),
             Map.entry("tts", "generate/generate"),
             Map.entry("probe", "analyze/analyze"),
             Map.entry("extract_audio", "transform/edit"),
@@ -78,6 +79,8 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("render_video", "transform/edit"),
             Map.entry("separate_audio", "transform/edit"),
             Map.entry("translate", "transform/edit"),
+            Map.entry("compose_dub", "transform/edit"),
+            Map.entry("lipsync_video", "transform/edit"),
             Map.entry("APPROVAL_CHECKPOINT", "review/control"),
             Map.entry("qa.review", "review/analyze"),
             Map.entry("fetch_video", "ingest/input"),
@@ -185,14 +188,14 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededRowsAreTheTwentyThreeStepTypesWithTheirCategoryAndGroup() {
+    void theSeededRowsAreTheTwentySixStepTypesWithTheirCategoryAndGroup() {
         Map<String, String> stored = new LinkedHashMap<>();
         jdbc.queryForList("SELECT capability, category, ui_group, ui_icon FROM capability_catalog").forEach(row -> {
             stored.put((String) row.get("capability"), row.get("category") + "/" + row.get("ui_group"));
             assertThat(row.get("ui_icon")).isNull();
         });
 
-        assertThat(stored).hasSize(23).containsExactlyInAnyOrderEntriesOf(SEEDED);
+        assertThat(stored).hasSize(26).containsExactlyInAnyOrderEntriesOf(SEEDED);
     }
 
     @Test
