@@ -38,6 +38,20 @@ describe('DrivePage kept suggestions', () => {
     vi.unstubAllGlobals();
   });
 
+  it('explains an empty suggestions list in one line, with no action', async () => {
+    stubApi({ ...ROUTES, 'GET /api/v1/drive/suggestions': { status: 200, body: [] } });
+    const { queryClient } = renderRoute('/drive', '/drive', <DrivePage />);
+    await settled(queryClient);
+
+    const heading = await screen.findByRole('heading', { level: 2, name: /suggest/i });
+    const section = heading.closest('section') as HTMLElement;
+    const block = section.querySelector('.status-block') as HTMLElement;
+    expect(block).not.toBeNull();
+    expect(block.querySelector('.status-block__message')?.textContent).not.toBe('');
+    expect(within(block).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(block).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('keeps a suggestion marked as Kept after switching to Memory and back, without a second item', async () => {
     const calls = stubApi(ROUTES);
     const user = userEvent.setup();

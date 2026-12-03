@@ -3,7 +3,11 @@ import type { TFunction } from 'i18next';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
+import { problemDetailOf } from '../../lib/problemMessage';
 import { useFeatures } from '../../app/useFeatures';
 import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultClaim';
 import './WorkflowPages.css';
@@ -435,10 +439,31 @@ export function RunProgressPage() {
     return <p role="alert">{t('workflow.run.noRun')}</p>;
   }
   if (runQuery.isLoading) {
-    return <output>{t('workflow.run.loading')}</output>;
+    return (
+      <BusyRegion label={t('workflow.run.loading')}>
+        <Skeleton shape="card" />
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
   }
   if (runQuery.isError || !runQuery.data) {
-    return <p role="alert">{t('workflow.run.loadError')}</p>;
+    // A run that is gone stays gone: retrying cannot help, so the way out is the list (R-012).
+    if (runQuery.error instanceof ApiError && runQuery.error.status === 404) {
+      return (
+        <StatusBlock
+          kind="error"
+          message={problemDetailOf(runQuery.error) ?? t('workflow.run.notFound')}
+          action={{ label: t('workflow.run.backToRuns'), to: '/runs' }}
+        />
+      );
+    }
+    return (
+      <StatusBlock
+        kind="error"
+        message={problemDetailOf(runQuery.error) ?? t('workflow.run.loadError')}
+        action={{ label: t('common.state.retry'), onClick: () => void runQuery.refetch() }}
+      />
+    );
   }
   return <RunView run={runQuery.data} runId={runId} workflowId={workflowId} />;
 }

@@ -58,11 +58,10 @@ export function PaymentHistoryPage() {
           />
         )}
         {list.isSuccess && total === 0 && (
-          <div className="status-block">
-            <p className="status-block__message">
-              {t(settled ? 'billing.history.emptySettled' : 'billing.history.empty')}
-            </p>
-          </div>
+          <StatusBlock
+            kind="empty"
+            message={t(settled ? 'billing.history.emptySettled' : 'billing.history.empty')}
+          />
         )}
         {list.isSuccess && total > 0 && (
           <>

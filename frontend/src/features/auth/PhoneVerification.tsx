@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, StepUpRequestPurpose } from '@flow-cortex/api-client';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { formatDateTime } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { StepUpDialog } from './StepUpDialog';
@@ -209,7 +211,11 @@ export function PhoneVerification() {
 
   let body: ReactNode;
   if (phoneQuery.isPending) {
-    body = <output>{t('auth.phone.loading')}</output>;
+    body = (
+      <BusyRegion label={t('auth.phone.loading')}>
+        <Skeleton shape="row" />
+      </BusyRegion>
+    );
   } else if (phoneQuery.isError) {
     body = (
       <p role="alert" className="form-error">

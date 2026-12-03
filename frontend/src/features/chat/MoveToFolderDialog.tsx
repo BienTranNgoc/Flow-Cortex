@@ -1,6 +1,8 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { chatProblem, chatProblemCode } from './chatProblem';
 import { useFolders, useMoveToFolder } from './history/useChatHistory';
 
@@ -86,7 +88,11 @@ function MoveForm({
     >
       <h2 id={titleId}>{t('chat.move.title')}</h2>
       <p id={textId}>{t('chat.move.text', { title: conversation.title ?? '' })}</p>
-      {folders.isPending && <p role="status">{t('chat.folders.loading')}</p>}
+      {folders.isPending && (
+        <BusyRegion label={t('chat.folders.loading')}>
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
+      )}
       {folders.isError && (
         <div role="alert" className="chat-state">
           <p>{t('chat.folders.loadFailed')}</p>

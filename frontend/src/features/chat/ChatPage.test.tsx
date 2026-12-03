@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { HomePrompt } from './HomePrompt';
-import { renderRoute, settled, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, settled, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { ChatFeatureGate } from './ChatFeatureGate';
 import { ChatPage } from './ChatPage';
 
@@ -95,6 +95,31 @@ describe('ChatPage', () => {
     expect(screen.queryByText('Assistant')).not.toBeInTheDocument();
   });
 
+});
+
+describe('ChatPage loading states', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('holds the thread, the conversation list and the folders in busy regions with hidden labels', () => {
+    const never = () => new Promise<FakeReply>(() => {});
+    stubApi({
+      'GET /api/v1/chat/conversations': never,
+      'GET /api/v1/chat/folders': never,
+      'GET /api/v1/chat/conversations/c1/messages': never,
+    });
+    const { container } = renderChat();
+
+    const busy = [...container.querySelectorAll<HTMLElement>('[aria-busy="true"]')];
+    for (const label of ['Loading messages…', 'Loading conversations…', 'Loading folders…']) {
+      const region = busy.find((node) => node.textContent?.includes(label));
+      expect(region, label).toBeDefined();
+      expect(within(region as HTMLElement).getByText(label)).toHaveClass('visually-hidden');
+      expect(region?.querySelector('.skeleton-row')).not.toBeNull();
+    }
+    expect(container.querySelectorAll('p[role="status"]')).toHaveLength(0);
+  });
 });
 
 describe('ChatPage new conversation', () => {
@@ -268,6 +293,24 @@ describe('ChatFeatureGate', () => {
     );
 
     expect(await screen.findByText('home')).toBeInTheDocument();
+    expect(screen.queryByText('chat shown')).not.toBeInTheDocument();
+  });
+
+  it('shows a card placeholder in a busy region while the switch is read', () => {
+    stubApi({ 'GET /api/v1/features': () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderRoute(
+      '/chat',
+      '/chat',
+      <ChatFeatureGate>
+        <p>chat shown</p>
+      </ChatFeatureGate>,
+    );
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(busy?.querySelector('.skeleton-card')).not.toBeNull();
+    expect(busy).toHaveTextContent('Loading…');
+    expect(busy?.querySelector('.visually-hidden')).not.toBeNull();
     expect(screen.queryByText('chat shown')).not.toBeInTheDocument();
   });
 });

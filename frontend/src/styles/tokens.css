@@ -153,6 +153,9 @@
 
   /* Typography */
   --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --text-body: 0.9375rem;
+  --text-section: 1.125rem;
+  --text-card-title: 1rem;
 }
 
 :root[data-theme='dark'] {

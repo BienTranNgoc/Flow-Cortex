@@ -9,7 +9,7 @@ import { queryClient as appQueryClient } from '../../app/queryClient';
 import i18n from '../../lib/i18n';
 import { LoginPage } from '../auth/LoginPage';
 import { RequireAuth } from '../auth/RequireAuth';
-import { stubApi, type Handler } from '../../test/fakeApi';
+import { stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { SupportWidget } from './SupportWidget';
 
 const FEATURED = [
@@ -463,6 +463,24 @@ describe('HomeTab', () => {
       await within(panel).findByRole('heading', { name: 'Bắt đầu từ đâu?' }),
     ).toBeInTheDocument();
     expect(within(panel).getByText('Workflows').tagName).toBe('STRONG');
+  });
+
+  it('holds the Get started list in a busy region with a hidden label, and no bare loading sentence', async () => {
+    stubApi({
+      ...homeApi(),
+      'GET /api/v1/support/kb/featured': () => new Promise<FakeReply>(() => {}),
+    });
+    renderWidget('/login');
+    const { panel } = await openPanel();
+
+    const busy = await waitFor(() => {
+      const found = panel.querySelector('[aria-busy="true"]');
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(within(busy).getByText('Loading…')).toHaveClass('visually-hidden');
+    expect(busy.querySelector('.skeleton-row')).not.toBeNull();
+    expect(panel.querySelectorAll('p[role="status"]')).toHaveLength(0);
   });
 
   it('opens Assistant with a suggested question handed over', async () => {

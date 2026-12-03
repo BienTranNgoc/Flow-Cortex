@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { LoadFailed } from './GuidesTab';
 import { RequestForm, SuspendedNotice } from './RequestForm';
 import { RequestThread, StatusChip } from './RequestThread';
@@ -14,9 +16,9 @@ function RequestList() {
 
   if (list.isPending) {
     return (
-      <p className="support-state" role="status">
-        {t('support.common.loading')}
-      </p>
+      <BusyRegion label={t('support.common.loading')} className="support-state">
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
     );
   }
   if (list.isError) {

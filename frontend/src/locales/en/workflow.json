@@ -232,7 +232,9 @@
     "back": "Back to workflow",
     "noRun": "No run selected.",
     "loading": "Loading run…",
-    "loadError": "Could not load this run."
+    "loadError": "Could not load this run.",
+    "notFound": "This run does not exist or is no longer available.",
+    "backToRuns": "Back to runs"
   },
   "runLog": {
     "title": "Run log",
@@ -541,7 +543,9 @@
     "heading": "Workflow",
     "shared": "Shared with every member.",
     "loadError": "Could not load this workflow. Try again, or pick another one.",
-    "loading": "Loading workflow…"
+    "loading": "Loading workflow…",
+    "notFound": "This workflow does not exist or is no longer available.",
+    "backToWorkflows": "Back to workflows"
   },
   "examples": {
     "heading": "Start from an example",

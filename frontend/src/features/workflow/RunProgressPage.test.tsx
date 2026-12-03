@@ -212,11 +212,54 @@ describe('RunProgressPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the loading state while the run loads', () => {
+  it('shows placeholders in a busy region, with the loading label, while the run loads', () => {
     stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderRoute(
+      '/workflows/:workflowId/runs/:runId',
+      '/workflows/w1/runs/r1',
+      <RunProgressPage />,
+    );
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading run…')).toHaveClass('visually-hidden');
+    expect(container.querySelector('.skeleton-card')).not.toBeNull();
+  });
+
+  it('shows an error block for a server error, and Retry asks for the run again', async () => {
+    let answered = 0;
+    const calls = stubApi({
+      'GET /api/v1/runs/r1': () => {
+        answered += 1;
+        return answered === 1
+          ? { status: 500, body: { status: 500 } }
+          : { status: 200, body: run([step()]) };
+      },
+    });
     renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
 
-    expect(screen.getByText('Loading run…')).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load this run');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls.filter((call) => call.path === '/api/v1/runs/r1')).toHaveLength(2);
+  });
+
+  it('shows a persistent 404 as an error with a link back to the runs, and no Retry', async () => {
+    const calls = stubApi({
+      'GET /api/v1/runs/r1': { status: 404, body: { status: 404 } },
+    });
+    renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This run does not exist or is no longer available.');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Back to runs' })).toHaveAttribute(
+      'href',
+      '/runs',
+    );
+    expect(calls.filter((call) => call.path === '/api/v1/runs/r1')).toHaveLength(1);
   });
 
   it('names the checked file as text', async () => {

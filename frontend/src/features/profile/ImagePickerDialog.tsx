@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import Cropper from 'react-easy-crop';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { ApiError } from '@flow-cortex/api-client';
 import { renderCrop, toBlobUrl, type CropArea } from './cropImage';
 import {
@@ -174,7 +176,11 @@ function PickerBody({
             {busy ? t('auth.profile.images.uploading') : t('auth.profile.images.upload')}
           </button>
           <h3>{t('auth.profile.images.history')}</h3>
-          {originals.isPending && <output>{t('auth.profile.images.loading')}</output>}
+          {originals.isPending && (
+            <BusyRegion label={t('auth.profile.images.loading')}>
+              <Skeleton shape="row" count={2} />
+            </BusyRegion>
+          )}
           {originals.isError && (
             <p role="alert" className="form-error">
               {t('auth.profile.images.historyFailed')}{' '}

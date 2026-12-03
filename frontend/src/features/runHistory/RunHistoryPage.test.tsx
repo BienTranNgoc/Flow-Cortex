@@ -1,5 +1,5 @@
 import { setToken } from '@flow-cortex/api-client';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
@@ -108,6 +108,29 @@ describe('RunHistoryPage', () => {
     });
     expect(screen.getByLabelText('Status')).toHaveValue('error');
     expect(screen.getByRole('button', { name: 'Starred only' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows the usage error as an inline error block with a retry, beside a working list', async () => {
+    let usageCalls = 0;
+    const calls = stubHistory([COMPLETED], {
+      'GET /api/v1/runs/usage-summary': () => {
+        usageCalls += 1;
+        return usageCalls === 1 ? { status: 500, body: { status: 500 } } : { status: 200, body: SUMMARY };
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: 'Open run Launch cut' })).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('status-block', 'status-block--error');
+    expect(alert).toHaveTextContent('Could not load the usage figures.');
+
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('img', { name: 'Runs per day' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.path === '/api/v1/runs/usage-summary')).toHaveLength(2);
   });
 
   it('switches the usage window and refetches', async () => {

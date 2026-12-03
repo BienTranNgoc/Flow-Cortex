@@ -232,7 +232,9 @@
     "back": "Quay lại quy trình",
     "noRun": "Chưa chọn lượt chạy.",
     "loading": "Đang tải lượt chạy…",
-    "loadError": "Không tải được lượt chạy này."
+    "loadError": "Không tải được lượt chạy này.",
+    "notFound": "Lượt chạy này không tồn tại hoặc không còn khả dụng.",
+    "backToRuns": "Quay lại lượt chạy"
   },
   "runLog": {
     "title": "Nhật ký lượt chạy",
@@ -541,7 +543,9 @@
     "heading": "Quy trình",
     "shared": "Được chia sẻ với mọi thành viên.",
     "loadError": "Không tải được quy trình này. Hãy thử lại hoặc chọn quy trình khác.",
-    "loading": "Đang tải quy trình…"
+    "loading": "Đang tải quy trình…",
+    "notFound": "Quy trình này không tồn tại hoặc không còn khả dụng.",
+    "backToWorkflows": "Quay lại quy trình"
   },
   "examples": {
     "heading": "Bắt đầu từ một ví dụ",

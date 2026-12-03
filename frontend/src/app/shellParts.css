@@ -96,6 +96,12 @@
   }
 }
 
+/* A feature gate holds one card placeholder while the switch is read. */
+.gate-loading {
+  max-width: 22rem;
+  margin: 1rem auto;
+}
+
 /* ===== Status block ====================================================== */
 
 .status-block {

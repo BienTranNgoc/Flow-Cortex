@@ -2,6 +2,8 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { isLiveRunStatus } from '../workflow/useRunEvents';
 import { threadRunIds } from './cards/cardModel';
 import { runQueryOptions } from './cards/runQuery';
@@ -108,7 +110,11 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
   return (
     <>
       <div className="chat-thread">
-        {messages.isPending && <p role="status">{t('chat.thread.loading')}</p>}
+        {messages.isPending && (
+          <BusyRegion label={t('chat.thread.loading')}>
+            <Skeleton shape="row" count={3} />
+          </BusyRegion>
+        )}
         {loadProblem && (
           <div className="chat-state" role="alert">
             <p>{t('chat.thread.loadFailed')}</p>

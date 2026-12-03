@@ -22,6 +22,7 @@ body,
 
 body {
   font-family: var(--font-sans);
+  font-size: var(--text-body);
   color: var(--ink);
   background: var(--paper);
   overflow-x: hidden;
