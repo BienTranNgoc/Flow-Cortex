@@ -1,5 +1,5 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../lib/i18n';
 import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
@@ -15,6 +15,7 @@ const CHECK: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   startInput: 'text',
   steps: [],
 };
@@ -27,6 +28,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   startInput: 'text',
   steps: [],
 };
@@ -39,6 +41,7 @@ const DOUYIN: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   startInput: 'text',
   steps: [
     { id: 's1', stepOrder: 1, name: 'echo_input', type: 'echo', mode: 'inline' },
@@ -54,6 +57,7 @@ const ECHO: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   startInput: 'text',
   steps: [{ id: 's3', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
@@ -66,6 +70,7 @@ const FAIL: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   startInput: 'text',
   steps: [{ id: 's4', stepOrder: 1, name: 'throw', type: 'fail', mode: 'inline' }],
 };
@@ -79,6 +84,7 @@ const PUBLISHED_BY_ME: WorkflowResponse = {
   available: true,
   allowFork: true,
   forkCount: 2,
+  bookmarked: false,
   startInput: 'text',
   steps: [],
 };
@@ -102,6 +108,8 @@ describe('WorkflowsListPage', () => {
     setToken('t', false);
   });
   afterEach(() => {
+    // Unmount first: clearing the token would re-render the mounted page outside act.
+    cleanup();
     setToken(null);
   });
 
@@ -442,6 +450,8 @@ describe('WorkflowsListPage', () => {
       await i18n.changeLanguage('vi');
     });
     afterEach(async () => {
+      // Unmount first: switching the language back would re-render the mounted page outside act.
+      cleanup();
       await i18n.changeLanguage('en');
     });
 

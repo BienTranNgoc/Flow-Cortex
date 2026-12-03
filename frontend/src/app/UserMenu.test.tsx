@@ -145,6 +145,7 @@ describe('UserMenu', () => {
       supportWidget: false,
       supportAssistant: false,
       onboarding: true,
+      schedules: false,
     };
 
     async function openMenu(entry: string | null) {

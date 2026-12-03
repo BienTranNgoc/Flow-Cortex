@@ -6,12 +6,16 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.WorkflowView;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -240,6 +244,111 @@ class BatchRunsEndpointsIT extends AbstractWorkflowHttpIT {
             assertThat(response.getBody().errors()).as(query).containsKey(query.substring(0, query.indexOf('=')));
         }
         assertThat(get("/api/v1/batches", null, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void listFiltersByWorkflowAlone() {
+        UserView m = newUser("batch-list-workflow");
+        String token = loginAs(m);
+        WorkflowView wanted = echoWorkflow(m);
+        BatchView mine = createBatch(wanted, token, List.of("a"));
+        createBatch(echoWorkflow(m), token, List.of("b"));
+
+        PageOf<BatchView> page = batchPage("/api/v1/batches?workflowId=" + wanted.id(), token);
+
+        assertThat(page.items()).extracting(BatchView::id).containsExactly(mine.id());
+        assertThat(page.total()).isEqualTo(1);
+    }
+
+    @Test
+    void listFiltersByStatusAlone() {
+        UserView m = newUser("batch-list-status");
+        String token = loginAs(m);
+        BatchView running = createBatch(echoWorkflow(m), token, List.of("a"));
+        BatchView paused = createBatch(echoWorkflow(m), token, List.of("b"));
+        jdbc.update("UPDATE batch_run SET status = 'paused' WHERE id = ?", paused.id());
+
+        assertThat(batchPage("/api/v1/batches?status=paused", token).items()).extracting(BatchView::id)
+                .containsExactly(paused.id());
+        assertThat(batchPage("/api/v1/batches?status=running", token).items()).extracting(BatchView::id)
+                .containsExactly(running.id());
+        assertThat(batchPage("/api/v1/batches?status=cancelled", token).items()).isEmpty();
+    }
+
+    @Test
+    void listFiltersByWorkflowAndStatusTogether() {
+        UserView m = newUser("batch-list-both");
+        String token = loginAs(m);
+        WorkflowView wanted = echoWorkflow(m);
+        BatchView wantedRunning = createBatch(wanted, token, List.of("a"));
+        BatchView wantedPaused = createBatch(wanted, token, List.of("b"));
+        createBatch(echoWorkflow(m), token, List.of("c"));
+        jdbc.update("UPDATE batch_run SET status = 'paused' WHERE id = ?", wantedPaused.id());
+
+        PageOf<BatchView> page = batchPage("/api/v1/batches?workflowId=" + wanted.id() + "&status=running", token);
+
+        assertThat(page.items()).extracting(BatchView::id).containsExactly(wantedRunning.id());
+        assertThat(page.total()).isEqualTo(1);
+    }
+
+    @Test
+    void anotherMembersWorkflowIdGivesAnEmptyPageNeverA403Or404() {
+        UserView m = newUser("batch-list-leak-owner");
+        UserView n = newUser("batch-list-leak-caller");
+        WorkflowView theirs = echoWorkflow(m);
+        createBatch(theirs, loginAs(m), List.of("a"));
+        String token = loginAs(n);
+        createBatch(echoWorkflow(n), token, List.of("b"));
+
+        ResponseEntity<PageOf<BatchView>> response = restTemplate.exchange(
+                "/api/v1/batches?workflowId=" + theirs.id(), HttpMethod.GET, bearer(token), BATCH_PAGE);
+        ResponseEntity<PageOf<BatchView>> unknown = restTemplate.exchange(
+                "/api/v1/batches?workflowId=" + UUID.randomUUID(), HttpMethod.GET, bearer(token), BATCH_PAGE);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().items()).isEmpty();
+        assertThat(response.getBody().total()).isZero();
+        assertThat(unknown.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(unknown.getBody().items()).isEmpty();
+    }
+
+    @Test
+    void listStatusOutsideTheFiveBatchStatusesIs400NamingStatusInEnglishAndVietnamese() throws Exception {
+        String token = loginAs(newUser("batch-list-bad-status"));
+        Properties vi = new Properties();
+        try (InputStream in = BatchRunsEndpointsIT.class.getResourceAsStream("/i18n/messages_vi.properties")) {
+            vi.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+
+        for (String bad : List.of("failed", "pending", "Running", "")) {
+            ResponseEntity<ProblemView> english = get("/api/v1/batches?status=" + bad, token, ProblemView.class);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(token);
+            headers.set(HttpHeaders.ACCEPT_LANGUAGE, "vi");
+            ResponseEntity<ProblemView> vietnamese = restTemplate.exchange("/api/v1/batches?status=" + bad,
+                    HttpMethod.GET, new HttpEntity<>(headers), ProblemView.class);
+
+            assertThat(english.getStatusCode()).as(bad).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(english.getBody().errors().get("status")).as(bad)
+                    .isEqualTo("status must be running, paused, completed, completed_with_errors or cancelled");
+            assertThat(vietnamese.getStatusCode()).as(bad).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(vietnamese.getBody().errors().get("status")).as(bad)
+                    .isEqualTo(vi.getProperty("workflow.batch.listStatus.invalid"))
+                    .isNotEqualTo(english.getBody().errors().get("status"));
+        }
+    }
+
+    @Test
+    void firstStepFetchVideoWorkflowRecordsItsRealBatchAnswer() {
+        UserView m = newUser("batch-link");
+        WorkflowView link = newWorkflow(m.id(), false, new NewWorkflowStep("fetch", "fetch_video", null));
+
+        ResponseEntity<ProblemView> response = post("/api/v1/workflows/" + link.id() + "/batches", loginAs(m),
+                Map.of("rows", List.of("https://example.com/watch?v=1")), ProblemView.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(response.getBody().code()).isEqualTo("workflow.batch.textInputOnly");
+        assertThat(batchesOf(m)).isZero();
     }
 
     @Test

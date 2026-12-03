@@ -1,1 +1,101 @@
-{}
+{
+  "panel": {
+    "title": "Phiên bản",
+    "show": "Hiện các phiên bản",
+    "hide": "Ẩn các phiên bản",
+    "loading": "Đang tải các phiên bản",
+    "empty": "Chưa có phiên bản nào.",
+    "retry": "Thử lại",
+    "backToList": "Quay lại danh sách quy trình",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải...",
+    "versionHeading": "Phiên bản {{n}}",
+    "published": "Đã phát hành",
+    "pinned": "Đã ghim",
+    "released": "Phát hành {{date}}",
+    "noChangelog": "Không có mô tả",
+    "restoredFrom": "Khôi phục từ phiên bản {{n}}"
+  },
+  "source": {
+    "manual": "Đã lưu",
+    "publish": "Phát hành",
+    "rollback": "Khôi phục",
+    "hotfix": "Sửa nóng"
+  },
+  "actions": {
+    "save": "Lưu phiên bản",
+    "saving": "Đang lưu...",
+    "changelog": "Ghi chú thay đổi (không bắt buộc)",
+    "hotfix": "Sửa nóng",
+    "hotfixing": "Đang áp dụng...",
+    "note": "Ghi chú sửa nóng (không bắt buộc)",
+    "rename": "Đổi tên",
+    "renameLabel": "Ghi chú thay đổi của phiên bản {{n}}",
+    "renameSave": "Lưu ghi chú",
+    "renaming": "Đang lưu...",
+    "cancel": "Hủy",
+    "setPublished": "Đặt làm bản phát hành",
+    "settingPublished": "Đang phát hành...",
+    "counter": "{{count}} trên 200 ký tự"
+  },
+  "rollback": {
+    "button": "Khôi phục",
+    "title": "Khôi phục về phiên bản {{n}}?",
+    "text": "Các bước và tên của bản nháp hiện tại sẽ bị phiên bản này ghi đè. Hãy lưu một phiên bản trước nếu bạn muốn giữ bản nháp hiện tại.",
+    "confirm": "Khôi phục",
+    "cancel": "Hủy"
+  },
+  "diff": {
+    "open": "So sánh phiên bản",
+    "title": "So sánh phiên bản",
+    "source": "Từ",
+    "target": "Đến",
+    "choose": "Chọn...",
+    "draft": "Bản nháp (đang dùng)",
+    "published": "Bản phát hành",
+    "version": "Phiên bản {{n}}",
+    "run": "Xem khác biệt",
+    "close": "Đóng",
+    "loading": "Đang tải khác biệt",
+    "skeleton": "Nội dung các bước bị ẩn vì bạn không sở hữu quy trình này.",
+    "nameChanged": "Tên: {{before}} thành {{after}}",
+    "noChanges": "Không có khác biệt.",
+    "tableLabel": "Khác biệt giữa các bước của hai phiên bản",
+    "step": "Bước",
+    "type": "Loại",
+    "change": "Thay đổi",
+    "fields": "Trường đã đổi",
+    "status": {
+      "added": "Thêm mới",
+      "removed": "Đã xóa",
+      "modified": "Đã đổi",
+      "moved": "Đã chuyển"
+    }
+  },
+  "pin": {
+    "button": "Ghim",
+    "title": "Ghim phiên bản {{n}}",
+    "reason": "Lý do (không bắt buộc)",
+    "confirm": "Ghim phiên bản này",
+    "cancel": "Hủy",
+    "banner": "Bạn đang chạy phiên bản {{n}}",
+    "unpin": "Bỏ ghim",
+    "unpinning": "Đang bỏ ghim..."
+  },
+  "deduplicated": "Không có gì thay đổi kể từ phiên bản trước.",
+  "deduplicatedRollback": "Bản nháp đã trùng với phiên bản này.",
+  "errors": {
+    "workflowGone": "Quy trình này không còn khả dụng.",
+    "notOwner": "Chỉ chủ sở hữu mới được thay đổi quy trình này.",
+    "readOnly": "Đây là quy trình dựng sẵn nên không thể thay đổi.",
+    "versionGone": "Phiên bản đó không còn tồn tại.",
+    "notRenameable": "Chỉ phiên bản đã lưu và phiên bản sửa nóng mới đổi được ghi chú.",
+    "notInWorkflow": "Đó không phải là phiên bản khả dụng của quy trình này.",
+    "ownerPin": "Chủ sở hữu luôn chạy bản nháp hiện tại và không thể ghim phiên bản.",
+    "tooLong": "Tối đa 200 ký tự.",
+    "sideInvalid": "Hãy chọn bản nháp, bản phát hành hoặc một số phiên bản.",
+    "draftOwnerOnly": "Chỉ chủ sở hữu mới được so sánh bản nháp hiện tại.",
+    "noPublished": "Quy trình này chưa có phiên bản phát hành.",
+    "failed": "Đã xảy ra lỗi. Hãy thử lại."
+  }
+}

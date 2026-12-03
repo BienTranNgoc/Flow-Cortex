@@ -509,8 +509,8 @@ class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
         jdbc.update("UPDATE batch_run SET created_at = now() - interval '1 minute' WHERE id = ?", newest);
         seedBatch(other, "running", 1);
 
-        Page<BatchRunRepository.BatchWithWorkflowName> all = batches.findPageByOwner(owner.id(), null, PageRequest.of(0, 10));
-        Page<BatchRunRepository.BatchWithWorkflowName> paused = batches.findPageByOwner(owner.id(), "paused", PageRequest.of(0, 10));
+        Page<BatchRunRepository.BatchWithWorkflowName> all = batches.findPageByOwner(owner.id(), null, null, PageRequest.of(0, 10));
+        Page<BatchRunRepository.BatchWithWorkflowName> paused = batches.findPageByOwner(owner.id(), null, "paused", PageRequest.of(0, 10));
 
         assertThat(all.getContent()).extracting(row -> row.batch().getId()).containsExactly(newest, middle, oldest);
         assertThat(all.getTotalElements()).isEqualTo(3);
@@ -519,6 +519,63 @@ class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
         assertThat(batches.countUnfinishedByOwner(owner.id())).isEqualTo(2);
         assertThat(batches.findByIdAndOwnerId(middle, other.id())).isEmpty();
         assertThat(batches.findByIdAndOwnerId(middle, owner.id())).isPresent();
+    }
+
+    @Test
+    void aBatchPageFiltersByWorkflowAloneAndWithStatusAndNeverCrossesOwners() {
+        UserView owner = newUser("page-workflow");
+        UserView other = newUser("page-workflow-other");
+        UUID wanted = workflowOf(owner);
+        UUID unwanted = workflowOf(owner);
+        UUID wantedRunning = seedBatch(owner, wanted, "running", 1);
+        UUID wantedPaused = seedBatch(owner, wanted, "paused", 1);
+        UUID unwantedRunning = seedBatch(owner, unwanted, "running", 1);
+        jdbc.update("UPDATE batch_run SET created_at = now() - interval '2 minutes' WHERE id = ?", wantedRunning);
+        jdbc.update("UPDATE batch_run SET created_at = now() - interval '1 minute' WHERE id = ?", wantedPaused);
+        seedBatch(other, workflowOf(other), "running", 1);
+
+        Page<BatchRunRepository.BatchWithWorkflowName> byWorkflow =
+                batches.findPageByOwner(owner.id(), wanted, null, PageRequest.of(0, 10));
+        Page<BatchRunRepository.BatchWithWorkflowName> both =
+                batches.findPageByOwner(owner.id(), wanted, "running", PageRequest.of(0, 10));
+        Page<BatchRunRepository.BatchWithWorkflowName> notMine =
+                batches.findPageByOwner(other.id(), wanted, null, PageRequest.of(0, 10));
+
+        assertThat(byWorkflow.getContent()).extracting(row -> row.batch().getId())
+                .containsExactly(wantedPaused, wantedRunning).doesNotContain(unwantedRunning);
+        assertThat(byWorkflow.getTotalElements()).isEqualTo(2);
+        assertThat(both.getContent()).extracting(row -> row.batch().getId()).containsExactly(wantedRunning);
+        assertThat(both.getTotalElements()).isEqualTo(1);
+        assertThat(notMine.getContent()).isEmpty();
+        assertThat(notMine.getTotalElements()).isZero();
+    }
+
+    @Test
+    void aFilteredPageOfAFiveThousandBatchOwnerCostsTwoStatementsAndWalksTheOwnerIndexWithoutASort() {
+        UserView owner = newUser("page-5000");
+        UUID wanted = workflowOf(owner);
+        UUID unwanted = workflowOf(owner);
+        jdbc.update("INSERT INTO batch_run (id, owner_id, workflow_id, concurrency, acknowledge_cost, status, "
+                        + "total_rows, created_at) SELECT gen_random_uuid(), ?, CASE WHEN n % 2 = 0 THEN ?::uuid "
+                        + "ELSE ?::uuid END, 1, false, (ARRAY['running','paused','completed',"
+                        + "'completed_with_errors','cancelled'])[1 + n % 5], 0, now() - (n * interval '1 second') "
+                        + "FROM generate_series(1, 5000) AS n",
+                owner.id(), wanted, unwanted);
+        jdbc.execute("ANALYZE batch_run");
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        Page<BatchRunRepository.BatchWithWorkflowName> page = transactions.execute(status ->
+                batches.findPageByOwner(owner.id(), wanted, "running", PageRequest.of(0, 20)));
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        assertThat(page.getContent()).hasSize(20);
+        assertThat(page.getTotalElements()).isEqualTo(500);
+        String plan = jdbc.queryForObject("EXPLAIN (FORMAT JSON) SELECT b.id FROM batch_run b "
+                        + "JOIN workflow w ON w.id = b.workflow_id WHERE b.owner_id = ? AND b.workflow_id = ? "
+                        + "AND b.status = 'running' ORDER BY b.created_at DESC, b.id DESC LIMIT 20",
+                String.class, owner.id(), wanted);
+        assertThat(plan).contains("idx_batch_run_owner_created").doesNotContain("\"Sort\"");
     }
 
     @Test

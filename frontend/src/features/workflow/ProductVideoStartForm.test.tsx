@@ -17,6 +17,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   owned: false,
   startInput: 'upload',
   steps: [

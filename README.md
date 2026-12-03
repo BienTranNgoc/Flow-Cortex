@@ -63,6 +63,10 @@ Prefer one command? `cp .env.example .env`, replace the `change-me` values, then
 admins use the console at <http://localhost:5174> (Users lives there). The API is
 on `:8080`.
 
+Workflow schedules are off by default: set `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED=true`
+and restart the API to show the Schedules UI (the flag is read at startup; see
+[docs/features/workflow-schedules](docs/features/workflow-schedules/README.md)).
+
 See [LOCAL_SETUP.md](LOCAL_SETUP.md) for the full run instructions and
 [docs/ADR.md](docs/ADR.md) for why the project is set up this way.
 

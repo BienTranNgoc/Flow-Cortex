@@ -8,6 +8,10 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
 - [Check CV](features/check-cv/README.md) — dự kiến. Tài liệu gồm đặc tả, thiết kế, kiểm thử và thực nghiệm NLP.
+- [Lưu và sao chép workflow](features/workflow-bookmark-fork/README.md) — một phần có mã và test. Đã gắn vào giao diện: nút lưu trên thẻ và danh sách workflow, bộ lọc Đã lưu. Nút Sao chép (`ForkButton`) và liên kết "Forked from" đã có mã và test nhưng chưa gắn vào trang workflow, chờ chỗ gắn ở header của P1.
+- [Phiên bản workflow](features/workflow-versions/README.md) — bảng phiên bản (`VersionsPanel`: xem, lưu, khôi phục, sửa nóng, so sánh, đặt bản phát hành, ghim) đã có mã và test nhưng chưa gắn vào trang workflow, chờ `VersionsSlot` của P1; hiện người dùng chưa thấy bảng này.
+- [Lịch chạy workflow](features/workflow-schedules/README.md) — đã gắn vào giao diện: trang liệt kê lịch `/runs/schedules` và liên kết từ lịch sử chạy, chỉ hiện khi cờ `schedules` bật. Bảng đặt lịch của từng workflow (`SchedulePanel`: hằng ngày, hằng tuần, hằng tháng, tạm dừng, chạy ngay, lịch sử) đã có mã và test nhưng chưa gắn, chờ `ScheduleSlot` của P1.
+- [Chạy hàng loạt](features/batch-runs/README.md) — đã gắn vào giao diện: danh sách có bộ lọc workflow và trạng thái, trang chi tiết đọc lại mỗi 5 giây, tạm dừng, hủy và chạy lại dòng thất bại một lần. Hộp thoại bắt đầu chạy hàng loạt (`BatchStartDialog`: dán dòng hoặc tải tệp, tối đa 500 dòng, 1 đến 10 lượt chạy cùng lúc, 5 lượt chưa xong) đã có mã và test nhưng chưa gắn, chờ chỗ gắn sau khi bắt đầu của P1.
 
 ## Danh mục mở rộng
 

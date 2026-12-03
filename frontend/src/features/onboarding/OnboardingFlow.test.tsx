@@ -18,6 +18,7 @@ const FEATURES = {
   supportWidget: false,
   supportAssistant: false,
   onboarding: true,
+  schedules: false,
 };
 
 const ANSWERED = {

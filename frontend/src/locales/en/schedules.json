@@ -1,1 +1,131 @@
-{}
+{
+  "gate": {
+    "loading": "Loading schedules"
+  },
+  "none": "No schedule yet.",
+  "status": {
+    "active": "Active",
+    "paused": "Paused"
+  },
+  "frequency": {
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly"
+  },
+  "weekday": {
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday",
+    "saturday": "Saturday",
+    "sunday": "Sunday"
+  },
+  "panel": {
+    "title": "Run on a schedule",
+    "loading": "Loading the schedule",
+    "retry": "Retry",
+    "backToList": "Back to workflows"
+  },
+  "form": {
+    "frequency": "Repeat",
+    "dayOfWeek": "Day of the week",
+    "dayOfMonth": "Day of the month",
+    "time": "Time",
+    "timezone": "Time zone",
+    "input": "Input for each run (optional)",
+    "counter": "{{count}} of 10000 characters",
+    "tooLong": "At most 10000 characters.",
+    "acknowledge": "I accept that each scheduled run costs credits, even when my balance runs low",
+    "active": "Active",
+    "save": "Save schedule",
+    "saving": "Saving..."
+  },
+  "summary": {
+    "title": "Your schedule",
+    "status": "Status",
+    "when": "{{frequency}} at {{time}}",
+    "whenWeekly": "{{frequency}} on {{day}} at {{time}}",
+    "whenMonthly": "{{frequency}} on day {{day}} at {{time}}",
+    "nextRun": "Next run: {{when}} ({{timezone}})",
+    "noNextRun": "No next run while paused.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "runNow": "Run now",
+    "delete": "Delete"
+  },
+  "deleteDialog": {
+    "title": "Delete this schedule?",
+    "text": "No new runs start. Earlier runs and the fire history stay.",
+    "cancel": "Cancel",
+    "confirm": "Delete schedule"
+  },
+  "fires": {
+    "title": "Fire history",
+    "loading": "Loading the fire history",
+    "empty": "No fires yet.",
+    "retry": "Retry",
+    "trigger": {
+      "manual": "Run now",
+      "scheduled": "Scheduled"
+    },
+    "status": {
+      "starting": "Starting",
+      "started": "Started",
+      "failed": "Failed"
+    },
+    "scheduledAt": "At {{when}}",
+    "openRun": "Open the run",
+    "pager": "Fire history pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageOf": "Page {{page}} of {{pages}}"
+  },
+  "page": {
+    "title": "Schedules",
+    "lede": "Every workflow you run on a schedule.",
+    "listLabel": "Your schedules",
+    "loading": "Loading your schedules",
+    "empty": "You have no schedules yet. Open a workflow to set one.",
+    "emptyAction": "Browse workflows",
+    "emptyFiltered": "No schedules match this filter.",
+    "retry": "Retry",
+    "filter": "Status",
+    "filterAll": "All",
+    "filterActive": "Active",
+    "filterPaused": "Paused",
+    "openWorkflow": "Open {{name}}",
+    "noNextRun": "Paused",
+    "pager": "Schedules pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageOf": "Page {{page}} of {{pages}}"
+  },
+  "link": {
+    "schedules": "Schedules"
+  },
+  "errors": {
+    "field": {
+      "frequency": "Check this field.",
+      "dayOfWeek": "Check this field.",
+      "dayOfMonth": "Check this field.",
+      "time": "Check this field.",
+      "timezone": "Check this field.",
+      "input": "Check this field."
+    },
+    "productVideo": "Start Product Video from its own page.",
+    "workflowGone": "This workflow is no longer available.",
+    "scheduleGone": "This schedule no longer exists.",
+    "textInputOnly": "This workflow starts from an uploaded file, so it cannot run on a schedule.",
+    "incomplete": "This workflow cannot run yet: step {{n}} is not fully configured.",
+    "incompleteNoStep": "This workflow cannot run yet: a step is not fully configured.",
+    "connectorNotOwner": "A step uses a connection that is not yours.",
+    "credits": "Not enough credits to run this now.",
+    "ackAction": "Turn on cost acknowledgement",
+    "topUp": "Top up credits",
+    "turnedOff": "Schedules are turned off.",
+    "executionDisabled": "Running is unavailable right now. Try again later.",
+    "failed": "Something went wrong. Try again.",
+    "retry": "Retry"
+  }
+}

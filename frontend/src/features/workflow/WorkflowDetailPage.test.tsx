@@ -20,6 +20,7 @@ const CHECK: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   owned: false,
   startInput: 'upload',
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' }],
@@ -32,6 +33,7 @@ const ECHO: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   owned: false,
   startInput: 'text',
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
@@ -53,6 +55,7 @@ const INCOMPLETE: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  bookmarked: false,
   owned: false,
   startInput: 'text',
   steps: [
@@ -139,6 +142,7 @@ describe('WorkflowDetailPage', () => {
       available: true,
       allowFork: false,
       forkCount: 0,
+      bookmarked: false,
       owned: false,
       startInput: 'upload',
       steps: [

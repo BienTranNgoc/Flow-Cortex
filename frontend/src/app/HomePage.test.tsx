@@ -19,6 +19,7 @@ function workflow(
     available: true,
     allowFork: false,
     forkCount: 0,
+    bookmarked: false,
     owned: false,
     startInput: 'text',
     steps,

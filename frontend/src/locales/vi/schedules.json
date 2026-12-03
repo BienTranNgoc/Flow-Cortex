@@ -1,1 +1,131 @@
-{}
+{
+  "gate": {
+    "loading": "Đang tải lịch chạy"
+  },
+  "none": "Chưa có lịch chạy.",
+  "status": {
+    "active": "Đang chạy",
+    "paused": "Đã tạm dừng"
+  },
+  "frequency": {
+    "daily": "Hằng ngày",
+    "weekly": "Hằng tuần",
+    "monthly": "Hằng tháng"
+  },
+  "weekday": {
+    "monday": "Thứ hai",
+    "tuesday": "Thứ ba",
+    "wednesday": "Thứ tư",
+    "thursday": "Thứ năm",
+    "friday": "Thứ sáu",
+    "saturday": "Thứ bảy",
+    "sunday": "Chủ nhật"
+  },
+  "panel": {
+    "title": "Chạy theo lịch",
+    "loading": "Đang tải lịch chạy",
+    "retry": "Thử lại",
+    "backToList": "Về danh sách quy trình"
+  },
+  "form": {
+    "frequency": "Lặp lại",
+    "dayOfWeek": "Thứ trong tuần",
+    "dayOfMonth": "Ngày trong tháng",
+    "time": "Giờ",
+    "timezone": "Múi giờ",
+    "input": "Nội dung đầu vào cho mỗi lần chạy (không bắt buộc)",
+    "counter": "{{count}} / 10000 ký tự",
+    "tooLong": "Tối đa 10000 ký tự.",
+    "acknowledge": "Tôi đồng ý mỗi lần chạy theo lịch sẽ tốn credit, kể cả khi số dư sắp hết",
+    "active": "Đang bật",
+    "save": "Lưu lịch chạy",
+    "saving": "Đang lưu..."
+  },
+  "summary": {
+    "title": "Lịch chạy của bạn",
+    "status": "Trạng thái",
+    "when": "{{frequency}} lúc {{time}}",
+    "whenWeekly": "{{frequency}} vào {{day}} lúc {{time}}",
+    "whenMonthly": "{{frequency}} vào ngày {{day}} lúc {{time}}",
+    "nextRun": "Lần chạy tới: {{when}} ({{timezone}})",
+    "noNextRun": "Không có lần chạy tới khi đang tạm dừng.",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "runNow": "Chạy ngay",
+    "delete": "Xóa"
+  },
+  "deleteDialog": {
+    "title": "Xóa lịch chạy này?",
+    "text": "Sẽ không có lần chạy mới nào bắt đầu. Các lần chạy trước và lịch sử vẫn được giữ.",
+    "cancel": "Hủy",
+    "confirm": "Xóa lịch chạy"
+  },
+  "fires": {
+    "title": "Lịch sử chạy theo lịch",
+    "loading": "Đang tải lịch sử chạy",
+    "empty": "Chưa có lần chạy nào.",
+    "retry": "Thử lại",
+    "trigger": {
+      "manual": "Chạy ngay",
+      "scheduled": "Theo lịch"
+    },
+    "status": {
+      "starting": "Đang bắt đầu",
+      "started": "Đã bắt đầu",
+      "failed": "Thất bại"
+    },
+    "scheduledAt": "Lúc {{when}}",
+    "openRun": "Mở lần chạy",
+    "pager": "Các trang lịch sử chạy",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "pageOf": "Trang {{page}} / {{pages}}"
+  },
+  "page": {
+    "title": "Lịch chạy",
+    "lede": "Mọi quy trình bạn đang chạy theo lịch.",
+    "listLabel": "Các lịch chạy của bạn",
+    "loading": "Đang tải các lịch chạy của bạn",
+    "empty": "Bạn chưa có lịch chạy nào. Hãy mở một quy trình để đặt lịch.",
+    "emptyAction": "Xem các quy trình",
+    "emptyFiltered": "Không có lịch chạy nào khớp bộ lọc này.",
+    "retry": "Thử lại",
+    "filter": "Trạng thái",
+    "filterAll": "Tất cả",
+    "filterActive": "Đang chạy",
+    "filterPaused": "Đã tạm dừng",
+    "openWorkflow": "Mở {{name}}",
+    "noNextRun": "Đã tạm dừng",
+    "pager": "Các trang lịch chạy",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "pageOf": "Trang {{page}} / {{pages}}"
+  },
+  "link": {
+    "schedules": "Lịch chạy"
+  },
+  "errors": {
+    "field": {
+      "frequency": "Hãy kiểm tra trường này.",
+      "dayOfWeek": "Hãy kiểm tra trường này.",
+      "dayOfMonth": "Hãy kiểm tra trường này.",
+      "time": "Hãy kiểm tra trường này.",
+      "timezone": "Hãy kiểm tra trường này.",
+      "input": "Hãy kiểm tra trường này."
+    },
+    "productVideo": "Hãy bắt đầu Product Video từ trang riêng của nó.",
+    "workflowGone": "Quy trình này không còn khả dụng.",
+    "scheduleGone": "Lịch chạy này không còn tồn tại.",
+    "textInputOnly": "Quy trình này bắt đầu từ một tệp tải lên nên không thể chạy theo lịch.",
+    "incomplete": "Quy trình này chưa thể chạy: bước {{n}} chưa được cấu hình đầy đủ.",
+    "incompleteNoStep": "Quy trình này chưa thể chạy: có một bước chưa được cấu hình đầy đủ.",
+    "connectorNotOwner": "Có một bước dùng kết nối không phải của bạn.",
+    "credits": "Không đủ credit để chạy ngay lúc này.",
+    "ackAction": "Bật xác nhận chi phí",
+    "topUp": "Nạp thêm credit",
+    "turnedOff": "Tính năng lịch chạy đang tắt.",
+    "executionDisabled": "Hiện chưa thể chạy. Hãy thử lại sau.",
+    "failed": "Đã xảy ra lỗi. Hãy thử lại.",
+    "retry": "Thử lại"
+  }
+}
