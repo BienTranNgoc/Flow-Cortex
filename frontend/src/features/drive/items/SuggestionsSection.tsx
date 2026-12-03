@@ -34,10 +34,10 @@ function canKeep(candidate: SuggestionResponse): boolean {
 export function SuggestionsSection({
   kept,
   onKept,
-}: {
+}: Readonly<{
   kept: ReadonlySet<string>;
   onKept: (suggestionId: string) => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const headingId = useId();
   const suggestions = useDriveSuggestionsQuery();
