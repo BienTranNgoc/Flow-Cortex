@@ -2,7 +2,7 @@
 
 Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.100`)
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.452`)
 
 Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
@@ -23,6 +23,8 @@ erDiagram
   media_asset ||--o{ media_asset_binding : "asset_id"
   workflow ||--o{ workflow_bookmark : "workflow_id"
   workflow ||--o{ workflow_review : "workflow_id"
+  workflow ||--o| workflow_discovery_stats : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o| workflow_rating_total : "workflow_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_image : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
@@ -270,6 +272,19 @@ erDiagram
     varchar details "up to 1000"
     timestamptz created_at
   }
+  workflow_discovery_stats {
+    uuid workflow_id PK,FK "ON DELETE CASCADE; one row per catalogue workflow, removed when it leaves the catalogue"
+    integer runners_7d "CHECK >= 0; distinct non-owner members who started a workflow run (child runs excluded) in the last 7 days"
+    integer saves_7d "CHECK >= 0; non-owner bookmarks created in the last 7 days"
+    integer members_30d "CHECK >= 0; distinct non-owner members with a completed run (child runs excluded) in the last 30 days"
+    integer trending_score "CHECK >= 0; 3 per runner + 5 per save, saturating at the integer maximum"
+    timestamptz computed_at "stamped by the discovery stats job"
+  }
+  workflow_rating_total {
+    uuid workflow_id PK,FK "ON DELETE CASCADE"
+    integer rating_count "CHECK >= 0; moved by the review write that changes it, never recomputed by a job"
+    integer rating_sum "CHECK >= 0; sum of the stars, so average = sum / count"
+  }
   workflow_report {
     uuid id PK
     uuid workflow_id FK "UNIQUE (workflow_id, reporter_id) — one report per member"
@@ -370,7 +385,17 @@ Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_wo
 `idx_workflow_report_queue` (`created_at DESC, id DESC` — the report queue), `idx_workflow_report_status_queue`
 (`status, created_at DESC, id DESC` — the queue filtered by status), `idx_workflow_report_reporter`
 (`reporter_id, created_at DESC` — the per-reporter hourly bound), `idx_wma_workflow_history`
-(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history).
+(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history),
+`idx_workflow_bookmark_created` (`created_at DESC` — the 7-day saves window of the discovery stats),
+`idx_workflow_catalogue` (`created_at DESC, id DESC`, partial `WHERE deleted_at IS NULL AND status = 'published' AND visibility = 'public'` — the catalogue),
+`idx_workflow_name_fold_trgm` (GIN `gin_trgm_ops` over `workflow_search_fold(name)` — Explore search).
+
+`workflow_search_fold(text)` is an `IMMUTABLE` SQL function (NFC, `lower()`, Vietnamese letters mapped to ASCII
+with `translate()`) that reuses the rule and constants of `app_user_search_fold`; Explore search folds both
+the name and the typed terms with it, so case and accents do not matter. `workflow_rating_total` is
+backfilled from `workflow_review` when the migration runs and is then kept equal to the reviews by every
+review insert, replace and delete in the same transaction. `workflow_discovery_stats` is rewritten
+periodically by a cluster job. Neither table has a user column, so neither needs the no-FK rule below.
 
 Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
@@ -558,6 +583,59 @@ Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC
 `idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
 
 `batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
+
+## Two-factor sign-in (`V2026.12.03.460`)
+
+```mermaid
+erDiagram
+  app_user ||--o| user_totp : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ user_recovery_code : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ login_challenge : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ refresh_token : "user_id, ON DELETE CASCADE"
+
+  user_totp {
+    uuid user_id PK, FK
+    text secret_encrypted "AES-256-GCM, kid.iv.tag.ct, bound to the account id"
+    timestamptz enabled_at "NULL = setup pending, not yet confirmed with a code"
+    bigint last_used_step "highest accepted 30 s step; moved forward by a conditional UPDATE, so a code is accepted once"
+    integer failed_attempts "CHECK >= 0; back to 0 when the account locks or a code is accepted"
+    timestamptz locked_until "NULL = not locked"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  user_recovery_code {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar key_id "keyring id the hash was made under"
+    char code_hash "UNIQUE (user_id, key_id, code_hash); hex HMAC-SHA256 of the normalized code"
+    timestamptz created_at
+  }
+  login_challenge {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE; index idx_login_challenge_user"
+    char token_hash UK "SHA-256 hex of the cookie value; the value itself is never stored"
+    boolean remember_me "carried to the session the completed challenge opens"
+    varchar origin "password | google | link, CHECK"
+    integer failed_codes "CHECK >= 0; the limit is configuration, enforced in the statement"
+    timestamptz expires_at "index idx_login_challenge_expires — retention scan"
+    timestamptz spent_at "set once by a conditional UPDATE; NULL = unspent"
+    timestamptz created_at
+  }
+  refresh_token {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    uuid family_id "one family = one session"
+    timestamptz mfa_verified_at "NULL = the session never passed the second factor; copied to every rotation"
+  }
+```
+
+`refresh_token` shows only the columns this section touches; the rest are in `V2026.10.14.002`.
+
+A recovery code is spent by deleting its row, so nothing reads a used code and no purge exists. A pending
+setup is the one `user_totp` row of the account with `enabled_at` NULL, replaced in place by a new setup
+without clearing `failed_attempts` and `locked_until`, so starting over does not lift a lock. Live
+challenges of an account are deleted with its disable and reset; the auth retention job deletes the dead
+ones.
 
 ## Space entities (`V2026.11.26.501`)
 

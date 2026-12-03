@@ -308,11 +308,26 @@ flowcortex:
       max-stored-response-body: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_MAX_STORED_RESPONSE_BODY:256KB}
     # A scheduled job deletes auth_event rows (they hold IPs and user agents) older than
     # `audit-events`, refresh-token rows that expired or were revoked, reset-link rows that were
-    # used or expired, spent step-up proofs, and revoked access tokens or ones expired longer ago
-    # than `audit-events`, every `interval`.
+    # used or expired, spent step-up proofs, sign-in challenges that were spent or expired, and revoked
+    # access tokens or ones expired longer ago than `audit-events`, every `interval`.
     retention:
       interval: ${FLOWCORTEX_AUTH_RETENTION_INTERVAL:1h}
       audit-events: ${FLOWCORTEX_AUTH_AUDIT_RETENTION:90d}
+    # Two-factor sign-in (TOTP). The keyring seals the secrets: no `keys` entry here on purpose, the
+    # environment fills keys.k1 from FLOWCORTEX_AUTH_TOTP_KEYS_K1 (32 random bytes in base64, e.g.
+    # `openssl rand -base64 32`) and the dev profile supplies a fixed one; startup fails without a key.
+    # Console accounts (super admin and staff roles) must keep TOTP on while `admin-required` is true;
+    # false lifts that requirement for an incident and changes nothing else. `max-failed-attempts`
+    # (3-100) wrong codes lock the second factor for `lockout` (1-1440 minutes); a sign-in challenge
+    # lives `challenge-ttl` and dies after `challenge-max-wrong-codes` wrong codes.
+    totp:
+      current-key-id: ${FLOWCORTEX_AUTH_TOTP_CURRENT_KEY_ID:k1}
+      admin-required: ${FLOWCORTEX_AUTH_TOTP_ADMIN_REQUIRED:true}
+      max-failed-attempts: 10
+      lockout: 15m
+      challenge-ttl: 5m
+      challenge-max-wrong-codes: 5
+      issuer: Nodi
   # Admin audit rows are kept; only their client address and user agent are cleared after
   # `origin-retention`, checked every `retention-interval`.
   admin-audit:
@@ -566,6 +581,12 @@ flowcortex:
     # or the reaper closes it as lease_expired; the reaper runs every interval.
     lease-seconds: 120
     reaper-interval-ms: 30000
+    # The pass that refreshes the Explore trending and popular figures runs once per interval.
+    discovery:
+      stats-interval-ms: ${FLOWCORTEX_WORKFLOW_DISCOVERY_STATS_INTERVAL_MS:600000}
+      # A workflow joins another's similar list only when at least this many other members ran both, so no
+      # listed workflow can be traced back to fewer members. Below 1 is read as 1. Env var + restart.
+      similar-min-support: ${FLOWCORTEX_WORKFLOW_DISCOVERY_SIMILAR_MIN_SUPPORT:3}
     # A review nobody decided within expire-after ends as `expired` and stops its run (REVIEW_EXPIRED);
     # the sweep looks every sweep-interval-ms. Env var + restart.
     review:
@@ -582,6 +603,17 @@ flowcortex:
       # The model call runs on its own threads so it never starves the shared async pool. `size` run
       # at once, `queue-capacity` wait; a task arriving with both full gets the standard questions at
       # once.
+      pool:
+        size: 2
+        queue-capacity: 50
+    # A short reading (headline and highlights) of a table result, for workflows that ask for it.
+    run-insight:
+      # ON SENDS RUN CONTENT TO GEMINI: at most the first 60 rows and 20 columns of the final table, each
+      # cell cut to 300 characters (no names or ids), leave for the provider. Off: no insight is written
+      # whatever a workflow asks for. Env var + restart.
+      enabled: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:false}
+      # The model call runs on its own threads so it never starves the shared async pool. `size` run
+      # at once, `queue-capacity` wait; a run arriving with both full gets no insight.
       pool:
         size: 2
         queue-capacity: 50
@@ -725,6 +757,12 @@ flowcortex:
           thinking: "off"
         # Questions for a QA review; its worst case (about 42 s) stays under qa-review.generating-timeout.
         qa-questions:
+          models: gemini-3.5-flash-lite
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: 20s
+        # The insight of a table result; the same values as qa-questions, nothing waits on it.
+        run-insight:
           models: gemini-3.5-flash-lite
           attempts: 2
           retry-waits: 2s

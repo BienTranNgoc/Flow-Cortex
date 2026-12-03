@@ -4,11 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
 
+const NOT_EDITABLE = { editable: false, editableFields: [], editRevision: 1 };
 const MC_STEPS = [
-  { id: 's7', stepOrder: 7, type: 'generate_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [] },
-  { id: 's8', stepOrder: 8, type: 'generate_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [] },
-  { id: 's9', stepOrder: 9, type: 'lipsync_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [] },
+  { id: 's7', stepOrder: 7, type: 'generate_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [], ...NOT_EDITABLE },
+  { id: 's8', stepOrder: 8, type: 'generate_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [], ...NOT_EDITABLE },
+  { id: 's9', stepOrder: 9, type: 'lipsync_video', status: 'completed', attempt: 1, deliveryCount: 1, mode: 'remote' as const, outputs: [], children: [], ...NOT_EDITABLE },
   {
+    ...NOT_EDITABLE,
     id: 's10',
     stepOrder: 10,
     type: 'render_video',

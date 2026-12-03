@@ -32,6 +32,9 @@ function step(overrides: Partial<RunStepResponse> = {}): RunStepResponse {
     deliveryCount: 0,
     outputs: [],
     children: [],
+    editable: false,
+    editableFields: [],
+    editRevision: 1,
     ...overrides,
   };
 }
@@ -41,7 +44,7 @@ function child(overrides: Partial<RunStepChildResponse> = {}): RunStepChildRespo
 }
 
 function run(overrides: Partial<RunResponse> = {}): RunResponse {
-  return { id: 'r1', status: 'completed', steps: [step()], ...overrides };
+  return { id: 'r1', status: 'completed', steps: [step()], insightPending: false, ...overrides };
 }
 
 const outcome = (text: string | undefined, overrides: Partial<RunStepResponse> = {}) =>
