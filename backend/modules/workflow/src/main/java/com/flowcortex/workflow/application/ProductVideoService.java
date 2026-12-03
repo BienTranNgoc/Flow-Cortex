@@ -73,6 +73,7 @@ public class ProductVideoService implements ProductVideoRuns {
     private final boolean mcEnabled;
     private final RunUpdates runUpdates;
     private final Tracer tracer;
+    private final RunViewFactsFactory viewFacts;
     private final ReviewSettings reviewSettings;
     private final ObjectMapper json = new ObjectMapper();
 
@@ -82,33 +83,34 @@ public class ProductVideoService implements ProductVideoRuns {
             ReviewTaskRepository reviewTasks, ProductVideoPresetCatalog presetCatalog,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards,
-            ObjectProvider<Tracer> tracer, ReviewSettings reviewSettings,
+            ObjectProvider<Tracer> tracer, RunViewFactsFactory viewFacts, ReviewSettings reviewSettings,
             @Value("${flowcortex.product-video.enabled:false}") boolean enabled,
             @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled,
             @Value("${flowcortex.product-video.mc-enabled:false}") boolean mcEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, reviewTasks, presetCatalog, mediaJobs,
                 registry, events, runUpdates, transactions, runStartGuards,
-                tracer.getIfAvailable(() -> Tracer.NOOP), reviewSettings, enabled, workflowEnabled, mcEnabled);
+                tracer.getIfAvailable(() -> Tracer.NOOP), viewFacts, reviewSettings, enabled, workflowEnabled,
+                mcEnabled);
     }
 
     ProductVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
             WorkflowRunRepository runs, RunStepRepository runSteps, ProductVideoInputRepository productInputs,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
-            boolean enabled, boolean workflowEnabled) {
+            RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, null,
                 new ProductVideoPresetCatalog(false, workflowSteps), mediaJobs, registry, events, runUpdates,
-                transactions, runStartGuards, tracer, enabled, workflowEnabled, false);
+                transactions, runStartGuards, tracer, viewFacts, enabled, workflowEnabled, false);
     }
 
     ProductVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
             WorkflowRunRepository runs, RunStepRepository runSteps, ProductVideoInputRepository productInputs,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
-            boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+            RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, null,
                 new ProductVideoPresetCatalog(mcEnabled, workflowSteps), mediaJobs, registry, events, runUpdates,
-                transactions, runStartGuards, tracer, enabled, workflowEnabled, mcEnabled);
+                transactions, runStartGuards, tracer, viewFacts, enabled, workflowEnabled, mcEnabled);
     }
 
     ProductVideoService(WorkflowRepository workflows, WorkflowStepRepository workflowSteps,
@@ -116,9 +118,9 @@ public class ProductVideoService implements ProductVideoRuns {
             ReviewTaskRepository reviewTasks, ProductVideoPresetCatalog presetCatalog,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
-            boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+            RunViewFactsFactory viewFacts, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
         this(workflows, workflowSteps, runs, runSteps, productInputs, reviewTasks, presetCatalog, mediaJobs,
-                registry, events, runUpdates, transactions, runStartGuards, tracer,
+                registry, events, runUpdates, transactions, runStartGuards, tracer, viewFacts,
                 new ReviewSettings(Duration.ofDays(7), false), enabled, workflowEnabled, mcEnabled);
     }
 
@@ -127,7 +129,9 @@ public class ProductVideoService implements ProductVideoRuns {
             ReviewTaskRepository reviewTasks, ProductVideoPresetCatalog presetCatalog,
             MediaJobs mediaJobs, StepExecutorRegistry registry, ApplicationEventPublisher events,
             RunUpdates runUpdates, TransactionTemplate transactions, RunStartGuards runStartGuards, Tracer tracer,
-            ReviewSettings reviewSettings, boolean enabled, boolean workflowEnabled, boolean mcEnabled) {
+            RunViewFactsFactory viewFacts, ReviewSettings reviewSettings, boolean enabled, boolean workflowEnabled,
+            boolean mcEnabled) {
+        this.viewFacts = viewFacts;
         this.reviewSettings = reviewSettings;
         this.tracer = tracer;
         this.runUpdates = runUpdates;
@@ -202,14 +206,14 @@ public class ProductVideoService implements ProductVideoRuns {
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.productVideo.notInstalled")));
         // A retried start answers with its run before any cost guard or object copy runs again.
         Optional<RunView> started = RunRequestKeys.existing(runs, runSteps, registry, mediaJobs::isDownloadable,
-                ownerId, requestKey);
+                viewFacts, ownerId, requestKey);
         if (started.isPresent()) {
             return started.get();
         }
         return RunRequestKeys.orWinner(
                 () -> startNew(ownerId, workflow, draft, uploadIds, mcUploadId, backgroundUploadId,
                         acknowledgeCost, requestKey),
-                runs, runSteps, registry, mediaJobs::isDownloadable, ownerId, requestKey);
+                runs, runSteps, registry, mediaJobs::isDownloadable, viewFacts, ownerId, requestKey);
     }
 
     private RunView startNew(UUID ownerId, Workflow workflow, ProductVideoDraft draft, List<UUID> uploadIds,
@@ -280,7 +284,8 @@ public class ProductVideoService implements ProductVideoRuns {
             steps = runSteps.saveAll(steps);
             runUpdates.touched(run.getId());
             events.publishEvent(new WorkflowRunStartedEvent(run.getId()));
-            return WorkflowMapper.toRunView(run, steps, List.of(), registry::isRemote, mediaJobs::isDownloadable);
+            return WorkflowMapper.toRunView(run, steps, List.of(), registry::isRemote, mediaJobs::isDownloadable,
+                    viewFacts.of(run, steps));
         });
     }
 
@@ -362,7 +367,7 @@ public class ProductVideoService implements ProductVideoRuns {
             runUpdates.touched(runId);
             events.publishEvent(new WorkflowRunStartedEvent(runId));
             return WorkflowMapper.toRunView(run, locked.allSteps(), List.of(),
-                    registry::isRemote, mediaJobs::isDownloadable);
+                    registry::isRemote, mediaJobs::isDownloadable, viewFacts.of(run, locked.allSteps()));
         });
     }
 
@@ -435,7 +440,7 @@ public class ProductVideoService implements ProductVideoRuns {
             runs.save(run);
             runUpdates.touched(runId);
             return WorkflowMapper.toRunView(run, allSteps, List.of(),
-                    registry::isRemote, mediaJobs::isDownloadable);
+                    registry::isRemote, mediaJobs::isDownloadable, viewFacts.of(run, allSteps));
         });
     }
 
@@ -509,7 +514,9 @@ public class ProductVideoService implements ProductVideoRuns {
                     reusedNewIds.put(step.getId(), newStepId);
                     newSteps.add(RunStep.reused(newStepId, newRunId, step.getStepOrder(), step.getType(),
                             step.getInput(), step.getConfig(), step.getInputRef(), step.getOutput(),
-                            reusedOutputsJson.get(step.getId()), step.getStartedAt(), step.getFinishedAt()));
+                            reusedOutputsJson.get(step.getId()), step.getStartedAt(), step.getFinishedAt(),
+                            step.getEditedOutput(), step.getEditedAt(), step.getEditDiffPct(),
+                            step.getEditedOutput() == null ? 0 : 1));
                 } else {
                     String storedInput = null;
                     if (registry.snapshotsRunInputs(step.getType()) || namesReferenceImage(step.getConfig())) {
@@ -533,7 +540,8 @@ public class ProductVideoService implements ProductVideoRuns {
             }
             runUpdates.touched(newRunId);
             events.publishEvent(new WorkflowRunStartedEvent(newRunId));
-            return WorkflowMapper.toRunView(created, saved, List.of(), registry::isRemote, mediaJobs::isDownloadable);
+            return WorkflowMapper.toRunView(created, saved, List.of(), registry::isRemote, mediaJobs::isDownloadable,
+                    viewFacts.of(created, saved));
         });
     }
 
