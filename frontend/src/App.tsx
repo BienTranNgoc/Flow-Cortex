@@ -7,9 +7,7 @@ import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
 import { DocsPage } from './app/DocsPage';
-import { demoPagesEnabled } from './app/featureFlags';
 import { HomePage } from './app/HomePage';
-import { IntegrationsPage } from './app/IntegrationsPage';
 import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
@@ -25,6 +23,7 @@ import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
+import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ExplorePage } from './features/marketplace/ExplorePage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
@@ -199,7 +198,7 @@ export function App() {
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
               <Route path="runs" element={<RunHistoryPage />} />
               <Route path="runs/:runId" element={<RunProgressPage />} />
-              {demoPagesEnabled() && <Route path="integrations" element={<IntegrationsPage />} />}
+              <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
               <Route path="chat/:conversationId" element={chatPage} />
