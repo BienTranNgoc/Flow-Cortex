@@ -7,6 +7,11 @@ default:
   action: enforce
   allowed_domains:
     - '*.googleapis.com'
+    - queue.fal.run
+    - fal.run
+    - '*.fal.media'
+    - api.ideogram.ai
+    - '*.ideogram.ai'
     - api.openai.com
     - api.replicate.com
     - replicate.delivery
