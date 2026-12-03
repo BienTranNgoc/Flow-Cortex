@@ -72,7 +72,10 @@ const MEMBER_MESSAGE_CODES: ReadonlySet<string> = new Set(['speech_too_long']);
  */
 const MESSAGE_DETAILS: Record<
   string,
-  { key: string; parse: (message: string) => Record<string, string> | null }
+  {
+    key: string;
+    parse: (message: string, t: TFunction) => Record<string, string> | null;
+  }
 > = {
   load_template_missing_input: {
     key: 'workflow.stepError.load_template_missing_input_fields',
@@ -82,13 +85,64 @@ const MESSAGE_DETAILS: Record<
       return fields ? { fields } : null;
     },
   },
+  speech_too_long: {
+    key: 'workflow.stepError.speech_too_long_scene',
+    parse: (message, t) => {
+      const match = /^(MC hook|Product close) speech is (\d+) ms, exceeding the (\d+) ms scene limit$/.exec(
+        message.trim(),
+      );
+      if (!match) return null;
+      const [, kind, actualMs, limitMs] = match;
+      const segment =
+        kind === 'MC hook'
+          ? t('workflow.stepError.speechSegmentMc')
+          : t('workflow.stepError.speechSegmentProduct');
+      return {
+        segment,
+        actual: (Number(actualMs) / 1000).toFixed(1),
+        limit: String(Math.round(Number(limitMs) / 1000)),
+      };
+    },
+  },
 };
 
 export const NO_MESSAGE = 'workflow.stepError.noMessage';
 
+/** The closed category set of the server's failure record. */
+const CATEGORIES: ReadonlySet<string> = new Set([
+  'validation',
+  'handoff',
+  'configuration',
+  'contract',
+  'review_rejected',
+  'insufficient_credits',
+  'timeout',
+  'provider_error',
+  'quota_exceeded',
+  'unavailable',
+  'processing',
+  'internal',
+]);
+
+/** Recoveries that come with advice; `none` has none. */
+const ADVISED_RECOVERIES: ReadonlySet<string> = new Set([
+  'retry',
+  'change_input',
+  'edit_workflow',
+  'top_up',
+]);
+
+/** The i18n key of the advice for a failure record's `recovery`, or null when there is none to give. */
+export function recoveryKey(recovery: string | undefined): string | null {
+  return recovery && ADVISED_RECOVERIES.has(recovery)
+    ? `workflow.stepError.recovery.${recovery}`
+    : null;
+}
+
 /**
- * Resolves a step failure into a member-facing sentence using one ordered rule table.
- * Unknown or missing codes fall back to `NO_MESSAGE` so raw server/worker errors never leak.
+ * Resolves a step failure into a member-facing sentence using one ordered rule table. A code without
+ * its own sentence reads the sentence of its failure `category`; only with no category either does it
+ * fall back to `NO_MESSAGE`, so raw server/worker errors never leak.
  */
 export function stepErrorSentence(
   code: string | undefined,
@@ -97,9 +151,16 @@ export function stepErrorSentence(
   t: TFunction,
   locale: Locale,
   stepType?: string,
+  category?: string,
 ): string {
   if (code && REAPED_CODES.has(code) && !remote) {
     return t(REAPED_INLINE);
+  }
+  const detail = code && message ? MESSAGE_DETAILS[code] : undefined;
+  const values = detail?.parse(message as string, t);
+  if (detail && values) {
+    // React escapes text nodes, so i18next escaping would only show entities for names like `a&b`.
+    return t(detail.key, { ...values, interpolation: { escapeValue: false } });
   }
   if (code && MEMBER_MESSAGE_CODES.has(code) && message && locale === 'en') {
     return message;
@@ -110,15 +171,12 @@ export function stepErrorSentence(
       return t(contextKey);
     }
   }
-  const detail = code && message ? MESSAGE_DETAILS[code] : undefined;
-  const values = detail?.parse(message as string);
-  if (detail && values) {
-    // React escapes text nodes, so i18next escaping would only show entities for names like `a&b`.
-    return t(detail.key, { ...values, interpolation: { escapeValue: false } });
-  }
   const key = code ? SENTENCE_KEYS[code] : undefined;
   if (key) {
     return t(key);
+  }
+  if (category && CATEGORIES.has(category)) {
+    return t(`workflow.stepError.category.${category}`);
   }
   return t(NO_MESSAGE);
 }

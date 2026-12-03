@@ -10,6 +10,7 @@ import { FilterBar } from '../features/dashboard/FilterBar';
 import { SearchBar } from '../features/dashboard/SearchBar';
 import { useDashboardWorkflows } from '../features/dashboard/useDashboardWorkflows';
 import { WorkflowCard } from '../features/dashboard/WorkflowCard';
+import { BusyRegion } from './BusyRegion';
 import { PageHeading } from './PageHeading';
 import { Skeleton } from './Skeleton';
 import { StatusBlock } from './StatusBlock';
@@ -24,6 +25,20 @@ const STAGES = [
 
 const PLACEHOLDER_CARDS = 4;
 
+/** The page-shaped placeholder while the profile loads: a heading row, then the card grid. */
+function HomeSkeleton({ label }: Readonly<{ label: string }>) {
+  return (
+    <BusyRegion label={label} className="launchpad">
+      <Skeleton shape="row" />
+      <div className="workflow-grid-region">
+        <div className="workflow-grid">
+          <Skeleton shape="card" count={PLACEHOLDER_CARDS} />
+        </div>
+      </div>
+    </BusyRegion>
+  );
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const { chat } = useFeatures();
@@ -35,8 +50,7 @@ export function HomePage() {
   const hasWorkflows = workflows.length > 0;
   const workflowsReady = !workflowsQuery.isLoading && !workflowsQuery.isError;
 
-  if (meQuery.isLoading)
-    return <output className="dashboard-loading">{t('common.home.loading')}</output>;
+  if (meQuery.isLoading) return <HomeSkeleton label={t('common.home.loading')} />;
   if (meQuery.isError) {
     return (
       <div className="launchpad">
@@ -48,9 +62,7 @@ export function HomePage() {
       </div>
     );
   }
-  if (!meQuery.data) {
-    return <output className="dashboard-loading">{t('common.home.loading')}</output>;
-  }
+  if (!meQuery.data) return <HomeSkeleton label={t('common.home.loading')} />;
 
   const name = meQuery.data.name?.trim();
   const greeting = name ? t('common.home.greeting', { name }) : t('common.home.greetingNoName');

@@ -19,7 +19,7 @@ class StepEditRulesTest {
     }
 
     private static String reason(StepFacts facts) {
-        StepEditRules.Refusal refusal = StepEditRules.refusal(facts);
+        StepEditRules.EditRefusal refusal = StepEditRules.refusal(facts);
         return refusal == null ? null : refusal.reason();
     }
 

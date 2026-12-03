@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react';
-import { renderRoute, settled, stubApi } from '../../../test/fakeApi';
+import { screen, within } from '@testing-library/react';
+import { renderRoute, settled, stubApi, type FakeReply } from '../../../test/fakeApi';
 import { RunCard } from './RunCard';
 
 const RUN = (status: string, extra: Record<string, unknown> = {}) => ({
@@ -22,6 +22,17 @@ function renderRun() {
 describe('RunCard', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('holds the run in a busy region with a hidden label while it loads, and no bare sentence', () => {
+    stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderRun();
+
+    const busy = container.querySelector<HTMLElement>('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading run…')).toHaveClass('visually-hidden');
+    expect(busy?.querySelector('.skeleton-row')).not.toBeNull();
+    expect(container.querySelectorAll('p[role="status"]')).toHaveLength(0);
   });
 
   it('shows the status and step progress and links to the run page for review when it waits for approval', async () => {

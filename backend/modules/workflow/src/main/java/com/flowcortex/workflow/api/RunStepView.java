@@ -13,7 +13,8 @@ import java.util.UUID;
  * outputs} is empty unless the step produced objects. {@code mode} is {@code inline} or {@code
  * remote}, read from the step's own type, so it holds even after the workflow is edited. {@code
  * children} holds an iterate step's items of its current attempt in item order and is empty for any
- * other step.
+ * other step. {@code failure} is derived from {@code errorCode} on every read and is {@code null}
+ * unless the step is in {@code error}.
  *
  * <p>{@code output} is always the engine's original result. A member's correction sits beside it:
  * {@code editedOutput} is the whole result with the edited texts applied ({@code null} when no edit is current, as
@@ -25,10 +26,11 @@ public record RunStepView(
         UUID id, int stepOrder, String type, String status, String input, String output, String errorMessage,
         Instant startedAt, Instant finishedAt, Integer progressPercent, int attempt, String errorCode,
         int deliveryCount, Instant pickedUpAt, List<RunStepOutputView> outputs, String mode,
-        List<RunStepChildView> children, boolean editable, List<EditableFieldView> editableFields,
-        String editedOutput, Instant editedAt, BigDecimal editDiffPct, int editRevision) {
+        List<RunStepChildView> children, RunStepFailure failure, boolean editable,
+        List<EditableFieldView> editableFields, String editedOutput, Instant editedAt, BigDecimal editDiffPct,
+        int editRevision) {
 
-    /** A step without items. */
+    /** A step without items, failure record or edit state. */
     public RunStepView(UUID id, int stepOrder, String type, String status, String input, String output,
             String errorMessage, Instant startedAt, Instant finishedAt, Integer progressPercent, int attempt,
             String errorCode, int deliveryCount, Instant pickedUpAt, List<RunStepOutputView> outputs, String mode) {
@@ -36,13 +38,13 @@ public record RunStepView(
                 attempt, errorCode, deliveryCount, pickedUpAt, outputs, mode, List.of());
     }
 
-    /** A step with items and no edit state, for callers in other modules that build a view by hand. */
+    /** A step with items and no failure record or edit state, for callers in other modules that build a view by hand. */
     public RunStepView(UUID id, int stepOrder, String type, String status, String input, String output,
             String errorMessage, Instant startedAt, Instant finishedAt, Integer progressPercent, int attempt,
             String errorCode, int deliveryCount, Instant pickedUpAt, List<RunStepOutputView> outputs, String mode,
             List<RunStepChildView> children) {
         this(id, stepOrder, type, status, input, output, errorMessage, startedAt, finishedAt, progressPercent,
-                attempt, errorCode, deliveryCount, pickedUpAt, outputs, mode, children, false, List.of(), null, null,
-                null, 1);
+                attempt, errorCode, deliveryCount, pickedUpAt, outputs, mode, children, null, false, List.of(), null,
+                null, null, 1);
     }
 }

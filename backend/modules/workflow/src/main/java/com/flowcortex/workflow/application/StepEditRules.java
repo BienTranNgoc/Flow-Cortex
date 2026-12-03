@@ -37,7 +37,7 @@ final class StepEditRules {
     }
 
     /** Why a step is not editable; {@code code} is always {@link #NOT_EDITABLE}. */
-    record Refusal(String code, String reason) {
+    record EditRefusal(String code, String reason) {
     }
 
     private record Row(Predicate<StepFacts> applies, String reason) {
@@ -80,9 +80,9 @@ final class StepEditRules {
     }
 
     /** The first refusal that applies, or null when the step is editable. */
-    static Refusal refusal(StepFacts facts) {
+    static EditRefusal refusal(StepFacts facts) {
         return REFUSALS.stream().filter(row -> row.applies().test(facts))
-                .map(row -> new Refusal(NOT_EDITABLE, row.reason())).findFirst().orElse(null);
+                .map(row -> new EditRefusal(NOT_EDITABLE, row.reason())).findFirst().orElse(null);
     }
 
     static Optional<FieldRow> fieldsOf(String type) {

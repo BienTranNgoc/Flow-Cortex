@@ -173,7 +173,12 @@ describe('WorkflowDetailPage', () => {
   it('does not show the Product Video form while another workflow is loading', () => {
     renderForm(CHECK);
 
-    expect(screen.getByText('Loading workflow…')).toBeInTheDocument();
+    const busy = document.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading workflow…')).toHaveClass(
+      'visually-hidden',
+    );
+    expect(document.querySelector('.skeleton-card')).not.toBeNull();
     expect(
       screen.queryByRole('form', { name: 'Start a product video run' }),
     ).not.toBeInTheDocument();
@@ -188,6 +193,40 @@ describe('WorkflowDetailPage', () => {
     expect(
       screen.queryByRole('form', { name: 'Start a product video run' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows an error block when the workflow fails to load, and Retry loads it', async () => {
+    const user = userEvent.setup();
+    let answered = 0;
+    const calls = renderForm(ECHO, {
+      'GET /api/v1/workflows/w1': () => {
+        answered += 1;
+        return answered === 1 ? { status: 500, body: { status: 500 } } : { status: 200, body: ECHO };
+      },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load this workflow');
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByRole('heading', { name: 'Echo Demo' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls.filter((call) => call.path === '/api/v1/workflows/w1')).toHaveLength(2);
+  });
+
+  it('shows a 404 as an error with a link back to the workflows, and no Retry', async () => {
+    const calls = renderForm(ECHO, {
+      'GET /api/v1/workflows/w1': { status: 404, body: { status: 404 } },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This workflow does not exist or is no longer available.');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Back to workflows' })).toHaveAttribute(
+      'href',
+      '/workflows',
+    );
+    expect(calls.filter((call) => call.path === '/api/v1/workflows/w1')).toHaveLength(1);
   });
 
   it('shows the Product Video form for the workflow the capabilities name as Product Video', async () => {
@@ -228,7 +267,7 @@ describe('WorkflowDetailPage', () => {
 
     expect(await screen.findByLabelText('Media file')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText('Loading workflow…')).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
   describe('a workflow whose first step is remote', () => {

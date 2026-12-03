@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Books,
   ChatsCircle,
   ChatText,
   ClipboardText,
@@ -9,6 +10,7 @@ import {
   Cube,
   DeviceMobile,
   FileText,
+  Flag,
   GearSix,
   Headset,
   Images,
@@ -80,6 +82,12 @@ export const NAV: NavGroup[] = [
       },
       { label: 'common.shell.nav.items.runs', path: '/runs', icon: Play, key: 'workflow.run.view' },
       {
+        label: 'common.shell.nav.items.workflowReports',
+        path: '/workflow-reports',
+        icon: Flag,
+        key: 'moderation.report.view',
+      },
+      {
         label: 'common.shell.nav.items.approvals',
         path: '/approvals',
         icon: ListChecks,
@@ -104,6 +112,12 @@ export const NAV: NavGroup[] = [
         path: '/providers',
         icon: Cpu,
         key: 'ai.provider.view',
+      },
+      {
+        label: 'common.shell.nav.items.modelCatalog',
+        path: '/model-catalog',
+        icon: Books,
+        key: 'ai.model.view',
       },
       {
         label: 'common.shell.nav.items.paymentSettings',
@@ -157,8 +171,7 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.auditLog',
         path: '/audit',
         icon: ClipboardText,
-        disabled: true,
-        tag: COMING_SOON,
+        key: 'system.audit_log.view',
       },
     ],
   },

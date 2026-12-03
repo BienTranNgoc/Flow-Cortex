@@ -16,6 +16,7 @@ import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowStepView;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.domain.RunStep;
+import com.flowcortex.workflow.domain.RunStepStatus;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -142,6 +143,7 @@ final class WorkflowMapper {
                 step.getAttempt(), step.getErrorCode(), step.getDeliveryCount(), step.getPickedUpAt(),
                 outputs(step, isDownloadable), mode(step.getType(), isRemoteType),
                 children.stream().map(child -> toRunStepChildView(child, isDownloadable)).toList(),
+                step.getStatus() == RunStepStatus.ERROR ? StepFailureTaxonomy.recordFor(step.getErrorCode()) : null,
                 edit.editable(), edit.fields(), step.getEditedOutput(), step.getEditedAt(), step.getEditDiffPct(),
                 edit.revision());
     }

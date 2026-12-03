@@ -8,7 +8,10 @@ import { stubModalDialog } from '../../test/modalDialog';
 import { RunProgressPage } from './RunProgressPage';
 
 // The run's push stream is not under test; the page only needs the hook to exist.
-vi.mock('./useRunEvents', () => ({ useRunEvents: () => undefined }));
+vi.mock('./useRunEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./useRunEvents')>()),
+  useRunEvents: () => undefined,
+}));
 
 const RUN = 'GET /api/v1/runs/r1';
 const FEEDBACK = 'PUT /api/v1/runs/r1/feedback';

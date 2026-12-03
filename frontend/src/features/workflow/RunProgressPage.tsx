@@ -1,9 +1,21 @@
-import { ApiError, type RunResponse } from '@flow-cortex/api-client';
+import { ApiError, type RunResponse, type RunStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
+import { problemDetailOf } from '../../lib/problemMessage';
 import { useFeatures } from '../../app/useFeatures';
 import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultClaim';
 import './WorkflowPages.css';
@@ -14,20 +26,26 @@ import { ProductVideoRunHeader } from './ProductVideoRunHeader';
 import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
 import {
   findFinalVideoArtifact,
+  isMcProductVideoRun,
   isProductVideoRun,
   parseProductBrief,
 } from './productVideoSchemas';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
 import { RunEvalBar } from './RunEvalBar';
+import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
 import { RunInsightCard } from './RunInsightCard';
 import { RunLogPanel } from './RunLogPanel';
+import { RunMetaRow } from './RunMetaRow';
+import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
 import { StepDetail } from './StepDetail';
 import { StopRunDialog } from './StopRunDialog';
 import { looksLikeJson } from './runCanvasModel';
 import {
+  RUN_INPUT_KEY,
   choiceTakenBack,
+  inputPicked,
   needsYouStep,
   selectedStep,
   stateWord,
@@ -142,6 +160,83 @@ function isFocusRequest(state: unknown): boolean {
   );
 }
 
+/** The uploaded file's name when the run starts from an upload and its input is a plain name. */
+function uploadedFileName(run: RunResponse, steps: readonly RunStepResponse[]): string | undefined {
+  const startsWithUpload = steps[0]?.mode === 'remote';
+  return startsWithUpload && run.input && !looksLikeJson(run.input) ? run.input : undefined;
+}
+
+/** A run that failed without any step carrying the error, so the page must say so itself. */
+function hasErrorWithoutStep(run: RunResponse, steps: readonly RunStepResponse[]): boolean {
+  return run.status === 'error' && !steps.some((step) => step.status === 'error');
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+interface RunHeaderProps {
+  run: RunResponse;
+  steps: readonly RunStepResponse[];
+  isProductVideo: boolean;
+  headingRef: RefObject<HTMLHeadingElement>;
+  stopButton: ReactNode;
+}
+
+/** The run's heading (the product-video run gets its own header with the status pill) and the stop control. */
+function RunHeader({ run, steps, isProductVideo, headingRef, stopButton }: Readonly<RunHeaderProps>) {
+  const { t } = useTranslation();
+  if (isProductVideo) {
+    return (
+      <ProductVideoRunHeader
+        title={runHeading(run.status, t)}
+        headingRef={headingRef}
+        status={run.status}
+        statusLabel={t(RUN_BADGE_KEYS[run.status ?? ''] ?? 'workflow.step.state.pending')}
+        startedAt={run.startedAt}
+        finishedAt={run.finishedAt}
+        steps={steps}
+        stopControl={stopButton}
+      />
+    );
+  }
+  return (
+    <>
+      <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
+      <RunMetaRow run={run} />
+      {stopButton}
+    </>
+  );
+}
+
+function findMcKeyframeStep(
+  steps: NonNullable<RunResponse['steps']>,
+  isMcTemplate: boolean,
+  waitingStep: NonNullable<RunResponse['steps']>[number] | undefined,
+) {
+  if (!isMcTemplate || waitingStep?.type !== 'APPROVAL_CHECKPOINT' || waitingStep.stepOrder === undefined) {
+    return undefined;
+  }
+  return steps.find(
+    (s) => s.stepOrder === waitingStep.stepOrder! - 1 && s.type === 'generate_keyframe',
+  );
+}
+
+function isSingleShotProductVideo(
+  steps: NonNullable<RunResponse['steps']>,
+  isProductVideo: boolean,
+  isMcTemplate: boolean,
+): boolean {
+  return (
+    isProductVideo &&
+    !isMcTemplate &&
+    steps.filter((s) => s.type === 'generate_video').length === 1
+  );
+}
+
 interface RunViewProps {
   run: RunResponse;
   runId: string;
@@ -152,6 +247,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const { t } = useTranslation();
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const inputPanelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
@@ -183,43 +279,58 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const capabilitiesQuery = useCapabilitiesQuery();
   const isProductVideo = isProductVideoRun(run, capabilitiesQuery.data?.productVideoWorkflowId);
+  const isMcTemplate = isMcProductVideoRun(run);
+  const waitingStep = needsYouStep(steps, run.status);
+  const keyframeStep = findMcKeyframeStep(steps, isMcTemplate, waitingStep);
   const selectedState = selected ? stepState(selected, steps, run.status) : undefined;
-  const announcement =
-    selected && selectedState
-      ? `${stepLabel(selected, t, steps, isProductVideo)}, ${stateWord(selectedState, t)}`
-      : '';
+  // The run input is shown only where the canvas is, and never on a Product Video run.
+  const inputShown = wide && !isProductVideo && inputPicked(steps, run.status, choice);
+  let announcement = '';
+  if (inputShown) {
+    announcement = t('workflow.inputPanel.title');
+  } else if (selected && selectedState) {
+    announcement = `${stepLabel(selected, t, steps, isProductVideo)}, ${stateWord(selectedState, t)}`;
+  }
 
-  const selectedKey = selected && stepKey(selected);
+  const shownKey = inputShown ? RUN_INPUT_KEY : selected && stepKey(selected);
   const [announced, setAnnounced] = useState('');
-  const previousKey = useRef(selectedKey);
+  const previousKey = useRef(shownKey);
   useEffect(() => {
-    if (previousKey.current !== selectedKey) {
-      previousKey.current = selectedKey;
+    if (previousKey.current !== shownKey) {
+      previousKey.current = shownKey;
       setAnnounced(announcement);
     }
-  }, [selectedKey, announcement]);
+  }, [shownKey, announcement]);
 
-  const startsWithUpload = steps[0]?.mode === 'remote';
-  const fileName =
-    startsWithUpload && run.input && !looksLikeJson(run.input) ? run.input : undefined;
-  const failedWithoutStep =
-    run.status === 'error' && !steps.some((step) => step.status === 'error');
+  const fileName = uploadedFileName(run, steps);
+  const failedWithoutStep = hasErrorWithoutStep(run, steps);
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
   const finalVideo =
     isProductVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
 
+  // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
+  // the render the pick causes.
+  const scrollPending = useRef(false);
+  useEffect(() => {
+    if (!scrollPending.current) {
+      return;
+    }
+    scrollPending.current = false;
+    (inputShown ? inputPanelRef : panelRef).current?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  });
+
   const onSelect = (stepId: string) => {
     const waitingOn = needsYouStep(steps, run.status);
+    scrollPending.current = true;
     setChoice({
       stepId,
       runStatus: run.status,
       needsYouId: waitingOn && stepKey(waitingOn),
     });
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    panelRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   };
 
   const pipelineSteps = steps.map((step) => ({
@@ -227,20 +338,43 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     name: stepLabel(step, t, steps, isProductVideo),
     run: step,
   }));
+  // The step details stay mounted behind the input panel, so an unsaved approval edit survives a look
+  // at the input.
   const detail = selected && (
     <div className="run-layout-detail">
-      <StepDetail
-        id={panelId}
-        panelRef={panelRef}
-        runId={runId}
-        step={selected}
-        awaitingApproval={needsYouStep(steps, run.status) !== undefined}
-        needsYou={selectedState === 'needs-you'}
-        fileName={fileName}
-        isProductVideo={isProductVideo}
-        stepTitle={stepLabel(selected, t, steps, isProductVideo)}
-        productName={brief?.productName}
-      />
+      {inputShown && (
+        <RunInputPanel id={panelId} panelRef={inputPanelRef} run={run} runId={runId} />
+      )}
+      <div hidden={inputShown}>
+        <StepDetail
+          id={inputShown ? `${panelId}-step` : panelId}
+          panelRef={panelRef}
+          runId={runId}
+          step={selected}
+          awaitingApproval={waitingStep !== undefined}
+          needsYou={selectedState === 'needs-you'}
+          state={stepState(selected, steps, run.status)}
+          position={stepPosition(steps, selected)}
+          name={stepLabel(selected, t, steps, isProductVideo)}
+          runStatus={run.status}
+          runStartedAt={run.startedAt}
+          fileName={fileName}
+          isProductVideo={isProductVideo}
+          isMcTemplate={isMcTemplate}
+          isSingleShot={isSingleShotProductVideo(steps, isProductVideo, isMcTemplate)}
+          keyframeStep={keyframeStep}
+          stepTitle={stepLabel(selected, t, steps, isProductVideo)}
+          productName={brief?.productName}
+          onReopenScript={() => {
+            const cp1 = steps.find(
+              (s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT',
+            );
+            if (cp1) {
+              onSelect(stepKey(cp1));
+            }
+          }}
+        />
+      </div>
     </div>
   );
 
@@ -252,27 +386,15 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     />
   ) : null;
 
-  const statusPillLabel = t(RUN_BADGE_KEYS[run.status ?? ''] ?? 'workflow.step.state.pending');
-
   return (
     <div className={isProductVideo ? 'pv-run-shell' : undefined}>
-      {isProductVideo ? (
-        <ProductVideoRunHeader
-          title={runHeading(run.status, t)}
-          headingRef={headingRef}
-          status={run.status}
-          statusLabel={statusPillLabel}
-          startedAt={run.startedAt}
-          finishedAt={run.finishedAt}
-          steps={steps}
-          stopControl={stopButton}
-        />
-      ) : (
-        <>
-          <PageHeading ref={headingRef} title={runHeading(run.status, t)} />
-          {stopButton}
-        </>
-      )}
+      <RunHeader
+        run={run}
+        steps={steps}
+        isProductVideo={isProductVideo}
+        headingRef={headingRef}
+        stopButton={stopButton}
+      />
       <div role="status" className="visually-hidden">
         {announced}
       </div>
@@ -298,6 +420,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           workflowId={backTo}
           renderStep={finalVideo.step}
           artifact={finalVideo.artifact}
+          steps={steps}
         />
       )}
       {selected && wide && (
@@ -310,9 +433,10 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
             <RunCanvas
               run={run}
               steps={pipelineSteps}
-              selectedId={stepKey(selected)}
+              selectedId={shownKey}
               onSelect={onSelect}
               panelId={panelId}
+              inputSelectable={!isProductVideo}
             />
           </div>
           <RunSplitHandle binding={split.handle} />
@@ -364,10 +488,31 @@ export function RunProgressPage() {
     return <p role="alert">{t('workflow.run.noRun')}</p>;
   }
   if (runQuery.isLoading) {
-    return <output>{t('workflow.run.loading')}</output>;
+    return (
+      <BusyRegion label={t('workflow.run.loading')}>
+        <Skeleton shape="card" />
+        <Skeleton shape="row" count={3} />
+      </BusyRegion>
+    );
   }
   if (runQuery.isError || !runQuery.data) {
-    return <p role="alert">{t('workflow.run.loadError')}</p>;
+    // A run that is gone stays gone: retrying cannot help, so the way out is the list (R-012).
+    if (runQuery.error instanceof ApiError && runQuery.error.status === 404) {
+      return (
+        <StatusBlock
+          kind="error"
+          message={problemDetailOf(runQuery.error) ?? t('workflow.run.notFound')}
+          action={{ label: t('workflow.run.backToRuns'), to: '/runs' }}
+        />
+      );
+    }
+    return (
+      <StatusBlock
+        kind="error"
+        message={problemDetailOf(runQuery.error) ?? t('workflow.run.loadError')}
+        action={{ label: t('common.state.retry'), onClick: () => void runQuery.refetch() }}
+      />
+    );
   }
   return <RunView run={runQuery.data} runId={runId} workflowId={workflowId} />;
 }

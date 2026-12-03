@@ -1,17 +1,119 @@
+import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import type { RunStepResponse } from '@flow-cortex/api-client';
-import type { RefObject } from 'react';
+import { useEffect, useReducer, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { ApprovalPanel } from './ApprovalPanel';
 import { parseStoryboardOutput } from './productVideoSchemas';
+import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
 import { StepDownloads } from './StepDownloads';
-import { formatTime, stepDuration, stepKey, stepNameId } from './stepDisplay';
-import { stepErrorSentence } from './stepErrorMessages';
+import {
+  formatTime,
+  stateWord,
+  stepDuration,
+  stepKey,
+  stepNameId,
+  type StepState,
+} from './stepDisplay';
+import { recoveryKey, stepErrorSentence } from './stepErrorMessages';
+import { StatusGlyph, TypeGlyph } from './stepGlyphs';
+import { StepOutcome } from './StepOutcome';
 import { StepOutput } from './StepOutput';
+import './StepResult.css';
 import { StoredOutputDownload } from './StoredOutputDownload';
 import { StoryboardOutputView } from './StoryboardOutputView';
+import { useReopenProductVideoScriptMutation } from './useWorkflows';
+
+interface ResultHeaderProps {
+  step: RunStepResponse;
+  position: number;
+  name: string;
+  state: StepState;
+}
+
+/** "Result", the step's glyph, "N. name" and the status word the node shows. */
+function ResultHeader({ step, position, name, state }: Readonly<ResultHeaderProps>) {
+  const { t } = useTranslation();
+  return (
+    <div className="step-result-head">
+      <span className="step-result-kicker">{t('workflow.result.label')}</span>
+      <span className="step-result-title">
+        <TypeGlyph type={step.type} />
+        <span>{`${position}. ${name}`}</span>
+      </span>
+      <span className="run-step-status" data-state={state}>
+        <StatusGlyph state={state} />
+        {stateWord(state, t)}
+      </span>
+    </div>
+  );
+}
+
+interface StepWorkingProps {
+  step: RunStepResponse;
+  state: StepState;
+  runStatus: string | undefined;
+  runStartedAt: string | undefined;
+}
+
+/**
+ * A running step: waiting to start, or skeleton lines, the working line and its notes in one polite
+ * region, and the progress bar outside it. One timer wakes the panel at the next note's threshold.
+ */
+function StepWorking({ step, state, runStatus, runStartedAt }: Readonly<StepWorkingProps>) {
+  const { t } = useTranslation();
+  const [wakeups, wake] = useReducer((count: number) => count + 1, 0);
+  const advice = runningAdvice(
+    { pickedUpAt: step.pickedUpAt, runStartedAt, runStatus, stepState: state },
+    Date.now(),
+  );
+  const { nextChangeInMs } = advice;
+  useEffect(() => {
+    if (nextChangeInMs === null) {
+      return;
+    }
+    const timer = setTimeout(wake, nextChangeInMs);
+    return () => clearTimeout(timer);
+  }, [nextChangeInMs, wakeups]);
+
+  if (!step.pickedUpAt) {
+    return <p className="run-step-waiting">{t('workflow.step.waitingToStart')}</p>;
+  }
+  const percent = step.progressPercent;
+  return (
+    <div className="step-result-working">
+      <div className="step-result-skeleton" aria-hidden="true">
+        <span className="step-result-skeleton-line" />
+        <span className="step-result-skeleton-line" />
+        <span className="step-result-skeleton-line" />
+      </div>
+      <div role="status">
+        <p className="step-result-working-line">{t('workflow.result.working')}</p>
+        {advice.saved && <p className="step-result-note">{t('workflow.result.savedNote')}</p>}
+        {advice.longRun === 1 && (
+          <p className="step-result-note">{t('workflow.result.longRunNote')}</p>
+        )}
+        {advice.longRun === 2 && (
+          <p className="step-result-note" data-tone="amber">
+            {t('workflow.result.veryLongRunNote')}
+          </p>
+        )}
+      </div>
+      {percent !== undefined && percent !== null && (
+        <p className="run-step-progress">
+          <progress
+            max={100}
+            value={percent}
+            aria-label={t('workflow.step.progress', { order: step.stepOrder })}
+          />
+          <span>{percent} %</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 function StepProgress({ step }: Readonly<{ step: RunStepResponse }>) {
   const { t } = useTranslation();
@@ -45,17 +147,28 @@ interface StepDetailProps {
   awaitingApproval: boolean;
   /** The run is paused on this step: the panel shows the approval form. */
   needsYou: boolean;
+  /** The state the node shows for this step. */
+  state: StepState;
+  /** The node's 1-based position and its label, for the result header. */
+  position: number;
+  name: string;
+  runStatus: string | undefined;
+  runStartedAt: string | undefined;
   fileName: string | undefined;
   isProductVideo?: boolean | undefined;
+  isMcTemplate?: boolean | undefined;
+  isSingleShot?: boolean | undefined;
+  keyframeStep?: RunStepResponse | undefined;
   stepTitle?: string | undefined;
   productName?: string | undefined;
+  onReopenScript?: (() => void) | undefined;
 }
 
 function visibleProductVideoArtifacts(
   stepType: string | undefined,
   artifacts: readonly NonNullable<RunStepResponse['outputs']>[number][],
 ) {
-  if (stepType === 'render_video') {
+  if (stepType === 'render_video' || stepType === 'generate_video' || stepType === 'lipsync_video') {
     return artifacts.filter((a) => a.mime?.startsWith('video/') || a.name.endsWith('.mp4'));
   }
   if (stepType === 'generate_speech') {
@@ -63,8 +176,10 @@ function visibleProductVideoArtifacts(
       (a) => a.mime?.startsWith('audio/') || a.name.endsWith('.wav') || a.name.endsWith('.mp3'),
     );
   }
-  if (stepType === 'generate_video') {
-    return artifacts.filter((a) => a.mime?.startsWith('video/') || a.name.endsWith('.mp4'));
+  if (stepType === 'generate_keyframe') {
+    return artifacts.filter(
+      (a) => a.mime?.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(a.name),
+    );
   }
   return [];
 }
@@ -77,23 +192,36 @@ export function StepDetail({
   step,
   awaitingApproval,
   needsYou,
+  state,
+  position,
+  name,
+  runStatus,
+  runStartedAt,
   fileName,
   isProductVideo = false,
+  isMcTemplate = false,
+  isSingleShot = false,
+  keyframeStep,
   stepTitle,
   productName,
+  onReopenScript,
 }: Readonly<StepDetailProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
+  const reopenScript = useReopenProductVideoScriptMutation(runId);
   const status = step.status ?? 'pending';
+  const advice = recoveryKey(step.failure?.recovery);
   const outputs = step.outputs ?? [];
   const details = outputs.find((output) => output.mime === 'application/json');
   const artifacts = outputs.filter((output) => output.mime !== 'application/json');
   const displayedArtifacts = isProductVideo
     ? visibleProductVideoArtifacts(step.type, artifacts)
     : artifacts;
-  const storyboard =
-    step.type === 'generate_storyboard' ? parseStoryboardOutput(step.output) : null;
   const shownOutput = step.editedOutput ?? step.output;
+  const storyboard =
+    isProductVideo && step.type === 'generate_storyboard'
+      ? parseStoryboardOutput(shownOutput)
+      : null;
   const allowDownloadForStep = !isProductVideo || step.type === 'render_video';
   const stepOrder = step.stepOrder;
   const duration = stepDuration(step, t, locale);
@@ -107,6 +235,7 @@ export function StepDetail({
       className="step-detail"
       aria-labelledby={stepNameId(stepKey(step))}
     >
+      {!isProductVideo && <ResultHeader step={step} position={position} name={name} state={state} />}
       {(duration || started || finished) && (
         <div className="step-timing-bar">
           {duration && (
@@ -133,7 +262,7 @@ export function StepDetail({
       {awaitingApproval && (
         // Stays mounted while another step is shown, so an unsaved edit is still there on return.
         <div className="step-detail-body" hidden={!needsYou}>
-          <ApprovalPanel runId={runId} />
+          <ApprovalPanel runId={runId} isMcTemplate={isMcTemplate} keyframeStep={keyframeStep} />
         </div>
       )}
       <div key={stepKey(step)} className="step-detail-body">
@@ -143,14 +272,31 @@ export function StepDetail({
             stepTitle={stepTitle ?? t('workflow.step.fallback', { order: step.stepOrder })}
             productName={productName}
           />
-        ) : (
+        ) : isProductVideo ? (
           <StepProgress step={step} />
+        ) : (
+          status === 'running' && (
+            <StepWorking
+              step={step}
+              state={state}
+              runStatus={runStatus}
+              runStartedAt={runStartedAt}
+            />
+          )
         )}
-        {status === 'completed' && storyboard ? (
-          <StoryboardOutputView storyboard={storyboard} />
+        {!isProductVideo && status === 'pending' && !needsYou && (
+          <p className="step-result-pending">{t('workflow.result.noResultYet')}</p>
+        )}
+        {!isProductVideo && status === 'skipped' && (
+          <p className="step-result-pending">{t('workflow.result.skipped')}</p>
+        )}
+        {status === 'completed' && !isProductVideo && <StepOutcome step={step} text={shownOutput} />}
+        {status === 'completed' && isProductVideo && storyboard ? (
+          <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
         ) : (
           status === 'completed' &&
-          shownOutput && <StepOutput output={shownOutput} hideRaw={isProductVideo} />
+          isProductVideo &&
+          shownOutput && <StepOutput output={shownOutput} hideRaw />
         )}
         <StepEditPanel runId={runId} step={step} />
         {status === 'completed' && !isProductVideo && details && stepOrder !== undefined && (
@@ -188,8 +334,42 @@ export function StepDetail({
                 t,
                 locale,
                 step.type,
+                step.failure?.category,
+              )}
+              {advice && (
+                <>
+                  <br />
+                  {t(advice)}
+                </>
               )}
             </p>
+            {isProductVideo &&
+              step.type === 'generate_speech' &&
+              (step.errorCode === 'speech_too_long' ||
+                step.errorCode === 'provider_request_failed') && (
+                <div className="run-step-failure-actions">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={reopenScript.isPending}
+                    onClick={() => {
+                      reopenScript.mutate(undefined, {
+                        onSuccess: () => onReopenScript?.(),
+                      });
+                    }}
+                  >
+                    <ArrowCounterClockwise size={16} aria-hidden="true" />{' '}
+                    {reopenScript.isPending
+                      ? t('workflow.step.reopeningScript')
+                      : t('workflow.step.reopenScript')}
+                  </button>
+                  {reopenScript.isError && (
+                    <p role="alert" className="run-step-error">
+                      {t('workflow.step.reopenScriptFailed')}
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
         )}
       </div>

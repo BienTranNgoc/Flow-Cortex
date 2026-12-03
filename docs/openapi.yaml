@@ -1723,6 +1723,167 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: getAdminAiCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: replaceAdminAiCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCapabilityRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/model:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: getAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: replaceAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogModelReplaceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "400":
+          description: "validation-failed (errors), catalog-model-invalid (errors)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: deleteAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/account-deletion/block-conditions/{key}:
     put:
       tags:
@@ -2337,6 +2498,63 @@ paths:
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/report:
+    post:
+      tags:
+      - workflow-reports-controller
+      operationId: reportWorkflow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportWorkflowRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportWorkflowResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
   /api/v1/workflows/{id}/regenerate-key:
     post:
       tags:
@@ -3934,6 +4152,110 @@ paths:
             schema:
               $ref: "#/components/schemas/ProductVideoRunRequest"
         required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/product-videos/runs/{runId}/script/reopen:
+    post:
+      tags:
+      - product-videos-controller
+      operationId: reopenProductVideoScript
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/product-videos/runs/{runId}/redo:
+    post:
+      tags:
+      - product-videos-controller
+      operationId: redoProductVideoSteps
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedoProductVideoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/product-videos/runs/{runId}/keyframes/regenerate:
+    post:
+      tags:
+      - product-videos-controller
+      operationId: regenerateKeyframe
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateKeyframeRequest"
       responses:
         "200":
           description: OK
@@ -6078,6 +6400,246 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/workflow-reports/{id}/restore:
+    post:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: restoreWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/workflow-reports/{id}/resolve:
+    post:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: resolveWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/workflow-reports/{id}/remove:
+    post:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: removeWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/workflow-reports/{id}/hide:
+    post:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: hideWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/workflow-reports/{id}/dismiss:
+    post:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: dismissWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
   /api/v1/admin/trend/taxonomy/tags:
     post:
       tags:
@@ -6432,6 +6994,150 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/moderation/workflows/{id}/restore:
+    post:
+      tags:
+      - admin-workflow-moderation-controller
+      operationId: restoreWorkflow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationOutcomeResponse"
+  /api/v1/admin/moderation/workflows/{id}/remove:
+    post:
+      tags:
+      - admin-workflow-moderation-controller
+      operationId: removeWorkflow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationOutcomeResponse"
+  /api/v1/admin/moderation/workflows/{id}/hide:
+    post:
+      tags:
+      - admin-workflow-moderation-controller
+      operationId: hideWorkflow
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationRequest"
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModerationOutcomeResponse"
   /api/v1/admin/content/media:
     get:
       tags:
@@ -6680,6 +7386,89 @@ paths:
                 $ref: "#/components/schemas/ProbeResult"
         "404":
           description: "llm-model-not-found, ai-provider-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/models:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiCatalogModels
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewCatalogModel"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: createAdminAiCatalogModel
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogModelCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogModel"
+        "400":
+          description: "validation-failed (errors), catalog-model-invalid (errors)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: catalog-model-exists
           content:
             application/problem+json:
               schema:
@@ -8563,6 +9352,58 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/users/{id}/identity:
+    get:
+      tags:
+      - user-identity-controller
+      operationId: revealUserIdentity
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityResponse"
+  /api/v1/users/{id}/activity:
+    get:
+      tags:
+      - user-activity-controller
+      operationId: getUserActivity
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPageResponse"
   /api/v1/users/stats:
     get:
       tags:
@@ -9305,6 +10146,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentImages"
+  /api/v1/product-videos/templates:
+    get:
+      tags:
+      - product-videos-controller
+      operationId: listTemplates
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesResponse"
+  /api/v1/product-videos/presets/{category}/{id}:
+    get:
+      tags:
+      - product-videos-controller
+      operationId: getPresetImage
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
   /api/v1/onboarding/status:
     get:
       tags:
@@ -10588,6 +11465,37 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/topup-packages:
+    get:
+      tags:
+      - catalogue-controller
+      summary: List the top-up packages on sale
+      description: "Anyone may read it. Packages by position, then price."
+      operationId: listTopupPackages
+      responses:
+        "200":
+          description: The top-up packages on sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupPackageListResponse"
+      security: []
+  /api/v1/billing/plans:
+    get:
+      tags:
+      - catalogue-controller
+      summary: List the plans on sale
+      description: "Anyone may read it. Tiers by position, each with the cycles it\
+        \ is sold on."
+      operationId: listBillingPlans
+      responses:
+        "200":
+          description: The tiers on sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanListResponse"
+      security: []
   /api/v1/batches:
     get:
       tags:
@@ -11163,6 +12071,123 @@ paths:
             text/csv:
               schema:
                 type: string
+  /api/v1/admin/workflow-reports:
+    get:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: listWorkflowReports
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - dismissed
+          - resolved
+          - hidden
+          - removed
+          pattern: pending|dismissed|resolved|hidden|removed
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 0
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewWorkflowReportRowResponse"
+  /api/v1/admin/workflow-reports/{id}:
+    get:
+      tags:
+      - admin-workflow-report-queue-controller
+      operationId: getWorkflowReport
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReportDetailResponse"
   /api/v1/admin/trend/taxonomy:
     get:
       tags:
@@ -11723,6 +12748,51 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/moderation/workflows/{id}/history:
+    get:
+      tags:
+      - admin-workflow-moderation-controller
+      operationId: getWorkflowModerationHistory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModerationHistoryEntryResponse"
   /api/v1/admin/media/jobs:
     get:
       tags:
@@ -11863,6 +12933,155 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/audit-log:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: listAuditLog
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorUserId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - failed
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPage"
+  /api/v1/admin/audit-log/facets:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: getAuditLogFacets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogFacets"
+  /api/v1/admin/audit-log/export:
+    get:
+      tags:
+      - audit-log-controller
+      operationId: exportAuditLog
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorUserId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - failed
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+            application/problem+json:
+              schema:
+                type: string
+                format: byte
   /api/v1/admin/assignees:
     get:
       tags:
@@ -11932,6 +13151,32 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/model-descriptors:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiModelDescriptors
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ModelDescriptor"
+  /api/v1/admin/ai/capabilities:
+    get:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: listAdminAiCapabilities
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapabilityList"
   /api/v1/admin/accounts:
     get:
       tags:
@@ -12708,6 +13953,14 @@ components:
             - user.account.export
             - content.trend_template.view
             - content.trend_template.manage
+            - ai.model.view
+            - ai.model.update
+            - system.audit_log.view
+            - system.audit_log.export
+            - user.account.view_pii
+            - moderation.report.view
+            - moderation.report.resolve
+            - moderation.content.hide
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -13333,6 +14586,14 @@ components:
             - user.account.export
             - content.trend_template.view
             - content.trend_template.manage
+            - ai.model.view
+            - ai.model.update
+            - system.audit_log.view
+            - system.audit_log.export
+            - user.account.view_pii
+            - moderation.report.view
+            - moderation.report.resolve
+            - moderation.content.hide
         permissionsVersion:
           type: integer
           format: int32
@@ -13758,6 +15019,220 @@ components:
       - supportsAudio
       - supportsVision
       - updatedAt
+    CatalogCapabilityRequest:
+      type: object
+      properties:
+        category:
+          type: string
+          minLength: 1
+          pattern: ^(ingest|analyze|generate|transform|present|review|deliver|control)$
+        uiGroup:
+          type: string
+          minLength: 1
+          pattern: ^(input|generate|edit|replace|analyze|deliver|control)$
+        uiIcon:
+          type: string
+          pattern: "^[a-z0-9-]{1,64}$"
+      required:
+      - category
+      - uiGroup
+    CatalogCapability:
+      type: object
+      properties:
+        capability:
+          type: string
+        category:
+          type: string
+        uiGroup:
+          type: string
+        uiIcon:
+          type:
+          - string
+          - "null"
+        registered:
+          type: boolean
+        modelCount:
+          type: integer
+          format: int64
+        enabledModelCount:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - capability
+      - category
+      - createdAt
+      - enabledModelCount
+      - modelCount
+      - registered
+      - uiGroup
+      - updatedAt
+    CatalogModelReplaceRequest:
+      type: object
+      properties:
+        providerKey:
+          type: string
+          minLength: 1
+          pattern: "^[a-z0-9._-]{1,64}$"
+        vendorLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        makerLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        mode:
+          type: string
+          minLength: 1
+          pattern: ^(text|image|video|audio|transform|deliver|ingest|control)$
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+      required:
+      - mode
+      - providerKey
+    CatalogModel:
+      type: object
+      properties:
+        capability:
+          type: string
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        vendorLabel:
+          type:
+          - string
+          - "null"
+        makerLabel:
+          type:
+          - string
+          - "null"
+        mode:
+          type: string
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+        descriptor:
+          type: "null"
+          $ref: "#/components/schemas/ModelDescriptor"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - capability
+      - createdAt
+      - enabled
+      - mode
+      - modelKey
+      - notImplemented
+      - providerKey
+      - updatedAt
+    ModelDescriptor:
+      type: object
+      properties:
+        id:
+          type: string
+        providerKey:
+          type: string
+        family:
+          type: string
+        inputModalities:
+          type: array
+          items:
+            type: string
+            enum:
+            - text
+            - image
+            - video
+            - audio
+            - pdf
+        limits:
+          $ref: "#/components/schemas/ModelDescriptorLimits"
+        functionCalling:
+          type: boolean
+        structuredOutput:
+          type: string
+          enum:
+          - response_schema
+          - none
+        thinking:
+          $ref: "#/components/schemas/ModelDescriptorThinking"
+        temperatureSupported:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - stable
+          - preview
+          - deprecated
+        shutdownDate:
+          type:
+          - string
+          - "null"
+          format: date
+        successorId:
+          type:
+          - string
+          - "null"
+        rateCardRef:
+          type:
+          - string
+          - "null"
+      required:
+      - family
+      - functionCalling
+      - id
+      - inputModalities
+      - limits
+      - providerKey
+      - status
+      - structuredOutput
+      - temperatureSupported
+      - thinking
+    ModelDescriptorLimits:
+      type: object
+      properties:
+        context:
+          type: integer
+          format: int32
+        output:
+          type: integer
+          format: int32
+      required:
+      - context
+      - output
+    ModelDescriptorThinking:
+      type: object
+      properties:
+        knob:
+          type: string
+          enum:
+          - budget
+          - level
+          - none
+        values:
+          type: array
+          items:
+            type: string
+        defaultValue:
+          type:
+          - string
+          - "null"
+      required:
+      - knob
+      - values
     DeletionBlockConditionUpdate:
       type: object
       properties:
@@ -14098,6 +15573,45 @@ components:
       - itemIndex
       - outputs
       - status
+    RunStepFailureResponse:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - validation
+          - handoff
+          - configuration
+          - contract
+          - review_rejected
+          - insufficient_credits
+          - timeout
+          - provider_error
+          - quota_exceeded
+          - unavailable
+          - processing
+          - internal
+        source:
+          type: string
+          enum:
+          - user
+          - provider
+          - system
+        retryable:
+          type: boolean
+        recovery:
+          type: string
+          enum:
+          - retry
+          - top_up
+          - change_input
+          - edit_workflow
+          - none
+      required:
+      - category
+      - recovery
+      - retryable
+      - source
     RunStepOutputResponse:
       type: object
       properties:
@@ -14164,6 +15678,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunStepChildResponse"
+        failure:
+          $ref: "#/components/schemas/RunStepFailureResponse"
         editable:
           type: boolean
           description: Whether the member may correct this step's text
@@ -14297,6 +15813,32 @@ components:
       - method
       - uploadId
       - url
+    ReportWorkflowRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+          - spam
+          - harmful
+          - scam
+          - inappropriate
+          - copyright
+          - pii_data_leak
+          - misleading
+          - other
+        details:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+    ReportWorkflowResponse:
+      type: object
+      properties:
+        reported:
+          type: boolean
+      required:
+      - reported
     ShareSettingsResponse:
       type: object
       properties:
@@ -15020,6 +16562,33 @@ components:
           $ref: "#/components/schemas/VideoConfig"
         acknowledgeCost:
           type: boolean
+        templateId:
+          type: string
+          pattern: showroom-v1|mc-v1
+        voiceGender:
+          type: string
+          pattern: male|female
+        mcPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        mcUploadId:
+          type: string
+          format: uuid
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        backgroundUploadId:
+          type: string
+          format: uuid
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        audioMode:
+          type: string
+          pattern: voice_bgm|music_only
       required:
       - description
       - productName
@@ -15033,6 +16602,38 @@ components:
           pattern: 9:16
       required:
       - aspectRatio
+    RedoProductVideoRequest:
+      type: object
+      properties:
+        redoSteps:
+          type: array
+          items:
+            type: integer
+            format: int32
+            exclusiveMinimum: 0
+          maxItems: 3
+          minItems: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
+      required:
+      - redoSteps
+    RegenerateKeyframeRequest:
+      type: object
+      properties:
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
     OnboardingResetResponse:
       type: object
       properties:
@@ -16497,6 +18098,177 @@ components:
       - stepOrder
       - type
       - value
+    ModerationRequest:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+        internalNote:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+    ModerationHistoryEntryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum:
+          - dismiss
+          - resolve
+          - hide
+          - remove
+          - restore
+        source:
+          type: string
+          enum:
+          - report
+          - direct
+        reportId:
+          type: string
+          format: uuid
+        moderatorId:
+          type: string
+          format: uuid
+        moderatorName:
+          type: string
+        reason:
+          type: string
+        internalNote:
+          type: string
+        moderationStatus:
+          type: string
+          enum:
+          - visible
+          - hidden
+          - removed
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - action
+      - createdAt
+      - id
+      - moderationStatus
+      - moderatorId
+      - source
+    ModerationPersonResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+      required:
+      - id
+    ModerationReviewerResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+    ReportedWorkflowResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        visibility:
+          type: string
+          enum:
+          - private
+          - unlisted
+          - public
+        moderationStatus:
+          type: string
+          enum:
+          - visible
+          - hidden
+          - removed
+        deleted:
+          type: boolean
+        owner:
+          $ref: "#/components/schemas/ModerationPersonResponse"
+      required:
+      - deleted
+      - id
+      - moderationStatus
+      - name
+      - owner
+      - status
+      - visibility
+    WorkflowReportDetailResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        details:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - dismissed
+          - resolved
+          - hidden
+          - removed
+        resolution:
+          type: string
+          enum:
+          - dismiss
+          - resolve
+          - hide
+          - remove
+          - restore
+        reviewedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        reporter:
+          $ref: "#/components/schemas/ModerationPersonResponse"
+        reviewer:
+          $ref: "#/components/schemas/ModerationReviewerResponse"
+        workflow:
+          $ref: "#/components/schemas/ReportedWorkflowResponse"
+        internalNote:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModerationHistoryEntryResponse"
+      required:
+      - createdAt
+      - history
+      - id
+      - reason
+      - reporter
+      - status
+      - workflow
     AdminTrendTagCreateRequest:
       type: object
       properties:
@@ -16701,6 +18473,21 @@ components:
           minItems: 0
       required:
       - name
+    ModerationOutcomeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        moderationStatus:
+          type: string
+          enum:
+          - visible
+          - hidden
+          - removed
+      required:
+      - id
+      - moderationStatus
     RegisterContentMediaRequest:
       type: object
       properties:
@@ -16837,6 +18624,38 @@ components:
           type: array
           items:
             type: string
+    CatalogModelCreateRequest:
+      type: object
+      properties:
+        modelKey:
+          type: string
+          maxLength: 128
+          minLength: 0
+          pattern: "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$"
+        providerKey:
+          type: string
+          minLength: 1
+          pattern: "^[a-z0-9._-]{1,64}$"
+        vendorLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        makerLabel:
+          type: string
+          maxLength: 128
+          minLength: 0
+        mode:
+          type: string
+          minLength: 1
+          pattern: ^(text|image|video|audio|transform|deliver|ingest|control)$
+        enabled:
+          type: boolean
+        notImplemented:
+          type: boolean
+      required:
+      - mode
+      - modelKey
+      - providerKey
     AdminAccountResponse:
       type: object
       properties:
@@ -17758,6 +19577,59 @@ components:
       - page
       - size
       - total
+    IdentityResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+    ActivityItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - admin_action
+          - auth
+          - workflow
+          - workflow_run
+          - support_request
+        action:
+          type: string
+        actorType:
+          type: string
+          enum:
+          - admin
+          - user
+        actorLabel:
+          type: string
+        objectType:
+          type: string
+        objectId:
+          type: string
+        objectLabel:
+          type: string
+        status:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    ActivityPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItemResponse"
+        nextCursor:
+          type: string
     UserStats:
       type: object
       properties:
@@ -18303,6 +20175,65 @@ components:
           $ref: "#/components/schemas/ProfileImageView"
         cover:
           $ref: "#/components/schemas/ProfileImageView"
+    BackgroundPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    McPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        voiceGender:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    TemplateSpec:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        estimatedCredits:
+          type: integer
+          format: int64
+        maxProductImages:
+          type: integer
+          format: int32
+        requiredRoles:
+          type: array
+          items:
+            type: string
+        optionalRoles:
+          type: array
+          items:
+            type: string
+        available:
+          type: boolean
+    TemplatesResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateSpec"
+        mcPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/McPreset"
+        backgroundPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundPreset"
     OnboardingSampleWorkflow:
       type: object
       properties:
@@ -19620,6 +21551,145 @@ components:
       - at
       - code
       - kind
+    TopupPackageItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type:
+          - string
+          - "null"
+        description:
+          type:
+          - string
+          - "null"
+        descriptionEn:
+          type:
+          - string
+          - "null"
+        eyebrow:
+          type:
+          - string
+          - "null"
+        eyebrowEn:
+          type:
+          - string
+          - "null"
+        priceVnd:
+          type: integer
+          format: int64
+        credits:
+          type: integer
+          format: int64
+        groupKey:
+          type:
+          - string
+          - "null"
+        sortOrder:
+          type: integer
+          format: int32
+      required:
+      - credits
+      - description
+      - descriptionEn
+      - eyebrow
+      - eyebrowEn
+      - groupKey
+      - id
+      - name
+      - nameEn
+      - priceVnd
+      - sortOrder
+    TopupPackageListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopupPackageItem"
+      required:
+      - data
+    PlanCycle:
+      type: object
+      properties:
+        billingCycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        priceVnd:
+          type: integer
+          format: int64
+        includedCreditsPerMonth:
+          type: integer
+          format: int64
+      required:
+      - billingCycle
+      - includedCreditsPerMonth
+      - priceVnd
+    PlanItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type:
+          - string
+          - "null"
+        taglineVi:
+          type:
+          - string
+          - "null"
+        taglineEn:
+          type:
+          - string
+          - "null"
+        marketingFeatures:
+          $ref: "#/components/schemas/PlanMarketingFeatures"
+        isPopular:
+          type: boolean
+        cycles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanCycle"
+      required:
+      - cycles
+      - id
+      - isPopular
+      - marketingFeatures
+      - name
+      - nameEn
+      - taglineEn
+      - taglineVi
+    PlanListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanItem"
+      required:
+      - data
+    PlanMarketingFeatures:
+      type: object
+      properties:
+        vi:
+          type: array
+          items:
+            type: string
+        en:
+          type: array
+          items:
+            type: string
+      required:
+      - en
+      - vi
     PageViewBatchResponse:
       type: object
       properties:
@@ -20077,6 +22147,72 @@ components:
       - countsByStatus
       - series
       - workflow
+    PageViewWorkflowReportRowResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowReportRowResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    WorkflowReportRowResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        details:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - dismissed
+          - resolved
+          - hidden
+          - removed
+        resolution:
+          type: string
+          enum:
+          - dismiss
+          - resolve
+          - hide
+          - remove
+          - restore
+        reviewedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        reporter:
+          $ref: "#/components/schemas/ModerationPersonResponse"
+        reviewer:
+          $ref: "#/components/schemas/ModerationReviewerResponse"
+        workflow:
+          $ref: "#/components/schemas/ReportedWorkflowResponse"
+      required:
+      - createdAt
+      - id
+      - reason
+      - reporter
+      - status
+      - workflow
     AdminTrendTaxonomy:
       type: object
       properties:
@@ -20510,6 +22646,14 @@ components:
           - user.account.export
           - content.trend_template.view
           - content.trend_template.manage
+          - ai.model.view
+          - ai.model.update
+          - system.audit_log.view
+          - system.audit_log.export
+          - user.account.view_pii
+          - moderation.report.view
+          - moderation.report.resolve
+          - moderation.content.hide
         module:
           type: string
         feature:
@@ -20826,6 +22970,79 @@ components:
       - sections
       - seoMeta
       - version
+    AuditLogItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        actorUserId:
+          type: string
+          format: uuid
+        actorEmail:
+          type:
+          - string
+          - "null"
+        actorName:
+          type:
+          - string
+          - "null"
+        action:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type:
+          - string
+          - "null"
+        resourceLabel:
+          type:
+          - string
+          - "null"
+        changeSummary:
+          type: "null"
+          $ref: "#/components/schemas/JsonNode"
+        status:
+          type: string
+        errorCode:
+          type:
+          - string
+          - "null"
+        ip:
+          type:
+          - string
+          - "null"
+        userAgent:
+          type:
+          - string
+          - "null"
+        origin:
+          type: string
+    AuditLogPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+    AuditLogFacets:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+        resourceTypes:
+          type: array
+          items:
+            type: string
     AdminAssignee:
       type: object
       properties:
@@ -20912,6 +23129,41 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AiModel"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    CatalogCapabilityList:
+      type: object
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogCapability"
+        uncatalogued:
+          type: array
+          items:
+            type: string
+      required:
+      - capabilities
+      - uncatalogued
+    PageViewCatalogModel:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogModel"
         page:
           type: integer
           format: int32

@@ -1,6 +1,9 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
+import type { TFunction } from 'i18next';
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { chatProblem, chatProblemCode } from './chatProblem';
 import { useFolders, useMoveToFolder } from './history/useChatHistory';
 
@@ -12,6 +15,11 @@ interface MoveToFolderDialogProps {
 
 export function MoveToFolderDialog({ conversation, onClose }: Readonly<MoveToFolderDialogProps>) {
   return conversation ? <MoveForm conversation={conversation} onClose={onClose} /> : null;
+}
+
+/** A folder deleted behind the dialog's back reads as "gone"; anything else is the usual chat problem. */
+function moveProblem(error: unknown, t: TFunction): string {
+  return chatProblemCode(error) === 'chat-folder-not-found' ? t('chat.folders.gone') : chatProblem(error, t).message;
 }
 
 /** Mounted only while open: it opens as a native modal and gives focus back to what had it. */
@@ -66,11 +74,7 @@ function MoveForm({
     );
   };
 
-  const problem = move.isError
-    ? chatProblemCode(move.error) === 'chat-folder-not-found'
-      ? t('chat.folders.gone')
-      : chatProblem(move.error, t).message
-    : null;
+  const problem = move.isError ? moveProblem(move.error, t) : null;
 
   return (
     <dialog
@@ -86,7 +90,11 @@ function MoveForm({
     >
       <h2 id={titleId}>{t('chat.move.title')}</h2>
       <p id={textId}>{t('chat.move.text', { title: conversation.title ?? '' })}</p>
-      {folders.isPending && <p role="status">{t('chat.folders.loading')}</p>}
+      {folders.isPending && (
+        <BusyRegion label={t('chat.folders.loading')}>
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
+      )}
       {folders.isError && (
         <div role="alert" className="chat-state">
           <p>{t('chat.folders.loadFailed')}</p>
@@ -101,7 +109,7 @@ function MoveForm({
           {folders.data.map((folder) => option(folder.id ?? '', folder.name ?? '', folder.conversationCount))}
         </ul>
       )}
-      {move.isPending && <p role="status">{t('chat.move.moving')}</p>}
+      {move.isPending && <output className="chat-move__status">{t('chat.move.moving')}</output>}
       {problem && (
         <p role="alert" className="form-error">
           {problem}
