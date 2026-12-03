@@ -12,6 +12,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   available: true,
   allowFork: false,
   forkCount: 0,
+  owned: false,
   startInput: 'text',
   steps: [
     { id: 's1', stepOrder: 1, name: 'script', type: 'script', mode: 'inline' },

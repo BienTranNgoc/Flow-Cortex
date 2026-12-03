@@ -11,6 +11,7 @@ const CHECK: WorkflowResponse = {
   id: 'w1',
   name: 'Check a video file',
   visibility: 'private',
+  owned: true,
   available: true,
   allowFork: false,
   forkCount: 0,
@@ -22,6 +23,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   id: PRODUCT_VIDEO_ID,
   name: 'Product Video',
   visibility: 'public',
+  owned: false,
   available: true,
   allowFork: false,
   forkCount: 0,
@@ -33,6 +35,7 @@ const DOUYIN: WorkflowResponse = {
   id: 'douyin',
   name: 'Douyin Video Repurpose',
   visibility: 'public',
+  owned: false,
   available: true,
   allowFork: false,
   forkCount: 0,
@@ -47,6 +50,7 @@ const ECHO: WorkflowResponse = {
   id: 'echo',
   name: 'Echo Demo (all steps succeed)',
   visibility: 'private',
+  owned: true,
   available: true,
   allowFork: false,
   forkCount: 0,
@@ -58,11 +62,25 @@ const FAIL: WorkflowResponse = {
   id: 'fail',
   name: 'Failing Demo (deliberate)',
   visibility: 'private',
+  owned: true,
   available: true,
   allowFork: false,
   forkCount: 0,
   startInput: 'text',
   steps: [{ id: 's4', stepOrder: 1, name: 'throw', type: 'fail', mode: 'inline' }],
+};
+
+/** A workflow the member published: public, yet still theirs. */
+const PUBLISHED_BY_ME: WorkflowResponse = {
+  id: 'published',
+  name: 'My published workflow',
+  visibility: 'public',
+  owned: true,
+  available: true,
+  allowFork: true,
+  forkCount: 2,
+  startInput: 'text',
+  steps: [],
 };
 
 function capabilities(productVideoEnabled: boolean): FakeReply {
@@ -254,6 +272,25 @@ describe('WorkflowsListPage', () => {
     expect(within(scope).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText('Douyin Video Repurpose')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'List layout' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('counts a public workflow the member owns as theirs, in the owner cell and the Mine scope', async () => {
+    const user = userEvent.setup();
+    stubAndRender([PUBLISHED_BY_ME, DOUYIN]);
+
+    const row = (await screen.findByText('My published workflow')).closest('tr');
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText('You')).toBeInTheDocument();
+    expect(within(row as HTMLElement).queryByText('Shared team')).not.toBeInTheDocument();
+
+    const scope = screen.getByRole('group', { name: 'Scope' });
+    await user.click(within(scope).getByRole('button', { name: 'Mine' }));
+    expect(screen.getByText('My published workflow')).toBeInTheDocument();
+    expect(screen.queryByText('Douyin Video Repurpose')).not.toBeInTheDocument();
+
+    await user.click(within(scope).getByRole('button', { name: 'Shared' }));
+    expect(screen.queryByText('My published workflow')).not.toBeInTheDocument();
+    expect(screen.getByText('Douyin Video Repurpose')).toBeInTheDocument();
   });
 
   it('opens with the shared heading block and leaves the main landmark to the shell', async () => {

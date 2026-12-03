@@ -89,7 +89,8 @@ class AdminWorkflowsController {
             @Valid @RequestBody CreateWorkflowRequest request) {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(
-                workflowAuthoring.createDraft(adminId, AuthoringRequests.name(request)), creditAccounts));
+                workflowAuthoring.createDraft(adminId, AuthoringRequests.name(request)), creditAccounts,
+                adminId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -111,7 +112,7 @@ class AdminWorkflowsController {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
                 workflowAuthoring.updateWorkflow(Caller.admin(adminId), id, AuthoringRequests.update(request)),
-                creditAccounts));
+                creditAccounts, adminId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -210,6 +211,7 @@ class AdminWorkflowsController {
             @Valid @RequestBody ReorderStepsRequest request) {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowAuthoring.reorderSteps(Caller.admin(adminId), id, request.stepIds()), creditAccounts));
+                workflowAuthoring.reorderSteps(Caller.admin(adminId), id, request.stepIds()), creditAccounts,
+                adminId));
     }
 }

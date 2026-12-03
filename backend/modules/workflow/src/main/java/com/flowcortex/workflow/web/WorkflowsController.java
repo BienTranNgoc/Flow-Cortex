@@ -66,7 +66,7 @@ class WorkflowsController {
     ResponseEntity<List<WorkflowResponse>> listWorkflows(@AuthenticationPrincipal Jwt jwt) {
         UUID currentUserId = currentUserResolver.require(jwt);
         List<WorkflowResponse> body = workflowService.listVisibleWorkflows(currentUserId).stream()
-                .map(view -> WorkflowResponse.from(view, creditAccounts))
+                .map(view -> WorkflowResponse.from(view, creditAccounts, currentUserId))
                 .toList();
         return ResponseEntity.ok(body);
     }
@@ -83,7 +83,7 @@ class WorkflowsController {
         UUID currentUserId = currentUserResolver.require(jwt);
         admitWithKey(currentUserId, id, key, http);
         return ResponseEntity.ok(WorkflowResponse.from(workflowService.getVisibleWorkflow(currentUserId, id),
-                creditAccounts));
+                creditAccounts, currentUserId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -100,7 +100,7 @@ class WorkflowsController {
             @Valid @RequestBody CreateWorkflowRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         WorkflowView created = workflowService.createDraft(currentUserId, AuthoringRequests.name(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(created, creditAccounts));
+        return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(created, creditAccounts, currentUserId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -118,7 +118,8 @@ class WorkflowsController {
             @Valid @RequestBody UpdateWorkflowRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowService.updateWorkflow(currentUserId, id, AuthoringRequests.update(request)), creditAccounts));
+                workflowService.updateWorkflow(currentUserId, id, AuthoringRequests.update(request)), creditAccounts,
+                currentUserId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -212,7 +213,8 @@ class WorkflowsController {
             @Valid @RequestBody ReorderStepsRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowService.reorderSteps(currentUserId, id, request.stepIds()), creditAccounts));
+                workflowService.reorderSteps(currentUserId, id, request.stepIds()), creditAccounts,
+                currentUserId));
     }
 
     @ApiResponse(responseCode = "403", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -229,7 +231,8 @@ class WorkflowsController {
     ResponseEntity<WorkflowResponse> forkWorkflow(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                WorkflowResponse.from(workflowForkService.fork(currentUserId, id), creditAccounts));
+                WorkflowResponse.from(workflowForkService.fork(currentUserId, id), creditAccounts,
+                        currentUserId));
     }
 
     // @ResponseStatus documents 200 for springdoc/orval explicitly, rather than relying on

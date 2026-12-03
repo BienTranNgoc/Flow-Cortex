@@ -190,7 +190,7 @@ class WorkflowVersionsController {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
                 versions.setPublishedVersion(callerId, id, request == null ? null : request.versionId()),
-                creditAccounts));
+                creditAccounts, callerId));
     }
 
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(

@@ -27,12 +27,15 @@ record WorkflowResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean allowFork,
         @Schema(requiredMode = RequiredMode.REQUIRED) int forkCount, @Schema(nullable = true) UUID forkedFromId,
         @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "upload", "text"})
-        String startInput) {
+        String startInput,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean owned) {
 
-    static WorkflowResponse from(WorkflowView view, CreditAccounts credits) {
+    /** {@code owned} is true only when {@code viewerId} is the workflow owner; an admin is no exception. */
+    static WorkflowResponse from(WorkflowView view, CreditAccounts credits, UUID viewerId) {
         return new WorkflowResponse(view.id(), view.name(), view.visibility(), view.createdAt(), view.updatedAt(),
                 view.steps().stream().map(WorkflowStepResponse::from).toList(),
                 view.estimatedCredits(credits), view.available(), view.status(), view.publishedVersionId(),
-                view.servedVersion(), view.allowFork(), view.forkCount(), view.forkedFromId(), view.startInput());
+                view.servedVersion(), view.allowFork(), view.forkCount(), view.forkedFromId(), view.startInput(),
+                view.ownerId().equals(viewerId));
     }
 }

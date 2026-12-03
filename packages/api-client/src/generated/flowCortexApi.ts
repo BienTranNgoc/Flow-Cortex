@@ -1333,6 +1333,7 @@ export interface WorkflowResponse {
   /** @nullable */
   forkedFromId?: string | null;
   startInput: WorkflowResponseStartInput;
+  owned: boolean;
 }
 
 export interface SaveVersionRequest {

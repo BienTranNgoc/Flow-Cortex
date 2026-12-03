@@ -15144,10 +15144,13 @@ components:
           - image
           - upload
           - text
+        owned:
+          type: boolean
       required:
       - allowFork
       - available
       - forkCount
+      - owned
       - startInput
     WorkflowStepResponse:
       type: object

@@ -69,7 +69,7 @@ public abstract class AbstractWorkflowHttpIT extends AbstractWorkflowModuleIT {
 
     record WorkflowResponseView(
             UUID id, String name, String visibility, Instant createdAt, Instant updatedAt,
-            List<WorkflowStepResponseView> steps) {
+            List<WorkflowStepResponseView> steps, boolean owned) {
     }
 
     record RunStepResponseView(

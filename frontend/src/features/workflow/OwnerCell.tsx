@@ -22,10 +22,10 @@ function toneFor(seed: string): (typeof TONES)[number] {
   return TONES[hash % TONES.length]!;
 }
 
-/** The API reports only a workflow's visibility, not who owns it: a personal workflow is "You", a shared one "Shared team". */
+/** A workflow the viewer owns is "You" (public or not); one owned by someone else is "Shared team". */
 export function OwnerCell({ workflow }: Readonly<OwnerCellProps>) {
   const { t } = useTranslation();
-  const mine = workflow.visibility !== 'public';
+  const mine = workflow.owned;
   const displayName = t(mine ? 'workflow.owner.you' : 'workflow.owner.sharedTeam');
   const tone = toneFor(workflow.id ?? workflow.name ?? 'wf');
 
