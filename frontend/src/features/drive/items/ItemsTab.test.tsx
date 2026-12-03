@@ -80,12 +80,19 @@ describe('ItemsTab', () => {
     await user.click(screen.getByRole('button', { name: 'Delete Item 21' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
-    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    const busy = await waitFor(() => {
+      const region = document.querySelector('[aria-busy="true"]');
+      expect(region).not.toBeNull();
+      return region as HTMLElement;
+    });
+    expect(busy).toHaveAttribute('role', 'status');
+    expect(busy).toHaveTextContent('Loading…');
+    expect(busy.querySelector('.skeleton-row')).not.toBeNull();
     expect(screen.queryByText(EMPTY_TITLE)).not.toBeInTheDocument();
 
     releaseFirstPage();
     expect(await screen.findByRole('heading', { name: 'Item 1' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
     observer.disconnect();
 
     expect(emptyShown).not.toHaveBeenCalled();

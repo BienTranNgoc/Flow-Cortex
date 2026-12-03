@@ -337,6 +337,7 @@
   gap: 0.5rem 0.75rem;
   color: var(--ink-3);
   font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .run-history__total {
@@ -372,7 +373,13 @@
 .usage-card__title,
 .usage-card__subtitle {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+}
+
+/* The title is an h2: tracking applies to h1 and h2 only. */
+.usage-card__title {
+  letter-spacing: -0.01em;
 }
 
 .usage-card__subtitle {
@@ -390,6 +397,11 @@
   min-height: var(--control-h);
   border-radius: var(--radius-full);
   font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-bars table {
+  font-variant-numeric: tabular-nums;
 }
 
 .usage-card__range-button[aria-pressed='true'] {
@@ -400,22 +412,6 @@
 
 .usage-card__skeleton {
   height: 8rem;
-}
-
-.usage-card__error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  color: var(--red);
-}
-
-.usage-card__error p {
-  margin: 0;
-}
-
-.usage-card__error button {
-  margin: 0;
 }
 
 .usage-card__totals {
@@ -508,7 +504,9 @@
 
 .run-dialog h2 {
   margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .run-dialog p {

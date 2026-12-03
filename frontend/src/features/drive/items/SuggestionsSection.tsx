@@ -2,6 +2,7 @@ import type { SuggestionResponse } from '@flow-cortex/api-client';
 import { Image, SpeakerHigh, TextAa, VideoCamera, type Icon } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusBlock } from '../../../app/StatusBlock';
 import { activeLocale } from '../../../lib/i18n';
 import { problemDetailOf } from '../../../lib/problemMessage';
 import { DriveFailed, DriveLoading } from '../shared/DriveStates';
@@ -55,7 +56,7 @@ export function SuggestionsSection({
       />
     );
   } else if (suggestions.data.length === 0) {
-    body = <p className="drive-items__empty">{t('driveItems.suggestions.empty')}</p>;
+    body = <StatusBlock kind="empty" message={t('driveItems.suggestions.empty')} />;
   } else {
     body = (
       <ul className="drive-grid">

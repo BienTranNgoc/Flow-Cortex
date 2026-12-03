@@ -152,6 +152,12 @@ The auth card is frosted, but its gradient never drops below 90% `auth-card` any
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
 
+The signed-in scale is set by three tokens in `tokens.css`: `--text-body` 15px (the `body` size), `--text-section` 18px for section heads (weight 600) and `--text-card-title` 16px for card titles (weight 600). Page titles are 24–28px/700. Only h1 and h2 take −0.01em tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
+
+## States
+
+Every signed-in page shows the same three states for its primary data, built from `Skeleton`, `StatusBlock` and `BusyRegion`. Loading is card or row placeholders inside a `role="status"` region with `aria-busy="true"` and the loading string as visually hidden text. A failed read is the inline `red-soft` error block with a retry that refetches the failed query. An empty or no-match list is one explaining line plus one action when an action can resolve it (Clear filters, Read the guide); system-generated lists such as Drive suggestions have no action. The session check before the shell is the one exception: a flat centred status on the page colour.
+
 ## Layout
 
 Pages stay free of horizontal scroll at 375, 768 and 1280px. Controls (inputs, the search field, buttons, icon buttons) are `control-h` tall: 36px, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries are `hit-min` everywhere. Adjacent controls keep at least 8px apart.
@@ -162,7 +168,7 @@ Pages stay free of horizontal scroll at 375, 768 and 1280px. Controls (inputs, t
 
 ## Motion
 
-Personality: corporate, calm and exact. One curve, `ease-standard`, and three durations: `dur-quick` (120ms) for hover and press, `dur-standard` (220ms) for settling, the detail panel entrance and the route cross-fade, `dur-slow` (360ms) for the error shake. The two endless loops are the only exceptions to the curve and the durations: the running ring (1.6s) and the connector segment (1.4s), both `ease-in-out`. Only `transform` and `opacity` are animated or transitioned; nothing animates colour, shadow, size or position offsets.
+Personality: corporate, calm and exact. One curve, `ease-standard`, and three durations: `dur-quick` (120ms) for hover and press, `dur-standard` (220ms) for settling, the detail panel entrance and the route cross-fade, `dur-slow` (360ms) for the error shake. The two endless loops are the only exceptions to the curve and the durations: the running ring (1.6s) and the connector segment (1.4s), both `ease-in-out`. Only `transform`, `opacity` and the workflow card's `border-color` are animated or transitioned; nothing else animates colour, shadow, size or position offsets.
 
 - Buttons and action links shrink to 0.98 while pressed; a disabled button does not. Keyboard focus draws a 2px `primary` outline offset by 2px, with no animation.
 - A running step shows a ring that pulses in `opacity` and `scale`; the connector into it carries a short bright segment travelling along the line. The detail panel enters with `opacity` and an 8px rise when the selected step changes.

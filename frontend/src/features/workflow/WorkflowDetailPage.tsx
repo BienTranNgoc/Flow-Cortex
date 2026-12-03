@@ -6,9 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useParams } from 'react-router-dom';
 import { ApiError, type StartRunRequest, type WorkflowStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
+import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
+import { Skeleton } from '../../app/Skeleton';
+import { StatusBlock } from '../../app/StatusBlock';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { activeLocale } from '../../lib/i18n';
+import { problemDetailOf } from '../../lib/problemMessage';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
@@ -140,7 +144,11 @@ function InlineStartForm({
           }
         />
       )}
-      <button type="submit" disabled={startRunMutation.isPending || disabled}>
+      <button
+        type="submit"
+        className="cortex-btn cortex-btn--primary"
+        disabled={startRunMutation.isPending || disabled}
+      >
         {startRunMutation.isPending ? t('workflow.start.starting') : t('workflow.start.button')}
       </button>
     </form>
@@ -235,9 +243,18 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           )}
         </div>
       )}
-      {workflowQuery.isError && <p role="alert">{t('workflow.detail.loadError')}</p>}
+      {workflowQuery.isError && (
+        <StatusBlock
+          kind="error"
+          message={problemDetailOf(workflowQuery.error) ?? t('workflow.detail.loadError')}
+          action={{ label: t('common.state.retry'), onClick: () => void workflowQuery.refetch() }}
+        />
+      )}
       {(workflowQuery.isLoading || capabilitiesQuery.isPending) && (
-        <output>{t('workflow.detail.loading')}</output>
+        <BusyRegion label={t('workflow.detail.loading')}>
+          <Skeleton shape="card" />
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
       )}
       {workflow?.steps && workflow.steps.length > 0 && (!isProductVideo || incomplete) && (
         <Pipeline

@@ -210,11 +210,39 @@ describe('RunProgressPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the loading state while the run loads', () => {
+  it('shows placeholders in a busy region, with the loading label, while the run loads', () => {
     stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderRoute(
+      '/workflows/:workflowId/runs/:runId',
+      '/workflows/w1/runs/r1',
+      <RunProgressPage />,
+    );
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(within(busy as HTMLElement).getByText('Loading run…')).toHaveClass('visually-hidden');
+    expect(container.querySelector('.skeleton-card')).not.toBeNull();
+  });
+
+  it.each([
+    ['a server error', 500],
+    ['an unknown run id', 404],
+  ])('shows an error block for %s, and Retry asks for the run again', async (_name, status) => {
+    let answered = 0;
+    const calls = stubApi({
+      'GET /api/v1/runs/r1': () => {
+        answered += 1;
+        return answered === 1 ? { status, body: { status } } : { status: 200, body: run([step()]) };
+      },
+    });
     renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
 
-    expect(screen.getByText('Loading run…')).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load this run');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls.filter((call) => call.path === '/api/v1/runs/r1')).toHaveLength(2);
   });
 
   it('names the checked file as text', async () => {

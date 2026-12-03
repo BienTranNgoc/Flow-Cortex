@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { HomePrompt } from './HomePrompt';
-import { renderRoute, settled, stubApi, type Handler } from '../../test/fakeApi';
+import { renderRoute, settled, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { ChatFeatureGate } from './ChatFeatureGate';
 import { ChatPage } from './ChatPage';
 
@@ -268,6 +268,24 @@ describe('ChatFeatureGate', () => {
     );
 
     expect(await screen.findByText('home')).toBeInTheDocument();
+    expect(screen.queryByText('chat shown')).not.toBeInTheDocument();
+  });
+
+  it('shows a card placeholder in a busy region while the switch is read', () => {
+    stubApi({ 'GET /api/v1/features': () => new Promise<FakeReply>(() => {}) });
+    const { container } = renderRoute(
+      '/chat',
+      '/chat',
+      <ChatFeatureGate>
+        <p>chat shown</p>
+      </ChatFeatureGate>,
+    );
+
+    const busy = container.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(busy?.querySelector('.skeleton-card')).not.toBeNull();
+    expect(busy).toHaveTextContent('Loading…');
+    expect(busy?.querySelector('.visually-hidden')).not.toBeNull();
     expect(screen.queryByText('chat shown')).not.toBeInTheDocument();
   });
 });

@@ -56,12 +56,6 @@
   min-width: 0;
 }
 
-@media (pointer: coarse), (max-width: 1023px) {
-  .drive-page__tab {
-    min-height: var(--hit-min);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .drive-page__tab {
     transition: none;

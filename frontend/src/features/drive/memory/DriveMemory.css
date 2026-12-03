@@ -165,7 +165,9 @@
   align-items: baseline;
   gap: 0.25rem 0.75rem;
   margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .drive-memory__count {
@@ -200,23 +202,6 @@
 
 .drive-memory__grid > li {
   min-width: 0;
-}
-
-.drive-memory__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  padding: 1.5rem 0;
-}
-
-.drive-memory__empty-title {
-  margin: 0;
-  font-weight: 600;
-}
-
-.drive-memory__empty .drive-memory__note {
-  margin-bottom: 0.5rem;
 }
 
 .drive-memory__fullText-failed {

@@ -34,7 +34,7 @@
 }
 
 .dashboard-filter__chip.is-active {
-  color: var(--ink);
+  color: var(--primary);
   background: var(--chrome-active);
   border-color: var(--primary);
 }
@@ -51,6 +51,7 @@
   color: var(--ink-2);
   font-size: 0.7rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-filter__chip.is-active .dashboard-filter__count {

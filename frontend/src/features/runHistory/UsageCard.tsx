@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusBlock } from '../../app/StatusBlock';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
@@ -46,11 +47,12 @@ export function UsageCard() {
       </div>
 
       {query.isError && !summary ? (
-        <div className="usage-card__error" role="alert">
-          <p>{t('runHistory.usage.loadError')}</p>
-          <button type="button" onClick={() => void query.refetch()}>
-            {t('runHistory.page.retry')}
-          </button>
+        <div className="usage-card__error">
+          <StatusBlock
+            kind="error"
+            message={t('runHistory.usage.loadError')}
+            action={{ label: t('runHistory.page.retry'), onClick: () => void query.refetch() }}
+          />
         </div>
       ) : !summary ? (
         <div className="skeleton usage-card__skeleton" aria-hidden="true" />

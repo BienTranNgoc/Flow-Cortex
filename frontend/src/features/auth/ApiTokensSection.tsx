@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, StepUpRequestPurpose } from '@flow-cortex/api-client';
 import type { ApiTokenView, CreatedApiToken } from '@flow-cortex/api-client';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
 import { formatDateTime } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { StepUpDialog } from './StepUpDialog';
@@ -309,7 +311,11 @@ export function ApiTokensSection() {
       />
 
       <h3 ref={listTitleRef} tabIndex={-1} className="api-tokens-list-title">{t('auth.apiTokens.listTitle')}</h3>
-      {tokens.isLoading && <output>{t('auth.apiTokens.loading')}</output>}
+      {tokens.isLoading && (
+        <BusyRegion label={t('auth.apiTokens.loading')}>
+          <Skeleton shape="row" count={2} />
+        </BusyRegion>
+      )}
       {tokens.isError && (
         <p role="alert" className="form-error">
           {t('auth.apiTokens.loadError')}{' '}
