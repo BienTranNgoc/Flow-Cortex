@@ -7,9 +7,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -144,9 +142,7 @@ public class BillingProfiles {
 
     private static Valid requireValid(Outcome outcome) {
         if (outcome instanceof Invalid invalid) {
-            Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
-            invalid.errors().forEach((field, key) -> errors.put(field, new LocalizedMessage(key)));
-            throw new UnprocessableEntityException(INVALID_DETAIL, INVALID_CODE, errors);
+            throw new UnprocessableEntityException(INVALID_DETAIL, INVALID_CODE, invalid.errors());
         }
         return (Valid) outcome;
     }

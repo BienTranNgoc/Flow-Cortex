@@ -1,5 +1,6 @@
 package com.flowcortex.billing.profile;
 
+import com.flowcortex.shared.web.LocalizedMessage;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -22,7 +23,7 @@ final class BillingProfileRules {
     record Valid(ProfileFields fields, boolean makeDefault) implements Outcome {
     }
 
-    record Invalid(Map<String, String> errors) implements Outcome {
+    record Invalid(Map<String, LocalizedMessage> errors) implements Outcome {
     }
 
     static final String PERSONAL = "personal";
@@ -36,7 +37,7 @@ final class BillingProfileRules {
     private static final int MAX_NAME = 400;
     private static final int MAX_ADDRESS = 500;
     private static final int MAX_EMAIL = 255;
-    private static final String NOT_TEXT = "billingProfile.field.notText";
+    private static final LocalizedMessage NOT_TEXT = new LocalizedMessage("billingProfile.field.notText");
 
     private BillingProfileRules() {
     }
@@ -46,7 +47,7 @@ final class BillingProfileRules {
     }
 
     static Outcome merge(ProfileFields stored, JsonNode patch) {
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
         String type = text(patch, "type", stored.type(), errors);
         String legalName = text(patch, "legalName", stored.legalName(), errors);
         String taxCode = text(patch, "taxCode", stored.taxCode(), errors);
@@ -73,7 +74,7 @@ final class BillingProfileRules {
         return new Valid(new ProfileFields(type, legalName, taxCode, personalId, address, email), makeDefault);
     }
 
-    private static String text(JsonNode patch, String name, String stored, Map<String, String> errors) {
+    private static String text(JsonNode patch, String name, String stored, Map<String, LocalizedMessage> errors) {
         JsonNode node = patch.get(name);
         if (node == null) {
             return stored;
@@ -89,74 +90,74 @@ final class BillingProfileRules {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private static boolean makeDefault(JsonNode patch, Map<String, String> errors) {
+    private static boolean makeDefault(JsonNode patch, Map<String, LocalizedMessage> errors) {
         JsonNode node = patch.get("isDefault");
         if (node == null || node.isNull()) {
             return false;
         }
         if (!node.isBoolean()) {
-            errors.put("isDefault", "billingProfile.isDefault.invalid");
+            errors.put("isDefault", new LocalizedMessage("billingProfile.isDefault.invalid"));
             return false;
         }
         return node.booleanValue();
     }
 
-    private static void checkType(String type, Map<String, String> errors) {
+    private static void checkType(String type, Map<String, LocalizedMessage> errors) {
         if ((type == null || !TYPES.contains(type)) && !errors.containsKey("type")) {
-            errors.put("type", "billingProfile.type.invalid");
+            errors.put("type", new LocalizedMessage("billingProfile.type.invalid"));
         }
     }
 
-    private static void checkName(String legalName, Map<String, String> errors) {
+    private static void checkName(String legalName, Map<String, LocalizedMessage> errors) {
         if (errors.containsKey("legalName")) {
             return;
         }
         if (legalName == null) {
-            errors.put("legalName", "billingProfile.legalName.required");
+            errors.put("legalName", new LocalizedMessage("billingProfile.legalName.required"));
         } else if (legalName.codePointCount(0, legalName.length()) > MAX_NAME) {
-            errors.put("legalName", "billingProfile.legalName.tooLong");
+            errors.put("legalName", new LocalizedMessage("billingProfile.legalName.tooLong"));
         } else if (BuyerName.readable(legalName).isEmpty()) {
-            errors.put("legalName", "billingProfile.legalName.unreadable");
+            errors.put("legalName", new LocalizedMessage("billingProfile.legalName.unreadable"));
         }
     }
 
-    private static void checkIdentity(String type, String taxCode, String personalId, Map<String, String> errors) {
+    private static void checkIdentity(String type, String taxCode, String personalId, Map<String, LocalizedMessage> errors) {
         if (PERSONAL.equals(type)) {
             if (!errors.containsKey("personalIdNumber")) {
                 if (personalId == null) {
-                    errors.put("personalIdNumber", "billingProfile.personalIdNumber.required");
+                    errors.put("personalIdNumber", new LocalizedMessage("billingProfile.personalIdNumber.required"));
                 } else if (!PERSONAL_ID.matcher(personalId).matches()) {
-                    errors.put("personalIdNumber", "billingProfile.personalIdNumber.invalid");
+                    errors.put("personalIdNumber", new LocalizedMessage("billingProfile.personalIdNumber.invalid"));
                 }
             }
         } else if (!errors.containsKey("taxCode")) {
             if (taxCode == null) {
-                errors.put("taxCode", "billingProfile.taxCode.required");
+                errors.put("taxCode", new LocalizedMessage("billingProfile.taxCode.required"));
             } else if (!TAX_CODE.matcher(taxCode).matches()) {
-                errors.put("taxCode", "billingProfile.taxCode.invalid");
+                errors.put("taxCode", new LocalizedMessage("billingProfile.taxCode.invalid"));
             }
         }
     }
 
-    private static void checkAddress(String address, Map<String, String> errors) {
+    private static void checkAddress(String address, Map<String, LocalizedMessage> errors) {
         if (errors.containsKey("address")) {
             return;
         }
         if (address == null) {
-            errors.put("address", "billingProfile.address.required");
+            errors.put("address", new LocalizedMessage("billingProfile.address.required"));
         } else if (address.codePointCount(0, address.length()) > MAX_ADDRESS) {
-            errors.put("address", "billingProfile.address.tooLong");
+            errors.put("address", new LocalizedMessage("billingProfile.address.tooLong"));
         }
     }
 
-    private static void checkEmail(String email, Map<String, String> errors) {
+    private static void checkEmail(String email, Map<String, LocalizedMessage> errors) {
         if (email == null || errors.containsKey("email")) {
             return;
         }
         if (email.length() > MAX_EMAIL) {
-            errors.put("email", "billingProfile.email.tooLong");
+            errors.put("email", new LocalizedMessage("billingProfile.email.tooLong"));
         } else if (!EMAIL.matcher(email).matches()) {
-            errors.put("email", "billingProfile.email.invalid");
+            errors.put("email", new LocalizedMessage("billingProfile.email.invalid"));
         }
     }
 }

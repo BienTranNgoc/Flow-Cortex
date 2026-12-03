@@ -58,7 +58,7 @@ public class VatRatePublisher {
 
         requireOneOpenRow(jurisdiction, category);
         Row precedent = precedentOf(jurisdiction, category, today).orElseThrow(
-                () -> conflict(VatRateConflictException.NO_PRECEDENT, "vatRate.noPrecedent"));
+                () -> conflict(VatRateConflictException.NO_PRECEDENT, new LocalizedMessage("vatRate.noPrecedent")));
         if (inUse(jurisdiction, category, today, precedent)) {
             throw inUse();
         }
@@ -85,10 +85,11 @@ public class VatRatePublisher {
                 """,
                 new MapSqlParameterSource("jurisdiction", jurisdiction).addValue("category", category), UUID.class);
         if (open.isEmpty()) {
-            throw conflict(VatRateConflictException.NO_OPEN_ROW, "vatRate.noOpenRow");
+            throw conflict(VatRateConflictException.NO_OPEN_ROW, new LocalizedMessage("vatRate.noOpenRow"));
         }
         if (open.size() > 1) {
-            throw conflict(VatRateConflictException.MULTIPLE_OPEN_ROWS, "vatRate.multipleOpenRows");
+            throw conflict(VatRateConflictException.MULTIPLE_OPEN_ROWS,
+                    new LocalizedMessage("vatRate.multipleOpenRows"));
         }
     }
 
@@ -145,10 +146,10 @@ public class VatRatePublisher {
     }
 
     private static VatRateConflictException inUse() {
-        return conflict(VatRateConflictException.IN_USE, "vatRate.inUse");
+        return conflict(VatRateConflictException.IN_USE, new LocalizedMessage("vatRate.inUse"));
     }
 
-    private static VatRateConflictException conflict(String code, String messageKey) {
-        return new VatRateConflictException(code, new LocalizedMessage(messageKey));
+    private static VatRateConflictException conflict(String code, LocalizedMessage message) {
+        return new VatRateConflictException(code, message);
     }
 }
