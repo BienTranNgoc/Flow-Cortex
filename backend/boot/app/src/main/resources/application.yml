@@ -690,7 +690,7 @@ flowcortex:
           call-timeout: 60s
         # A CV evaluation; its worst case (about 124 s) stays under the 150 s proxy read timeout.
         cv-check:
-          models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.5-flash}
+          models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
           attempts: 2
           retry-waits: 2s
           call-timeout: 30s
