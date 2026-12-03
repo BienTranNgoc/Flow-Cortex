@@ -2,7 +2,7 @@
 
 Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.100`)
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.452`)
 
 Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
@@ -23,6 +23,8 @@ erDiagram
   media_asset ||--o{ media_asset_binding : "asset_id"
   workflow ||--o{ workflow_bookmark : "workflow_id"
   workflow ||--o{ workflow_review : "workflow_id"
+  workflow ||--o| workflow_discovery_stats : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o| workflow_rating_total : "workflow_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_image : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
   workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
@@ -270,6 +272,19 @@ erDiagram
     varchar details "up to 1000"
     timestamptz created_at
   }
+  workflow_discovery_stats {
+    uuid workflow_id PK,FK "ON DELETE CASCADE; one row per catalogue workflow, removed when it leaves the catalogue"
+    integer runners_7d "CHECK >= 0; distinct non-owner members who started a workflow run (child runs excluded) in the last 7 days"
+    integer saves_7d "CHECK >= 0; non-owner bookmarks created in the last 7 days"
+    integer members_30d "CHECK >= 0; distinct non-owner members with a completed run (child runs excluded) in the last 30 days"
+    integer trending_score "CHECK >= 0; 3 per runner + 5 per save, saturating at the integer maximum"
+    timestamptz computed_at "stamped by the discovery stats job"
+  }
+  workflow_rating_total {
+    uuid workflow_id PK,FK "ON DELETE CASCADE"
+    integer rating_count "CHECK >= 0; moved by the review write that changes it, never recomputed by a job"
+    integer rating_sum "CHECK >= 0; sum of the stars, so average = sum / count"
+  }
   workflow_report {
     uuid id PK
     uuid workflow_id FK "UNIQUE (workflow_id, reporter_id) — one report per member"
@@ -370,7 +385,17 @@ Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_wo
 `idx_workflow_report_queue` (`created_at DESC, id DESC` — the report queue), `idx_workflow_report_status_queue`
 (`status, created_at DESC, id DESC` — the queue filtered by status), `idx_workflow_report_reporter`
 (`reporter_id, created_at DESC` — the per-reporter hourly bound), `idx_wma_workflow_history`
-(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history).
+(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history),
+`idx_workflow_bookmark_created` (`created_at DESC` — the 7-day saves window of the discovery stats),
+`idx_workflow_catalogue` (`created_at DESC, id DESC`, partial `WHERE deleted_at IS NULL AND status = 'published' AND visibility = 'public'` — the catalogue),
+`idx_workflow_name_fold_trgm` (GIN `gin_trgm_ops` over `workflow_search_fold(name)` — Explore search).
+
+`workflow_search_fold(text)` is an `IMMUTABLE` SQL function (NFC, `lower()`, Vietnamese letters mapped to ASCII
+with `translate()`) that reuses the rule and constants of `app_user_search_fold`; Explore search folds both
+the name and the typed terms with it, so case and accents do not matter. `workflow_rating_total` is
+backfilled from `workflow_review` when the migration runs and is then kept equal to the reviews by every
+review insert, replace and delete in the same transaction. `workflow_discovery_stats` is rewritten
+periodically by a cluster job. Neither table has a user column, so neither needs the no-FK rule below.
 
 Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
