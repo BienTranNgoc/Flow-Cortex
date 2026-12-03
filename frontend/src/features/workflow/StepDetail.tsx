@@ -15,7 +15,7 @@ import {
   stepNameId,
   type StepState,
 } from './stepDisplay';
-import { stepErrorSentence } from './stepErrorMessages';
+import { recoveryKey, stepErrorSentence } from './stepErrorMessages';
 import { StatusGlyph, TypeGlyph } from './stepGlyphs';
 import { StepOutcome } from './StepOutcome';
 import { StepOutput } from './StepOutput';
@@ -196,6 +196,7 @@ export function StepDetail({
   const { t } = useTranslation();
   const locale = activeLocale();
   const status = step.status ?? 'pending';
+  const advice = recoveryKey(step.failure?.recovery);
   const outputs = step.outputs ?? [];
   const details = outputs.find((output) => output.mime === 'application/json');
   const artifacts = outputs.filter((output) => output.mime !== 'application/json');
@@ -317,6 +318,13 @@ export function StepDetail({
                 t,
                 locale,
                 step.type,
+                step.failure?.category,
+              )}
+              {advice && (
+                <>
+                  <br />
+                  {t(advice)}
+                </>
               )}
             </p>
           </div>
