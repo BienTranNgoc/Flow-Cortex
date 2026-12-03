@@ -294,7 +294,7 @@ INSERT INTO capability_pricing (capability, cost_cents, credit_units) VALUES
 ON CONFLICT (capability) DO NOTHING;
 ```
 
-> **Module `cvcheck` (standalone):** hai endpoint thu cước theo đúng hai năng lực này qua `capability_pricing` + `rate_card` hiện có (migration `V2026.11.27.903`): `evaluate_cv` = 3 credit mỗi lần chấm CV, `recommend_jobs` = 1 credit mỗi lần gợi ý việc làm. Credit chỉ bị trừ sau khi request qua các bước kiểm tra nội dung, và được hoàn lại khi không có kết quả trả về. Ngoài ra mỗi thành viên bị giới hạn theo phút và theo ngày, và có công tắc `FLOWCORTEX_CV_CHECK_ENABLED` (xem `.env.example`).
+> **Module `cvcheck` (standalone):** hai endpoint thu cước theo đúng hai năng lực này qua `capability_pricing` + `rate_card` hiện có (migration `V2026.12.03.473`): `evaluate_cv` = 3 credit mỗi lần chấm CV, `recommend_jobs` = 1 credit mỗi lần gợi ý việc làm. Credit chỉ bị trừ sau khi request qua các bước kiểm tra nội dung, và được hoàn lại khi không có kết quả trả về. Ngoài ra mỗi thành viên bị giới hạn theo phút và theo ngày, và có công tắc `FLOWCORTEX_CV_CHECK_ENABLED` (xem `.env.example`).
 
 ### 6.2. JSON Schema Kết quả Đánh giá (`contracts/cv-evaluation.schema.json`)
 ```json

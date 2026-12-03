@@ -31,8 +31,7 @@ public class CvJobPostingRepository {
                 VALUES
                     (:source, :externalId, :roleKey, :title, :company, :location, :salary,
                      :workMode, :tags, :description, :applyUrl, :publishedAt, :syncedAt)
-                ON CONFLICT (source, external_id) DO UPDATE SET
-                    role_key = EXCLUDED.role_key,
+                ON CONFLICT (source, external_id, role_key) DO UPDATE SET
                     title = EXCLUDED.title,
                     company = EXCLUDED.company,
                     location = EXCLUDED.location,

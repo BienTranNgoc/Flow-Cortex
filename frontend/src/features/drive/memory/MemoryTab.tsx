@@ -1,6 +1,7 @@
 import type { MemoryEntryResponse } from '@flow-cortex/api-client';
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusBlock } from '../../../app/StatusBlock';
 import { formatNumber } from '../../../lib/format';
 import { activeLocale } from '../../../lib/i18n';
 import { problemDetailOf } from '../../../lib/problemMessage';
@@ -126,19 +127,11 @@ export function MemoryTab() {
     if (shrinkTo !== query.page) return <DriveLoading />;
     if (data.items.length === 0) {
       return (
-        <div className="drive-memory__empty">
-          <p className="drive-memory__empty-title">
-            {narrowed ? t('driveMemory.empty.noMatchTitle') : t('driveMemory.empty.title')}
-          </p>
-          {narrowed && (
-            <>
-              <p className="drive-memory__note">{t('driveMemory.empty.noMatchHint')}</p>
-              <button type="button" className="drive-button" onClick={clearFilters}>
-                {t('driveMemory.empty.clear')}
-              </button>
-            </>
-          )}
-        </div>
+        <StatusBlock
+          kind="empty"
+          message={narrowed ? t('driveMemory.empty.noMatchTitle') : t('driveMemory.empty.title')}
+          action={narrowed ? { label: t('driveMemory.empty.clear'), onClick: clearFilters } : undefined}
+        />
       );
     }
     return (
@@ -262,9 +255,7 @@ export function MemoryTab() {
           if (hideTarget) void confirmHide(hideTarget);
         }}
       />
-      <div role="status" className="visually-hidden">
-        {announcement}
-      </div>
+      <output className="visually-hidden">{announcement}</output>
     </div>
   );
 }

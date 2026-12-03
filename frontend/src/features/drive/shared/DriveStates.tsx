@@ -1,11 +1,17 @@
 import { useTranslation } from 'react-i18next';
+import { BusyRegion } from '../../../app/BusyRegion';
+import { Skeleton } from '../../../app/Skeleton';
 import { StatusBlock } from '../../../app/StatusBlock';
 import './DriveShared.css';
 
-/** A polite status line while a read is in flight. */
+/** Row placeholders in a busy region while a read is in flight. */
 export function DriveLoading({ label }: Readonly<{ label?: string }>) {
   const { t } = useTranslation();
-  return <output className="drive-loading">{label ?? t('drive.status.loading')}</output>;
+  return (
+    <BusyRegion label={label ?? t('drive.status.loading')} className="drive-loading">
+      <Skeleton shape="row" />
+    </BusyRegion>
+  );
 }
 
 interface DriveFailedProps {

@@ -56,10 +56,10 @@ Các migration trong `backend/boot/app/src/main/resources/db/migration/`:
 
 | File | Nội dung |
 | :--- | :--- |
-| `V2026.11.27.900__cv_job_postings.sql` | Bảng `cv_job_postings`, ràng buộc `UNIQUE (source, external_id)` cho phép upsert an toàn mỗi lần đồng bộ. |
-| `V2026.11.27.901__cv_job_postings_role_key.sql` | Cột `role_key` + chỉ mục `(role_key, synced_at DESC)`. |
-| `V2026.11.27.902__cv_check_quota_usage.sql` | Bộ đếm hạn mức theo ngày cho từng thành viên. |
-| `V2026.11.27.903__cv_check_pricing.sql` | Giá `evaluate_cv` (3 credit) và `recommend_jobs` (1 credit). |
+| `V2026.12.03.470__cv_job_postings.sql` | Bảng `cv_job_postings` (bản đầu có `UNIQUE (source, external_id)`, được thay ở migration kế tiếp). |
+| `V2026.12.03.471__cv_job_postings_role_key.sql` | Cột `role_key`, ràng buộc `UNIQUE (source, external_id, role_key)` cho phép upsert an toàn mỗi lần đồng bộ mà hai vai trò không ghi đè nhau, và chỉ mục `(role_key, synced_at DESC)`. |
+| `V2026.12.03.472__cv_check_quota_usage.sql` | Bộ đếm hạn mức theo ngày cho từng thành viên. |
+| `V2026.12.03.473__cv_check_pricing.sql` | Giá `evaluate_cv` (3 credit) và `recommend_jobs` (1 credit). |
 
 ### 3.3. Cấu hình
 
