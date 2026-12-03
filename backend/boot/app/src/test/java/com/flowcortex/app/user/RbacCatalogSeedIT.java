@@ -58,8 +58,8 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
 
         List<String> orderedKeys = jdbc.queryForList("SELECT key FROM permission ORDER BY sort_order", String.class);
         assertThat(orderedKeys).isEqualTo(Arrays.stream(Permission.values()).map(Permission::key).toList());
-        assertThat(orderedKeys).hasSize(41);
-        assertThat(orderedKeys.subList(38, 41)).containsExactly(
+        assertThat(orderedKeys).hasSize(43);
+        assertThat(orderedKeys.subList(40, 43)).containsExactly(
                 "system.audit_log.view", "system.audit_log.export", "user.account.view_pii");
     }
 
@@ -79,7 +79,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
                         Permission.SYSTEM_AUDIT_LOG_VIEW.key(), Permission.USER_ACCOUNT_VIEW_PII.key())
                 .doesNotContain(Permission.PAYMENT_SETTING_UPDATE.key(), Permission.SYSTEM_AUDIT_LOG_EXPORT.key())
                 .isEqualTo(operationManager);
-        assertThat(operationManager).hasSize(34);
+        assertThat(operationManager).hasSize(36);
         assertThat(keysOf("CUSTOMER_SUPPORT")).isEqualTo(keys(
                 Permission.SUPPORT_TICKET_VIEW, Permission.SUPPORT_TICKET_REPLY, Permission.SUPPORT_TICKET_CLOSE,
                 Permission.SUPPORT_TICKET_ASSIGN, Permission.USER_ACCOUNT_VIEW, Permission.USER_ACCOUNT_VIEW_PII,
@@ -95,7 +95,8 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
                 Permission.SUPPORT_TICKET_VIEW, Permission.SUPPORT_TICKET_REPLY,
                 Permission.USER_ACCOUNT_VIEW, Permission.WORKFLOW_RUN_VIEW,
                 Permission.AI_PROVIDER_VIEW, Permission.AI_PROVIDER_UPDATE, Permission.WORKFLOW_RUN_EXPORT,
-                Permission.WORKFLOW_WORKFLOW_VIEW, Permission.WORKFLOW_WORKFLOW_EXPORT));
+                Permission.WORKFLOW_WORKFLOW_VIEW, Permission.WORKFLOW_WORKFLOW_EXPORT,
+                Permission.AI_MODEL_VIEW, Permission.AI_MODEL_UPDATE));
 
         Integer workflowManageHolders = jdbc.queryForObject(
                 "SELECT count(*) FROM role_permission WHERE permission_key = ?", Integer.class,
