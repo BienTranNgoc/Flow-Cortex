@@ -1,5 +1,6 @@
 package com.flowcortex.entity.infrastructure;
 
+import com.flowcortex.asset.api.AssetUser;
 import com.flowcortex.entity.domain.EntityChanges.Change;
 import com.flowcortex.entity.domain.EntitySnapshot;
 import com.flowcortex.entity.domain.EntityText;
@@ -365,5 +366,26 @@ public class EntityStore {
 
     private static String toJson(Object value) {
         return JSON.writeValueAsString(value);
+    }
+
+    /**
+     * The entities of the space, live or trashed, whose parts name each of the assets, ordered by name then id; an
+     * entity that names an asset in two parts is listed once. An asset no entity names is absent.
+     */
+    public Map<UUID, List<AssetUser>> assetUsers(UUID spaceId, Collection<UUID> assetIds) {
+        Map<UUID, List<AssetUser>> users = new LinkedHashMap<>();
+        if (assetIds.isEmpty()) {
+            return users;
+        }
+        jdbc.query("SELECT DISTINCT p.asset_id, e.id, e.handle, e.name FROM space_entity_part p "
+                + "JOIN space_entity e ON e.id = p.entity_id "
+                + "WHERE e.space_id = :space AND p.asset_id IN (:ids) ORDER BY e.name, e.id",
+                new MapSqlParameterSource("space", spaceId).addValue("ids", assetIds),
+                rs -> {
+                    users.computeIfAbsent(rs.getObject("asset_id", UUID.class), k -> new ArrayList<>())
+                            .add(new AssetUser(rs.getObject("id", UUID.class), rs.getString("handle"),
+                                    rs.getString("name")));
+                });
+        return users;
     }
 }

@@ -143,6 +143,8 @@ erDiagram
     boolean favorite "default false"
     timestamptz missing_at "set by a link route when the stored file is gone, NULL otherwise"
     text title_search "generated: asset_search_fold(title), accents/case/d-stroke folded"
+    timestamptz deleted_at "Trash state, set together with deleted_by (CHECK ck_space_asset_trash), NULL = live"
+    uuid deleted_by "member who moved it to the Trash, no FK"
   }
   space_asset_tag {
     uuid asset_id PK,FK "ON DELETE CASCADE"
