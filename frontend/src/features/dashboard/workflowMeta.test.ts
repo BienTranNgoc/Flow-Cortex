@@ -15,6 +15,7 @@ const workflow = (name: string, types: readonly string[]): WorkflowResponse => (
   visibility: 'public',
   available: true,
   allowFork: false,
+  generateInsight: false,
   forkCount: 0,
   owned: false,
   startInput: 'text',

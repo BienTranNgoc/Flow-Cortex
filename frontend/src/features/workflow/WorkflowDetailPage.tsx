@@ -16,6 +16,7 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
+import { SimilarWorkflows } from '../marketplace/SimilarWorkflows';
 import { sampleInputFrom } from '../onboarding/sampleHandoff';
 import './WorkflowPages.css';
 import './ProductVideoStudio.css';
@@ -297,6 +298,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           })}
         </p>
       )}
+      {workflow && <SimilarWorkflows workflowId={workflowId} />}
     </div>
   );
 }

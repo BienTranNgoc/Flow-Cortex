@@ -64,7 +64,8 @@ class ProductVideoServiceTest {
 
     private ProductVideoService service(boolean enabled) {
         return new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs, media, registry, events,
-                runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP, enabled, true);
+                runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), enabled, true);
     }
 
     @Test
@@ -92,7 +93,8 @@ class ProductVideoServiceTest {
             throw new IllegalStateException("refused");
         };
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs, media,
-                registry, events, runUpdates, transactions, new RunStartGuards(List.of(refusing)), Tracer.NOOP, true, true);
+                registry, events, runUpdates, transactions, new RunStartGuards(List.of(refusing)), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), true, true);
 
         assertThatThrownBy(() -> service.start(ownerId, draft(), List.of(UUID.randomUUID()), true))
                 .hasMessage("refused");
@@ -184,7 +186,7 @@ class ProductVideoServiceTest {
                 "mc-v1", "female", "mc-nu-tre", null, null);
         ProductVideoService mcEnabledService = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
         assertThatThrownBy(() -> mcEnabledService.start(ownerId, mcDraft, List.of(UUID.randomUUID())))
                 .isInstanceOf(LocalizedStatusException.class);
     }
@@ -195,7 +197,7 @@ class ProductVideoServiceTest {
         when(media.isEnabled()).thenReturn(true);
         ProductVideoService mcEnabledService = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
         ProductVideoDraft noMc = ProductVideoDraft.of("Đồng hồ", "Chống nước", null, null, null, "9:16",
                 "mc-v1", "female", null, null, null);
         assertThatThrownBy(() -> mcEnabledService.start(ownerId, noMc, List.of(UUID.randomUUID())))
@@ -251,7 +253,7 @@ class ProductVideoServiceTest {
                 "mc-v1", "female", null, null, "Quầy gỗ ánh nắng");
         ProductVideoService mcEnabledService = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
         mcEnabledService.start(ownerId, mcDraft, List.of(productUpload), mcUpload, bgUpload, false, null);
 
         ArgumentCaptor<WorkflowRun> run = ArgumentCaptor.forClass(WorkflowRun.class);
@@ -303,7 +305,7 @@ class ProductVideoServiceTest {
         ProductVideoPresetCatalog stubCatalog = stubPresetCatalog();
         ProductVideoService mcEnabledService = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, stubCatalog, media, registry, events, runUpdates, transactions,
-                new RunStartGuards(List.of()), Tracer.NOOP, true, true, true);
+                new RunStartGuards(List.of()), Tracer.NOOP, RunViewFactsFactories.insightOff(), true, true, true);
         mcEnabledService.start(ownerId, mcDraft, List.of(productUpload), null, null, false, null);
 
         verify(media).putRunInputImageObject(any(), eq("mc"), any());
@@ -373,7 +375,7 @@ class ProductVideoServiceTest {
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates,
                 transactions, new RunStartGuards(List.of(new WorkflowReadinessGuard(), costGuard)), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
 
         service.regenerateKeyframe(runId, ownerId, "bg-warm-wood", "Đổi sang ánh nắng ấm", true);
 
@@ -409,7 +411,8 @@ class ProductVideoServiceTest {
 
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, new ProductVideoPresetCatalog(true, workflowSteps), media, registry, events, runUpdates,
-                transactions, new RunStartGuards(List.of()), Tracer.NOOP, true, true, true);
+                transactions, new RunStartGuards(List.of()), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), true, true, true);
 
         assertThatThrownBy(() -> service.regenerateKeyframe(runId, ownerId, null, "Thử lại", false))
                 .isInstanceOf(ConflictException.class);
@@ -481,7 +484,7 @@ class ProductVideoServiceTest {
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
                 new RunStartGuards(List.of(new WorkflowReadinessGuard(), costGuard)), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
 
         var created = service.redoSteps(originalRunId, ownerId, List.of(8), "Cận cảnh chậm hơn", true);
 
@@ -539,7 +542,7 @@ class ProductVideoServiceTest {
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
                 new RunStartGuards(List.of(new WorkflowReadinessGuard(), costGuard)), Tracer.NOOP,
-                true, true, true);
+                RunViewFactsFactories.insightOff(), true, true, true);
 
         service.redoSteps(runId, ownerId, List.of(6), null, true);
 
@@ -566,7 +569,8 @@ class ProductVideoServiceTest {
         when(reviewTasks.findByRunStepId(checkpoint.getId())).thenReturn(Optional.of(task));
         ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
                 reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
-                new RunStartGuards(List.of()), Tracer.NOOP, new ReviewSettings(Duration.ofHours(1), false),
+                new RunStartGuards(List.of()), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), new ReviewSettings(Duration.ofHours(1), false),
                 true, true, true);
 
         Instant before = Instant.now();

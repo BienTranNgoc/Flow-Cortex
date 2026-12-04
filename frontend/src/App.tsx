@@ -14,6 +14,7 @@ import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
+import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
@@ -24,6 +25,7 @@ import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
+import { ExplorePage } from './features/marketplace/ExplorePage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { OAuthConsentRoute } from './features/auth/OAuthConsentPage';
@@ -36,6 +38,7 @@ import { ProfilePage } from './features/auth/ProfilePage';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { SetPasswordPage } from './features/auth/SetPasswordPage';
+import { TotpSignInPage } from './features/auth/TotpSignInPage';
 import { useMeQuery } from './features/auth/useAuth';
 import { VerifyPhonePage } from './features/auth/VerifyPhonePage';
 import { LegalDocumentPage } from './features/legal/LegalDocumentPage';
@@ -46,6 +49,7 @@ import { LegalVersionPage } from './features/legal/LegalVersionPage';
 import { RunHistoryPage } from './features/runHistory/RunHistoryPage';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
+import { CvCheckPage } from './features/cvCheck/CvCheckPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
@@ -124,6 +128,8 @@ export function App() {
         <Routes>
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />
+            {/* Not behind RequireAuth: the sign-in it completes has no token until the code is right. */}
+            <Route path="/login/totp" element={<TotpSignInPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/confirm-email" element={<ConfirmEmailPage />} />
             {/* Not behind RequireAuth: the emailed link opens it signed out. */}
@@ -177,6 +183,7 @@ export function App() {
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
               <Route
                 path="billing/transactions/:transactionId"
@@ -185,6 +192,8 @@ export function App() {
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="notifications/preferences" element={<NotificationPreferencesPage />} />
+              <Route path="check-cv" element={<CvCheckPage />} />
+              <Route path="explore" element={<ExplorePage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
