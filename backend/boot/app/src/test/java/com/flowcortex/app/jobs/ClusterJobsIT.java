@@ -337,7 +337,8 @@ class ClusterJobsIT extends AbstractPostgresBootTest {
                     Map.entry("trend.template-purge", 900_000L),
                     Map.entry("billing.payment-reconcile-ageing", 300_000L),
                     Map.entry("billing.payment-reconcile-daily", 600_000L),
-                    Map.entry("billing.catalogue-check", 86_400_000L));
+                    Map.entry("billing.catalogue-check", 86_400_000L),
+                    Map.entry("cvcheck.job-feed-sync", 604_800_000L));
 
             await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
                 Map<String, Long> stored = rows.queryForList(
