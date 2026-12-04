@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { stubBuilderApi, writes, type StepSeed } from './builderTestKit';
@@ -19,7 +19,11 @@ async function openPanel(stepName: string) {
 
 const field = () => screen.getByRole('combobox', { name: 'Input reference' });
 
-afterEach(() => {
+afterEach(async () => {
+  // A closing panel sends its text on unmount; let that write answer while the stub is still there,
+  // or its failure would be kept as a draft that the next test's page restores.
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   vi.unstubAllGlobals();
 });
 

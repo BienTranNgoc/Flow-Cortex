@@ -109,12 +109,19 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     // Typed text survives a reload; only a draft of a step the server no longer has cannot be saved.
     const live = queryClient.getQueryData<WorkflowResponse>(builderKeys.workflow(workflowId));
     const ids = new Set((live?.steps ?? []).map((step) => step.id));
-    for (const [root] of drafts.entries()) if (!ids.has(aliveAs(root))) drafts.drop(root);
+    drafts.prune((root) => ids.has(aliveAs(root)));
     return result;
   };
-  const drafts = useUnsavedDrafts();
-  // Typed text no write has carried (a failed or invalid entry of a closed panel) must survive leaving the page by mistake.
-  // shortcut: the app uses a non-data router, which cannot block in-app links; this covers reload, close and external links.
+  // The store lives in sessionStorage too, so in-app navigation (the app's router cannot block it) and a reload keep the text.
+  const drafts = useUnsavedDrafts(workflowId);
+  // Drafts kept by an earlier visit name steps by id; the ones the server no longer has are dropped on arrival.
+  useEffect(() => {
+    const ids = new Set((workflow.steps ?? []).map((step) => step.id));
+    drafts.prune((root) => ids.has(root));
+    // Only the arrival: later changes of the step list are pruned by a reload or by a delete.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // sessionStorage ends with the tab, so closing it still asks first.
   useBeforeUnloadGuard(drafts.count > 0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const flushRef = useRef<(() => Promise<void>) | null>(null);

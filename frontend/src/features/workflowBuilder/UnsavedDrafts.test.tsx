@@ -13,10 +13,55 @@ describe('text no write has carried', () => {
   let restoreDialog: () => void;
   beforeEach(() => {
     restoreDialog = stubModalDialog();
+    window.sessionStorage.clear();
   });
   afterEach(() => {
     restoreDialog();
     vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+  });
+
+  it('restores the kept text and still blocks publish after leaving the builder and coming back', async () => {
+    const { calls } = stubBuilderApi({ steps: STEPS });
+    const first = renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
+    const user = userEvent.setup();
+    await openPanel(user);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Settings (JSON)' }), {
+      target: { value: '{bad' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Close panel' }));
+
+    // In-app navigation unmounts the whole page.
+    first.unmount();
+    renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
+    await openPanel(user);
+    expect(await screen.findByRole('textbox', { name: 'Settings (JSON)' })).toHaveValue('{bad');
+    await user.click(screen.getByRole('button', { name: 'Close panel' }));
+    const dialog = await tryPublish(user);
+
+    expect(
+      await within(dialog).findByText(
+        'Your latest edit could not be saved, so nothing was published.',
+      ),
+    ).toBeInTheDocument();
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it('drops a kept draft of a step the server no longer has', async () => {
+    window.sessionStorage.setItem(
+      'wb-unsaved-drafts:w1',
+      JSON.stringify([['gone', { values: { name: 'Lost' }, refusal: null, label: 'Gone' }]]),
+    );
+    const { calls } = stubBuilderApi({ steps: STEPS });
+    const user = open();
+    await screen.findByText('Ready to run');
+
+    await tryPublish(user);
+
+    await waitFor(() =>
+      expect(writes(calls).at(-1)).toMatchObject({ path: WORKFLOW_PATH, method: 'PATCH' }),
+    );
+    expect(window.sessionStorage.getItem('wb-unsaved-drafts:w1')).toBeNull();
   });
 
   const open = () => {

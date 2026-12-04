@@ -24,15 +24,40 @@ const FIELDS = ['name', 'inputRef', 'config'] as const;
 export const draftIsInvalid = (draft: StepDraft) =>
   draft.values.config !== undefined && !parseConfigText(draft.values.config).ok;
 
+const storageKey = (workflowId: string) => `wb-unsaved-drafts:${workflowId}`;
+
+/** The drafts the tab kept for this workflow, so leaving the builder in-app does not lose them. */
+function loadDrafts(workflowId: string): Map<string, StepDraft> {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey(workflowId));
+    return new Map(raw ? (JSON.parse(raw) as [string, StepDraft][]) : []);
+  } catch {
+    return new Map();
+  }
+}
+
+function saveDrafts(workflowId: string, drafts: ReadonlyMap<string, StepDraft>) {
+  try {
+    if (drafts.size === 0) window.sessionStorage.removeItem(storageKey(workflowId));
+    else window.sessionStorage.setItem(storageKey(workflowId), JSON.stringify([...drafts]));
+  } catch {
+    // shortcut: a full or blocked storage keeps the drafts in memory only, so in-app navigation loses them again.
+  }
+}
+
 /**
  * The page's unsaved-draft store, keyed by the first id of a step: the typed values no write has
  * carried, per field, so a closed panel, a failed save or an invalid entry never loses text. A
  * field leaves the store when a write carries it; a step leaves it when it is deleted.
  */
-export function useUnsavedDrafts() {
-  const store = useRef(new Map<string, StepDraft>());
-  const [count, setCount] = useState(0);
-  const sync = () => setCount(store.current.size);
+export function useUnsavedDrafts(workflowId: string) {
+  const [initial] = useState(() => loadDrafts(workflowId));
+  const store = useRef(initial);
+  const [count, setCount] = useState(initial.size);
+  const sync = () => {
+    saveDrafts(workflowId, store.current);
+    setCount(store.current.size);
+  };
 
   return {
     /** How many steps hold a draft, so a render can guard leaving the page. */
@@ -62,6 +87,12 @@ export function useUnsavedDrafts() {
       for (const field of FIELDS) if (body[field] !== undefined) delete values[field];
       if (Object.keys(values).length === 0) store.current.delete(root);
       else store.current.set(root, { ...draft, values });
+      sync();
+    },
+
+    /** Drops the drafts of steps the server no longer has: nothing can save them. */
+    prune(isLive: (root: string) => boolean) {
+      for (const root of [...store.current.keys()]) if (!isLive(root)) store.current.delete(root);
       sync();
     },
 
