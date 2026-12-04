@@ -1645,6 +1645,73 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/text-prices:
+    get:
+      tags:
+      - admin-ai-text-prices-controller
+      operationId: listTextPrices
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TextPriceModel"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-text-prices-controller
+      operationId: changeTextPrice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeTextPriceRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TextPriceChange"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: text_price_conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/models/{modelKey}:
     get:
       tags:
@@ -9760,6 +9827,43 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/workflows/{id}/estimate:
+    get:
+      tags:
+      - workflow-estimate-controller
+      operationId: getWorkflowEstimate
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowEstimate"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/workflows/{id}/diff:
     get:
       tags:
@@ -15875,6 +15979,51 @@ components:
           format: date-time
       required:
       - enabled
+    ChangeTextPriceRequest:
+      type: object
+      properties:
+        modelKey:
+          type: string
+          minLength: 1
+        direction:
+          type: string
+          minLength: 1
+          pattern: ^(in|out)$
+        creditsPerMillion:
+          type: number
+          minimum: 0
+        markupPct:
+          type: number
+          minimum: 0
+      required:
+      - creditsPerMillion
+      - direction
+      - markupPct
+      - modelKey
+    TextPriceChange:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        direction:
+          type: string
+        id:
+          type: string
+          format: uuid
+        creditsPerMillion:
+          type: number
+        markupPct:
+          type: number
+        effectiveFrom:
+          type: string
+          format: date-time
+      required:
+      - creditsPerMillion
+      - direction
+      - effectiveFrom
+      - id
+      - markupPct
+      - modelKey
     AiModelRequest:
       type: object
       properties:
@@ -20639,6 +20788,38 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Problem"
+    WorkflowEstimate:
+      type: object
+      properties:
+        totalCredits:
+          type: integer
+          format: int64
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowEstimateStep"
+      required:
+      - steps
+      - totalCredits
+    WorkflowEstimateStep:
+      type: object
+      properties:
+        stepId:
+          type: string
+          format: uuid
+        stepOrder:
+          type: integer
+          format: int32
+        type:
+          type: string
+        credits:
+          type: integer
+          format: int64
+      required:
+      - credits
+      - stepId
+      - stepOrder
+      - type
     DiffSideResponse:
       type: object
       properties:
@@ -24831,6 +25012,49 @@ components:
       - email
       - id
       - name
+    TextPrice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        creditsPerMillion:
+          type: number
+        markupPct:
+          type: number
+        effectiveFrom:
+          type: string
+          format: date-time
+      required:
+      - creditsPerMillion
+      - effectiveFrom
+      - id
+      - markupPct
+    TextPriceModel:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        status:
+          type: string
+          enum:
+          - stable
+          - preview
+          - deprecated
+        in:
+          type: "null"
+          $ref: "#/components/schemas/TextPrice"
+        out:
+          type: "null"
+          $ref: "#/components/schemas/TextPrice"
+      required:
+      - in
+      - modelKey
+      - out
+      - providerKey
+      - status
     AiProviderCategory:
       type: object
       properties:
