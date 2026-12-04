@@ -553,9 +553,9 @@ class AssetMutationsEndpointsIT extends AbstractAssetHttpIT {
             assertThat(refused.getStatusCode()).as(row.getKey().toString()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(refused.getBody().errors()).as(row.getKey().toString()).containsOnlyKeys(row.getValue());
         }
-        java.util.Map<String, Object> nullTitle = new java.util.HashMap<>();
-        nullTitle.put("title", null);
-        assertThat(patch(a, clip, nullTitle, ProblemView.class).getBody().errors()).containsOnlyKeys("title");
+        ResponseEntity<ProblemView> nullTitle = sendRaw(HttpMethod.PATCH, BASE + "/" + clip, "{\"title\":null}");
+        assertThat(nullTitle.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(nullTitle.getBody().errors()).containsOnlyKeys("title");
         for (String raw : List.of("not json", "[]", "\"text\"", "null")) {
             ResponseEntity<ProblemView> refused = sendRaw(HttpMethod.PATCH, BASE + "/" + clip, raw);
             assertThat(refused.getStatusCode()).as(raw).isEqualTo(HttpStatus.BAD_REQUEST);

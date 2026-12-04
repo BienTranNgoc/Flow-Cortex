@@ -23,6 +23,7 @@ import com.flowcortex.space.api.SpaceAction;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -190,6 +191,7 @@ class AssetsController {
 
     /** Moves the asset to the Trash; 409 {@code asset.inUse} while entities name it, unless {@code force=true}. */
     @Operation(operationId = "trashAsset")
+    @ApiResponse(responseCode = "204", description = "No Content")
     @Parameter(name = "force", in = ParameterIn.QUERY, schema = @Schema(type = "boolean", defaultValue = "false"))
     @DeleteMapping("/{id}")
     ResponseEntity<Void> trash(@AuthenticationPrincipal Jwt jwt,

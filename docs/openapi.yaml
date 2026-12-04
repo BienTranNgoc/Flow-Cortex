@@ -6613,6 +6613,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/assets/bulk:
+    post:
+      tags:
+      - assets-controller
+      operationId: bulkUpdateAssets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetBulkBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetBulkResponse"
   /api/v1/admin/workflows:
     get:
       tags:
@@ -8952,6 +8970,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PrivacySettings"
+  /api/v1/assets/{id}:
+    get:
+      tags:
+      - assets-controller
+      operationId: getAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+    delete:
+      tags:
+      - assets-controller
+      operationId: trashAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: force
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - assets-controller
+      operationId: updateAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetPatchBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
   /api/v1/admin/workflows/{id}:
     delete:
       tags:
@@ -12690,68 +12770,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetPageResponse"
-  /api/v1/assets/{id}:
-    get:
-      tags:
-      - assets-controller
-      operationId: getAsset
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetItemResponse"
-    delete:
-      tags:
-      - assets-controller
-      operationId: trashAsset
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: force
-        in: query
-        schema:
-          type: boolean
-          default: false
-      responses:
-        "204":
-          description: No Content
-    patch:
-      tags:
-      - assets-controller
-      operationId: updateAsset
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AssetPatchBody"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetItemResponse"
   /api/v1/assets/{id}/view-url:
     get:
       tags:
@@ -12940,24 +12958,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetGroupPageResponse"
-  /api/v1/assets/bulk:
-    post:
-      tags:
-      - assets-controller
-      operationId: bulkUpdateAssets
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AssetBulkBody"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetBulkResponse"
   /api/v1/admin/workflows/{id}/report:
     get:
       tags:
@@ -19204,6 +19204,87 @@ components:
           type: string
       required:
       - status
+    AssetBulkBody:
+      type: object
+      properties:
+        ids:
+          type: array
+          description: 1-200 asset ids; a repeated id counts once
+          items:
+            type: string
+            format: uuid
+        action:
+          type: string
+          enum:
+          - tag
+          - untag
+          - favorite
+          - unfavorite
+          - trash
+        tag:
+          type: string
+          description: "Required for tag and untag, 1-40 characters"
+        force:
+          type: boolean
+          description: "With trash: also trash assets entities still use"
+      required:
+      - action
+      - ids
+    AssetBulkResponse:
+      type: object
+      properties:
+        succeeded:
+          type: array
+          items:
+            type: string
+            format: uuid
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetBulkSkipResponse"
+      required:
+      - skipped
+      - succeeded
+    AssetBulkSkipResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - notFound
+          - tagLimit
+          - inUse
+        usage:
+          $ref: "#/components/schemas/AssetUsageEntitiesResponse"
+      required:
+      - id
+      - reason
+    AssetUsageEntitiesResponse:
+      type: object
+      properties:
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetUserResponse"
+      required:
+      - entities
+    AssetUserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        name:
+          type: string
+      required:
+      - handle
+      - id
+      - name
     ImportWorkflowRequest:
       type: object
       properties:
@@ -20290,6 +20371,77 @@ components:
           enum:
           - show
           - hide
+    AssetPatchBody:
+      type: object
+      properties:
+        title:
+          type: string
+          description: 1-200 characters after trimming
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          description: "Replaces the tags: at most 20, each 1-40 characters, one per\
+            \ folded key"
+          items:
+            type: string
+    AssetItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - image
+          - audio
+        title:
+          type: string
+        source:
+          type: string
+          enum:
+          - run
+          - upload
+        mimeType:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        missing:
+          type: boolean
+        thumbnailUrl:
+          type: string
+      required:
+      - bytes
+      - createdAt
+      - favorite
+      - id
+      - kind
+      - mimeType
+      - missing
+      - runId
+      - source
+      - tags
+      - title
     AdminTrendTagUpdateRequest:
       type: object
       properties:
@@ -23629,63 +23781,6 @@ components:
       - favorite
       - image
       - video
-    AssetItemResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          enum:
-          - video
-          - image
-          - audio
-        title:
-          type: string
-        source:
-          type: string
-          enum:
-          - run
-          - upload
-        mimeType:
-          type: string
-        bytes:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-        runId:
-          type: string
-          format: uuid
-        workflowId:
-          type: string
-          format: uuid
-        workflowName:
-          type: string
-        favorite:
-          type: boolean
-        tags:
-          type: array
-          items:
-            type: string
-        missing:
-          type: boolean
-        thumbnailUrl:
-          type: string
-      required:
-      - bytes
-      - createdAt
-      - favorite
-      - id
-      - kind
-      - mimeType
-      - missing
-      - runId
-      - source
-      - tags
-      - title
     AssetPageMetaResponse:
       type: object
       properties:
@@ -23781,100 +23876,6 @@ components:
       required:
       - count
       - label
-    AssetBulkBody:
-      type: object
-      properties:
-        ids:
-          type: array
-          description: 1-200 asset ids; a repeated id counts once
-          items:
-            type: string
-            format: uuid
-        action:
-          type: string
-          enum:
-          - tag
-          - untag
-          - favorite
-          - unfavorite
-          - trash
-        tag:
-          type: string
-          description: "Required for tag and untag, 1-40 characters"
-        force:
-          type: boolean
-          description: "With trash: also trash assets entities still use"
-      required:
-      - action
-      - ids
-    AssetBulkResponse:
-      type: object
-      properties:
-        succeeded:
-          type: array
-          items:
-            type: string
-            format: uuid
-        skipped:
-          type: array
-          items:
-            $ref: "#/components/schemas/AssetBulkSkipResponse"
-      required:
-      - skipped
-      - succeeded
-    AssetBulkSkipResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        reason:
-          type: string
-          enum:
-          - notFound
-          - tagLimit
-          - inUse
-        usage:
-          $ref: "#/components/schemas/AssetUsageEntitiesResponse"
-      required:
-      - id
-      - reason
-    AssetUsageEntitiesResponse:
-      type: object
-      properties:
-        entities:
-          type: array
-          items:
-            $ref: "#/components/schemas/AssetUserResponse"
-      required:
-      - entities
-    AssetUserResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        handle:
-          type: string
-        name:
-          type: string
-      required:
-      - handle
-      - id
-      - name
-    AssetPatchBody:
-      type: object
-      properties:
-        title:
-          type: string
-          description: 1-200 characters after trimming
-        favorite:
-          type: boolean
-        tags:
-          type: array
-          description: "Replaces the tags: at most 20, each 1-40 characters, one per folded key"
-          items:
-            type: string
     RunResultListResponse:
       type: object
       properties:
