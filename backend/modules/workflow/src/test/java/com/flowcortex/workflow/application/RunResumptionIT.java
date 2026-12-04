@@ -622,13 +622,16 @@ class RunResumptionIT {
                 .isInstanceOfSatisfying(ConflictException.class, e -> {
                     assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone");
                     assertThat(e.getDetail().args()).containsExactly(0);
+                    assertThat(e.getCode()).isEqualTo("workflow.run.retry.objectGone");
                 });
         assertThat(snapshot(seed)).isEqualTo(before);
 
         resumption.resetStep(seed.ownerId(), seed.runId(), stepId);
         assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false))
-                .isInstanceOfSatisfying(ConflictException.class,
-                        e -> assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone"));
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone");
+                    assertThat(e.getCode()).isEqualTo("workflow.run.retry.objectGone");
+                });
         assertThat(step(seed, 0).getAttempt()).isEqualTo((short) 2);
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.ERROR);
     }
