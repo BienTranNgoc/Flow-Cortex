@@ -166,9 +166,10 @@ public class RunResumption {
                 throw conflict(new LocalizedMessage("workflow.runStep.itemsRunning"));
             }
             // The same credit and readiness verdict as a start, over this one step; a refusal changes nothing.
-            runStartGuards.checkDefs(callerId, run.getWorkflowId(), List.of(new StepDef(step.getStepOrder(),
-                    step.getType(), step.getType(), pricedConfig(operation, step), step.getInputRef())),
-                    new StartContext(acknowledgeCost));
+            // A retry that carries over every item charges nothing (the iterate step itself is free), so
+            // there is nothing to check and even a member at zero balance may retry.
+            pricedDef(operation, step).ifPresent(def -> runStartGuards.checkDefs(callerId, run.getWorkflowId(),
+                    List.of(def), new StartContext(acknowledgeCost)));
         }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
         String restoredInput = snapshotsUpload(steps, step) ? RunInputShape.storedInput(bound) : null;
@@ -216,19 +217,20 @@ public class RunResumption {
      * retry carries over every item an earlier attempt completed on the same input (see
      * {@code IterateStepExecutor}) and pays only for the others, so a retried iterate step is priced at its
      * items that will run again. Read from the stored input, which a retry of a failed step re-reads as it
-     * was; an input that is not a list, or any other step, is priced as a start would.
-     * shortcut: an all-reused retry is still priced at one item (the config minimum), upgrade when a zero
-     * item estimate is wanted.
+     * was; an input that is not a list, or any other step, is priced as a start would. Empty when every item
+     * is carried over: the retry then charges nothing and needs no check.
      */
-    private String pricedConfig(Operation operation, RunStep step) {
+    private Optional<StepDef> pricedDef(Operation operation, RunStep step) {
         String config = step.getConfig();
+        StepDef asStarted = new StepDef(step.getStepOrder(), step.getType(), step.getType(), config,
+                step.getInputRef());
         if (operation != Operation.RETRY || !IterateStepConfig.TYPE.equals(step.getType())
                 || IterateStepConfig.fault(config) != null) {
-            return config;
+            return Optional.of(asStarted);
         }
         IterateStepConfig iterate = IterateStepConfig.parse(config);
         if (!(IterateItems.classify(step.getInput(), iterate.maxItems()) instanceof IterateItems.Items items)) {
-            return config;
+            return Optional.of(asStarted);
         }
         Map<Integer, String> reusable = new HashMap<>();
         for (RunStep child : runStepRepository.findLatestCompletedChildren(step.getId(),
@@ -241,7 +243,11 @@ public class RunResumption {
                 rerun++;
             }
         }
-        return IterateStepConfig.withMaxItems(config, rerun);
+        if (rerun == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new StepDef(step.getStepOrder(), step.getType(), step.getType(),
+                IterateStepConfig.withMaxItems(config, rerun), step.getInputRef()));
     }
 
     /**

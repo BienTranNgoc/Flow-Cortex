@@ -233,6 +233,31 @@ class RunResumptionTest {
                 eq(new StartContext(false)));
     }
 
+    @Test
+    void retryingAnIterateStepWhoseItemsAllCarryOverAsksNoCreditCheckEvenAtZeroBalance() {
+        String config = "{\"child\":{\"type\":\"tts\"},\"maxItems\":50}";
+        WorkflowRun run = new WorkflowRun(runId, workflowId, ownerId, "in", NOW);
+        run.markError("the step failed", NOW);
+        RunStep step = new RunStep(UUID.randomUUID(), runId, (short) 1, "iterate", null, config, null);
+        step.markRunning(NOW);
+        step.markError("[\"a\",\"b\"]", "iterate_item_failed", "the step failed", NOW);
+        when(workflowRunRepository.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runStepRepository.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(List.of(step));
+        when(runStepRepository.findLatestCompletedChildren(step.getId(), (short) 2))
+                .thenReturn(List.of(completedChild(step, 0, "a"), completedChild(step, 1, "b")));
+        when(workflowRepository.findVisibleTo(workflowId, ownerId))
+                .thenReturn(Optional.of(new Workflow(workflowId, ownerId, "Demo", false)));
+        when(runStepRepository.reArm(eq(step.getId()), eq(runId), eq(step.getAttempt()), any())).thenReturn(1);
+        when(workflowRunRepository.reopen(runId, ownerId)).thenReturn(1);
+        RunStartGuard zeroBalance = mock(RunStartGuard.class);
+        doThrow(new IllegalStateException("402")).when(zeroBalance).check(any(), any(), any(), any());
+
+        resumption(true, List.of(zeroBalance)).retryStep(ownerId, runId, step.getId(), false);
+
+        verify(zeroBalance, never()).check(any(), any(), any(), any());
+        verify(runStepRepository).reArm(eq(step.getId()), eq(runId), eq(step.getAttempt()), any());
+    }
+
     private RunStep completedChild(RunStep parent, int index, String input) {
         RunStep child = RunStep.child(runId, (short) 1, "tts", parent.getId(), (short) 1, (short) index, input);
         child.markRunning(NOW);
