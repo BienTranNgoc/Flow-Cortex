@@ -28,6 +28,7 @@ import { ReadsFromDialog } from './ReadsFromDialog';
 import { referenceText } from './referenceText';
 import { RefusalLine } from './RefusalLine';
 import { stepDisplayName } from './stepCatalog';
+import { StatusLine } from './StatusLine';
 import { StepList } from './StepList';
 import { StepPalette } from './StepPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
@@ -495,6 +496,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
           />
         }
       />
+      <StatusLine workflow={workflow} />
       <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
         <section className="wb-list" aria-labelledby={headingId}>
           <div className="wb-list__head">

@@ -358,6 +358,19 @@
   font-size: 0.9rem;
 }
 
+.wb-status {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+/* The warning is told by its words and its edge, never by colour alone. */
+.wb-status--warn {
+  padding-inline-start: 0.5rem;
+  border-inline-start: 3px solid var(--red);
+  color: var(--ink);
+}
+
 .wb-shortcuts {
   margin: 0;
 }

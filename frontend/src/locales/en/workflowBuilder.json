@@ -305,5 +305,17 @@
       "help": "Show this list",
       "save": "Save pending changes now"
     }
+  },
+  "status": {
+    "draft": "Draft: members cannot run it",
+    "privatePublished": "Published, private: only you can run it",
+    "same": "Members run version {{n}}, same as your draft",
+    "differs_one": "Members run version {{n}}. Your draft has {{count}} change they do not see",
+    "differs_other": "Members run version {{n}}. Your draft has {{count}} changes they do not see",
+    "noPointer": "Members run your live draft. Save a version to fix this.",
+    "noVersion": "No saved version yet",
+    "loading": "Comparing your draft with the saved version",
+    "failed": "Could not compare your draft with the saved version",
+    "retry": "Retry"
   }
 }

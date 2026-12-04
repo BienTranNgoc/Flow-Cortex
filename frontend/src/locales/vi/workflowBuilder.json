@@ -305,5 +305,17 @@
       "help": "Hiện danh sách này",
       "save": "Lưu ngay các thay đổi đang chờ"
     }
+  },
+  "status": {
+    "draft": "Bản nháp: thành viên khác chưa chạy được",
+    "privatePublished": "Đã xuất bản, riêng tư: chỉ bạn chạy được",
+    "same": "Thành viên đang chạy phiên bản {{n}}, giống bản nháp của bạn",
+    "differs_one": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có {{count}} thay đổi mà họ chưa thấy",
+    "differs_other": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có {{count}} thay đổi mà họ chưa thấy",
+    "noPointer": "Thành viên đang chạy bản nháp trực tiếp của bạn. Hãy lưu một phiên bản.",
+    "noVersion": "Chưa có phiên bản nào được lưu",
+    "loading": "Đang so sánh bản nháp với phiên bản đã lưu",
+    "failed": "Không so sánh được bản nháp với phiên bản đã lưu",
+    "retry": "Thử lại"
   }
 }

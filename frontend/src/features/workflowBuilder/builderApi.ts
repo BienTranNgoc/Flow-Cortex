@@ -1,9 +1,11 @@
 import {
   addStep,
+  ApiError,
   authHeaders,
   createWorkflow,
   deleteWorkflow,
   deleteWorkflowStep,
+  diffWorkflowVersions,
   getWorkflowGraph,
   reorderWorkflowSteps,
   unwrap,
@@ -15,6 +17,7 @@ import type {
   CreateWorkflowRequest,
   UpdateStepRequest,
   UpdateWorkflowRequest,
+  WorkflowVersionDiffResponse,
 } from '@flow-cortex/api-client';
 
 /** A step's settings as the server reads and writes them: a JSON object. */
@@ -145,4 +148,14 @@ export function builderReorderSteps(id: string, stepIds: string[]) {
 
 export function builderGetGraph(id: string) {
   return unwrap(getWorkflowGraph(id, authHeaders()));
+}
+
+/** The published version against the live draft (the server's default sides); 404 means no version exists. */
+export async function builderGetDraftDiff(id: string): Promise<WorkflowVersionDiffResponse | null> {
+  try {
+    return await unwrap(diffWorkflowVersions(id, undefined, authHeaders()));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }

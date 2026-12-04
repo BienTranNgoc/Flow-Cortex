@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { builderKeys, invalidateWorkflow } from './builderKeys';
 
 describe('builder query keys', () => {
@@ -17,7 +17,23 @@ describe('builder query keys', () => {
     await invalidateWorkflow(queryClient, 'w1');
 
     expect(spy).toHaveBeenCalledWith({ queryKey: ['workflows', 'w1'] });
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['workflows'] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['workflows'] }, { cancelRefetch: false });
+  });
+
+  it('reads an active query of the workflow once per write', async () => {
+    const queryClient = new QueryClient();
+    const read = vi.fn(async () => 'answer');
+    const observer = new QueryObserver(queryClient, {
+      queryKey: builderKeys.diff('w1'),
+      queryFn: read,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('answer'));
+
+    await invalidateWorkflow(queryClient, 'w1');
+
+    expect(read).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 
   it('leaves the cached list untouched by a write', async () => {
