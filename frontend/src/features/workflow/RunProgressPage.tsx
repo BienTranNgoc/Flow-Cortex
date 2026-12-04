@@ -189,7 +189,13 @@ interface RunHeaderProps {
 }
 
 /** The run's heading (the product-video run gets its own header with the status pill) and the stop control. */
-function RunHeader({ run, steps, isProductVideo, headingRef, stopButton }: Readonly<RunHeaderProps>) {
+function RunHeader({
+  run,
+  steps,
+  isProductVideo,
+  headingRef,
+  stopButton,
+}: Readonly<RunHeaderProps>) {
   const { t } = useTranslation();
   if (isProductVideo) {
     return (
@@ -219,7 +225,11 @@ function findMcKeyframeStep(
   isMcTemplate: boolean,
   waitingStep: NonNullable<RunResponse['steps']>[number] | undefined,
 ) {
-  if (!isMcTemplate || waitingStep?.type !== 'APPROVAL_CHECKPOINT' || waitingStep.stepOrder === undefined) {
+  if (
+    !isMcTemplate ||
+    waitingStep?.type !== 'APPROVAL_CHECKPOINT' ||
+    waitingStep.stepOrder === undefined
+  ) {
     return undefined;
   }
   return steps.find(
@@ -233,9 +243,7 @@ function isSingleShotProductVideo(
   isMcTemplate: boolean,
 ): boolean {
   return (
-    isProductVideo &&
-    !isMcTemplate &&
-    steps.filter((s) => s.type === 'generate_video').length === 1
+    isProductVideo && !isMcTemplate && steps.filter((s) => s.type === 'generate_video').length === 1
   );
 }
 
@@ -370,9 +378,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           stepTitle={stepLabel(selected, t, steps, isProductVideo)}
           productName={brief?.productName}
           onReopenScript={() => {
-            const cp1 = steps.find(
-              (s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT',
-            );
+            const cp1 = steps.find((s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT');
             if (cp1) {
               onSelect(stepKey(cp1));
             }

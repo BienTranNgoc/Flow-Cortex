@@ -12,6 +12,7 @@ const SOURCE: WorkflowResponse = {
   available: true,
   allowFork: true,
   forkCount: 0,
+  generateInsight: false,
   bookmarked: false,
   owned: false,
   startInput: 'text',
@@ -58,13 +59,18 @@ describe('ForkButton', () => {
   it('links to the source of a forked workflow', () => {
     renderRoute('/', '/', <ForkedFromLink workflow={{ ...SOURCE, forkedFromId: 's9' }} />);
 
-    expect(screen.getByRole('link', { name: 'Forked from' })).toHaveAttribute('href', '/workflows/s9');
+    expect(screen.getByRole('link', { name: 'Forked from' })).toHaveAttribute(
+      'href',
+      '/workflows/s9',
+    );
   });
 
   it('is busy while pending and sends no second request', async () => {
     const user = userEvent.setup();
     let answer: (reply: FakeReply) => void = () => {};
-    const calls = stubApi({ [FORK]: () => new Promise<FakeReply>((resolve) => (answer = resolve)) });
+    const calls = stubApi({
+      [FORK]: () => new Promise<FakeReply>((resolve) => (answer = resolve)),
+    });
     renderFork(SOURCE);
 
     await user.click(screen.getByRole('button', { name: 'Fork' }));

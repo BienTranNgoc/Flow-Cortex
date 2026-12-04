@@ -23,7 +23,7 @@ function step(order: number, status: string): RunStepResponse {
     stepOrder: order,
     type: 'echo',
     mode: 'inline',
-    status: status as RunStepResponse['status'],
+    status: status as NonNullable<RunStepResponse['status']>,
     attempt: 1,
     deliveryCount: 0,
     outputs: [],
@@ -57,7 +57,18 @@ function renderControl() {
 const RETRY = 'POST /api/v1/runs/r1/retry';
 
 describe('Retry run', () => {
-  beforeEach(() => setToken('t', true));
+  beforeEach(() => {
+    setToken('t', true);
+    // The run page mounts React Flow, which observes sizes; jsdom has no ResizeObserver.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
   afterEach(() => {
     setToken(null);
     vi.unstubAllGlobals();
@@ -68,7 +79,9 @@ describe('Retry run', () => {
     renderControl();
 
     const select = screen.getByRole('combobox', { name: 'From step' });
-    const options = within(select).getAllByRole('option').map((option) => option.textContent);
+    const options = within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
 
     expect(options).toHaveLength(4);
     expect(options[0]).toBe('The first step that did not complete');
@@ -94,10 +107,18 @@ describe('Retry run', () => {
       'GET /api/v1/runs/r1': { status: 200, body: run('running') },
       'GET /api/v1/runs/r1/inputs': { status: 200, body: [] },
     });
-    renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <main><RunProgressPage /></main>);
+    renderRoute(
+      '/workflows/:workflowId/runs/:runId',
+      '/workflows/w1/runs/r1',
+      <main>
+        <RunProgressPage />
+      </main>,
+    );
 
     await screen.findByRole('heading', { level: 1 });
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry run' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Retry run' })).not.toBeInTheDocument(),
+    );
   });
 
   it('shows the control on a finished run, beside where the stop control would be', async () => {
@@ -106,7 +127,13 @@ describe('Retry run', () => {
       'GET /api/v1/runs/r1': { status: 200, body: run('error') },
       'GET /api/v1/runs/r1/inputs': { status: 200, body: [] },
     });
-    renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <main><RunProgressPage /></main>);
+    renderRoute(
+      '/workflows/:workflowId/runs/:runId',
+      '/workflows/w1/runs/r1',
+      <main>
+        <RunProgressPage />
+      </main>,
+    );
 
     expect(await screen.findByRole('button', { name: 'Retry run' })).toBeInTheDocument();
   });
@@ -119,7 +146,13 @@ describe('Retry run', () => {
         return posts === 1
           ? {
               status: 402,
-              body: { status: 402, code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 },
+              body: {
+                status: 402,
+                code: 'INSUFFICIENT_CREDITS',
+                balance: 5,
+                required: 10,
+                shortfall: 5,
+              },
             }
           : { status: 200, body: run('running', STEPS, 'r2') };
       },
@@ -153,6 +186,9 @@ describe('Retry run', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry run' }));
 
     const message = await screen.findByText('Choose a step whose earlier steps all completed.');
-    expect(screen.getByRole('combobox', { name: 'From step' })).toHaveAttribute('aria-describedby', message.id);
+    expect(screen.getByRole('combobox', { name: 'From step' })).toHaveAttribute(
+      'aria-describedby',
+      message.id,
+    );
   });
 });

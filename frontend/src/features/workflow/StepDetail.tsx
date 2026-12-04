@@ -172,7 +172,11 @@ function visibleProductVideoArtifacts(
   stepType: string | undefined,
   artifacts: readonly NonNullable<RunStepResponse['outputs']>[number][],
 ) {
-  if (stepType === 'render_video' || stepType === 'generate_video' || stepType === 'lipsync_video') {
+  if (
+    stepType === 'render_video' ||
+    stepType === 'generate_video' ||
+    stepType === 'lipsync_video'
+  ) {
     return artifacts.filter((a) => a.mime?.startsWith('video/') || a.name.endsWith('.mp4'));
   }
   if (stepType === 'generate_speech') {
@@ -241,7 +245,9 @@ export function StepDetail({
       className="step-detail"
       aria-labelledby={stepNameId(stepKey(step))}
     >
-      {!isProductVideo && <ResultHeader step={step} position={position} name={name} state={state} />}
+      {!isProductVideo && (
+        <ResultHeader step={step} position={position} name={name} state={state} />
+      )}
       {(duration || started || finished) && (
         <div className="step-timing-bar">
           {duration && (
@@ -306,7 +312,9 @@ export function StepDetail({
         {!isProductVideo && status === 'skipped' && (
           <p className="step-result-pending">{t('workflow.result.skipped')}</p>
         )}
-        {status === 'completed' && !isProductVideo && <StepOutcome step={step} text={shownOutput} />}
+        {status === 'completed' && !isProductVideo && (
+          <StepOutcome step={step} text={shownOutput} />
+        )}
         {status === 'completed' && isProductVideo && storyboard ? (
           <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
         ) : (

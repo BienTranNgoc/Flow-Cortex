@@ -28,6 +28,7 @@ export function workflow(
     available: true,
     allowFork: true,
     forkCount: 0,
+    generateInsight: false,
     bookmarked: false,
     owned,
     startInput: 'text',

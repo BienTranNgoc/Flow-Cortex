@@ -23,6 +23,12 @@ function step(overrides: Partial<RunStepResponse> = {}): RunStepResponse {
   };
 }
 
+// A step that has not started carries no failure.
+function pending(overrides: Partial<RunStepResponse> = {}): RunStepResponse {
+  const { failure: _failure, ...rest } = step({ status: 'pending', ...overrides });
+  return rest;
+}
+
 function run(steps: RunStepResponse[], status = 'running'): RunResponse {
   return { id: 'r1', workflowId: 'w1', status, input: 'in', steps, insightPending: false };
 }
@@ -67,7 +73,9 @@ describe('StepFailureActions', () => {
     unmount();
 
     renderActions(
-      step({ failure: { category: 'timeout', source: 'system', retryable: true, recovery: 'top_up' } }),
+      step({
+        failure: { category: 'timeout', source: 'system', retryable: true, recovery: 'top_up' },
+      }),
     );
     expect(names()).toEqual(['Reset']);
   });
@@ -76,7 +84,12 @@ describe('StepFailureActions', () => {
     stubApi({});
     renderActions(
       step({
-        failure: { category: 'validation', source: 'user', retryable: false, recovery: 'change_input' },
+        failure: {
+          category: 'validation',
+          source: 'user',
+          retryable: false,
+          recovery: 'change_input',
+        },
       }),
     );
 
@@ -95,8 +108,8 @@ describe('StepFailureActions', () => {
 
   it('shows Execute for the first pending step of a failed run, and not for a later one', () => {
     stubApi({});
-    const first = step({ status: 'pending', failure: undefined });
-    const second = step({ id: 's2', stepOrder: 2, status: 'pending', failure: undefined });
+    const first = pending();
+    const second = pending({ id: 's2', stepOrder: 2 });
     const { unmount } = renderActions(first, { steps: [first, second] });
     expect(names()).toEqual(['Execute']);
     unmount();
@@ -116,17 +129,17 @@ describe('StepFailureActions', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() =>
-      expect(queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.steps[0]?.attempt).toBe(2),
+      expect(queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.steps?.[0]?.attempt).toBe(2),
     );
     expect(calls.find((call) => call.method === 'POST')?.body).toBeUndefined();
     expect(queryClient.getQueryState(['credits', 'balance'])?.isInvalidated).toBe(true);
   });
 
   it('resets once, leaves the run failed in the cache, and the reset step then offers one execute', async () => {
-    const pending = step({ status: 'pending', failure: undefined });
+    const reset = pending();
     const calls = stubApi({
-      [RESET]: { status: 200, body: run([pending], 'error') },
-      [EXECUTE]: { status: 200, body: run([pending], 'running') },
+      [RESET]: { status: 200, body: run([reset], 'error') },
+      [EXECUTE]: { status: 200, body: run([reset], 'running') },
       [BALANCE]: BALANCE_STUB,
     });
     const first = renderActions(step());
@@ -134,15 +147,19 @@ describe('StepFailureActions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Reset' }));
     await waitFor(() =>
-      expect(first.queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.steps[0]?.status).toBe('pending'),
+      expect(first.queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.steps?.[0]?.status).toBe(
+        'pending',
+      ),
     );
     expect(first.queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.status).toBe('error');
     first.unmount();
 
-    renderActions(pending);
+    renderActions(reset);
     await user.click(screen.getByRole('button', { name: 'Execute' }));
 
-    await waitFor(() => expect(calls.filter((call) => call.path.endsWith('/execute'))).toHaveLength(1));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path.endsWith('/execute'))).toHaveLength(1),
+    );
     expect(calls.filter((call) => call.path.endsWith('/reset'))).toHaveLength(1);
   });
 
@@ -152,7 +169,13 @@ describe('StepFailureActions', () => {
         calls.filter((call) => call.method === 'POST').length === 1
           ? {
               status: 402,
-              body: { status: 402, code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 },
+              body: {
+                status: 402,
+                code: 'INSUFFICIENT_CREDITS',
+                balance: 5,
+                required: 10,
+                shortfall: 5,
+              },
             }
           : { status: 200, body: run([step({ status: 'pending', attempt: 2 })]) },
       [BALANCE]: BALANCE_STUB,
@@ -161,7 +184,9 @@ describe('StepFailureActions', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('you have 5, this run needs 10 (short 5)');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'you have 5, this run needs 10 (short 5)',
+    );
     await user.click(screen.getByRole('button', { name: 'Run anyway' }));
 
     await waitFor(() => expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2));
@@ -174,7 +199,13 @@ describe('StepFailureActions', () => {
     stubApi({
       [RETRY]: {
         status: 402,
-        body: { status: 402, code: 'INSUFFICIENT_CREDITS', balance: 0, required: 10, shortfall: 10 },
+        body: {
+          status: 402,
+          code: 'INSUFFICIENT_CREDITS',
+          balance: 0,
+          required: 10,
+          shortfall: 10,
+        },
       },
     });
     renderActions(step());
@@ -214,7 +245,10 @@ describe('StepFailureActions', () => {
 
   it('hides Retry after the server says a retry cannot fix the step', async () => {
     stubApi({
-      [RETRY]: { status: 409, body: { status: 409, code: 'workflow.runStep.notRetryable', detail: 'x' } },
+      [RETRY]: {
+        status: 409,
+        body: { status: 409, code: 'workflow.runStep.notRetryable', detail: 'x' },
+      },
       'GET /api/v1/runs/r1': { status: 200, body: run([step()]) },
     });
     renderActions(step());

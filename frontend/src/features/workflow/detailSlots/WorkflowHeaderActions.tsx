@@ -11,7 +11,11 @@ export function WorkflowHeaderActions({ workflow, productVideo }: Readonly<Workf
     <>
       {/* EditWorkflowLink (workflow-builder) mounts here, before BookmarkButton. */}
       {workflow.id && (
-        <BookmarkButton workflowId={workflow.id} name={workflow.name ?? ''} bookmarked={workflow.bookmarked} />
+        <BookmarkButton
+          workflowId={workflow.id}
+          name={workflow.name ?? ''}
+          bookmarked={workflow.bookmarked}
+        />
       )}
       <ForkButton workflow={workflow} productVideo={productVideo} />
       <ForkedFromLink workflow={workflow} />

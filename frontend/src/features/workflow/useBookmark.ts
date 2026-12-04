@@ -65,7 +65,12 @@ export function useBookmarkToggle(workflowId: string) {
     mutation.mutate(!current);
   }
 
-  return { toggle, isPending: mutation.isPending, pendingValue: mutation.variables, error: mutation.error };
+  return {
+    toggle,
+    isPending: mutation.isPending,
+    pendingValue: mutation.variables,
+    error: mutation.error,
+  };
 }
 
 /** Copies a workflow the member can see into their drafts and opens the new draft. */

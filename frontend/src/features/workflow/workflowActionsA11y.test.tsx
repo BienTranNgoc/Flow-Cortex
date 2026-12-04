@@ -53,6 +53,7 @@ describe('workflow actions accessibility and layout', () => {
       available: true,
       allowFork: true,
       forkCount: 0,
+      generateInsight: false,
       bookmarked: false,
       owned: false,
       startInput: 'text',

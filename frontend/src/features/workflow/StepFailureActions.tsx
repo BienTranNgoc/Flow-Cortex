@@ -63,7 +63,7 @@ export function StepFailureActions({
   const retryable = failed && step.failure?.retryable === true;
   const canRetry =
     retryable && step.failure?.recovery === 'retry' && problem?.effect !== 'hideRetry';
-  const canReset = retryable && problem?.effect !== 'hideRetryReset' && problem?.effect !== 'hideRetry';
+  const canReset = retryable && problem?.effect !== 'hideRetryReset';
   const canExecute = status === 'pending' && runStatus === 'error' && isNextToExecute(step, steps);
   const showRetry = canRetry && problem?.effect !== 'hideRetryReset';
   if (!showRetry && !canReset && !canExecute && !problem) return null;
@@ -82,8 +82,24 @@ export function StepFailureActions({
     );
   };
 
+  const labels: Record<Action, string> = {
+    retry: t('runResume.step.retry'),
+    reset: t('runResume.step.reset'),
+    execute: t('runResume.step.execute'),
+  };
+  const shown = (
+    [
+      ['retry', showRetry],
+      ['reset', canReset],
+      ['execute', canExecute],
+    ] as const
+  )
+    .filter(([, visible]) => visible)
+    .map(([action]) => action);
+
   const button = (action: Action, label: string) => (
     <button
+      key={action}
       type="button"
       className="btn-secondary run-resume-btn"
       aria-busy={pending}
@@ -95,10 +111,12 @@ export function StepFailureActions({
   );
 
   return (
-    <div className="run-step-failure-actions run-resume-actions" role="group" aria-label={t('runResume.step.actionsLabel')}>
-      {showRetry && button('retry', t('runResume.step.retry'))}
-      {canReset && button('reset', t('runResume.step.reset'))}
-      {canExecute && button('execute', t('runResume.step.execute'))}
+    <div
+      className="run-step-failure-actions run-resume-actions"
+      role="group"
+      aria-label={t('runResume.step.actionsLabel')}
+    >
+      {shown.map((action) => button(action, labels[action]))}
       {problem?.credits && last && last !== 'reset' ? (
         <>
           <CreditsRefusal

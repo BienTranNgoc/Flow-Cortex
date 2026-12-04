@@ -13,6 +13,7 @@ function workflow(id: string, bookmarked: boolean): WorkflowResponse {
     available: true,
     allowFork: true,
     forkCount: 0,
+    generateInsight: false,
     bookmarked,
     owned: false,
     startInput: 'text',

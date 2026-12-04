@@ -13,13 +13,19 @@ function workflow(id: string, bookmarked: boolean): WorkflowResponse {
     available: true,
     allowFork: false,
     forkCount: 0,
+    generateInsight: false,
     bookmarked,
     startInput: 'text',
     steps: [],
   };
 }
 
-const ME = { id: 'u1', email: 'member1@flowcortex.dev', name: 'Member One', role: 'MEMBER' } as const;
+const ME = {
+  id: 'u1',
+  email: 'member1@flowcortex.dev',
+  name: 'Member One',
+  role: 'MEMBER',
+} as const;
 const CAPABILITIES: FakeReply = {
   status: 200,
   body: { mediaEnabled: true, productVideoEnabled: true, productVideoWorkflowId: 'pv' },
@@ -58,7 +64,10 @@ describe('WorkflowsListPage Saved only', () => {
 
     await user.click(screen.getByRole('button', { name: 'Saved only' }));
 
-    expect(screen.getByRole('button', { name: 'Saved only' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Saved only' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByRole('link', { name: 'Flow a' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Flow c' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Flow b' })).not.toBeInTheDocument();

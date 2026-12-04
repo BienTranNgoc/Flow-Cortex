@@ -9,7 +9,10 @@ import { RetryRunControl } from '../RetryRunControl';
 import { StepFailureActions } from '../StepFailureActions';
 
 // vitest runs from the app directory
-const css = readFileSync(resolve(process.cwd(), 'src/features/workflow/runResume/runResume.css'), 'utf8');
+const css = readFileSync(
+  resolve(process.cwd(), 'src/features/workflow/runResume/runResume.css'),
+  'utf8',
+);
 
 const FAILED: RunStepResponse = {
   id: 's1',
@@ -39,19 +42,32 @@ describe('run resume accessibility and layout', () => {
     const { unmount } = renderRoute(
       '/',
       '/',
-      <StepFailureActions runId="r1" step={FAILED} steps={[FAILED]} runStatus="error" workflowId="w1" isProductVideo={false} />,
+      <StepFailureActions
+        runId="r1"
+        step={FAILED}
+        steps={[FAILED]}
+        runStatus="error"
+        workflowId="w1"
+        isProductVideo={false}
+      />,
     );
     const user = userEvent.setup();
 
     expect(screen.getByRole('group', { name: 'Actions for this step' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('button', { name: 'Reset' })).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByRole('button', { name: 'Reset' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
     unmount();
 
     stubApi({ 'POST /api/v1/runs/r1/retry': () => new Promise(() => undefined) });
     renderRoute('/', '/', <RetryRunControl runId="r1" workflowId="w1" steps={[FAILED]} />);
     await user.click(screen.getByRole('button', { name: 'Retry run' }));
-    expect(await screen.findByRole('button', { name: 'Retry run' })).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByRole('button', { name: 'Retry run' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 
   it('gives the action buttons and links the touch target size', () => {

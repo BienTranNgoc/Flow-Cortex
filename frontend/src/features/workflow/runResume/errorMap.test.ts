@@ -18,12 +18,18 @@ interface Row {
   readonly detail?: string;
 }
 
-const STATE = ['This run changed. Check it and try again.', 'Lượt chạy đã thay đổi. Hãy kiểm tra rồi thử lại.'] as const;
+const STATE = [
+  'This run changed. Check it and try again.',
+  'Lượt chạy đã thay đổi. Hãy kiểm tra rồi thử lại.',
+] as const;
 const NOT_NEXT = [
   'Only the first step that has not completed can be executed.',
   'Chỉ có thể thực thi bước đầu tiên chưa hoàn tất.',
 ] as const;
-const OFF = ['Running is unavailable right now. Try again later.', 'Hiện chưa thể chạy. Hãy thử lại sau.'] as const;
+const OFF = [
+  'Running is unavailable right now. Try again later.',
+  'Hiện chưa thể chạy. Hãy thử lại sau.',
+] as const;
 const RUN_GONE = ['This run does not exist.', 'Lượt chạy này không tồn tại.'] as const;
 const INCOMPLETE = [
   'This step cannot run yet. Fix the workflow first.',
@@ -34,7 +40,10 @@ const CREDITS = [
   'Not enough credits: you have 5, this run needs 10 (short 5).',
   'Không đủ Credit: bạn có 5, lượt chạy này cần 10 (còn thiếu 5).',
 ] as const;
-const CREDITS_NO_AMOUNTS = ['Not enough credits for this step.', 'Không đủ credit cho bước này.'] as const;
+const CREDITS_NO_AMOUNTS = [
+  'Not enough credits for this step.',
+  'Không đủ credit cho bước này.',
+] as const;
 
 function row(
   id: string,
@@ -57,14 +66,9 @@ const ROWS: readonly Row[] = [
     'none',
     { canAcknowledge: true },
   ),
-  row(
-    'S5-2',
-    refused(422, { code: 'WORKFLOW_INCOMPLETE' }),
-    'execute',
-    INCOMPLETE,
-    'none',
-    { detail: 'server text' },
-  ),
+  row('S5-2', refused(422, { code: 'WORKFLOW_INCOMPLETE' }), 'execute', INCOMPLETE, 'none', {
+    detail: 'server text',
+  }),
   row('S5-3', refused(404, { code: 'workflow.run.notFound' }), 'retry', RUN_GONE, 'gone'),
   row(
     'S5-4',
@@ -79,7 +83,10 @@ const ROWS: readonly Row[] = [
     'S5-7',
     refused(409, { code: 'workflow.runStep.notRetryable' }),
     'retry',
-    ['This step failed in a way a retry cannot fix.', 'Bước này lỗi theo cách mà chạy lại không khắc phục được.'],
+    [
+      'This step failed in a way a retry cannot fix.',
+      'Bước này lỗi theo cách mà chạy lại không khắc phục được.',
+    ],
     'hideRetry',
   ),
   row(
@@ -89,24 +96,14 @@ const ROWS: readonly Row[] = [
     ['This step has reached its limit of attempts.', 'Bước này đã hết số lần thử cho phép.'],
     'hideRetryReset',
   ),
-  row(
-    'S5-9',
-    refused(409, { code: 'workflow.runStep.itemsRunning' }),
-    'retry',
-    [
-      'Some items of this step are still running. Try again when they finish.',
-      'Một số mục của bước này vẫn đang chạy. Hãy thử lại khi chúng chạy xong.',
-    ],
-  ),
-  row(
-    'S5-10',
-    refused(409, { code: 'workflow.runStep.siblingClipFailed' }),
-    'retry',
-    [
-      'The other clip failed on its own. Reset that clip first.',
-      'Đoạn clip còn lại đã tự lỗi. Hãy đặt lại đoạn clip đó trước.',
-    ],
-  ),
+  row('S5-9', refused(409, { code: 'workflow.runStep.itemsRunning' }), 'retry', [
+    'Some items of this step are still running. Try again when they finish.',
+    'Một số mục của bước này vẫn đang chạy. Hãy thử lại khi chúng chạy xong.',
+  ]),
+  row('S5-10', refused(409, { code: 'workflow.runStep.siblingClipFailed' }), 'retry', [
+    'The other clip failed on its own. Reset that clip first.',
+    'Đoạn clip còn lại đã tự lỗi. Hãy đặt lại đoạn clip đó trước.',
+  ]),
   row('S5-11', refused(409, { code: 'workflow.runStep.notNext' }), 'execute', NOT_NEXT, 'refetch'),
   row(
     'S5-12',
@@ -183,12 +180,17 @@ describe('resumeProblem', () => {
   it('reads a 404 and a 409 by their code, never by the server text', () => {
     const t = i18n.getFixedT('en');
 
-    expect(resumeProblem(refused(409, { code: 'workflow.run.notFailed', detail: 'reworded' }), 'retry', t).message).toBe(
-      STATE[0],
-    );
-    expect(resumeProblem(refused(404, { code: 'workflow.runStep.notFound', detail: 'x' }), 'retry', t).message).toBe(
-      'This step does not exist.',
-    );
+    expect(
+      resumeProblem(
+        refused(409, { code: 'workflow.run.notFailed', detail: 'reworded' }),
+        'retry',
+        t,
+      ).message,
+    ).toBe(STATE[0]);
+    expect(
+      resumeProblem(refused(404, { code: 'workflow.runStep.notFound', detail: 'x' }), 'retry', t)
+        .message,
+    ).toBe('This step does not exist.');
   });
 
   it('shows the generic failure for a network error and the server text of an unmapped 4xx', () => {

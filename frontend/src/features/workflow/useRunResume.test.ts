@@ -53,7 +53,11 @@ describe('useRunResume', () => {
     await act(() => retry.result.current.mutateAsync({ stepId: 's1', acknowledgeCost: true }));
     await act(() => execute.result.current.mutateAsync({ stepId: 's1', acknowledgeCost: true }));
 
-    expect(calls.map((call) => call.body)).toEqual([undefined, { acknowledgeCost: true }, { acknowledgeCost: true }]);
+    expect(calls.map((call) => call.body)).toEqual([
+      undefined,
+      { acknowledgeCost: true },
+      { acknowledgeCost: true },
+    ]);
   });
 
   it('marks the balance stale after a reset and after a retry of the run', async () => {
