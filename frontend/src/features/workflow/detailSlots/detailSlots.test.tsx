@@ -19,6 +19,7 @@ const ECHO: WorkflowResponse = {
   id: 'w1',
   name: 'Echo Demo',
   visibility: 'public',
+  owned: false,
   available: true,
   allowFork: false,
   generateInsight: false,

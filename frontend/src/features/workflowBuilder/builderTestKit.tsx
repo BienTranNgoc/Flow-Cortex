@@ -67,6 +67,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     owned: options.owned ?? true,
     available: true,
     allowFork: false,
+    generateInsight: false,
     forkCount: 0,
     startInput: 'text',
     steps: state.steps.map(stepView),
