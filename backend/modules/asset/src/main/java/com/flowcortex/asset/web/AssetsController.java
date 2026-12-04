@@ -1,9 +1,13 @@
 package com.flowcortex.asset.web;
 
 import com.flowcortex.asset.application.AssetLinks;
+import com.flowcortex.asset.application.AssetMutations;
 import com.flowcortex.asset.application.RunResults;
 import com.flowcortex.asset.application.SpaceAssetLibrary;
+import com.flowcortex.asset.domain.AssetEdits;
+import com.flowcortex.asset.domain.AssetRequestRejected;
 import com.flowcortex.asset.web.AssetCaller.Caller;
+import com.flowcortex.asset.web.AssetResponses.AssetBulkResponse;
 import com.flowcortex.asset.web.AssetResponses.AssetGroupPageResponse;
 import com.flowcortex.asset.web.AssetResponses.AssetItemResponse;
 import com.flowcortex.asset.web.AssetResponses.AssetLinkResponse;
@@ -15,7 +19,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import com.flowcortex.space.api.SpaceAction;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.springframework.http.MediaType;
@@ -23,11 +29,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /**
  * {@code /api/v1/assets} — the library of the caller's session space. Identity and space come only from the
@@ -42,12 +53,15 @@ class AssetsController {
     private final SpaceAssetLibrary library;
     private final AssetLinks links;
     private final RunResults runResults;
+    private final AssetMutations mutations;
 
-    AssetsController(AssetCaller caller, SpaceAssetLibrary library, AssetLinks links, RunResults runResults) {
+    AssetsController(AssetCaller caller, SpaceAssetLibrary library, AssetLinks links, RunResults runResults,
+            AssetMutations mutations) {
         this.caller = caller;
         this.library = library;
         this.links = links;
         this.runResults = runResults;
+        this.mutations = mutations;
     }
 
     @Operation(operationId = "listAssets")
@@ -155,6 +169,59 @@ class AssetsController {
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id) {
         Caller who = caller.require(jwt);
         return ResponseEntity.ok(AssetItemResponse.from(library.one(who.spaceId(), id)));
+    }
+
+    /**
+     * Edits the fields the body carries. The answer is read back through the library after the write commits, so
+     * its tags and thumbnail link are the list's.
+     */
+    @Operation(operationId = "updateAsset",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(schema = @Schema(implementation = AssetBodies.AssetPatchBody.class))))
+    @PatchMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AssetItemResponse> update(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Parameter(hidden = true) @RequestBody JsonNode body) {
+        Caller who = caller.require(jwt, SpaceAction.ASSET_WRITE);
+        mutations.update(who.spaceId(), id, AssetEdits.parsePatch(body));
+        return ResponseEntity.ok(AssetItemResponse.from(library.one(who.spaceId(), id)));
+    }
+
+    /** Moves the asset to the Trash; 409 {@code asset.inUse} while entities name it, unless {@code force=true}. */
+    @Operation(operationId = "trashAsset")
+    @Parameter(name = "force", in = ParameterIn.QUERY, schema = @Schema(type = "boolean", defaultValue = "false"))
+    @DeleteMapping("/{id}")
+    ResponseEntity<Void> trash(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Parameter(hidden = true) @RequestParam(name = "force", required = false) String force) {
+        Caller who = caller.require(jwt, SpaceAction.ASSET_WRITE);
+        mutations.trash(who.spaceId(), who.userId(), id, flag(force));
+        return ResponseEntity.noContent().build();
+    }
+
+    /** One action over 1-200 assets; ids that are not the space's live assets are skipped, not refused. */
+    @Operation(operationId = "bulkUpdateAssets",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(schema = @Schema(implementation = AssetBodies.AssetBulkBody.class))))
+    @PostMapping(value = "/bulk", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AssetBulkResponse> bulk(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @RequestBody JsonNode body) {
+        Caller who = caller.require(jwt, SpaceAction.ASSET_WRITE);
+        return ResponseEntity.ok(AssetBulkResponse.from(
+                mutations.bulk(who.spaceId(), who.userId(), AssetEdits.parseBulk(body))));
+    }
+
+    /** {@code force} arrives raw so that anything but absent, {@code true} or {@code false} is a 400 naming it. */
+    private static boolean flag(String force) {
+        if (force == null || "false".equals(force)) {
+            return false;
+        }
+        if ("true".equals(force)) {
+            return true;
+        }
+        throw new AssetRequestRejected("force");
     }
 
     /** A link that saves the file under the asset's title; 410 when the file is gone, 503 when the store is down. */

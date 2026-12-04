@@ -65,12 +65,13 @@ public class SpaceAssetStore {
                 new MapSqlParameterSource("bucket", bucket).addValue("key", objectKey), Boolean.class));
     }
 
-    /** The space's assets among {@code ids}; ids of another space, or unknown, are absent. */
+    /** The space's live assets among {@code ids}; ids of another space, unknown or in the Trash are absent. */
     public List<SpaceAssetSummary> findInSpace(UUID spaceId, Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("SELECT id, kind, title, mime_type FROM space_asset WHERE space_id = :space AND id IN (:ids)",
+        return jdbc.query("SELECT id, kind, title, mime_type FROM space_asset WHERE space_id = :space AND id IN (:ids) "
+                + "AND deleted_at IS NULL",
                 new MapSqlParameterSource("space", spaceId).addValue("ids", ids),
                 (rs, row) -> new SpaceAssetSummary(rs.getObject("id", UUID.class), rs.getString("kind"),
                         rs.getString("title"), rs.getString("mime_type")));

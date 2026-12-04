@@ -1,5 +1,7 @@
 package com.flowcortex.asset.web;
 
+import com.flowcortex.asset.api.AssetUser;
+import com.flowcortex.asset.application.AssetMutations;
 import com.flowcortex.asset.application.AssetViews;
 import com.flowcortex.asset.application.AssetViews.GroupPage;
 import com.flowcortex.asset.application.AssetViews.Page;
@@ -183,6 +185,45 @@ final class AssetResponses {
         static AssetTagListResponse from(List<Tag> tags) {
             return new AssetTagListResponse(
                     tags.stream().map(tag -> new AssetTagResponse(tag.label(), tag.count())).toList());
+        }
+    }
+
+    record AssetUserResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String handle,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String name) {
+
+        static AssetUserResponse from(AssetUser user) {
+            return new AssetUserResponse(user.id(), user.handle(), user.name());
+        }
+    }
+
+    /** The entities that still name an asset; also the {@code usage} of a refused delete. */
+    record AssetUsageEntitiesResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<AssetUserResponse> entities) {
+
+        static AssetUsageEntitiesResponse from(List<AssetUser> users) {
+            return new AssetUsageEntitiesResponse(users.stream().map(AssetUserResponse::from).toList());
+        }
+    }
+
+    /** {@code usage} is set only when {@code reason} is {@code inUse}. */
+    record AssetBulkSkipResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+            @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"notFound", "tagLimit", "inUse"})
+            String reason,
+            AssetUsageEntitiesResponse usage) {
+    }
+
+    record AssetBulkResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<UUID> succeeded,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<AssetBulkSkipResponse> skipped) {
+
+        static AssetBulkResponse from(AssetMutations.BulkResult result) {
+            return new AssetBulkResponse(result.succeeded(), result.skipped().stream()
+                    .map(skip -> new AssetBulkSkipResponse(skip.id(), skip.reason().wire(),
+                            skip.entities() == null ? null : AssetUsageEntitiesResponse.from(skip.entities())))
+                    .toList());
         }
     }
 }
