@@ -26,6 +26,12 @@ public interface CreditAccounts {
     long estimate(List<String> stepTypes);
 
     /**
+     * The price of each distinct step type, read in one statement: the same price and the same exceptions as
+     * {@link #estimate(List)} gives that type alone. Empty input answers empty without a read.
+     */
+    Map<String, Long> stepPrices(Collection<String> stepTypes);
+
+    /**
      * Prices one rate-card ref at {@code quantity}. The ref must have exactly one key active now (one provider
      * and unit, no model, no dimensions); a ref with several, such as one priced by many providers, throws as
      * ambiguous and is priced through {@link #estimateLines} with the full key of each line.
