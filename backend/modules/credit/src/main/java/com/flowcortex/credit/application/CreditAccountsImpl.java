@@ -73,6 +73,21 @@ class CreditAccountsImpl implements CreditAccounts {
     }
 
     @Override
+    public Map<String, Long> stepPrices(Collection<String> stepTypes) {
+        if (stepTypes.isEmpty()) {
+            return Map.of();
+        }
+        LinkedHashSet<String> distinct = new LinkedHashSet<>(stepTypes);
+        PricingRows book = rates.findPricing(distinct);
+        Instant now = Instant.now(clock);
+        Map<String, Long> prices = new LinkedHashMap<>();
+        for (String type : distinct) {
+            prices.put(type, stepPrice(type, book, now));
+        }
+        return prices;
+    }
+
+    @Override
     public long estimate(String rateCardRef, RateQuantity quantity) {
         Objects.requireNonNull(quantity, "quantity");
         List<RateCard> rows = rates.findCards(List.of(rateCardRef)).getOrDefault(rateCardRef, List.of());

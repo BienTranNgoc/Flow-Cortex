@@ -5,6 +5,8 @@ plugins {
 dependencies {
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
+    // The text price routes read and change per-model prices through the credit api package.
+    implementation(project(":modules:credit"))
 
     // RestClient and its HTTP request factories.
     implementation("org.springframework.boot:spring-boot-starter-web")

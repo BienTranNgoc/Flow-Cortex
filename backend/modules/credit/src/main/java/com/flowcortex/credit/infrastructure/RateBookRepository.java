@@ -1,12 +1,17 @@
 package com.flowcortex.credit.infrastructure;
 
 import com.flowcortex.credit.api.PricingUnit;
+import com.flowcortex.credit.api.TextCall;
+import com.flowcortex.credit.api.TextModel;
 import com.flowcortex.credit.domain.CapabilityPricing;
 import com.flowcortex.credit.domain.RateCard;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -21,8 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads the rate book, one statement per call and no cache, so a price committed by SQL is quoted on the next
- * call. It takes the auto-configured template, which Boot orders after Flyway, because the startup check reads
- * these tables while beans are still being built.
+ * call. The only writes are the row operations of a text price change. It takes the auto-configured template,
+ * which Boot orders after Flyway, because the startup check reads these tables while beans are still being
+ * built.
  */
 @Repository
 public class RateBookRepository {
@@ -79,6 +85,54 @@ public class RateBookRepository {
                 + "WHERE rc.rate_card_ref IN (:refs)",
                 new MapSqlParameterSource("refs", List.copyOf(refs)), (rs, row) -> card(rs));
         return byRef(cards);
+    }
+
+    /** Every row, in any window, of the given models' text prices, in one statement; none for an empty list. */
+    public List<RateCard> findTextCards(List<TextModel> models) {
+        if (models.isEmpty()) {
+            return List.of();
+        }
+        List<Object[]> keys = models.stream().map(m -> new Object[] {m.providerKey(), m.modelKey()}).toList();
+        return jdbc.query("SELECT " + CARD_COLUMNS + " FROM rate_card rc WHERE rc.rate_card_ref = :ref "
+                + "AND (rc.provider_key, rc.model_key) IN (:keys)",
+                new MapSqlParameterSource("ref", TextCall.REF).addValue("keys", keys), (rs, row) -> card(rs));
+    }
+
+    /**
+     * Locks every row of the text key that has not ended at {@code now}, so a concurrent change of the same key
+     * waits for this transaction. A key with no such row has nothing to lock.
+     */
+    public List<RateCard> lockLiveTextRows(TextModel model, PricingUnit unit, Instant now) {
+        return jdbc.query("SELECT " + CARD_COLUMNS + " FROM rate_card rc WHERE rc.rate_card_ref = :ref "
+                + "AND rc.pricing_unit = :unit AND rc.provider_key = :provider AND rc.model_key = :model "
+                + "AND (rc.effective_to IS NULL OR rc.effective_to > :now) ORDER BY rc.effective_from FOR UPDATE",
+                textKey(model, unit).addValue("now", utc(now)), (rs, row) -> card(rs));
+    }
+
+    /** Ends an open row at {@code at}; the count is 0 when the row was already ended by someone else. */
+    public int closeRow(UUID id, Instant at) {
+        return jdbc.update("UPDATE rate_card SET effective_to = :at WHERE id = :id AND effective_to IS NULL",
+                new MapSqlParameterSource("id", id).addValue("at", utc(at)));
+    }
+
+    /** Inserts an open-ended text row and answers it as stored. */
+    public RateCard insertTextRow(TextModel model, PricingUnit unit, BigDecimal price, BigDecimal markup,
+            Instant from) {
+        return jdbc.queryForObject("INSERT INTO rate_card AS rc (id, rate_card_ref, pricing_unit, provider_key, "
+                + "model_key, credits_per_unit, markup_pct, effective_from) "
+                + "VALUES (:id, :ref, :unit, :provider, :model, :price, :markup, :from) RETURNING " + CARD_COLUMNS,
+                textKey(model, unit).addValue("id", UUID.randomUUID()).addValue("price", price)
+                        .addValue("markup", markup).addValue("from", utc(from)),
+                (rs, row) -> card(rs));
+    }
+
+    private static MapSqlParameterSource textKey(TextModel model, PricingUnit unit) {
+        return new MapSqlParameterSource("ref", TextCall.REF).addValue("unit", unit.wire())
+                .addValue("provider", model.providerKey()).addValue("model", model.modelKey());
+    }
+
+    private static OffsetDateTime utc(Instant instant) {
+        return instant.atOffset(ZoneOffset.UTC);
     }
 
     private static Map<String, List<RateCard>> byRef(Collection<RateCard> cards) {
