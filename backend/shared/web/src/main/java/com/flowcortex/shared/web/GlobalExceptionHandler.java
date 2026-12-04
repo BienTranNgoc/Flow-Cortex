@@ -306,6 +306,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
     }
 
+    /**
+     * The 400 every validation failure answers: the {@code validation-failed} type and {@code errors} keyed by field.
+     * For a module's own handler that must render a refusal exactly like a bean-validation one.
+     */
+    public static ProblemDetail validationFailed(String detail, Map<String, String> errors) {
+        ProblemDetail problemDetail = problem(HttpStatus.BAD_REQUEST, "validation-failed", detail);
+        problemDetail.setProperty("errors", errors);
+        return problemDetail;
+    }
+
     private static ProblemDetail problem(HttpStatus status, String typeSlug, String detail) {
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(status, detail);
         problemDetail.setType(PROBLEM_BASE.resolve(typeSlug));

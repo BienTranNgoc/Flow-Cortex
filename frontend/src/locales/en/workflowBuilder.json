@@ -1,1 +1,369 @@
-{}
+{
+  "stepTypes": {
+    "echo": "Echo",
+    "fail": "Fail on purpose",
+    "load_template": "Load template",
+    "iterate": "Repeat for each item",
+    "workflow": {
+      "call": "Run another workflow"
+    },
+    "connector": {
+      "call": "Call a connector"
+    },
+    "drive": {
+      "read": "Read from Drive"
+    },
+    "fetch_video": "Fetch video from a link",
+    "ingest_video": "Upload a video",
+    "ingest_image": "Upload an image",
+    "probe": "Inspect media",
+    "extract_audio": "Extract audio",
+    "align_audio": "Align audio",
+    "separate_audio": "Separate audio tracks",
+    "render_video": "Render video",
+    "compose_dub": "Compose dubbed video",
+    "translate": "Translate",
+    "tts": "Text to speech",
+    "generate_script": "Generate script",
+    "generate_storyboard": "Generate storyboard",
+    "generate_speech": "Generate speech",
+    "generate_keyframe": "Generate keyframe",
+    "generate_video": "Generate video clip",
+    "lipsync_video": "Lip-sync video",
+    "APPROVAL_CHECKPOINT": "Approval checkpoint",
+    "qa": {
+      "review": "Questions for a reviewer"
+    }
+  },
+  "page": {
+    "loading": "Loading the workflow",
+    "loadFailed": "Could not load this workflow.",
+    "retry": "Retry",
+    "toList": "Back to workflows",
+    "toDetail": "Open the workflow page",
+    "stepsHeading": "Steps"
+  },
+  "editLink": {
+    "label": "Edit workflow"
+  },
+  "create": {
+    "button": "New workflow",
+    "title": "New workflow",
+    "defaultName": "Untitled workflow",
+    "nameLabel": "Workflow name",
+    "required": "Enter a name.",
+    "submit": "Create",
+    "submitting": "Creating",
+    "cancel": "Cancel"
+  },
+  "settings": {
+    "rename": "Rename",
+    "nameLabel": "Workflow name",
+    "save": "Save name",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "required": "Enter a name.",
+    "tooLong": "A name can have at most 255 characters.",
+    "delete": "Delete workflow",
+    "deleteTitle": "Delete this workflow?",
+    "deleteMessage": "\"{{name}}\" will be deleted. Its past runs stay readable.",
+    "deleteConfirm": "Delete",
+    "deleting": "Deleting"
+  },
+  "list": {
+    "empty": "This workflow has no steps yet.",
+    "addStep": "Add step",
+    "remote": "Remote",
+    "moveUp": "Move up {{name}}",
+    "moveDown": "Move down {{name}}",
+    "edit": "Edit {{name}}",
+    "editShort": "Edit",
+    "delete": "Delete {{name}}",
+    "duplicate": "Duplicate {{name}}",
+    "duplicateShort": "Copy",
+    "duplicated": "Step {{name}} duplicated",
+    "moved": "Step {{name}} moved to position {{position}} of {{total}}",
+    "removed": "Step {{name}} deleted",
+    "deleteTitle": "Delete this step?",
+    "deleteMessage": "Step \"{{name}}\" will be deleted.",
+    "deleteConfirm": "Delete",
+    "deleting": "Deleting"
+  },
+  "palette": {
+    "title": "Add a step",
+    "search": "Search step types",
+    "nameLabel": "Step name (optional)",
+    "count_one": "{{count}} step type",
+    "count_other": "{{count}} step types",
+    "none": "No step type matches.",
+    "unavailable": "Not available on this server right now",
+    "close": "Close",
+    "groups": {
+      "basic": "Basic",
+      "media": "Media",
+      "ai": "AI",
+      "review": "Review"
+    }
+  },
+  "panel": {
+    "heading": "Step {{order}}",
+    "duplicate": "Duplicate step",
+    "name": "Name",
+    "inputRef": "Input reference",
+    "config": "Settings (JSON)",
+    "save": "Save now",
+    "saving": "Saving",
+    "close": "Close panel",
+    "notJson": "Not valid JSON",
+    "notObject": "The settings must be a JSON object.",
+    "tooLong": "The settings can have at most 50,000 characters."
+  },
+  "visibility": {
+    "legend": "Who can find this workflow",
+    "private": "Private",
+    "privateEffect": "Only you can open it.",
+    "unlisted": "Unlisted",
+    "unlistedEffect": "Anyone with the link can open it.",
+    "public": "Public",
+    "publicEffect": "Listed for every member.",
+    "expiresLabel": "Link expires (optional)",
+    "apply": "Apply",
+    "applying": "Applying",
+    "saved": "Visibility saved."
+  },
+  "errors": {
+    "ownerOnly": "Only the owner can edit this workflow.",
+    "notFound": "This workflow does not exist or was deleted.",
+    "stepGone": "This step was deleted in another window.",
+    "nameInvalid": "Enter a name of 1 to 255 characters.",
+    "stepNameTooLong": "A step name can have at most 255 characters.",
+    "inputRefTooLong": "A reference can have at most 255 characters.",
+    "typeRefused": "This step type cannot be added at this position.",
+    "typeRefusedStart": "The step that would become step {{order}} cannot start this workflow.",
+    "configRefused": "The settings of this step are not accepted.",
+    "configNotObject": "Settings must be a JSON object of at most 50,000 characters.",
+    "positionInvalid": "Choose a position from 1 to {{max}}.",
+    "tooManySteps": "A workflow can hold at most 32,767 steps.",
+    "referenceInvalid": "This reference does not point to an earlier step. Pick one with @.",
+    "orderInvalid": "This order would make step {{order}} read a step that comes after it.",
+    "orderStale": "This workflow changed in another tab or window. Reload the steps and try again.",
+    "referenced": "Other steps read this step. Change them first.",
+    "nameReferenced": "Other steps refer to this name. Change them before renaming.",
+    "concurrentUpdate": "This was changed at the same moment elsewhere. Reload and try again.",
+    "capabilityLocked": "A step keeps its type. Delete it and add a new one to change it.",
+    "expiresAt": "Choose a time in the future.",
+    "network": "Could not reach the server. Your text is kept.",
+    "generic": "Could not do that."
+  },
+  "recovery": {
+    "retry": "Retry",
+    "reload": "Reload",
+    "reloadSteps": "Reload steps"
+  },
+  "readers": {
+    "title": "Other steps read this step",
+    "listLabel": "Steps that read this step",
+    "row": "Step {{order}}: {{name}}",
+    "edit": "Edit this step",
+    "editLabel": "Edit this step: step {{order}}, {{name}}",
+    "retry": "Try delete again",
+    "retrying": "Deleting",
+    "reload": "Reload",
+    "close": "Close",
+    "readBy": "Read by:"
+  },
+  "conflict": {
+    "changed": "Changed in another window to:",
+    "keepMine": "Keep mine",
+    "useTheirs": "Use theirs",
+    "empty": "(empty)"
+  },
+  "unsaved": {
+    "title": "Your unsaved text",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "view": {
+    "label": "View",
+    "list": "List",
+    "canvas": "Canvas"
+  },
+  "canvas": {
+    "heading": "Workflow canvas",
+    "hint": "Arrow keys move between steps. Alt with an arrow moves the step. A adds a step after it. D duplicates it. C chooses what it reads from. Delete removes it. Escape leaves the canvas.",
+    "insertHere": "Insert step here, after step {{order}}",
+    "loading": "Loading the canvas",
+    "loadFailed": "Could not load the canvas.",
+    "retry": "Retry",
+    "listSummary_one": "Steps as a list ({{count}} step)",
+    "listSummary_other": "Steps as a list ({{count}} steps)",
+    "controls": "Canvas controls",
+    "problemCount_one": "{{count}} problem",
+    "problemCount_other": "{{count}} problems",
+    "stepCount_one": "{{count}} step",
+    "stepCount_other": "{{count}} steps",
+    "summary": "{{problems}} in {{steps}}",
+    "summaryGo": "Go to step {{order}}",
+    "noProblems": "No problems",
+    "backwards": "A step can only read from an earlier step",
+    "connected": "Step {{target}} now reads step {{source}}",
+    "legendLabel": "Line patterns",
+    "legend": {
+      "previous": "Next step",
+      "reference": "Reads",
+      "outputInput": "Output"
+    },
+    "edge": {
+      "reference": "reads",
+      "outputInput": "output"
+    },
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit",
+    "zoomLevel": "{{percent}}%",
+    "problemKinds": {
+      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "UNKNOWN_STEP": "No such step",
+      "AMBIGUOUS_NAME": "More than one step has this name",
+      "NOT_EARLIER": "Reads a step that is not before it"
+    },
+    "node": {
+      "label": "Step {{order}} of {{count}}: {{parts}}",
+      "remote": "remote",
+      "readsFrom": "reads from step {{order}}",
+      "readsPrevious": "reads the previous step",
+      "readsRunInput": "reads the run input",
+      "problems_one": "{{count}} problem: {{kinds}}",
+      "problems_other": "{{count}} problems: {{kinds}}"
+    }
+  },
+  "readsFrom": {
+    "open": "Reads from",
+    "title": "Reads from",
+    "intro": "Choose the earlier step whose result step {{order}} reads.",
+    "none": "There is no earlier step to read from.",
+    "row": "Step {{order}}: {{name}}",
+    "current": "Reads it now",
+    "cancel": "Cancel"
+  },
+  "picker": {
+    "label": "Earlier steps",
+    "none": "No earlier step to read from",
+    "noMatch": "No step matches",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "option": "Step {{order}}: {{name}} ({{type}})",
+    "problems": {
+      "MALFORMED": "reference is broken",
+      "UNKNOWN_STEP": "reads a missing step",
+      "AMBIGUOUS_NAME": "name is not unique",
+      "NOT_EARLIER": "reads a later step"
+    }
+  },
+  "problems": {
+    "region": "Problems with this step",
+    "stored": " (stored: {{reference}})",
+    "kinds": {
+      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "UNKNOWN_STEP": "No such step",
+      "AMBIGUOUS_NAME": "More than one step has this name",
+      "NOT_EARLIER": "Reads a step that is not before it"
+    },
+    "actions": {
+      "MALFORMED": "Fix reference",
+      "UNKNOWN_STEP": "Pick a step",
+      "AMBIGUOUS_NAME": "Go to the first duplicate",
+      "NOT_EARLIER": "Pick a step"
+    }
+  },
+  "history": {
+    "group": "History",
+    "undo": "Undo",
+    "redo": "Redo",
+    "undone": "Undone: {{label}}",
+    "redone": "Redone: {{label}}",
+    "labels": {
+      "add": "added a step",
+      "edit": "edited a step",
+      "reorder": "moved a step",
+      "rename": "renamed the workflow",
+      "delete": "deleted a step",
+      "duplicate": "duplicated a step"
+    }
+  },
+  "autosave": {
+    "saved": "All changes saved",
+    "saving": "Saving...",
+    "pending": "Unsaved changes",
+    "invalid": "Not saved: fix the highlighted field",
+    "failed": "Could not save",
+    "retry": "Retry"
+  },
+  "shortcuts": {
+    "open": "Keyboard shortcuts",
+    "title": "Keyboard shortcuts",
+    "close": "Close",
+    "actions": {
+      "add": "Add step",
+      "duplicate": "Duplicate the selected step",
+      "delete": "Delete the selected step",
+      "moveUp": "Move the selected step up",
+      "moveDown": "Move the selected step down",
+      "undo": "Undo",
+      "redo": "Redo",
+      "help": "Show this list",
+      "save": "Save pending changes now"
+    }
+  },
+  "status": {
+    "draft": "Draft: members cannot run it",
+    "privatePublished": "Published, private: only you can run it",
+    "same": "Members run version {{n}}, same as your draft",
+    "differs_one": "Members run version {{n}}. Your draft has {{count}} change they do not see",
+    "differs_other": "Members run version {{n}}. Your draft has {{count}} changes they do not see",
+    "noPointer": "Members run your live draft. Save a version to fix this.",
+    "noVersion": "No saved version yet",
+    "loading": "Comparing your draft with the saved version",
+    "failed": "Could not compare your draft with the saved version",
+    "retry": "Retry"
+  },
+  "readiness": {
+    "heading": "Ready to run?",
+    "ready": "Ready to run",
+    "fix_one": "{{count}} thing to fix",
+    "fix_other": "{{count}} things to fix",
+    "workflow": "Workflow",
+    "step": "Step {{order}} {{name}}",
+    "goTo": "Go to step",
+    "addStep": "Add step",
+    "loading": "Checking if the workflow can run",
+    "failed": "Could not check if the workflow can run",
+    "retry": "Retry"
+  },
+  "publish": {
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "unknown": "Readiness unknown",
+    "faults_one": "{{count}} thing to fix first",
+    "faults_other": "{{count}} things to fix first",
+    "publishTitle": "Publish this workflow?",
+    "publishConfirm": "Publish",
+    "visibility": "Visibility: {{visibility}}",
+    "cost_one": "A run costs about {{count}} credit",
+    "cost_other": "A run costs about {{count}} credits",
+    "unpublishTitle": "Unpublish this workflow?",
+    "unpublishMessage": "Members will no longer be able to run it. Your steps are kept.",
+    "unpublishConfirm": "Unpublish",
+    "cancel": "Cancel",
+    "failed": "Could not change the status. Try again.",
+    "flushFailed": "Your latest edit could not be saved, so nothing was published.",
+    "runsVersion": "Members will run version {{n}}.",
+    "runsDraft": "Members will run your draft as it is now.",
+    "runsSaved": "Members will run the saved version.",
+    "runsLoading": "Checking which version members run…",
+    "unsavedList": "Edits that were not saved",
+    "draftInvalid": "The settings text is not valid, so it was not sent. Open the step to fix it.",
+    "draftUnsent": "Typed text was not sent. Open the step to save it.",
+    "showFaults": "Show what to fix"
+  }
+}

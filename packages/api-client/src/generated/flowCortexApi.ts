@@ -1455,6 +1455,7 @@ export interface CreateStepRequest {
    */
   inputRef?: string;
   config?: string;
+  position?: number;
 }
 
 export interface EditableFieldResponse {
@@ -4277,6 +4278,27 @@ export interface ReviewSummaryResponse {
   average?: number | null;
   total: number;
   distribution: ReviewSummaryResponseDistribution;
+}
+
+export type FaultKind = (typeof FaultKind)[keyof typeof FaultKind];
+
+export const FaultKind = {
+  INCOMPLETE: 'INCOMPLETE',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export interface Fault {
+  stepOrder: number;
+  /** @nullable */
+  stepId?: string | null;
+  kind: FaultKind;
+  message: string;
+}
+
+export interface WorkflowReadinessResponse {
+  ready: boolean;
+  faults: Fault[];
+  unavailableTypes: string[];
 }
 
 export interface Grant {
@@ -23864,6 +23886,54 @@ export const getWorkflowReviewSummary = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowReviewSummaryResponse> => {
   return customFetch<getWorkflowReviewSummaryResponse>(getGetWorkflowReviewSummaryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowReadinessResponse200 = {
+  data: WorkflowReadinessResponse;
+  status: 200;
+};
+
+export type getWorkflowReadinessResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getWorkflowReadinessResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowReadinessResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowReadinessResponseSuccess = getWorkflowReadinessResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowReadinessResponseError = (
+  | getWorkflowReadinessResponse401
+  | getWorkflowReadinessResponse403
+  | getWorkflowReadinessResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowReadinessResponse =
+  getWorkflowReadinessResponseSuccess | getWorkflowReadinessResponseError;
+
+export const getGetWorkflowReadinessUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/readiness`;
+};
+
+export const getWorkflowReadiness = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowReadinessResponse> => {
+  return customFetch<getWorkflowReadinessResponse>(getGetWorkflowReadinessUrl(id), {
     ...options,
     method: 'GET',
   });
