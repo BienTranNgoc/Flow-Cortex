@@ -229,6 +229,63 @@ jobs:
             exit 1
           fi
 
+  trend-track-engines:
+    if: inputs.run_trend
+    # The role tracker (SAM 2.1 tiny) in the same trend image: its engine tests run with no
+    # network, then its cost is measured. A separate job so the two benches do not share one
+    # budget (the role bench alone takes about 17 minutes of trend-engines' 40).
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: '0.12.21'
+          python-version: '3.12'
+
+      - name: Build the trend image
+        run: docker build --target trend-runtime -t flowcortex-trend-worker:ci .
+
+      - name: Collect the locked pytest packages
+        # Pure-Python wheels at the versions uv.lock pins; the image itself carries no test tools.
+        run: |
+          uv export --frozen --no-emit-project --only-group dev --no-hashes \
+            | grep -E '^(pytest|pluggy|iniconfig|packaging|pygments)==' > "$RUNNER_TEMP/pytest-pins.txt"
+          uv pip install --quiet --target "$RUNNER_TEMP/pytest-libs" --no-deps -r "$RUNNER_TEMP/pytest-pins.txt"
+
+      - name: Tracker engine tests, offline
+        # A skipped test means the image lacks sam2 or the checkpoint, so the junit report is
+        # checked for skips. The report directory is writable by user 10001.
+        run: |
+          mkdir -p "$RUNNER_TEMP/track-junit"
+          chmod 0777 "$RUNNER_TEMP/track-junit"
+          docker run --rm --network none \
+            -v "$PWD/tests/engines:/work/tests/engines:ro" \
+            -v "$RUNNER_TEMP/pytest-libs:/pytest-libs:ro" \
+            -v "$RUNNER_TEMP/track-junit:/junit" \
+            -e PYTHONPATH=/pytest-libs -w /work --entrypoint python \
+            flowcortex-trend-worker:ci \
+            -m pytest -m engines -o "markers=engines: needs the trend image" -p no:cacheprovider -rs \
+            tests/engines/test_track_engine.py --junitxml=/junit/track.xml
+          if grep -q '<skipped' "$RUNNER_TEMP/track-junit/track.xml"; then
+            echo "::error::a tracker engine test was skipped: the image lacks sam2 or the checkpoint"
+            exit 1
+          fi
+
+      - name: Measure the role tracking cost
+        # Four CPUs and no network, as a production pool runs; the figures in the job log go to
+        # worker/README.md. Exits non-zero when any run fails.
+        run: |
+          docker run --rm --cpus=4 --network none \
+            -v "$PWD/scripts:/bench:ro" \
+            --entrypoint python \
+            flowcortex-trend-worker:ci /bench/track_roles_bench.py
+
   # The white-block preview: the scene script against the pinned Blender, then the
   # preview-runtime image (whose build runs its own render gate) and the render-cost
   # measurement inside it. Blender renders on Mesa's software rasteriser here, as in production.

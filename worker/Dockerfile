@@ -236,15 +236,33 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
 
 ENTRYPOINT ["python", "-m", "flowcortex_worker"]
 
-# --- trend-build stage: the locked venv plus the RT-DETR person detector ------------------------
-# The same hash-pinned torch base as the audio image, then the transformers set (wheels only).
+# --- trend-build stage: the locked venv plus the RT-DETR detector and the SAM 2 tracker ----------
+# The image has its own hash-pinned torch 2.5.1 set (SAM 2 declares torch>=2.5.1; the audio image
+# keeps 2.4.0), so requirements-torch-cpu.txt is not copied here. antlr4-python3-runtime and iopath
+# are source distributions and build against the pinned setuptools and wheel installed just before,
+# without build isolation. SAM 2 is installed from a checkout whose commit id is verified, because
+# --require-hashes cannot hash a VCS requirement; with SAM2_BUILD_CUDA=0 it is pure Python. git
+# stays in this stage.
 FROM build AS trend-build
-COPY engines/requirements-torch-cpu.txt engines/requirements-trend.txt ./engines/
+ARG SAM2_COMMIT=2b90b9f5ceec907a1c18123530e92e794ad901a4
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates git \
+ && rm -rf /var/lib/apt/lists/*
+COPY engines/requirements-trend-build.txt engines/requirements-trend.txt ./engines/
 RUN uv pip install --python /app/.venv/bin/python --require-hashes --no-deps --only-binary :all: \
       --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
-      --index-strategy unsafe-best-match -r engines/requirements-torch-cpu.txt \
+      --index-strategy unsafe-best-match -r engines/requirements-trend-build.txt \
  && uv pip install --python /app/.venv/bin/python --require-hashes --no-deps \
-      --only-binary :all: -r engines/requirements-trend.txt \
+      --only-binary :all: --no-binary antlr4-python3-runtime,iopath --no-build-isolation \
+      --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
+      --index-strategy unsafe-best-match -r engines/requirements-trend.txt \
+ && git clone --quiet https://github.com/facebookresearch/sam2.git /tmp/sam2 \
+ && git -C /tmp/sam2 checkout --quiet --detach "$SAM2_COMMIT" \
+ && test "$(git -C /tmp/sam2 rev-parse HEAD)" = "$SAM2_COMMIT" \
+ && SAM2_BUILD_CUDA=0 uv pip install --python /app/.venv/bin/python --no-deps \
+      --no-build-isolation /tmp/sam2 \
+ && rm -rf /tmp/sam2 \
+ && uv pip uninstall --python /app/.venv/bin/python wheel \
  && uv pip check --python /app/.venv/bin/python
 
 # --- trend-models stage: the detector files at a pinned revision, checked against pinned digests --
@@ -271,9 +289,20 @@ RUN set -eux; \
     | sha256sum -c -; \
     test "$(ls | wc -l)" = 3
 
-# --- trend-runtime stage: ffmpeg, the venv with the detector, the model, the licences -----------
+# The SAM 2.1 tiny checkpoint, same bytes Xood ships, at a Hugging Face revision that cannot move.
+ARG SAM2_REVISION=de431c4043854a71d8101e17995dfe596bf101a5
+ARG SAM2_WEIGHTS_SHA256=7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69
+WORKDIR /models/trend/sam2
+RUN curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 --retry-all-errors \
+      -o sam2.1_hiera_tiny.pt \
+      "https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/$SAM2_REVISION/sam2.1_hiera_tiny.pt" \
+ && printf '%s  %s\n' "$SAM2_WEIGHTS_SHA256" sam2.1_hiera_tiny.pt | sha256sum -c - \
+ && test "$(ls | wc -l)" = 1
+
+# --- trend-runtime stage: ffmpeg, the venv with both engines, the models, the licences ----------
+# The image runs two capabilities, role_suggest (RT-DETR) and track_roles (SAM 2.1 tiny).
 # MEDIA_QUEUE names a lane the role check does not know yet (the lane arrives with the backend
-# enum value that routes role suggestion), so a container started before then exits 2 instead of
+# enum value that routes these capabilities), so a container started before then exits 2 instead of
 # taking jobs off media.jobs. HF_HOME is a writable path for libraries that create a cache dir;
 # the offline switches keep every load on the baked files.
 FROM python:3.12-slim AS trend-runtime
@@ -291,7 +320,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     HF_HOME=/tmp/hf \
-    WORKER_CAPABILITIES=role_suggest \
+    WORKER_CAPABILITIES=role_suggest,track_roles \
     MEDIA_QUEUE=media.trend.jobs
 USER 10001
 WORKDIR /tmp

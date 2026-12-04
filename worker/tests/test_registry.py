@@ -14,7 +14,13 @@ from pydantic import ValidationError
 from flowcortex_worker import roles
 from flowcortex_worker.contracts.media_job import MediaJob
 from flowcortex_worker.errors import PermanentError
-from flowcortex_worker.handlers import compose_dub, registry, render_video, role_suggest
+from flowcortex_worker.handlers import (
+    compose_dub,
+    registry,
+    render_video,
+    role_suggest,
+    track_roles,
+)
 from flowcortex_worker.roles import RoleError
 
 BROKEN = "flowcortex_worker.handlers.not_installed"
@@ -227,6 +233,25 @@ def test_the_role_suggest_module_imports_without_the_detector_libraries() -> Non
     check = (
         "import flowcortex_worker.handlers.role_suggest, sys; "
         "heavy = [m for m in ('torch', 'transformers') if m in sys.modules]; "
+        "sys.exit(f'imported {heavy}' if heavy else 0)"
+    )
+
+    completed = subprocess.run([sys.executable, "-c", check], capture_output=True, text=True)
+
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_track_roles_loads_alone() -> None:
+    handlers = registry.load_handlers(frozenset({"track_roles"}))
+
+    assert set(handlers) == {"track_roles"}
+    assert handlers["track_roles"] is track_roles.handle
+
+
+def test_the_track_roles_module_imports_without_the_tracker_libraries() -> None:
+    check = (
+        "import flowcortex_worker.handlers.track_roles, sys; "
+        "heavy = [m for m in ('torch', 'numpy', 'sam2') if m in sys.modules]; "
         "sys.exit(f'imported {heavy}' if heavy else 0)"
     )
 
