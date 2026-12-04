@@ -7,6 +7,7 @@ import { ApprovalPanel } from './ApprovalPanel';
 import { parseStoryboardOutput } from './productVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
+import { StepEditPanel } from './StepEditPanel';
 import { StepDownloads } from './StepDownloads';
 import {
   formatTime,
@@ -216,9 +217,10 @@ export function StepDetail({
   const displayedArtifacts = isProductVideo
     ? visibleProductVideoArtifacts(step.type, artifacts)
     : artifacts;
+  const shownOutput = step.editedOutput ?? step.output;
   const storyboard =
     isProductVideo && step.type === 'generate_storyboard'
-      ? parseStoryboardOutput(step.output)
+      ? parseStoryboardOutput(shownOutput)
       : null;
   const allowDownloadForStep = !isProductVideo || step.type === 'render_video';
   const stepOrder = step.stepOrder;
@@ -288,14 +290,15 @@ export function StepDetail({
         {!isProductVideo && status === 'skipped' && (
           <p className="step-result-pending">{t('workflow.result.skipped')}</p>
         )}
-        {status === 'completed' && !isProductVideo && <StepOutcome step={step} text={step.output} />}
+        {status === 'completed' && !isProductVideo && <StepOutcome step={step} text={shownOutput} />}
         {status === 'completed' && isProductVideo && storyboard ? (
           <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
         ) : (
           status === 'completed' &&
           isProductVideo &&
-          step.output && <StepOutput output={step.output} hideRaw />
+          shownOutput && <StepOutput output={shownOutput} hideRaw />
         )}
+        <StepEditPanel runId={runId} step={step} />
         {status === 'completed' && !isProductVideo && details && stepOrder !== undefined && (
           <StepDownloads
             runId={runId}

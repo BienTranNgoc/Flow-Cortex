@@ -502,6 +502,45 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/runs/{runId}/feedback:
+    put:
+      tags:
+      - run-feedback-controller
+      operationId: putRunFeedback
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunFeedbackRequest"
+        required: true
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunFeedbackResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/profile/images/{slot}:
     put:
       tags:
@@ -2958,6 +2997,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserResponse"
+  /api/v1/users/{id}/totp/reset:
+    post:
+      tags:
+      - users-controller
+      operationId: resetUserTotp
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/uploads:
     post:
       tags:
@@ -3422,6 +3476,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/runs/{runId}/steps/{stepId}/edit/undo:
+    post:
+      tags:
+      - run-step-edits-controller
+      operationId: undoRunStepEdit
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: step_not_editable or nothing_to_undo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/retry:
     post:
       tags:
@@ -4509,7 +4610,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "403":
-          description: "PAT_NOT_ELIGIBLE, STEP_UP_REQUIRED or PAT_NOT_ALLOWED"
+          description: "PAT_NOT_ELIGIBLE, PAT_MFA_REQUIRED, STEP_UP_REQUIRED or PAT_NOT_ALLOWED"
           content:
             application/problem+json:
               schema:
@@ -5242,6 +5343,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DriveItemResponse"
+  /api/v1/cv-check:
+    post:
+      tags:
+      - cv-check-controller
+      operationId: checkCv
+      parameters:
+      - name: cvText
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: jobDescription
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: lang
+        in: query
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                cvFile:
+                  type: string
+                  format: binary
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonNode"
+  /api/v1/cv-check/jobs:
+    post:
+      tags:
+      - cv-check-controller
+      operationId: recommendJobsForCv
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecommendJobsRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonNode"
   /api/v1/connectors/telegram/refresh-chats:
     post:
       tags:
@@ -5728,6 +5888,165 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/transactions/{transactionId}/refund-request:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the latest refund request on a payment
+      operationId: getLatestRefundRequest
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The latest request, or null when there is none"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LatestRefundRequestResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - refund-requests-controller
+      summary: Ask for the change-of-mind refund of a payment
+      description: Answers the payment's pending request when there is one; otherwise
+        records a pending request when the right is permitted.
+      operationId: requestRefund
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequestBody"
+      responses:
+        "200":
+          description: The pending request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequestView"
+        "400":
+          description: The reason is present and not 10 to 2000 characters (code validation-failed)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "The right is refused (code refund_not_eligible, with refusal)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: More than 10 requests or cancels in a minute; Retry-After gives
+            the wait
+  /api/v1/billing/transactions/{transactionId}/refund-request/cancel:
+    post:
+      tags:
+      - refund-requests-controller
+      summary: Cancel the pending refund request of a payment
+      operationId: cancelRefundRequest
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The cancelled request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequestView"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: No pending request (code refund_request_not_cancellable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: More than 10 requests or cancels in a minute; Retry-After gives
+            the wait
+  /api/v1/billing/profiles:
+    get:
+      tags:
+      - billing-profiles-controller
+      summary: List the member's invoice details
+      description: "The default first, then oldest first."
+      operationId: listBillingProfiles
+      responses:
+        "200":
+          description: The member's profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BillingProfileResponse"
+        "401":
+          description: Not signed in
+    post:
+      tags:
+      - billing-profiles-controller
+      summary: Add invoice details
+      description: The member's first profile becomes the default whatever isDefault
+        says. A member holds at most 20 profiles.
+      operationId: createBillingProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingProfileRequest"
+        required: true
+      responses:
+        "201":
+          description: The stored profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingProfileResponse"
+        "401":
+          description: Not signed in
+        "422":
+          description: "billing_profile_invalid with errors.<field> (type, legalName,\
+            \ taxCode, personalIdNumber, address, email, isDefault), or billing_profile_limit_reached\
+            \ when the member already holds 20 profiles"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/journey-events:
     post:
       tags:
@@ -5902,6 +6221,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchResponse"
+  /api/v1/auth/totp/setup:
+    post:
+      tags:
+      - totp-controller
+      operationId: startTotpSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepUpProofRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpSetupResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/totp/recovery-codes:
+    post:
+      tags:
+      - totp-controller
+      operationId: regenerateTotpRecoveryCodes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpCodeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpRecoveryCodesResponse"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "423":
+          description: Locked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/totp/enable:
+    post:
+      tags:
+      - totp-controller
+      operationId: enableTotp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpEnableRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpEnableResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "423":
+          description: Locked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/totp/disable:
+    post:
+      tags:
+      - totp-controller
+      operationId: disableTotp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpCodeRequest"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "423":
+          description: Locked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/reset-password:
     post:
       tags:
@@ -6014,6 +6473,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConfirmEmailResponse"
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpLinkChallengeResponse"
         "422":
           description: Unprocessable Content
           content:
@@ -6048,6 +6513,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccessTokenResponse"
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpChallengeResponse"
+      security: []
+  /api/v1/auth/login/totp:
+    post:
+      tags:
+      - totp-controller
+      operationId: completeTotpSignIn
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpCodeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpSignInResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "423":
+          description: Locked
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
       security: []
   /api/v1/auth/forgot-password:
     post:
@@ -6092,6 +6600,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConfirmEmailResponse"
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpLinkChallengeResponse"
         "422":
           description: Unprocessable Content
           content:
@@ -6554,6 +7068,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/vat-rates:
+    get:
+      tags:
+      - vat-rates-admin-controller
+      operationId: getVatRateTimeline
+      parameters:
+      - name: jurisdiction
+        in: query
+        required: false
+        schema:
+          type: string
+          default: VN
+          pattern: VN
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          default: it_services
+          pattern: it_services
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatRateTimelineResponse"
+        "400":
+          description: "validation-failed (errors.jurisdiction, errors.category)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: forbidden (needs payment.setting.view)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - vat-rates-admin-controller
+      operationId: publishVatRate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishVatRateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatRatePublishedResponse"
+        "400":
+          description: "validation-failed (errors.rateBps, errors.jurisdiction, errors.category,\
+            \ errors.sourceNote)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: forbidden (needs payment.setting.update)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "vat_rate_no_open_row, vat_rate_multiple_open_rows, vat_rate_no_precedent\
+            \ or vat_rate_in_use"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/trend/taxonomy/tags:
     post:
       tags:
@@ -7882,6 +8472,95 @@ paths:
           $ref: "#/components/responses/IdempotencyInProgress"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/runs/{runId}/steps/{stepId}/edit:
+    delete:
+      tags:
+      - run-step-edits-controller
+      operationId: discardRunStepEdit
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    patch:
+      tags:
+      - run-step-edits-controller
+      operationId: editRunStepOutput
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: stepId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditStepOutputRequest"
+        required: true
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: step_not_editable or output_revision_conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepEditResponse"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}:
     get:
       tags:
@@ -8116,6 +8795,124 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TelegramDefaultChat"
+  /api/v1/billing/profiles/{id}:
+    get:
+      tags:
+      - billing-profiles-controller
+      summary: Read one of the member's invoice details
+      operationId: getBillingProfile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingProfileResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's profile (code billing_profile_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - billing-profiles-controller
+      summary: Delete invoice details
+      description: When the default is deleted the oldest remaining profile becomes
+        the default.
+      operationId: deleteBillingProfile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's profile (code billing_profile_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    patch:
+      tags:
+      - billing-profiles-controller
+      summary: Edit invoice details
+      description: "Fields present replace the stored ones, null clears, absent ones\
+        \ are kept; the merged profile must pass the same rules as a new one."
+      operationId: updateBillingProfile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingProfileRequest"
+        required: true
+      responses:
+        "200":
+          description: The stored profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingProfileResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's profile (code billing_profile_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: billing_profile_invalid with errors.<field>
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/profiles/{id}/default:
+    patch:
+      tags:
+      - billing-profiles-controller
+      summary: Make one of the member's profiles the default
+      operationId: setDefaultBillingProfile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The profile, now the default"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingProfileResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's profile (code billing_profile_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/profile/preferences/ui:
     patch:
       tags:
@@ -9090,6 +9887,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccessLogPageResponse"
+  /api/v1/workflows/counts:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getWorkflowCounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowCountsResponse"
   /api/v1/workflows/by-key/{key}:
     get:
       tags:
@@ -10243,6 +11052,128 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/marketplace/workflows:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listMarketplaceWorkflows
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: stepType
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 42949672
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplacePageResponse"
+  /api/v1/marketplace/workflows/{id}/similar:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listSimilarWorkflows
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 8
+          maximum: 20
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItemsResponse"
+  /api/v1/marketplace/stats:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getMarketplaceStats
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceStatsResponse"
+  /api/v1/marketplace/recommended:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: listRecommendedWorkflows
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 20
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceItemsResponse"
+  /api/v1/marketplace/facets:
+    get:
+      tags:
+      - marketplace-controller
+      operationId: getMarketplaceFacets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketplaceFacetsResponse"
   /api/v1/health:
     get:
       tags:
@@ -11263,6 +12194,33 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/transactions/{transactionId}/refund-eligibility:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the refund right over one of the member's payments
+      operationId: getRefundEligibility
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The verdict, the turn standing and the latest request"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundEligibilityResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code transaction_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/transactions/by-order/{orderRef}:
     get:
       tags:
@@ -11305,6 +12263,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/TopupPackageListResponse"
       security: []
+  /api/v1/billing/profiles/default:
+    get:
+      tags:
+      - billing-profiles-controller
+      summary: Read the member's default invoice details
+      description: profile is null when the member has none.
+      operationId: getDefaultBillingProfile
+      responses:
+        "200":
+          description: "The default profile, or null"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultBillingProfileResponse"
+        "401":
+          description: Not signed in
   /api/v1/billing/plans:
     get:
       tags:
@@ -11321,6 +12295,105 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlanListResponse"
       security: []
+  /api/v1/billing/change-of-mind:
+    get:
+      tags:
+      - refund-requests-controller
+      summary: Read the change-of-mind right of the latest plan purchase
+      description: "With the surface switch off nothing is computed. Otherwise the\
+        \ verdict of the member's newest collected plan purchase, with its latest\
+        \ request, and the member's turn standing."
+      operationId: getChangeOfMindRight
+      responses:
+        "200":
+          description: "The right, or none"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeOfMindResponse"
+        "401":
+          description: Not signed in
+  /api/v1/billing/agreements:
+    get:
+      tags:
+      - agreements-controller
+      summary: List the member's purchases with their terms
+      description: "Newest first. Each entry says which publication of the payment\
+        \ terms the purchase is under, without the text."
+      operationId: listPurchaseAgreements
+      parameters:
+      - name: page
+        in: query
+        description: Page number from 0 to 10000; default 0
+        required: false
+        schema:
+          type: integer
+          default: 0
+          maximum: 10000
+          minimum: 0
+      - name: size
+        in: query
+        description: Rows per page from 1 to 100; default 20
+        required: false
+        schema:
+          type: integer
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: One page of the member's purchases
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgreementListResponse"
+        "400":
+          description: page or size out of range (code invalid_pagination)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Not signed in
+        "503":
+          description: A purchase has no terms to show (code payment_agreement_terms_unavailable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/agreements/{transactionId}:
+    get:
+      tags:
+      - agreements-controller
+      summary: Read the terms behind one of the member's purchases
+      operationId: getPurchaseAgreement
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The purchase, where its terms come from, and their text"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgreementDetailResponse"
+        "401":
+          description: Not signed in
+        "404":
+          description: Not the member's payment (code payment_agreement_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: No terms to show (code payment_agreement_terms_unavailable)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/batches:
     get:
       tags:
@@ -11437,6 +12510,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewBatchRowResponse"
+  /api/v1/auth/totp:
+    get:
+      tags:
+      - totp-controller
+      operationId: getTotpStatus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpStatusResponse"
   /api/v1/auth/profile/preferences:
     get:
       tags:
@@ -11473,7 +12558,8 @@ paths:
       responses:
         "302":
           description: "Signed in: refresh cookie set, redirect to the return path.\
-            \ Refused: redirect to /login?oauth_error=<cancelled|invalid_state|registration_closed|link_required|account_inactive|rate_limited|failed>"
+            \ TOTP on: challenge cookie set, redirect to /login/totp?return_to=<return\
+            \ path>. Refused: redirect to /login?oauth_error=<cancelled|invalid_state|registration_closed|link_required|account_inactive|rate_limited|failed>"
       security: []
   /api/v1/auth/oauth/google/authorize:
     get:
@@ -13516,8 +14602,45 @@ components:
           type: boolean
         staffTarget:
           type: boolean
+        totpEnabled:
+          type: boolean
       required:
       - roleName
+    RunFeedbackRequest:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        issue:
+          type: string
+          enum:
+          - wrong_request
+          - low_quality
+          - off_brand
+          - technical_error
+          - inappropriate
+          - other
+        detail:
+          type: string
+          maxLength: 1000
+    RunFeedbackResponse:
+      type: object
+      properties:
+        verdict:
+          type: string
+        issue:
+          type: string
+        detail:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - updatedAt
+      - verdict
     UploadedImageRequest:
       type: object
       properties:
@@ -13757,11 +14880,27 @@ components:
           type: boolean
         accountDeletion:
           $ref: "#/components/schemas/AccountDeletionView"
+        totp:
+          $ref: "#/components/schemas/TotpState"
       required:
       - adminDisabled
       - permissions
       - phoneVerificationRequired
       - roleName
+      - totp
+    TotpState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        required:
+          type: boolean
+        verified:
+          type: boolean
+      required:
+      - enabled
+      - required
+      - verified
     UsernameRequest:
       type: object
       properties:
@@ -15144,10 +16283,13 @@ components:
           - image
           - upload
           - text
+        generateInsight:
+          type: boolean
       required:
       - allowFork
       - available
       - forkCount
+      - generateInsight
       - startInput
     WorkflowStepResponse:
       type: object
@@ -15258,6 +16400,36 @@ components:
           type: string
       required:
       - type
+    EditableFieldResponse:
+      type: object
+      properties:
+        pointer:
+          type: string
+        label:
+          type: string
+        index:
+          type: integer
+          format: int32
+        source:
+          type: string
+        text:
+          type: string
+      required:
+      - label
+      - pointer
+      - text
+    RunInsightResponse:
+      type: object
+      properties:
+        headline:
+          type: string
+        highlights:
+          type: array
+          items:
+            type: string
+      required:
+      - headline
+      - highlights
     RunResponse:
       type: object
       properties:
@@ -15286,6 +16458,14 @@ components:
         chargedCredits:
           type: integer
           format: int64
+        feedback:
+          $ref: "#/components/schemas/RunFeedbackResponse"
+        insight:
+          $ref: "#/components/schemas/RunInsightResponse"
+        insightPending:
+          type: boolean
+      required:
+      - insightPending
     RunStepChildResponse:
       type: object
       properties:
@@ -15429,10 +16609,36 @@ components:
             $ref: "#/components/schemas/RunStepChildResponse"
         failure:
           $ref: "#/components/schemas/RunStepFailureResponse"
+        editable:
+          type: boolean
+          description: Whether the member may correct this step's text
+        editableFields:
+          type: array
+          description: The editable texts with their current value; empty unless editable
+          items:
+            $ref: "#/components/schemas/EditableFieldResponse"
+        editedOutput:
+          type: string
+          description: The whole result with the member's edit applied; null when
+            no edit is current
+        editedAt:
+          type: string
+          format: date-time
+        editDiffPct:
+          type: number
+          description: "How far the edit is from the original, 0 to 100; null when\
+            \ no edit is current"
+        editRevision:
+          type: integer
+          format: int32
+          description: The token an edit must send back
       required:
       - attempt
       - children
       - deliveryCount
+      - editRevision
+      - editable
+      - editableFields
       - mode
       - outputs
     RunOptionsRequest:
@@ -16079,6 +17285,34 @@ components:
       required:
       - slug
       - title
+    StepEditResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        stepId:
+          type: string
+          format: uuid
+        editedOutput:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/EditableFieldResponse"
+        editDiffPct:
+          type: number
+        editedAt:
+          type: string
+          format: date-time
+        revision:
+          type: integer
+          format: int32
+      required:
+      - fields
+      - revision
+      - runId
+      - stepId
     RetryRunRequest:
       type: object
       properties:
@@ -16696,6 +17930,8 @@ components:
           - PAT_CREATE
           - PHONE_CHANGE
           - ACCOUNT_DELETION
+          - TOTP_SETUP
+          - TOTP_ENABLE
       required:
       - password
       - purpose
@@ -17250,6 +18486,31 @@ components:
       - semanticRole
       - source
       - updatedAt
+    JsonNode: {}
+    CheckRequest:
+      type: object
+      properties:
+        cvText:
+          type: string
+        jobDescription:
+          type: string
+        lang:
+          type: string
+    RecommendJobsRequest:
+      type: object
+      properties:
+        primaryRole:
+          type: string
+        seniority:
+          type: string
+        topSkills:
+          type: array
+          items:
+            type: string
+        location:
+          type: string
+        lang:
+          type: string
     TelegramRefreshChatsRequest:
       type: object
       properties:
@@ -17437,6 +18698,7 @@ components:
           type:
           - object
           - "null"
+          $ref: "#/components/schemas/JsonNode"
           description: Card or run payload; shape depends on kind
         status:
           type: string
@@ -17496,6 +18758,219 @@ components:
           format: uuid
         card:
           $ref: "#/components/schemas/ChatMessage"
+    RefundRequestBody:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 2000
+          minLength: 10
+    RefundRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - auto_approved
+          - approved
+          - rejected
+          - cancelled
+        reason:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        decisionNote:
+          type:
+          - string
+          - "null"
+        processingAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        rejectedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        rejectionReason:
+          type:
+          - string
+          - "null"
+      required:
+      - code
+      - decidedAt
+      - decisionNote
+      - id
+      - processingAt
+      - reason
+      - rejectedAt
+      - rejectionReason
+      - requestedAt
+      - status
+    BillingProfileRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - personal
+          - business
+          - household
+        legalName:
+          type: string
+          maxLength: 400
+        taxCode:
+          type:
+          - string
+          - "null"
+          description: "business and household: 10 digits, optionally -3 digits"
+        personalIdNumber:
+          type:
+          - string
+          - "null"
+          description: "personal: 12 digits"
+        address:
+          type: string
+          maxLength: 500
+        email:
+          type:
+          - string
+          - "null"
+          maxLength: 255
+        isDefault:
+          type: boolean
+          description: true makes this the default; false and absence change nothing
+    BillingProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - personal
+          - business
+          - household
+        legalName:
+          type: string
+        taxCode:
+          type:
+          - string
+          - "null"
+        personalIdNumber:
+          type:
+          - string
+          - "null"
+        address:
+          type: string
+        email:
+          type:
+          - string
+          - "null"
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - address
+      - createdAt
+      - id
+      - isDefault
+      - legalName
+      - type
+      - updatedAt
+    StepUpProofRequest:
+      type: object
+      properties:
+        stepUpProof:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - stepUpProof
+    TotpSetupResponse:
+      type: object
+      properties:
+        secret:
+          type: string
+        otpauthUri:
+          type: string
+        qrDataUrl:
+          type: string
+      required:
+      - otpauthUri
+      - qrDataUrl
+      - secret
+    TotpCodeRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 0
+          pattern: "^[0-9 ]{6,7}$|^[A-Za-z2-7 -]{10,13}$"
+      required:
+      - code
+    TotpRecoveryCodesResponse:
+      type: object
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+      required:
+      - recoveryCodes
+    TotpEnableRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 0
+          pattern: "^[0-9 ]{6,7}$|^[A-Za-z2-7 -]{10,13}$"
+        stepUpProof:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - code
+      - stepUpProof
+    TotpEnableResponse:
+      type: object
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+      required:
+      - accessToken
+      - expiresIn
+      - recoveryCodes
     ResetPasswordRequest:
       type: object
       properties:
@@ -17592,6 +19067,22 @@ components:
       - accessToken
       - expiresIn
       - passwordSetupRequired
+    TotpLinkChallengeResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        passwordSetupRequired:
+          type: boolean
+        passwordSetupToken:
+          type: string
+      required:
+      - expiresIn
+      - passwordSetupRequired
+      - status
     LoginRequest:
       type: object
       properties:
@@ -17607,6 +19098,31 @@ components:
       required:
       - email
       - password
+    TotpChallengeResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+      required:
+      - expiresIn
+      - status
+    TotpSignInResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        persistent:
+          type: boolean
+      required:
+      - accessToken
+      - expiresIn
+      - persistent
     ForgotPasswordRequest:
       type: object
       properties:
@@ -17964,6 +19480,80 @@ components:
       - reporter
       - status
       - workflow
+    PublishVatRateRequest:
+      type: object
+      properties:
+        jurisdiction:
+          type:
+          - string
+          - "null"
+          enum:
+          - VN
+          pattern: VN
+        category:
+          type:
+          - string
+          - "null"
+          enum:
+          - it_services
+          pattern: it_services
+        rateBps:
+          type: integer
+          format: int32
+          maximum: 10000
+          minimum: 0
+        sourceNote:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+          minLength: 0
+      required:
+      - rateBps
+    VatRatePublishedResponse:
+      type: object
+      properties:
+        jurisdiction:
+          type: string
+        category:
+          type: string
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/VatRateView"
+        publishedRateId:
+          type: string
+          format: uuid
+      required:
+      - category
+      - jurisdiction
+      - publishedRateId
+      - rates
+    VatRateView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rateBps:
+          type: integer
+          format: int32
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type:
+          - string
+          - "null"
+          format: date
+        sourceNote:
+          type:
+          - string
+          - "null"
+      required:
+      - id
+      - rateBps
+      - validFrom
     AdminTrendTagCreateRequest:
       type: object
       properties:
@@ -18400,6 +19990,8 @@ components:
           pattern: draft|published
         allowFork:
           type: boolean
+        generateInsight:
+          type: boolean
     SetVisibilityRequest:
       type: object
       properties:
@@ -18438,13 +20030,39 @@ components:
           maxLength: 255
           minLength: 0
         config:
-          type: string
+          $ref: "#/components/schemas/JsonNode"
     PublishedVersionRequest:
       type: object
       properties:
         versionId:
           type: string
           format: uuid
+    EditStepOutputRequest:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldEditRequest"
+          maxItems: 2000
+          minItems: 1
+        expectedRevision:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - expectedRevision
+      - fields
+    FieldEditRequest:
+      type: object
+      properties:
+        pointer:
+          type: string
+        text:
+          type: string
+      required:
+      - pointer
+      - text
     UpdateRunRequest:
       type: object
       properties:
@@ -18582,7 +20200,6 @@ components:
           enum:
           - pinned
           - rail
-    JsonNode: {}
     PrivacySettings:
       type: object
       properties:
@@ -19154,6 +20771,18 @@ components:
             $ref: "#/components/schemas/Entry"
         meta:
           $ref: "#/components/schemas/Meta"
+    WorkflowCountsResponse:
+      type: object
+      properties:
+        mine:
+          type: integer
+          format: int64
+        saved:
+          type: integer
+          format: int64
+      required:
+      - mine
+      - saved
     SharedWorkflowResponse:
       type: object
       properties:
@@ -20242,6 +21871,108 @@ components:
       required:
       - key
       - message
+    MarketplaceItem:
+      type: object
+      properties:
+        workflow:
+          $ref: "#/components/schemas/WorkflowResponse"
+        authorName:
+          type:
+          - string
+          - "null"
+        rating:
+          $ref: "#/components/schemas/MarketplaceRating"
+        membersLast30Days:
+          type: integer
+          format: int32
+        bookmarked:
+          type: boolean
+      required:
+      - bookmarked
+      - membersLast30Days
+      - rating
+      - workflow
+    MarketplacePageMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+      required:
+      - page
+      - size
+      - total
+    MarketplacePageResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceItem"
+        meta:
+          $ref: "#/components/schemas/MarketplacePageMeta"
+      required:
+      - data
+      - meta
+    MarketplaceRating:
+      type: object
+      properties:
+        average:
+          type:
+          - number
+          - "null"
+        count:
+          type: integer
+          format: int32
+      required:
+      - count
+    MarketplaceItemsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceItem"
+      required:
+      - data
+    MarketplaceStatsResponse:
+      type: object
+      properties:
+        totalWorkflows:
+          type: integer
+          format: int64
+        totalBuilders:
+          type: integer
+          format: int64
+      required:
+      - totalBuilders
+      - totalWorkflows
+    MarketplaceFacetsResponse:
+      type: object
+      properties:
+        stepTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketplaceStepTypeFacet"
+      required:
+      - stepTypes
+    MarketplaceStepTypeFacet:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: integer
+          format: int64
+      required:
+      - count
+      - type
     HealthResponse:
       type: object
       properties:
@@ -21218,6 +22949,126 @@ components:
       - at
       - code
       - kind
+    LatestRefundRequestResponse:
+      type: object
+      properties:
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+      required:
+      - request
+    RefundEligibilityResponse:
+      type: object
+      properties:
+        right:
+          $ref: "#/components/schemas/RightView"
+        turns:
+          $ref: "#/components/schemas/TurnsView"
+        paidAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysElapsed:
+          type:
+          - integer
+          - "null"
+          format: int32
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+        cancellable:
+          type: boolean
+      required:
+      - cancellable
+      - daysElapsed
+      - paidAt
+      - request
+      - right
+      - turns
+    RightView:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        amountVnd:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        cycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        windowDays:
+          type: integer
+          format: int32
+        deadlineAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysRemaining:
+          type: integer
+          format: int32
+        verdict:
+          type: string
+          enum:
+          - permitted
+          - refused
+        refusal:
+          type:
+          - string
+          - "null"
+          enum:
+          - already_refunded
+          - not_settled
+          - previously_rejected
+          - window_elapsed
+          - turn_limit_reached
+      required:
+      - amountVnd
+      - currency
+      - cycle
+      - daysRemaining
+      - deadlineAt
+      - kind
+      - refusal
+      - transactionId
+      - verdict
+      - windowDays
+    TurnsView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        used:
+          type: integer
+          format: int32
+        limit:
+          type: integer
+          format: int32
+        windowMonths:
+          type: integer
+          format: int32
+        nextTurnAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - enabled
+      - limit
+      - nextTurnAt
+      - used
+      - windowMonths
     TopupPackageItem:
       type: object
       properties:
@@ -21280,6 +23131,14 @@ components:
             $ref: "#/components/schemas/TopupPackageItem"
       required:
       - data
+    DefaultBillingProfileResponse:
+      type: object
+      properties:
+        profile:
+          type: "null"
+          $ref: "#/components/schemas/BillingProfileResponse"
+      required:
+      - profile
     PlanCycle:
       type: object
       properties:
@@ -21357,6 +23216,213 @@ components:
       required:
       - en
       - vi
+    ChangeOfMindResponse:
+      type: object
+      properties:
+        surfaceEnabled:
+          type: boolean
+        available:
+          type: boolean
+        right:
+          type: "null"
+          $ref: "#/components/schemas/ChangeOfMindRightView"
+        turns:
+          type: "null"
+          $ref: "#/components/schemas/TurnsView"
+      required:
+      - available
+      - right
+      - surfaceEnabled
+      - turns
+    ChangeOfMindRightView:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        amountVnd:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        cycle:
+          type: string
+          enum:
+          - monthly
+          - yearly
+        windowDays:
+          type: integer
+          format: int32
+        deadlineAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        daysRemaining:
+          type: integer
+          format: int32
+        verdict:
+          type: string
+          enum:
+          - permitted
+          - refused
+        refusal:
+          type:
+          - string
+          - "null"
+          enum:
+          - already_refunded
+          - not_settled
+          - previously_rejected
+          - window_elapsed
+          - turn_limit_reached
+        request:
+          type: "null"
+          $ref: "#/components/schemas/RefundRequestView"
+      required:
+      - amountVnd
+      - currency
+      - cycle
+      - daysRemaining
+      - deadlineAt
+      - kind
+      - refusal
+      - request
+      - transactionId
+      - verdict
+      - windowDays
+    AgreementListMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+      required:
+      - page
+      - size
+      - total
+    AgreementListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgreementSummaryResponse"
+        meta:
+          $ref: "#/components/schemas/AgreementListMeta"
+      required:
+      - data
+      - meta
+    AgreementPurchaseResponse:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        acceptedAt:
+          type: string
+          format: date-time
+        collectedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        amountVnd:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        status:
+          type: string
+          enum:
+          - pending
+          - succeeded
+          - failed
+          - expired
+          - partially_refunded
+          - refunded
+          - disputed
+        description:
+          type: string
+      required:
+      - acceptedAt
+      - amountVnd
+      - collectedAt
+      - currency
+      - description
+      - kind
+      - status
+      - transactionId
+    AgreementSummaryResponse:
+      type: object
+      properties:
+        purchase:
+          $ref: "#/components/schemas/AgreementPurchaseResponse"
+        terms:
+          $ref: "#/components/schemas/AgreementTermsResponse"
+      required:
+      - purchase
+      - terms
+    AgreementTermsResponse:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - recorded
+          - reconstructed
+          - no_record
+        slug:
+          type: string
+        revisionId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - publishedAt
+      - revisionId
+      - slug
+      - source
+    AgreementDetailResponse:
+      type: object
+      properties:
+        purchase:
+          $ref: "#/components/schemas/AgreementPurchaseResponse"
+        terms:
+          $ref: "#/components/schemas/AgreementTermsResponse"
+        sections:
+          type: string
+          description: "The document's sections as published: [{type, schemaVersion,\
+            \ data}]"
+        seoMeta:
+          $ref: "#/components/schemas/JsonNode"
+          description: "The document's SEO text as published: {title, description}\
+            \ in vi and en"
+      required:
+      - purchase
+      - sections
+      - seoMeta
+      - terms
     PageViewBatchResponse:
       type: object
       properties:
@@ -21435,6 +23501,29 @@ components:
       - page
       - size
       - total
+    TotpStatusResponse:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        pending:
+          type: boolean
+        required:
+          type: boolean
+        verified:
+          type: boolean
+        recoveryCodesLeft:
+          type: integer
+          format: int32
+        lockedUntil:
+          type: string
+          format: date-time
+      required:
+      - enabled
+      - pending
+      - recoveryCodesLeft
+      - required
+      - verified
     PreferencesView:
       type: object
       properties:
@@ -21880,6 +23969,21 @@ components:
       - reporter
       - status
       - workflow
+    VatRateTimelineResponse:
+      type: object
+      properties:
+        jurisdiction:
+          type: string
+        category:
+          type: string
+        rates:
+          type: array
+          items:
+            $ref: "#/components/schemas/VatRateView"
+      required:
+      - category
+      - jurisdiction
+      - rates
     AdminTrendTaxonomy:
       type: object
       properties:

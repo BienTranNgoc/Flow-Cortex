@@ -13,6 +13,9 @@ const KEYFRAME_STEP = {
   deliveryCount: 1,
   mode: 'remote' as const,
   children: [],
+  editable: false,
+  editableFields: [],
+  editRevision: 1,
   outputs: [{ name: 'keyframe.jpg', mime: 'image/jpeg', bytes: 120_000, downloadable: true }],
 };
 

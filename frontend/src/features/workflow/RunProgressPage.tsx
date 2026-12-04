@@ -31,8 +31,10 @@ import {
   parseProductBrief,
 } from './productVideoSchemas';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
+import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
+import { RunInsightCard } from './RunInsightCard';
 import { RunLogPanel } from './RunLogPanel';
 import { RunMetaRow } from './RunMetaRow';
 import { stepPosition } from './runResultModel';
@@ -453,6 +455,12 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
             />
           </div>
           {detail}
+        </div>
+      )}
+      {run.status === 'completed' && (
+        <div className="run-result">
+          {run.insight && <RunInsightCard insight={run.insight} />}
+          <RunEvalBar runId={runId} feedback={run.feedback} />
         </div>
       )}
       <RunLogPanel runId={runId} />

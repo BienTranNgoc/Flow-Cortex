@@ -83,8 +83,8 @@ export default tseslint.config(
               'FLOWCORTEX AI 2\\.5',
             ],
           },
-          // react-hook-form field names
-          callees: { exclude: [...i18nextDefaults.callees.exclude, 'register'] },
+          // react-hook-form field names, and BillingProfileForm's field(name, label, control) helper
+          callees: { exclude: [...i18nextDefaults.callees.exclude, 'register', 'field'] },
         },
       ],
     },

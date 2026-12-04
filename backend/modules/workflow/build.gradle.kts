@@ -52,6 +52,9 @@ dependencies {
 }
 
 tasks.withType<Test> {
+    // The default 512 MB test heap ran out (OutOfMemoryError in CI) once the module's Spring test
+    // contexts, each with its own Testcontainers Postgres pool, grew past what it holds.
+    maxHeapSize = "2g"
     // The Flyway migrations live in :boot:app; the step-transition IT runs on that real schema.
     // Declared as an input too, or a migration-only edit would be served from the build cache.
     val migrations = rootProject.projectDir.resolve("boot/app/src/main/resources/db/migration")

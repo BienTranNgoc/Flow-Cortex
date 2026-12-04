@@ -5,7 +5,40 @@
   "tabs": {
     "label": "Các mục cài đặt thanh toán",
     "settings": "Cài đặt",
-    "history": "Lịch sử"
+    "history": "Lịch sử",
+    "vat": "Thuế GTGT"
+  },
+  "vat": {
+    "loading": "Đang tải thuế suất GTGT…",
+    "loadFailed": "Không tải được thuế suất GTGT.",
+    "forbidden": "Bạn không có quyền xem thuế suất GTGT.",
+    "currentTitle": "Thuế suất đang áp dụng hôm nay",
+    "since": "Áp dụng từ {{date}}",
+    "noNote": "Chưa ghi nguồn cho thuế suất này.",
+    "notSet": "Không có thuế suất nào áp dụng cho hôm nay. Hãy đặt một mức trước khi thu khoản thanh toán tiếp theo.",
+    "setRate": "Đặt thuế suất",
+    "readOnly": "Đặt thuế suất cần quyền cập nhật cài đặt thanh toán.",
+    "rateSet": "Đã đặt thuế suất {{rate}} từ {{date}}.",
+    "timelineTitle": "Lịch sử thuế suất",
+    "tableLabel": "Lịch sử thuế suất GTGT, mới nhất trước",
+    "columns": {
+      "rate": "Thuế suất",
+      "from": "Từ ngày",
+      "to": "Đến ngày (không tính)",
+      "note": "Ghi chú nguồn"
+    },
+    "openEnded": "Không có ngày kết thúc",
+    "errors": {
+      "save": "Không đặt được thuế suất. Vui lòng thử lại."
+    },
+    "dialog": {
+      "title": "Đặt thuế suất GTGT",
+      "description": "Thuế suất mới áp dụng từ hôm nay, {{date}} (giờ Việt Nam), và thay thế mọi mức đã hẹn sau hôm nay.",
+      "percentLabel": "Thuế suất (phần trăm)",
+      "invalidPercent": "Nhập phần trăm từ 0 đến 100, tối đa hai chữ số thập phân, ví dụ 8 hoặc 8,5.",
+      "noteLabel": "Ghi chú nguồn (không bắt buộc)",
+      "save": "Đặt thuế suất"
+    }
   },
   "loading": "Đang tải…",
   "loadFailed": "Không tải được cài đặt thanh toán.",
@@ -15,7 +48,8 @@
     "description": "Máy chủ này chưa khai báo cài đặt thanh toán nào."
   },
   "groups": {
-    "region": "Khu vực"
+    "region": "Khu vực",
+    "refund": "Hoàn tiền"
   },
   "settings": {
     "payment_region_gate_mode": {
@@ -26,6 +60,26 @@
         "shadow": "Giám sát",
         "enforce": "Chặn"
       }
+    },
+    "payment_customer_refund_surface_enabled": {
+      "label": "Hiển thị ưu đãi hoàn tiền",
+      "description": "Có hiển thị cho thành viên lời đề nghị hoàn tiền do đổi ý ở trang gói hay không. Tắt chỉ ẩn lời đề nghị đó; khối hoàn tiền trên trang thanh toán vẫn hoạt động. Mặc định bật."
+    },
+    "payment_customer_refund_enabled": {
+      "label": "Cho phép ưu đãi hoàn tiền",
+      "description": "Lời đề nghị ở trang gói có nói rằng có thể yêu cầu hoàn tiền do đổi ý ngay lúc này hay không. Công tắc này chỉ áp dụng cho lời đề nghị đó và không chặn yêu cầu gửi từ trang thanh toán. Mặc định bật."
+    },
+    "payment_change_of_mind_limit_enabled": {
+      "label": "Giới hạn yêu cầu hoàn tiền",
+      "description": "Có giới hạn số yêu cầu hoàn tiền do đổi ý của mỗi thành viên theo số lần và khoảng thời gian bên dưới hay không. Khi tắt, thành viên gửi yêu cầu không bị đếm. Giới hạn chỉ mang tính tham khảo khi mọi yêu cầu đều do người xét duyệt, và khi đọc cài đặt thất bại thì giới hạn tự tắt. Mặc định bật."
+    },
+    "payment_change_of_mind_limit_uses": {
+      "label": "Số yêu cầu hoàn tiền được phép",
+      "description": "Số yêu cầu hoàn tiền do đổi ý mà một thành viên có thể có ở trạng thái chờ hoặc đã duyệt trong khoảng thời gian giới hạn. Thành viên vượt mức sau khi bạn đổi sẽ được báo khi nào được gửi yêu cầu tiếp theo. Mặc định 2."
+    },
+    "payment_change_of_mind_limit_window_months": {
+      "label": "Khoảng thời gian giới hạn hoàn tiền (tháng)",
+      "description": "Giới hạn đếm các yêu cầu hoàn tiền của thành viên trong bao nhiêu tháng dương lịch gần nhất. Mặc định 6."
     }
   },
   "source": {

@@ -119,7 +119,7 @@ public class UserExportService {
         return new UserView(user.id(), user.ownerId(), PiiMask.email(user.email()), PiiMask.name(user.name()),
                 user.role(), user.roleName(), user.status(), user.createdAt(), user.updatedAt(), user.username(),
                 user.state(), user.emailConfirmedAt(), user.lockedUntil(), user.signInMethods(),
-                user.adminDisabled(), user.staffTarget());
+                user.adminDisabled(), user.staffTarget(), user.totpEnabled());
     }
 
     private static void write(ByteArrayOutputStream out, String text) {
