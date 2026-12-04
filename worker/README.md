@@ -189,20 +189,68 @@ the lane, the routing and the max-runtime.
   imports torch or transformers. One child loads the model once per job and detects every scene;
   nothing is kept warm between jobs.
 
-**Image `trend-runtime`** — the torch (CPU) base shared with the audio image
-(`engines/requirements-torch-cpu.txt`), then `engines/requirements-trend.txt` (transformers,
-tokenizers, safetensors, huggingface-hub, hash-pinned wheels; the header documents how it is
-compiled against `uv.lock`). The three model files are downloaded at a pinned revision and checked
-against sha256 digests in `worker/Dockerfile`, and the child loads them with `HF_HUB_OFFLINE=1`, so
-nothing is fetched at run time. Licences and sources: `docker/TREND-LICENSES.md`
-(`/app/licenses`). The stage presets `WORKER_CAPABILITIES=role_suggest` and
-`MEDIA_QUEUE=media.trend.jobs`; the role check refuses that queue until the lane owner adds it, so
-a container started early exits 2 instead of consuming `media.jobs`. SAM 2.1 and Depth Anything
-are not installed here (SAM needs a newer torch than the shared base).
+**Image `trend-runtime`** — its own hash-pinned torch 2.5.1 (CPU) set in
+`engines/requirements-trend.txt` (torch, torchvision, transformers, tokenizers, safetensors,
+huggingface-hub, hydra-core, omegaconf, iopath and the rest; the header documents how it is
+compiled against `uv.lock`); the audio image keeps torch 2.4.0 from
+`engines/requirements-torch-cpu.txt`. SAM 2 is installed from a checkout of
+`facebookresearch/sam2` whose commit id the build verifies. The model files are downloaded at
+pinned revisions and checked against sha256 digests in `worker/Dockerfile`, and the children load
+them with `HF_HUB_OFFLINE=1`, so nothing is fetched at run time. Licences and sources:
+`docker/TREND-LICENSES.md` (`/app/licenses`). The stage presets
+`WORKER_CAPABILITIES=role_suggest,track_roles` and `MEDIA_QUEUE=media.trend.jobs`; the role check
+refuses that queue until the lane owner adds it, so a container started early exits 2 instead of
+consuming `media.jobs`. SAM 2.1 tiny is baked on the image's own torch 2.5.1 set; Depth Anything is
+still not installed here.
 
-**Engine tests** — `tests/engines/test_trend_engine.py` runs the real model and needs the image:
-the `trend-engines` CI job builds `trend-runtime`, runs it with `--network none` and fails if any
-test is skipped.
+**Engine tests** — `tests/engines/test_trend_engine.py` and `tests/engines/test_track_engine.py`
+run the real models and need the image: the `trend-engines` and `trend-track-engines` CI jobs
+build `trend-runtime`, run it with `--network none` and fail if any test is skipped.
+
+## Role tracking (`track_roles`)
+
+Follows each operator-marked object through its scene of a normalised clip with SAM 2.1 tiny
+(Apache-2.0) on CPU and returns the bit-packed masks. Registered under `track_roles` in
+`HANDLER_MODULES`, outside the opt-in set, like `role_suggest`: no job can reach it until the
+`MediaCapability` value arrives with the lane.
+
+| Capability | Image | Preset queue | Lane owner |
+|---|---|---|---|
+| `track_roles` | `trend-runtime` (shared with `role_suggest`) | `media.trend.jobs` | the change that adds the `MediaCapability` value, its queue and a compose service |
+
+- **Input** — `video` only: the normalised 24 fps clip of at most 60 s in one of the standard
+  sizes.
+- **Params** — `scenes` (as `role_suggest`); `roles`: 1 to 30 `{key, kind?}` with distinct keys of
+  1 to 64 characters and `kind` absent, null, `subject` or `product` (other keys ignored);
+  `marks`: `{roleKey, scene, frame?, instance?, points | box, negative?}` with coordinates as
+  fractions of the frame, `frame` defaulting to the scene's middle frame and `instance` 0..7
+  (above 0 only for a product role); every role needs a mark.
+- **Result** — data `{"trackGaps": [{roleKey, scene, fromFrame, toFrame, instance?}]}`, the runs
+  of more than 6 absent frames (shorter runs are filled); one output file `masks.npz`
+  (`application/octet-stream`) holding `size` (`[frames, height, width]`), and per role `i` in
+  request order `role_<i>`, a uint8 `[frame, height, ceil(width / 8)]` stack bit-packed along the
+  width (the union of the role's objects), and `seeds_<i>`, the int32 marked frames.
+- **Failures** — a refused input set, scene list, role list or mark (the message names the role
+  key, scene, frame or position), a clip that is not 24/1 fps or not a standard size, or a mark
+  past the decoded clip is `contract_violation`; a clip over 60 s, or a job needing more than
+  5082 frame passes (`MAX_PASS_FRAMES`, 60 minutes at 17 s per clip second per pass), is
+  `duration_exceeded`; an unreadable file or a failed decode is `probe_failed`; the tracker child
+  exiting 3 (no model or no sam2 in the image) is `provider_capability_unavailable`; any other
+  tracker failure is `provider_request_failed`; a report or archive that does not match the plan
+  is `provider_response_invalid`. A tracker ended by a foreign signal (an out-of-memory kill) is a
+  `TransientError`.
+- **Process** — one `python -m flowcortex_worker.engines.track_roles` child per job loads the
+  model once and tracks every object in windows of 6 s seeded from the marks; the default worker
+  never imports torch, numpy or sam2.
+
+### Role tracking cost
+
+Measured by the `trend-track-engines` CI job (`scripts/track_roles_bench.py`, `docker run
+--cpus=4 --network none`): three 480×854 clips with one box-marked role (24, 144 and 288 frames),
+three runs each, then one memory run of 60 scenes × 24 frames with 30 roles. Per frame·pass seconds
+are the job time minus the child's model load, divided by the job's frame·passes. The figures come
+from the job log of the first CI run on the pull request and are filled in then; until then the
+worst case is unmeasured, and `flowcortex.media.max-runtime.track_roles` is not set.
 
 ### Role suggestion cost
 
