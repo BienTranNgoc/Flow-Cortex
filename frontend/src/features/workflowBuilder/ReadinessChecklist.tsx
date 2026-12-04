@@ -8,6 +8,9 @@ import { stepDisplayName } from './stepCatalog';
 import { useReadiness } from './useReadiness';
 import './WorkflowBuilderPage.css';
 
+/** The checklist's element id, so the Publish reason can move focus to it. */
+export const READINESS_ID = 'wb-readiness';
+
 interface ReadinessChecklistProps {
   readonly workflowId: string;
   readonly steps: readonly WorkflowStepResponse[];
@@ -65,7 +68,12 @@ export function ReadinessChecklist({
 
   const { ready, faults } = readiness.data;
   return (
-    <section className="wb-readiness" aria-label={t('workflowBuilder.readiness.heading')}>
+    <section
+      id={READINESS_ID}
+      tabIndex={-1}
+      className="wb-readiness"
+      aria-label={t('workflowBuilder.readiness.heading')}
+    >
       <p role="status" aria-live="polite" className="visually-hidden">
         {announcement}
       </p>

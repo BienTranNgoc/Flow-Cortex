@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
@@ -120,5 +120,117 @@ describe('publish a draft', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Unpublish' })).not.toBeNull());
     expect(writes(calls)).toHaveLength(1);
+  });
+
+  async function openPublish(user: ReturnType<typeof userEvent.setup>) {
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    return dialog('Publish this workflow?');
+  }
+
+  it('names the visibility in words and the draft members will run when there is no saved version', async () => {
+    stubBuilderApi({ steps: STEPS, visibility: 'public' });
+    const user = open();
+
+    const publish = await openPublish(user);
+
+    expect(within(publish).getByText('Visibility: Public')).toBeInTheDocument();
+    expect(
+      within(publish).getByText('Members will run your draft as it is now.'),
+    ).toBeInTheDocument();
+  });
+
+  it('names the saved version members will run when the workflow has one', async () => {
+    stubBuilderApi({ steps: STEPS, publishedVersionId: 'v2', servedVersion: 2 });
+    const user = open();
+
+    const publish = await openPublish(user);
+
+    expect(within(publish).getByText('Members will run version 2.')).toBeInTheDocument();
+  });
+
+  it('shows the cost line for a cost of 0', async () => {
+    stubBuilderApi({ steps: STEPS, estimatedCredits: 0 });
+    const user = open();
+
+    const publish = await openPublish(user);
+
+    expect(within(publish).getByText('A run costs about 0 credits')).toBeInTheDocument();
+  });
+
+  it('moves focus to the checklist from the reason of a blocked Publish', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      readiness: {
+        ready: false,
+        unavailableTypes: [],
+        faults: [{ stepOrder: 1, stepId: 'a', kind: 'INCOMPLETE', message: 'is empty' }],
+      },
+    });
+    const user = open();
+    await screen.findByText('1 thing to fix');
+
+    await user.click(screen.getByRole('button', { name: 'Show what to fix' }));
+
+    expect(screen.getByRole('region', { name: 'Ready to run?' })).toHaveFocus();
+  });
+
+  const STEP_PATH = '/api/v1/workflows/w1/steps/a';
+  const WORKFLOW_PATH = '/api/v1/workflows/w1';
+
+  async function typeThenPublish(user: ReturnType<typeof userEvent.setup>) {
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Typed' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      within(await dialog('Publish this workflow?')).getByRole('button', { name: 'Publish' }),
+    );
+  }
+
+  it('sends no publish request until the pending step edit has been answered', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { calls } = stubBuilderApi({
+      steps: STEPS,
+      override: (call) => (call.path === STEP_PATH ? gate.then(() => undefined) : undefined),
+    });
+    const user = open();
+
+    await typeThenPublish(user);
+    await waitFor(() => expect(writes(calls).map((call) => call.path)).toEqual([STEP_PATH]));
+    // The edit is still out: the publish request must not have left.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(writes(calls).map((call) => call.path)).toEqual([STEP_PATH]);
+
+    release();
+
+    await waitFor(() =>
+      expect(writes(calls).map((call) => call.path)).toEqual([STEP_PATH, WORKFLOW_PATH]),
+    );
+    expect(writes(calls)[1]).toMatchObject({ body: { status: 'published' } });
+  });
+
+  it('sends no publish request and shows an alert when the pending step edit fails', async () => {
+    const { calls } = stubBuilderApi({
+      steps: STEPS,
+      override: (call) =>
+        call.path === STEP_PATH && call.method === 'PATCH'
+          ? { status: 500, body: { status: 500 } }
+          : undefined,
+    });
+    const user = open();
+
+    await typeThenPublish(user);
+
+    const message = await screen.findByText(
+      'Your latest edit could not be saved, so nothing was published.',
+    );
+    expect(message).toHaveAttribute('role', 'alert');
+    expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
   });
 });

@@ -48,11 +48,17 @@ export function useAutosave({
     latest.current = { dirty, valid, signature, send, resend };
   });
 
+  // The request now out, so a caller that must not go on before it settles can wait for it.
+  const running = useRef<Promise<SaveOutcome> | null>(null);
+
   const submit = useCallback(async (job: () => Promise<SaveOutcome>) => {
     inflight.current = true;
     setSaving(true);
     const sent = latest.current.signature;
-    const result = await job();
+    const run = job();
+    running.current = run;
+    const result = await run;
+    running.current = null;
     inflight.current = false;
     if (result === 'ok') sentSignature.current = sent;
     else pausedSignature.current = sent;
@@ -76,6 +82,24 @@ export function useAutosave({
     },
     [submit],
   );
+
+  /**
+   * Sends whatever is pending and resolves once nothing is waiting; rejects when a request was
+   * refused or failed, or when the typed values are not valid, so the caller can stop.
+   */
+  const settle = useCallback(async () => {
+    const failed = () => new Error('Pending changes were not saved');
+    while (running.current) {
+      if ((await running.current) !== 'ok') throw failed();
+    }
+    const { dirty: isDirty, valid: isValid, signature: current } = latest.current;
+    if (!isDirty) return;
+    if (!isValid) throw failed();
+    if (current === sentSignature.current) return;
+    window.clearTimeout(timer.current);
+    void submit(latest.current.send);
+    if (running.current && (await running.current) !== 'ok') throw failed();
+  }, [submit]);
 
   const retry = useCallback(() => {
     void submit(latest.current.resend);
@@ -103,5 +127,5 @@ export function useAutosave({
   else if (dirty && (!valid || failedNow === 'rejected')) status = 'invalid';
   else if (dirty) status = 'pending';
 
-  return { status, saving, flush, submit, retry };
+  return { status, saving, flush, settle, submit, retry };
 }

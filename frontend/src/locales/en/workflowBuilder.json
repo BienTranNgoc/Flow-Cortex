@@ -355,6 +355,10 @@
     "unpublishMessage": "Members will no longer be able to run it. Your steps are kept.",
     "unpublishConfirm": "Unpublish",
     "cancel": "Cancel",
-    "failed": "Could not change the status. Try again."
+    "failed": "Could not change the status. Try again.",
+    "flushFailed": "Your latest edit could not be saved, so nothing was published.",
+    "runsVersion": "Members will run version {{n}}.",
+    "runsDraft": "Members will run your draft as it is now.",
+    "showFaults": "Show what to fix"
   }
 }

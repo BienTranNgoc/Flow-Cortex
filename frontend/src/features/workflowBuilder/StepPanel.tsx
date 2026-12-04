@@ -44,8 +44,11 @@ interface StepPanelProps {
   readonly problems?: readonly ProblemKind[];
   /** Moves the editor to another step's name field, for a name more than one step carries. */
   readonly onFocusStepName?: (stepId: string) => void;
-  /** Filled with a function that sends the pending change at once, for Ctrl/Cmd+S. */
-  readonly flushRef?: MutableRefObject<(() => void) | null>;
+  /**
+   * Filled with a function that sends the pending change at once, for Ctrl/Cmd+S and publish. It
+   * resolves when the write has been answered and rejects when it was refused or failed.
+   */
+  readonly flushRef?: MutableRefObject<(() => Promise<void>) | null>;
 }
 
 // The head of `{step:HEAD...}`: an order or a name, up to the path or the closing brace.
@@ -184,6 +187,7 @@ export function StepPanel({
   });
   const saving = autosave.saving;
   const flushNow = autosave.flush;
+  const settleNow = autosave.settle;
 
   /** Settles one conflicting field with the typed text. */
   const save = (only: Field) => {
@@ -193,11 +197,11 @@ export function StepPanel({
 
   useEffect(() => {
     if (!flushRef) return;
-    flushRef.current = () => flushNow(true);
+    flushRef.current = settleNow;
     return () => {
       flushRef.current = null;
     };
-  }, [flushRef, flushNow]);
+  }, [flushRef, settleNow]);
 
   const fieldRefusal = (field: Field): RefusalText | undefined =>
     refusal?.fields.find((entry) => entry.field === field) ??

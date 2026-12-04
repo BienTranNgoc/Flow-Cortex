@@ -193,9 +193,28 @@
   color: var(--ink-2);
 }
 
-.wb-node__insert:hover {
+.wb-node__insert:hover,
+.wb-node__duplicate:hover {
   border-color: var(--primary);
   color: var(--ink);
+}
+
+/* Under the node, at its end, so it never covers the node's own button. */
+.wb-node__duplicate {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min, 2.75rem);
+  min-height: var(--target-min, 2.75rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  color: var(--ink-2);
 }
 
 .wb-node__button {

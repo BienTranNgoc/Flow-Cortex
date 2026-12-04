@@ -33,6 +33,7 @@ export interface BuilderApiOptions {
   estimatedCredits?: number;
   visibility?: 'private' | 'unlisted' | 'public';
   publishedVersionId?: string;
+  servedVersion?: number;
   /** Answers a call instead of the stateful default; return undefined to fall through. */
   override?: (call: RecordedCall) => FakeReply | undefined | Promise<FakeReply | undefined>;
 }
@@ -83,6 +84,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     name: state.name,
     visibility: options.visibility ?? 'private',
     ...(options.publishedVersionId ? { publishedVersionId: options.publishedVersionId } : {}),
+    ...(options.servedVersion === undefined ? {} : { servedVersion: options.servedVersion }),
     owned: options.owned ?? true,
     available: true,
     allowFork: false,

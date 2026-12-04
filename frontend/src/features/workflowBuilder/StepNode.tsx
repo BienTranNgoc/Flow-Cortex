@@ -1,4 +1,4 @@
-import { Plus, Warning } from '@phosphor-icons/react';
+import { Copy, Plus, Warning } from '@phosphor-icons/react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,6 +66,16 @@ export function StepNode({ id }: Readonly<NodeProps>) {
           ))}
         </span>
       )}
+      {/* Outside the one tab stop, like Insert: a keyboard owner presses `D` on the node instead. */}
+      <button
+        type="button"
+        className="wb-node__duplicate nodrag"
+        tabIndex={-1}
+        aria-label={t('workflowBuilder.list.duplicate', { name: info.name })}
+        onClick={() => context.onDuplicate(id)}
+      >
+        <Copy size={16} weight="bold" aria-hidden="true" />
+      </button>
       {/* Between this step and the next, or after the last: reached by pointer or by `A` on the node. */}
       <button
         type="button"

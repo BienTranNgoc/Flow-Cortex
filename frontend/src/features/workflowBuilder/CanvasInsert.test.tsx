@@ -30,6 +30,29 @@ describe('insert a step on the canvas', () => {
     expect(await screen.findAllByRole('button', { name: /^Step \d of 4/ })).toHaveLength(4);
   });
 
+  it('duplicates a step from the Duplicate button on its node, one POST right after it', async () => {
+    const { calls } = openCanvas();
+    const user = userEvent.setup();
+
+    await findNode(2);
+    const onNode = screen
+      .getAllByRole('button', { name: 'Duplicate B' })
+      .find((button) => button.closest('.wb-node'));
+    expect(onNode).toBeDefined();
+    expect(onNode).toHaveAttribute('tabindex', '-1');
+    await user.click(onNode as HTMLElement);
+
+    await waitFor(() =>
+      expect(writes(calls)).toEqual([
+        {
+          method: 'POST',
+          path: '/api/v1/workflows/w1/steps',
+          body: { type: 'echo', name: 'B (copy)', position: 3 },
+        },
+      ]),
+    );
+  });
+
   it('sends position 4 from the button after the last of three, and from A on the focused last node', async () => {
     const { calls } = openCanvas();
     const user = userEvent.setup();

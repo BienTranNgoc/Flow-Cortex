@@ -105,14 +105,15 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     return refetch();
   };
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const flushRef = useRef<(() => void) | null>(null);
+  const flushRef = useRef<(() => Promise<void>) | null>(null);
 
   // Ctrl/Cmd+S is the one shortcut that works anywhere on the page, and the browser's save dialog never opens.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (shortcutOf(event) !== 'save') return;
       event.preventDefault();
-      flushRef.current?.();
+      // A refused or failed save already shows in the panel's status line.
+      flushRef.current?.().catch(() => undefined);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -289,6 +290,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     try {
       const created = await add.mutateAsync(body);
       let currentId = created.id;
+      const root = created.id;
       history.record({
         label: t('workflowBuilder.history.labels.duplicate'),
         operation: 'deleteStep',
@@ -296,6 +298,10 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         undo: () => remove.mutateAsync(currentId ?? ''),
         redo: async () => {
           currentId = (await add.mutateAsync(body)).id;
+          if (root && currentId) {
+            rootOf.current.set(currentId, root);
+            liveId.current.set(root, currentId);
+          }
         },
       });
       setSelectedId(created.id ?? null);
@@ -434,7 +440,9 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       };
       await remove.mutateAsync(deletedId);
       let currentId: string | undefined;
-      // The step comes back under a new id: later edits of the old id follow it through these maps.
+      // The step comes back under a new id: later edits of the old id follow it through these maps,
+      // keyed by the first id the step ever had, so an entry recorded before an earlier re-creation still finds it.
+      const root = rootOf.current.get(deletedId) ?? deletedId;
       history.record({
         label: t('workflowBuilder.history.labels.delete'),
         operation: 'addStep',
@@ -443,8 +451,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         undo: async () => {
           currentId = (await add.mutateAsync(recreate)).id;
           if (currentId) {
-            rootOf.current.set(currentId, deletedId);
-            liveId.current.set(deletedId, currentId);
+            rootOf.current.set(currentId, root);
+            liveId.current.set(root, currentId);
           }
         },
         redo: () => remove.mutateAsync(currentId ?? deletedId),
@@ -606,6 +614,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         workflow={workflow}
         readiness={readiness}
         flush={() => flushRef.current?.()}
+        enqueue={enqueue}
       />
       <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
         <section className="wb-list" aria-labelledby={headingId}>

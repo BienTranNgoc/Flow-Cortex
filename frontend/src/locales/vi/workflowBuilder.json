@@ -355,6 +355,10 @@
     "unpublishMessage": "Thành viên sẽ không chạy được nữa. Các bước vẫn được giữ.",
     "unpublishConfirm": "Hủy xuất bản",
     "cancel": "Hủy",
-    "failed": "Không đổi được trạng thái. Hãy thử lại."
+    "failed": "Không đổi được trạng thái. Hãy thử lại.",
+    "flushFailed": "Chưa lưu được chỉnh sửa mới nhất nên chưa xuất bản.",
+    "runsVersion": "Thành viên sẽ chạy phiên bản {{n}}.",
+    "runsDraft": "Thành viên sẽ chạy bản nháp đúng như hiện tại.",
+    "showFaults": "Xem việc cần sửa"
   }
 }

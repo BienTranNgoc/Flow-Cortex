@@ -19,6 +19,7 @@ import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowVersionRepository;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -131,6 +132,25 @@ class WorkflowStepInsertTest {
         service.addStep(ANA, workflow.getId(), at(2, null));
 
         assertThat(steps.get(2).getInputRef()).isEqualTo("{step:1.title}");
+    }
+
+    @Test
+    void insertingBeforeAMediaFirstStepIsRefusedAtStepsOneTypeAndNothingChanges() {
+        List<WorkflowStep> steps = List.of(
+                new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "first", "probe", null),
+                new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 2, "second", "probe", null));
+        when(workflowRepository.findByIdAndDeletedAtIsNull(workflow.getId())).thenReturn(Optional.of(workflow));
+        when(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(steps);
+        when(stepRepository.findMaxStepOrder(workflow.getId())).thenReturn(2);
+
+        assertThatThrownBy(() -> service.addStep(ANA, workflow.getId(), at(1, null)))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath().toString())
+                        .contains("steps[1].type"));
+
+        verify(stepRepository, never()).save(any());
+        verify(stepRepository, never()).parkOrders(any(), any());
+        verify(stepRepository, never()).setOrder(any(), anyShort());
     }
 
     @Test

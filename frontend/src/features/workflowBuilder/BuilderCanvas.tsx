@@ -278,6 +278,7 @@ function CanvasBody({
     onActivate: setActiveId,
     reveal,
     onInsert,
+    onDuplicate: onDuplicateStep,
   };
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {

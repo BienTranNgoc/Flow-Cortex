@@ -75,6 +75,39 @@ class WorkflowStepInsertIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void insertingBeforeAMediaFirstStepAnswers400NamingStepsOneTypeAndLeavesTheListAsItWas() {
+        UserView owner = newUser("http-insert-media");
+        UUID workflowId = insertWorkflow(owner.id());
+        insertStep(workflowId, 1, "first", "probe");
+        insertStep(workflowId, 2, "second", "probe");
+        String token = loginAs(owner);
+
+        ResponseEntity<Map> refused = restTemplate.exchange(stepsPath(workflowId), HttpMethod.POST,
+                json(token, null, Map.of("type", "echo", "position", 1)), Map.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(errorsOf(refused)).containsKey("steps[1].type");
+        assertThat(namesInOrder(workflowId)).containsExactly("first", "second");
+    }
+
+    @Test
+    void aFractionalOrStringPositionAnswers400NamingPositionAndSavesNothing() {
+        UserView owner = newUser("http-insert-fraction");
+        UUID workflowId = insertWorkflow(owner.id());
+        insertStep(workflowId, 1, "A");
+        String token = loginAs(owner);
+
+        for (Object position : new Object[] {1.5, "1"}) {
+            ResponseEntity<Map> refused = restTemplate.exchange(stepsPath(workflowId), HttpMethod.POST,
+                    json(token, null, Map.of("type", "echo", "position", position)), Map.class);
+
+            assertThat(refused.getStatusCode()).as(String.valueOf(position)).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(errorsOf(refused)).containsKey("position");
+        }
+        assertThat(namesInOrder(workflowId)).containsExactly("A");
+    }
+
+    @Test
     void eightConcurrentInsertsAtPositionOneLeaveOrdersOneToEightWithNoGap() throws Exception {
         UserView owner = newUser("http-insert-race");
         UUID workflowId = insertWorkflow(owner.id());
@@ -124,8 +157,12 @@ class WorkflowStepInsertIT extends AbstractWorkflowHttpIT {
     }
 
     private void insertStep(UUID workflowId, int order, String name) {
+        insertStep(workflowId, order, name, "echo");
+    }
+
+    private void insertStep(UUID workflowId, int order, String name, String type) {
         jdbcTemplate.update("INSERT INTO workflow_step (id, workflow_id, step_order, name, type) "
-                + "VALUES (?, ?, ?, ?, 'echo')", UUID.randomUUID(), workflowId, order, name);
+                + "VALUES (?, ?, ?, ?, ?)", UUID.randomUUID(), workflowId, order, name, type);
     }
 
     private UUID insertWorkflow(UUID ownerId) {

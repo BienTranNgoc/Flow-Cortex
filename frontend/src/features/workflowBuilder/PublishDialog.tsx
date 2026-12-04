@@ -5,27 +5,41 @@ import type { WorkflowReadinessResponse, WorkflowResponse } from '@flow-cortex/a
 import { useModalDialog } from '../../lib/useModalDialog';
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
+import { READINESS_ID } from './ReadinessChecklist';
 import './WorkflowBuilderPage.css';
 
 interface PublishControlProps {
-  readonly workflow: Pick<WorkflowResponse, 'id' | 'status' | 'visibility' | 'estimatedCredits'>;
+  readonly workflow: Pick<
+    WorkflowResponse,
+    'id' | 'status' | 'visibility' | 'estimatedCredits' | 'servedVersion'
+  >;
   readonly readiness: {
     readonly data?: WorkflowReadinessResponse | undefined;
     readonly isError: boolean;
   };
-  /** Sends any text typed in a step panel before the request leaves (WB-611). */
-  readonly flush: () => void;
+  /**
+   * Sends any text typed in a step panel and resolves when it has been answered; rejects when it
+   * was refused or failed (WB-611). Absent when no panel is open.
+   */
+  readonly flush: () => Promise<void> | undefined;
+  /** The page's serial write queue, so publish goes out after every write already waiting. */
+  readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
 }
 
 /**
  * Publish a ready draft, or take a published workflow back to draft. Publishing is enabled only
  * when the readiness read says ready; an unknown readiness blocks it with the reason.
  */
-export function PublishControl({ workflow, readiness, flush }: Readonly<PublishControlProps>) {
+export function PublishControl({
+  workflow,
+  readiness,
+  flush,
+  enqueue,
+}: Readonly<PublishControlProps>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'flush' | 'publish' | null>(null);
   // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -55,16 +69,18 @@ export function PublishControl({ workflow, readiness, flush }: Readonly<PublishC
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
-    setFailed(false);
-    flush();
+    setFailed(null);
+    let stage: 'flush' | 'publish' = 'flush';
     try {
-      await builderUpdateWorkflow(workflow.id ?? '', {
-        status: published ? 'draft' : 'published',
-      });
-      await invalidateWorkflow(queryClient, workflow.id ?? '');
+      // Publishing must not outrun, or ignore a failure of, the text still waiting in a panel.
+      if (!published) await flush();
+      stage = 'publish';
+      const id = workflow.id ?? '';
+      await enqueue(() => builderUpdateWorkflow(id, { status: published ? 'draft' : 'published' }));
+      await invalidateWorkflow(queryClient, id);
       setOpen(false);
     } catch {
-      setFailed(true);
+      setFailed(stage);
     } finally {
       sending.current = false;
       setBusy(false);
@@ -79,15 +95,20 @@ export function PublishControl({ workflow, readiness, flush }: Readonly<PublishC
         aria-describedby={blocked && reason ? reasonId : undefined}
         onClick={() => {
           if (blocked) return;
-          setFailed(false);
+          setFailed(null);
           setOpen(true);
         }}
       >
         {published ? t('workflowBuilder.publish.unpublish') : t('workflowBuilder.publish.publish')}
       </button>
       {blocked && reason && (
-        <span id={reasonId} className="wb-publish__reason">
-          {reason}
+        <span className="wb-publish__reason">
+          <span id={reasonId}>{reason}</span>
+          {faults > 0 && (
+            <button type="button" onClick={() => document.getElementById(READINESS_ID)?.focus()}>
+              {t('workflowBuilder.publish.showFaults')}
+            </button>
+          )}
         </span>
       )}
       <dialog
@@ -111,13 +132,28 @@ export function PublishControl({ workflow, readiness, flush }: Readonly<PublishC
           <p>{t('workflowBuilder.publish.unpublishMessage')}</p>
         ) : (
           <>
-            <p>{t('workflowBuilder.publish.visibility', { visibility: workflow.visibility })}</p>
-            {typeof credits === 'number' && credits > 0 && (
+            <p>
+              {t('workflowBuilder.publish.visibility', {
+                visibility: t(`workflowBuilder.visibility.${workflow.visibility ?? 'private'}`),
+              })}
+            </p>
+            <p>
+              {typeof workflow.servedVersion === 'number'
+                ? t('workflowBuilder.publish.runsVersion', { n: workflow.servedVersion })
+                : t('workflowBuilder.publish.runsDraft')}
+            </p>
+            {typeof credits === 'number' && (
               <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
             )}
           </>
         )}
-        {failed && <p role="alert">{t('workflowBuilder.publish.failed')}</p>}
+        {failed && (
+          <p role="alert">
+            {failed === 'flush'
+              ? t('workflowBuilder.publish.flushFailed')
+              : t('workflowBuilder.publish.failed')}
+          </p>
+        )}
         <div className="wb-dialog__actions">
           <button type="button" disabled={busy} onClick={close}>
             {t('workflowBuilder.publish.cancel')}

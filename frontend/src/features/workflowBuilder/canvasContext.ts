@@ -24,6 +24,8 @@ export interface CanvasContextValue {
   readonly reveal: (stepId: string) => void;
   /** Opens the palette to add a step that takes `position`. */
   readonly onInsert: (position: number) => void;
+  /** Adds a copy of the step right after it. */
+  readonly onDuplicate: (stepId: string) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextValue | null>(null);
