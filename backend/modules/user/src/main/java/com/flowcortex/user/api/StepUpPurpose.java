@@ -11,7 +11,9 @@ public enum StepUpPurpose {
 
     PAT_CREATE(Duration.ofSeconds(300)),
     PHONE_CHANGE(Duration.ofSeconds(300)),
-    ACCOUNT_DELETION(Duration.ofSeconds(300));
+    ACCOUNT_DELETION(Duration.ofSeconds(300)),
+    TOTP_SETUP(Duration.ofSeconds(300)),
+    TOTP_ENABLE(Duration.ofSeconds(300));
 
     private final Duration ttl;
 

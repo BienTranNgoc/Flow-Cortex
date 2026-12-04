@@ -1,6 +1,84 @@
 {
   "menu": {
-    "paymentHistory": "Lịch sử thanh toán"
+    "paymentHistory": "Lịch sử thanh toán",
+    "invoiceDetails": "Thông tin xuất hoá đơn"
+  },
+  "profiles": {
+    "title": "Thông tin xuất hoá đơn",
+    "lede": "Tên, mã số thuế và địa chỉ mà hoá đơn được xuất cho. Mục mặc định được dùng trừ khi bạn chọn mục khác.",
+    "add": "Thêm thông tin xuất hoá đơn",
+    "listLabel": "Thông tin xuất hoá đơn của bạn",
+    "loadError": "Không tải được thông tin xuất hoá đơn của bạn.",
+    "retry": "Thử lại",
+    "limitReached": "Bạn chỉ lưu được tối đa {{max}} thông tin xuất hoá đơn. Hãy xoá bớt một thông tin để thêm mới.",
+    "empty": "Bạn chưa có thông tin xuất hoá đơn. Hãy thêm để chúng tôi xuất hoá đơn cho bạn.",
+    "default": "Mặc định",
+    "type": {
+      "personal": "Cá nhân",
+      "business": "Doanh nghiệp",
+      "household": "Hộ kinh doanh"
+    },
+    "field": {
+      "type": "Loại",
+      "legalName": "Tên trên hoá đơn",
+      "taxCode": "Mã số thuế",
+      "personalIdNumber": "Số định danh cá nhân",
+      "address": "Địa chỉ",
+      "email": "Email nhận hoá đơn",
+      "isDefault": "Dùng làm mặc định"
+    },
+    "hint": {
+      "legalName": "Biểu tượng cảm xúc sẽ bị loại khỏi tên khi xuất hoá đơn.",
+      "taxCode": "10 chữ số, hoặc 10 chữ số, dấu gạch ngang và 3 chữ số với chi nhánh.",
+      "personalIdNumber": "Số 12 chữ số trên thẻ căn cước công dân.",
+      "email": "Không bắt buộc."
+    },
+    "action": {
+      "edit": "Sửa",
+      "delete": "Xoá",
+      "setDefault": "Đặt làm mặc định",
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "cancel": "Huỷ"
+    },
+    "dialog": {
+      "createTitle": "Thêm thông tin xuất hoá đơn",
+      "editTitle": "Sửa thông tin xuất hoá đơn"
+    },
+    "confirmDelete": {
+      "title": "Xoá thông tin xuất hoá đơn này?",
+      "message": "{{name}} sẽ bị xoá khỏi tài khoản của bạn. Các hoá đơn đã xuất không bị ảnh hưởng.",
+      "confirm": "Xoá",
+      "busy": "Đang xoá…"
+    },
+    "error": {
+      "save": "Không lưu được. Vui lòng thử lại.",
+      "delete": "Không xoá được. Vui lòng thử lại.",
+      "setDefault": "Không đặt được mặc định. Vui lòng thử lại.",
+      "notFound": "Thông tin xuất hoá đơn này không còn tồn tại.",
+      "limitReached": "Bạn chỉ lưu được tối đa {{max}} thông tin xuất hoá đơn. Hãy xoá bớt một thông tin để thêm mới.",
+      "legalName": {
+        "required": "Nhập tên in trên hoá đơn.",
+        "tooLong": "Tên tối đa 400 ký tự.",
+        "unreadable": "Tên cần có ký tự đọc được; biểu tượng cảm xúc sẽ bị loại khỏi hoá đơn."
+      },
+      "taxCode": {
+        "required": "Nhập mã số thuế.",
+        "invalid": "Mã số thuế gồm 10 chữ số, có thể thêm dấu gạch ngang và 3 chữ số."
+      },
+      "personalIdNumber": {
+        "required": "Nhập số định danh cá nhân gồm 12 chữ số.",
+        "invalid": "Số định danh cá nhân phải gồm đúng 12 chữ số."
+      },
+      "address": {
+        "required": "Nhập địa chỉ.",
+        "tooLong": "Địa chỉ tối đa 500 ký tự."
+      },
+      "email": {
+        "invalid": "Nhập địa chỉ email hợp lệ.",
+        "tooLong": "Địa chỉ email tối đa 255 ký tự."
+      }
+    }
   },
   "amount": "{{amount}} ₫",
   "none": "Không có",
@@ -66,6 +144,47 @@
       "payment_failed": "Thanh toán thất bại",
       "payment_expired": "Thanh toán đã hết hạn",
       "code": "Mã nhà cung cấp {{code}}"
+    }
+  },
+  "refund": {
+    "title": "Hoàn tiền",
+    "invite": {
+      "days": "Bạn còn {{days}} ngày để yêu cầu hoàn tiền.",
+      "today": "Hôm nay là ngày cuối cùng bạn có thể yêu cầu hoàn tiền."
+    },
+    "request": "Yêu cầu hoàn tiền",
+    "processing": {
+      "line": "Yêu cầu hoàn tiền {{code}} của bạn đang được xử lý.",
+      "sent": "Đã gửi",
+      "cancel": "Huỷ yêu cầu",
+      "cancelling": "Đang huỷ…",
+      "cancelRefused": "Yêu cầu này đã được tiếp nhận xử lý nên không thể huỷ nữa.",
+      "cancelFailed": "Không thể huỷ yêu cầu. Vui lòng thử lại."
+    },
+    "rejected": {
+      "line": "Yêu cầu hoàn tiền {{code}} của bạn đã bị từ chối.",
+      "reason": "Lý do: {{reason}}"
+    },
+    "refused": {
+      "window_elapsed": "Thời hạn {{days}} ngày để yêu cầu hoàn tiền cho khoản thanh toán này đã kết thúc.",
+      "turn_limit_reached": "Bạn đã đạt giới hạn số yêu cầu hoàn tiền ({{limit}} yêu cầu trong mỗi kỳ {{months}} tháng). Bạn có thể gửi yêu cầu tiếp theo từ {{date}}.",
+      "turn_limit_reached_no_date": "Bạn đã đạt giới hạn số yêu cầu hoàn tiền ({{limit}} yêu cầu trong mỗi kỳ {{months}} tháng).",
+      "not_settled": "Khoản thanh toán này chưa hoàn tất nên chưa có gì để hoàn lại.",
+      "already_refunded": "Khoản thanh toán này đã được hoàn tiền hoặc đang trong quá trình hoàn tiền.",
+      "previously_rejected": "Yêu cầu hoàn tiền cho khoản thanh toán này đã bị từ chối nên không thể yêu cầu lại.",
+      "generic": "Không thể yêu cầu hoàn tiền cho khoản thanh toán này."
+    },
+    "policy": "Chính sách hoàn tiền",
+    "policyNewTab": "(mở trong tab mới)",
+    "dialog": {
+      "title": "Yêu cầu hoàn tiền",
+      "description": "Hãy cho chúng tôi biết vì sao bạn muốn hoàn lại khoản thanh toán này. Chúng tôi đọc mọi yêu cầu.",
+      "reasonLabel": "Lý do",
+      "reasonHint": "Nhập ít nhất {{min}} ký tự.",
+      "failure": "Không thể gửi yêu cầu của bạn. Nội dung vẫn được giữ lại; vui lòng thử lại.",
+      "cancel": "Đóng",
+      "send": "Gửi yêu cầu",
+      "sending": "Đang gửi…"
     }
   }
 }

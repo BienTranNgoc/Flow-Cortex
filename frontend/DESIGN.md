@@ -267,6 +267,13 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Shortcuts dialog: a native modal in the same `wb-dialog` shell, a description list with each key combination in a `kbd` and its action beside it, rows separated by a `line` rule; focus starts on Close and returns to the opener.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Explore
+
+- Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.
+- Toolbar: a `paper-2` bar with a `card-edge` edge and `md` radius holding the search field and the order select. The search field grows from a 240px basis (the Workflows list toolbar's value) and wraps above the select on a narrow screen.
+- Chips: `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
+- Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 280px), 1fr))`, so a narrow screen stacks them. A focused card takes `focus-ring`.
+
 ## Do's and Don'ts
 
 - Do take every colour from a token; no literal colour outside `tokens.css`.
