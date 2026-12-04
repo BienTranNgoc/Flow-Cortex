@@ -88,4 +88,33 @@ describe('useRunResume', () => {
     expect(queryClient.getQueryData<RunResponse>(['runs', 'r2'])?.id).toBe('r2');
     expect(queryClient.getQueryData<RunResponse>(['runs', 'r1'])?.status).toBe('error');
   });
+
+  it.each([
+    ['a run that is gone', 404, 'workflow.run.notFound'],
+    ['a workflow that is gone', 404, 'workflow.notFound'],
+    ['a state that changed', 409, 'workflow.runStep.notFailed'],
+  ])('marks the cached run stale after a refusal for %s', async (_name, status, code) => {
+    stubApi({
+      'POST /api/v1/runs/r1/steps/s1/retry': { status, body: { status, code, detail: 'x' } },
+    });
+    const { result, queryClient } = setup(() => useRetryStep('r1'));
+
+    await act(() => result.current.mutateAsync({ stepId: 's1' }).catch(() => undefined));
+
+    expect(queryClient.getQueryState(['runs', 'r1'])?.isInvalidated).toBe(true);
+  });
+
+  it('leaves the cached run alone after a refusal that changes nothing about it', async () => {
+    stubApi({
+      'POST /api/v1/runs/r1/steps/s1/retry': {
+        status: 409,
+        body: { status: 409, code: 'workflow.runStep.itemsRunning', detail: 'x' },
+      },
+    });
+    const { result, queryClient } = setup(() => useRetryStep('r1'));
+
+    await act(() => result.current.mutateAsync({ stepId: 's1' }).catch(() => undefined));
+
+    expect(queryClient.getQueryState(['runs', 'r1'])?.isInvalidated).toBe(false);
+  });
 });

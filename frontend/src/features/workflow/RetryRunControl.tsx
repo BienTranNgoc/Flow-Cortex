@@ -63,6 +63,17 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
   const fieldError = problem?.field === 'fromStepOrder' ? problem.message : undefined;
   const alert = problem && !fieldError && !problem.credits ? problem : undefined;
 
+  // The workflow of the run is gone: a retry cannot start, so only the message stays.
+  if (problem?.effect === 'gone') {
+    return (
+      <div className="run-retry">
+        <div role="alert" className="run-step-error run-retry-field">
+          <p>{problem.message}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="run-retry">
       <label htmlFor={selectId}>{t('runResume.run.fromStep')}</label>

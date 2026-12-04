@@ -61,10 +61,13 @@ export function StepFailureActions({
 
   const failed = status === 'error';
   const retryable = failed && step.failure?.retryable === true;
+  // The run or its workflow is gone: no action can work, only the message stays.
+  const gone = problem?.effect === 'gone';
   const canRetry =
-    retryable && step.failure?.recovery === 'retry' && problem?.effect !== 'hideRetry';
-  const canReset = retryable && problem?.effect !== 'hideRetryReset';
-  const canExecute = status === 'pending' && runStatus === 'error' && isNextToExecute(step, steps);
+    !gone && retryable && step.failure?.recovery === 'retry' && problem?.effect !== 'hideRetry';
+  const canReset = !gone && retryable && problem?.effect !== 'hideRetryReset';
+  const canExecute =
+    !gone && status === 'pending' && runStatus === 'error' && isNextToExecute(step, steps);
   const showRetry = canRetry && problem?.effect !== 'hideRetryReset';
   if (!showRetry && !canReset && !canExecute && !problem) return null;
 

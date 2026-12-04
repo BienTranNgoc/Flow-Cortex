@@ -9,7 +9,7 @@ import {
 } from '@flow-cortex/api-client';
 import type { RunResponse } from '@flow-cortex/api-client';
 import { invalidateBalance } from '../credits/useBalance';
-import { resumeProblem, type ResumeRoute } from './runResume/errorMap';
+import { resumeProblem, type ResumeEffect, type ResumeRoute } from './runResume/errorMap';
 
 /** Sent only after the member chose "Run anyway"; otherwise the call carries no body. */
 export interface Acknowledge {
@@ -19,6 +19,18 @@ export interface Acknowledge {
 function body(options: Acknowledge | undefined) {
   return options?.acknowledgeCost === true ? { acknowledgeCost: true } : undefined;
 }
+
+/**
+ * Refusals that mean the cached run no longer matches the server (changed state, a step that cannot
+ * be retried, or a run or workflow that is gone): the run is read again, so the page shows what the
+ * server holds, an error block when the run is gone.
+ */
+const staleEffects: ReadonlySet<ResumeEffect> = new Set<ResumeEffect>([
+  'refetch',
+  'gone',
+  'hideRetry',
+  'hideRetryReset',
+]);
 
 /**
  * A step call whose answer is the run itself: it replaces the cached copy the run page reads, and
@@ -40,8 +52,7 @@ function useStepResume(
       return invalidateBalance(queryClient);
     },
     onError: (error) => {
-      const effect = resumeProblem(error, route).effect;
-      if (effect === 'refetch' || effect === 'hideRetry' || effect === 'hideRetryReset') {
+      if (staleEffects.has(resumeProblem(error, route).effect)) {
         return queryClient.invalidateQueries({ queryKey: runKey, exact: true });
       }
       return undefined;
@@ -85,7 +96,7 @@ export function useRetryRun(runId: string) {
       return invalidateBalance(queryClient);
     },
     onError: (error) => {
-      if (resumeProblem(error, 'retryRun').effect === 'refetch') {
+      if (staleEffects.has(resumeProblem(error, 'retryRun').effect)) {
         return queryClient.invalidateQueries({ queryKey: ['runs', runId], exact: true });
       }
       return undefined;

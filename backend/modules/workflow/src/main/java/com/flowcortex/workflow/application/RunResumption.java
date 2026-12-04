@@ -151,9 +151,20 @@ public class RunResumption {
 
         RunStep step = steps.stream().filter(candidate -> candidate.getId().equals(stepId)).findFirst().orElseThrow();
         List<MediaJobInput> bound = mediaJobs.boundRunInputs(runId).stream().map(MediaAssetInput::input).toList();
+        short attempt = step.getAttempt();
         if (operation != Operation.RESET) {
             requireAvailable(steps);
             requireInputsStored(runId, bound, steps);
+        }
+        Optional<RunStep> companion = parallelClipCompanion(operation, run, steps, step);
+        if (operation != Operation.RESET) {
+            // The credit check comes after every state refusal that can be read without the run's lock. The
+            // running-items count is read here too, so a step with running items is refused as itemsRunning
+            // before it is priced; the same count is read again under the lock below, which stays the decider.
+            if (operation == Operation.RETRY && runStepRepository.countRunningChildrenOfAnyAttempt(stepId) > 0) {
+                logRefusal(operation, "items_running", runId, stepId, attempt);
+                throw conflict(new LocalizedMessage("workflow.runStep.itemsRunning"));
+            }
             // The same credit and readiness verdict as a start, over this one step; a refusal changes nothing.
             runStartGuards.checkDefs(callerId, run.getWorkflowId(), List.of(new StepDef(step.getStepOrder(),
                     step.getType(), step.getType(), step.getConfig(), step.getInputRef())),
@@ -161,8 +172,6 @@ public class RunResumption {
         }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
         String restoredInput = snapshotsUpload(steps, step) ? RunInputShape.storedInput(bound) : null;
-        short attempt = step.getAttempt();
-        Optional<RunStep> companion = parallelClipCompanion(operation, run, steps, step);
 
         transactionTemplate.executeWithoutResult(status -> {
             workflowRunRepository.lockById(runId);

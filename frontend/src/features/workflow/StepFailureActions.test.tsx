@@ -259,4 +259,19 @@ describe('StepFailureActions', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
   });
+
+  it('hides every action and reads the run again when the run is gone (S5-3)', async () => {
+    stubApi({
+      [RETRY]: { status: 404, body: { status: 404, code: 'workflow.run.notFound', detail: 'x' } },
+    });
+    const { queryClient } = renderActions(step());
+    queryClient.setQueryData(['runs', 'r1'], run([step()]));
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This run does not exist.');
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    expect(queryClient.getQueryState(['runs', 'r1'])?.isInvalidated).toBe(true);
+  });
 });

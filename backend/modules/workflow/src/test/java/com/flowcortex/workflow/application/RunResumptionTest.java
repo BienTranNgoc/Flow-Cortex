@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
+import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
@@ -202,6 +203,51 @@ class RunResumptionTest {
         verify(runStepRepository, never()).reArm(any(), any(), anyShort(), any());
         verify(workflowRunRepository, never()).reopen(any(), any());
         verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    void aZeroBalanceDoesNotHideAnItemsRunningRefusal() {
+        RunStep step = givenFailedIterateRun(true);
+        RunStartGuard guard = mock(RunStartGuard.class);
+        doThrow(new IllegalStateException("402")).when(guard).check(any(), any(), any(), any());
+        when(runStepRepository.countRunningChildrenOfAnyAttempt(step.getId())).thenReturn(1L);
+
+        assertThatThrownBy(() -> resumption(true, List.of(guard)).retryStep(ownerId, runId, step.getId(), false))
+                .isInstanceOf(ConflictException.class);
+
+        verify(guard, never()).check(any(), any(), any(), any());
+    }
+
+    @Test
+    void aZeroBalanceDoesNotHideASiblingClipFailedRefusal() {
+        UUID productVideoId = ProductVideoWorkflow.ID;
+        WorkflowRun run = new WorkflowRun(runId, productVideoId, ownerId, "in", NOW);
+        run.markError("clip failed", NOW);
+        List<RunStep> steps = new java.util.ArrayList<>();
+        for (int order = 1; order <= 6; order++) {
+            String type = order == 3 ? "generate_storyboard" : order >= 5 ? "generate_video" : "generate_speech";
+            String ref = order == 3 ? "{step:2}" : order >= 5 ? "{step:3.scenes}" : null;
+            RunStep step = new RunStep(UUID.randomUUID(), runId, (short) order, type, null, null, ref);
+            step.markRunning(NOW);
+            if (order < 5) {
+                step.markCompleted("in", "out", NOW);
+            } else {
+                // Both clips failed for their own reason: resuming one may not re-arm the other unasked.
+                step.markError("in", "provider_error", "clip failed", NOW);
+            }
+            steps.add(step);
+        }
+        when(workflowRunRepository.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runStepRepository.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(steps);
+        RunStartGuard guard = mock(RunStartGuard.class);
+        doThrow(new IllegalStateException("402")).when(guard).check(any(), any(), any(), any());
+
+        assertThatThrownBy(() -> resumption(true, List.of(guard)).retryStep(ownerId, runId, steps.get(4).getId(), false))
+                .isInstanceOf(ConflictException.class)
+                .extracting(error -> ((ConflictException) error).getCode())
+                .isEqualTo("workflow.runStep.siblingClipFailed");
+
+        verify(guard, never()).check(any(), any(), any(), any());
     }
 
     @Test

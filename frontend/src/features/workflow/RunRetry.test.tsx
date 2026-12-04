@@ -191,4 +191,47 @@ describe('Retry run', () => {
       message.id,
     );
   });
+
+  it('hides "Retry run" and keeps the message when the workflow of the run is gone (S5-18)', async () => {
+    stubApi({
+      [RETRY]: { status: 404, body: { status: 404, code: 'workflow.notFound', detail: 'x' } },
+      'GET /api/v1/runs/r1': { status: 200, body: run('error') },
+    });
+    renderControl();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry run' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The workflow of this run no longer exists.',
+    );
+    expect(screen.queryByRole('button', { name: 'Retry run' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'From step' })).not.toBeInTheDocument();
+  });
+
+  it('replaces the run page with the error block once the run is read again and is gone (S5-3)', async () => {
+    let gone = false;
+    stubApi({
+      'GET /api/v1/runs/r1': () =>
+        gone
+          ? { status: 404, body: { status: 404, code: 'workflow.run.notFound', detail: 'gone' } }
+          : { status: 200, body: run('error') },
+      'GET /api/v1/runs/r1/inputs': { status: 200, body: [] },
+    });
+    stubMatchMedia(true);
+    const { queryClient } = renderRoute(
+      '/workflows/:workflowId/runs/:runId',
+      '/workflows/w1/runs/r1',
+      <main>
+        <RunProgressPage />
+      </main>,
+    );
+    expect(await screen.findByRole('button', { name: 'Retry run' })).toBeInTheDocument();
+
+    // What useRunResume does after a step call answers 404 workflow.run.notFound.
+    gone = true;
+    await queryClient.invalidateQueries({ queryKey: ['runs', 'r1'], exact: true });
+
+    expect(await screen.findByText('gone')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry run' })).not.toBeInTheDocument();
+  });
 });
