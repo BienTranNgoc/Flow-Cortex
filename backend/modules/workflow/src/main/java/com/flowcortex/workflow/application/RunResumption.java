@@ -113,22 +113,24 @@ public class RunResumption {
      * @throws NotFoundException if the run or the step is not the caller's
      * @throws ConflictException if the run or step is not in a state the operation accepts, or the run's input files expired
      * @throws LocalizedStatusException 503 when workflows, the media engine or dubbing are switched off
+     * <p>Once the state refusals pass, the run-start guards judge this one step before it is re-armed (402 credits,
+     * 422 readiness, as a start); {@code acknowledgeCost} is the member's confirmation of a cost above the balance.
      */
-    public RunView retryStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.RETRY, callerId, runId, stepId);
+    public RunView retryStep(UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
+        return resume(Operation.RETRY, callerId, runId, stepId, acknowledgeCost);
     }
 
     /** Puts the failed step back to pending as its next attempt; nothing runs and the run stays failed. */
     public RunView resetStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.RESET, callerId, runId, stepId);
+        return resume(Operation.RESET, callerId, runId, stepId, false);
     }
 
     /** Starts the run's first step that has not completed, re-opening the run when it is failed. */
-    public RunView executeStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.EXECUTE, callerId, runId, stepId);
+    public RunView executeStep(UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
+        return resume(Operation.EXECUTE, callerId, runId, stepId, acknowledgeCost);
     }
 
-    private RunView resume(Operation operation, UUID callerId, UUID runId, UUID stepId) {
+    private RunView resume(Operation operation, UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
         WorkflowRun run = workflowRunRepository.findByIdAndOwnerId(runId, callerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
@@ -151,6 +153,10 @@ public class RunResumption {
         if (operation != Operation.RESET) {
             requireAvailable(steps);
             requireInputsStored(runId, bound, steps);
+            // The same credit and readiness verdict as a start, over this one step; a refusal changes nothing.
+            runStartGuards.checkDefs(callerId, run.getWorkflowId(), List.of(new StepDef(step.getStepOrder(),
+                    step.getType(), step.getType(), step.getConfig(), step.getInputRef())),
+                    new StartContext(acknowledgeCost));
         }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
         String restoredInput = snapshotsUpload(steps, step) ? RunInputShape.storedInput(bound) : null;

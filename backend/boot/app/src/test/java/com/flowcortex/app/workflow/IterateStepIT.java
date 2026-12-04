@@ -320,7 +320,7 @@ class IterateStepIT extends AbstractWorkflowHttpIT {
             insertItem(runId, parentId, 2, "error", null);
         });
 
-        runResumption.retryStep(owner.id(), runId, parentId);
+        runResumption.retryStep(owner.id(), runId, parentId, false);
         RunView run = pollUntil(owner.id(), runId, view -> "completed".equals(view.status()), TIMEOUT);
 
         assertThat(run.steps().get(0).output()).contains("\"results\":[\"a\",\"b\",\"c\"]");
@@ -355,7 +355,7 @@ class IterateStepIT extends AbstractWorkflowHttpIT {
             insertItem(runId, parentId, 2, "error", null);
         });
 
-        runResumption.retryStep(owner.id(), runId, parentId);
+        runResumption.retryStep(owner.id(), runId, parentId, false);
         pollUntil(owner.id(), runId, view -> "completed".equals(view.status()), TIMEOUT);
 
         List<Map<String, Object>> second = jdbc.queryForList("SELECT id, item_index, status, output FROM run_step "

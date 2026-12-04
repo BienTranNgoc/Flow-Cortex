@@ -56,6 +56,21 @@ class RunResumptionEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void withCreditsOffAStepRetryAcceptsTheOptionalBodyAndBehavesAsWithoutOne() {
+        UserView owner = newUser("resume-retry-body");
+        String token = loginAs(owner);
+        UUID runId = seedFailedRun(owner, "lease_expired");
+        UUID stepId = stepId(runId, 1);
+
+        ResponseEntity<RunResponseView> response = post(stepPath(runId, stepId, "retry"), token,
+                new StepResumeRequestView(true), RunResponseView.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(pollUntil(owner.id(), runId, run -> "completed".equals(run.status()), TIMEOUT).status())
+                .isEqualTo("completed");
+    }
+
+    @Test
     void resetLeavesTheRunFailedAndExecuteThenFinishesIt() {
         UserView owner = newUser("resume-reset-execute");
         String token = loginAs(owner);
@@ -197,5 +212,8 @@ class RunResumptionEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     record RetryRunRequestView(Integer fromStepOrder, Boolean acknowledgeCost) {
+    }
+
+    record StepResumeRequestView(Boolean acknowledgeCost) {
     }
 }
