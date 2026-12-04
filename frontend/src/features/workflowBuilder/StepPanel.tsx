@@ -27,6 +27,8 @@ interface StepPanelProps {
   readonly order: number;
   readonly onSave: (stepId: string, body: StepEditBody) => Promise<unknown>;
   readonly onClose: () => void;
+  /** Adds a copy of this step right after it. */
+  readonly onDuplicate: () => void;
   /** Opens another step's panel, for the readers that block a rename. */
   readonly onSelectStep: (stepId: string) => void;
   /** Refetches the workflow and what hangs off it; typed text is untouched. */
@@ -55,6 +57,7 @@ export function StepPanel({
   order,
   onSave,
   onClose,
+  onDuplicate,
   onSelectStep,
   onReload,
   onForbidden,
@@ -247,9 +250,14 @@ export function StepPanel({
           {t('workflowBuilder.panel.heading', { order })}
           <span className="wb-panel__type">{stepTypeLabel(t, step.type ?? '')}</span>
         </h2>
-        <button type="button" onClick={onClose}>
-          {t('workflowBuilder.panel.close')}
-        </button>
+        <span className="wb-panel__head-actions">
+          <button type="button" onClick={onDuplicate}>
+            {t('workflowBuilder.panel.duplicate')}
+          </button>
+          <button type="button" onClick={onClose}>
+            {t('workflowBuilder.panel.close')}
+          </button>
+        </span>
       </div>
       {gone && (
         <div ref={noticeRef} tabIndex={-1}>

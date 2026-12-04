@@ -19,7 +19,13 @@ import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
-import { builderUpdateWorkflow, stepRevertBody, type StepEditBody } from './builderApi';
+import {
+  builderUpdateWorkflow,
+  stepRevertBody,
+  storedConfig,
+  type StepCreateBody,
+  type StepEditBody,
+} from './builderApi';
 import { mapRefusal, type Refusal } from './builderErrors';
 import { invalidateWorkflow } from './builderKeys';
 import { isTypingTarget, shortcutOf } from './builderShortcuts';
@@ -28,6 +34,8 @@ import { ReadsFromDialog } from './ReadsFromDialog';
 import { referenceText } from './referenceText';
 import { RefusalLine } from './RefusalLine';
 import { stepDisplayName } from './stepCatalog';
+import { PublishControl } from './PublishDialog';
+import { ReadinessChecklist } from './ReadinessChecklist';
 import { StatusLine } from './StatusLine';
 import { StepList } from './StepList';
 import { StepPalette } from './StepPalette';
@@ -38,6 +46,7 @@ import { UnsavedTextBlock } from './UnsavedTextBlock';
 import { HistoryReplayError, useBuilderHistory } from './useBuilderHistory';
 import { useBuilderSteps } from './useBuilderSteps';
 import { useBuilderWorkflow, useReloadBuilder } from './useBuilderWorkflow';
+import { useReadiness } from './useReadiness';
 import { useWorkflowGraph } from './useWorkflowGraph';
 import { WorkflowSettings } from './WorkflowSettings';
 import './WorkflowBuilderPage.css';
@@ -59,6 +68,9 @@ const defaultView = (): View =>
     : 'list';
 
 const KEY = 'workflowBuilder.errors.';
+
+/** Appended to the name of a copied step; the whole name stays within the server's 255. */
+const COPY_SUFFIX = ' (copy)';
 
 const refusalText = (t: TFunction, r: Refusal) =>
   [t(r.key, r.params), r.serverLine].filter(Boolean).join(' ');
@@ -86,6 +98,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   const refetch = useReloadBuilder(workflowId);
   const { add, edit, remove, reorder, optimisticIds, enqueue } = useBuilderSteps(workflowId);
   const history = useBuilderHistory();
+  const readiness = useReadiness(workflowId);
   /** Every reload replaces the steps from the server, so undo and redo entries naming old ids or orders are dropped. */
   const reload = () => {
     history.clear();
@@ -107,6 +120,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [addRefusal, setAddRefusal] = useState<Refusal | null>(null);
+  /** The order the next added step takes; null appends. */
+  const [insertAt, setInsertAt] = useState<number | null>(null);
   const [listRefusal, setListRefusal] = useState<Refusal | null>(null);
   const [blocked, setBlocked] = useState<BlockedDelete | null>(null);
   // Set once any write answers 403: the typed text that was not saved (may be empty).
@@ -208,6 +223,14 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
 
   const openPalette = () => {
     setAddRefusal(null);
+    setInsertAt(null);
+    setPaletteOpen(true);
+  };
+
+  /** Opens the palette for a step that will take `position`; the server renumbers the later steps. */
+  const openPaletteAt = (position: number) => {
+    setAddRefusal(null);
+    setInsertAt(position);
     setPaletteOpen(true);
   };
 
@@ -215,7 +238,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     lastAdd.current = { type, name };
     setAddRefusal(null);
     try {
-      const body = name ? { type, name } : { type };
+      const base: StepCreateBody = name ? { type, name } : { type };
+      const body = insertAt === null ? base : { ...base, position: insertAt };
       const created = await add.mutateAsync(body);
       let currentId = created.id;
       const root = created.id;
@@ -233,6 +257,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         },
       });
       setPaletteOpen(false);
+      setInsertAt(null);
       setSelectedId(created.id ?? null);
       setPendingFocus('name');
     } catch (error) {
@@ -242,6 +267,43 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         return;
       }
       setAddRefusal(mapRefusal('addStep', error, { max: ordered.length + 1 }));
+      // A refused position means the list moved under the owner: read what is there now.
+      if (insertAt !== null) void invalidateWorkflow(queryClient, workflowId);
+    }
+  };
+
+  /** One new step that copies `step`, placed right after it and selected. */
+  const duplicateStep = async (step: WorkflowStepResponse) => {
+    const index = ordered.findIndex((entry) => entry.id === step.id);
+    if (index < 0) return;
+    const config = storedConfig(step);
+    const body: StepCreateBody = {
+      type: step.type ?? '',
+      position: index + 2,
+      ...(step.name
+        ? { name: `${step.name.slice(0, 255 - COPY_SUFFIX.length)}${COPY_SUFFIX}` }
+        : {}),
+      ...(step.inputRef ? { inputRef: step.inputRef } : {}),
+      ...(config ? { config } : {}),
+    };
+    try {
+      const created = await add.mutateAsync(body);
+      let currentId = created.id;
+      history.record({
+        label: t('workflowBuilder.history.labels.duplicate'),
+        operation: 'deleteStep',
+        stepId: () => currentId,
+        undo: () => remove.mutateAsync(currentId ?? ''),
+        redo: async () => {
+          currentId = (await add.mutateAsync(body)).id;
+        },
+      });
+      setSelectedId(created.id ?? null);
+      setAnnouncement(t('workflowBuilder.list.duplicated', { name: stepDisplayName(t, step) }));
+      setPendingFocus('name');
+    } catch (error) {
+      if (isForbidden(error)) setOwnerOnlyText('');
+      else setListRefusal(mapRefusal('addStep', error, { max: ordered.length + 1 }));
     }
   };
 
@@ -361,7 +423,32 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     const neighbour = ordered[index + 1] ?? ordered[index - 1];
     setDeleteRefusal(null);
     try {
-      await remove.mutateAsync(step.id);
+      const deletedId = step.id;
+      const config = storedConfig(step);
+      const recreate: StepCreateBody = {
+        type: step.type ?? '',
+        position: index + 1,
+        ...(step.name ? { name: step.name } : {}),
+        ...(step.inputRef ? { inputRef: step.inputRef } : {}),
+        ...(config ? { config } : {}),
+      };
+      await remove.mutateAsync(deletedId);
+      let currentId: string | undefined;
+      // The step comes back under a new id: later edits of the old id follow it through these maps.
+      history.record({
+        label: t('workflowBuilder.history.labels.delete'),
+        operation: 'addStep',
+        redoOperation: 'deleteStep',
+        stepId: () => currentId ?? deletedId,
+        undo: async () => {
+          currentId = (await add.mutateAsync(recreate)).id;
+          if (currentId) {
+            rootOf.current.set(currentId, deletedId);
+            liveId.current.set(deletedId, currentId);
+          }
+        },
+        redo: () => remove.mutateAsync(currentId ?? deletedId),
+      });
       setDeleting(null);
       setBlocked(null);
       if (selectedId === step.id) setSelectedId(null);
@@ -421,7 +508,11 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         setOwnerOnlyText('');
         return;
       }
-      const refusal = mapRefusal(error.entry.operation, error.cause);
+      const operation =
+        direction === 'redo'
+          ? (error.entry.redoOperation ?? error.entry.operation)
+          : error.entry.operation;
+      const refusal = mapRefusal(operation, error.cause);
       const blockedStep = ordered.find((step) => step.id === error.entry.stepId?.());
       if (refusal.key === `${KEY}referenced` && blockedStep?.id) {
         const readers = await findReaders(queryClient, workflowId, blockedStep.id);
@@ -442,11 +533,18 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     const action = shortcutOf(event);
     const selectedIndex = ordered.findIndex((step) => step.id === selectedId);
     if (!action || action === 'save') return;
-    if (action === 'delete' || action === 'moveUp' || action === 'moveDown') {
+    if (
+      action === 'delete' ||
+      action === 'duplicate' ||
+      action === 'moveUp' ||
+      action === 'moveDown'
+    ) {
       if (selectedIndex < 0) return;
     }
     event.preventDefault();
     if (action === 'add') openPalette();
+    else if (action === 'duplicate')
+      void duplicateStep(ordered[selectedIndex] as WorkflowStepResponse);
     else if (action === 'help') setShortcutsOpen(true);
     else if (action === 'undo' || action === 'redo') void runHistory(action);
     else if (action === 'delete') {
@@ -478,6 +576,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         setDeleteRefusal(null);
         setDeleting(step);
       }}
+      onDuplicate={(step) => void duplicateStep(step)}
       onAdd={openPalette}
       emptyRef={emptyRef}
     />
@@ -497,6 +596,17 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         }
       />
       <StatusLine workflow={workflow} />
+      <ReadinessChecklist
+        workflowId={workflowId}
+        steps={ordered}
+        onGoToStep={setSelectedId}
+        onAddStep={openPalette}
+      />
+      <PublishControl
+        workflow={workflow}
+        readiness={readiness}
+        flush={() => flushRef.current?.()}
+      />
       <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
         <section className="wb-list" aria-labelledby={headingId}>
           <div className="wb-list__head">
@@ -585,6 +695,11 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
                   onReadsFrom={setReadsFromId}
                   onConnect={(source, target) => void connect(source, target)}
                   onReorder={dragOrder}
+                  onInsert={openPaletteAt}
+                  onDuplicateStep={(stepId) => {
+                    const step = ordered.find((entry) => entry.id === stepId);
+                    if (step) void duplicateStep(step);
+                  }}
                 />
               </Suspense>
             </>
@@ -609,6 +724,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             onSave={editStep}
             flushRef={flushRef}
             onClose={() => setSelectedId(null)}
+            onDuplicate={() => void duplicateStep(selected)}
             onSelectStep={setSelectedId}
             onReload={() => void reload()}
             onForbidden={setOwnerOnlyText}
@@ -637,6 +753,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         open={paletteOpen}
         busy={add.isPending}
         refusal={addRefusal}
+        unavailable={readiness.data?.unavailableTypes}
         onClose={() => setPaletteOpen(false)}
         onChoose={(type, name) => void addStep(type, name)}
         onRetry={retryAdd}

@@ -18,6 +18,8 @@ export interface HistoryEntry {
   readonly label: string;
   /** What the replayed requests are, so a refusal is worded as that operation's. */
   readonly operation: BuilderOperation;
+  /** What the redo is, when it differs from the undo (deleting a step is undone by adding it back). */
+  readonly redoOperation?: BuilderOperation;
   readonly undo: () => Promise<unknown>;
   readonly redo: () => Promise<unknown>;
   /** The step a refused undo or redo concerns, for the readers dialog. */

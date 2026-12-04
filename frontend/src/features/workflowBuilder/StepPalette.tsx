@@ -16,6 +16,8 @@ interface StepPaletteProps {
   readonly busy: boolean;
   /** The server's refusal of the last add, shown above the list. */
   readonly refusal: Refusal | null;
+  /** Types this server cannot run right now: listed, but not chosen. Empty until the readiness read answers. */
+  readonly unavailable?: readonly string[] | undefined;
   readonly onClose: () => void;
   readonly onChoose: (type: string, name: string | undefined) => void;
   /** Repeats the refused add after a network failure. */
@@ -28,6 +30,7 @@ export function StepPalette({
   open,
   busy,
   refusal,
+  unavailable = [],
   onClose,
   onChoose,
   onRetry,
@@ -128,21 +131,29 @@ export function StepPalette({
                   {t(`workflowBuilder.palette.groups.${group}`)}
                 </h3>
                 <ul className="wb-palette__list">
-                  {entries.map((entry) => (
-                    <li key={entry.type}>
-                      <button
-                        type="button"
-                        className="wb-palette__type"
-                        aria-disabled={busy || undefined}
-                        onClick={() => {
-                          if (busy) return;
-                          onChoose(entry.type, name.trim() || undefined);
-                        }}
-                      >
-                        {stepTypeLabel(t, entry.type)}
-                      </button>
-                    </li>
-                  ))}
+                  {entries.map((entry) => {
+                    const off = unavailable.includes(entry.type);
+                    return (
+                      <li key={entry.type}>
+                        <button
+                          type="button"
+                          className="wb-palette__type"
+                          aria-disabled={busy || off || undefined}
+                          onClick={() => {
+                            if (busy || off) return;
+                            onChoose(entry.type, name.trim() || undefined);
+                          }}
+                        >
+                          {stepTypeLabel(t, entry.type)}
+                          {off && (
+                            <span className="wb-palette__off">
+                              {t('workflowBuilder.palette.unavailable')}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             );

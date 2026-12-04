@@ -79,6 +79,9 @@
     "edit": "Sửa {{name}}",
     "editShort": "Sửa",
     "delete": "Xóa {{name}}",
+    "duplicate": "Nhân bản {{name}}",
+    "duplicateShort": "Nhân bản",
+    "duplicated": "Đã nhân bản bước {{name}}",
     "moved": "Bước {{name}} đã chuyển tới vị trí {{position}} trên {{total}}",
     "removed": "Đã xóa bước {{name}}",
     "deleteTitle": "Xóa bước này?",
@@ -93,6 +96,7 @@
     "count_one": "{{count}} loại bước",
     "count_other": "{{count}} loại bước",
     "none": "Không có loại bước phù hợp.",
+    "unavailable": "Máy chủ chưa chạy được loại này lúc này",
     "close": "Đóng",
     "groups": {
       "basic": "Cơ bản",
@@ -103,6 +107,7 @@
   },
   "panel": {
     "heading": "Bước {{order}}",
+    "duplicate": "Nhân bản bước",
     "name": "Tên",
     "inputRef": "Tham chiếu đầu vào",
     "config": "Cài đặt (JSON)",
@@ -185,7 +190,8 @@
   },
   "canvas": {
     "heading": "Canvas quy trình",
-    "hint": "Phím mũi tên di chuyển giữa các bước. Alt cùng mũi tên dời bước. C chọn bước mà nó đọc kết quả. Delete xóa bước. Escape rời khỏi canvas.",
+    "hint": "Phím mũi tên di chuyển giữa các bước. Alt cùng mũi tên dời bước. A thêm một bước sau nó. D nhân bản nó. C chọn bước mà nó đọc kết quả. Delete xóa bước. Escape rời khỏi canvas.",
+    "insertHere": "Chèn bước vào đây, sau bước {{order}}",
     "loading": "Đang tải canvas",
     "loadFailed": "Không tải được canvas.",
     "retry": "Thử lại",
@@ -280,7 +286,9 @@
       "add": "thêm một bước",
       "edit": "sửa một bước",
       "reorder": "di chuyển một bước",
-      "rename": "đổi tên quy trình"
+      "rename": "đổi tên quy trình",
+      "delete": "xóa một bước",
+      "duplicate": "nhân bản một bước"
     }
   },
   "autosave": {
@@ -297,6 +305,7 @@
     "close": "Đóng",
     "actions": {
       "add": "Thêm bước",
+      "duplicate": "Nhân bản bước đang chọn",
       "delete": "Xóa bước đang chọn",
       "moveUp": "Đưa bước đang chọn lên",
       "moveDown": "Đưa bước đang chọn xuống",
@@ -317,5 +326,35 @@
     "loading": "Đang so sánh bản nháp với phiên bản đã lưu",
     "failed": "Không so sánh được bản nháp với phiên bản đã lưu",
     "retry": "Thử lại"
+  },
+  "readiness": {
+    "heading": "Sẵn sàng chạy chưa?",
+    "ready": "Sẵn sàng chạy",
+    "fix_one": "{{count}} việc cần sửa",
+    "fix_other": "{{count}} việc cần sửa",
+    "workflow": "Quy trình",
+    "step": "Bước {{order}} {{name}}",
+    "goTo": "Đi tới bước",
+    "addStep": "Thêm bước",
+    "loading": "Đang kiểm tra quy trình có chạy được không",
+    "failed": "Không kiểm tra được quy trình có chạy được không",
+    "retry": "Thử lại"
+  },
+  "publish": {
+    "publish": "Xuất bản",
+    "unpublish": "Hủy xuất bản",
+    "unknown": "Chưa rõ trạng thái sẵn sàng",
+    "faults_one": "{{count}} việc cần sửa trước",
+    "faults_other": "{{count}} việc cần sửa trước",
+    "publishTitle": "Xuất bản quy trình này?",
+    "publishConfirm": "Xuất bản",
+    "visibility": "Chế độ hiển thị: {{visibility}}",
+    "cost_one": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
+    "cost_other": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
+    "unpublishTitle": "Hủy xuất bản quy trình này?",
+    "unpublishMessage": "Thành viên sẽ không chạy được nữa. Các bước vẫn được giữ.",
+    "unpublishConfirm": "Hủy xuất bản",
+    "cancel": "Hủy",
+    "failed": "Không đổi được trạng thái. Hãy thử lại."
   }
 }

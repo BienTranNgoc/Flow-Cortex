@@ -427,18 +427,34 @@ describe('undo and redo on the page', () => {
     expect(isDisabled(undoButton())).toBe(false);
   });
 
-  it('does not record a deleted step', async () => {
-    stubBuilderApi({ steps: STEPS });
+  it('undoes a deleted step by adding it back at its position, and redoes by deleting it again', async () => {
+    const { calls } = stubBuilderApi({ steps: STEPS });
     const user = open();
-    await user.click(await screen.findByRole('button', { name: 'Delete C' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete Greet' }));
     await user.click(
       within(screen.getByRole('dialog', { name: 'Delete this step?' })).getByRole('button', {
         name: 'Delete',
       }),
     );
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit C' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Greet' })).toBeNull());
+    expect(isDisabled(undoButton())).toBe(false);
 
-    expect(isDisabled(undoButton())).toBe(true);
+    await user.click(undoButton());
+    await screen.findByRole('button', { name: 'Edit Greet' });
+    const order = screen
+      .getAllByRole('button', { name: /^Edit / })
+      .map((button) => button.getAttribute('aria-label'));
+
+    expect(order).toEqual(['Edit A', 'Edit Greet', 'Edit C']);
+    expect(writes(calls).at(-1)).toEqual({
+      method: 'POST',
+      path: '/api/v1/workflows/w1/steps',
+      body: { type: 'echo', name: 'Greet', position: 2 },
+    });
+
+    await user.click(redoButton());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Greet' })).toBeNull());
+    expect(writes(calls).at(-1)?.method).toBe('DELETE');
   });
 
   it('words a refused undo of a step rename as a name still referenced, not a concurrent update', async () => {

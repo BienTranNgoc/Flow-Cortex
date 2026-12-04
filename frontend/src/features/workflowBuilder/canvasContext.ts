@@ -22,6 +22,8 @@ export interface CanvasContextValue {
   readonly onActivate: (stepId: string) => void;
   /** Keyboard focus brings its node whole into the canvas. */
   readonly reveal: (stepId: string) => void;
+  /** Opens the palette to add a step that takes `position`. */
+  readonly onInsert: (position: number) => void;
 }
 
 export const CanvasContext = createContext<CanvasContextValue | null>(null);

@@ -79,6 +79,9 @@
     "edit": "Edit {{name}}",
     "editShort": "Edit",
     "delete": "Delete {{name}}",
+    "duplicate": "Duplicate {{name}}",
+    "duplicateShort": "Copy",
+    "duplicated": "Step {{name}} duplicated",
     "moved": "Step {{name}} moved to position {{position}} of {{total}}",
     "removed": "Step {{name}} deleted",
     "deleteTitle": "Delete this step?",
@@ -93,6 +96,7 @@
     "count_one": "{{count}} step type",
     "count_other": "{{count}} step types",
     "none": "No step type matches.",
+    "unavailable": "Not available on this server right now",
     "close": "Close",
     "groups": {
       "basic": "Basic",
@@ -103,6 +107,7 @@
   },
   "panel": {
     "heading": "Step {{order}}",
+    "duplicate": "Duplicate step",
     "name": "Name",
     "inputRef": "Input reference",
     "config": "Settings (JSON)",
@@ -185,7 +190,8 @@
   },
   "canvas": {
     "heading": "Workflow canvas",
-    "hint": "Arrow keys move between steps. Alt with an arrow moves the step. C chooses what it reads from. Delete removes it. Escape leaves the canvas.",
+    "hint": "Arrow keys move between steps. Alt with an arrow moves the step. A adds a step after it. D duplicates it. C chooses what it reads from. Delete removes it. Escape leaves the canvas.",
+    "insertHere": "Insert step here, after step {{order}}",
     "loading": "Loading the canvas",
     "loadFailed": "Could not load the canvas.",
     "retry": "Retry",
@@ -280,7 +286,9 @@
       "add": "added a step",
       "edit": "edited a step",
       "reorder": "moved a step",
-      "rename": "renamed the workflow"
+      "rename": "renamed the workflow",
+      "delete": "deleted a step",
+      "duplicate": "duplicated a step"
     }
   },
   "autosave": {
@@ -297,6 +305,7 @@
     "close": "Close",
     "actions": {
       "add": "Add step",
+      "duplicate": "Duplicate the selected step",
       "delete": "Delete the selected step",
       "moveUp": "Move the selected step up",
       "moveDown": "Move the selected step down",
@@ -317,5 +326,35 @@
     "loading": "Comparing your draft with the saved version",
     "failed": "Could not compare your draft with the saved version",
     "retry": "Retry"
+  },
+  "readiness": {
+    "heading": "Ready to run?",
+    "ready": "Ready to run",
+    "fix_one": "{{count}} thing to fix",
+    "fix_other": "{{count}} things to fix",
+    "workflow": "Workflow",
+    "step": "Step {{order}} {{name}}",
+    "goTo": "Go to step",
+    "addStep": "Add step",
+    "loading": "Checking if the workflow can run",
+    "failed": "Could not check if the workflow can run",
+    "retry": "Retry"
+  },
+  "publish": {
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "unknown": "Readiness unknown",
+    "faults_one": "{{count}} thing to fix first",
+    "faults_other": "{{count}} things to fix first",
+    "publishTitle": "Publish this workflow?",
+    "publishConfirm": "Publish",
+    "visibility": "Visibility: {{visibility}}",
+    "cost_one": "A run costs about {{count}} credit",
+    "cost_other": "A run costs about {{count}} credits",
+    "unpublishTitle": "Unpublish this workflow?",
+    "unpublishMessage": "Members will no longer be able to run it. Your steps are kept.",
+    "unpublishConfirm": "Unpublish",
+    "cancel": "Cancel",
+    "failed": "Could not change the status. Try again."
   }
 }

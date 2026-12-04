@@ -1,6 +1,6 @@
 # Trình soạn quy trình
 
-**Trạng thái: đang triển khai theo lát.** Lát 1 (soạn theo danh sách) và lát canvas (chọn, sắp xếp, nối bước bằng chuột hoặc bàn phím) đã có mã và test ở `frontend/src/features/workflowBuilder`. Nút "Chèn bước tại đây" trên cạnh của canvas, biểu mẫu theo schema, tham chiếu bằng `@`, kiểm tra sẵn sàng, xuất bản, hoàn tác và lưu tự động là **dự kiến** và chưa mô tả ở đây.
+**Trạng thái: đang triển khai theo lát.** Lát 1 (soạn theo danh sách) và lát canvas (chọn, sắp xếp, nối bước bằng chuột hoặc bàn phím) đã có mã và test ở `frontend/src/features/workflowBuilder`. Chèn bước tại một vị trí (backend nhận `position`), nút "Chèn bước tại đây" trên canvas, kiểm tra sẵn sàng, nút Xuất bản và Hủy xuất bản, hoàn tác (cả xóa bước), nhân bản bước, phím tắt và lưu tự động đã có mã và test. Biểu mẫu theo schema, tham chiếu bằng `@` và lưu phiên bản kèm xuất bản phiên bản là **dự kiến** hoặc đang chờ và chưa mô tả ở đây.
 
 ## UC-WB-01 — Soạn quy trình theo danh sách bước
 
@@ -28,6 +28,13 @@
 - **Thu phóng** — Phóng to, Thu nhỏ và Vừa khung có tên truy cập; Phóng to và Thu nhỏ dùng `aria-disabled` ở giới hạn. Khi người dùng bật giảm chuyển động, mọi thay đổi khung nhìn có thời lượng 0.
 - **Kết quả** — Quy trình có thứ tự và các tham chiếu đúng, nhìn thấy được trên canvas mà không phải đọc JSON.
 
+### Chèn bước tại một vị trí
+
+- Yêu cầu thêm bước `POST /api/v1/workflows/{id}/steps` nhận thêm trường `position` (số nguyên, bắt đầu từ 1). Không gửi `position` thì bước được thêm vào cuối như trước.
+- `position` hợp lệ từ 1 đến số bước hiện có cộng một. Giá trị 0, số âm hoặc lớn hơn số bước cộng một bị từ chối bằng `400` ở khóa `position`, chữ theo ngôn ngữ của người gọi, và không có bước nào đổi.
+- Các bước từ vị trí đó trở đi lùi xuống một thứ tự. Máy chủ làm việc này trong một giao dịch, dùng chung bộ tính lại thứ tự với xóa bước và đổi thứ tự; các tham chiếu `{step:N}` trỏ tới những bước đã lùi được viết lại theo số mới, và nếu bước chèn làm một tham chiếu trỏ tới bước đứng sau nó thì yêu cầu bị từ chối như các thao tác khác.
+- Trên canvas, mỗi nút có nút "Chèn bước vào đây, sau bước N" ở khoảng trống bên phải, kể cả nút cuối. Bấm nút (hoặc `A` khi nút có tiêu điểm) mở bảng chọn loại bước; chọn một loại gửi đúng một `POST` có `position` bằng N cộng một. Sau nút cuối `position` bằng số bước cộng một, tức là thêm vào cuối. Máy chủ từ chối `position` (danh sách đã đổi ở nơi khác) thì lời từ chối hiện trong bảng chọn và danh sách được tải lại.
+
 ### Phím tắt trên canvas
 
 Canvas là một điểm dừng Tab; trong đó các phím dùng tiêu điểm cuốn (roving). Phím chữ chỉ có tác dụng khi tiêu điểm đang ở một nút của canvas, nên gõ `a` hoặc `c` trong ô tên không mở gì.
@@ -37,7 +44,8 @@ Canvas là một điểm dừng Tab; trong đó các phím dùng tiêu điểm c
 | ← và → | Chuyển tiêu điểm sang nút trước hoặc nút sau |
 | Enter hoặc Space | Chọn bước và mở bảng bước |
 | Alt + ← hoặc Alt + → | Chuyển bước lên trước hoặc xuống sau, tiêu điểm ở lại nút vừa chuyển |
-| `A` | Chèn bước sau bước đang chọn (dự kiến, cần backend nhận `position`) |
+| `A` | Mở bảng chọn loại bước để chèn một bước ngay sau nút đang có tiêu điểm (`position` bằng thứ tự nút cộng một) |
+| `D` | Nhân bản bước ở nút đang có tiêu điểm |
 | `C` | Mở "Đọc từ" cho bước đang chọn |
 | Delete | Mở hộp xác nhận xóa bước |
 | Escape hoặc Tab | Rời canvas; Escape đưa tiêu điểm về tiêu đề canvas, Tab sang điều khiển kế tiếp |
@@ -46,7 +54,11 @@ Canvas là một điểm dừng Tab; trong đó các phím dùng tiêu điểm c
 
 ### Hoàn tác và làm lại
 
-Trang giữ trong bộ nhớ tối đa 50 lần ghi thành công của phiên (thêm bước, sửa tên, tham chiếu hoặc cài đặt, đổi thứ tự, đổi tên quy trình). Lần ghi thứ 51 đẩy bản cũ nhất ra; rời trang thì lịch sử mất. Nút Hoàn tác, Làm lại và Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y gửi ngược hoặc gửi lại đúng lần ghi đó: hoàn tác thêm bước gửi `DELETE`, hoàn tác sửa chỉ gửi các khóa đã đổi về giá trị cũ, hoàn tác đổi thứ tự gửi lại dãy trước đó. Một ghi mới xóa phần Làm lại. Hoàn tác bị máy chủ từ chối thì lịch sử giữ nguyên; `409` vì bước khác đang đọc bước đó mở hộp thoại danh sách bước đọc. Xóa bước, xóa quy trình, lưu phiên bản, xuất bản và đổi chế độ hiển thị không vào lịch sử. Hoàn tác xóa bước và nhân đôi bước là **dự kiến**, cần backend nhận `position`.
+Trang giữ trong bộ nhớ tối đa 50 lần ghi thành công của phiên (thêm bước, sửa tên, tham chiếu hoặc cài đặt, đổi thứ tự, đổi tên quy trình). Lần ghi thứ 51 đẩy bản cũ nhất ra; rời trang thì lịch sử mất. Nút Hoàn tác, Làm lại và Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y gửi ngược hoặc gửi lại đúng lần ghi đó: hoàn tác thêm bước gửi `DELETE`, hoàn tác sửa chỉ gửi các khóa đã đổi về giá trị cũ, hoàn tác đổi thứ tự gửi lại dãy trước đó. Một ghi mới xóa phần Làm lại. Hoàn tác bị máy chủ từ chối thì lịch sử giữ nguyên; `409` vì bước khác đang đọc bước đó mở hộp thoại danh sách bước đọc. Xóa quy trình, lưu phiên bản, xuất bản và đổi chế độ hiển thị không vào lịch sử. Xóa bước và nhân bản bước có vào lịch sử: hoàn tác xóa bước thêm lại bước với đúng loại, tên, tham chiếu, cài đặt và `position` cũ (bước quay lại dưới một mã mới), còn Làm lại xóa nó lần nữa; hoàn tác nhân bản gửi `DELETE` cho bản sao.
+
+### Nhân bản bước
+
+Nút "Nhân bản" ở hàng bước, ở bảng bước, phím `D` (vùng soạn) hoặc `D` ở nút canvas gửi một yêu cầu thêm bước có cùng loại, tham chiếu đầu vào và cài đặt, tên cộng " (copy)" và `position` bằng thứ tự bước gốc cộng một. Tên gốc được cắt để cả tên không quá 255 ký tự. Bản sao được chọn và tiêu điểm chuyển sang ô tên.
 
 ### Phím tắt của trình soạn
 
@@ -55,6 +67,7 @@ Phím chữ chỉ có tác dụng khi tiêu điểm nằm trong vùng soạn (da
 | Phím | Tác dụng |
 |---|---|
 | `N` | Mở bảng chọn loại bước để thêm bước |
+| `D` | Nhân bản bước đang chọn |
 | Delete | Mở hộp xác nhận xóa bước đang chọn |
 | Alt + ↑ hoặc Alt + ↓ | Chuyển bước đang chọn lên hoặc xuống |
 | Ctrl/Cmd + Z | Hoàn tác |
@@ -67,6 +80,22 @@ Phím chữ chỉ có tác dụng khi tiêu điểm nằm trong vùng soạn (da
 Các trường của bảng bước (tên, tham chiếu, cài đặt) tự lưu sau đúng 1500 ms kể từ lần đổi cuối: chưa tới 1500 ms thì không có yêu cầu nào, mười lần đổi trong một giây chỉ gửi một yêu cầu với giá trị cuối. Mỗi bước có tối đa một yêu cầu đang chạy; đổi trong lúc đó thì chờ câu trả lời rồi gửi một lần. JSON sai, xung đột chưa giải quyết hoặc trường bị từ chối không bao giờ được gửi. Thay đổi đang chờ được gửi khi rời ô, khi chọn bước khác và khi rời trang trong ứng dụng; đóng hoặc tải lại trang khi còn thay đổi chưa gửi hoặc lưu lỗi thì trình duyệt hỏi xác nhận. Dòng trạng thái (vùng `polite`) đọc "Đã lưu mọi thay đổi", "Đang lưu...", "Chưa lưu: hãy sửa ô được đánh dấu" hoặc "Không lưu được" kèm nút Thử lại; lưu lỗi giữ nguyên văn bản và tạm dừng tự lưu tới lần đổi kế tiếp hoặc khi bấm Thử lại hay Lưu ngay.
 
 Giới hạn hiện tại: rời trang trong ứng dụng gửi thay đổi đang chờ ngay khi bảng bước đóng, nhưng điều hướng không chờ câu trả lời; một lần gửi lỗi sau khi bảng đã đóng không còn chỗ để hiện thông báo.
+
+## UC-WB-04 — Kiểm tra sẵn sàng và xuất bản
+
+### Đọc mức sẵn sàng
+
+- `GET /api/v1/workflows/{id}/readiness` (`getWorkflowReadiness`) chỉ dành cho chủ sở hữu: `403` cho người xem được nhưng không sở hữu, `404` cho người không thấy hoặc mã không có, `401` khi chưa đăng nhập. Máy chủ đọc bản nháp đang sống, không đọc phiên bản đã lưu.
+- Phản hồi có `ready`, `faults` và `unavailableTypes`. Mỗi lỗi có `stepOrder` (0 cho cả quy trình, khi đó `stepId` rỗng), `stepId`, `kind` và `message` theo ngôn ngữ của người gọi. `INCOMPLETE` là lỗi mà lúc bắt đầu chạy cũng sẽ báo, ví dụ quy trình không có bước; `UNAVAILABLE` là bước mà loại của nó (hoặc loại con của `iterate`) không chạy được trên máy chủ lúc này. `ready` đúng khi `faults` rỗng. `unavailableTypes` liệt kê các loại bước máy chủ chưa chạy được, kể cả khi chưa có bước nào dùng chúng.
+- Đọc mức sẵn sàng không ghi gì và không tính phí.
+
+### Trên trang soạn
+
+- Khối "Sẵn sàng chạy chưa?" dưới dòng trạng thái hiện "Ready to run" hoặc "N việc cần sửa" kèm một dòng cho mỗi lỗi ("Bước 2 Greet: ..." hoặc "Quy trình: ..."). Nút "Đi tới bước" chọn bước đó; lỗi cho cả quy trình có nút "Thêm bước". Đọc lại đúng một lần sau mỗi lần ghi thành công, không thăm dò theo giờ; số lỗi đổi thì vùng `polite` thông báo.
+- Đang tải hiện vùng bận có Skeleton và chữ ẩn "Đang kiểm tra quy trình có chạy được không". Đọc lỗi hiện khối lỗi có "Thử lại".
+- Bảng chọn loại bước vẫn liệt kê loại nằm trong `unavailableTypes` nhưng đặt `aria-disabled` và chữ "Không có trên máy chủ lúc này"; chọn nó không gửi gì. Khác với việc ẩn 13 loại media khi `mediaEnabled` sai. Chưa có câu trả lời mức sẵn sàng thì chưa khóa loại nào.
+- Nút "Xuất bản" chỉ dùng được khi `ready` đúng; không thì `aria-disabled` kèm mô tả "N việc cần sửa trước" hoặc "Chưa rõ trạng thái sẵn sàng" khi đọc lỗi. Hộp thoại ghi chế độ hiển thị và, khi `estimatedCredits` có giá trị, dòng chi phí mỗi lần chạy; xác nhận gửi một `PATCH` chỉ có `{"status":"published"}`. Ấn đúp chỉ gửi một yêu cầu. Quy trình đã xuất bản có nút "Hủy xuất bản" (có xác nhận) gửi `{"status":"draft"}`. Thay đổi đang chờ trong bảng bước được gửi trước khi yêu cầu xuất bản đi.
+- Chưa có: lưu phiên bản, "Xuất bản phiên bản N như đã lưu" và "Lưu bản nháp rồi xuất bản"; chúng chờ hook `useSaveVersion` của nhóm member-ui.
 
 ## Sơ đồ use case
 
@@ -107,4 +136,11 @@ Các ca dưới đây là test vitest chạy bằng `npm run test -w frontend --
 | WB-FE-19 | Lịch sử tối đa 50 mục, ghi mới xóa phần Làm lại, Làm lại gửi lại đúng lần ghi, hoàn tác bị từ chối giữ nguyên ngăn xếp; trên trang: hoàn tác đổi tên gửi tên cũ, hoàn tác thêm gửi `DELETE`, hoàn tác đổi thứ tự gửi dãy cũ, `409` mở hộp thoại bước đọc, xóa bước không vào lịch sử | [useBuilderHistory](../../../frontend/src/features/workflowBuilder/useBuilderHistory.test.tsx) |
 | WB-FE-20 | Phím tắt: `n` và `d` trong ô nhập không làm gì, `N` trên hàng mở bảng chọn, `?` liệt kê và Escape đóng, Ctrl+S gửi ngay và chặn hộp thoại trình duyệt, `n` ở tiêu đề trang không làm gì, Ctrl+Z và Alt+↑ | [builderShortcuts](../../../frontend/src/features/workflowBuilder/builderShortcuts.test.tsx) |
 | WB-FE-21 | Tự lưu (đồng hồ giả): không gửi ở 1499 ms và gửi một lần ở 1500 ms, mười lần đổi gửi một yêu cầu, giá trị sai không gửi, đổi trong lúc đang gửi chờ rồi gửi một lần, rời bảng trong 500 ms vẫn gửi, lưu lỗi dừng tới lần đổi kế và có Thử lại; "Không lưu được" giữ văn bản và xin cảnh báo rời trang | [useAutosave](../../../frontend/src/features/workflowBuilder/useAutosave.test.tsx) |
+| WB-FE-22 | Chèn bước: nút sau bước 1 gửi `{"type":"echo","position":2}` và canvas hiện A, Echo, B, C; nút sau bước cuối của ba gửi `position` 4; `A` ở nút 2 gửi `position` 3 | [CanvasInsert](../../../frontend/src/features/workflowBuilder/CanvasInsert.test.tsx) |
+| WB-FE-23 | Nhân bản: "Greet (copy)" ở `position` 3 kèm tham chiếu và cài đặt, tên 255 ký tự vẫn 255 và hoàn tác xóa bản sao, `D` trong ô tên không làm gì còn `D` ở hàng nhân bản bước đang chọn | [DuplicateStep](../../../frontend/src/features/workflowBuilder/DuplicateStep.test.tsx) |
+| WB-FE-24 | Mức sẵn sàng: lỗi có "Đi tới bước" chọn bước, hết lỗi thì đọc "Ready to run", lỗi cả quy trình có "Add step", đọc lại một lần sau mỗi lần ghi, đọc lỗi có Thử lại và khóa Xuất bản, đang tải là vùng bận | [ReadinessChecklist](../../../frontend/src/features/workflowBuilder/ReadinessChecklist.test.tsx) |
+| WB-FE-25 | Bảng chọn: `translate` và `tts` hiện nhưng `aria-disabled` và Enter không gửi gì, chưa có câu trả lời thì không khóa loại nào, tắt media vẫn liệt kê `translate` đã khóa | [PaletteAvailability](../../../frontend/src/features/workflowBuilder/PaletteAvailability.test.tsx) |
+| WB-FE-26 | Xuất bản: chỉ gửi `{"status":"published"}`, chưa sẵn sàng thì khóa kèm số lỗi, dòng chi phí 12 tín dụng và không có khi không có chi phí, Hủy xuất bản gửi `{"status":"draft"}`, ấn đúp gửi một yêu cầu | [PublishDialog](../../../frontend/src/features/workflowBuilder/PublishDialog.test.tsx) |
+| WB-FE-27 | Vùng bất đồng bộ: mức sẵn sàng đang tải là vùng bận có Skeleton và chữ ẩn, so sánh bản nháp lỗi hiện khối lỗi có Thử lại và không có chữ "Members run version" | [AsyncStates](../../../frontend/src/features/workflowBuilder/AsyncStates.test.tsx) |
+| WB-IT-01 | Backend: chèn ở `position` 2 dời các bước sau, `position` ngoài danh sách trả `400` tiếng Anh và tiếng Việt, tám lần chèn đồng thời ở vị trí 1 để thứ tự 1 đến 8 không hở; đọc mức sẵn sàng theo vai trò | [WorkflowStepInsertIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowStepInsertIT.java) · [WorkflowReadinessIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowReadinessIT.java) · **chạy trong CI** |
 | WB-E2E-01 | Tạo quy trình, thêm hai bước `echo`, đổi thứ tự, chạy từ trang chi tiết đến khi xong | **Chưa tự động hóa.** Kiểm tra thủ công trên trình duyệt. |

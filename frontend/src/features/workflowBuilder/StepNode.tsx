@@ -1,4 +1,4 @@
-import { Warning } from '@phosphor-icons/react';
+import { Plus, Warning } from '@phosphor-icons/react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,6 +66,16 @@ export function StepNode({ id }: Readonly<NodeProps>) {
           ))}
         </span>
       )}
+      {/* Between this step and the next, or after the last: reached by pointer or by `A` on the node. */}
+      <button
+        type="button"
+        className="wb-node__insert nodrag"
+        tabIndex={-1}
+        aria-label={t('workflowBuilder.canvas.insertHere', { order: info.order })}
+        onClick={() => context.onInsert(info.order + 1)}
+      >
+        <Plus size={16} weight="bold" aria-hidden="true" />
+      </button>
       <Handle
         type="source"
         position={Position.Right}

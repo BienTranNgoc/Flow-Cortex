@@ -249,6 +249,9 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Visibility choice: a bordered group (`card-edge` edge, `md` radius) of three radios, Private, Unlisted and Public, each row at least the 44px target with its effect line in `ink-3`; the effect is text, never colour alone.
 - Link expiry: a `datetime-local` field on `input-bg` with an `input-border` edge, shown only for Unlisted; a refusal turns the edge `red` and adds a `red` line linked by `aria-describedby`.
 - Outcome: the Apply button shows the progressive label and `aria-busy` while sending; the result is a polite status line in `ink-2`.
+- Readiness: a line in `ink-2` under the status line, "Ready to run" or "N things to fix" with one row per fault (step order and name, the server's sentence, a "Go to step" button); a count change is spoken in a polite live region. Loading is a Skeleton row in a busy region, a failed read an error StatusBlock with Retry.
+- Publish: Publish and Unpublish are plain buttons; when not ready Publish is `aria-disabled` and its reason ("N things to fix first" or "Readiness unknown") sits beside it in `ink-2`, linked by `aria-describedby`. The dialog is the shared `wb-dialog` shell with the visibility, the cost line when there is one, Cancel and the confirm button.
+- Unavailable step type: a type the server cannot run now stays in the palette with `aria-disabled` and a line in `ink-2` below its name, never hidden and never told by colour alone.
 
 ### Workflow builder canvas
 
@@ -260,11 +263,13 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Handles: the hit area is the 44px `target-min` square straddling the node edge; the visible dot is 12px, `paper-2` with a `line-2` edge that turns `primary` on hover. Zoom, fit and the Reads from choices keep the 44px target on every width.
 - Motion: only `transform` and `opacity` change. Nodes slide back to their place over `dur-quick`; under `prefers-reduced-motion: reduce` transitions are off and Fit and zoom use duration 0.
 - Summary: "N problems in M steps" in `red` above the diagram with a link to the first affected node, in a polite live region; when the last problem goes the line empties and a hidden status says "No problems".
+- Insert: each node carries a "Insert step here" icon button in the gap after it, a 44px `target-min` square on `paper-3` with a `line` edge and `md` radius, its edge turning `primary` on hover; it is outside the Tab order (a node takes `A` instead) and its accessible name says which step it follows.
 
 ### Workflow builder tools
 
 - History row: Undo, Redo and Keyboard shortcuts are plain buttons in a labelled group above the view switch; Undo and Redo use `aria-disabled` (`ink-4`, not-allowed cursor) when there is nothing to replay, so focus stays on the button just used. Each replay is announced in the polite status line ("Undone: ...").
 - Shortcuts dialog: a native modal in the same `wb-dialog` shell, a description list with each key combination in a `kbd` and its action beside it, rows separated by a `line` rule; focus starts on Close and returns to the opener.
+- Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
 ### Explore

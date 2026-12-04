@@ -1,9 +1,10 @@
 export type ShortcutAction =
-  'add' | 'delete' | 'moveUp' | 'moveDown' | 'undo' | 'redo' | 'help' | 'save';
+  'add' | 'duplicate' | 'delete' | 'moveUp' | 'moveDown' | 'undo' | 'redo' | 'help' | 'save';
 
 /** Display keys of every shortcut, in the order the help dialog lists them. */
 export const SHORTCUTS: readonly { readonly action: ShortcutAction; readonly keys: string }[] = [
   { action: 'add', keys: 'N' },
+  { action: 'duplicate', keys: 'D' },
   { action: 'delete', keys: 'Delete' },
   { action: 'moveUp', keys: 'Alt + ↑' },
   { action: 'moveDown', keys: 'Alt + ↓' },
@@ -42,5 +43,6 @@ export function shortcutOf(event: KeyLike): ShortcutAction | null {
   if (event.key === 'Delete') return 'delete';
   if (event.key === '?') return 'help';
   if (key === 'n' && !event.shiftKey) return 'add';
+  if (key === 'd' && !event.shiftKey) return 'duplicate';
   return null;
 }

@@ -36,6 +36,7 @@ describe('order and reference refusals', () => {
         order={2}
         onSave={() => Promise.reject(refused)}
         onClose={vi.fn()}
+        onDuplicate={vi.fn()}
         onSelectStep={vi.fn()}
         onReload={vi.fn()}
         onForbidden={vi.fn()}

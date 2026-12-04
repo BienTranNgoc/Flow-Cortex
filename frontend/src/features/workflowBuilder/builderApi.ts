@@ -7,6 +7,7 @@ import {
   deleteWorkflowStep,
   diffWorkflowVersions,
   getWorkflowGraph,
+  getWorkflowReadiness,
   reorderWorkflowSteps,
   unwrap,
   updateStep,
@@ -31,6 +32,8 @@ export interface StepCreateBody {
   name?: string;
   inputRef?: string;
   config?: StepConfig;
+  /** The order the new step takes, 1 to the step count plus one; absent appends. */
+  position?: number;
 }
 
 /** The changed keys of a step edit; `type` is never part of it. */
@@ -148,6 +151,11 @@ export function builderReorderSteps(id: string, stepIds: string[]) {
 
 export function builderGetGraph(id: string) {
   return unwrap(getWorkflowGraph(id, authHeaders()));
+}
+
+/** What stops the live draft from running now, and the step types this server cannot run. */
+export function builderGetReadiness(id: string) {
+  return unwrap(getWorkflowReadiness(id, authHeaders()));
 }
 
 /** The published version against the live draft (the server's default sides); 404 means no version exists. */

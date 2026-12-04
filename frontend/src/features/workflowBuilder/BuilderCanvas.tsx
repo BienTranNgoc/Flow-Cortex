@@ -78,6 +78,10 @@ export interface BuilderCanvasProps {
   readonly onConnect: (sourceId: string, targetId: string) => void;
   /** Sends the sequence a drag ended on. */
   readonly onReorder: (stepIds: string[]) => void;
+  /** Opens the palette to add a step that takes `position`. */
+  readonly onInsert: (position: number) => void;
+  /** Adds a copy of the step right after it. */
+  readonly onDuplicateStep: (stepId: string) => void;
 }
 
 function nodeButton(root: ParentNode | null, stepId: string): HTMLElement | null {
@@ -155,6 +159,8 @@ function CanvasBody({
   onReadsFrom,
   onConnect,
   onReorder,
+  onInsert,
+  onDuplicateStep,
 }: Readonly<CanvasBodyProps>) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -271,6 +277,7 @@ function CanvasBody({
     onSelect,
     onActivate: setActiveId,
     reveal,
+    onInsert,
   };
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
@@ -342,6 +349,12 @@ function CanvasBody({
     } else if (event.key === 'c' || event.key === 'C') {
       event.preventDefault();
       onReadsFrom(stepId);
+    } else if (event.key === 'a' || event.key === 'A') {
+      event.preventDefault();
+      onInsert(index + 2);
+    } else if (event.key === 'd' || event.key === 'D') {
+      event.preventDefault();
+      onDuplicateStep(stepId);
     }
   };
 

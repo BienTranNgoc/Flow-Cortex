@@ -11,6 +11,7 @@ interface StepListProps {
   readonly onSelect: (stepId: string) => void;
   readonly onMove: (index: number, direction: -1 | 1) => void;
   readonly onDelete: (step: WorkflowStepResponse) => void;
+  readonly onDuplicate: (step: WorkflowStepResponse) => void;
   readonly onAdd: () => void;
   /** Wraps the empty state so focus can return to its "Add step" button. */
   readonly emptyRef: Ref<HTMLDivElement>;
@@ -23,6 +24,7 @@ export function StepList({
   onSelect,
   onMove,
   onDelete,
+  onDuplicate,
   onAdd,
   emptyRef,
 }: Readonly<StepListProps>) {
@@ -87,6 +89,13 @@ export function StepList({
                 onClick={() => step.id && onSelect(step.id)}
               >
                 {t('workflowBuilder.list.editShort')}
+              </button>
+              <button
+                type="button"
+                aria-label={t('workflowBuilder.list.duplicate', { name: display })}
+                onClick={() => onDuplicate(step)}
+              >
+                {t('workflowBuilder.list.duplicateShort')}
               </button>
               <button
                 type="button"

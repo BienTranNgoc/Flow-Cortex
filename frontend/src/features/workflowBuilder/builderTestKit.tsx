@@ -2,6 +2,7 @@ import type {
   Edge,
   Problem,
   WorkflowGraphResponse,
+  WorkflowReadinessResponse,
   WorkflowResponse,
   WorkflowStepResponse,
 } from '@flow-cortex/api-client';
@@ -25,13 +26,26 @@ export interface BuilderApiOptions {
   steps?: StepSeed[];
   /** What the graph read reports as broken; a test clears it to model a fixed reference. */
   problems?: Problem[];
+  /** What the readiness read reports; defaults to ready with every type available. */
+  readiness?: WorkflowReadinessResponse;
+  /** The workflow's status and cost line, for the publish tests. */
+  status?: 'draft' | 'published';
+  estimatedCredits?: number;
+  visibility?: 'private' | 'unlisted' | 'public';
+  publishedVersionId?: string;
   /** Answers a call instead of the stateful default; return undefined to fall through. */
   override?: (call: RecordedCall) => FakeReply | undefined | Promise<FakeReply | undefined>;
 }
 
 export interface BuilderApi {
   calls: RecordedCall[];
-  state: { name: string; steps: StepSeed[]; problems: Problem[] };
+  state: {
+    name: string;
+    status: 'draft' | 'published';
+    steps: StepSeed[];
+    problems: Problem[];
+    readiness: WorkflowReadinessResponse;
+  };
 }
 
 export const WORKFLOW_PATH = '/api/v1/workflows/w1';
@@ -48,6 +62,10 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     name: options.name ?? 'Caption clips',
     steps: structuredClone(options.steps ?? []),
     problems: structuredClone(options.problems ?? []),
+    status: options.status ?? 'draft',
+    readiness: structuredClone(
+      options.readiness ?? { ready: true, faults: [], unavailableTypes: [] },
+    ),
   };
   let created = 0;
 
@@ -63,7 +81,8 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
   const view = (): WorkflowResponse => ({
     id: 'w1',
     name: state.name,
-    visibility: 'private',
+    visibility: options.visibility ?? 'private',
+    ...(options.publishedVersionId ? { publishedVersionId: options.publishedVersionId } : {}),
     owned: options.owned ?? true,
     available: true,
     allowFork: false,
@@ -71,6 +90,10 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     forkCount: 0,
     startInput: 'text',
     steps: state.steps.map(stepView),
+    status: state.status,
+    ...(options.estimatedCredits === undefined
+      ? {}
+      : { estimatedCredits: options.estimatedCredits }),
   });
 
   /** The graph the server would answer: a `previous` edge per pair and a `reference` edge per `{step:N}` read. */
@@ -108,6 +131,9 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     if (method === 'GET' && path === `${WORKFLOW_PATH}/graph`) {
       return { status: 200, body: graphView() };
     }
+    if (method === 'GET' && path === `${WORKFLOW_PATH}/readiness`) {
+      return { status: 200, body: state.readiness };
+    }
     if (method === 'GET' && path === '/api/v1/capabilities') {
       return {
         status: 200,
@@ -124,6 +150,9 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
       if (method === 'GET') return { status: 200, body: view() };
       if (method === 'PATCH') {
         state.name = String(fields['name'] ?? state.name);
+        if (fields['status'] === 'draft' || fields['status'] === 'published') {
+          state.status = fields['status'];
+        }
         return { status: 200, body: view() };
       }
       if (method === 'DELETE') return { status: 204 };
@@ -132,8 +161,15 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
       created += 1;
       const seed: StepSeed = { id: `n${created}`, type: String(fields['type']) };
       if (typeof fields['name'] === 'string') seed.name = fields['name'];
-      state.steps.push(seed);
-      return { status: 201, body: stepView(seed, state.steps.length - 1) };
+      if (typeof fields['inputRef'] === 'string') seed.inputRef = fields['inputRef'];
+      if (fields['config'] && typeof fields['config'] === 'object') {
+        seed.config = fields['config'] as Record<string, unknown>;
+      }
+      // Like the server: a position takes that order and the later steps move up; none appends.
+      const at =
+        typeof fields['position'] === 'number' ? fields['position'] - 1 : state.steps.length;
+      state.steps.splice(at, 0, seed);
+      return { status: 201, body: stepView(seed, at) };
     }
     if (method === 'PUT' && path === `${WORKFLOW_PATH}/steps/order`) {
       const ids = fields['stepIds'] as string[];
