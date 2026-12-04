@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,36 @@ class CreditAccountsImplTest {
     @Test
     void anEmptyTypeListCostsNothingWithoutReadingTheRates() {
         assertThat(accounts(true).estimate(List.of())).isZero();
+
+        verify(rates, never()).findPricing(any());
+    }
+
+    @Test
+    void stepPricesReadsTheDistinctTypesOnceAndPricesEachAsTheEstimateDoes() {
+        Map<String, CapabilityPricing> mappings = new HashMap<>();
+        Map<String, List<RateCard>> cards = new HashMap<>();
+        seed(mappings, cards, "probe", 10);
+        seed(mappings, cards, "echo", 1);
+        mappings.put("APPROVAL_CHECKPOINT",
+                new CapabilityPricing("APPROVAL_CHECKPOINT", Kind.FREE, null, null, null, List.of()));
+        when(rates.findPricing(anyCollection())).thenReturn(new PricingRows(mappings, cards));
+        CreditAccountsImpl accounts = accounts(true);
+
+        Map<String, Long> prices = accounts.stepPrices(List.of("probe", "probe", "APPROVAL_CHECKPOINT", "echo"));
+
+        assertThat(prices).containsOnly(Map.entry("probe", 10L), Map.entry("APPROVAL_CHECKPOINT", 0L),
+                Map.entry("echo", 1L));
+        verify(rates, times(1)).findPricing(anyCollection());
+        verify(rates).findPricing(Set.of("probe", "APPROVAL_CHECKPOINT", "echo"));
+        assertThat(prices.get("probe")).isEqualTo(accounts.estimate(List.of("probe")));
+        assertThatThrownBy(() -> accounts.stepPrices(List.of("probe", "render_video")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("render_video");
+    }
+
+    @Test
+    void stepPricesOfNoTypesIsEmptyWithoutReadingTheRates() {
+        assertThat(accounts(true).stepPrices(List.of())).isEmpty();
 
         verify(rates, never()).findPricing(any());
     }

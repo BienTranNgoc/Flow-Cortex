@@ -1086,6 +1086,29 @@ export interface AdminChatSettings {
   updatedAt?: string;
 }
 
+export interface ChangeTextPriceRequest {
+  /** @minLength 1 */
+  modelKey: string;
+  /**
+   * @minLength 1
+   * @pattern ^(in|out)$
+   */
+  direction: string;
+  /** @minimum 0 */
+  creditsPerMillion: number;
+  /** @minimum 0 */
+  markupPct: number;
+}
+
+export interface TextPriceChange {
+  modelKey: string;
+  direction: string;
+  id: string;
+  creditsPerMillion: number;
+  markupPct: number;
+  effectiveFrom: string;
+}
+
 export interface AiModelRequest {
   /**
    * @minLength 0
@@ -4342,6 +4365,18 @@ export interface WorkflowGraphResponse {
   problems?: Problem[];
 }
 
+export interface WorkflowEstimateStep {
+  stepId: string;
+  stepOrder: number;
+  type: string;
+  credits: number;
+}
+
+export interface WorkflowEstimate {
+  totalCredits: number;
+  steps: WorkflowEstimateStep[];
+}
+
 export interface DiffSideResponse {
   ref: string;
   /** @nullable */
@@ -6585,6 +6620,31 @@ export interface AdminAssignee {
   id: string;
   email: string;
   name: string;
+}
+
+export interface TextPrice {
+  id: string;
+  creditsPerMillion: number;
+  markupPct: number;
+  effectiveFrom: string;
+}
+
+export type TextPriceModelStatus = (typeof TextPriceModelStatus)[keyof typeof TextPriceModelStatus];
+
+export const TextPriceModelStatus = {
+  stable: 'stable',
+  preview: 'preview',
+  deprecated: 'deprecated',
+} as const;
+
+export interface TextPriceModel {
+  modelKey: string;
+  providerKey: string;
+  status: TextPriceModelStatus;
+  /** @nullable */
+  in: TextPrice;
+  /** @nullable */
+  out: TextPrice;
 }
 
 export interface AiProviderSlotModel {
@@ -10907,6 +10967,119 @@ export const updateAdminChatSettings = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(adminChatSettingsUpdate),
+  });
+};
+
+export type listTextPricesResponse200 = {
+  data: TextPriceModel[];
+  status: 200;
+};
+
+export type listTextPricesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type listTextPricesResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listTextPricesResponseSuccess = listTextPricesResponse200 & {
+  headers: Headers;
+};
+export type listTextPricesResponseError = (
+  listTextPricesResponse401 | listTextPricesResponse403
+) & {
+  headers: Headers;
+};
+
+export type listTextPricesResponse = listTextPricesResponseSuccess | listTextPricesResponseError;
+
+export const getListTextPricesUrl = () => {
+  return `/api/v1/admin/ai/text-prices`;
+};
+
+export const listTextPrices = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTextPricesResponse> => {
+  return customFetch<listTextPricesResponse>(getListTextPricesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type changeTextPriceResponse200 = {
+  data: TextPriceChange;
+  status: 200;
+};
+
+export type changeTextPriceResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type changeTextPriceResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type changeTextPriceResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type changeTextPriceResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type changeTextPriceResponseSuccess = changeTextPriceResponse200 & {
+  headers: Headers;
+};
+export type changeTextPriceResponseError = (
+  | changeTextPriceResponse400
+  | changeTextPriceResponse401
+  | changeTextPriceResponse403
+  | changeTextPriceResponse409
+) & {
+  headers: Headers;
+};
+
+export type changeTextPriceResponse = changeTextPriceResponseSuccess | changeTextPriceResponseError;
+
+export const getChangeTextPriceUrl = () => {
+  return `/api/v1/admin/ai/text-prices`;
+};
+
+export const changeTextPrice = async (
+  changeTextPriceRequest: ChangeTextPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeTextPriceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeTextPriceResponse>(getChangeTextPriceUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeTextPriceRequest),
   });
 };
 
@@ -23917,6 +24090,52 @@ export const getWorkflowGraph = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowGraphResponse> => {
   return customFetch<getWorkflowGraphResponse>(getGetWorkflowGraphUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowEstimateResponse200 = {
+  data: WorkflowEstimate;
+  status: 200;
+};
+
+export type getWorkflowEstimateResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getWorkflowEstimateResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowEstimateResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getWorkflowEstimateResponseSuccess = getWorkflowEstimateResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowEstimateResponseError = (
+  getWorkflowEstimateResponse401 | getWorkflowEstimateResponse404 | getWorkflowEstimateResponse503
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowEstimateResponse =
+  getWorkflowEstimateResponseSuccess | getWorkflowEstimateResponseError;
+
+export const getGetWorkflowEstimateUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/estimate`;
+};
+
+export const getWorkflowEstimate = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowEstimateResponse> => {
+  return customFetch<getWorkflowEstimateResponse>(getGetWorkflowEstimateUrl(id), {
     ...options,
     method: 'GET',
   });
