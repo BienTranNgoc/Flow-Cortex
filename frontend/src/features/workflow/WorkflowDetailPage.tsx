@@ -16,9 +16,12 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { formatCredits } from '../credits/formatCredits';
 import { invalidateBalance } from '../credits/useBalance';
+import { SimilarWorkflows } from '../marketplace/SimilarWorkflows';
 import { sampleInputFrom } from '../onboarding/sampleHandoff';
 import './WorkflowPages.css';
 import './ProductVideoStudio.css';
+import { WorkflowAfterStart } from './detailSlots/WorkflowAfterStart';
+import { WorkflowHeaderActions } from './detailSlots/WorkflowHeaderActions';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { ProductVideoStartForm } from './ProductVideoStartForm';
@@ -229,7 +232,12 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
 
   return (
     <div>
-      <PageHeading title={workflow?.name ?? t('workflow.detail.heading')} />
+      <PageHeading
+        title={workflow?.name ?? t('workflow.detail.heading')}
+        actions={
+          workflow && <WorkflowHeaderActions workflow={workflow} productVideo={isProductVideo} />
+        }
+      />
       {workflow?.visibility === 'public' && <p>{t('workflow.detail.shared')}</p>}
       {isProductVideo && (
         <div className="pv-studio-pills">
@@ -297,6 +305,8 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           })}
         </p>
       )}
+      {workflow && <SimilarWorkflows workflowId={workflowId} />}
+      {workflow && <WorkflowAfterStart workflow={workflow} productVideo={isProductVideo} />}
     </div>
   );
 }

@@ -22,6 +22,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   visibility: 'public',
   available: true,
   allowFork: false,
+  generateInsight: false,
   forkCount: 0,
   bookmarked: false,
   owned: false,

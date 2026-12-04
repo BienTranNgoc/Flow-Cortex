@@ -149,8 +149,16 @@ class PaymentReconciliationIT extends AbstractPostgresBootTest {
     }
 
     private void setStatus(UUID id, String status) {
-        jdbc.update("UPDATE payment_transaction SET status = ?, succeeded_at = CASE WHEN ? = 'succeeded' "
-                + "THEN now() ELSE succeeded_at END WHERE id = ?", status, status, id);
+        // A succeeded row must carry its tax split (payment_transaction_tax_paid_check): all base, no tax.
+        jdbc.update("UPDATE payment_transaction SET status = ?, "
+                + "succeeded_at = CASE WHEN ? = 'succeeded' THEN now() ELSE succeeded_at END, "
+                + "base_amount_vnd = CASE WHEN ? = 'succeeded' THEN amount_vnd ELSE base_amount_vnd END, "
+                + "tax_amount_vnd = CASE WHEN ? = 'succeeded' THEN 0 ELSE tax_amount_vnd END, "
+                + "tax_rate_bps = CASE WHEN ? = 'succeeded' THEN 0 ELSE tax_rate_bps END, "
+                + "tax_rate_id = CASE WHEN ? = 'succeeded' THEN (SELECT id FROM vat_rate "
+                + "WHERE valid_from = DATE '1900-01-01') ELSE tax_rate_id END, "
+                + "tax_inclusive = CASE WHEN ? = 'succeeded' THEN TRUE ELSE tax_inclusive END "
+                + "WHERE id = ?", status, status, status, status, status, status, status, id);
     }
 
     private Map<String, Object> payment(UUID id) {
