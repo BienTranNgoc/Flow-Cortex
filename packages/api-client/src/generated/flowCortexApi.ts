@@ -6036,6 +6036,15 @@ export interface AssetBulkBody {
   force?: boolean;
 }
 
+export type AssetBulkSkipResponseReason =
+  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
+
+export const AssetBulkSkipResponseReason = {
+  notFound: 'notFound',
+  tagLimit: 'tagLimit',
+  inUse: 'inUse',
+} as const;
+
 export interface AssetUserResponse {
   id: string;
   handle: string;
@@ -6045,15 +6054,6 @@ export interface AssetUserResponse {
 export interface AssetUsageEntitiesResponse {
   entities: AssetUserResponse[];
 }
-
-export type AssetBulkSkipResponseReason =
-  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
-
-export const AssetBulkSkipResponseReason = {
-  notFound: 'notFound',
-  tagLimit: 'tagLimit',
-  inUse: 'inUse',
-} as const;
 
 export interface AssetBulkSkipResponse {
   id: string;

@@ -12,6 +12,8 @@ import com.flowcortex.trash.api.TrashBin;
 import com.flowcortex.trash.api.TrashRecord;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -133,9 +135,15 @@ public class AssetMutations {
                 }
                 case TAG -> tag(spaceId, request.tag(), found, changed, skipped);
                 case TRASH -> trashAll(spaceId, callerId, request.force(), live, found, changed, skipped);
+                default -> throw new IllegalStateException("Unhandled bulk action " + request.action());
             }
         }
         found.stream().filter(changed::contains).forEach(succeeded::add);
+        Map<UUID, Integer> position = new HashMap<>();
+        for (int i = 0; i < request.ids().size(); i++) {
+            position.putIfAbsent(request.ids().get(i), i);
+        }
+        skipped.sort(Comparator.comparingInt(entry -> position.get(entry.id())));
         LOG.info("asset.mutation space={} action={} outcome=bulk succeeded={} skipped={}", spaceId,
                 request.action(), succeeded.size(), skipped.size());
         return new BulkResult(succeeded, skipped);

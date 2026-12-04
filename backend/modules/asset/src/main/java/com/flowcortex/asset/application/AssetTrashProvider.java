@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rank 100 puts assets after every type whose purge removes entity parts or other rows that name an asset.
  */
 @Component
-@Transactional(propagation = Propagation.MANDATORY)
 class AssetTrashProvider implements TrashProvider {
 
     static final String TYPE = "asset";
@@ -62,6 +61,7 @@ class AssetTrashProvider implements TrashProvider {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public RestoreOutcome restore(TrashItemRef item) {
         Optional<UUID> id = assetId(item);
         if (id.isEmpty() || !store.restore(id.get(), item.ownerId())) {
@@ -73,6 +73,7 @@ class AssetTrashProvider implements TrashProvider {
     }
 
     @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public PurgeOutcome purge(TrashItemRef item) {
         Optional<UUID> id = assetId(item);
         Optional<TrashedAsset> locked = id.flatMap(value -> store.lockTrashed(value, item.ownerId()));

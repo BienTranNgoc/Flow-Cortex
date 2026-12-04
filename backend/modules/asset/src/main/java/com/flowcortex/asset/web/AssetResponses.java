@@ -1,5 +1,6 @@
 package com.flowcortex.asset.web;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.flowcortex.asset.api.AssetUser;
 import com.flowcortex.asset.application.AssetMutations;
 import com.flowcortex.asset.application.AssetViews;
@@ -208,6 +209,7 @@ final class AssetResponses {
     }
 
     /** {@code usage} is set only when {@code reason} is {@code inUse}. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record AssetBulkSkipResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"notFound", "tagLimit", "inUse"})

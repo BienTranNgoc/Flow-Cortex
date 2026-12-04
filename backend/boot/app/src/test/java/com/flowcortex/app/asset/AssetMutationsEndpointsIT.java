@@ -540,9 +540,6 @@ class AssetMutationsEndpointsIT extends AbstractAssetHttpIT {
         String long201 = "x".repeat(201);
         String long41 = "y".repeat(41);
 
-        Map<String, Object> patchBodies = new java.util.LinkedHashMap<>();
-        patchBodies.put("title", Map.of("title", "   "));
-        patchBodies.put("title", Map.of("title", long201));
         for (Map.Entry<Map<String, Object>, String> row : List.<Map.Entry<Map<String, Object>, String>>of(
                 Map.entry(Map.of("title", "   "), "title"),
                 Map.entry(Map.of("title", long201), "title"),
