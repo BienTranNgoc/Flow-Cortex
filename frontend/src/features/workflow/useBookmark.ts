@@ -1,18 +1,14 @@
 import { useRef } from 'react';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import {
-  ApiError,
-  authHeaders,
-  forkWorkflow,
-  setWorkflowBookmark,
-  unwrap,
-} from '@flow-cortex/api-client';
+import { ApiError, authHeaders, forkWorkflow, unwrap } from '@flow-cortex/api-client';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
+import { useBookmarkToggle as useMarketplaceBookmark } from '../marketplace/useMarketplace';
 import { forkProblem } from './forkProblem';
 
-// PR #153 (marketplace Saved tab) is not merged, so this file owns its toggle. When #153 lands,
-// replace the mutation below with its `useBookmarkToggle` in the rebase; consumers stay unchanged.
+// The request and the marketplace caches (browse, recommended, similar, counts, saved list) belong
+// to PR #153's `useBookmarkToggle`; this hook only adds what the workflow list and page need on top
+// of it: the optimistic value, the rollback, the pending guard and the 404 handling.
 
 const LIST_KEY = ['workflows'] as const;
 
@@ -34,9 +30,9 @@ function setBookmarked(client: QueryClient, id: string, bookmarked: boolean) {
 export function useBookmarkToggle(workflowId: string) {
   const client = useQueryClient();
   const busy = useRef(false);
+  const marketplace = useMarketplaceBookmark();
   const mutation = useMutation({
-    mutationFn: (next: boolean) =>
-      unwrap(setWorkflowBookmark(workflowId, { bookmarked: next }, authHeaders())),
+    mutationFn: (next: boolean) => marketplace.mutateAsync({ id: workflowId, bookmarked: next }),
     onMutate: async (next) => {
       // An older read still in flight would land on top of the optimistic value.
       // Only the list and this detail: the bare prefix would also cancel versions and schedule reads.
