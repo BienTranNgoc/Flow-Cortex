@@ -27,7 +27,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestClientResponseException;
 import com.flowcortex.space.api.SessionSpaces;
 
 /**
@@ -553,11 +552,11 @@ class AssetMutationsEndpointsIT extends AbstractAssetHttpIT {
             assertThat(refused.getStatusCode()).as(row.getKey().toString()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(refused.getBody().errors()).as(row.getKey().toString()).containsOnlyKeys(row.getValue());
         }
-        ResponseEntity<ProblemView> nullTitle = sendRaw(HttpMethod.PATCH, BASE + "/" + clip, "{\"title\":null}");
+        ResponseEntity<ProblemView> nullTitle = sendRaw(a, HttpMethod.PATCH, BASE + "/" + clip, "{\"title\":null}");
         assertThat(nullTitle.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(nullTitle.getBody().errors()).containsOnlyKeys("title");
         for (String raw : List.of("not json", "[]", "\"text\"", "null")) {
-            ResponseEntity<ProblemView> refused = sendRaw(HttpMethod.PATCH, BASE + "/" + clip, raw);
+            ResponseEntity<ProblemView> refused = sendRaw(a, HttpMethod.PATCH, BASE + "/" + clip, raw);
             assertThat(refused.getStatusCode()).as(raw).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(refused.getBody().errors()).as(raw).containsOnlyKeys("body");
         }
@@ -584,7 +583,7 @@ class AssetMutationsEndpointsIT extends AbstractAssetHttpIT {
             assertThat(refused.getStatusCode()).as(row.getKey().keySet().toString()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(refused.getBody().errors()).containsOnlyKeys(row.getValue());
         }
-        assertThat(sendRaw(HttpMethod.POST, BASE + "/bulk", "not json").getBody().errors()).containsOnlyKeys("body");
+        assertThat(sendRaw(a, HttpMethod.POST, BASE + "/bulk", "not json").getBody().errors()).containsOnlyKeys("body");
         assertThat(deletedAt(clip)).isNull();
 
         List<Object> ids200 = new ArrayList<>(ids201.subList(0, 200));
@@ -639,17 +638,11 @@ class AssetMutationsEndpointsIT extends AbstractAssetHttpIT {
     }
 
     /** Sends text as the JSON body, whatever it holds, so an unreadable or non-object body reaches the route. */
-    private ResponseEntity<ProblemView> sendRaw(HttpMethod method, String path, String text) {
+    private ResponseEntity<ProblemView> sendRaw(Actor actor, HttpMethod method, String path, String text) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(tokenOfLastActor());
+        headers.setBearerAuth(actor.token());
         return restTemplate.exchange(path, method, new HttpEntity<>(text, headers), ProblemView.class);
-    }
-
-    private String lastToken;
-
-    private String tokenOfLastActor() {
-        return lastToken;
     }
 
     private void tag(Actor actor, UUID asset, String label) {
