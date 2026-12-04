@@ -72,6 +72,21 @@ final class StepRenumbering {
     record ForwardReference(List<Integer> newIndexes) implements Outcome {
     }
 
+    /**
+     * The existing steps once a new step takes {@code position}: every step at that order or later moves up one and
+     * every positional reference to a moved step follows it. The new step is not part of the plan.
+     */
+    static Plan forInsert(List<Row> rows, int position) {
+        List<Row> sorted = rows.stream().sorted(Comparator.comparingInt(Row::order)).toList();
+        int n = sorted.size();
+        IntUnaryOperator remap = k -> k >= position ? k + 1 : k;
+        List<Planned> planned = new ArrayList<>();
+        for (Row row : sorted) {
+            planned.add(rewritten(row, remap.applyAsInt(row.order()), n, remap));
+        }
+        return new Plan(planned);
+    }
+
     static Outcome forDelete(List<Row> rows, UUID stepId) {
         List<Row> sorted = rows.stream().sorted(Comparator.comparingInt(Row::order)).toList();
         Row deleted = sorted.stream().filter(row -> row.id().equals(stepId)).findFirst().orElse(null);

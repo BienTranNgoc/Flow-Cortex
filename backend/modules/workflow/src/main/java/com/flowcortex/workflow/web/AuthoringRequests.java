@@ -21,7 +21,8 @@ final class AuthoringRequests {
     }
 
     static NewStep newStep(CreateStepRequest request) {
-        return new NewStep(request.name(), request.type(), request.inputRef(), configText(request.config()));
+        return new NewStep(request.name(), request.type(), request.inputRef(), configText(request.config()),
+                request.position());
     }
 
     static StepEdit stepEdit(UpdateStepRequest request) {
