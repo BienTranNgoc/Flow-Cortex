@@ -27,11 +27,17 @@ interface PublishControlProps {
   readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
 }
 
-/** Step edits the server did not take; each line names the step and the server's refusal. */
-export class UnsavedEditsError extends Error {
-  readonly lines: readonly string[];
+/** One step that holds text no write has carried, with why; `id` is the step's first id. */
+export interface UnsavedLine {
+  readonly id: string;
+  readonly text: string;
+}
 
-  constructor(lines: readonly string[]) {
+/** Step text the server did not take; each line names the step and the reason. */
+export class UnsavedEditsError extends Error {
+  readonly lines: readonly UnsavedLine[];
+
+  constructor(lines: readonly UnsavedLine[]) {
     super('A step edit was not saved');
     this.lines = lines;
   }
@@ -51,7 +57,7 @@ export function PublishControl({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<'flush' | 'publish' | null>(null);
-  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
+  const [unsaved, setUnsaved] = useState<readonly UnsavedLine[]>([]);
   // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -170,18 +176,20 @@ export function PublishControl({
           </>
         )}
         {failed && (
-          <p role="alert">
-            {failed === 'flush'
-              ? t('workflowBuilder.publish.flushFailed')
-              : t('workflowBuilder.publish.failed')}
-          </p>
-        )}
-        {failed === 'flush' && unsaved.length > 0 && (
-          <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
-            {unsaved.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          <div role="alert">
+            <p>
+              {failed === 'flush'
+                ? t('workflowBuilder.publish.flushFailed')
+                : t('workflowBuilder.publish.failed')}
+            </p>
+            {failed === 'flush' && unsaved.length > 0 && (
+              <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
+                {unsaved.map((line) => (
+                  <li key={line.id}>{line.text}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
         <div className="wb-dialog__actions">
           <button type="button" disabled={busy} onClick={close}>

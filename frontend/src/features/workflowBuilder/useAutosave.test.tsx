@@ -124,6 +124,143 @@ describe('useAutosave', () => {
   });
 });
 
+describe('useAutosave when the panel closes', () => {
+  let sent: string[] = [];
+  let left: string[] = [];
+
+  function mountClosing(
+    send: () => Promise<SaveOutcome>,
+    onDetached?: (done: Promise<unknown>) => void,
+  ) {
+    return renderHook(
+      (typed: { value: string; valid: boolean }) =>
+        useAutosave({
+          dirty: typed.value !== '',
+          valid: typed.valid,
+          signature: typed.value,
+          send: () => {
+            sent.push(typed.value);
+            return send();
+          },
+          resend: send,
+          onDetached,
+          onLeave: (state) => left.push(`${state}:${typed.value}`),
+        }),
+      { initialProps: { value: '', valid: true } },
+    );
+  }
+
+  /** The first request waits for `release`; later ones answer at once. */
+  const gated = () => {
+    let release!: (outcome: SaveOutcome) => void;
+    let calls = 0;
+    const send = () => {
+      calls += 1;
+      return calls === 1
+        ? new Promise<SaveOutcome>((resolve) => {
+            release = resolve;
+          })
+        : ok();
+    };
+    return { send, release: (outcome: SaveOutcome) => release(outcome) };
+  };
+
+  beforeEach(() => {
+    sent = [];
+    left = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('sends the newest text behind the request in flight and hands the wait to onDetached', async () => {
+    const gate = gated();
+    const detached: Promise<unknown>[] = [];
+    const { rerender, result, unmount } = mountClosing(gate.send, (done) => detached.push(done));
+    rerender({ value: 'One', valid: true });
+    act(() => result.current.flush(true));
+    rerender({ value: 'Two', valid: true });
+
+    unmount();
+    expect(detached).toHaveLength(1);
+    gate.release('ok');
+    await detached[0];
+
+    expect(sent).toEqual(['One', 'Two']);
+    expect(left).toEqual([]);
+  });
+
+  it('still sends the newest text when the request in flight failed', async () => {
+    const gate = gated();
+    const detached: Promise<unknown>[] = [];
+    const { rerender, result, unmount } = mountClosing(gate.send, (done) => detached.push(done));
+    rerender({ value: 'One', valid: true });
+    act(() => result.current.flush(true));
+    rerender({ value: 'Two', valid: true });
+
+    unmount();
+    gate.release('failed');
+    await detached[0];
+
+    expect(sent).toEqual(['One', 'Two']);
+  });
+
+  it('sends pending valid text at once when nothing is in flight', () => {
+    const { rerender, unmount } = mountClosing(ok);
+    rerender({ value: 'One', valid: true });
+
+    unmount();
+
+    expect(sent).toEqual(['One']);
+    expect(left).toEqual([]);
+  });
+
+  it('reports an invalid text as left behind instead of dropping it', () => {
+    const { rerender, unmount } = mountClosing(ok);
+    rerender({ value: '{bad', valid: false });
+
+    unmount();
+
+    expect(sent).toEqual([]);
+    expect(left).toEqual(['behind:{bad']);
+  });
+
+  it('reports a newest text that turned invalid behind a request in flight', async () => {
+    const gate = gated();
+    const detached: Promise<unknown>[] = [];
+    const { rerender, result, unmount } = mountClosing(gate.send, (done) => detached.push(done));
+    rerender({ value: 'One', valid: true });
+    act(() => result.current.flush(true));
+    rerender({ value: '{bad', valid: false });
+
+    unmount();
+    gate.release('ok');
+    await detached[0];
+
+    expect(sent).toEqual(['One']);
+    expect(left).toEqual(['behind:{bad']);
+  });
+
+  it('reports a text whose save failed and was not changed since as left behind', async () => {
+    const { rerender, result, unmount } = mountClosing(() => Promise.resolve('failed'));
+    rerender({ value: 'One', valid: true });
+    await act(async () => result.current.flush(true));
+
+    unmount();
+
+    expect(left).toEqual(['behind:One']);
+  });
+
+  it('reports a panel with nothing typed as clean', () => {
+    const { unmount } = mountClosing(ok);
+
+    unmount();
+
+    expect(left).toEqual(['clean:']);
+  });
+});
+
 describe('the panel while a save is unsent or failed', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

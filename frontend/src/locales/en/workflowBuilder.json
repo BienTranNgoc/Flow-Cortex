@@ -362,6 +362,8 @@
     "runsSaved": "Members will run the saved version.",
     "runsLoading": "Checking which version members run…",
     "unsavedList": "Edits that were not saved",
+    "draftInvalid": "The settings text is not valid, so it was not sent. Open the step to fix it.",
+    "draftUnsent": "Typed text was not sent. Open the step to save it.",
     "showFaults": "Show what to fix"
   }
 }

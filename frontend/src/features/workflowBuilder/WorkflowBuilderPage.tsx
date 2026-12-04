@@ -27,7 +27,7 @@ import {
   type StepEditBody,
 } from './builderApi';
 import { mapRefusal, type Refusal } from './builderErrors';
-import { invalidateWorkflow } from './builderKeys';
+import { builderKeys, invalidateWorkflow } from './builderKeys';
 import { isTypingTarget, shortcutOf } from './builderShortcuts';
 import { ReadersDialog } from './ReadersDialog';
 import { ReadsFromDialog } from './ReadsFromDialog';
@@ -46,6 +46,9 @@ import { UnsavedTextBlock } from './UnsavedTextBlock';
 import { HistoryReplayError, useBuilderHistory } from './useBuilderHistory';
 import { useBuilderSteps } from './useBuilderSteps';
 import { useBuilderWorkflow, useReloadBuilder } from './useBuilderWorkflow';
+import { configText } from './stepConfigText';
+import { draftIsInvalid, useUnsavedDrafts, type DraftValues } from './useUnsavedDrafts';
+import { useBeforeUnloadGuard } from './useBeforeUnloadGuard';
 import { useReadiness } from './useReadiness';
 import { useWorkflowGraph } from './useWorkflowGraph';
 import { WorkflowSettings } from './WorkflowSettings';
@@ -100,11 +103,19 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   const history = useBuilderHistory();
   const readiness = useReadiness(workflowId);
   /** Every reload replaces the steps from the server, so undo and redo entries naming old ids or orders are dropped. */
-  const reload = () => {
+  const reload = async () => {
     history.clear();
-    failedPanelEdits.current.clear();
-    return refetch();
+    const result = await refetch();
+    // Typed text survives a reload; only a draft of a step the server no longer has cannot be saved.
+    const live = queryClient.getQueryData<WorkflowResponse>(builderKeys.workflow(workflowId));
+    const ids = new Set((live?.steps ?? []).map((step) => step.id));
+    for (const [root] of drafts.entries()) if (!ids.has(aliveAs(root))) drafts.drop(root);
+    return result;
   };
+  const drafts = useUnsavedDrafts();
+  // Typed text no write has carried (a failed or invalid entry of a closed panel) must survive leaving the page by mistake.
+  // shortcut: the app uses a non-data router, which cannot block in-app links; this covers reload, close and external links.
+  useBeforeUnloadGuard(drafts.count > 0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const flushRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -365,7 +376,12 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
 
   /** One step edit; once the server took it, the way back and the way forward join the history. */
   const editStep = async (stepId: string, body: StepEditBody) => {
-    const before = ordered.find((entry) => entry.id === stepId);
+    // Read from the cache, not the render: a write queued behind one in flight (a closing panel's) starts
+    // with the page it was rendered for, so its way back must start from what the first write saved.
+    const cached = queryClient.getQueryData<WorkflowResponse>(builderKeys.workflow(workflowId));
+    const before =
+      cached?.steps?.find((entry) => entry.id === stepId) ??
+      ordered.find((entry) => entry.id === stepId);
     const result = await writeEdit(stepId, body);
     if (before) {
       const back = stepRevertBody(before, body);
@@ -383,12 +399,6 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     return result;
   };
 
-  /**
-   * Steps whose last panel save failed, by the first id of the step, with the line publish shows for
-   * each: the step and the server's refusal. A mark ends when the step is deleted or an edit of it is
-   * taken, so publish can tell a lost edit from a saved one even after the panel closed.
-   */
-  const failedPanelEdits = useRef(new Map<string, string>());
   const rootFor = (stepId: string) => rootOf.current.get(stepId) ?? stepId;
   /** Panel saves still out, so publish can wait for one a closed panel sent. */
   const panelSaves = useRef(new Set<Promise<unknown>>());
@@ -398,35 +408,68 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     run.then(forget, forget);
   };
 
-  /** The edit request itself: an edit the server took clears the step's failed mark, whoever sent it. */
+  /** The edit request itself: the fields a write the server took names leave the unsaved-draft store, the others stay. */
   const writeEdit = async (stepId: string, body: StepEditBody) => {
     const result = await edit.mutateAsync({ stepId, body });
-    failedPanelEdits.current.delete(rootFor(stepId));
+    drafts.written(rootFor(stepId), body);
     return result;
   };
 
   /** The delete request itself: a deleted step has no edit left to lose. */
   const removeStep = async (stepId: string) => {
     const result = await remove.mutateAsync(stepId);
-    failedPanelEdits.current.delete(rootFor(stepId));
+    drafts.drop(rootFor(stepId));
     return result;
   };
 
-  const savePanelEdit = (stepId: string, body: StepEditBody) => {
+  /** The typed text a closed or failing panel leaves behind, kept so it can be restored and publish can name it. */
+  const keepDraft = (stepId: string, values: DraftValues, refusal: Refusal | null = null) => {
     const step = ordered.find((entry) => entry.id === stepId);
+    drafts.keep(
+      rootFor(stepId),
+      values,
+      step ? stepDisplayName(t, step) : (values.name ?? ''),
+      refusal,
+    );
+  };
+
+  const savePanelEdit = (stepId: string, body: StepEditBody) => {
     const run = (async () => {
       try {
         return await editStep(stepId, body);
       } catch (error) {
         const refusal = mapRefusal(body.name === undefined ? 'editStep' : 'renameStep', error);
-        const name = step ? stepDisplayName(t, step) : (body.name ?? '');
-        failedPanelEdits.current.set(rootFor(stepId), `${name}: ${refusalText(t, refusal)}`);
+        keepDraft(
+          stepId,
+          {
+            ...(body.name !== undefined && { name: body.name }),
+            ...(body.inputRef !== undefined && { inputRef: body.inputRef }),
+            ...(body.config !== undefined && {
+              config: typeof body.config === 'object' ? configText(body.config) : '',
+            }),
+          },
+          refusal,
+        );
         throw error;
       }
     })();
     trackPanelSave(run);
     return run;
   };
+
+  /** One line per step that holds text no write has carried: the step and why it was not saved. */
+  const unsavedLines = () =>
+    drafts.entries().map(([root, draft]) => {
+      const step = ordered.find((entry) => entry.id === aliveAs(root));
+      const reason = draft.refusal
+        ? refusalText(t, draft.refusal)
+        : t(
+            draftIsInvalid(draft)
+              ? 'workflowBuilder.publish.draftInvalid'
+              : 'workflowBuilder.publish.draftUnsent',
+          );
+      return { id: root, text: `${step ? stepDisplayName(t, step) : draft.label}: ${reason}` };
+    });
 
   /**
    * Resolves once every pending panel write has been answered, and rejects when one failed: the open
@@ -439,9 +482,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     });
     await Promise.allSettled([...panelSaves.current]);
     await enqueue(() => Promise.resolve());
-    if (failedPanelEdits.current.size > 0) {
-      throw new UnsavedEditsError([...failedPanelEdits.current.values()]);
-    }
+    const lines = unsavedLines();
+    if (lines.length > 0) throw new UnsavedEditsError(lines);
     if (unsaved) throw unsaved;
   };
 
@@ -781,6 +823,10 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             onSave={savePanelEdit}
             flushRef={flushRef}
             onDetached={trackPanelSave}
+            draft={drafts.get(rootFor(selected.id ?? ''))}
+            onLeave={(stepId, values) =>
+              values ? keepDraft(stepId, values) : drafts.drop(rootFor(stepId))
+            }
             onClose={() => setSelectedId(null)}
             onDuplicate={() => void duplicateStep(selected)}
             onSelectStep={setSelectedId}

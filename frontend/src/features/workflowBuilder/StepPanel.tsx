@@ -13,6 +13,7 @@ import { StepConfigJson } from './StepConfigJson';
 import { configText, parseConfigText } from './stepConfigText';
 import type { StepReader } from './stepReaders';
 import { useAutosave, type SaveOutcome } from './useAutosave';
+import type { DraftValues, StepDraft } from './useUnsavedDrafts';
 import { useBeforeUnloadGuard } from './useBeforeUnloadGuard';
 import { useFieldBaseline } from './useFieldBaseline';
 import './WorkflowBuilderPage.css';
@@ -51,6 +52,10 @@ interface StepPanelProps {
   readonly flushRef?: MutableRefObject<(() => Promise<void>) | null>;
   /** Told of the write a closing panel still sends behind its request in flight. */
   readonly onDetached?: ((done: Promise<unknown>) => void) | undefined;
+  /** What the page kept of an earlier panel for this step: typed values no write carried, and the refusal. */
+  readonly draft?: StepDraft | undefined;
+  /** The panel closed: the typed values it leaves behind, or `null` when none differ from the stored ones. */
+  readonly onLeave?: ((stepId: string, values: DraftValues | null) => void) | undefined;
 }
 
 // The head of `{step:HEAD...}`: an order or a name, up to the path or the closing brace.
@@ -73,6 +78,8 @@ export function StepPanel({
   onFocusStepName,
   flushRef,
   onDetached,
+  draft,
+  onLeave,
 }: Readonly<StepPanelProps>) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -87,10 +94,10 @@ export function StepPanel({
   const storedName = step.name ?? '';
   const storedRef = step.inputRef ?? '';
   const storedText = configText(storedConfig(step));
-  const [name, setName] = useState(storedName);
-  const [inputRef, setInputRef] = useState(storedRef);
-  const [text, setText] = useState(storedText);
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [name, setName] = useState(draft?.values.name ?? storedName);
+  const [inputRef, setInputRef] = useState(draft?.values.inputRef ?? storedRef);
+  const [text, setText] = useState(draft?.values.config ?? storedText);
+  const [refusal, setRefusal] = useState<Refusal | null>(draft?.refusal ?? null);
   const [readers, setReaders] = useState<StepReader[]>([]);
   const [gone, setGone] = useState(false);
   const [sessionLost, setSessionLost] = useState(false);
@@ -120,6 +127,13 @@ export function StepPanel({
     ]
       .filter(Boolean)
       .join('\n\n');
+
+  /** The fields whose typed text differs from the stored one, as typed. */
+  const leftBehind = (): DraftValues => ({
+    ...(name.trim() !== storedName && { name: name.trim() }),
+    ...(inputRef.trim() !== storedRef && { inputRef: inputRef.trim() }),
+    ...(typedConfig !== storedText && { config: text }),
+  });
 
   const fail = (body: StepEditBody, error: unknown): SaveOutcome => {
     if (error instanceof ApiError && error.status === 401) {
@@ -188,6 +202,7 @@ export function StepPanel({
     send: sendChanged,
     resend,
     onDetached,
+    onLeave: (state) => onLeave?.(step.id ?? '', state === 'clean' ? null : leftBehind()),
   });
   const saving = autosave.saving;
   const flushNow = autosave.flush;

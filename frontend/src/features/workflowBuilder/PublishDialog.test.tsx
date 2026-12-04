@@ -231,7 +231,7 @@ describe('publish a draft', () => {
     const message = await screen.findByText(
       'Your latest edit could not be saved, so nothing was published.',
     );
-    expect(message).toHaveAttribute('role', 'alert');
+    expect(message.closest('[role="alert"]')).not.toBeNull();
     expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
   });
 
@@ -267,12 +267,22 @@ describe('publish a draft', () => {
     const message = await screen.findByText(
       'Your latest edit could not be saved, so nothing was published.',
     );
-    expect(message).toHaveAttribute('role', 'alert');
-    // The step and the server's refusal are named, so the owner knows what to redo.
-    expect(screen.getByRole('list', { name: 'Edits that were not saved' })).toHaveTextContent(
+    // The step and the server's refusal are named inside the alert, so the owner knows what to redo.
+    const alert = message.closest('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(within(alert as HTMLElement).getByRole('list')).toHaveTextContent(
       'A: Could not reach the server. Your text is kept.',
     );
     expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
+
+    // The text is kept for real: reopening the step restores it, with the refusal.
+    await user.click(within(await dialog('Publish this workflow?')).getByText('Cancel'));
+    await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+    const restored = await screen.findByRole('textbox', { name: 'Name' });
+    expect(restored).toHaveValue('Typed');
+    expect(
+      within(restored.closest('section') as HTMLElement).getByText(/Could not reach the server/),
+    ).toBeInTheDocument();
   });
 
   describe('a failed edit left behind by a closed panel', () => {

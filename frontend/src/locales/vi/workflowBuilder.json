@@ -362,6 +362,8 @@
     "runsSaved": "Thành viên sẽ chạy phiên bản đã lưu.",
     "runsLoading": "Đang kiểm tra phiên bản thành viên sẽ chạy…",
     "unsavedList": "Các chỉnh sửa chưa được lưu",
+    "draftInvalid": "Văn bản cài đặt không hợp lệ nên chưa được gửi. Hãy mở bước để sửa.",
+    "draftUnsent": "Văn bản đã nhập chưa được gửi. Hãy mở bước để lưu.",
     "showFaults": "Xem việc cần sửa"
   }
 }

@@ -20,6 +20,12 @@ interface AutosaveOptions {
   readonly resend: () => Promise<SaveOutcome>;
   /** Told of the follow-up write a closing panel chains behind its request in flight. */
   readonly onDetached?: ((done: Promise<unknown>) => void) | undefined;
+  /**
+   * Told what the closing panel leaves behind once its last request is answered: `behind` when typed
+   * values will never be sent (invalid, paused after a failure, a lost session), `clean` when
+   * nothing typed differs from what is stored.
+   */
+  readonly onLeave?: ((state: 'behind' | 'clean') => void) | undefined;
   readonly delay?: number;
 }
 
@@ -35,12 +41,21 @@ export function useAutosave({
   send,
   resend,
   onDetached,
+  onLeave,
   delay = AUTOSAVE_DELAY_MS,
 }: Readonly<AutosaveOptions>) {
   const [saving, setSaving] = useState(false);
   // The last failed save and the values it carried, for the status line.
   const [failure, setFailure] = useState<{ outcome: SaveOutcome; signature: string } | null>(null);
-  const latest = useRef({ dirty, valid, signature, send, resend, onDetached });
+  const latest = useRef({
+    dirty,
+    valid,
+    signature,
+    send,
+    resend,
+    onDetached,
+    onLeave,
+  });
   const timer = useRef<number | undefined>(undefined);
   const inflight = useRef(false);
   const queued = useRef(false);
@@ -48,7 +63,7 @@ export function useAutosave({
   const pausedSignature = useRef<string | null>(null);
 
   useEffect(() => {
-    latest.current = { dirty, valid, signature, send, resend, onDetached };
+    latest.current = { dirty, valid, signature, send, resend, onDetached, onLeave };
   });
 
   // The request now out, so a caller that must not go on before it settles can wait for it.
@@ -123,21 +138,32 @@ export function useAutosave({
   // Leaving the panel (another step, another page) sends what is still waiting. While a request is
   // out, the effect above can no longer run, so the follow-up is chained on that request and handed
   // to `onDetached`, which lets the owner wait for a write nobody else is holding.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const leave = () => {
+      const {
+        dirty: isDirty,
+        valid: isValid,
+        signature: current,
+        onLeave: report,
+      } = latest.current;
+      const sendable = isValid && current !== pausedSignature.current;
+      if (!isDirty) report?.('clean');
+      else if (current !== sentSignature.current && !sendable) report?.('behind');
+      flush();
+    };
+    return () => {
       const out = running.current;
       if (!out) {
-        flush();
+        leave();
         return;
       }
       const done = out.then(() => {
-        flush();
+        leave();
         return running.current?.then(() => undefined);
       });
       latest.current.onDetached?.(done);
-    },
-    [flush],
-  );
+    };
+  }, [flush]);
 
   const failedNow = failure?.signature === signature ? failure.outcome : null;
   let status: AutosaveStatus = 'saved';
