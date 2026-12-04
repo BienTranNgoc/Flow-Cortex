@@ -66,6 +66,6 @@ class WorkflowExamplesController {
             @PathVariable String exampleId, Locale locale) {
         UUID ownerId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(
-                examples.instantiate(ownerId, exampleId, locale), creditAccounts));
+                examples.instantiate(ownerId, exampleId, locale), creditAccounts, ownerId));
     }
 }

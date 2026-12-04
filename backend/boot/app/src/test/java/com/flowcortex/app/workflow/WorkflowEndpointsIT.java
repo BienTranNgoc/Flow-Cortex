@@ -54,6 +54,25 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void ownedIsTrueOnlyForTheOwnerEvenWhenTheWorkflowIsPublic() {
+        UserView owner = newUser("http-owned-owner");
+        UserView other = newUser("http-owned-other");
+        WorkflowView shared = newWorkflow(owner.id(), true, new NewWorkflowStep("only", "echo", null));
+        String path = "/api/v1/workflows/" + shared.id();
+        String otherToken = loginAs(other);
+
+        WorkflowResponseView seenByOwner = get(path, loginAs(owner), WorkflowResponseView.class).getBody();
+        WorkflowResponseView seenByOther = get(path, otherToken, WorkflowResponseView.class).getBody();
+        WorkflowResponseView[] otherList = get("/api/v1/workflows", otherToken, WorkflowResponseView[].class)
+                .getBody();
+
+        assertThat(seenByOwner.owned()).isTrue();
+        assertThat(seenByOther.owned()).isFalse();
+        assertThat(otherList).filteredOn(w -> w.id().equals(shared.id())).singleElement()
+                .extracting(WorkflowResponseView::owned).isEqualTo(false);
+    }
+
+    @Test
     void getWorkflowIncludesItsStepsInOrder() {
         UserView owner = newUser("http-detail-owner");
         WorkflowView workflow = newWorkflow(owner.id(), false,

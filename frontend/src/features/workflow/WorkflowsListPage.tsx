@@ -84,8 +84,8 @@ export function WorkflowsListPage() {
     if (!visible) return undefined;
     const q = query.trim().toLowerCase();
     return visible.filter((workflow) => {
-      if (scope === 'shared' && workflow.visibility !== 'public') return false;
-      if (scope === 'mine' && workflow.visibility === 'public') return false;
+      if (scope === 'shared' && workflow.owned) return false;
+      if (scope === 'mine' && !workflow.owned) return false;
       if (q === '') return true;
       return safeName(workflow, t).toLowerCase().includes(q);
     });

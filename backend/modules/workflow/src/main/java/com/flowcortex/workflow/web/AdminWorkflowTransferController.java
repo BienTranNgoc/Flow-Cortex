@@ -130,7 +130,7 @@ class AdminWorkflowTransferController {
         ImportResult result = transferService.importReviewed(adminId, request.token(),
                 request.acknowledgeOutboundTargets());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(WorkflowResponse.from(result.view(), creditAccounts));
+                .body(WorkflowResponse.from(result.view(), creditAccounts, adminId));
     }
 
     /** One byte past the cap is enough for the service to refuse, so an unbounded body is never held. */

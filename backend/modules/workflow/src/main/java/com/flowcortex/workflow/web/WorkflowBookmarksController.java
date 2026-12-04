@@ -71,7 +71,7 @@ class WorkflowBookmarksController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         UUID callerId = currentUserResolver.require(jwt);
         BookmarkPage found = bookmarks.page(callerId, page, size);
-        return ResponseEntity.ok(BookmarkedWorkflowPageResponse.from(found, page, size, creditAccounts));
+        return ResponseEntity.ok(BookmarkedWorkflowPageResponse.from(found, page, size, creditAccounts, callerId));
     }
 
     record BookmarkRequest(@NotNull Boolean bookmarked) {
@@ -96,10 +96,12 @@ class WorkflowBookmarksController {
                 @Schema(requiredMode = RequiredMode.REQUIRED) int size) {
         }
 
-        static BookmarkedWorkflowPageResponse from(BookmarkPage found, int page, int size, CreditAccounts credits) {
+        static BookmarkedWorkflowPageResponse from(BookmarkPage found, int page, int size, CreditAccounts credits,
+                UUID viewerId) {
             return new BookmarkedWorkflowPageResponse(
                     found.data().stream()
-                            .map(item -> new Item(WorkflowResponse.from(item.workflow(), credits), item.bookmarkedAt()))
+                            .map(item -> new Item(WorkflowResponse.from(item.workflow(), credits, viewerId),
+                                    item.bookmarkedAt()))
                             .toList(),
                     new Meta(found.total(), page, size));
         }

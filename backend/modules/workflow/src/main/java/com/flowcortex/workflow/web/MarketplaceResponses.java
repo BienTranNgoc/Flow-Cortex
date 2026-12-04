@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The answers of the marketplace routes. Each record carries an explicit schema name: the nested simple names
@@ -29,14 +30,14 @@ final class MarketplaceResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) int membersLast30Days,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked) {
 
-        static Item from(MarketplaceItemView view, CreditAccounts credits) {
-            return new Item(WorkflowResponse.from(view.workflow(), credits), view.authorName(),
+        static Item from(MarketplaceItemView view, CreditAccounts credits, UUID viewerId) {
+            return new Item(WorkflowResponse.from(view.workflow(), credits, viewerId), view.authorName(),
                     new Rating(view.ratingAverage(), view.ratingCount()), view.membersLast30Days(),
                     view.bookmarked());
         }
 
-        static List<Item> from(List<MarketplaceItemView> views, CreditAccounts credits) {
-            return views.stream().map(view -> from(view, credits)).toList();
+        static List<Item> from(List<MarketplaceItemView> views, CreditAccounts credits, UUID viewerId) {
+            return views.stream().map(view -> from(view, credits, viewerId)).toList();
         }
     }
 
@@ -59,8 +60,8 @@ final class MarketplaceResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Item> data,
             @Schema(requiredMode = RequiredMode.REQUIRED) Meta meta) {
 
-        static Page from(MarketplacePage found, int page, int size, CreditAccounts credits) {
-            return new Page(Item.from(found.data(), credits), new Meta(found.total(), page, size));
+        static Page from(MarketplacePage found, int page, int size, CreditAccounts credits, UUID viewerId) {
+            return new Page(Item.from(found.data(), credits, viewerId), new Meta(found.total(), page, size));
         }
     }
 

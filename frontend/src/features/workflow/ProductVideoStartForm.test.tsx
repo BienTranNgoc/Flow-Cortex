@@ -18,6 +18,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  owned: false,
   startInput: 'upload',
   steps: [
     { id: 's1', stepOrder: 1, name: 'Generate script', type: 'provider-script', mode: 'remote' },

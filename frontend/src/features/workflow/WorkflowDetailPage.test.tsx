@@ -21,6 +21,7 @@ const CHECK: WorkflowResponse = {
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  owned: false,
   startInput: 'upload',
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' }],
 };
@@ -33,6 +34,7 @@ const ECHO: WorkflowResponse = {
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  owned: false,
   startInput: 'text',
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
@@ -54,6 +56,7 @@ const INCOMPLETE: WorkflowResponse = {
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  owned: false,
   startInput: 'text',
   steps: [
     { id: 'ws1', stepOrder: 1, name: 'Echo step 1', type: 'echo', mode: 'inline' },
@@ -140,6 +143,7 @@ describe('WorkflowDetailPage', () => {
       allowFork: false,
       generateInsight: false,
       forkCount: 0,
+      owned: false,
       startInput: 'upload',
       steps: [
         { id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' },

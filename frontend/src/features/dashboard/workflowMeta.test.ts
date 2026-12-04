@@ -17,6 +17,7 @@ const workflow = (name: string, types: readonly string[]): WorkflowResponse => (
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  owned: false,
   startInput: 'text',
   steps: types.map((type, index) => step(type, index + 1)),
 });
