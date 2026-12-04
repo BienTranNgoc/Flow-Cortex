@@ -2,7 +2,7 @@
 
 Thành viên đặt một workflow dạng văn bản chạy hằng ngày, hằng tuần hoặc hằng tháng, tạm dừng và tiếp tục, chạy ngay một lần, xóa lịch và xem lịch sử các lần chạy theo lịch. Trang `/runs/schedules` liệt kê mọi lịch của thành viên. Toàn bộ giao diện chỉ hiện khi `/api/v1/features` trả `schedules: true`.
 
-Slice này bổ sung ở backend cờ `schedules` (cuối thân `FeaturesResponse`) và `GET /api/v1/schedules`; các tuyến `/api/v1/workflows/{id}/schedule` đã có từ trước. Bảng điều khiển là thành phần `SchedulePanel` trong `frontend/src/features/schedules/`. Vị trí gắn vào trang workflow (`ScheduleSlot` sau biểu mẫu bắt đầu) phụ thuộc tính năng slots chưa có trong nhánh này, nên phần gắn là kế hoạch.
+Slice này bổ sung ở backend cờ `schedules` (cuối thân `FeaturesResponse`) và `GET /api/v1/schedules`; các tuyến `/api/v1/workflows/{id}/schedule` đã có từ trước. Bảng điều khiển là thành phần `SchedulePanel` trong `frontend/src/features/schedules/`. Vị trí gắn vào trang workflow (`ScheduleSlot` sau biểu mẫu bắt đầu) đã được gắn bằng thành phần `WorkflowAfterStart`.
 
 ## Cờ `schedules`
 

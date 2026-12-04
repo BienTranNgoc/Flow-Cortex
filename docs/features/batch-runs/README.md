@@ -2,7 +2,7 @@
 
 Thành viên chạy một workflow dạng văn bản một lần cho mỗi dòng: dán các dòng hoặc tải một tệp `csv`, `json`, `jsonl`, rồi theo dõi tiến độ, tạm dừng, tiếp tục, hủy và chạy lại các dòng thất bại. Trang `/runs/batches` liệt kê các lượt chạy hàng loạt của thành viên; trang `/runs/batches/:batchId` là chi tiết. Cả hai được liên kết từ tiêu đề trang Run history và không có mục trong thanh bên.
 
-Backend (các tuyến `/api/v1/workflows/{id}/batches` và `/api/v1/batches...`) đã có từ trước; slice này thêm hai bộ lọc `workflowId` và `status` cho `GET /api/v1/batches` và toàn bộ giao diện trong `frontend/src/features/batches/`. Thành phần `BatchSlot` (nút "Run a batch" và liên kết "View batches") đã xây xong và có test, nhưng vị trí gắn vào trang workflow (ô "sau biểu mẫu bắt đầu" của tính năng slots) chưa có trong nhánh này, nên phần gắn là kế hoạch.
+Backend (các tuyến `/api/v1/workflows/{id}/batches` và `/api/v1/batches...`) đã có từ trước; slice này thêm hai bộ lọc `workflowId` và `status` cho `GET /api/v1/batches` và toàn bộ giao diện trong `frontend/src/features/batches/`. Thành phần `BatchSlot` (nút "Run a batch" và liên kết "View batches") đã xây xong và có test, và đã được gắn vào ô "sau biểu mẫu bắt đầu" của trang workflow bằng `WorkflowAfterStart`.
 
 ## Giới hạn
 

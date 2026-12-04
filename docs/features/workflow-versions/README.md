@@ -2,7 +2,7 @@
 
 Chủ sở hữu lưu, đặt ghi chú, so sánh, khôi phục, sửa nóng và chọn phiên bản phát hành của workflow. Thành viên khác xem được workflow thì ghim một phiên bản đã phát hành để chạy ổn định. Giao diện dùng các API đã có dưới `/workflows/{id}/versions`, `/diff`, `/hotfix`, `/published-version` và `/pin`; slice này không đổi mã nguồn backend, chỉ bổ sung test tích hợp cho ma trận từ chối.
 
-Bảng điều khiển là thành phần `VersionsPanel` trong `frontend/src/features/workflow/versions/`. Vị trí gắn vào trang workflow (`VersionsSlot` sau biểu mẫu bắt đầu) phụ thuộc tính năng slots chưa có trong nhánh này, nên phần gắn là kế hoạch.
+Bảng điều khiển là thành phần `VersionsPanel` trong `frontend/src/features/workflow/versions/`. Vị trí gắn vào trang workflow (`VersionsSlot` sau biểu mẫu bắt đầu) đã được gắn bằng thành phần `WorkflowAfterStart`.
 
 ## UC-WF-VER-01 — Xem danh sách phiên bản
 

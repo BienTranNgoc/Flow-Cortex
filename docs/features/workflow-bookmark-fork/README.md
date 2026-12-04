@@ -10,7 +10,7 @@ Thành viên lưu workflow để quay lại nhanh và sao chép workflow ngườ
 - **Luồng thay thế** — Lỗi 5xx hoặc mạng: hoàn tác và hiện thông báo không lưu được. `404`: hoàn tác, bỏ workflow khỏi danh sách đệm và báo không còn khả dụng.
 - **Kết quả** — `GET /workflows` và `GET /workflows/{id}` trả `bookmarked` đúng với từng thành viên. [Kiểm thử](testing.md)
 
-Nút lưu trên trang chi tiết nằm trong vùng đầu trang do tính năng slots cung cấp; vùng đó chưa có trong nhánh này nên phần gắn nút đó là kế hoạch.
+Nút lưu trên trang chi tiết nằm trong vùng đầu trang do tính năng slots cung cấp (`WorkflowHeaderActions`). Hook `useBookmark` dùng chung yêu cầu `PUT` với hook của chợ workflow; cập nhật lạc quan, hoàn tác và xử lý 404 nằm riêng trong `useBookmark`.
 
 ## UC-WF-BF-02 — Lọc danh sách Đã lưu
 
