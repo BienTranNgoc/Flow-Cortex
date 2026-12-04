@@ -167,7 +167,7 @@ public class RunResumption {
             }
             // The same credit and readiness verdict as a start, over this one step; a refusal changes nothing.
             runStartGuards.checkDefs(callerId, run.getWorkflowId(), List.of(new StepDef(step.getStepOrder(),
-                    step.getType(), step.getType(), step.getConfig(), step.getInputRef())),
+                    step.getType(), step.getType(), pricedConfig(operation, step), step.getInputRef())),
                     new StartContext(acknowledgeCost));
         }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
@@ -209,6 +209,39 @@ public class RunResumption {
         LOG.info("Run resume: op={} outcome=resumed runId={} stepId={} attempt={}", operation.logName, runId, stepId,
                 operation == Operation.EXECUTE ? attempt : attempt + 1);
         return currentView(callerId, runId);
+    }
+
+    /**
+     * The config the credit check prices. A start prices an iterate step at its {@code maxItems} ceiling, but a
+     * retry carries over every item an earlier attempt completed on the same input (see
+     * {@code IterateStepExecutor}) and pays only for the others, so a retried iterate step is priced at its
+     * items that will run again. Read from the stored input, which a retry of a failed step re-reads as it
+     * was; an input that is not a list, or any other step, is priced as a start would.
+     * shortcut: an all-reused retry is still priced at one item (the config minimum), upgrade when a zero
+     * item estimate is wanted.
+     */
+    private String pricedConfig(Operation operation, RunStep step) {
+        String config = step.getConfig();
+        if (operation != Operation.RETRY || !IterateStepConfig.TYPE.equals(step.getType())
+                || IterateStepConfig.fault(config) != null) {
+            return config;
+        }
+        IterateStepConfig iterate = IterateStepConfig.parse(config);
+        if (!(IterateItems.classify(step.getInput(), iterate.maxItems()) instanceof IterateItems.Items items)) {
+            return config;
+        }
+        Map<Integer, String> reusable = new HashMap<>();
+        for (RunStep child : runStepRepository.findLatestCompletedChildren(step.getId(),
+                (short) (step.getAttempt() + 1))) {
+            reusable.put(child.getItemIndex().intValue(), child.getInput());
+        }
+        int rerun = 0;
+        for (int index = 0; index < items.inputs().size(); index++) {
+            if (!items.inputs().get(index).equals(reusable.get(index))) {
+                rerun++;
+            }
+        }
+        return IterateStepConfig.withMaxItems(config, rerun);
     }
 
     /**

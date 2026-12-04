@@ -3,6 +3,7 @@ package com.flowcortex.workflow.api;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -74,6 +75,24 @@ public record IterateStepConfig(String childType, String childConfig, int maxIte
         types.add(type);
         types.addAll(Collections.nCopies(iterate.maxItems(), iterate.childType()));
         return List.copyOf(types);
+    }
+
+    /**
+     * {@code configJson} with {@code maxItems} set to {@code items} (kept within the allowed range), for
+     * pricing a run that starts only that many items. A config that is not a valid iterate config is
+     * returned as it is.
+     */
+    public static String withMaxItems(String configJson, int items) {
+        if (fault(configJson) != null) {
+            return configJson;
+        }
+        try {
+            ObjectNode root = (ObjectNode) READER.readTree(configJson);
+            root.put("maxItems", Math.max(MIN_ITEMS, Math.min(MAX_ITEMS, items)));
+            return root.toString();
+        } catch (JsonProcessingException e) {
+            return configJson;
+        }
     }
 
     private static Parsed read(String configJson) {

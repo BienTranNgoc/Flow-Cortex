@@ -206,6 +206,41 @@ class RunResumptionTest {
     }
 
     @Test
+    void retryingAnIterateStepIsPricedAtTheItemsThatRunAgainNotAtItsCeiling() {
+        String config = "{\"child\":{\"type\":\"tts\"},\"maxItems\":50}";
+        WorkflowRun run = new WorkflowRun(runId, workflowId, ownerId, "in", NOW);
+        run.markError("item 2 failed", NOW);
+        RunStep step = new RunStep(UUID.randomUUID(), runId, (short) 1, "iterate", null, config, null);
+        step.markRunning(NOW);
+        step.markError("[\"a\",\"b\",\"c\"]", "iterate_item_failed", "item 2 failed", NOW);
+        // Items 0 and 1 completed on the same input, item 2 failed: only one item runs again.
+        RunStep first = completedChild(step, 0, "a");
+        RunStep second = completedChild(step, 1, "b");
+        when(workflowRunRepository.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runStepRepository.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(List.of(step));
+        when(runStepRepository.findLatestCompletedChildren(step.getId(), (short) 2))
+                .thenReturn(List.of(first, second));
+        when(workflowRepository.findVisibleTo(workflowId, ownerId))
+                .thenReturn(Optional.of(new Workflow(workflowId, ownerId, "Demo", false)));
+        when(runStepRepository.reArm(eq(step.getId()), eq(runId), eq(step.getAttempt()), any())).thenReturn(1);
+        when(workflowRunRepository.reopen(runId, ownerId)).thenReturn(1);
+        RunStartGuard guard = mock(RunStartGuard.class);
+
+        resumption(true, List.of(guard)).retryStep(ownerId, runId, step.getId(), false);
+
+        String priced = "{\"child\":{\"type\":\"tts\"},\"maxItems\":1}";
+        verify(guard).check(eq(ownerId), eq(workflowId), eq(List.of(new StepDef(1, "iterate", "iterate", priced, null))),
+                eq(new StartContext(false)));
+    }
+
+    private RunStep completedChild(RunStep parent, int index, String input) {
+        RunStep child = RunStep.child(runId, (short) 1, "tts", parent.getId(), (short) 1, (short) index, input);
+        child.markRunning(NOW);
+        child.markCompleted(input, "out", NOW);
+        return child;
+    }
+
+    @Test
     void aZeroBalanceDoesNotHideAnItemsRunningRefusal() {
         RunStep step = givenFailedIterateRun(true);
         RunStartGuard guard = mock(RunStartGuard.class);
