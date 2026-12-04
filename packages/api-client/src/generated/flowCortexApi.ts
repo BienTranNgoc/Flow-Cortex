@@ -6016,6 +6016,64 @@ export interface AssetTagListResponse {
   tags: AssetTagResponse[];
 }
 
+export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
+
+export const AssetBulkBodyAction = {
+  tag: 'tag',
+  untag: 'untag',
+  favorite: 'favorite',
+  unfavorite: 'unfavorite',
+  trash: 'trash',
+} as const;
+
+export interface AssetBulkBody {
+  /** 1-200 asset ids; a repeated id counts once */
+  ids: string[];
+  action: AssetBulkBodyAction;
+  /** Required for tag and untag, 1-40 characters */
+  tag?: string;
+  /** With trash: also trash assets entities still use */
+  force?: boolean;
+}
+
+export interface AssetUserResponse {
+  id: string;
+  handle: string;
+  name: string;
+}
+
+export interface AssetUsageEntitiesResponse {
+  entities: AssetUserResponse[];
+}
+
+export type AssetBulkSkipResponseReason =
+  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
+
+export const AssetBulkSkipResponseReason = {
+  notFound: 'notFound',
+  tagLimit: 'tagLimit',
+  inUse: 'inUse',
+} as const;
+
+export interface AssetBulkSkipResponse {
+  id: string;
+  reason: AssetBulkSkipResponseReason;
+  usage?: AssetUsageEntitiesResponse;
+}
+
+export interface AssetBulkResponse {
+  succeeded: string[];
+  skipped: AssetBulkSkipResponse[];
+}
+
+export interface AssetPatchBody {
+  /** 1-200 characters after trimming */
+  title?: string;
+  favorite?: boolean;
+  /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
+  tags?: string[];
+}
+
 export interface RunResultThumbnailResponse {
   url: string;
 }
@@ -7577,6 +7635,10 @@ export const ListAssetsSort = {
   size_desc: 'size_desc',
   size_asc: 'size_asc',
 } as const;
+
+export type TrashAssetParams = {
+  force?: boolean;
+};
 
 export type ListRunResultsParams = {
   /**
@@ -27518,6 +27580,89 @@ export const getAsset = async (
   });
 };
 
+export type trashAssetResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type trashAssetResponseSuccess = trashAssetResponse204 & {
+  headers: Headers;
+};
+export type trashAssetResponse = trashAssetResponseSuccess;
+
+export const getTrashAssetUrl = (id: string, params?: TrashAssetParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/${id}?${stringifiedParams}`
+    : `/api/v1/assets/${id}`;
+};
+
+export const trashAsset = async (
+  id: string,
+  params?: TrashAssetParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<trashAssetResponse> => {
+  return customFetch<trashAssetResponse>(getTrashAssetUrl(id, params), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type updateAssetResponseSuccess = updateAssetResponse200 & {
+  headers: Headers;
+};
+export type updateAssetResponse = updateAssetResponseSuccess;
+
+export const getUpdateAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const updateAsset = async (
+  id: string,
+  assetPatchBody: AssetPatchBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAssetResponse>(getUpdateAssetUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetPatchBody),
+  });
+};
+
 export type getAssetViewUrlResponse200 = {
   data: AssetLinkResponse;
   status: 200;
@@ -27686,6 +27831,51 @@ export const listAssetGroups = async (
   return customFetch<listAssetGroupsResponse>(getListAssetGroupsUrl(params), {
     ...options,
     method: 'GET',
+  });
+};
+
+export type bulkUpdateAssetsResponse200 = {
+  data: AssetBulkResponse;
+  status: 200;
+};
+
+export type bulkUpdateAssetsResponseSuccess = bulkUpdateAssetsResponse200 & {
+  headers: Headers;
+};
+export type bulkUpdateAssetsResponse = bulkUpdateAssetsResponseSuccess;
+
+export const getBulkUpdateAssetsUrl = () => {
+  return `/api/v1/assets/bulk`;
+};
+
+export const bulkUpdateAssets = async (
+  assetBulkBody: AssetBulkBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<bulkUpdateAssetsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<bulkUpdateAssetsResponse>(getBulkUpdateAssetsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetBulkBody),
   });
 };
 
