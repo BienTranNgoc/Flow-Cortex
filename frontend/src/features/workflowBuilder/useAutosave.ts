@@ -18,6 +18,8 @@ interface AutosaveOptions {
   readonly send: () => Promise<SaveOutcome>;
   /** Sends the last body again. */
   readonly resend: () => Promise<SaveOutcome>;
+  /** Told of the follow-up write a closing panel chains behind its request in flight. */
+  readonly onDetached?: ((done: Promise<unknown>) => void) | undefined;
   readonly delay?: number;
 }
 
@@ -32,12 +34,13 @@ export function useAutosave({
   signature,
   send,
   resend,
+  onDetached,
   delay = AUTOSAVE_DELAY_MS,
 }: Readonly<AutosaveOptions>) {
   const [saving, setSaving] = useState(false);
   // The last failed save and the values it carried, for the status line.
   const [failure, setFailure] = useState<{ outcome: SaveOutcome; signature: string } | null>(null);
-  const latest = useRef({ dirty, valid, signature, send, resend });
+  const latest = useRef({ dirty, valid, signature, send, resend, onDetached });
   const timer = useRef<number | undefined>(undefined);
   const inflight = useRef(false);
   const queued = useRef(false);
@@ -45,7 +48,7 @@ export function useAutosave({
   const pausedSignature = useRef<string | null>(null);
 
   useEffect(() => {
-    latest.current = { dirty, valid, signature, send, resend };
+    latest.current = { dirty, valid, signature, send, resend, onDetached };
   });
 
   // The request now out, so a caller that must not go on before it settles can wait for it.
@@ -117,8 +120,24 @@ export function useAutosave({
     flush();
   }, [saving, flush]);
 
-  // Leaving the panel (another step, another page) sends what is still waiting.
-  useEffect(() => () => flush(), [flush]);
+  // Leaving the panel (another step, another page) sends what is still waiting. While a request is
+  // out, the effect above can no longer run, so the follow-up is chained on that request and handed
+  // to `onDetached`, which lets the owner wait for a write nobody else is holding.
+  useEffect(
+    () => () => {
+      const out = running.current;
+      if (!out) {
+        flush();
+        return;
+      }
+      const done = out.then(() => {
+        flush();
+        return running.current?.then(() => undefined);
+      });
+      latest.current.onDetached?.(done);
+    },
+    [flush],
+  );
 
   const failedNow = failure?.signature === signature ? failure.outcome : null;
   let status: AutosaveStatus = 'saved';

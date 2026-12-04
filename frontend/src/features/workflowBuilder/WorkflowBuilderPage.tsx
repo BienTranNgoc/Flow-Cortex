@@ -34,7 +34,7 @@ import { ReadsFromDialog } from './ReadsFromDialog';
 import { referenceText } from './referenceText';
 import { RefusalLine } from './RefusalLine';
 import { stepDisplayName } from './stepCatalog';
-import { PublishControl } from './PublishDialog';
+import { PublishControl, UnsavedEditsError } from './PublishDialog';
 import { ReadinessChecklist } from './ReadinessChecklist';
 import { StatusLine } from './StatusLine';
 import { StepList } from './StepList';
@@ -251,7 +251,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       label,
       operation: 'deleteStep',
       stepId: () => aliveAs(root),
-      undo: () => remove.mutateAsync(aliveAs(root)),
+      undo: () => removeStep(aliveAs(root)),
       redo: async () => recreatedAs(root, (await add.mutateAsync(body)).id),
     });
   };
@@ -366,7 +366,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   /** One step edit; once the server took it, the way back and the way forward join the history. */
   const editStep = async (stepId: string, body: StepEditBody) => {
     const before = ordered.find((entry) => entry.id === stepId);
-    const result = await edit.mutateAsync({ stepId, body });
+    const result = await writeEdit(stepId, body);
     if (before) {
       const back = stepRevertBody(before, body);
       // The step may be one an undone and redone add re-created, so the id is read when the request goes.
@@ -376,31 +376,55 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         // A name change is worded as a rename (409: other steps read the name), as in the panel.
         operation: body.name === undefined ? 'editStep' : 'renameStep',
         stepId: currentId,
-        undo: () => edit.mutateAsync({ stepId: currentId(), body: back }),
-        redo: () => edit.mutateAsync({ stepId: currentId(), body }),
+        undo: () => writeEdit(currentId(), back),
+        redo: () => writeEdit(currentId(), body),
       });
     }
     return result;
   };
 
-  /** Steps whose last panel save failed, so publish can tell a lost edit from a saved one even after the panel closed. */
-  const failedPanelEdits = useRef(new Set<string>());
+  /**
+   * Steps whose last panel save failed, by the first id of the step, with the line publish shows for
+   * each: the step and the server's refusal. A mark ends when the step is deleted or an edit of it is
+   * taken, so publish can tell a lost edit from a saved one even after the panel closed.
+   */
+  const failedPanelEdits = useRef(new Map<string, string>());
+  const rootFor = (stepId: string) => rootOf.current.get(stepId) ?? stepId;
   /** Panel saves still out, so publish can wait for one a closed panel sent. */
   const panelSaves = useRef(new Set<Promise<unknown>>());
-  const savePanelEdit = (stepId: string, body: StepEditBody) => {
-    const run = (async () => {
-      try {
-        const result = await editStep(stepId, body);
-        failedPanelEdits.current.delete(stepId);
-        return result;
-      } catch (error) {
-        failedPanelEdits.current.add(stepId);
-        throw error;
-      }
-    })();
+  const trackPanelSave = (run: Promise<unknown>) => {
     panelSaves.current.add(run);
     const forget = () => panelSaves.current.delete(run);
     run.then(forget, forget);
+  };
+
+  /** The edit request itself: an edit the server took clears the step's failed mark, whoever sent it. */
+  const writeEdit = async (stepId: string, body: StepEditBody) => {
+    const result = await edit.mutateAsync({ stepId, body });
+    failedPanelEdits.current.delete(rootFor(stepId));
+    return result;
+  };
+
+  /** The delete request itself: a deleted step has no edit left to lose. */
+  const removeStep = async (stepId: string) => {
+    const result = await remove.mutateAsync(stepId);
+    failedPanelEdits.current.delete(rootFor(stepId));
+    return result;
+  };
+
+  const savePanelEdit = (stepId: string, body: StepEditBody) => {
+    const step = ordered.find((entry) => entry.id === stepId);
+    const run = (async () => {
+      try {
+        return await editStep(stepId, body);
+      } catch (error) {
+        const refusal = mapRefusal(body.name === undefined ? 'editStep' : 'renameStep', error);
+        const name = step ? stepDisplayName(t, step) : (body.name ?? '');
+        failedPanelEdits.current.set(rootFor(stepId), `${name}: ${refusalText(t, refusal)}`);
+        throw error;
+      }
+    })();
+    trackPanelSave(run);
     return run;
   };
 
@@ -409,10 +433,16 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
    * panel's own, or one the closing panel queued, whose failure only this set remembers (WB-611).
    */
   const settlePanelEdits = async () => {
-    await flushRef.current?.();
+    let unsaved: unknown;
+    await flushRef.current?.().catch((error: unknown) => {
+      unsaved = error;
+    });
     await Promise.allSettled([...panelSaves.current]);
     await enqueue(() => Promise.resolve());
-    if (failedPanelEdits.current.size > 0) throw new Error('A step edit was not saved');
+    if (failedPanelEdits.current.size > 0) {
+      throw new UnsavedEditsError([...failedPanelEdits.current.values()]);
+    }
+    if (unsaved) throw unsaved;
   };
 
   /** Makes `targetId` read `sourceId` through its input reference, written as the text of `referenceText`. */
@@ -463,7 +493,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         ...(step.inputRef ? { inputRef: step.inputRef } : {}),
         ...(config ? { config } : {}),
       };
-      await remove.mutateAsync(deletedId);
+      await removeStep(deletedId);
       // The step comes back under a new id: every entry follows it through the id maps,
       // keyed by the first id the step ever had, so an entry recorded before an earlier re-creation still finds it.
       const root = rootOf.current.get(deletedId) ?? deletedId;
@@ -473,7 +503,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         redoOperation: 'deleteStep',
         stepId: () => aliveAs(root),
         undo: async () => recreatedAs(root, (await add.mutateAsync(recreate)).id),
-        redo: () => remove.mutateAsync(aliveAs(root)),
+        redo: () => removeStep(aliveAs(root)),
       });
       setDeleting(null);
       setBlocked(null);
@@ -750,6 +780,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             order={selectedOrder}
             onSave={savePanelEdit}
             flushRef={flushRef}
+            onDetached={trackPanelSave}
             onClose={() => setSelectedId(null)}
             onDuplicate={() => void duplicateStep(selected)}
             onSelectStep={setSelectedId}

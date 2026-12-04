@@ -360,6 +360,8 @@
     "runsVersion": "Members will run version {{n}}.",
     "runsDraft": "Members will run your draft as it is now.",
     "runsSaved": "Members will run the saved version.",
+    "runsLoading": "Checking which version members run…",
+    "unsavedList": "Edits that were not saved",
     "showFaults": "Show what to fix"
   }
 }

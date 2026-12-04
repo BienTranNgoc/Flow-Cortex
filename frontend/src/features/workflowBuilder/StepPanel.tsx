@@ -49,6 +49,8 @@ interface StepPanelProps {
    * resolves when the write has been answered and rejects when it was refused or failed.
    */
   readonly flushRef?: MutableRefObject<(() => Promise<void>) | null>;
+  /** Told of the write a closing panel still sends behind its request in flight. */
+  readonly onDetached?: ((done: Promise<unknown>) => void) | undefined;
 }
 
 // The head of `{step:HEAD...}`: an order or a name, up to the path or the closing brace.
@@ -70,6 +72,7 @@ export function StepPanel({
   problems = [],
   onFocusStepName,
   flushRef,
+  onDetached,
 }: Readonly<StepPanelProps>) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -184,6 +187,7 @@ export function StepPanel({
     signature: JSON.stringify([name, inputRef, text]),
     send: sendChanged,
     resend,
+    onDetached,
   });
   const saving = autosave.saving;
   const flushNow = autosave.flush;

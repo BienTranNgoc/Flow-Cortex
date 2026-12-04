@@ -268,7 +268,144 @@ describe('publish a draft', () => {
       'Your latest edit could not be saved, so nothing was published.',
     );
     expect(message).toHaveAttribute('role', 'alert');
+    // The step and the server's refusal are named, so the owner knows what to redo.
+    expect(screen.getByRole('list', { name: 'Edits that were not saved' })).toHaveTextContent(
+      'A: Could not reach the server. Your text is kept.',
+    );
     expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
+  });
+
+  describe('a failed edit left behind by a closed panel', () => {
+    const TWO_STEPS = [
+      { id: 'a', type: 'echo', name: 'A' },
+      { id: 'b', type: 'echo', name: 'B' },
+    ];
+
+    /** Types "One" and saves it, then types "Two" and closes the panel while that save fails. */
+    async function closeWithFailedEdit(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText('Ready to run');
+      await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+      const name = await screen.findByRole('textbox', { name: 'Name' });
+      fireEvent.change(name, { target: { value: 'One' } });
+      await user.click(screen.getByRole('button', { name: 'Save now' }));
+      await waitFor(() => expect(writes(stubCalls())).toHaveLength(1));
+      fireEvent.change(name, { target: { value: 'Two' } });
+      await user.click(screen.getByRole('button', { name: 'Close panel' }));
+      await waitFor(() => expect(writes(stubCalls())).toHaveLength(2));
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull());
+    }
+
+    let stubCalls: () => Parameters<typeof writes>[0] = () => [];
+    const stubFailingSecondEdit = () => {
+      let patches = 0;
+      const stub = stubBuilderApi({
+        steps: TWO_STEPS,
+        override: (call) => {
+          if (call.path !== STEP_PATH || call.method !== 'PATCH') return undefined;
+          patches += 1;
+          return patches === 2 ? { status: 500, body: { status: 500 } } : undefined;
+        },
+      });
+      stubCalls = () => stub.calls;
+      return stub;
+    };
+
+    const confirmPublish = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('button', { name: 'Publish' }));
+      await user.click(
+        within(await dialog('Publish this workflow?')).getByRole('button', { name: 'Publish' }),
+      );
+    };
+
+    it('does not block publish once the step is deleted', async () => {
+      const { calls } = stubFailingSecondEdit();
+      const user = open();
+      await closeWithFailedEdit(user);
+
+      await user.click(await screen.findByRole('button', { name: 'Delete One' }));
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Delete this step?' })).getByRole('button', {
+          name: 'Delete',
+        }),
+      );
+      await waitFor(() =>
+        expect(writes(calls).map((call) => call.method)).toEqual(['PATCH', 'PATCH', 'DELETE']),
+      );
+      await confirmPublish(user);
+
+      await waitFor(() =>
+        expect(writes(calls).at(-1)).toMatchObject({ path: WORKFLOW_PATH, method: 'PATCH' }),
+      );
+    });
+
+    it('does not block publish once an undo of an earlier edit is taken', async () => {
+      const { calls } = stubFailingSecondEdit();
+      const user = open();
+      await closeWithFailedEdit(user);
+
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(writes(calls)).toHaveLength(3));
+      await confirmPublish(user);
+
+      await waitFor(() =>
+        expect(writes(calls).at(-1)).toMatchObject({ path: WORKFLOW_PATH, method: 'PATCH' }),
+      );
+    });
+  });
+
+  it('says it is checking while the version a member runs is still being read', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      publishedVersionId: 'v2',
+      override: (call) =>
+        call.path === '/api/v1/workflows/w1/diff' ? new Promise(() => undefined) : undefined,
+    });
+    const user = open();
+
+    const publish = await openPublish(user);
+
+    expect(within(publish).getByText('Checking which version members run…')).toBeInTheDocument();
+    expect(within(publish).queryByText('Members will run the saved version.')).toBeNull();
+  });
+
+  it('sends the text typed during an autosave after the panel closed, and publish waits for it', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let patches = 0;
+    const { calls } = stubBuilderApi({
+      steps: STEPS,
+      override: (call) => {
+        if (call.path !== STEP_PATH || call.method !== 'PATCH') return undefined;
+        patches += 1;
+        return patches === 1 ? gate.then(() => undefined) : undefined;
+      },
+    });
+    const user = open();
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'One' } });
+    // The autosave of "One" goes out and stays in flight.
+    await waitFor(() => expect(patches).toBe(1), { timeout: 4000 });
+    fireEvent.change(name, { target: { value: 'Two' } });
+    await user.click(screen.getByRole('button', { name: 'Close panel' }));
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      within(await dialog('Publish this workflow?')).getByRole('button', { name: 'Publish' }),
+    );
+    release();
+
+    await waitFor(() =>
+      expect(writes(calls).map((call) => [call.path, call.body])).toEqual([
+        [STEP_PATH, { name: 'One' }],
+        [STEP_PATH, { name: 'Two' }],
+        [WORKFLOW_PATH, { status: 'published' }],
+      ]),
+    );
   });
 
   it('says the saved version when the number of the pointed version cannot be read', async () => {

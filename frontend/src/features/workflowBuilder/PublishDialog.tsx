@@ -27,6 +27,16 @@ interface PublishControlProps {
   readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
 }
 
+/** Step edits the server did not take; each line names the step and the server's refusal. */
+export class UnsavedEditsError extends Error {
+  readonly lines: readonly string[];
+
+  constructor(lines: readonly string[]) {
+    super('A step edit was not saved');
+    this.lines = lines;
+  }
+}
+
 /**
  * Publish a ready draft, or take a published workflow back to draft. Publishing is enabled only
  * when the readiness read says ready; an unknown readiness blocks it with the reason.
@@ -41,6 +51,7 @@ export function PublishControl({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<'flush' | 'publish' | null>(null);
+  const [unsaved, setUnsaved] = useState<readonly string[]>([]);
   // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -52,9 +63,8 @@ export function PublishControl({
   const published = workflow.status === 'published';
   // The owner's `servedVersion` is always null, so the version the pointer names comes from the diff, as in the status line.
   const hasPointer = Boolean(workflow.publishedVersionId);
-  const pointed = pointerVersion(
-    useDraftDiff(workflow.id ?? '', hasPointer && open && !published).data,
-  );
+  const diff = useDraftDiff(workflow.id ?? '', hasPointer && open && !published);
+  const pointed = pointerVersion(diff.data);
   const faults = readiness.data?.faults.length ?? 0;
   const known = readiness.data !== undefined;
   const blocked = !published && !(known && readiness.data?.ready);
@@ -76,6 +86,7 @@ export function PublishControl({
     sending.current = true;
     setBusy(true);
     setFailed(null);
+    setUnsaved([]);
     let stage: 'flush' | 'publish' = 'flush';
     try {
       // Publishing must not outrun, or ignore a failure of, the text still waiting in a panel.
@@ -85,7 +96,8 @@ export function PublishControl({
       await enqueue(() => builderUpdateWorkflow(id, { status: published ? 'draft' : 'published' }));
       await invalidateWorkflow(queryClient, id);
       setOpen(false);
-    } catch {
+    } catch (error) {
+      if (error instanceof UnsavedEditsError) setUnsaved(error.lines);
       setFailed(stage);
     } finally {
       sending.current = false;
@@ -146,9 +158,11 @@ export function PublishControl({
             <p>
               {!hasPointer
                 ? t('workflowBuilder.publish.runsDraft')
-                : pointed === null
-                  ? t('workflowBuilder.publish.runsSaved')
-                  : t('workflowBuilder.publish.runsVersion', { n: pointed })}
+                : pointed !== null
+                  ? t('workflowBuilder.publish.runsVersion', { n: pointed })
+                  : diff.isPending
+                    ? t('workflowBuilder.publish.runsLoading')
+                    : t('workflowBuilder.publish.runsSaved')}
             </p>
             {typeof credits === 'number' && (
               <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
@@ -161,6 +175,13 @@ export function PublishControl({
               ? t('workflowBuilder.publish.flushFailed')
               : t('workflowBuilder.publish.failed')}
           </p>
+        )}
+        {failed === 'flush' && unsaved.length > 0 && (
+          <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
+            {unsaved.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
         )}
         <div className="wb-dialog__actions">
           <button type="button" disabled={busy} onClick={close}>

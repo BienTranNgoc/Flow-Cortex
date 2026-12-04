@@ -360,6 +360,8 @@
     "runsVersion": "Thành viên sẽ chạy phiên bản {{n}}.",
     "runsDraft": "Thành viên sẽ chạy bản nháp đúng như hiện tại.",
     "runsSaved": "Thành viên sẽ chạy phiên bản đã lưu.",
+    "runsLoading": "Đang kiểm tra phiên bản thành viên sẽ chạy…",
+    "unsavedList": "Các chỉnh sửa chưa được lưu",
     "showFaults": "Xem việc cần sửa"
   }
 }
