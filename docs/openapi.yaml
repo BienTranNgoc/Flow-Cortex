@@ -16285,11 +16285,14 @@ components:
           - text
         generateInsight:
           type: boolean
+        owned:
+          type: boolean
       required:
       - allowFork
       - available
       - forkCount
       - generateInsight
+      - owned
       - startInput
     WorkflowStepResponse:
       type: object

@@ -1376,6 +1376,7 @@ export interface WorkflowResponse {
   forkedFromId?: string | null;
   startInput: WorkflowResponseStartInput;
   generateInsight: boolean;
+  owned: boolean;
 }
 
 export interface SaveVersionRequest {
