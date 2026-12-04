@@ -3,7 +3,7 @@ import type { WorkflowResponse } from '@flow-cortex/api-client';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
-import { draftChangeCount, useDraftDiff } from './useDraftDiff';
+import { draftChangeCount, pointerVersion, useDraftDiff } from './useDraftDiff';
 
 interface StatusLineProps {
   readonly workflow: Pick<WorkflowResponse, 'id' | 'status' | 'visibility' | 'publishedVersionId'>;
@@ -40,7 +40,7 @@ export function StatusLine({ workflow }: Readonly<StatusLineProps>) {
   if (diff.data === null)
     return <p className="wb-status">{t('workflowBuilder.status.noVersion')}</p>;
   const count = draftChangeCount(diff.data);
-  const n = diff.data.source.version;
+  const n = pointerVersion(diff.data);
   return (
     <p className="wb-status" role="status">
       {count === 0

@@ -141,7 +141,8 @@ describe('publish a draft', () => {
   });
 
   it('names the saved version members will run when the workflow has one', async () => {
-    stubBuilderApi({ steps: STEPS, publishedVersionId: 'v2', servedVersion: 2 });
+    // The owner's servedVersion is null; the number comes from the pointer's diff side.
+    stubBuilderApi({ steps: STEPS, publishedVersionId: 'v2', pointerVersion: 2 });
     const user = open();
 
     const publish = await openPublish(user);
@@ -232,5 +233,58 @@ describe('publish a draft', () => {
     );
     expect(message).toHaveAttribute('role', 'alert');
     expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
+  });
+
+  it('sends no publish request when the panel was closed with an edit whose save then fails', async () => {
+    let fail: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    const { calls } = stubBuilderApi({
+      steps: STEPS,
+      override: (call) =>
+        call.path === STEP_PATH && call.method === 'PATCH'
+          ? gate.then(() => ({ status: 500, body: { status: 500 } }))
+          : undefined,
+    });
+    const user = open();
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Typed' },
+    });
+    // Closing the panel sends the pending text; nobody awaits that write, and the panel is gone.
+    await user.click(screen.getByRole('button', { name: 'Close panel' }));
+    await waitFor(() => expect(writes(calls).map((call) => call.path)).toEqual([STEP_PATH]));
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(
+      within(await dialog('Publish this workflow?')).getByRole('button', { name: 'Publish' }),
+    );
+    fail();
+
+    const message = await screen.findByText(
+      'Your latest edit could not be saved, so nothing was published.',
+    );
+    expect(message).toHaveAttribute('role', 'alert');
+    expect(writes(calls).filter((call) => call.path === WORKFLOW_PATH)).toEqual([]);
+  });
+
+  it('says the saved version when the number of the pointed version cannot be read', async () => {
+    stubBuilderApi({
+      steps: STEPS,
+      publishedVersionId: 'v2',
+      override: (call) =>
+        call.path === '/api/v1/workflows/w1/diff'
+          ? { status: 500, body: { status: 500 } }
+          : undefined,
+    });
+    const user = open();
+
+    const publish = await openPublish(user);
+
+    expect(within(publish).getByText('Members will run the saved version.')).toBeInTheDocument();
+    expect(within(publish).queryByText(/your draft as it is now/)).toBeNull();
   });
 });

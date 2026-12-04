@@ -359,6 +359,7 @@
     "flushFailed": "Your latest edit could not be saved, so nothing was published.",
     "runsVersion": "Members will run version {{n}}.",
     "runsDraft": "Members will run your draft as it is now.",
+    "runsSaved": "Members will run the saved version.",
     "showFaults": "Show what to fix"
   }
 }

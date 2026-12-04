@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { writes } from './builderTestKit';
 import {
+  clickNode,
   installCanvasEnvironment,
   openCanvas,
   restoreCanvasEnvironment,
@@ -51,6 +52,26 @@ describe('insert a step on the canvas', () => {
         },
       ]),
     );
+  });
+
+  it('duplicates the focused node on D, and ignores D typed in the name field', async () => {
+    const { calls } = openCanvas();
+    const user = userEvent.setup();
+
+    clickNode(await findNode(2));
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'd');
+    const posts = () => writes(calls).filter((call) => call.method === 'POST');
+    expect(posts()).toEqual([]);
+
+    const second = await findNode(2);
+    act(() => second.focus());
+    await user.keyboard('d');
+
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]).toMatchObject({
+      path: '/api/v1/workflows/w1/steps',
+      body: { type: 'echo', position: 3 },
+    });
   });
 
   it('sends position 4 from the button after the last of three, and from A on the focused last node', async () => {

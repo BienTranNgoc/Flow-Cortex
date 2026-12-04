@@ -102,6 +102,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   /** Every reload replaces the steps from the server, so undo and redo entries naming old ids or orders are dropped. */
   const reload = () => {
     history.clear();
+    failedPanelEdits.current.clear();
     return refetch();
   };
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -142,6 +143,14 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   const follow = (stepId: string) => {
     const root = rootOf.current.get(stepId) ?? stepId;
     return () => liveId.current.get(root) ?? stepId;
+  };
+  /** The id the step first known as `root` has now. Every history entry resolves its target here, never from a closure. */
+  const aliveAs = (root: string) => liveId.current.get(root) ?? root;
+  /** Records that the step first known as `root` was re-created under `id`. */
+  const recreatedAs = (root: string, id: string | undefined) => {
+    if (!id) return;
+    rootOf.current.set(id, root);
+    liveId.current.set(root, id);
   };
   const lastAdd = useRef<{ type: string; name: string | undefined } | null>(null);
   const [deleting, setDeleting] = useState<WorkflowStepResponse | null>(null);
@@ -235,6 +244,18 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     setPaletteOpen(true);
   };
 
+  /** History entry for a step the server just created from `body`: undo deletes it wherever it lives now. */
+  const recordCreated = (label: string, root: string | undefined, body: StepCreateBody) => {
+    if (!root) return;
+    history.record({
+      label,
+      operation: 'deleteStep',
+      stepId: () => aliveAs(root),
+      undo: () => remove.mutateAsync(aliveAs(root)),
+      redo: async () => recreatedAs(root, (await add.mutateAsync(body)).id),
+    });
+  };
+
   const addStep = async (type: string, name: string | undefined) => {
     lastAdd.current = { type, name };
     setAddRefusal(null);
@@ -242,21 +263,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       const base: StepCreateBody = name ? { type, name } : { type };
       const body = insertAt === null ? base : { ...base, position: insertAt };
       const created = await add.mutateAsync(body);
-      let currentId = created.id;
-      const root = created.id;
-      history.record({
-        label: t('workflowBuilder.history.labels.add'),
-        operation: 'deleteStep',
-        stepId: () => currentId,
-        undo: () => remove.mutateAsync(currentId ?? ''),
-        redo: async () => {
-          currentId = (await add.mutateAsync(body)).id;
-          if (root && currentId) {
-            rootOf.current.set(currentId, root);
-            liveId.current.set(root, currentId);
-          }
-        },
-      });
+      recordCreated(t('workflowBuilder.history.labels.add'), created.id, body);
       setPaletteOpen(false);
       setInsertAt(null);
       setSelectedId(created.id ?? null);
@@ -289,21 +296,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     };
     try {
       const created = await add.mutateAsync(body);
-      let currentId = created.id;
-      const root = created.id;
-      history.record({
-        label: t('workflowBuilder.history.labels.duplicate'),
-        operation: 'deleteStep',
-        stepId: () => currentId,
-        undo: () => remove.mutateAsync(currentId ?? ''),
-        redo: async () => {
-          currentId = (await add.mutateAsync(body)).id;
-          if (root && currentId) {
-            rootOf.current.set(currentId, root);
-            liveId.current.set(root, currentId);
-          }
-        },
-      });
+      recordCreated(t('workflowBuilder.history.labels.duplicate'), created.id, body);
       setSelectedId(created.id ?? null);
       setAnnouncement(t('workflowBuilder.list.duplicated', { name: stepDisplayName(t, step) }));
       setPendingFocus('name');
@@ -390,6 +383,38 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     return result;
   };
 
+  /** Steps whose last panel save failed, so publish can tell a lost edit from a saved one even after the panel closed. */
+  const failedPanelEdits = useRef(new Set<string>());
+  /** Panel saves still out, so publish can wait for one a closed panel sent. */
+  const panelSaves = useRef(new Set<Promise<unknown>>());
+  const savePanelEdit = (stepId: string, body: StepEditBody) => {
+    const run = (async () => {
+      try {
+        const result = await editStep(stepId, body);
+        failedPanelEdits.current.delete(stepId);
+        return result;
+      } catch (error) {
+        failedPanelEdits.current.add(stepId);
+        throw error;
+      }
+    })();
+    panelSaves.current.add(run);
+    const forget = () => panelSaves.current.delete(run);
+    run.then(forget, forget);
+    return run;
+  };
+
+  /**
+   * Resolves once every pending panel write has been answered, and rejects when one failed: the open
+   * panel's own, or one the closing panel queued, whose failure only this set remembers (WB-611).
+   */
+  const settlePanelEdits = async () => {
+    await flushRef.current?.();
+    await Promise.allSettled([...panelSaves.current]);
+    await enqueue(() => Promise.resolve());
+    if (failedPanelEdits.current.size > 0) throw new Error('A step edit was not saved');
+  };
+
   /** Makes `targetId` read `sourceId` through its input reference, written as the text of `referenceText`. */
   const connect = async (sourceId: string, targetId: string) => {
     const source = ordered.findIndex((step) => step.id === sourceId) + 1;
@@ -439,23 +464,16 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         ...(config ? { config } : {}),
       };
       await remove.mutateAsync(deletedId);
-      let currentId: string | undefined;
-      // The step comes back under a new id: later edits of the old id follow it through these maps,
+      // The step comes back under a new id: every entry follows it through the id maps,
       // keyed by the first id the step ever had, so an entry recorded before an earlier re-creation still finds it.
       const root = rootOf.current.get(deletedId) ?? deletedId;
       history.record({
         label: t('workflowBuilder.history.labels.delete'),
         operation: 'addStep',
         redoOperation: 'deleteStep',
-        stepId: () => currentId ?? deletedId,
-        undo: async () => {
-          currentId = (await add.mutateAsync(recreate)).id;
-          if (currentId) {
-            rootOf.current.set(currentId, root);
-            liveId.current.set(root, currentId);
-          }
-        },
-        redo: () => remove.mutateAsync(currentId ?? deletedId),
+        stepId: () => aliveAs(root),
+        undo: async () => recreatedAs(root, (await add.mutateAsync(recreate)).id),
+        redo: () => remove.mutateAsync(aliveAs(root)),
       });
       setDeleting(null);
       setBlocked(null);
@@ -613,7 +631,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       <PublishControl
         workflow={workflow}
         readiness={readiness}
-        flush={() => flushRef.current?.()}
+        flush={settlePanelEdits}
         enqueue={enqueue}
       />
       <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
@@ -730,7 +748,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             key={selected.id}
             step={selected}
             order={selectedOrder}
-            onSave={editStep}
+            onSave={savePanelEdit}
             flushRef={flushRef}
             onClose={() => setSelectedId(null)}
             onDuplicate={() => void duplicateStep(selected)}

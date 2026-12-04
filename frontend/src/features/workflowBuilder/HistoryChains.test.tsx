@@ -122,6 +122,42 @@ describe('history across re-created steps', () => {
     });
     expect(isRedoDisabled()).toBe(true);
   });
+
+  for (const kind of ['add', 'duplicate'] as const) {
+    it(`undoes a ${kind} on the id a delete-undo re-created, not the one it deleted`, async () => {
+      const { calls } = stubBuilderApi({ steps: [{ id: 'a', type: 'echo', name: 'A' }] });
+      const user = open();
+      if (kind === 'add') {
+        await user.click(await screen.findByRole('button', { name: 'Add step' }));
+        await user.click(await screen.findByRole('button', { name: 'Echo' }));
+      } else {
+        await user.click(await screen.findByRole('button', { name: 'Duplicate A' }));
+      }
+      await waitFor(() => expect(writes(calls)).toHaveLength(1));
+      await user.click(
+        await screen.findByRole('button', {
+          name: kind === 'add' ? 'Delete Echo' : 'Delete A (copy)',
+        }),
+      );
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Delete this step?' })).getByRole('button', {
+          name: 'Delete',
+        }),
+      );
+      await waitFor(() => expect(writes(calls)).toHaveLength(2));
+      await user.click(undoButton());
+      await waitFor(() => expect(writes(calls)).toHaveLength(3));
+      expect(writes(calls)[2]).toMatchObject({ method: 'POST' });
+
+      await user.click(undoButton());
+
+      await waitFor(() => expect(writes(calls)).toHaveLength(4));
+      expect(writes(calls)[3]).toMatchObject({
+        method: 'DELETE',
+        path: '/api/v1/workflows/w1/steps/n2',
+      });
+    });
+  }
 });
 
 function isRedoDisabled() {

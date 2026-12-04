@@ -33,7 +33,8 @@ export interface BuilderApiOptions {
   estimatedCredits?: number;
   visibility?: 'private' | 'unlisted' | 'public';
   publishedVersionId?: string;
-  servedVersion?: number;
+  /** The version number the pointer names, as the diff's published side reports it; the owner's `servedVersion` is always null. */
+  pointerVersion?: number;
   /** Answers a call instead of the stateful default; return undefined to fall through. */
   override?: (call: RecordedCall) => FakeReply | undefined | Promise<FakeReply | undefined>;
 }
@@ -84,7 +85,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     name: state.name,
     visibility: options.visibility ?? 'private',
     ...(options.publishedVersionId ? { publishedVersionId: options.publishedVersionId } : {}),
-    ...(options.servedVersion === undefined ? {} : { servedVersion: options.servedVersion }),
+    servedVersion: null,
     owned: options.owned ?? true,
     available: true,
     allowFork: false,
@@ -132,6 +133,19 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     const fields = (body ?? {}) as Record<string, unknown>;
     if (method === 'GET' && path === `${WORKFLOW_PATH}/graph`) {
       return { status: 200, body: graphView() };
+    }
+    if (method === 'GET' && path === `${WORKFLOW_PATH}/diff`) {
+      if (!options.publishedVersionId) return { status: 404, body: { status: 404 } };
+      return {
+        status: 200,
+        body: {
+          source: { ref: 'published', version: options.pointerVersion ?? 1 },
+          target: { ref: 'draft', version: null },
+          skeleton: false,
+          name: { changed: false },
+          steps: [],
+        },
+      };
     }
     if (method === 'GET' && path === `${WORKFLOW_PATH}/readiness`) {
       return { status: 200, body: state.readiness };

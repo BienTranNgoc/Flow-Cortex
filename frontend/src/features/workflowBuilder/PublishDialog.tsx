@@ -6,12 +6,13 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
 import { READINESS_ID } from './ReadinessChecklist';
+import { pointerVersion, useDraftDiff } from './useDraftDiff';
 import './WorkflowBuilderPage.css';
 
 interface PublishControlProps {
   readonly workflow: Pick<
     WorkflowResponse,
-    'id' | 'status' | 'visibility' | 'estimatedCredits' | 'servedVersion'
+    'id' | 'status' | 'visibility' | 'estimatedCredits' | 'publishedVersionId'
   >;
   readonly readiness: {
     readonly data?: WorkflowReadinessResponse | undefined;
@@ -19,9 +20,9 @@ interface PublishControlProps {
   };
   /**
    * Sends any text typed in a step panel and resolves when it has been answered; rejects when it
-   * was refused or failed (WB-611). Absent when no panel is open.
+   * was refused or failed (WB-611), including a write a closed panel queued.
    */
-  readonly flush: () => Promise<void> | undefined;
+  readonly flush: () => Promise<void>;
   /** The page's serial write queue, so publish goes out after every write already waiting. */
   readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
 }
@@ -49,6 +50,11 @@ export function PublishControl({
   const reasonId = useId();
 
   const published = workflow.status === 'published';
+  // The owner's `servedVersion` is always null, so the version the pointer names comes from the diff, as in the status line.
+  const hasPointer = Boolean(workflow.publishedVersionId);
+  const pointed = pointerVersion(
+    useDraftDiff(workflow.id ?? '', hasPointer && open && !published).data,
+  );
   const faults = readiness.data?.faults.length ?? 0;
   const known = readiness.data !== undefined;
   const blocked = !published && !(known && readiness.data?.ready);
@@ -138,9 +144,11 @@ export function PublishControl({
               })}
             </p>
             <p>
-              {typeof workflow.servedVersion === 'number'
-                ? t('workflowBuilder.publish.runsVersion', { n: workflow.servedVersion })
-                : t('workflowBuilder.publish.runsDraft')}
+              {!hasPointer
+                ? t('workflowBuilder.publish.runsDraft')
+                : pointed === null
+                  ? t('workflowBuilder.publish.runsSaved')
+                  : t('workflowBuilder.publish.runsVersion', { n: pointed })}
             </p>
             {typeof credits === 'number' && (
               <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>

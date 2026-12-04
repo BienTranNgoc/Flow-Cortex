@@ -16,6 +16,16 @@ export function useDraftDiff(workflowId: string, enabled: boolean) {
   });
 }
 
+/**
+ * The number of the version the pointer names, as the diff's published side reports it. The owner's
+ * `servedVersion` is always null (the owner is served the live draft), so this is the only source.
+ */
+export function pointerVersion(
+  diff: WorkflowVersionDiffResponse | null | undefined,
+): number | null {
+  return diff?.source.version ?? null;
+}
+
 /** Changed steps (added, removed, modified or moved), plus one for a new name. */
 export function draftChangeCount(diff: WorkflowVersionDiffResponse): number {
   return diff.steps.length + (diff.name.changed ? 1 : 0);

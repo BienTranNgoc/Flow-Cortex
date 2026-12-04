@@ -359,6 +359,7 @@
     "flushFailed": "Chưa lưu được chỉnh sửa mới nhất nên chưa xuất bản.",
     "runsVersion": "Thành viên sẽ chạy phiên bản {{n}}.",
     "runsDraft": "Thành viên sẽ chạy bản nháp đúng như hiện tại.",
+    "runsSaved": "Thành viên sẽ chạy phiên bản đã lưu.",
     "showFaults": "Xem việc cần sửa"
   }
 }
