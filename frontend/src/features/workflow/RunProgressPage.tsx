@@ -36,6 +36,7 @@ import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
 import { RunInsightCard } from './RunInsightCard';
 import { RunLogPanel } from './RunLogPanel';
+import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
@@ -84,6 +85,7 @@ function runHeading(status: string | undefined, t: TFunction): string {
 }
 
 const STOPPABLE: ReadonlySet<string> = new Set(['running', 'waiting_approval']);
+const FINISHED: ReadonlySet<string> = new Set(['error', 'cancelled', 'completed']);
 
 /** A refusal keeps the server's own sentence; a broken request or a server fault gets ours. */
 function stopProblem(error: unknown, t: TFunction): string {
@@ -358,6 +360,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           name={stepLabel(selected, t, steps, isProductVideo)}
           runStatus={run.status}
           runStartedAt={run.startedAt}
+          steps={steps}
+          workflowId={backTo}
           fileName={fileName}
           isProductVideo={isProductVideo}
           isMcTemplate={isMcTemplate}
@@ -384,6 +388,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       chargedCredits={run.chargedCredits}
       onStopped={() => setStopped(true)}
     />
+  ) : !isProductVideo && FINISHED.has(run.status ?? '') ? (
+    <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />
   ) : null;
 
   return (

@@ -8,6 +8,7 @@ import { parseStoryboardOutput } from './productVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
+import { StepFailureActions } from './StepFailureActions';
 import { StepDownloads } from './StepDownloads';
 import {
   formatTime,
@@ -154,6 +155,9 @@ interface StepDetailProps {
   name: string;
   runStatus: string | undefined;
   runStartedAt: string | undefined;
+  /** Every step of the run and the run's workflow, for the retry, reset and execute actions. */
+  steps?: readonly RunStepResponse[] | undefined;
+  workflowId?: string | undefined;
   fileName: string | undefined;
   isProductVideo?: boolean | undefined;
   isMcTemplate?: boolean | undefined;
@@ -197,6 +201,8 @@ export function StepDetail({
   name,
   runStatus,
   runStartedAt,
+  steps = [],
+  workflowId,
   fileName,
   isProductVideo = false,
   isMcTemplate = false,
@@ -287,6 +293,16 @@ export function StepDetail({
         {!isProductVideo && status === 'pending' && !needsYou && (
           <p className="step-result-pending">{t('workflow.result.noResultYet')}</p>
         )}
+        {status === 'pending' && !needsYou && (
+          <StepFailureActions
+            runId={runId}
+            step={step}
+            steps={steps}
+            runStatus={runStatus}
+            workflowId={workflowId}
+            isProductVideo={isProductVideo}
+          />
+        )}
         {!isProductVideo && status === 'skipped' && (
           <p className="step-result-pending">{t('workflow.result.skipped')}</p>
         )}
@@ -343,6 +359,14 @@ export function StepDetail({
                 </>
               )}
             </p>
+            <StepFailureActions
+              runId={runId}
+              step={step}
+              steps={steps}
+              runStatus={runStatus}
+              workflowId={workflowId}
+              isProductVideo={isProductVideo}
+            />
             {isProductVideo &&
               step.type === 'generate_speech' &&
               (step.errorCode === 'speech_too_long' ||
