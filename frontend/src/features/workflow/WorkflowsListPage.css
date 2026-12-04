@@ -74,6 +74,32 @@
   cursor: pointer;
 }
 
+.wf-list__saved-btn {
+  padding: 0.3rem 0.85rem;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  border-radius: 999px;
+  border: 1px solid var(--card-edge);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.wf-list__saved-btn.is-active {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+.wf-list__owner-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .wf-list__scope-btn.is-active {
   background: var(--nav-active-bg);
   color: var(--nav-active-fg);

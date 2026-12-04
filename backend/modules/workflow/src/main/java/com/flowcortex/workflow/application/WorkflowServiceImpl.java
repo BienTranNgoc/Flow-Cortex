@@ -22,6 +22,7 @@ import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStatus;
 import com.flowcortex.workflow.domain.WorkflowStep;
+import com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -56,11 +58,14 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     private final VersionWriter versionWriter;
     private final ServedDefinitions servedDefinitions;
     private final CreditAccounts credits;
+    private final WorkflowBookmarkRepository bookmarks;
 
     WorkflowServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
             StepExecutorRegistry registry, WorkflowWriteAccess writeAccess, VersionWriter versionWriter,
-            ServedDefinitions servedDefinitions, CreditAccounts credits) {
+            ServedDefinitions servedDefinitions, CreditAccounts credits,
+            WorkflowBookmarkRepository bookmarks) {
         this.credits = credits;
+        this.bookmarks = bookmarks;
         this.workflowRepository = workflowRepository;
         this.workflowStepRepository = workflowStepRepository;
         this.registry = registry;
@@ -77,9 +82,15 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
 
     /** The one mapping of workflows to the views a member list shows, in the given order. */
     List<WorkflowView> toViews(List<Workflow> workflows, UUID currentUserId) {
+        return toViews(workflows, currentUserId, bookmarks.findBookmarkedIds(currentUserId));
+    }
+
+    /** Same mapping when the caller already knows which of the workflows the member saved. */
+    List<WorkflowView> toViews(List<Workflow> workflows, UUID currentUserId, Set<UUID> bookmarkedIds) {
         Map<UUID, ServedDefinitions.ServedSteps> served = servedDefinitions.servedFor(workflows, currentUserId);
         return workflows.stream()
-                .map(workflow -> servedView(workflow, served.get(workflow.getId()), currentUserId))
+                .map(workflow -> servedView(workflow, served.get(workflow.getId()), currentUserId,
+                        bookmarkedIds.contains(workflow.getId())))
                 .toList();
     }
 
@@ -107,7 +118,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         Workflow workflow = workflowRepository.findVisibleTo(workflowId, currentUserId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
         return servedView(workflow, servedDefinitions.servedFor(List.of(workflow), currentUserId).get(workflowId),
-                currentUserId);
+                currentUserId, bookmarks.existsByUserIdAndWorkflowId(currentUserId, workflowId));
     }
 
     /**
@@ -115,10 +126,11 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
      * order, name, type and mode (the owner's prompts stay with the owner). A built-in workflow has no private
      * author, so its steps are shown in full.
      */
-    private WorkflowView servedView(Workflow workflow, ServedDefinitions.ServedSteps served, UUID viewerId) {
+    private WorkflowView servedView(Workflow workflow, ServedDefinitions.ServedSteps served, UUID viewerId,
+            boolean bookmarked) {
         WorkflowView view = WorkflowMapper.toWorkflowView(workflow, served.steps(), registry::isRemote,
                 registry::isAvailable, registry::snapshotsRunInputs, workflow.getPublishedVersionId(),
-                served.version());
+                served.version(), bookmarked);
         boolean ownerOrBuiltIn = workflow.isSystemOwned() || workflow.getOwnerId().equals(viewerId);
         return ownerOrBuiltIn ? view : WorkflowMapper.withoutStepContent(view);
     }

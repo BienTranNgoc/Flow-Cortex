@@ -17,6 +17,7 @@ const ALL_OFF = {
   onboarding: false,
   chat: false,
   drive: false,
+  schedules: false,
 };
 
 function setup() {

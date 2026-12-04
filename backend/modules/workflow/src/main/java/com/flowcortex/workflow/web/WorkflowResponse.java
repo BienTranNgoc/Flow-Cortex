@@ -17,6 +17,8 @@ import java.util.UUID;
  * {@code publishedVersionId} is the pointer. {@code allowFork} is the owner's switch, {@code forkCount} how many
  * times it was forked and {@code forkedFromId} the workflow it was forked from. {@code startInput} names the start
  * form the workflow needs. {@code generateInsight} is the owner's switch for a model-written reading of a table result.
+ * {@code bookmarked} is whether the viewer saved it; it is filled on the member list, the detail read and the saved
+ * list, and false on every other answer.
  */
 record WorkflowResponse(
         UUID id, String name, WorkflowVisibility visibility, Instant createdAt, Instant updatedAt,
@@ -29,7 +31,8 @@ record WorkflowResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "upload", "text"})
         String startInput,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean generateInsight,
-        @Schema(requiredMode = RequiredMode.REQUIRED) boolean owned) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean owned,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked) {
 
     /** {@code owned} is true only when {@code viewerId} is the workflow owner; an admin is no exception. */
     static WorkflowResponse from(WorkflowView view, CreditAccounts credits, UUID viewerId) {
@@ -37,6 +40,6 @@ record WorkflowResponse(
                 view.steps().stream().map(WorkflowStepResponse::from).toList(),
                 view.estimatedCredits(credits), view.available(), view.status(), view.publishedVersionId(),
                 view.servedVersion(), view.allowFork(), view.forkCount(), view.forkedFromId(), view.startInput(),
-                view.generateInsight(), view.ownerId().equals(viewerId));
+                view.generateInsight(), view.ownerId().equals(viewerId), view.bookmarked());
     }
 }

@@ -1,1 +1,35 @@
-{}
+{
+  "step": {
+    "retry": "Retry",
+    "reset": "Reset",
+    "execute": "Execute",
+    "actionsLabel": "Actions for this step"
+  },
+  "run": {
+    "retry": "Retry run",
+    "retrying": "Retrying",
+    "fromStep": "From step",
+    "fromStepDefault": "The first step that did not complete",
+    "fromStepOption": "Step {{order}}: {{name}}"
+  },
+  "errors": {
+    "credits": "Not enough credits for this step.",
+    "incomplete": "This step cannot run yet. Fix the workflow first.",
+    "runGone": "This run does not exist.",
+    "stepGone": "This step does not exist.",
+    "stateChanged": "This run changed. Check it and try again.",
+    "notRetryable": "This step failed in a way a retry cannot fix.",
+    "attemptLimit": "This step has reached its limit of attempts.",
+    "itemsRunning": "Some items of this step are still running. Try again when they finish.",
+    "siblingClipFailed": "The other clip failed on its own. Reset that clip first.",
+    "notNext": "Only the first step that has not completed can be executed.",
+    "objectGone": "The files this run started with have expired.",
+    "startNew": "Start a new run",
+    "topUp": "Top up your credits",
+    "executionDisabled": "Running is unavailable right now. Try again later.",
+    "fromInvalid": "Choose a step whose earlier steps all completed.",
+    "productVideo": "A Product Video run cannot be retried here.",
+    "workflowGone": "The workflow of this run no longer exists.",
+    "failed": "Something went wrong. Try again."
+  }
+}

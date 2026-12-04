@@ -78,14 +78,20 @@ class BatchRunsController {
                 .body(BatchResponse.from(batches.create(currentUserId, id, request.toCommand())));
     }
 
-    /** The caller's batches, newest first. */
+    /** The caller's batches, newest first, optionally of one workflow and of one status. */
+    @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
     @Operation(operationId = "listBatches")
+    @ResponseStatus(HttpStatus.OK)
     @GetMapping(value = "/batches", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<PageView<BatchResponse>> list(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) UUID workflowId,
+            @Parameter(schema = @Schema(allowableValues = {"running", "paused", "completed",
+                    "completed_with_errors", "cancelled"})) @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_BATCH_PAGE) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_BATCH_PAGE_SIZE) int size) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(batches.list(currentUserId, page, size).map(BatchResponse::from));
+        return ResponseEntity.ok(batches.list(currentUserId, workflowId, status, page, size).map(BatchResponse::from));
     }
 
     @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

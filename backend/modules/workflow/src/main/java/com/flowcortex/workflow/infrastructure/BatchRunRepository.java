@@ -28,15 +28,20 @@ public interface BatchRunRepository extends JpaRepository<BatchRun, UUID> {
     /** The owner's batch; another owner's or an unknown id is empty, which callers answer with 404. */
     Optional<BatchRun> findByIdAndOwnerId(UUID id, UUID ownerId);
 
-    /** The owner's batches, newest first, optionally of one status; a {@code null} {@code status} matches all. */
+    /**
+     * The owner's batches, newest first, optionally of one workflow and of one status; a {@code null}
+     * {@code workflowId} or {@code status} matches all. Another owner's workflow id matches nothing.
+     */
     @Query(value = "SELECT new com.flowcortex.workflow.infrastructure.BatchRunRepository$BatchWithWorkflowName(b, w.name) "
             + "FROM BatchRun b JOIN Workflow w ON w.id = b.workflowId "
-            + "WHERE b.ownerId = :ownerId AND (:status IS NULL OR b.status = :status) "
+            + "WHERE b.ownerId = :ownerId AND (:workflowId IS NULL OR b.workflowId = :workflowId) "
+            + "AND (:status IS NULL OR b.status = :status) "
             + "ORDER BY b.createdAt DESC, b.id DESC",
             countQuery = "SELECT count(b) FROM BatchRun b WHERE b.ownerId = :ownerId "
+                    + "AND (:workflowId IS NULL OR b.workflowId = :workflowId) "
                     + "AND (:status IS NULL OR b.status = :status)")
-    Page<BatchWithWorkflowName> findPageByOwner(@Param("ownerId") UUID ownerId, @Param("status") String status,
-            Pageable page);
+    Page<BatchWithWorkflowName> findPageByOwner(@Param("ownerId") UUID ownerId,
+            @Param("workflowId") UUID workflowId, @Param("status") String status, Pageable page);
 
     /** The owner's batches that are {@code running} or {@code paused}: the ones the unfinished limit counts. */
     @Query(value = "SELECT count(*) FROM batch_run WHERE owner_id = :ownerId AND status IN ('running', 'paused')",

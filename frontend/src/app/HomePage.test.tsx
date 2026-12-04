@@ -20,6 +20,7 @@ function workflow(
     allowFork: false,
     generateInsight: false,
     forkCount: 0,
+    bookmarked: false,
     owned: false,
     startInput: 'text',
     steps,

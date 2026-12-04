@@ -22,8 +22,9 @@ const ECHO: WorkflowResponse = {
   available: true,
   allowFork: false,
   generateInsight: false,
-  forkCount: 0,
   owned: false,
+  bookmarked: false,
+  forkCount: 0,
   startInput: 'text',
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };

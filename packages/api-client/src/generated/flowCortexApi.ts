@@ -1400,6 +1400,7 @@ export interface WorkflowResponse {
   startInput: WorkflowResponseStartInput;
   generateInsight: boolean;
   owned: boolean;
+  bookmarked: boolean;
 }
 
 export interface SaveVersionRequest {
@@ -2068,6 +2069,10 @@ export interface StepEditResponse {
   editDiffPct?: number;
   editedAt?: string;
   revision: number;
+}
+
+export interface StepResumeRequest {
+  acknowledgeCost?: boolean;
 }
 
 export interface RetryRunRequest {
@@ -4667,6 +4672,71 @@ export interface SupportAssistantConversation {
   messages: SupportAssistantHistoryMessage[];
 }
 
+export type ScheduleListItemFrequency =
+  (typeof ScheduleListItemFrequency)[keyof typeof ScheduleListItemFrequency];
+
+export const ScheduleListItemFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleListItemDayOfWeek =
+  (typeof ScheduleListItemDayOfWeek)[keyof typeof ScheduleListItemDayOfWeek] | null;
+
+export const ScheduleListItemDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export type ScheduleListItemStatus =
+  (typeof ScheduleListItemStatus)[keyof typeof ScheduleListItemStatus];
+
+export const ScheduleListItemStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+export interface ScheduleListItem {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  frequency: ScheduleListItemFrequency;
+  /** @nullable */
+  dayOfWeek?: ScheduleListItemDayOfWeek;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  time: string;
+  timezone: string;
+  status: ScheduleListItemStatus;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  nextRunLocal?: string | null;
+  /** @nullable */
+  input?: string | null;
+  acknowledgeCost: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageViewScheduleListItem {
+  items: ScheduleListItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PageViewRunHistoryRowResponse {
   items: RunHistoryRowResponse[];
   page: number;
@@ -5143,6 +5213,7 @@ export interface FeaturesResponse {
   onboarding: boolean;
   chat: boolean;
   drive: boolean;
+  schedules: boolean;
 }
 
 export interface EntityKindCounts {
@@ -7172,6 +7243,27 @@ export type SearchSupportKbParams = {
   q: string;
 };
 
+export type ListSchedulesParams = {
+  status?: ListSchedulesStatus;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListSchedulesStatus = (typeof ListSchedulesStatus)[keyof typeof ListSchedulesStatus];
+
+export const ListSchedulesStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
 export type ListRunsParams = {
   /**
    * @minimum 0
@@ -7528,6 +7620,8 @@ export type ListPurchaseAgreementsParams = {
 };
 
 export type ListBatchesParams = {
+  workflowId?: string;
+  status?: ListBatchesStatus;
   /**
    * @minimum 0
    * @maximum 21474836
@@ -7539,6 +7633,16 @@ export type ListBatchesParams = {
    */
   size?: number;
 };
+
+export type ListBatchesStatus = (typeof ListBatchesStatus)[keyof typeof ListBatchesStatus];
+
+export const ListBatchesStatus = {
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  completed_with_errors: 'completed_with_errors',
+  cancelled: 'cancelled',
+} as const;
 
 export type ListBatchRowsParams = {
   status?: ListBatchRowsStatus;
@@ -14008,6 +14112,11 @@ export type retryRunStepResponse401 = {
   status: 401;
 };
 
+export type retryRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type retryRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14019,7 +14128,7 @@ export type retryRunStepResponse409 = {
 };
 
 export type retryRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14039,6 +14148,7 @@ export type retryRunStepResponseSuccess = retryRunStepResponse200 & {
 export type retryRunStepResponseError = (
   | retryRunStepResponse400
   | retryRunStepResponse401
+  | retryRunStepResponse402
   | retryRunStepResponse404
   | retryRunStepResponse409
   | retryRunStepResponse422
@@ -14057,11 +14167,33 @@ export const getRetryRunStepUrl = (id: string, stepId: string) => {
 export const retryRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<retryRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<retryRunStepResponse>(getRetryRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -14146,6 +14278,11 @@ export type executeRunStepResponse401 = {
   status: 401;
 };
 
+export type executeRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type executeRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14157,7 +14294,7 @@ export type executeRunStepResponse409 = {
 };
 
 export type executeRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14177,6 +14314,7 @@ export type executeRunStepResponseSuccess = executeRunStepResponse200 & {
 export type executeRunStepResponseError = (
   | executeRunStepResponse400
   | executeRunStepResponse401
+  | executeRunStepResponse402
   | executeRunStepResponse404
   | executeRunStepResponse409
   | executeRunStepResponse422
@@ -14195,11 +14333,33 @@ export const getExecuteRunStepUrl = (id: string, stepId: string) => {
 export const executeRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<executeRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<executeRunStepResponse>(getExecuteRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -24916,6 +25076,59 @@ export const getSupportAssistantLatestConversation = async (
   );
 };
 
+export type listSchedulesResponse200 = {
+  data: PageViewScheduleListItem;
+  status: 200;
+};
+
+export type listSchedulesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listSchedulesResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSchedulesResponseSuccess = listSchedulesResponse200 & {
+  headers: Headers;
+};
+export type listSchedulesResponseError = (listSchedulesResponse400 | listSchedulesResponse503) & {
+  headers: Headers;
+};
+
+export type listSchedulesResponse = listSchedulesResponseSuccess | listSchedulesResponseError;
+
+export const getListSchedulesUrl = (params?: ListSchedulesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/schedules?${stringifiedParams}`
+    : `/api/v1/schedules`;
+};
+
+/**
+ * @summary The caller's schedules whose workflow is visible: active by next fire, then paused
+ */
+export const listSchedules = async (
+  params?: ListSchedulesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSchedulesResponse> => {
+  return customFetch<listSchedulesResponse>(getListSchedulesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listRunsResponse200 = {
   data: PageViewRunHistoryRowResponse;
   status: 200;
@@ -27420,10 +27633,19 @@ export type listBatchesResponse200 = {
   status: 200;
 };
 
+export type listBatchesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
 export type listBatchesResponseSuccess = listBatchesResponse200 & {
   headers: Headers;
 };
-export type listBatchesResponse = listBatchesResponseSuccess;
+export type listBatchesResponseError = listBatchesResponse400 & {
+  headers: Headers;
+};
+
+export type listBatchesResponse = listBatchesResponseSuccess | listBatchesResponseError;
 
 export const getListBatchesUrl = (params?: ListBatchesParams) => {
   const normalizedParams = new URLSearchParams();

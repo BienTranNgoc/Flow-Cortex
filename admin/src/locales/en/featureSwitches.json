@@ -40,6 +40,10 @@
     "drive": {
       "label": "Drive",
       "help": "Members can use the Drive page and their personal space."
+    },
+    "schedules": {
+      "label": "Schedules",
+      "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
     }
   }
 }

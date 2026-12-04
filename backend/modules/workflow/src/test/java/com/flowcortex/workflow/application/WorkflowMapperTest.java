@@ -51,6 +51,20 @@ class WorkflowMapperTest {
     }
 
     @Test
+    void bookmarkedIsFalseUnlessTheBuilderKnowsTheViewerSavedIt() {
+        Workflow workflow = new Workflow(UUID.randomUUID(), UUID.randomUUID(), "Demo", true);
+
+        assertThat(WorkflowMapper.toWorkflowView(workflow, List.of(), type -> false, type -> true, type -> false)
+                .bookmarked()).isFalse();
+        WorkflowView saved = WorkflowMapper.toWorkflowView(workflow, List.of(), type -> false, type -> true,
+                type -> false, null, null, true);
+        assertThat(saved.bookmarked()).isTrue();
+        assertThat(WorkflowMapper.withoutStepContent(saved).bookmarked()).isTrue();
+        assertThat(WorkflowMapper.toWorkflowView(workflow, List.of(), type -> false, type -> true, type -> false,
+                null, null, false).bookmarked()).isFalse();
+    }
+
+    @Test
     void aWorkflowIsAvailableOnlyWhenEveryStepTypeIs() {
         Workflow workflow = new Workflow(UUID.randomUUID(), UUID.randomUUID(), "Dub", true);
         WorkflowStep echo = new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Echo", "echo", null);

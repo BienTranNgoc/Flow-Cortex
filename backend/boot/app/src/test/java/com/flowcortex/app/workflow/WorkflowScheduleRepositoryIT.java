@@ -453,6 +453,51 @@ class WorkflowScheduleRepositoryIT extends AbstractWorkflowModuleIT {
         assertThat(fires.findHistory(owner, UUID.randomUUID(), PageRequest.of(0, 2)).getContent()).isEmpty();
     }
 
+    /**
+     * The database refuses an active row without a next fire (see {@code activeWithoutNextRunIsRefusedByTheDatabase}),
+     * so the order is asserted with a paused row whose pause time sits between two active rows: it still sorts last.
+     */
+    @Test
+    void pageVisibleOrdersActiveBySoonestFireThenPausedAndCountsTheTotal() {
+        UUID owner = newUser("page-order").id();
+        Instant base = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        UUID later = workflowOf(owner);
+        UUID paused = workflowOf(owner);
+        UUID sooner = workflowOf(owner);
+        upsert(owner, later, "daily", null, null, "08:00", true, base.plusSeconds(3600), null);
+        upsert(owner, paused, "daily", null, null, "08:00", false, base.plusSeconds(1800), null);
+        upsert(owner, sooner, "daily", null, null, "08:00", true, base, null);
+
+        var all = schedules.findPageVisible(owner, null, PageRequest.of(0, 20));
+        var second = schedules.findPageVisible(owner, null, PageRequest.of(1, 2));
+        var onlyPaused = schedules.findPageVisible(owner, WorkflowSchedule.PAUSED, PageRequest.of(0, 20));
+
+        assertThat(all.getContent()).extracting(row -> row.schedule().getWorkflowId())
+                .containsExactly(sooner, later, paused);
+        assertThat(all.getContent()).extracting(row -> row.workflowName()).doesNotContainNull();
+        assertThat(all.getTotalElements()).isEqualTo(3);
+        assertThat(second.getContent()).extracting(row -> row.schedule().getWorkflowId()).containsExactly(paused);
+        assertThat(second.getTotalElements()).isEqualTo(3);
+        assertThat(onlyPaused.getContent()).extracting(row -> row.schedule().getWorkflowId())
+                .containsExactly(paused);
+        assertThat(onlyPaused.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void pageVisibleNeverReturnsAnotherMembersScheduleEvenOnAWorkflowTheCallerOwns() {
+        UUID member = newUser("page-leak-m").id();
+        UUID other = newUser("page-leak-n").id();
+        UUID workflow = workflowOf(member);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        WorkflowSchedule mine = upsert(member, workflow, "daily", null, null, "08:00", true, now, null);
+        upsert(other, workflow, "daily", null, null, "07:00", true, now, null);
+
+        var memberPage = schedules.findPageVisible(member, null, PageRequest.of(0, 20));
+
+        assertThat(memberPage.getContent()).extracting(row -> row.schedule().getId()).containsExactly(mine.getId());
+        assertThat(memberPage.getTotalElements()).isEqualTo(1);
+    }
+
     private UUID workflowOf(UUID ownerId) {
         return newWorkflow(ownerId, false, new NewWorkflowStep("only", "echo", null)).id();
     }

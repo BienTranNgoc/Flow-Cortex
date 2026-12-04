@@ -1,0 +1,24 @@
+{
+  "bookmark": {
+    "save": "Lưu {{name}}",
+    "unsave": "Bỏ {{name}} khỏi mục đã lưu",
+    "filterSaved": "Chỉ mục đã lưu",
+    "filterEmpty": "Bạn chưa lưu quy trình nào.",
+    "gone": "Quy trình này không còn khả dụng.",
+    "saveFailed": "Không lưu được quy trình này. Hãy thử lại."
+  },
+  "fork": {
+    "button": "Sao chép",
+    "busy": "Đang sao chép...",
+    "forkedFrom": "Sao chép từ",
+    "backToList": "Về danh sách quy trình",
+    "gone": "Quy trình này không còn khả dụng.",
+    "notAllowed": "Chủ sở hữu đã tắt tính năng sao chép.",
+    "fixed": "Quy trình dựng sẵn này không thể sao chép.",
+    "own": "Đây là quy trình của bạn nên không thể sao chép.",
+    "connector": "Quy trình này có bước gọi dịch vụ đã kết nối nên không thể sao chép.",
+    "referenceUnresolved": "Quy trình này gọi một quy trình khác mà bạn không xem được.",
+    "referenceLine": "Bước {{n}} gọi một quy trình mà bạn không xem được",
+    "failed": "Không sao chép được quy trình này."
+  }
+}
