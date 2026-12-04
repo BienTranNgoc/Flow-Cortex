@@ -88,6 +88,7 @@ const PUBLISHED_BY_ME: WorkflowResponse = {
   owned: true,
   available: true,
   allowFork: true,
+  generateInsight: false,
   forkCount: 2,
   bookmarked: false,
   startInput: 'text',

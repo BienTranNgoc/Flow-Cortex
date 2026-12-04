@@ -56,7 +56,7 @@ class MarketplaceController {
         Browse browse = MarketplaceQuery.browse(q, stepType, MarketplaceQuery.Sort.parse(sort).orElseThrow(), page,
                 size);
         return ResponseEntity.ok(MarketplaceResponses.Page.from(marketplace.browse(callerId, browse), page, size,
-                creditAccounts));
+                creditAccounts, callerId));
     }
 
     @Operation(operationId = "listRecommendedWorkflows")
@@ -65,7 +65,7 @@ class MarketplaceController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(new MarketplaceResponses.Items(
-                MarketplaceResponses.Item.from(marketplace.recommended(callerId, limit), creditAccounts)));
+                MarketplaceResponses.Item.from(marketplace.recommended(callerId, limit), creditAccounts, callerId)));
     }
 
     @Operation(operationId = "listSimilarWorkflows")
@@ -74,7 +74,7 @@ class MarketplaceController {
             @RequestParam(defaultValue = "8") @Min(1) @Max(MAX_LIMIT) int limit) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(new MarketplaceResponses.Items(
-                MarketplaceResponses.Item.from(marketplace.similar(callerId, id, limit), creditAccounts)));
+                MarketplaceResponses.Item.from(marketplace.similar(callerId, id, limit), creditAccounts, callerId)));
     }
 
     @Operation(operationId = "getMarketplaceFacets")
