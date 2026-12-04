@@ -64,6 +64,41 @@ class RateCardSchemaIT extends AbstractPostgresBootTest {
         insertRow(ref, unit, from, to, null, BigDecimal.ONE);
     }
 
+    private void insertModelRow(String ref, String unit, String model, String dimensions) {
+        jdbc.update("INSERT INTO rate_card (id, rate_card_ref, pricing_unit, provider_key, model_key, dimensions,"
+                + " credits_per_unit, effective_from)"
+                + " VALUES (?, ?, ?, 'gemini', ?, ?::jsonb, 1, TIMESTAMPTZ '2026-11-01 00:00:00+00')",
+                UUID.randomUUID(), ref, unit, model, dimensions);
+    }
+
+    @Test
+    void aTextRowWithoutAModelIsRefused() {
+        assertThatThrownBy(() -> insertRow("text", "per_1m_tokens_in", "2026-11-01T00:00:00Z", null))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aTextRowPricedPerRequestIsRefused() {
+        assertThatThrownBy(() -> insertModelRow("text", "per_request", "gemini-3.8-flash", null))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aTextRowWithDimensionsIsRefused() {
+        assertThatThrownBy(() -> insertModelRow("text", "per_1m_tokens_out", "gemini-3.8-flash",
+                "{\"tier\":\"batch\"}")).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void otherRefsKeepTheirShapes() {
+        insertRow("test.other", "per_request", "2026-11-01T00:00:00Z", null);
+        insertRow("test.other", "per_1m_tokens_in", "2026-11-01T00:00:00Z", null);
+
+        Integer stored = jdbc.queryForObject(
+                "SELECT count(*) FROM rate_card WHERE rate_card_ref = 'test.other'", Integer.class);
+        assertThat(stored).isEqualTo(2);
+    }
+
     @Test
     void everyUnitIsAccepted() {
         for (String unit : UNITS) {
