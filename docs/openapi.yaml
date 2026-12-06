@@ -20602,6 +20602,10 @@ components:
           minLength: 0
         config:
           $ref: "#/components/schemas/JsonNode"
+        type:
+          type: string
+          maxLength: 64
+          minLength: 0
     PublishedVersionRequest:
       type: object
       properties:

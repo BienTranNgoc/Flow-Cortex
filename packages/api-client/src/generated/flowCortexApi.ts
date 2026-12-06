@@ -4005,6 +4005,11 @@ export interface UpdateStepRequest {
    */
   inputRef?: string;
   config?: JsonNode;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  type?: string;
 }
 
 export interface PublishedVersionRequest {
