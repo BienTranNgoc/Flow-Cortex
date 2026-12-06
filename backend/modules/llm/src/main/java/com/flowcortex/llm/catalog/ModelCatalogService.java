@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The admin's capability and model catalog: validation through {@link ModelRowRules}, then one write per call.
- * Nothing at runtime reads the rows yet; they are display and curation data.
+ * Rows are display and curation data; {@link CapabilityModelsReader} serves the runnable ones to other modules.
  */
 @Service
 public class ModelCatalogService {
@@ -84,6 +84,7 @@ public class ModelCatalogService {
             @Schema(requiredMode = RequiredMode.REQUIRED) String mode,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean notImplemented,
+            @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) String tier,
             @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) ModelDescriptor descriptor,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt) {
@@ -132,7 +133,7 @@ public class ModelCatalogService {
         requireCapability(capability);
         validated(draft, Operation.CREATE);
         int created = models.insertIfAbsent(capability, draft.modelKey(), draft.providerKey(), draft.vendorLabel(),
-                draft.makerLabel(), draft.mode(), draft.enabled(), draft.notImplemented(), clock.instant());
+                draft.makerLabel(), draft.mode(), draft.enabled(), draft.notImplemented(), draft.tier(), clock.instant());
         if (created == 0) {
             throw new LlmProblemException(HttpStatus.CONFLICT, "catalog-model-exists",
                     new LocalizedMessage("llm.problem.catalogModelExists", draft.modelKey()));
@@ -145,7 +146,7 @@ public class ModelCatalogService {
         CatalogModel row = requireModel(capability, modelKey);
         validated(draft, Operation.REPLACE);
         row.replace(draft.providerKey(), draft.vendorLabel(), draft.makerLabel(), draft.mode(), draft.enabled(),
-                draft.notImplemented(), clock.instant());
+                draft.notImplemented(), draft.tier(), clock.instant());
         return modelView(models.save(row));
     }
 
@@ -187,8 +188,8 @@ public class ModelCatalogService {
                 ? descriptors.describe(row.modelKey()).orElse(null)
                 : null;
         return new ModelView(row.capability(), row.modelKey(), row.providerKey(), row.vendorLabel(),
-                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(), descriptor, row.createdAt(),
-                row.updatedAt());
+                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(), row.tier(), descriptor,
+                row.createdAt(), row.updatedAt());
     }
 
     private CatalogCapability requireCapability(String capability) {

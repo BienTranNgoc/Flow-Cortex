@@ -16493,6 +16493,9 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type: string
+          pattern: ^(cheap|standard|premium|vn_native)$
       required:
       - mode
       - providerKey
@@ -16519,6 +16522,10 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type:
+          - string
+          - "null"
         descriptor:
           type: "null"
           $ref: "#/components/schemas/ModelDescriptor"
@@ -20498,6 +20505,9 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type: string
+          pattern: ^(cheap|standard|premium|vn_native)$
       required:
       - mode
       - modelKey

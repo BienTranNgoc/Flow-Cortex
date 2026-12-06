@@ -1220,6 +1220,8 @@ export interface CatalogModelReplaceRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
 
 export type ModelDescriptorInputModalitiesItem =
@@ -1301,6 +1303,8 @@ export interface CatalogModel {
   mode: string;
   enabled: boolean;
   notImplemented: boolean;
+  /** @nullable */
+  tier?: string | null;
   /** @nullable */
   descriptor?: ModelDescriptor;
   createdAt: string;
@@ -3922,6 +3926,8 @@ export interface CatalogModelCreateRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
 
 export interface AdminAccountResponse {
