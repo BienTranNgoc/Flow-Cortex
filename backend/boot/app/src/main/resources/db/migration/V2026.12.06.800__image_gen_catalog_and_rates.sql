@@ -38,25 +38,22 @@ VALUES
     ('image.gen', 'ideogram-v3-quality', 'ideogram', 'Ideogram', 'Ideogram', 'image')
 ON CONFLICT DO NOTHING;
 
+-- effective_from is the rate card's epoch (V2026.11.10.100), so the price is active at any clock a test fixes.
 INSERT INTO rate_card (id, rate_card_ref, pricing_unit, provider_key, model_key, credits_per_unit, markup_pct,
                        effective_from)
-VALUES
-    (gen_random_uuid(), 'image.gen', 'per_image', 'flowcortex', NULL, 40, 0, TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'fal', 'nano-banana', 40, 0, TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'fal', 'imagen-4', 20, 0, TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'gemini-image', 'nano-banana-pro', 140, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'gemini-image', 'nano-banana-2', 70, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'gemini-image', 'nano-banana-2-lite', 40, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'ideogram', 'ideogram-v3-turbo', 30, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'ideogram', 'ideogram-v3-default', 60, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00'),
-    (gen_random_uuid(), 'image.gen', 'per_image', 'ideogram', 'ideogram-v3-quality', 90, 0,
-        TIMESTAMPTZ '2026-12-06 00:00:00+00')
-ON CONFLICT DO NOTHING;
+SELECT gen_random_uuid(), 'image.gen', 'per_image', p.provider, p.model, p.credits, 0,
+       TIMESTAMPTZ '2026-10-18 00:00:00+00'
+FROM (VALUES
+    ('flowcortex', NULL, 40),
+    ('fal', 'nano-banana', 40),
+    ('fal', 'imagen-4', 20),
+    ('gemini-image', 'nano-banana-pro', 140),
+    ('gemini-image', 'nano-banana-2', 70),
+    ('gemini-image', 'nano-banana-2-lite', 40),
+    ('ideogram', 'ideogram-v3-turbo', 30),
+    ('ideogram', 'ideogram-v3-default', 60),
+    ('ideogram', 'ideogram-v3-quality', 90)
+) AS p (provider, model, credits);
 
 INSERT INTO capability_pricing (capability, estimator_kind, rate_card_ref, pricing_unit, provider_key, quantity_params)
 VALUES ('image.gen', 'rate_card', 'image.gen', 'per_image', 'flowcortex', ARRAY['numImages'])
