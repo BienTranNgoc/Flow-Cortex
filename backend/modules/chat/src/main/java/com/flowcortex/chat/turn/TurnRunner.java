@@ -5,8 +5,11 @@ import com.flowcortex.chat.config.ChatProperties;
 import com.flowcortex.chat.memory.MemoryDue;
 import com.flowcortex.chat.personal.MemberContext;
 import com.flowcortex.chat.quota.ChatQuota;
+import com.flowcortex.chat.tools.ChatSurface;
 import com.flowcortex.chat.tools.ChatTools;
+import com.flowcortex.chat.tools.SurfaceProfiles;
 import com.flowcortex.chat.tools.ToolContext;
+import com.flowcortex.chat.tools.ToolPolicy;
 import com.flowcortex.chat.tools.ToolRounds;
 import com.flowcortex.llm.api.AnswerText;
 import com.flowcortex.llm.api.LlmChatClient;
@@ -44,6 +47,7 @@ public class TurnRunner {
     static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
 
     private static final Logger LOG = LoggerFactory.getLogger(TurnRunner.class);
+    private static final ChatSurface SURFACE = ChatSurface.MEMBER_CHAT;
 
     private final TurnStore store;
     private final ChatEvents events;
@@ -53,6 +57,8 @@ public class TurnRunner {
     private final ChatProperties properties;
     private final Clock clock;
     private final ChatTools tools;
+    private final SurfaceProfiles profiles;
+    private final ToolPolicy policy;
     private final JsonMapper jsonMapper;
     private final MemberContext memberContext;
     private final MemoryDue memoryDue;
@@ -60,9 +66,11 @@ public class TurnRunner {
     private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
 
     TurnRunner(TurnStore store, ChatEvents events, LlmChatClient llm, ChatQuota quota, ChatTelemetry telemetry,
-            ChatProperties properties, Clock clock, ChatTools tools, JsonMapper jsonMapper,
-            MemberContext memberContext, MemoryDue memoryDue) {
+            ChatProperties properties, Clock clock, ChatTools tools, SurfaceProfiles profiles, ToolPolicy policy,
+            JsonMapper jsonMapper, MemberContext memberContext, MemoryDue memoryDue) {
         this.tools = tools;
+        this.profiles = profiles;
+        this.policy = policy;
         this.jsonMapper = jsonMapper;
         this.memberContext = memberContext;
         this.memoryDue = memoryDue;
@@ -114,13 +122,15 @@ public class TurnRunner {
             }
             LlmChatRequest request = ChatPromptBuilder.request(properties.model(),
                     store.window(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW), job.language(),
-                    memberBlock(job), tools.declarations(), properties.maxOutputTokens(), properties.thinkingBudget());
+                    memberBlock(job), profiles.declarations(SURFACE), properties.maxOutputTokens(),
+                    properties.thinkingBudget());
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
-            ToolRounds.Result result = ToolRounds.run(llm, request, tools, context, listener,
-                    properties.maxToolRounds(), listener::startNewRound);
+            int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
+            ToolRounds.Result result = ToolRounds.run(llm, request, tools, policy, SURFACE, context, listener,
+                    maxRounds, listener::startNewRound);
             if (result.limitReached()) {
-                LOG.warn("chat.turn outcome=tool_rounds_exhausted rounds={}", properties.maxToolRounds());
+                LOG.warn("chat.turn outcome=tool_rounds_exhausted rounds={}", maxRounds);
             }
             end(job, listener, result.outcome(), result.cardProposed(), started);
         } catch (RuntimeException e) {

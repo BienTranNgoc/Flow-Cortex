@@ -5,7 +5,6 @@ import com.flowcortex.chat.cards.CardFields;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
-import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.ProductVideoDraft;
@@ -28,7 +27,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The functions the model may call. Arguments are untrusted model output: every id is parsed, every value is
+ * Runs the functions the model may call; what they are and who may call them is in {@link ChatToolsConfig}.
+ * Arguments are untrusted model output: every id is parsed, every value is
  * validated here, and every lookup is scoped to the member. {@code propose_run} only ever stores a pending
  * card; no tool starts a run.
  */
@@ -47,20 +47,6 @@ public class ChatTools {
 
     private static final Logger LOG = LoggerFactory.getLogger(ChatTools.class);
 
-    private static final String SCHEMAS_FIND = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":\"STRING\","
-            + "\"description\":\"Words describing what the member wants to make; empty lists every workflow.\"}}}";
-    private static final String SCHEMAS_PROPOSE = "{\"type\":\"OBJECT\",\"properties\":{"
-            + "\"workflowId\":{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},"
-            + "\"inputText\":{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose "
-            + "inputKind is text.\"},"
-            + "\"productVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
-            + "inputKind is product_video.\",\"properties\":{"
-            + "\"productName\":{\"type\":\"STRING\"},\"description\":{\"type\":\"STRING\"},"
-            + "\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},\"promotion\":{\"type\":\"STRING\"}}}},"
-            + "\"required\":[\"workflowId\"]}";
-    private static final String SCHEMAS_STATUS = "{\"type\":\"OBJECT\",\"properties\":{\"runId\":{\"type\":\"STRING\","
-            + "\"description\":\"The id of a run the member started.\"}},\"required\":[\"runId\"]}";
-
     private final WorkflowService workflows;
     private final WorkflowRunService runs;
     private final CardStore cards;
@@ -74,17 +60,6 @@ public class ChatTools {
         this.cards = cards;
         this.events = events;
         this.json = json;
-    }
-
-    public List<LlmTool> declarations() {
-        return List.of(
-                new LlmTool(FIND_WORKFLOWS, "Looks up the workflows the member can run: id, name, step types and "
-                        + "what input each takes (text, image or product_video).", SCHEMAS_FIND),
-                new LlmTool(PROPOSE_RUN, "Shows the member a confirmation card for a workflow. The run starts only "
-                        + "when the member confirms; this call never starts it. Images the member attached to "
-                        + "their message are used automatically.", SCHEMAS_PROPOSE),
-                new LlmTool(RUN_STATUS, "Reads the status and step progress of a run the member started.",
-                        SCHEMAS_STATUS));
     }
 
     /** Runs one call; every refusal and failure comes back as a JSON {@code error}, never as an exception. */
