@@ -11,7 +11,8 @@
  * cluster runner), on the llm module only through its {@code api} port (to ask the model by
  * purpose for the dub steps), on the connector module only through its {@code api} port (to call a
  * member's saved HTTP connector), on the settings module only through its {@code api} port (the run
- * cancellation switch), plus the shared libraries.
+ * cancellation switch), on the notification module only through its {@code api} port (the bell for a
+ * paused or unstarted scheduled run), plus the shared libraries.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Workflow",
@@ -24,6 +25,7 @@
                 "llm :: api",
                 "connector :: api",
                 "settings :: api",
+                "notification :: api",
                 "shared :: web",
                 "shared :: security",
                 "shared :: ratelimit"

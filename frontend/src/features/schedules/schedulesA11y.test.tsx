@@ -13,6 +13,7 @@ import {
   SCHEDULE_URL,
   fire,
   firesPage,
+  pausedByTheSystem,
 } from './schedulesFixtures';
 
 // vitest runs from the app directory
@@ -34,6 +35,25 @@ describe('schedules accessibility and layout', () => {
     const link = await screen.findByRole('link', { name: 'Open the run' });
 
     expect(link.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('keeps the pause reason in the summary next to the status, as plain text with no extra tab stop', async () => {
+    stubApi({
+      [`GET ${FEATURES_URL}`]: SCHEDULES_ON,
+      [`GET ${SCHEDULE_URL}`]: { status: 200, body: pausedByTheSystem('textInputOnly') },
+      [`GET ${FIRES_URL}`]: firesPage([]),
+    });
+    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+
+    const reason = await screen.findByText(/Paused: the workflow now starts from an uploaded file/);
+
+    const summary = reason.closest('.sched-summary');
+    expect(summary).not.toBeNull();
+    expect(summary?.querySelector('.sched-badge--paused')).not.toBeNull();
+    expect(reason.tagName).toBe('P');
+    expect(reason).not.toHaveAttribute('tabindex');
+    expect(reason.querySelector('a, button, input, select, textarea')).toBeNull();
+    expect(ruleOf(css, '.sched-pause-reason')).toContain('color: var(--ink-2);');
   });
 
   it('finds the day, time and time zone selects by their labels', async () => {
