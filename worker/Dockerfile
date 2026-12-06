@@ -259,9 +259,10 @@ RUN uv pip install --python /app/.venv/bin/python --require-hashes --no-deps --o
  && git clone --quiet https://github.com/facebookresearch/sam2.git /tmp/sam2 \
  && git -C /tmp/sam2 checkout --quiet --detach "$SAM2_COMMIT" \
  && test "$(git -C /tmp/sam2 rev-parse HEAD)" = "$SAM2_COMMIT" \
- && SAM2_BUILD_CUDA=0 uv pip install --python /app/.venv/bin/python --no-deps \
-      --no-build-isolation /tmp/sam2 \
- && rm -rf /tmp/sam2 \
+ && SAM2_BUILD_CUDA=0 uv build --python /app/.venv/bin/python --wheel --no-build-isolation \
+      --out-dir /tmp/sam2-wheel /tmp/sam2 \
+ && uv pip install --python /app/.venv/bin/python --no-deps --only-binary :all: /tmp/sam2-wheel/*.whl \
+ && rm -rf /tmp/sam2 /tmp/sam2-wheel \
  && uv pip uninstall --python /app/.venv/bin/python wheel \
  && uv pip check --python /app/.venv/bin/python
 
