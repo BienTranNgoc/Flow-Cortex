@@ -236,6 +236,59 @@ class CreditAccountsImplTest {
     }
 
     @Test
+    void aStepWithLinesIsChargedWhatTheLinesCostInOneLedgerDebitKeyedByStepAndAttempt() {
+        RateCard perImage = new RateCard(UUID.randomUUID(), "image.gen", PricingUnit.PER_IMAGE, "fal", "nano-banana",
+                null, BigDecimal.valueOf(15), BigDecimal.ZERO, SINCE, null);
+        when(rates.findCards(anyCollection())).thenReturn(Map.of("image.gen", List.of(perImage)));
+        when(ledger.debit(any(), eq(userId), eq(runId), eq(stepId), eq(ATTEMPT), eq(45L), eq(NOW))).thenReturn(1);
+        RateLine threeImages = new RateLine("image.gen", PricingUnit.PER_IMAGE, "fal", "nano-banana", null,
+                new RateQuantity(null, 3L, null, null, null, null, null, null, null));
+
+        assertThat(accounts(true).debitForStep(userId, runId, stepId, ATTEMPT, "image.gen", List.of(threeImages)))
+                .isTrue();
+
+        verify(ledger).debit(any(), eq(userId), eq(runId), eq(stepId), eq(ATTEMPT), eq(45L), eq(NOW));
+        verify(rates, never()).findPricing(anyCollection());
+    }
+
+    @Test
+    void aStepWithLinesTheBalanceCannotCoverIsRefusedAndAZeroPriceWritesNothing() {
+        RateCard perImage = new RateCard(UUID.randomUUID(), "image.gen", PricingUnit.PER_IMAGE, "fal", "nano-banana",
+                null, BigDecimal.valueOf(15), BigDecimal.ZERO, SINCE, null);
+        when(rates.findCards(anyCollection())).thenReturn(Map.of("image.gen", List.of(perImage)));
+        when(ledger.debit(any(), eq(userId), eq(runId), eq(stepId), eq(ATTEMPT), eq(15L), eq(NOW))).thenReturn(0);
+        RateLine oneImage = new RateLine("image.gen", PricingUnit.PER_IMAGE, "fal", "nano-banana", null,
+                RateQuantity.DEFAULT);
+
+        assertThat(accounts(true).debitForStep(userId, runId, stepId, ATTEMPT, "image.gen", List.of(oneImage)))
+                .isFalse();
+        assertThat(accounts(true).debitForStep(userId, runId, stepId, ATTEMPT, "image.gen", List.of())).isTrue();
+
+        verify(ledger, times(1)).debit(any(), any(), any(), any(), anyShort(), anyLong(), any());
+    }
+
+    @Test
+    void aStepWithLinesWritesNothingAndReadsNoRateWhenCreditsAreOff() {
+        RateLine line = new RateLine("image.gen", PricingUnit.PER_IMAGE, "fal", "nano-banana", null,
+                RateQuantity.DEFAULT);
+
+        assertThat(accounts(false).debitForStep(userId, runId, stepId, ATTEMPT, "image.gen", List.of(line))).isTrue();
+
+        verify(ledger, never()).debit(any(), any(), any(), any(), anyShort(), anyLong(), any());
+        verify(rates, never()).findCards(anyCollection());
+    }
+
+    @Test
+    void aChargeMadeFromLinesIsRefundedForTheAmountTheLedgerRecorded() {
+        givenDebit(45L);
+        when(ledger.refund(any(), eq(stepId), eq(ATTEMPT), eq(NOW))).thenReturn(1);
+
+        accounts(true).refundStep(runId, stepId, ATTEMPT, "provider_unavailable");
+
+        verify(ledger).refund(any(), eq(stepId), eq(ATTEMPT), eq(NOW));
+    }
+
+    @Test
     void aSystemFailureAsksTheLedgerToRefundTheStepsDebitAndTheLedgerKeepsItToOnce() {
         givenDebit(20L);
         when(ledger.refund(any(), eq(stepId), eq(ATTEMPT), eq(NOW))).thenReturn(1).thenReturn(0);

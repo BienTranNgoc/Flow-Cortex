@@ -73,13 +73,29 @@ class BackendStorePolicyKeysTest {
     }
 
     @Test
-    void theEvaluatorGrantsAFirstAttemptOutputAndRefusesAStepKeyWithoutAnAttemptDirectory() {
+    void theEvaluatorGrantsAnOutputOfAnyAttemptAndRefusesAStepKeyWithoutAnAttemptDirectory() {
         String run = UUID.randomUUID().toString();
 
         assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/1/video")).isTrue();
-        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/2/video")).isFalse();
+        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/2/video")).isTrue();
         assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/video")).isFalse();
+        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/attempts/2/video")).isFalse();
         assertThat(allows(PUT_TAGGING, MEDIA, "runs/" + run + "/steps/1/attempts/1/video")).isFalse();
+    }
+
+    @Test
+    void everyKeyAStepOutputIsWrittenToIsOneTheBackendMayWriteWithoutTagging() {
+        MediaJobsImpl jobs = new MediaJobsImpl(mock(ApplicationEventPublisher.class), mock(Validator.class),
+                properties(), mock(S3MediaStore.class), mock(MediaAssetRepository.class),
+                mock(MediaAssetBindingRepository.class), mock(PersonalSpaces.class));
+        UUID run = UUID.randomUUID();
+
+        for (int attempt : new int[] {1, 2, 9}) {
+            MediaOutput output = jobs.putStepOutput(run, 3, attempt, "image-1.jpg", "image/jpeg", new byte[] {1});
+
+            assertThat(allows(PUT_OBJECT, output.bucket(), output.objectKey())).as("attempt " + attempt).isTrue();
+            assertThat(allows(PUT_TAGGING, output.bucket(), output.objectKey())).isFalse();
+        }
     }
 
     @Test

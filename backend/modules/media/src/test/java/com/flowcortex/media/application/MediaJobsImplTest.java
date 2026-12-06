@@ -2044,6 +2044,72 @@ class MediaJobsImplTest {
     }
 
     @Test
+    void aStepOutputIsWrittenUnderItsAttemptInTheMediaBucketAndDescribedLikeAWorkerOutput(CapturedOutput output) {
+        runner.run(context -> {
+            UUID runId = UUID.randomUUID();
+            byte[] image = {1, 2, 3};
+
+            MediaOutput stored = context.getBean(MediaJobs.class).putStepOutput(runId, 4, 1, "image-1.png",
+                    "image/png", image);
+
+            String key = MediaJob.outputPrefix(runId, 4, 1) + "image-1.png";
+            verify(context.getBean(S3MediaStore.class)).put("flowcortex-media", key, "image/png", image);
+            assertThat(stored).isEqualTo(new MediaOutput("image-1.png", "flowcortex-media", key, "image/png", 3L,
+                    null));
+            assertThat(output.getAll()).contains("flowcortex-media", key, "bytes=3");
+        });
+    }
+
+    @Test
+    void aSecondAttemptWritesAKeyThatDiffersFromTheFirstAndLeavesTheFirstAlone() {
+        runner.run(context -> {
+            UUID runId = UUID.randomUUID();
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+
+            MediaOutput first = jobs.putStepOutput(runId, 4, 1, "image-1.png", "image/png", new byte[] {1});
+            MediaOutput second = jobs.putStepOutput(runId, 4, 2, "image-1.png", "image/png", new byte[] {2});
+
+            assertThat(first.objectKey()).isEqualTo("runs/" + runId + "/steps/4/attempts/1/image-1.png");
+            assertThat(second.objectKey()).isEqualTo("runs/" + runId + "/steps/4/attempts/2/image-1.png");
+        });
+    }
+
+    @Test
+    void aStepOutputWithAnUnsafeNameAnAttemptBelowOneOrNoBytesIsRefusedAndNothingIsWritten() {
+        runner.run(context -> {
+            MediaJobs jobs = context.getBean(MediaJobs.class);
+            UUID runId = UUID.randomUUID();
+            for (String name : List.of("../x", "a/b", "")) {
+                assertThatThrownBy(() -> jobs.putStepOutput(runId, 4, 1, name, "image/png", new byte[] {1}))
+                        .as(name).isInstanceOf(IllegalArgumentException.class);
+            }
+            assertThatThrownBy(() -> jobs.putStepOutput(runId, 4, 0, "image-1.png", "image/png", new byte[] {1}))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> jobs.putStepOutput(runId, 4, 1, "image-1.png", "image/png", new byte[0]))
+                    .isInstanceOf(IllegalArgumentException.class);
+            verify(context.getBean(S3MediaStore.class), never()).put(any(), any(), any(), any());
+        });
+    }
+
+    @Test
+    void aStepOutputTheStoreRefusesSurfacesAsStoreUnavailableNamingTheObjectOnlyInTheLog(CapturedOutput output) {
+        runner.run(context -> {
+            org.mockito.Mockito.doThrow(SdkException.builder().message("connection refused").build())
+                    .when(context.getBean(S3MediaStore.class)).put(anyString(), anyString(), anyString(), any());
+            UUID runId = UUID.randomUUID();
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class).putStepOutput(runId, 4, 1, "image-1.png",
+                    "image/png", new byte[] {1}))
+                    .isInstanceOf(MediaStoreUnavailableException.class)
+                    .hasCauseInstanceOf(SdkException.class)
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("flowcortex-media", "runs/",
+                            "image-1.png"));
+            assertThat(output.getAll()).contains("WARN").contains("runs/" + runId + "/steps/4/attempts/1/image-1.png",
+                    "connection refused");
+        });
+    }
+
+    @Test
     void anUploadOfNoBytesOrMoreThanTheMaximumIsRefusedWithTheSizeSentence() {
         runner.run(context -> {
             MediaJobs jobs = context.getBean(MediaJobs.class);

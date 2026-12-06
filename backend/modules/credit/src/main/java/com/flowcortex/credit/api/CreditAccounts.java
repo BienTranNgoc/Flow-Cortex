@@ -61,6 +61,17 @@ public interface CreditAccounts {
     boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType);
 
     /**
+     * Charges one attempt of the step what {@code lines} cost ({@link #estimateLines}), for a step whose price
+     * is not its type's fixed price: the same ledger insert, rules and one-charge-per-step-attempt guarantee as
+     * {@link #debitForStep(UUID, UUID, UUID, short, String)}; {@code stepType} only labels the log. Empty
+     * {@code lines} cost nothing and write nothing; with credits off the lines are not read. A refund through
+     * {@link #refundStep} gives back the recorded amount.
+     * @throws IllegalStateException naming the line if no active rate prices one of the lines
+     */
+    boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType,
+            List<RateLine> lines);
+
+    /**
      * Returns one attempt's charge of the step to its member in the caller's transaction, unless
      * {@code errorCode} is one the member caused. At most once per step attempt, however often it is called.
      */
