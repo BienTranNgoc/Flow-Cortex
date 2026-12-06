@@ -19,6 +19,8 @@ dependencies {
     implementation("org.commonmark:commonmark:${providers.gradleProperty("commonmarkVersion").get()}")
     // Every provider call is timed by outcome and model.
     implementation("io.micrometer:micrometer-core")
+    // A call with a deadline runs each attempt on its own thread that keeps the caller's observation.
+    implementation("io.micrometer:context-propagation")
     // @Operation / @ApiResponse shape the OpenAPI snapshot; :boot:app brings springdoc at runtime,
     // so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")

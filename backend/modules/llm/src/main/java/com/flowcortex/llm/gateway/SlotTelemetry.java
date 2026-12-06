@@ -61,6 +61,32 @@ public final class SlotTelemetry {
         LOG.warn("llm.slot.degraded slot={} reason={}", slot, reason);
     }
 
+    /** One model the call passed over because it is cooling after repeated faults. */
+    public void cooldownSkipped(String slot, String model) {
+        Counter.builder("llm.cooldown.skipped")
+                .description("Models passed over in a slot's chain because they are cooling")
+                .tag("slot", slot)
+                .tag("model", model)
+                .register(meters)
+                .increment();
+    }
+
+    /** An answer that was not strict JSON and a local repair made usable; {@code tier} names the repair. */
+    public void repaired(String slot, String model, String tier) {
+        Counter.builder("llm.json.repaired")
+                .description("Answers a local repair turned into JSON, by repair tier")
+                .tag("slot", slot)
+                .tag("model", model)
+                .tag("tier", tier)
+                .register(meters)
+                .increment();
+    }
+
+    /** A call that ended because the time its caller gave it ran out before another request could start. */
+    public void deadlineReached(String slot, String model) {
+        LOG.warn("llm.slot.deadline slot={} model={}", slot, model);
+    }
+
     /** For a call that never reached the provider, such as a missing key. */
     public void record(String slot, String model, int attempt, String outcome, int status, long latencyMillis,
             String detail) {

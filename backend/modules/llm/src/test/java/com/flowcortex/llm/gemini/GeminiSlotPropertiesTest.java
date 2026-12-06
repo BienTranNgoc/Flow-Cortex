@@ -124,4 +124,26 @@ class GeminiSlotPropertiesTest {
         assertThat(explicit.thinkingMode()).isEqualTo(GeminiThinkingFloor.Mode.DEFAULT);
         assertThat(off.thinkingMode()).isEqualTo(GeminiThinkingFloor.Mode.OFF);
     }
+
+    @Test
+    void reaskDefaultsToFalse() {
+        assertThat(shipped().reask()).isFalse();
+        assertThat(new Slot(List.of("a"), 1, List.of(), Duration.ofSeconds(9), null, null, false).reask()).isFalse();
+        assertThat(new Slot(List.of("a"), 1, List.of(), Duration.ofSeconds(9), null, null, true).reask()).isTrue();
+    }
+
+    @Test
+    void withReaskTheJsonWorstCaseAddsOneCallTimeout() {
+        Slot reask = new Slot(List.of("a", "b"), 1, List.of(), Duration.ofSeconds(10), null, null, true);
+
+        assertThat(reask.jsonWorstCase()).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void withoutReaskTheWorstCaseIsUnchanged() {
+        Slot plain = new Slot(List.of("a", "b"), 1, List.of(), Duration.ofSeconds(10), null, null, null);
+
+        assertThat(plain.jsonWorstCase()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(plain.speechWorstCase()).isEqualTo(Duration.ofSeconds(20));
+    }
 }

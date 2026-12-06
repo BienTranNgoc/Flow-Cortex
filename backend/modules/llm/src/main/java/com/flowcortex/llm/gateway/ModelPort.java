@@ -12,8 +12,18 @@ import tools.jackson.databind.JsonNode;
  */
 public interface ModelPort {
 
-    /** One JSON request to {@code model}: the slot, the call, its parsed schema ({@code null} for none) and the slot's settings. */
-    record JsonAttempt(String slot, String model, LlmSlotRequest request, JsonNode schema, Slot settings) {
+    /**
+     * One JSON request to {@code model}: the slot, the call, its parsed schema ({@code null} for none) and the
+     * slot's settings. {@code videoFileId} is the provider's id of the request's video when it was uploaded
+     * first; with none, a video of the request travels inside the request.
+     */
+    record JsonAttempt(String slot, String model, LlmSlotRequest request, JsonNode schema, Slot settings,
+            String videoFileId) {
+
+        /** An attempt that carries no uploaded file. */
+        public JsonAttempt(String slot, String model, LlmSlotRequest request, JsonNode schema, Slot settings) {
+            this(slot, model, request, schema, settings, null);
+        }
     }
 
     /** Whether the provider key is set; with none, every call through this port fails before a request. */

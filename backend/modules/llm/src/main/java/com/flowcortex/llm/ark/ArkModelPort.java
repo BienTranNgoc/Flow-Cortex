@@ -3,6 +3,7 @@ package com.flowcortex.llm.ark;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSpeechResult;
+import com.flowcortex.llm.api.LlmVideo;
 import com.flowcortex.llm.gateway.AttemptResult;
 import com.flowcortex.llm.gateway.ModelPort;
 import com.flowcortex.llm.gateway.OutputTokenPolicy;
@@ -83,7 +84,17 @@ public final class ArkModelPort implements ModelPort {
 
     @Override
     public AttemptResult<LlmJsonResult> sendJson(JsonAttempt attempt) {
-        return sendJson(attempt, null);
+        return sendJson(attempt, videoOf(attempt));
+    }
+
+    /** The request's video as the file the gateway uploaded for it, or inline when none was uploaded. */
+    private static Video videoOf(JsonAttempt attempt) {
+        LlmVideo video = attempt.request().video();
+        if (video == null) {
+            return null;
+        }
+        return attempt.videoFileId() != null ? new Video.Uploaded(attempt.videoFileId(), video.fps())
+                : new Video.Inline(video.bytes(), video.mimeType(), video.fps());
     }
 
     /** As {@link #sendJson(JsonAttempt)}, with {@code video} (when not {@code null}) in the user message. */
@@ -182,9 +193,15 @@ public final class ArkModelPort implements ModelPort {
                     " reason=content_filter input_tokens=" + inputTokens + " output_tokens=" + outputTokens);
         }
         String content = text(choice.path("message").path("content"));
-        if (!"stop".equals(finishReason) || content == null || !isJson(content)) {
+        String unusableDetail = " finish_reason=" + finishReason + " error=unusable_answer";
+        if (content != null && !isJson(content)) {
+            String served = text(root.path("model"));
+            return AttemptResult.unparsed(new AttemptResult.Unparsed(content, "stop".equals(finishReason),
+                    served == null ? model : served, inputTokens, outputTokens), raw.status(), unusableDetail);
+        }
+        if (!"stop".equals(finishReason) || content == null) {
             return AttemptResult.read(new LlmJsonResult.Failed(Kind.UNUSABLE), Kind.UNUSABLE, raw.status(),
-                    outcome(Kind.UNUSABLE), " finish_reason=" + finishReason + " error=unusable_answer");
+                    outcome(Kind.UNUSABLE), unusableDetail);
         }
         String served = text(root.path("model"));
         return AttemptResult.read(

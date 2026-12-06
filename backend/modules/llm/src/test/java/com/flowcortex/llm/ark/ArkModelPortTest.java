@@ -287,6 +287,22 @@ class ArkModelPortTest {
     }
 
     @Test
+    void textThatIsNotJsonIsHandedBackForRepairWithItsTokensAndWhetherItEndedNormally() {
+        arkAnswers(HttpStatus.OK, """
+                {"model":"served-1","choices":[{"finish_reason":"stop","message":{"content":"```json {} ```"}}],
+                 "usage":{"prompt_tokens":7,"completion_tokens":3}}""");
+        arkAnswers(HttpStatus.OK, """
+                {"choices":[{"finish_reason":"length","message":{"content":"{\\"a\\":"}}]}""");
+
+        AttemptResult<LlmJsonResult> stopped = port(KEY).sendJson(attempt(null, "T", null, null, null));
+        AttemptResult<LlmJsonResult> cut = port(KEY).sendJson(attempt(null, "T", null, null, null));
+
+        assertThat(stopped.failure()).isEqualTo(Kind.UNUSABLE);
+        assertThat(stopped.unparsed()).isEqualTo(new AttemptResult.Unparsed("```json {} ```", true, "served-1", 7, 3));
+        assertThat(cut.unparsed().endedNormally()).isFalse();
+    }
+
+    @Test
     void statusesMapLikeGemini() {
         arkAnswers(HttpStatus.TOO_MANY_REQUESTS, "{\"error\":{\"code\":\"RequestLimitExceeded\"}}");
         arkAnswers(HttpStatus.SERVICE_UNAVAILABLE, "{}");

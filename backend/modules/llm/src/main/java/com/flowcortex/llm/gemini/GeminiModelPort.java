@@ -54,7 +54,10 @@ public final class GeminiModelPort implements ModelPort {
         if (!sent.ok()) {
             return notAnswered(sent);
         }
-        Interpreted interpreted = GeminiAttempts.interpretJson(model, sent.body());
+        Interpreted interpreted = GeminiAttempts.interpretSlotJson(model, sent.body());
+        if (interpreted.unparsed() != null) {
+            return AttemptResult.unparsed(interpreted.unparsed(), sent.status(), interpreted.detail());
+        }
         Kind failure = interpreted.result() instanceof LlmJsonResult.Failed failed ? failed.kind() : null;
         return AttemptResult.read(interpreted.result(), failure, sent.status(), interpreted.outcome(),
                 interpreted.detail());

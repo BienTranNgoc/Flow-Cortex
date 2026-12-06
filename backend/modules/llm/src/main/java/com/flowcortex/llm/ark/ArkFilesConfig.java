@@ -32,7 +32,7 @@ class ArkFilesConfig {
         return new ArkFileSweep(ledger, files, properties, clock);
     }
 
-    private static RestClient restClient(HttpClient http, Duration readTimeout) {
+    static RestClient restClient(HttpClient http, Duration readTimeout) {
         JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(http);
         requests.setReadTimeout(readTimeout);
         return RestClient.builder().requestFactory(requests).build();
