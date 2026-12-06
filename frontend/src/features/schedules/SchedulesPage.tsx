@@ -8,6 +8,7 @@ import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { scheduleProblem } from './errorMap';
+import { PauseReasonLine } from './PauseReasonLine';
 import { formatNextRun } from './schedulePanelRules';
 import { SCHEDULES_PAGE_SIZE, scheduleKeys, useMySchedules, useToggleScheduleStatus } from './useSchedules';
 import './schedules.css';
@@ -153,6 +154,7 @@ export function SchedulesPage() {
                         ? t('schedules.page.noNextRun')
                         : t('schedules.summary.nextRun', { when: next, timezone: item.timezone })}
                     </p>
+                    <PauseReasonLine status={item.status} reason={item.pauseReason} className="sched-pause-reason" />
                     <div className="sched-actions">
                       <button
                         type="button"

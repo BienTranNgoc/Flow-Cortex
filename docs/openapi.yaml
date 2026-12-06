@@ -14798,6 +14798,16 @@ components:
           - string
           - "null"
           format: date-time
+        pauseReason:
+          type:
+          - string
+          - "null"
+          enum:
+          - workflowUnavailable
+          - workflowIncomplete
+          - textInputOnly
+          - connectorNotOwned
+          - ruleInvalid
         nextRunAt:
           type:
           - string
@@ -21948,6 +21958,16 @@ components:
           - string
           - "null"
           format: date-time
+        pauseReason:
+          type:
+          - string
+          - "null"
+          enum:
+          - workflowUnavailable
+          - workflowIncomplete
+          - textInputOnly
+          - connectorNotOwned
+          - ruleInvalid
         nextRunAt:
           type:
           - string

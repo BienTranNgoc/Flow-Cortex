@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from '../../lib/i18n';
 import { renderRoute, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
 import { SchedulesPage } from './SchedulesPage';
 import { FEATURES_URL, SCHEDULES_ON, listItem, requestedUrls } from './schedulesFixtures';
@@ -81,6 +82,42 @@ describe('SchedulesPage', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(1);
     expect(within(rows[0]!).getByRole('button', { name: 'Resume' })).toBeInTheDocument();
+  });
+
+  it('shows the pause reason under a row the system paused', async () => {
+    renderPage({
+      [`GET ${LIST}`]: pageOf([
+        listItem(1, {
+          status: 'paused',
+          nextRunAt: null,
+          nextRunLocal: null,
+          pauseReason: 'workflowIncomplete',
+        }),
+        listItem(2, { status: 'paused', nextRunAt: null, nextRunLocal: null }),
+      ]),
+    });
+
+    expect(
+      await screen.findByText('Paused: the workflow is incomplete. Finish it, then resume.'),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll('.sched-pause-reason')).toHaveLength(1);
+  });
+
+  it('shows the pause reason in Vietnamese', async () => {
+    await i18n.changeLanguage('vi');
+    try {
+      renderPage({
+        [`GET ${LIST}`]: pageOf([
+          listItem(1, { status: 'paused', nextRunAt: null, nextRunLocal: null, pauseReason: 'ruleInvalid' }),
+        ]),
+      });
+
+      expect(
+        await screen.findByText('Đã tạm dừng: không đọc được quy tắc thời gian. Hãy lưu lại lịch.'),
+      ).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('pauses a row and shows no sidebar link, only the row action', async () => {

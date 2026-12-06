@@ -2,6 +2,7 @@ package com.flowcortex.workflow.infrastructure;
 
 import com.flowcortex.workflow.domain.ScheduleFire;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +41,66 @@ public interface ScheduleFireRepository extends JpaRepository<ScheduleFire, UUID
             @Param("ownerId") UUID ownerId, @Param("trigger") String trigger,
             @Param("scheduledAt") Instant scheduledAt, @Param("requestKey") String requestKey,
             @Param("now") Instant now);
+
+    /**
+     * Inserts the {@code starting} {@code scheduled} fire of one slot of the schedule: {@code 0} when the schedule
+     * is gone. A second fire for the same slot violates {@code uq_workflow_schedule_fire_slot} and throws.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = """
+            INSERT INTO workflow_schedule_fire
+                (id, owner_id, workflow_id, schedule_id, trigger, scheduled_at, status, request_key, created_at)
+            SELECT CAST(:id AS uuid), s.owner_id, s.workflow_id, s.id, 'scheduled',
+                   CAST(:scheduledAt AS timestamptz), 'starting', CAST(:requestKey AS text),
+                   CAST(:now AS timestamptz)
+              FROM workflow_schedule s
+             WHERE s.id = :scheduleId AND s.owner_id = :ownerId
+               FOR KEY SHARE OF s
+            """, nativeQuery = true)
+    int recordScheduled(@Param("id") UUID id, @Param("scheduleId") UUID scheduleId, @Param("ownerId") UUID ownerId,
+            @Param("scheduledAt") Instant scheduledAt, @Param("requestKey") String requestKey,
+            @Param("now") Instant now);
+
+    /** A scheduled fire that {@link #failStale} failed. */
+    record StaleFire(UUID id, UUID ownerId, UUID workflowId) {
+    }
+
+    /**
+     * Fails the {@code scheduled} fires still {@code starting} since before {@code cutoff} that no run holds the
+     * key of, as {@code startInterrupted}, and returns the rows it changed (a second call returns none).
+     */
+    default List<StaleFire> failStale(Instant cutoff) {
+        return failStaleRows(cutoff).stream()
+                .map(row -> new StaleFire((UUID) row[0], (UUID) row[1], (UUID) row[2])).toList();
+    }
+
+    @Transactional
+    @Query(value = """
+            UPDATE workflow_schedule_fire f
+               SET status = 'failed', error_code = 'startInterrupted',
+                   error_key = 'workflow.schedule.startInterrupted', error_args = CAST('[]' AS jsonb)
+             WHERE f.trigger = 'scheduled' AND f.status = 'starting' AND f.created_at < :cutoff
+               AND NOT EXISTS (SELECT 1 FROM workflow_run r
+                                WHERE r.owner_id = f.owner_id AND r.request_key = f.request_key)
+            RETURNING f.id, f.owner_id, f.workflow_id
+            """, nativeQuery = true)
+    List<Object[]> failStaleRows(@Param("cutoff") Instant cutoff);
+
+    /**
+     * {@code starting -> started} for the {@code scheduled} fires whose run exists: the run committed and the
+     * fire's own update was lost. Returns the rows changed.
+     */
+    @Transactional
+    @Modifying
+    @Query(value = """
+            UPDATE workflow_schedule_fire f
+               SET status = 'started'
+             WHERE f.trigger = 'scheduled' AND f.status = 'starting'
+               AND EXISTS (SELECT 1 FROM workflow_run r
+                            WHERE r.owner_id = f.owner_id AND r.request_key = f.request_key)
+            """, nativeQuery = true)
+    int healStarted();
 
     /** {@code starting -> started}; {@code 0} when the fire is not {@code starting}. */
     @Transactional
