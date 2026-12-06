@@ -9,7 +9,7 @@ import com.flowcortex.chat.tools.ChatSurface;
 import com.flowcortex.chat.tools.ChatTools;
 import com.flowcortex.chat.tools.SurfaceProfiles;
 import com.flowcortex.chat.tools.ToolContext;
-import com.flowcortex.chat.tools.ToolPolicy;
+import com.flowcortex.chat.tools.ToolDecider;
 import com.flowcortex.chat.tools.ToolRounds;
 import com.flowcortex.llm.api.AnswerText;
 import com.flowcortex.llm.api.LlmChatClient;
@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -58,22 +59,24 @@ public class TurnRunner {
     private final Clock clock;
     private final ChatTools tools;
     private final SurfaceProfiles profiles;
-    private final ToolPolicy policy;
+    private final ToolDecider decider;
     private final JsonMapper jsonMapper;
     private final MemberContext memberContext;
     private final MemoryDue memoryDue;
+    private final MessageSource messages;
     private final ThreadPoolExecutor executor;
     private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
 
     TurnRunner(TurnStore store, ChatEvents events, LlmChatClient llm, ChatQuota quota, ChatTelemetry telemetry,
-            ChatProperties properties, Clock clock, ChatTools tools, SurfaceProfiles profiles, ToolPolicy policy,
-            JsonMapper jsonMapper, MemberContext memberContext, MemoryDue memoryDue) {
+            ChatProperties properties, Clock clock, ChatTools tools, SurfaceProfiles profiles, ToolDecider decider,
+            JsonMapper jsonMapper, MemberContext memberContext, MemoryDue memoryDue, MessageSource messages) {
         this.tools = tools;
         this.profiles = profiles;
-        this.policy = policy;
+        this.decider = decider;
         this.jsonMapper = jsonMapper;
         this.memberContext = memberContext;
         this.memoryDue = memoryDue;
+        this.messages = messages;
         this.store = store;
         this.events = events;
         this.llm = llm;
@@ -127,16 +130,28 @@ public class TurnRunner {
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
             int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
-            ToolRounds.Result result = ToolRounds.run(llm, request, tools, policy, SURFACE, context, listener,
+            ToolRounds.Result result = ToolRounds.run(llm, request, tools, decider, SURFACE, context, listener,
                     maxRounds, listener::startNewRound);
             if (result.limitReached()) {
                 LOG.warn("chat.turn outcome=tool_rounds_exhausted rounds={}", maxRounds);
+            }
+            if (result.cardProposed() && listener.sanitized().isBlank()
+                    && (result.outcome() instanceof LlmChatOutcome.Finished
+                            || result.outcome() instanceof LlmChatOutcome.Truncated)) {
+                cardFallback(job).ifPresent(listener::onText);
             }
             end(job, listener, result.outcome(), result.cardProposed(), started);
         } catch (RuntimeException e) {
             LOG.error("chat.turn outcome=error", e);
             conclude(job, "failed", listener.sanitized(), "internal", started, 0, 0);
         }
+    }
+
+    /** The line that invites the member to review the card, in their language; empty when the bundle has none. */
+    private Optional<String> cardFallback(TurnJob job) {
+        String line = messages.getMessage("chat.turn.cardFallback", null, null,
+                Locale.forLanguageTag(job.language() == null ? "en" : job.language()));
+        return line == null || line.isBlank() ? Optional.empty() : Optional.of(line);
     }
 
     private void end(TurnJob job, TurnListener listener, LlmChatOutcome outcome, boolean cardProposed,
