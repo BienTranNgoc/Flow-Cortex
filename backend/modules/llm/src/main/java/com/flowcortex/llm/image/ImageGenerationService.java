@@ -10,6 +10,7 @@ import com.flowcortex.llm.api.image.ImageRequest;
 import com.flowcortex.llm.api.image.ImageRequestCheck;
 import com.flowcortex.llm.registry.RegisteredProvider;
 import com.flowcortex.llm.registry.RegisteredProvider.ConfigStatus;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +24,12 @@ public final class ImageGenerationService implements ImageGeneration {
 
     private final Map<String, ImageModelAdapter> adapterByModel;
     private final Map<String, RegisteredProvider> providerByKey;
+    private final Duration deadline;
 
-    public ImageGenerationService(List<ImageModelAdapter> adapters, List<RegisteredProvider> providers) {
+    /** @param deadline the one deadline every adapter was built with: the longest a {@link #generate} can take */
+    public ImageGenerationService(List<ImageModelAdapter> adapters, List<RegisteredProvider> providers,
+            Duration deadline) {
+        this.deadline = deadline;
         Map<String, RegisteredProvider> byKey = new HashMap<>();
         providers.forEach(provider -> byKey.put(provider.key(), provider));
         Map<String, ImageModelAdapter> byModel = new HashMap<>();
@@ -43,6 +48,17 @@ public final class ImageGenerationService implements ImageGeneration {
         }
         this.adapterByModel = Map.copyOf(byModel);
         this.providerByKey = Map.copyOf(byKey);
+    }
+
+    @Override
+    public Optional<String> providerOf(String modelKey) {
+        return modelKey == null ? Optional.empty()
+                : Optional.ofNullable(adapterByModel.get(modelKey)).map(ImageModelAdapter::providerKey);
+    }
+
+    @Override
+    public Duration worstCase() {
+        return deadline;
     }
 
     @Override
