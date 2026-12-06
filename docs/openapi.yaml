@@ -3609,9 +3609,20 @@ paths:
           type: string
           format: uuid
       - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepResumeRequest"
       responses:
         "401":
           description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "402":
+          description: Payment Required
           content:
             application/problem+json:
               schema:
@@ -3624,6 +3635,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -3645,8 +3662,6 @@ paths:
                 $ref: "#/components/schemas/RunResponse"
         "400":
           $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/reset:
@@ -3721,9 +3736,20 @@ paths:
           type: string
           format: uuid
       - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepResumeRequest"
       responses:
         "401":
           description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "402":
+          description: Payment Required
           content:
             application/problem+json:
               schema:
@@ -3736,6 +3762,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -3757,8 +3789,6 @@ paths:
                 $ref: "#/components/schemas/RunResponse"
         "400":
           $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/children/{itemIndex}/regenerate:
@@ -10591,6 +10621,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/schedules:
+    get:
+      tags:
+      - my-schedules-controller
+      summary: "The caller's schedules whose workflow is visible: active by next fire,\
+        \ then paused"
+      operationId: listSchedules
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - paused
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewScheduleListItem"
   /api/v1/runs:
     get:
       tags:
@@ -12584,6 +12667,23 @@ paths:
       - batch-runs-controller
       operationId: listBatches
       parameters:
+      - name: workflowId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - running
+          - paused
+          - completed
+          - completed_with_errors
+          - cancelled
       - name: page
         in: query
         required: false
@@ -12603,6 +12703,12 @@ paths:
           maximum: 100
           minimum: 1
       responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           content:
@@ -16497,9 +16603,12 @@ components:
           type: boolean
         owned:
           type: boolean
+        bookmarked:
+          type: boolean
       required:
       - allowFork
       - available
+      - bookmarked
       - forkCount
       - generateInsight
       - owned
@@ -17526,6 +17635,11 @@ components:
       - revision
       - runId
       - stepId
+    StepResumeRequest:
+      type: object
+      properties:
+        acknowledgeCost:
+          type: boolean
     RetryRunRequest:
       type: object
       properties:
@@ -21595,6 +21709,110 @@ components:
       - role
       - sources
       - text
+    PageViewScheduleListItem:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleListItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    ScheduleListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        frequency:
+          type: string
+          enum:
+          - daily
+          - weekly
+          - monthly
+        dayOfWeek:
+          type:
+          - string
+          - "null"
+          enum:
+          - monday
+          - tuesday
+          - wednesday
+          - thursday
+          - friday
+          - saturday
+          - sunday
+        dayOfMonth:
+          type:
+          - integer
+          - "null"
+          format: int32
+        time:
+          type: string
+          example: 08:00
+        timezone:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+        pausedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        nextRunAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        nextRunLocal:
+          type:
+          - string
+          - "null"
+          format: date-time
+          example: 2026-11-17T08:00:00+07:00
+        input:
+          type:
+          - string
+          - "null"
+        acknowledgeCost:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - acknowledgeCost
+      - createdAt
+      - frequency
+      - id
+      - status
+      - time
+      - timezone
+      - updatedAt
+      - workflowId
+      - workflowName
     PageViewRunHistoryRowResponse:
       type: object
       properties:
@@ -22408,6 +22626,8 @@ components:
           type: boolean
         drive:
           type: boolean
+        schedules:
+          type: boolean
       required:
       - chat
       - credits
@@ -22418,6 +22638,7 @@ components:
       - personalAccessTokens
       - phoneVerification
       - runCancellation
+      - schedules
       - supportAssistant
       - supportWidget
       - uploadContentCheck

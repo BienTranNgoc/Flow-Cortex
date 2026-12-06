@@ -1,1 +1,172 @@
-{}
+{
+  "entry": {
+    "label": "Batches",
+    "button": "Run a batch",
+    "viewBatches": "View batches"
+  },
+  "dialog": {
+    "title": "Run a batch",
+    "lede": "Run this workflow once for each row.",
+    "tabs": "Where the rows come from",
+    "tabPaste": "Paste rows",
+    "tabUpload": "Upload file",
+    "rows": "Rows, one per line",
+    "rowsHelp": "Empty lines are dropped. A batch holds at most 500 rows.",
+    "rowCount": "{{count}} rows counted",
+    "file": "Choose a file",
+    "fileHelp": "A csv, json or jsonl file of up to 2000000 characters.",
+    "fileNone": "No file chosen.",
+    "fileChosen": "Chosen file: {{name}}",
+    "skipFirstLine": "Skip the first line",
+    "name": "Name (optional)",
+    "concurrency": "Runs at the same time",
+    "cost": "I accept that this batch costs credits, even when my balance runs low",
+    "start": "Start batch",
+    "starting": "Starting the batch",
+    "close": "Close"
+  },
+  "rules": {
+    "noRows": "Add at least one row.",
+    "tooManyRows": "A batch holds at most 500 rows.",
+    "rowTooLong": "Row {{row}} is longer than 10000 characters.",
+    "contentTooLong": "The file is longer than 2000000 characters.",
+    "noContent": "The file is empty.",
+    "fileFormat": "Choose a csv, json or jsonl file.",
+    "fileRead": "The file could not be read.",
+    "nameTooLong": "The name is at most 200 characters.",
+    "concurrency": "Choose 1 to 10 runs at the same time."
+  },
+  "status": {
+    "running": "Running",
+    "paused": "Paused",
+    "completed": "Completed",
+    "completed_with_errors": "Completed with errors",
+    "cancelled": "Cancelled"
+  },
+  "rowStatus": {
+    "pending": "Pending",
+    "running": "Running",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "pause": {
+    "member": "You paused this batch.",
+    "insufficientCredits": "Paused because your credits ran out",
+    "unavailable": "Paused because starting runs was unavailable",
+    "topUp": "Top up credits"
+  },
+  "cancel": {
+    "member": "You cancelled this batch.",
+    "workflowUnavailable": "Cancelled because the workflow is no longer available.",
+    "ownerInactive": "Cancelled because your account is not active."
+  },
+  "errors": {
+    "field": {
+      "rows": "Check the rows.",
+      "content": "Check the file.",
+      "name": "Check the name.",
+      "concurrency": "Check the number of runs at the same time."
+    },
+    "productVideo": "Start Product Video from its own page.",
+    "credits": "Not enough credits for this batch.",
+    "workflowGone": "This workflow is no longer available.",
+    "tooManyActive": "You already have 5 unfinished batches. Wait for one to finish or cancel one.",
+    "textInputOnly": "This workflow starts from an upload, so it cannot run as a batch of text rows.",
+    "incomplete": "This workflow cannot run yet: step {{n}} is not fully configured.",
+    "incompleteNoStep": "This workflow cannot run yet: a step is not fully configured.",
+    "connectorNotOwner": "A step uses a connection that is not yours.",
+    "executionDisabled": "Starting runs is unavailable right now. Try again later.",
+    "batchGone": "This batch does not exist.",
+    "stateChanged": "This batch is now {{status}}.",
+    "notFinished": "A batch can be retried once it has finished.",
+    "alreadyRetried": "This batch was already retried.",
+    "openRetry": "Open the retry batch",
+    "noFailedRows": "This batch has no failed rows left to retry.",
+    "failed": "Something went wrong. Try again.",
+    "retry": "Retry",
+    "topUp": "Top up credits",
+    "openList": "Open the batch list",
+    "unfinishedLink": "View your batches"
+  },
+  "empty": {
+    "none": "You have not run a batch yet.",
+    "filtered": "No batches for this workflow.",
+    "clearFilter": "Show all batches",
+    "status": "No batches with this status.",
+    "browse": "Browse workflows"
+  },
+  "page": {
+    "title": "Batches",
+    "lede": "Every batch of runs you started from rows or a file.",
+    "link": "Batches",
+    "listLabel": "Your batches",
+    "loading": "Loading your batches",
+    "retry": "Retry",
+    "statusFilter": "Status",
+    "statusAll": "All",
+    "pager": "Batch pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageOf": "Page {{page}} of {{pages}}"
+  },
+  "list": {
+    "unnamed": "Untitled batch",
+    "open": "Open {{name}}",
+    "progress": "{{completed}} of {{total}} completed",
+    "createdAt": "Created {{when}}",
+    "workflow": "Workflow: {{name}}"
+  },
+  "detail": {
+    "loading": "Loading the batch",
+    "retry": "Retry",
+    "back": "All batches",
+    "workflow": "Open the workflow",
+    "created": "Created {{when}}",
+    "concurrency": "{{count}} at the same time",
+    "progressLabel": "Rows finished",
+    "progressText": "{{finished}} of {{total}} rows finished",
+    "announce": "{{completed}} of {{total}} rows completed",
+    "announceStatus": "This batch is now {{status}}.",
+    "counts": {
+      "pending": "Pending: {{count}}",
+      "running": "Running: {{count}}",
+      "completed": "Completed: {{count}}",
+      "failed": "Failed: {{count}}",
+      "cancelled": "Cancelled: {{count}}"
+    }
+  },
+  "actions": {
+    "label": "Batch actions",
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel batch",
+    "retryFailed": "Retry failed rows",
+    "working": "Working"
+  },
+  "cancelDialog": {
+    "title": "Cancel this batch?",
+    "text": "Rows that have not started will not run. Runs already started finish.",
+    "keep": "Keep running",
+    "confirm": "Cancel batch"
+  },
+  "rows": {
+    "title": "Rows",
+    "tableLabel": "Rows of this batch",
+    "filter": "Row status",
+    "all": "All",
+    "loading": "Loading the rows",
+    "empty": "No rows with this status.",
+    "retry": "Retry",
+    "index": "Row",
+    "input": "Input",
+    "status": "Status",
+    "error": "Error",
+    "run": "Run",
+    "openRun": "Open the run",
+    "pager": "Row pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageOf": "Page {{page}} of {{pages}}"
+  }
+}

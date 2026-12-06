@@ -68,21 +68,30 @@ class RunsController {
         return ResponseEntity.ok(RunResponse.from(runCancellation.cancelRun(currentUserId, id), creditAccounts));
     }
 
-    /** Re-arms the caller's failed step for another attempt and reopens the run; 409 when not retryable. */
+    /**
+     * Re-arms the caller's failed step for another attempt and reopens the run; 409 when not retryable, 402 when
+     * the balance is below the step's cost and the call did not acknowledge it, 422 when the step no longer
+     * passes the start readiness check.
+     */
     @ApiResponse(responseCode = "401", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "402", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping(value = "/{id}/steps/{stepId}/retry", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
     ResponseEntity<RunResponse> retryRunStep(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            @PathVariable UUID stepId) {
+            @PathVariable UUID stepId, @Valid @RequestBody(required = false) StepResumeRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(RunResponse.from(runResumption.retryStep(currentUserId, id, stepId), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(
+                runResumption.retryStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts));
     }
 
     /** Re-arms the failed step without dispatching it; the run stays stopped until the step is executed. */
@@ -100,21 +109,33 @@ class RunsController {
         return ResponseEntity.ok(RunResponse.from(runResumption.resetStep(currentUserId, id, stepId), creditAccounts));
     }
 
-    /** Dispatches the run's next pending step, reopening a failed run. */
+    /**
+     * Dispatches the run's next pending step, reopening a failed run; 402 when the balance is below the step's
+     * cost and the call did not acknowledge it, 422 when the step no longer passes the start readiness check.
+     */
     @ApiResponse(responseCode = "401", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "402", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping(value = "/{id}/steps/{stepId}/execute", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
     ResponseEntity<RunResponse> executeRunStep(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            @PathVariable UUID stepId) {
+            @PathVariable UUID stepId, @Valid @RequestBody(required = false) StepResumeRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(RunResponse.from(runResumption.executeStep(currentUserId, id, stepId), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(
+                runResumption.executeStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts));
+    }
+
+    private static boolean acknowledged(StepResumeRequest request) {
+        return request != null && Boolean.TRUE.equals(request.acknowledgeCost());
     }
 
     /**

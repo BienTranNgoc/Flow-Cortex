@@ -15,6 +15,14 @@ public interface ScheduleService {
 
     ScheduleView get(UUID callerId, UUID workflowId);
 
+    /**
+     * The caller's own schedules whose workflow is not deleted and is visible to the caller: active ones by soonest
+     * next fire, then paused ones, latest pause first. {@code status} is {@code active}, {@code paused} or
+     * {@code null} for both.
+     * @throws ScheduleRequestException (400) for any other {@code status}, whether or not schedules are turned on
+     */
+    PageView<ScheduleListItemView> list(UUID callerId, String status, int page, int size);
+
     /** Pauses an active schedule; a paused one is answered unchanged. */
     ScheduleView pause(UUID callerId, UUID workflowId);
 

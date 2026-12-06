@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
+import { useFeatures } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
@@ -171,6 +172,7 @@ function problemKey(error: unknown, failedKey: string, stillActiveKey?: string):
 export function RunHistoryPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
+  const schedulesOn = useFeatures().schedules;
   const [search, setSearch] = useSearchParams();
   const filters = useMemo(() => parse(search), [search]);
   const listQuery = useRunHistoryQuery(filters);
@@ -257,19 +259,29 @@ export function RunHistoryPage() {
         title={t('runHistory.page.title')}
         lede={t('runHistory.page.lede')}
         actions={
-          <button
-            type="button"
-            className="cortex-btn cortex-btn--ghost"
-            aria-disabled={exportState.kind === 'busy'}
-            aria-busy={exportState.kind === 'busy'}
-            onClick={() => {
-              if (exportState.kind !== 'busy') void startExport();
-            }}
-          >
-            {exportState.kind === 'busy'
-              ? t('runHistory.export.busy')
-              : t('runHistory.export.button')}
-          </button>
+          <>
+            {schedulesOn && (
+              <Link className="cortex-btn cortex-btn--ghost" to="/runs/schedules">
+                {t('schedules.link.schedules')}
+              </Link>
+            )}
+            <Link className="cortex-btn cortex-btn--ghost" to="/runs/batches">
+              {t('batches.page.link')}
+            </Link>
+            <button
+              type="button"
+              className="cortex-btn cortex-btn--ghost"
+              aria-disabled={exportState.kind === 'busy'}
+              aria-busy={exportState.kind === 'busy'}
+              onClick={() => {
+                if (exportState.kind !== 'busy') void startExport();
+              }}
+            >
+              {exportState.kind === 'busy'
+                ? t('runHistory.export.busy')
+                : t('runHistory.export.button')}
+            </button>
+          </>
         }
       />
 

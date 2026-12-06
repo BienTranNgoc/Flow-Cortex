@@ -1,1 +1,35 @@
-{}
+{
+  "step": {
+    "retry": "Chạy lại",
+    "reset": "Đặt lại",
+    "execute": "Thực thi",
+    "actionsLabel": "Thao tác cho bước này"
+  },
+  "run": {
+    "retry": "Chạy lại lượt này",
+    "retrying": "Đang chạy lại",
+    "fromStep": "Từ bước",
+    "fromStepDefault": "Bước đầu tiên chưa hoàn tất",
+    "fromStepOption": "Bước {{order}}: {{name}}"
+  },
+  "errors": {
+    "credits": "Không đủ credit cho bước này.",
+    "incomplete": "Bước này chưa thể chạy. Hãy hoàn thiện quy trình trước.",
+    "runGone": "Lượt chạy này không tồn tại.",
+    "stepGone": "Bước này không tồn tại.",
+    "stateChanged": "Lượt chạy đã thay đổi. Hãy kiểm tra rồi thử lại.",
+    "notRetryable": "Bước này lỗi theo cách mà chạy lại không khắc phục được.",
+    "attemptLimit": "Bước này đã hết số lần thử cho phép.",
+    "itemsRunning": "Một số mục của bước này vẫn đang chạy. Hãy thử lại khi chúng chạy xong.",
+    "siblingClipFailed": "Đoạn clip còn lại đã tự lỗi. Hãy đặt lại đoạn clip đó trước.",
+    "notNext": "Chỉ có thể thực thi bước đầu tiên chưa hoàn tất.",
+    "objectGone": "Các tệp mà lượt chạy này bắt đầu đã hết hạn.",
+    "startNew": "Bắt đầu lượt chạy mới",
+    "topUp": "Nạp thêm credit",
+    "executionDisabled": "Hiện chưa thể chạy. Hãy thử lại sau.",
+    "fromInvalid": "Hãy chọn một bước mà mọi bước trước đó đều đã hoàn tất.",
+    "productVideo": "Không thể chạy lại lượt Product Video tại đây.",
+    "workflowGone": "Quy trình của lượt chạy này không còn tồn tại.",
+    "failed": "Đã xảy ra lỗi. Hãy thử lại."
+  }
+}
