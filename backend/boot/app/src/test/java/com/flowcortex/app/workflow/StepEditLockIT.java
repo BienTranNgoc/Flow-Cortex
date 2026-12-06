@@ -119,7 +119,7 @@ class StepEditLockIT extends AbstractWorkflowHttpIT {
         assertThat(errors(refused)).containsOnlyKeys("config").containsEntry("config",
                 "Không thể đổi loại bước con của bước “Loop” từ echo sang tts. Hãy xoá bước và thêm bước mới.");
         assertThat(kept.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat((String) storedStep(workflow, 0).get("config")).contains("\"concurrency\":5").contains("echo");
+        assertThat(String.valueOf(storedStep(workflow, 0).get("config")).replace(" ", "")).contains("\"concurrency\":5").contains("echo");
     }
 
     @Test

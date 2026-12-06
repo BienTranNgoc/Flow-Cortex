@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.domain.Workflow;
@@ -15,6 +16,7 @@ import jakarta.validation.Validator;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -67,6 +69,11 @@ class WorkflowForkConcurrencyIT {
         @Bean
         StepExecutorRegistry stepExecutorRegistry() {
             return new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
+        }
+
+        @Bean
+        CapabilityModels capabilityModels() {
+            return capabilities -> Map.of();
         }
 
         @Bean

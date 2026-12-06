@@ -4648,7 +4648,10 @@ export interface StepPin {
   tiers: string[];
 }
 
-export type StepPriceRowDimensions = { [key: string]: unknown };
+/**
+ * @nullable
+ */
+export type StepPriceRowDimensions = { [key: string]: unknown } | null;
 
 export interface StepPriceRow {
   unit: string;
@@ -4656,7 +4659,7 @@ export interface StepPriceRow {
   /** @nullable */
   modelKey: string | null;
   /** @nullable */
-  dimensions: StepPriceRowDimensions | null;
+  dimensions: StepPriceRowDimensions;
   creditsPerUnit: number;
   charged: boolean;
 }

@@ -10261,26 +10261,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/step-types:
-    get:
-      tags:
-      - step-types-controller
-      operationId: getStepTypes
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/StepType"
-        "401":
-          description: Unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/users/{id}/identity:
     get:
       tags:
@@ -10698,6 +10678,26 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: support-disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/step-types:
+    get:
+      tags:
+      - step-types-controller
+      operationId: getStepTypes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StepType"
+        "401":
+          description: Unauthorized
           content:
             application/problem+json:
               schema:
@@ -21576,177 +21576,6 @@ components:
       - stepCount
       - stepTypes
       - title
-    ParamField:
-      type: object
-      properties:
-        key:
-          type: string
-        kind:
-          type: string
-        required:
-          type: boolean
-        choices:
-          type:
-          - array
-          - "null"
-          items:
-            type: string
-        min:
-          type:
-          - number
-          - "null"
-        max:
-          type:
-          - number
-          - "null"
-        maxLength:
-          type:
-          - integer
-          - "null"
-          format: int32
-        maxItems:
-          type:
-          - integer
-          - "null"
-          format: int32
-        default:
-          description: "A JSON scalar, or null when none"
-        closed:
-          type:
-          - boolean
-          - "null"
-        fields:
-          type: array
-          items:
-            $ref: "#/components/schemas/ParamField"
-      required:
-      - choices
-      - closed
-      - default
-      - fields
-      - key
-      - kind
-      - max
-      - maxItems
-      - maxLength
-      - min
-      - required
-    StepModelOption:
-      type: object
-      properties:
-        modelKey:
-          type: string
-        providerKey:
-          type: string
-        vendorLabel:
-          type:
-          - string
-          - "null"
-        makerLabel:
-          type:
-          - string
-          - "null"
-        tier:
-          type:
-          - string
-          - "null"
-      required:
-      - makerLabel
-      - modelKey
-      - providerKey
-      - tier
-      - vendorLabel
-    StepParamSchema:
-      type: object
-      properties:
-        declared:
-          type: boolean
-        closed:
-          type: boolean
-        fields:
-          type: array
-          items:
-            $ref: "#/components/schemas/ParamField"
-      required:
-      - closed
-      - declared
-      - fields
-    StepPin:
-      type: object
-      properties:
-        models:
-          type: array
-          items:
-            $ref: "#/components/schemas/StepModelOption"
-        tiers:
-          type: array
-          items:
-            type: string
-      required:
-      - models
-      - tiers
-    StepPriceRow:
-      type: object
-      properties:
-        unit:
-          type: string
-        providerKey:
-          type: string
-        modelKey:
-          type:
-          - string
-          - "null"
-        dimensions:
-          type:
-          - object
-          - "null"
-          additionalProperties: {}
-        creditsPerUnit:
-          type: number
-        charged:
-          type: boolean
-      required:
-      - charged
-      - creditsPerUnit
-      - dimensions
-      - modelKey
-      - providerKey
-      - unit
-    StepPriceTable:
-      type: object
-      properties:
-        estimatorKind:
-          type: string
-        creditsPerRun:
-          type:
-          - integer
-          - "null"
-          format: int64
-        rows:
-          type: array
-          items:
-            $ref: "#/components/schemas/StepPriceRow"
-      required:
-      - creditsPerRun
-      - estimatorKind
-      - rows
-    StepType:
-      type: object
-      properties:
-        type:
-          type: string
-        schema:
-          $ref: "#/components/schemas/StepParamSchema"
-        pin:
-          $ref: "#/components/schemas/StepPin"
-        prices:
-          type: "null"
-          $ref: "#/components/schemas/StepPriceTable"
-      required:
-      - pin
-      - prices
-      - schema
-      - type
     PageViewUserResponse:
       type: object
       properties:
@@ -22093,6 +21922,177 @@ components:
       - role
       - sources
       - text
+    ParamField:
+      type: object
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        required:
+          type: boolean
+        choices:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        min:
+          type:
+          - number
+          - "null"
+        max:
+          type:
+          - number
+          - "null"
+        maxLength:
+          type:
+          - integer
+          - "null"
+          format: int32
+        maxItems:
+          type:
+          - integer
+          - "null"
+          format: int32
+        default:
+          description: "A JSON scalar, or null when none"
+        closed:
+          type:
+          - boolean
+          - "null"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParamField"
+      required:
+      - choices
+      - closed
+      - default
+      - fields
+      - key
+      - kind
+      - max
+      - maxItems
+      - maxLength
+      - min
+      - required
+    StepModelOption:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        vendorLabel:
+          type:
+          - string
+          - "null"
+        makerLabel:
+          type:
+          - string
+          - "null"
+        tier:
+          type:
+          - string
+          - "null"
+      required:
+      - makerLabel
+      - modelKey
+      - providerKey
+      - tier
+      - vendorLabel
+    StepParamSchema:
+      type: object
+      properties:
+        declared:
+          type: boolean
+        closed:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParamField"
+      required:
+      - closed
+      - declared
+      - fields
+    StepPin:
+      type: object
+      properties:
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepModelOption"
+        tiers:
+          type: array
+          items:
+            type: string
+      required:
+      - models
+      - tiers
+    StepPriceRow:
+      type: object
+      properties:
+        unit:
+          type: string
+        providerKey:
+          type: string
+        modelKey:
+          type:
+          - string
+          - "null"
+        dimensions:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
+        creditsPerUnit:
+          type: number
+        charged:
+          type: boolean
+      required:
+      - charged
+      - creditsPerUnit
+      - dimensions
+      - modelKey
+      - providerKey
+      - unit
+    StepPriceTable:
+      type: object
+      properties:
+        estimatorKind:
+          type: string
+        creditsPerRun:
+          type:
+          - integer
+          - "null"
+          format: int64
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepPriceRow"
+      required:
+      - creditsPerRun
+      - estimatorKind
+      - rows
+    StepType:
+      type: object
+      properties:
+        type:
+          type: string
+        schema:
+          $ref: "#/components/schemas/StepParamSchema"
+        pin:
+          $ref: "#/components/schemas/StepPin"
+        prices:
+          type: "null"
+          $ref: "#/components/schemas/StepPriceTable"
+      required:
+      - pin
+      - prices
+      - schema
+      - type
     PageViewScheduleListItem:
       type: object
       properties:
