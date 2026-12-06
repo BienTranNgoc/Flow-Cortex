@@ -767,6 +767,14 @@ flowcortex:
           attempts: 2
           retry-waits: 2s
           call-timeout: 20s
+        # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
+        # floor of flowcortex.chat.memory.lease, which must be at least twice that.
+        chat-memory:
+          models: gemini-3.5-flash,gemini-3.8-flash
+          attempts: 2
+          retry-waits: 5s
+          call-timeout: 20s
+          thinking: "off"
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:
@@ -849,6 +857,17 @@ flowcortex:
     # Conversation history. max-folders is the most folders one member holds; the sidebar reads them all.
     history:
       max-folders: ${FLOWCORTEX_CHAT_MAX_FOLDERS:100}
+    # What Nodi remembers about a member. Off: nothing is learned and nothing is added to answers. A
+    # conversation is learned from debounce after its first ended turn; lease is how long a claimed pass
+    # holds its conversation and must be at least twice the chat-memory slot's worst case (llm.gemini.slots).
+    memory:
+      enabled: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:false}
+      debounce: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:5m}
+      lease: ${FLOWCORTEX_CHAT_MEMORY_LEASE:5m}
+      poll: ${FLOWCORTEX_CHAT_MEMORY_POLL:30s}
+      workers: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:2}
+      max-facts: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:100}
+      facts-per-turn: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:50}
   # Media engine: the one home of every media timeout and limit (MediaProperties
   # has no code defaults). The kill switch works like the workflow one above —
   # env var + restart. S3_* is provider-neutral, so another S3-compatible store

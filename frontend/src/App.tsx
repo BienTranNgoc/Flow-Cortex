@@ -23,6 +23,7 @@ import { EmailUnsubscribePage } from './features/auth/EmailUnsubscribePage';
 import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
 import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
+import { MemoryPage } from './features/chat/memory/MemoryPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
 import { ExplorePage } from './features/marketplace/ExplorePage';
@@ -120,6 +121,12 @@ const historyPage = (
   </ChatFeatureGate>
 );
 
+const memoryPage = (
+  <ChatFeatureGate>
+    <MemoryPage />
+  </ChatFeatureGate>
+);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -202,6 +209,7 @@ export function App() {
               {demoPagesEnabled() && <Route path="integrations" element={<IntegrationsPage />} />}
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
+              <Route path="chat/memory" element={memoryPage} />
               <Route path="chat/:conversationId" element={chatPage} />
               <Route
                 path="drive"

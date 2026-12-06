@@ -451,6 +451,14 @@ body.support-widget-on .chat-page {
   color: var(--ink-3);
 }
 
+.chat-opening {
+  max-width: 40rem;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
 .chat-log {
   display: flex;
   flex-direction: column;

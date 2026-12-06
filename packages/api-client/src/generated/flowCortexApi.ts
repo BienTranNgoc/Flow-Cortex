@@ -5439,6 +5439,36 @@ export interface GoogleHealth {
   reason?: string;
 }
 
+/**
+ * neutral when the stage could not be read
+ */
+export type ChatOpeningStage = (typeof ChatOpeningStage)[keyof typeof ChatOpeningStage];
+
+export const ChatOpeningStage = {
+  new: 'new',
+  activating: 'activating',
+  returning: 'returning',
+  neutral: 'neutral',
+} as const;
+
+export interface ChatOpening {
+  /** neutral when the stage could not be read */
+  stage?: ChatOpeningStage;
+}
+
+export interface ChatMemoryFact {
+  id?: string;
+  label?: string;
+  value?: string;
+  updatedAt?: string;
+}
+
+export interface ChatMemoryList {
+  items?: ChatMemoryFact[];
+  /** Whether the assistant is learning new facts; the list shows and deletes either way */
+  enabled?: boolean;
+}
+
 export interface ChatFolderList {
   items?: ChatFolder[];
 }
@@ -26817,6 +26847,78 @@ export const googleCallback = async (
   });
 };
 
+export type getChatOpeningResponse200 = {
+  data: ChatOpening;
+  status: 200;
+};
+
+export type getChatOpeningResponseSuccess = getChatOpeningResponse200 & {
+  headers: Headers;
+};
+export type getChatOpeningResponse = getChatOpeningResponseSuccess;
+
+export const getGetChatOpeningUrl = () => {
+  return `/api/v1/chat/opening`;
+};
+
+export const getChatOpening = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatOpeningResponse> => {
+  return customFetch<getChatOpeningResponse>(getGetChatOpeningUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listChatMemoryResponse200 = {
+  data: ChatMemoryList;
+  status: 200;
+};
+
+export type listChatMemoryResponseSuccess = listChatMemoryResponse200 & {
+  headers: Headers;
+};
+export type listChatMemoryResponse = listChatMemoryResponseSuccess;
+
+export const getListChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+export const listChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatMemoryResponse> => {
+  return customFetch<listChatMemoryResponse>(getListChatMemoryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteAllChatMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAllChatMemoryResponseSuccess = deleteAllChatMemoryResponse204 & {
+  headers: Headers;
+};
+export type deleteAllChatMemoryResponse = deleteAllChatMemoryResponseSuccess;
+
+export const getDeleteAllChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+/**
+ * Answers 204 also when nothing was stored. Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteAllChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAllChatMemoryResponse> => {
+  return customFetch<deleteAllChatMemoryResponse>(getDeleteAllChatMemoryUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
 export type listChatMessagesResponse200 = {
   data: ChatMessage[];
   status: 200;
@@ -29391,6 +29493,43 @@ export const disconnect = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<disconnectResponse> => {
   return customFetch<disconnectResponse>(getDisconnectUrl(provider), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type deleteChatMemoryFactResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteChatMemoryFactResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatMemoryFactResponseSuccess = deleteChatMemoryFactResponse204 & {
+  headers: Headers;
+};
+export type deleteChatMemoryFactResponseError = deleteChatMemoryFactResponse404 & {
+  headers: Headers;
+};
+
+export type deleteChatMemoryFactResponse =
+  deleteChatMemoryFactResponseSuccess | deleteChatMemoryFactResponseError;
+
+export const getDeleteChatMemoryFactUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}`;
+};
+
+/**
+ * Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteChatMemoryFact = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteChatMemoryFactResponse> => {
+  return customFetch<deleteChatMemoryFactResponse>(getDeleteChatMemoryFactUrl(id), {
     ...options,
     method: 'DELETE',
   });
