@@ -47,7 +47,7 @@ class ShippedGeminiSlotsTest {
         assertThatCode(ShippedGeminiSlotsTest::bind).doesNotThrowAnyException();
 
         assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-speech", "support-assistant",
-                "qa-questions", "run-insight", "cv-check", "cv-rank");
+                "qa-questions", "run-insight", "chat-memory", "cv-check", "cv-rank");
     }
 
     @Test
@@ -75,7 +75,7 @@ class ShippedGeminiSlotsTest {
 
     @Test
     void everyShippedSlotHasReaskOff() {
-        assertThat(bind().slots()).hasSize(7).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+        assertThat(bind().slots()).hasSize(8).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
     }
 
     @Test

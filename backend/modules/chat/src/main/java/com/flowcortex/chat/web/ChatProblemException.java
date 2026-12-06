@@ -32,6 +32,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.conversation.notFound"));
     }
 
+    /** 404 {@code chat-memory-fact-not-found}: the fact is missing or belongs to another member, the same either way. */
+    public static ChatProblemException memoryFactNotFound() {
+        return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-memory-fact-not-found",
+                new LocalizedMessage("chat.memory.factNotFound"));
+    }
+
     public static ChatProblemException folderNotFound() {
         return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-folder-not-found",
                 new LocalizedMessage("chat.folder.notFound"));

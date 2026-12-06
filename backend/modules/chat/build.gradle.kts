@@ -3,11 +3,13 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":modules:jobs"))
     implementation(project(":modules:user"))
     implementation(project(":modules:llm"))
     implementation(project(":modules:workflow"))
     implementation(project(":modules:media"))
     implementation(project(":modules:realtime"))
+    implementation(project(":modules:onboarding"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
     implementation(project(":shared:ratelimit"))

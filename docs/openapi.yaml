@@ -12367,6 +12367,39 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/opening:
+    get:
+      tags:
+      - opening-controller
+      operationId: getChatOpening
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatOpening"
+  /api/v1/chat/memory:
+    get:
+      tags:
+      - memory-controller
+      operationId: listChatMemory
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryList"
+    delete:
+      tags:
+      - memory-controller
+      description: Answers 204 also when nothing was stored. Also stops the member's
+        conversations from teaching the assistant anything they said before now.
+      operationId: deleteAllChatMemory
+      responses:
+        "204":
+          description: No Content
   /api/v1/chat/conversations/{id}/messages:
     get:
       tags:
@@ -14610,6 +14643,29 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/{id}:
+    delete:
+      tags:
+      - memory-controller
+      description: Also stops the member's conversations from teaching the assistant
+        anything they said before now.
+      operationId: deleteChatMemoryFact
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
           content:
             application/problem+json:
               schema:
@@ -23398,6 +23454,41 @@ components:
           type: string
         state:
           type: string
+    ChatOpening:
+      type: object
+      properties:
+        stage:
+          type: string
+          description: neutral when the stage could not be read
+          enum:
+          - new
+          - activating
+          - returning
+          - neutral
+    ChatMemoryFact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        value:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ChatMemoryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryFact"
+        enabled:
+          type: boolean
+          description: Whether the assistant is learning new facts; the list shows
+            and deletes either way
     ChatFolderList:
       type: object
       properties:
