@@ -1,0 +1,18 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên hoặc trình dựng" as Member
+actor "Admin" as Admin
+rectangle "Lược đồ tham số của bước" {
+  usecase "Đọc danh sách loại bước\n(tham số, model, tier, giá)" as UC1
+  usecase "Sửa bước\n(kiểm tra tham số và ghim)" as UC2
+  usecase "Bị từ chối khi đổi loại của bước đã lưu" as UC3
+  usecase "Đặt tier cho dòng model" as UC4
+}
+Member --> UC1
+Member --> UC2
+UC2 ..> UC3 : <<include>>
+Admin --> UC4
+Admin --> UC2
+@enduml
