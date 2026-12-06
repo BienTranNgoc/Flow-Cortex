@@ -468,13 +468,10 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   const unsavedLines = () =>
     drafts.entries().map(([root, draft]) => {
       const step = ordered.find((entry) => entry.id === aliveAs(root));
-      const reason = draft.refusal
-        ? refusalText(t, draft.refusal)
-        : t(
-            draftIsInvalid(draft)
-              ? 'workflowBuilder.publish.draftInvalid'
-              : 'workflowBuilder.publish.draftUnsent',
-          );
+      const unsentKey = draftIsInvalid(draft)
+        ? 'workflowBuilder.publish.draftInvalid'
+        : 'workflowBuilder.publish.draftUnsent';
+      const reason = draft.refusal ? refusalText(t, draft.refusal) : t(unsentKey);
       return { id: root, text: `${step ? stepDisplayName(t, step) : draft.label}: ${reason}` };
     });
 
@@ -487,7 +484,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     await flushRef.current?.().catch((error: unknown) => {
       unsaved = error;
     });
-    await Promise.allSettled([...panelSaves.current]);
+    await Promise.allSettled(panelSaves.current);
     await enqueue(() => Promise.resolve());
     const lines = unsavedLines();
     if (lines.length > 0) throw new UnsavedEditsError(lines);

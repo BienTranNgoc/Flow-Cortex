@@ -42,10 +42,10 @@ export function StatusLine({ workflow }: Readonly<StatusLineProps>) {
   const count = draftChangeCount(diff.data);
   const n = pointerVersion(diff.data);
   return (
-    <p className="wb-status" role="status">
+    <output className="wb-status">
       {count === 0
         ? t('workflowBuilder.status.same', { n })
         : t('workflowBuilder.status.differs', { n, count })}
-    </p>
+    </output>
   );
 }

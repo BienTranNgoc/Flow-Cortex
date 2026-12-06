@@ -20,7 +20,7 @@ import './WorkflowBuilderPage.css';
 
 type Field = 'name' | 'inputRef' | 'config';
 
-const OWN_FIELDS: readonly string[] = ['name', 'inputRef', 'config'];
+const OWN_FIELDS: ReadonlySet<string> = new Set(['name', 'inputRef', 'config']);
 const KEY = 'workflowBuilder.errors.';
 
 interface StepPanelProps {
@@ -419,5 +419,5 @@ export function StepPanel({
 }
 
 function isOwnField(entry: { field: string }) {
-  return OWN_FIELDS.includes(entry.field);
+  return OWN_FIELDS.has(entry.field);
 }

@@ -303,6 +303,7 @@
 }
 
 .wb-palette__count {
+  display: block;
   margin: 0 0 0.5rem;
   color: var(--ink-3);
 }
@@ -359,6 +360,7 @@
 }
 
 .wb-status {
+  display: block;
   margin: 0 0 0.75rem;
   font-size: 0.9rem;
   color: var(--ink-2);

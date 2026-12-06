@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkflowReadinessResponse, WorkflowResponse } from '@flow-cortex/api-client';
@@ -43,6 +44,43 @@ export class UnsavedEditsError extends Error {
   }
 }
 
+/** Why publishing is not offered yet, or null when nothing in the readiness read stands in the way. */
+function blockReason(t: TFunction, unknown: boolean, faults: number): string | null {
+  if (unknown) return t('workflowBuilder.publish.unknown');
+  if (faults > 0) return t('workflowBuilder.publish.faults', { count: faults });
+  return null;
+}
+
+/** Which version members will run: the draft, the pointed version's number, or what is known of it. */
+function runsText(t: TFunction, hasPointer: boolean, pointed: number | null, loading: boolean) {
+  if (!hasPointer) return t('workflowBuilder.publish.runsDraft');
+  if (pointed !== null) return t('workflowBuilder.publish.runsVersion', { n: pointed });
+  return t(loading ? 'workflowBuilder.publish.runsLoading' : 'workflowBuilder.publish.runsSaved');
+}
+
+interface PublishFailureProps {
+  readonly stage: 'flush' | 'publish';
+  readonly unsaved: readonly UnsavedLine[];
+}
+
+/** The alert after a refused publish; a flush failure also lists each step that holds unsaved text. */
+function PublishFailure({ stage, unsaved }: Readonly<PublishFailureProps>) {
+  const { t } = useTranslation();
+  const flushed = stage === 'flush';
+  return (
+    <div role="alert">
+      <p>{t(flushed ? 'workflowBuilder.publish.flushFailed' : 'workflowBuilder.publish.failed')}</p>
+      {flushed && unsaved.length > 0 && (
+        <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
+          {unsaved.map((line) => (
+            <li key={line.id}>{line.text}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * Publish a ready draft, or take a published workflow back to draft. Publishing is enabled only
  * when the readiness read says ready; an unknown readiness blocks it with the reason.
@@ -74,13 +112,7 @@ export function PublishControl({
   const faults = readiness.data?.faults.length ?? 0;
   const known = readiness.data !== undefined;
   const blocked = !published && !(known && readiness.data?.ready);
-  const reason = !published
-    ? readiness.isError || !known
-      ? t('workflowBuilder.publish.unknown')
-      : faults > 0
-        ? t('workflowBuilder.publish.faults', { count: faults })
-        : null
-    : null;
+  const reason = published ? null : blockReason(t, readiness.isError || !known, faults);
   const credits = workflow.estimatedCredits;
 
   const close = () => {
@@ -161,36 +193,13 @@ export function PublishControl({
                 visibility: t(`workflowBuilder.visibility.${workflow.visibility ?? 'private'}`),
               })}
             </p>
-            <p>
-              {!hasPointer
-                ? t('workflowBuilder.publish.runsDraft')
-                : pointed !== null
-                  ? t('workflowBuilder.publish.runsVersion', { n: pointed })
-                  : diff.isPending
-                    ? t('workflowBuilder.publish.runsLoading')
-                    : t('workflowBuilder.publish.runsSaved')}
-            </p>
+            <p>{runsText(t, hasPointer, pointed, diff.isPending)}</p>
             {typeof credits === 'number' && (
               <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
             )}
           </>
         )}
-        {failed && (
-          <div role="alert">
-            <p>
-              {failed === 'flush'
-                ? t('workflowBuilder.publish.flushFailed')
-                : t('workflowBuilder.publish.failed')}
-            </p>
-            {failed === 'flush' && unsaved.length > 0 && (
-              <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
-                {unsaved.map((line) => (
-                  <li key={line.id}>{line.text}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {failed && <PublishFailure stage={failed} unsaved={unsaved} />}
         <div className="wb-dialog__actions">
           <button type="button" disabled={busy} onClick={close}>
             {t('workflowBuilder.publish.cancel')}

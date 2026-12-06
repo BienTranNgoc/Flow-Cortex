@@ -92,12 +92,18 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     generateInsight: false,
     forkCount: 0,
     startInput: 'text',
-    steps: state.steps.map(stepView),
+    steps: state.steps.map((seed, index) => stepView(seed, index)),
     status: state.status,
     ...(options.estimatedCredits === undefined
       ? {}
       : { estimatedCredits: options.estimatedCredits }),
   });
+
+  /** The step a `{step:HEAD}` reference names: an order, or a name. */
+  const referenced = (head: string) =>
+    /^\d+$/.test(head)
+      ? state.steps[Number(head) - 1]
+      : state.steps.find((other) => other.name === head);
 
   /** The graph the server would answer: a `previous` edge per pair and a `reference` edge per `{step:N}` read. */
   const graphView = (): WorkflowGraphResponse => ({
@@ -115,11 +121,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
       const previous = state.steps[index - 1];
       if (previous) edges.push({ fromStepId: previous.id, toStepId: seed.id, kind: 'previous' });
       const head = /^\{step:([^.[\]{}]+)}$/.exec(seed.inputRef ?? '')?.[1];
-      const from = head
-        ? /^\d+$/.test(head)
-          ? state.steps[Number(head) - 1]
-          : state.steps.find((other) => other.name === head)
-        : undefined;
+      const from = head ? referenced(head) : undefined;
       if (from && state.steps.indexOf(from) < index) {
         edges.push({ fromStepId: from.id, toStepId: seed.id, kind: 'reference' });
       }
@@ -128,13 +130,10 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     problems: state.problems,
   });
 
-  const respond = (call: RecordedCall): FakeReply => {
-    const { method, path, body } = call;
-    const fields = (body ?? {}) as Record<string, unknown>;
-    if (method === 'GET' && path === `${WORKFLOW_PATH}/graph`) {
-      return { status: 200, body: graphView() };
-    }
-    if (method === 'GET' && path === `${WORKFLOW_PATH}/diff`) {
+  const readReply = ({ method, path }: RecordedCall): FakeReply | undefined => {
+    if (method !== 'GET') return undefined;
+    if (path === `${WORKFLOW_PATH}/graph`) return { status: 200, body: graphView() };
+    if (path === `${WORKFLOW_PATH}/diff`) {
       if (!options.publishedVersionId) return { status: 404, body: { status: 404 } };
       return {
         status: 200,
@@ -147,10 +146,8 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
         },
       };
     }
-    if (method === 'GET' && path === `${WORKFLOW_PATH}/readiness`) {
-      return { status: 200, body: state.readiness };
-    }
-    if (method === 'GET' && path === '/api/v1/capabilities') {
+    if (path === `${WORKFLOW_PATH}/readiness`) return { status: 200, body: state.readiness };
+    if (path === '/api/v1/capabilities') {
       return {
         status: 200,
         body: {
@@ -159,55 +156,83 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
         },
       };
     }
+    return undefined;
+  };
+
+  const workflowReply = (
+    { method, path }: RecordedCall,
+    fields: Record<string, unknown>,
+  ): FakeReply | undefined => {
     if (method === 'POST' && path === '/api/v1/workflows') {
       return { status: 201, body: { ...view(), id: 'new1', name: fields['name'], steps: [] } };
     }
-    if (path === WORKFLOW_PATH) {
-      if (method === 'GET') return { status: 200, body: view() };
-      if (method === 'PATCH') {
-        state.name = String(fields['name'] ?? state.name);
-        if (fields['status'] === 'draft' || fields['status'] === 'published') {
-          state.status = fields['status'];
-        }
-        return { status: 200, body: view() };
+    if (path !== WORKFLOW_PATH) return undefined;
+    if (method === 'GET') return { status: 200, body: view() };
+    if (method === 'PATCH') {
+      if (typeof fields['name'] === 'string') state.name = fields['name'];
+      if (fields['status'] === 'draft' || fields['status'] === 'published') {
+        state.status = fields['status'];
       }
-      if (method === 'DELETE') return { status: 204 };
+      return { status: 200, body: view() };
     }
-    if (method === 'POST' && path === `${WORKFLOW_PATH}/steps`) {
-      created += 1;
-      const seed: StepSeed = { id: `n${created}`, type: String(fields['type']) };
-      if (typeof fields['name'] === 'string') seed.name = fields['name'];
-      if (typeof fields['inputRef'] === 'string') seed.inputRef = fields['inputRef'];
-      if (fields['config'] && typeof fields['config'] === 'object') {
-        seed.config = fields['config'] as Record<string, unknown>;
-      }
-      // Like the server: a position takes that order and the later steps move up; none appends.
-      const at =
-        typeof fields['position'] === 'number' ? fields['position'] - 1 : state.steps.length;
-      state.steps.splice(at, 0, seed);
-      return { status: 201, body: stepView(seed, at) };
+    if (method === 'DELETE') return { status: 204 };
+    return undefined;
+  };
+
+  const addReply = (fields: Record<string, unknown>): FakeReply => {
+    created += 1;
+    const seed: StepSeed = { id: `n${created}`, type: String(fields['type']) };
+    if (typeof fields['name'] === 'string') seed.name = fields['name'];
+    if (typeof fields['inputRef'] === 'string') seed.inputRef = fields['inputRef'];
+    if (fields['config'] && typeof fields['config'] === 'object') {
+      seed.config = fields['config'] as Record<string, unknown>;
     }
+    // Like the server: a position takes that order and the later steps move up; none appends.
+    const at = typeof fields['position'] === 'number' ? fields['position'] - 1 : state.steps.length;
+    state.steps.splice(at, 0, seed);
+    return { status: 201, body: stepView(seed, at) };
+  };
+
+  const stepsReply = (
+    { method, path }: RecordedCall,
+    fields: Record<string, unknown>,
+  ): FakeReply | undefined => {
+    if (method === 'POST' && path === `${WORKFLOW_PATH}/steps`) return addReply(fields);
     if (method === 'PUT' && path === `${WORKFLOW_PATH}/steps/order`) {
       const ids = fields['stepIds'] as string[];
       state.steps = ids.flatMap((id) => state.steps.find((step) => step.id === id) ?? []);
       return { status: 204 };
     }
+    return undefined;
+  };
+
+  const oneStepReply = (
+    { method, path }: RecordedCall,
+    fields: Record<string, unknown>,
+  ): FakeReply | undefined => {
     const stepId = STEP_PATH.exec(path)?.[1];
     const index = state.steps.findIndex((step) => step.id === stepId);
-    if (stepId && index >= 0) {
-      const seed = state.steps[index] as StepSeed;
-      if (method === 'DELETE') {
-        state.steps.splice(index, 1);
-        return { status: 204 };
-      }
-      if (method === 'PATCH') {
-        if ('name' in fields) seed.name = String(fields['name']);
-        if ('inputRef' in fields) seed.inputRef = String(fields['inputRef']) || null;
-        if ('config' in fields) seed.config = fields['config'] as Record<string, unknown>;
-        return { status: 200, body: stepView(seed, index) };
-      }
+    if (!stepId || index < 0) return undefined;
+    const seed = state.steps[index] as StepSeed;
+    if (method === 'DELETE') {
+      state.steps.splice(index, 1);
+      return { status: 204 };
     }
-    return { status: 404, body: { status: 404, detail: 'Not found' } };
+    if (method !== 'PATCH') return undefined;
+    if ('name' in fields) seed.name = String(fields['name']);
+    if ('inputRef' in fields) seed.inputRef = String(fields['inputRef']) || null;
+    if ('config' in fields) seed.config = fields['config'] as Record<string, unknown>;
+    return { status: 200, body: stepView(seed, index) };
+  };
+
+  const respond = (call: RecordedCall): FakeReply => {
+    const fields = (call.body ?? {}) as Record<string, unknown>;
+    return (
+      readReply(call) ??
+      workflowReply(call, fields) ??
+      stepsReply(call, fields) ??
+      oneStepReply(call, fields) ?? { status: 404, body: { status: 404, detail: 'Not found' } }
+    );
   };
 
   vi.stubGlobal(

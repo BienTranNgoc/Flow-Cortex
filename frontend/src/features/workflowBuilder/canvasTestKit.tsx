@@ -19,8 +19,8 @@ export function stubFlowEnvironment() {
         this as unknown as ResizeObserver,
       );
     }
-    unobserve() {}
-    disconnect() {}
+    unobserve = () => undefined;
+    disconnect = () => undefined;
   }
   vi.stubGlobal('ResizeObserver', Observer);
   vi.stubGlobal(
@@ -45,10 +45,10 @@ export const CANVAS_STEPS = [
  * Opens the builder in Canvas view on a wide screen with a stateful stand-in for the API; call
  * `restoreCanvasEnvironment` after each test.
  */
-export function openCanvas(options: BuilderApiOptions = { steps: CANVAS_STEPS }, wide = true) {
+export function openCanvas(options?: BuilderApiOptions, wide = true) {
   stubMatchMedia(wide);
   stubFlowEnvironment();
-  const api = stubBuilderApi(options);
+  const api = stubBuilderApi(options ?? { steps: CANVAS_STEPS });
   const view = renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
   return { ...api, ...view };
 }

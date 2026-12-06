@@ -147,7 +147,7 @@ export function canvasModel(
 
 /** The box every node fills, in flow coordinates: what the first framing fits. */
 export function canvasBox(steps: readonly CanvasStep[]): Box {
-  const last = steps[steps.length - 1];
+  const last = steps.at(-1);
   return {
     x: 0,
     y: 0,
@@ -163,7 +163,7 @@ export function stepBox(step: CanvasStep): Box {
 
 /** How far the canvas may be panned: one pitch beyond the nodes on every side. */
 export function canvasExtent(steps: readonly CanvasStep[]): [[number, number], [number, number]] {
-  const lastX = steps[steps.length - 1]?.position.x ?? 0;
+  const lastX = steps.at(-1)?.position.x ?? 0;
   return [
     [-NODE_PITCH, -NODE_PITCH],
     [lastX + NODE_WIDTH + NODE_PITCH, NODE_PITCH],

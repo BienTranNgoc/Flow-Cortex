@@ -114,6 +114,7 @@
 }
 
 .wb-canvas__message {
+  display: block;
   margin: 0;
   color: var(--ink-2);
 }

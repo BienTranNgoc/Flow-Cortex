@@ -165,12 +165,16 @@ export function ReferencePicker({
   const optionId = (step: PickerStep) => `${listId}-${step.id}`;
   const activeStep = options[active];
   const shown = open && !readOnly;
-  const status =
-    shown && earlier.length > 0
-      ? options.length === 0
-        ? t('workflowBuilder.picker.noMatch')
-        : t('workflowBuilder.picker.results', { count: options.length })
-      : '';
+  const noMatch = options.length === 0;
+  let status = '';
+  if (shown && earlier.length > 0) {
+    status = noMatch
+      ? t('workflowBuilder.picker.noMatch')
+      : t('workflowBuilder.picker.results', { count: options.length });
+  }
+  const emptyText = t(
+    earlier.length === 0 ? 'workflowBuilder.picker.none' : 'workflowBuilder.picker.noMatch',
+  );
 
   return (
     <>
@@ -199,13 +203,9 @@ export function ReferencePicker({
         {status}
       </p>
       {shown &&
-        (earlier.length === 0 ? (
+        (noMatch ? (
           <p id={listId} className="wb-picker__empty">
-            {t('workflowBuilder.picker.none')}
-          </p>
-        ) : options.length === 0 ? (
-          <p id={listId} className="wb-picker__empty">
-            {t('workflowBuilder.picker.noMatch')}
+            {emptyText}
           </p>
         ) : (
           <ul

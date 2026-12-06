@@ -147,9 +147,9 @@ export function ProblemSummary({ summary, onGo }: Readonly<ProblemSummaryProps>)
           </button>
         )}
       </p>
-      <p role="status" className="visually-hidden">
+      <output className="visually-hidden">
         {cleared ? t('workflowBuilder.canvas.noProblems') : ''}
-      </p>
+      </output>
     </>
   );
 }

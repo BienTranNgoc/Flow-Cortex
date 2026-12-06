@@ -270,16 +270,19 @@ function CanvasBody({
     [model.steps, getViewport, setViewport],
   );
 
-  const context: CanvasContextValue = {
-    info,
-    selectedId,
-    tabStopId,
-    onSelect,
-    onActivate: setActiveId,
-    reveal,
-    onInsert,
-    onDuplicate: onDuplicateStep,
-  };
+  const context = useMemo<CanvasContextValue>(
+    () => ({
+      info,
+      selectedId,
+      tabStopId,
+      onSelect,
+      onActivate: setActiveId,
+      reveal,
+      onInsert,
+      onDuplicate: onDuplicateStep,
+    }),
+    [info, selectedId, tabStopId, onSelect, reveal, onInsert, onDuplicateStep],
+  );
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
     // A step only moves along the row; its place is its order, never a stored position.
@@ -329,34 +332,37 @@ function CanvasBody({
 
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      const direction = event.key === 'ArrowLeft' ? -1 : 1;
-      if (event.altKey) {
-        keepFocus.hold(stepId);
-        void onMove(index, direction).finally(() =>
-          window.setTimeout(keepFocus.release, SETTLE_MS),
-        );
-      } else {
-        const next = model.steps[index + direction];
-        if (next) focusNode(next.id);
-      }
+      arrowOnNode(stepId, index, event.key === 'ArrowLeft' ? -1 : 1, event.altKey);
       return;
     }
     if (event.altKey) return;
-    if (event.key === 'Escape') {
-      headingRef.current?.focus();
-    } else if (event.key === 'Delete') {
-      event.preventDefault();
-      onDeleteStep(stepId);
-    } else if (event.key === 'c' || event.key === 'C') {
-      event.preventDefault();
-      onReadsFrom(stepId);
-    } else if (event.key === 'a' || event.key === 'A') {
-      event.preventDefault();
-      onInsert(index + 2);
-    } else if (event.key === 'd' || event.key === 'D') {
-      event.preventDefault();
-      onDuplicateStep(stepId);
+    if (event.key === 'Escape') headingRef.current?.focus();
+    else letterOnNode(event, stepId, index);
+  };
+
+  /** An arrow on a focused node: with Alt it moves the step, alone it moves focus to the neighbour. */
+  const arrowOnNode = (stepId: string, index: number, direction: -1 | 1, moveStep: boolean) => {
+    if (moveStep) {
+      keepFocus.hold(stepId);
+      void onMove(index, direction).finally(() => window.setTimeout(keepFocus.release, SETTLE_MS));
+      return;
     }
+    const next = model.steps[index + direction];
+    if (next) focusNode(next.id);
+  };
+
+  /** Delete, C, A and D on a focused node; any other key is left alone. */
+  const letterOnNode = (event: KeyboardEvent<HTMLDivElement>, stepId: string, index: number) => {
+    const actions: Record<string, () => void> = {
+      Delete: () => onDeleteStep(stepId),
+      c: () => onReadsFrom(stepId),
+      a: () => onInsert(index + 2),
+      d: () => onDuplicateStep(stepId),
+    };
+    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
   };
 
   return (
@@ -374,9 +380,7 @@ function CanvasBody({
         {t('workflowBuilder.canvas.hint')}
       </p>
       <ProblemSummary summary={model.summary} onGo={focusNode} />
-      <p role="status" className="wb-canvas__message">
-        {message}
-      </p>
+      <output className="wb-canvas__message">{message}</output>
       <ZoomControls
         zoom={zoom}
         onZoomIn={(options) => void zoomIn(options)}

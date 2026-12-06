@@ -157,11 +157,12 @@ export function useAutosave({
         leave();
         return;
       }
-      const done = out.then(() => {
+      const followUp = async () => {
+        await out;
         leave();
-        return running.current?.then(() => undefined);
-      });
-      latest.current.onDetached?.(done);
+        await running.current;
+      };
+      latest.current.onDetached?.(followUp());
     };
   }, [flush]);
 

@@ -81,7 +81,8 @@ describe('canvas edits', () => {
     connect('c', 'a');
 
     const message = await screen.findByText('A step can only read from an earlier step');
-    expect(message.closest('[role="status"]')).not.toBeNull();
+    // An <output> is a live region with the implicit status role.
+    expect(message.tagName).toBe('OUTPUT');
     expect(writes(calls)).toHaveLength(0);
   });
 

@@ -92,7 +92,7 @@ export function useUnsavedDrafts(workflowId: string) {
 
     /** Drops the drafts of steps the server no longer has: nothing can save them. */
     prune(isLive: (root: string) => boolean) {
-      for (const root of [...store.current.keys()]) if (!isLive(root)) store.current.delete(root);
+      for (const root of store.current.keys()) if (!isLive(root)) store.current.delete(root);
       sync();
     },
 

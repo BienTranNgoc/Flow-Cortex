@@ -32,9 +32,9 @@ export function UnsavedTextBlock({ text }: Readonly<UnsavedTextBlockProps>) {
       >
         {t('workflowBuilder.unsaved.copy')}
       </button>
-      <p role="status" className="visually-hidden">
+      <output className="visually-hidden">
         {copied ? t('workflowBuilder.unsaved.copied') : ''}
-      </p>
+      </output>
     </section>
   );
 }

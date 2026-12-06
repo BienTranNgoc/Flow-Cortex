@@ -27,22 +27,30 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** The shortcut a key press means, or null. Ctrl/Cmd+S is told apart so the page can bind it anywhere. */
 export function shortcutOf(event: KeyLike): ShortcutAction | null {
+  if (event.ctrlKey || event.metaKey) return commandShortcut(event);
+  if (event.altKey) return altShortcut(event);
+  return plainShortcut(event);
+}
+
+function commandShortcut(event: KeyLike): ShortcutAction | null {
+  if (event.altKey) return null;
   const key = event.key.toLowerCase();
-  if (event.ctrlKey || event.metaKey) {
-    if (event.altKey) return null;
-    if (key === 's' && !event.shiftKey) return 'save';
-    if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
-    if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
-    return null;
-  }
-  if (event.altKey) {
-    if (event.key === 'ArrowUp') return 'moveUp';
-    if (event.key === 'ArrowDown') return 'moveDown';
-    return null;
-  }
+  if (key === 's' && !event.shiftKey) return 'save';
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  if (key === 'y' && event.ctrlKey && !event.shiftKey) return 'redo';
+  return null;
+}
+
+function altShortcut(event: KeyLike): ShortcutAction | null {
+  if (event.key === 'ArrowUp') return 'moveUp';
+  if (event.key === 'ArrowDown') return 'moveDown';
+  return null;
+}
+
+const PLAIN_LETTERS: Readonly<Record<string, ShortcutAction>> = { n: 'add', d: 'duplicate' };
+
+function plainShortcut(event: KeyLike): ShortcutAction | null {
   if (event.key === 'Delete') return 'delete';
   if (event.key === '?') return 'help';
-  if (key === 'n' && !event.shiftKey) return 'add';
-  if (key === 'd' && !event.shiftKey) return 'duplicate';
-  return null;
+  return event.shiftKey ? null : (PLAIN_LETTERS[event.key.toLowerCase()] ?? null);
 }

@@ -131,9 +131,9 @@ export function VisibilitySelect({
           ? t('workflowBuilder.visibility.applying')
           : t('workflowBuilder.visibility.apply')}
       </button>
-      <p role="status" className="wb-visibility__status">
+      <output className="wb-visibility__status">
         {saved ? t('workflowBuilder.visibility.saved') : ''}
-      </p>
+      </output>
     </form>
   );
 }

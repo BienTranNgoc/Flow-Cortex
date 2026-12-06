@@ -144,17 +144,32 @@ export function mapRefusal(
   if (code === 'CAPABILITY_LOCKED') return plain(text('capabilityLocked', detail));
 
   if (status === 400 || status === 422) {
-    const fields = errors.map(([field, reason]) =>
-      fieldRefusal(operation, field, reason, code, context),
-    );
-    const [first] = fields;
-    if (first) return withFields(first, fields, detail);
-    if (code === 'WORKFLOW_STEP_REFERENCE_INVALID') {
-      const refusal = text('referenceInvalid', detail);
-      return { ...refusal, fields: [{ ...refusal, field: 'inputRef' }] };
-    }
-    if (status === 422 && operation === 'addStep' && !code)
-      return plain(text('tooManySteps', detail));
+    const refused = invalidInputRefusal(operation, status, code, errors, detail, context);
+    if (refused) return refused;
   }
   return plain(text('generic', detail));
+}
+
+/** The refusal for a 400 or 422, or `undefined` when nothing in it says what was wrong. */
+function invalidInputRefusal(
+  operation: BuilderOperation,
+  status: number,
+  code: string | undefined,
+  errors: [string, string][],
+  detail: string | undefined,
+  context: RefusalContext,
+): Refusal | undefined {
+  const fields = errors.map(([field, reason]) =>
+    fieldRefusal(operation, field, reason, code, context),
+  );
+  const [first] = fields;
+  if (first) return withFields(first, fields, detail);
+  if (code === 'WORKFLOW_STEP_REFERENCE_INVALID') {
+    const refusal = text('referenceInvalid', detail);
+    return { ...refusal, fields: [{ ...refusal, field: 'inputRef' }] };
+  }
+  if (status === 422 && operation === 'addStep' && !code) {
+    return { ...text('tooManySteps', detail), fields: [] };
+  }
+  return undefined;
 }

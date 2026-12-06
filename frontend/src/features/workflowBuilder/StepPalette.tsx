@@ -117,11 +117,11 @@ export function StepPalette({
         </BusyRegion>
       ) : (
         <>
-          <p role="status" className="wb-palette__count">
+          <output className="wb-palette__count">
             {visible.length > 0
               ? t('workflowBuilder.palette.count', { count: visible.length })
               : t('workflowBuilder.palette.none')}
-          </p>
+          </output>
           {GROUP_ORDER.map((group) => {
             const entries = visible.filter((entry) => entry.group === group);
             if (entries.length === 0) return null;
