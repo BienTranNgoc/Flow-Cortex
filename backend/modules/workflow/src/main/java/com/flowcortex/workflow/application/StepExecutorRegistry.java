@@ -164,6 +164,12 @@ class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /** The inline step types that read earlier steps' files through {@code outputInputs}. */
+    Set<String> outputInputTypes() {
+        return byType.values().stream().filter(StepExecutor::readsOutputInputs).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     Set<String> storedInputTypes() {
         return byType.keySet().stream().filter(this::usesStoredInput).collect(Collectors.toUnmodifiableSet());
     }

@@ -94,6 +94,7 @@ class RunAdvancerTest {
                 new UpperStepExecutor(),
                 new ProviderStepExecutor(),
                 new StoringStepExecutor(),
+                new RegisteringStepExecutor(),
                 new VoiceStepExecutor(),
                 new IterateStepExecutor(runStepRepository),
                 capture,
@@ -299,6 +300,41 @@ class RunAdvancerTest {
         }
     }
 
+    /** An inline type that stores one file of its first attempt and asks for it to be registered at completion. */
+    private static class RegisteringStepExecutor implements StepExecutor {
+
+        @Override
+        public String type() {
+            return "register";
+        }
+
+        @Override
+        public Mode mode() {
+            return Mode.INLINE;
+        }
+
+        @Override
+        public Duration maxRuntime() {
+            return Duration.ofSeconds(60);
+        }
+
+        @Override
+        public boolean registersStoredOutputs() {
+            return true;
+        }
+
+        @Override
+        public String execute(StepContext context) {
+            context.storedOutputs().add(registeredOutput(context.runId(), context.stepOrder()));
+            return "{\"images\":1}";
+        }
+    }
+
+    private static MediaOutput registeredOutput(UUID runId, int stepOrder) {
+        return new MediaOutput("image-1.png", "flowcortex-media",
+                "runs/" + runId + "/steps/" + stepOrder + "/attempts/1/image-1.png", "image/png", 3L, null);
+    }
+
     /** An inline type whose output is the voice its run was started with. */
     private static final class VoiceStepExecutor implements StepExecutor {
 
@@ -445,6 +481,72 @@ class RunAdvancerTest {
         verify(runStepRepository).completeIfRunning(step.getId(), runId, (short) 1, "{\"voiced\":1}",
                 "[{\"name\":\"voice.wav\",\"bucket\":\"flowcortex-uploads\",\"objectKey\":\"runs/" + runId
                         + "/steps/1/voice.wav\",\"mime\":\"audio/wav\",\"bytes\":3}]", NOW);
+    }
+
+    private RunAdvancer withMedia(StepExecutorRegistry inlineRegistry) {
+        return new RunAdvancer(workflowRunRepository, runStepRepository, transactions, new InputResolver(),
+                inlineRegistry, Runnable::run, Runnable::run, scheduler, Tracer.NOOP, ObservationRegistry.NOOP, meters,
+                LEASE, clock, checkpoints, mediaJobs, validator, null);
+    }
+
+    private void givenInlineStepThatCompletes(RunStep step, int completeRows) {
+        givenRun(List.of(step));
+        when(runStepRepository.findByRunIdOrderByStepOrderAsc(runId))
+                .thenReturn(List.of(step), List.of(completed(1, step.getId(), "{\"images\":1}")));
+        when(runStepRepository.claimPending(any(), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.recordPickup(any(), anyShort(), any(), any(), any(), anyShort())).thenReturn(1);
+        when(runStepRepository.completeIfRunning(any(), any(), anyShort(), any(), any(), any()))
+                .thenReturn(completeRows);
+        when(runStepRepository.countTopLevelNotCompleted(runId)).thenReturn(1L);
+    }
+
+    @Test
+    void anInlineStepThatRegistersItsStoredOutputsHasThemRegisteredWhenItsCompletionIsAccepted() {
+        RunStep step = pending(1, "register");
+        givenInlineStepThatCompletes(step, 1);
+
+        withMedia(registry).advance(runId);
+
+        verify(mediaJobs).registerOutputs(run.getOwnerId(), runId, step.getId(), 1, (short) 1,
+                List.of(registeredOutput(runId, 1)));
+    }
+
+    @Test
+    void anInlineStepWhoseCompletionLosesTheCompareAndSetRegistersNothing() {
+        RunStep step = pending(1, "register");
+        givenInlineStepThatCompletes(step, 0);
+
+        withMedia(registry).advance(runId);
+
+        verify(mediaJobs, never()).registerOutputs(any(), any(), any(), anyInt(), anyShort(), any());
+    }
+
+    @Test
+    void anInlineStepThatDoesNotAskForItRegistersNothingEvenWhenItStoredFiles() {
+        RunStep step = pending(1, "store");
+        givenInlineStepThatCompletes(step, 1);
+
+        withMedia(registry).advance(runId);
+
+        verify(runStepRepository).completeIfRunning(eq(step.getId()), eq(runId), eq((short) 1), any(), any(), any());
+        verify(mediaJobs, never()).registerOutputs(any(), any(), any(), anyInt(), anyShort(), any());
+    }
+
+    @Test
+    void anInlineStepThatRegistersButStoredNothingRegistersNothing() {
+        StepExecutor empty = new RegisteringStepExecutor() {
+            @Override
+            public String execute(StepContext context) {
+                return "{\"images\":0}";
+            }
+        };
+        RunStep step = pending(1, "register");
+        givenInlineStepThatCompletes(step, 1);
+
+        withMedia(new StepExecutorRegistry(List.of(empty))).advance(runId);
+
+        verify(runStepRepository).completeIfRunning(eq(step.getId()), eq(runId), eq((short) 1), any(), isNull(), any());
+        verify(mediaJobs, never()).registerOutputs(any(), any(), any(), anyInt(), anyShort(), any());
     }
 
     @Test
