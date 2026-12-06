@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
@@ -184,7 +184,11 @@ describe('publish a new version of a published workflow', () => {
   beforeEach(() => {
     restoreDialog = stubModalDialog();
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // A closing panel sends its text on unmount; let that write answer while the stub is still there,
+    // or its failure would be kept as a draft that the next test's page restores.
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     restoreDialog();
     vi.unstubAllGlobals();
   });
@@ -223,6 +227,73 @@ describe('publish a new version of a published workflow', () => {
 
     await within(dialog).findByRole('button', { name: 'Unpublish' });
     expect(within(dialog).queryByRole('button', { name: /Save current draft/ })).toBeNull();
+  });
+
+  it('relabels only the button whose request is out', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user, dialog } = await openUnpublish({
+      ...PUBLISHED,
+      override: async (call) => {
+        if (call.path === VERSIONS_PATH && call.method === 'POST') await gate;
+        return undefined;
+      },
+    });
+
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Save current draft and publish it' }),
+    );
+
+    expect(await within(dialog).findByRole('button', { name: 'Publishing…' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Unpublish' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows Unpublishing on the Unpublish button and leaves the other one alone', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user, dialog } = await openUnpublish({
+      ...PUBLISHED,
+      override: async (call) => {
+        if (call.path === WORKFLOW_PATH && call.method === 'PATCH') await gate;
+        return undefined;
+      },
+    });
+    await within(dialog).findByRole('button', { name: 'Save current draft and publish it' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Unpublish' }));
+
+    expect(
+      await within(dialog).findByRole('button', { name: 'Unpublishing…' }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Save current draft and publish it' }),
+    ).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers saving the draft when only text still pending in the open panel differs', async () => {
+    stubBuilderApi({ ...PUBLISHED, draftChanges: 0 });
+    renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
+    const user = userEvent.setup();
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Edit A' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Typed' },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Unpublish' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Unpublish this workflow?' });
+
+    expect(
+      await within(dialog).findByRole('button', { name: 'Save current draft and publish it' }),
+    ).toBeInTheDocument();
   });
 
   it('keeps members on the older version when the move fails, and Retry repeats only the move', async () => {

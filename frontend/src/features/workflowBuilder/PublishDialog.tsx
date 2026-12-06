@@ -28,7 +28,12 @@ interface PublishControlProps {
   readonly flush: () => Promise<void>;
   /** The page's serial write queue, so publish goes out after every write already waiting. */
   readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
+  /** True while text typed in an open panel, or kept by the page, is not in the saved draft yet. */
+  readonly hasPendingEdits: () => boolean;
 }
+
+/** The button whose request is out; only it shows a busy label. */
+type Action = 'confirm' | 'saveAndPublish' | 'retry';
 
 /** Why publishing is not offered yet, or null when nothing in the readiness read stands in the way. */
 function blockReason(t: TFunction, unknown: boolean, faults: number): string | null {
@@ -88,6 +93,7 @@ export function PublishControl({
   readiness,
   flush,
   enqueue,
+  hasPendingEdits,
 }: Readonly<PublishControlProps>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -98,6 +104,9 @@ export function PublishControl({
   // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  // Read when the dialog opens: text not saved yet makes the draft differ even before the diff shows it.
+  const [pending, setPending] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useModalDialog(open, confirmRef);
   const titleId = useId();
@@ -114,7 +123,8 @@ export function PublishControl({
   const reason = published ? null : blockReason(t, readiness.isError || !known, faults);
   const credits = workflow.estimatedCredits;
   // A pointer and a draft that moved past it: the owner chooses between the saved version and a new one.
-  const differs = pointed !== null && diff.data != null && draftChangeCount(diff.data) > 0;
+  const differs =
+    pointed !== null && diff.data != null && (draftChangeCount(diff.data) > 0 || pending);
   const savedAndPublish = useSaveAndPublish(workflow.id ?? '', flush, enqueue);
 
   const close = () => {
@@ -122,10 +132,15 @@ export function PublishControl({
   };
 
   /** The one request path of the dialog: a guard against a second press, the failure shown, the dialog closed on success. */
-  const attempt = async (job: () => Promise<void>, stageOf: (error: unknown) => FailureStage) => {
+  const attempt = async (
+    which: Action,
+    job: () => Promise<void>,
+    stageOf: (error: unknown) => FailureStage,
+  ) => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    setAction(which);
     setFailed(null);
     setUnsaved([]);
     try {
@@ -139,12 +154,14 @@ export function PublishControl({
     } finally {
       sending.current = false;
       setBusy(false);
+      setAction(null);
     }
   };
 
   const confirm = () => {
     let stage: FailureStage = 'flush';
     return attempt(
+      'confirm',
       async () => {
         // Publishing must not outrun, or ignore a failure of, the text still waiting in a panel.
         if (!published) await flush();
@@ -162,6 +179,7 @@ export function PublishControl({
   const saveAndPublish = () =>
     // A published workflow keeps its status: only the pointer moves, so members switch when the move succeeds.
     attempt(
+      'saveAndPublish',
       () => savedAndPublish.run(!published),
       (error) => {
         if (error instanceof HalfPublishedError) return 'half';
@@ -169,7 +187,7 @@ export function PublishControl({
       },
     );
 
-  const retryHalf = () => attempt(savedAndPublish.retry, () => 'half');
+  const retryHalf = () => attempt('retry', savedAndPublish.retry, () => 'half');
 
   return (
     <div className="wb-publish">
@@ -180,6 +198,7 @@ export function PublishControl({
         onClick={() => {
           if (blocked) return;
           setFailed(null);
+          setPending(hasPendingEdits());
           setOpen(true);
         }}
       >
@@ -252,8 +271,12 @@ export function PublishControl({
                 aria-disabled={busy || undefined}
                 onClick={() => void confirm()}
               >
-                {busy && !published
-                  ? t('workflowBuilder.publish.publishing')
+                {action === 'confirm'
+                  ? t(
+                      published
+                        ? 'workflowBuilder.publish.unpublishing'
+                        : 'workflowBuilder.publish.publishing',
+                    )
                   : confirmText(t, published, differs, pointed)}
               </button>
               {differs && (
@@ -263,7 +286,7 @@ export function PublishControl({
                   onClick={() => void saveAndPublish()}
                 >
                   {t(
-                    busy
+                    action === 'saveAndPublish'
                       ? 'workflowBuilder.publish.publishing'
                       : 'workflowBuilder.publish.saveAndPublish',
                   )}

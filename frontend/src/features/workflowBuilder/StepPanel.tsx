@@ -50,6 +50,8 @@ interface StepPanelProps {
    * resolves when the write has been answered and rejects when it was refused or failed.
    */
   readonly flushRef?: MutableRefObject<(() => Promise<void>) | null>;
+  /** Kept true while the panel holds typed text no write has carried yet. */
+  readonly dirtyRef?: MutableRefObject<boolean>;
   /** Told of the write a closing panel still sends behind its request in flight. */
   readonly onDetached?: ((done: Promise<unknown>) => void) | undefined;
   /** What the page kept of an earlier panel for this step: typed values no write carried, and the refusal. */
@@ -77,6 +79,7 @@ export function StepPanel({
   problems = [],
   onFocusStepName,
   flushRef,
+  dirtyRef,
   onDetached,
   draft,
   onLeave,
@@ -221,6 +224,14 @@ export function StepPanel({
       flushRef.current = null;
     };
   }, [flushRef, settleNow]);
+
+  useEffect(() => {
+    if (!dirtyRef) return;
+    dirtyRef.current = unsent;
+    return () => {
+      dirtyRef.current = false;
+    };
+  }, [dirtyRef, unsent]);
 
   const fieldRefusal = (field: Field): RefusalText | undefined =>
     refusal?.fields.find((entry) => entry.field === field) ??

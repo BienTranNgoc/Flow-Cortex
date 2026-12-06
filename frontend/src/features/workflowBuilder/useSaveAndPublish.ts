@@ -4,15 +4,13 @@ import { useSaveVersion, useSetPublishedVersion } from '../workflow/useVersions'
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
 
-/** The version is saved but a later call failed (WB-607); `moved` says whether the pointer already names it. */
+/** The version is saved but a later call failed (WB-607); `retry` resumes from the progress the hook kept. */
 export class HalfPublishedError extends Error {
   readonly version: number;
-  readonly moved: boolean;
 
-  constructor(version: number, moved: boolean) {
+  constructor(version: number) {
     super(`Version ${version} is saved but not published`);
     this.version = version;
-    this.moved = moved;
   }
 }
 
@@ -53,7 +51,7 @@ export function useSaveAndPublish(
         await enqueue(() => builderUpdateWorkflow(workflowId, { status: 'published' }));
       }
     } catch {
-      throw new HalfPublishedError(state.version, state.moved);
+      throw new HalfPublishedError(state.version);
     }
     progress.current = null;
     await invalidateWorkflow(queryClient, workflowId);

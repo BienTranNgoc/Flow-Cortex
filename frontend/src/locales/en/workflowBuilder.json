@@ -370,6 +370,7 @@
     "saveFailed": "Could not save a version, so nothing was published.",
     "halfDone": "Version {{n}} is saved but not published.",
     "publishing": "Publishing…",
+    "unpublishing": "Unpublishing…",
     "publishedDiffers": "Members run version {{n}}. Your draft has changes they do not see yet.",
     "retry": "Retry"
   },

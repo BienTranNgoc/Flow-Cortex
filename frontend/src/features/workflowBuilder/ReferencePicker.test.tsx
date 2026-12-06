@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { stubBuilderApi, writes, type StepSeed } from './builderTestKit';
@@ -39,6 +39,29 @@ describe('ReferencePicker', () => {
     expect(input).toHaveValue('{step:Name2}');
     expect(input.selectionStart).toBe('{step:Name2}'.length - 1);
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('picks the option that is clicked with the mouse', async () => {
+    stubBuilderApi({ steps: STEPS });
+    const user = await openPanel('Name3');
+
+    await user.type(field(), '@');
+    const options = screen.getAllByRole('option');
+    await user.click(options[1] as HTMLElement);
+
+    expect(field()).toHaveValue('{step:Name1}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('picks nothing when the click lands on the list and not on an option', async () => {
+    stubBuilderApi({ steps: STEPS });
+    const user = await openPanel('Name3');
+
+    await user.type(field(), '@');
+    fireEvent.click(screen.getByRole('listbox'));
+
+    expect(field()).toHaveValue('@');
+    expect(screen.getByRole('listbox')).toBeVisible();
   });
 
   it('says there is nothing to read from at the first step', async () => {

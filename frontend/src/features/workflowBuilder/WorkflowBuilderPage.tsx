@@ -127,6 +127,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   useBeforeUnloadGuard(drafts.count > 0);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const flushRef = useRef<(() => Promise<void>) | null>(null);
+  const panelDirtyRef = useRef(false);
 
   // Ctrl/Cmd+S is the one shortcut that works anywhere on the page, and the browser's save dialog never opens.
   useEffect(() => {
@@ -712,6 +713,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         readiness={readiness}
         flush={settlePanelEdits}
         enqueue={enqueue}
+        hasPendingEdits={() => panelDirtyRef.current || drafts.count > 0}
       />
       <div className="wb-layout" role="presentation" onKeyDown={onBuilderKeyDown}>
         <section className="wb-list" aria-labelledby={headingId}>
@@ -831,6 +833,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             order={selectedOrder}
             onSave={savePanelEdit}
             flushRef={flushRef}
+            dirtyRef={panelDirtyRef}
             onDetached={trackPanelSave}
             draft={drafts.get(rootFor(selected.id ?? ''))}
             onLeave={(stepId, values) =>

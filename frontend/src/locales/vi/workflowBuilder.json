@@ -370,6 +370,7 @@
     "saveFailed": "Không lưu được phiên bản nên chưa xuất bản gì.",
     "halfDone": "Phiên bản {{n}} đã được lưu nhưng chưa xuất bản.",
     "publishing": "Đang xuất bản…",
+    "unpublishing": "Đang hủy xuất bản…",
     "publishedDiffers": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có thay đổi mà họ chưa thấy.",
     "retry": "Thử lại"
   },
