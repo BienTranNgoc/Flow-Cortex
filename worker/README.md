@@ -248,9 +248,12 @@ Follows each operator-marked object through its scene of a normalised clip with 
 Measured by the `trend-track-engines` CI job (`scripts/track_roles_bench.py`, `docker run
 --cpus=4 --network none`): three 480×854 clips with one box-marked role (24, 144 and 288 frames),
 three runs each, then one memory run of 60 scenes × 24 frames with 30 roles. Per frame·pass seconds
-are the job time minus the child's model load, divided by the job's frame·passes. The figures come
-from the job log of the first CI run on the pull request and are filled in then; until then the
-worst case is unmeasured, and `flowcortex.media.max-runtime.track_roles` is not set.
+are the job time minus the child's model load, divided by the job's frame·passes. The full run is
+too slow for a pull request on a hosted CPU, so it is manual: dispatch `worker-ci` with
+`full_track_bench` on (the trend lane only) and copy the figures from its job log here. A pull
+request runs `track_roles_bench.py --quick` (the 24-frame clip twice, no memory run, 20-minute
+step timeout), a smoke and cost check whose figures are not recorded. Until the full run is
+recorded the worst case is unmeasured, and `flowcortex.media.max-runtime.track_roles` is not set.
 
 ### Role suggestion cost
 

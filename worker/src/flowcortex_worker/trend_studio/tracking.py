@@ -39,6 +39,11 @@ class Window:
     seeds: tuple[int, ...]
 
 
+def _nearest_key(key_ids: Sequence[int], chunk: int) -> int:
+    """The key chunk nearest to `chunk`, the earlier on a tie."""
+    return min(key_ids, key=lambda k: (abs(k - chunk), k))
+
+
 def plan_windows(frame_count: int, seeds: Sequence[int], size: int = WINDOW_FRAMES) -> list[Window]:
     """Windows of at most `size + 1` frames over a scene of `frame_count`, each sharing its last
     frame with the next one so the mask there seeds it.
@@ -64,7 +69,7 @@ def plan_windows(frame_count: int, seeds: Sequence[int], size: int = WINDOW_FRAM
     for i, (start, end) in enumerate(spans):
         if i in in_chunk:
             continue
-        nearest = min(key_ids, key=lambda k: (abs(k - i), k))
+        nearest = _nearest_key(key_ids, i)
         if nearest < i:
             forward.append(Window(start, end, "fwd", ()))
         else:

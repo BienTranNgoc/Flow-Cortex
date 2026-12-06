@@ -18,6 +18,31 @@ on:
       run_preview:
         type: boolean
         default: true
+      # The full role tracking cost run (about 1400 frame*passes and the 30-role memory run).
+      # The caller leaves it off, so a pull request runs the quick gate only.
+      full_track_bench:
+        type: boolean
+        default: false
+  # The manual run that records the figures for worker/README.md: the trend lane only, with
+  # the full tracking cost run.
+  workflow_dispatch:
+    inputs:
+      run_overlay:
+        type: boolean
+        default: false
+      run_audio:
+        type: boolean
+        default: false
+      run_trend:
+        type: boolean
+        default: true
+      run_preview:
+        type: boolean
+        default: false
+      full_track_bench:
+        description: Run the full role tracking cost, not the quick gate
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -233,9 +258,12 @@ jobs:
     if: inputs.run_trend
     # The role tracker (SAM 2.1 tiny) in the same trend image: its engine tests run with no
     # network, then its cost is measured. A separate job so the two benches do not share one
-    # budget (the role bench alone takes about 17 minutes of trend-engines' 40).
+    # budget (the role bench alone takes about 17 minutes of trend-engines' 40). A pull request
+    # runs the quick bench (one 24-frame clip twice, hard step timeout); the full cost run is
+    # manual (workflow_dispatch), because on a hosted CPU its ~2100 frame*passes outlast any
+    # budget a pull request gate can have (run 47278075784 was cancelled after 2 hours).
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.full_track_bench && 180 || 40 }}
     defaults:
       run:
         working-directory: worker
@@ -278,13 +306,20 @@ jobs:
           fi
 
       - name: Measure the role tracking cost
-        # Four CPUs and no network, as a production pool runs; the figures in the job log go to
-        # worker/README.md. Exits non-zero when any run fails.
+        # Four CPUs and no network, as a production pool runs. Pull request: the quick bench
+        # (--quick), which proves the handler and tracker run end to end and prints the per-pass
+        # cost, under a 20 minute step timeout. Manual run (full_track_bench): the figures in the
+        # job log go to worker/README.md. Exits non-zero when any run fails.
+        timeout-minutes: ${{ inputs.full_track_bench && 150 || 20 }}
+        env:
+          BENCH_MODE: ${{ inputs.full_track_bench && 'full' || 'quick' }}
         run: |
+          args=()
+          if [ "$BENCH_MODE" = quick ]; then args=(--quick); fi
           docker run --rm --cpus=4 --network none \
             -v "$PWD/scripts:/bench:ro" \
             --entrypoint python \
-            flowcortex-trend-worker:ci /bench/track_roles_bench.py
+            flowcortex-trend-worker:ci /bench/track_roles_bench.py "${args[@]}"
 
   # The white-block preview: the scene script against the pinned Blender, then the
   # preview-runtime image (whose build runs its own render gate) and the render-cost

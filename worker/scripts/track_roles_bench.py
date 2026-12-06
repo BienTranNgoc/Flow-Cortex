@@ -17,9 +17,15 @@ Each run happens in a forked child so that its peak memory is not hidden by an e
 The container runs under `--cpus=4`; the tracker sets its torch threads from its CPU set, so the
 figures describe a 4-CPU pool. Exits 1 when any run fails or returns a malformed outcome.
 
-Usage: track_roles_bench.py
+`--quick` is the pull-request gate: only the 24-frame clip, twice, and no memory run (48
+frame*passes beside the model load), so the gate stays bounded on a slow runner. It checks that
+the handler and the tracker run end to end and prints the per-frame*pass cost; the full run
+(default) records the figures for worker/README.md and runs on demand.
+
+Usage: track_roles_bench.py [--quick]
 """
 
+import argparse
 import math
 import multiprocessing
 import re
@@ -75,6 +81,8 @@ CLIPS = (
     Clip("1 scene x 144 frames", 1, 144, 1, RUNS_PER_CLIP),
     Clip("1 scene x 288 frames", 1, 288, 1, RUNS_PER_CLIP),
 )
+QUICK_RUNS = 2
+QUICK_CLIPS = (Clip("1 scene x 24 frames", 1, 24, 1, QUICK_RUNS),)
 MEMORY_CLIP = Clip(
     f"{MEMORY_SCENES} scenes x {MEMORY_SCENE_FRAMES} frames, {MEMORY_ROLES} roles",
     MEMORY_SCENES,
@@ -212,11 +220,19 @@ def checkpoint_bytes() -> int:
     return (MODEL_DIR / CHECKPOINT).stat().st_size
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Cost of the track_roles handler")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="the pull-request gate: the 24-frame clip twice, no memory run",
+    )
+    quick = parser.parse_args(argv).quick
+    clips = QUICK_CLIPS if quick else CLIPS
     runs: list[Run] = []
     memory: Run | None = None
     with tempfile.TemporaryDirectory(prefix="track-roles-clips-") as folder:
-        for clip in (*CLIPS, MEMORY_CLIP):
+        for clip in clips if quick else (*clips, MEMORY_CLIP):
             source = Path(folder) / f"{clip.scenes}x{clip.frames_per_scene}-{clip.roles}.mp4"
             generate(clip, source)
             for attempt in range(1, clip.runs + 1):
@@ -239,12 +255,11 @@ def main() -> int:
                     f"peak {run.peak_mib:.0f} MiB",
                     flush=True,
                 )
-    assert memory is not None
 
     print(f"\nCPU: {cpu_model()}")
     print(f"Torch threads: {sorted({run.threads for run in runs})}")
-    print(f"Frame size: {WIDTH}x{HEIGHT}, runs per clip: {RUNS_PER_CLIP}")
-    for clip in CLIPS:
+    print(f"Frame size: {WIDTH}x{HEIGHT}, runs per clip: {QUICK_RUNS if quick else RUNS_PER_CLIP}")
+    for clip in clips:
         mine = [run for run in runs if run.clip is clip]
         jobs = [run.seconds for run in mine]
         passes = [run.per_pass_seconds for run in mine]
@@ -265,6 +280,9 @@ def main() -> int:
         f"projected worst case (projection, not measured) = load P95 {load_p95:.2f} s + "
         f"{MAX_PASS_FRAMES} x per frame*pass P95 {pass_p95:.3f} s = {worst_case:.0f} s"
     )
+    if memory is None:
+        print("quick run: the memory run is skipped, these figures are not for worker/README.md")
+        return 0
     model = checkpoint_bytes()
     projected = MEMORY_ROLES * 1440 * HEIGHT * math.ceil(WIDTH / 8) + int(
         WINDOW_FRAMES * WINDOW_BYTES_PER_FRAME
