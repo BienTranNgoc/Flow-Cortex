@@ -1191,10 +1191,6 @@ export interface CatalogCapability {
   updatedAt: string;
 }
 
-export interface CatalogCapabilitySwitchRequest {
-  enabled: boolean;
-}
-
 export interface CatalogModelReplaceRequest {
   /**
    * @minLength 1
@@ -1314,6 +1310,10 @@ export interface CatalogModel {
   descriptor?: ModelDescriptor;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CatalogCapabilitySwitchRequest {
+  enabled: boolean;
 }
 
 export interface DeletionBlockConditionUpdate {
@@ -11530,73 +11530,6 @@ export const replaceAdminAiCapability = async (
   });
 };
 
-export type switchAdminAiCatalogCapabilityResponse200 = {
-  data: CatalogCapability;
-  status: 200;
-};
-
-export type switchAdminAiCatalogCapabilityResponse400 = {
-  data: ProblemDetail;
-  status: 400;
-};
-
-export type switchAdminAiCatalogCapabilityResponse404 = {
-  data: ProblemDetail;
-  status: 404;
-};
-
-export type switchAdminAiCatalogCapabilityResponseSuccess =
-  switchAdminAiCatalogCapabilityResponse200 & {
-    headers: Headers;
-  };
-export type switchAdminAiCatalogCapabilityResponseError = (
-  switchAdminAiCatalogCapabilityResponse400 | switchAdminAiCatalogCapabilityResponse404
-) & {
-  headers: Headers;
-};
-
-export type switchAdminAiCatalogCapabilityResponse =
-  switchAdminAiCatalogCapabilityResponseSuccess | switchAdminAiCatalogCapabilityResponseError;
-
-export const getSwitchAdminAiCatalogCapabilityUrl = (capability: string) => {
-  return `/api/v1/admin/ai/capabilities/${capability}/enabled`;
-};
-
-export const switchAdminAiCatalogCapability = async (
-  capability: string,
-  catalogCapabilitySwitchRequest: CatalogCapabilitySwitchRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<switchAdminAiCatalogCapabilityResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<switchAdminAiCatalogCapabilityResponse>(
-    getSwitchAdminAiCatalogCapabilityUrl(capability),
-    {
-      ...options,
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-      body: JSON.stringify(catalogCapabilitySwitchRequest),
-    },
-  );
-};
-
 export type getAdminAiCatalogModelResponse200 = {
   data: CatalogModel;
   status: 200;
@@ -11781,6 +11714,73 @@ export const deleteAdminAiCatalogModel = async (
     {
       ...options,
       method: 'DELETE',
+    },
+  );
+};
+
+export type switchAdminAiCatalogCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type switchAdminAiCatalogCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type switchAdminAiCatalogCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type switchAdminAiCatalogCapabilityResponseSuccess =
+  switchAdminAiCatalogCapabilityResponse200 & {
+    headers: Headers;
+  };
+export type switchAdminAiCatalogCapabilityResponseError = (
+  switchAdminAiCatalogCapabilityResponse400 | switchAdminAiCatalogCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type switchAdminAiCatalogCapabilityResponse =
+  switchAdminAiCatalogCapabilityResponseSuccess | switchAdminAiCatalogCapabilityResponseError;
+
+export const getSwitchAdminAiCatalogCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/enabled`;
+};
+
+export const switchAdminAiCatalogCapability = async (
+  capability: string,
+  catalogCapabilitySwitchRequest: CatalogCapabilitySwitchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<switchAdminAiCatalogCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<switchAdminAiCatalogCapabilityResponse>(
+    getSwitchAdminAiCatalogCapabilityUrl(capability),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogCapabilitySwitchRequest),
     },
   );
 };
