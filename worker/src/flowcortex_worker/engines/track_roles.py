@@ -28,7 +28,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..trend_studio.tracking import FRAME_PATTERN, PlanMark, TrackPlan, Window, plan_windows
+from ..trend_studio.tracking import PlanMark, TrackPlan, Window, frame_name, plan_windows
 from . import EXIT_UNLOADABLE
 from .role_suggest import MODEL_ROOT, confine
 
@@ -240,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         frame_paths = [
-            confine(work_dir / (FRAME_PATTERN % n), work_dir) for n in range(plan.decoded_frames)
+            confine(work_dir / frame_name(n), work_dir) for n in range(plan.decoded_frames)
         ]
     except ValueError as refused:
         print(f"a decoded frame is unusable: {refused}", file=sys.stderr)

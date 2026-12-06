@@ -28,6 +28,11 @@ PLAN_VERSION = 1
 FRAME_PATTERN = "track_frame_%05d.jpg"
 
 
+def frame_name(index: int) -> str:
+    """The file name of decoded frame `index` (`FRAME_PATTERN` filled in)."""
+    return FRAME_PATTERN % index
+
+
 @dataclass(frozen=True)
 class Window:
     """Frames `[start, end)` of a scene. `key` windows hold `seeds` (local frames); `fwd` and

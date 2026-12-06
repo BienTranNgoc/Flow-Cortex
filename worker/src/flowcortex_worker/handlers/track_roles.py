@@ -33,6 +33,7 @@ from ..trend_studio.tracking import (
     TrackPlan,
     check_work,
     find_gaps,
+    frame_name,
     parse_report,
     pass_frames,
 )
@@ -73,7 +74,7 @@ def _decode_frames(
             f"{last_line(completed, work)}",
         )
     written = 0
-    while written < frame_total and (work / (FRAME_PATTERN % written)).is_file():
+    while written < frame_total and (work / frame_name(written)).is_file():
         written += 1
     if written == 0:
         raise tool_failure("ffmpeg", "no frame was written")
