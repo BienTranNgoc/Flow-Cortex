@@ -33,6 +33,9 @@ export const MODES = [
   'control',
 ] as const;
 
+/** The tiers a model row may carry; the server's CHECK constraint is the arbiter. */
+export const TIERS = ['cheap', 'standard', 'premium', 'vn_native'] as const;
+
 export const ICON_PATTERN = /^[a-z0-9-]{1,64}$/;
 export const MODEL_KEY_PATTERN = /^[A-Za-z0-9._:-]+(\/[A-Za-z0-9._:-]+)*$/;
 export const PROVIDER_KEY_PATTERN = /^[a-z0-9._-]{1,64}$/;

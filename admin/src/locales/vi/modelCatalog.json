@@ -73,6 +73,12 @@
     "ingest": "Tiếp nhận",
     "control": "Điều khiển"
   },
+  "tiers": {
+    "cheap": "Tiết kiệm",
+    "standard": "Tiêu chuẩn",
+    "premium": "Cao cấp",
+    "vn_native": "Thuần Việt"
+  },
   "statuses": {
     "stable": "Ổn định",
     "preview": "Bản xem trước",
@@ -123,6 +129,7 @@
       "modelKey": "Mã mô hình",
       "provider": "Nhà cung cấp",
       "mode": "Chế độ",
+      "tier": "Hạng",
       "descriptor": "Mô tả",
       "enabled": "Đang bật",
       "actions": "Thao tác"
@@ -153,6 +160,9 @@
     "providerFromDescriptor": "Điền theo mô tả của mô hình.",
     "vendorLabel": "Nhãn nhà cung cấp",
     "makerLabel": "Nhãn nhà phát triển",
+    "tier": "Hạng",
+    "tierNone": "Không có",
+    "tierHint": "Nhóm mô hình mà ghim theo hạng của một bước có thể chọn.",
     "enabled": "Đang bật",
     "notImplemented": "Chưa hỗ trợ",
     "cancel": "Hủy",

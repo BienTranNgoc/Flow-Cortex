@@ -1,5 +1,5 @@
 import { setToken, type CatalogModel } from '@flow-cortex/api-client';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, stubApi } from '../../test/fakeApi';
 import { ModelRowDialog } from './ModelRowDialog';
@@ -38,20 +38,29 @@ const ENTRY: CatalogModel = {
   updatedAt: '2026-11-20T00:00:00Z',
 };
 
-function renderDialog(onClose: () => void) {
+const PUT_ROUTE = 'PUT /api/v1/admin/ai/capabilities/text.generate/model';
+
+function renderDialog(
+  onClose: () => void,
+  entry: CatalogModel = ENTRY,
+  routes: Parameters<typeof stubApi>[0] = {},
+) {
   setToken('t', false);
-  stubApi({ 'GET /api/v1/admin/ai/model-descriptors': { status: 200, body: [] } });
+  const calls = stubApi({
+    'GET /api/v1/admin/ai/model-descriptors': { status: 200, body: [] },
+    ...routes,
+  });
   renderRoute(
     '/',
     '/',
     <ModelRowDialog
       capability="text.generate"
-      entry={ENTRY}
+      entry={entry}
       onSaved={() => {}}
       onClose={onClose}
     />,
   );
-  return screen.getByRole('dialog', { hidden: true });
+  return { dialog: screen.getByRole('dialog', { hidden: true }), calls };
 }
 
 describe('ModelRowDialog', () => {
@@ -63,7 +72,7 @@ describe('ModelRowDialog', () => {
 
   it('keeps the form open when the backdrop is clicked, so a half-typed edit is not lost', () => {
     const onClose = vi.fn();
-    const dialog = renderDialog(onClose);
+    const { dialog } = renderDialog(onClose);
 
     fireEvent.click(dialog);
 
@@ -78,5 +87,66 @@ describe('ModelRowDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel', hidden: true }));
 
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  describe('tier', () => {
+    const PREMIUM: CatalogModel = { ...ENTRY, tier: 'premium' };
+    const tierSelect = () => screen.getByLabelText('Tier', { selector: 'select' });
+    const saveButton = () => screen.getByRole('button', { name: 'Save', hidden: true });
+    const putBody = (calls: ReturnType<typeof renderDialog>['calls']) =>
+      calls.find((call) => call.method === 'PUT')?.body as Record<string, unknown> | undefined;
+
+    it('editKeepsTheStoredTierWhenOnlyTheVendorLabelChanges', async () => {
+      const { calls } = renderDialog(vi.fn(), PREMIUM, {
+        [PUT_ROUTE]: { status: 200, body: PREMIUM },
+      });
+
+      await userEvent.type(screen.getByLabelText('Vendor label'), 'Acme');
+      await userEvent.click(saveButton());
+
+      await waitFor(() => expect(putBody(calls)).toBeDefined());
+      expect(putBody(calls)).toMatchObject({ vendorLabel: 'Acme', tier: 'premium' });
+    });
+
+    it('choosingNoTierSendsNull', async () => {
+      const { calls } = renderDialog(vi.fn(), PREMIUM, {
+        [PUT_ROUTE]: { status: 200, body: ENTRY },
+      });
+
+      await userEvent.selectOptions(tierSelect(), 'No tier');
+      await userEvent.click(saveButton());
+
+      await waitFor(() => expect(putBody(calls)).toBeDefined());
+      // The server reads an absent tier as none, as it does an absent label.
+      expect(putBody(calls)?.tier ?? null).toBeNull();
+    });
+
+    it('theTierSelectOffersNoneAndTheFourTiers', () => {
+      renderDialog(vi.fn());
+
+      const options = within(tierSelect()).getAllByRole('option', { hidden: true });
+      expect(options.map((option) => option.textContent)).toEqual([
+        'No tier',
+        'Economy',
+        'Standard',
+        'Premium',
+        'Vietnamese-native',
+      ]);
+      expect(tierSelect()).toHaveValue('');
+    });
+
+    it('aServerTierErrorShowsOnTheSelect', async () => {
+      renderDialog(vi.fn(), PREMIUM, {
+        [PUT_ROUTE]: {
+          status: 400,
+          body: { status: 400, detail: 'Invalid', errors: { tier: 'tier is not one of the four' } },
+        },
+      });
+
+      await userEvent.click(saveButton());
+
+      expect(await screen.findByText('tier is not one of the four')).toBeInTheDocument();
+      expect(tierSelect()).toHaveAttribute('aria-invalid', 'true');
+    });
   });
 });

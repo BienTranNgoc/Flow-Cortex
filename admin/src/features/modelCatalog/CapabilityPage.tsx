@@ -301,6 +301,8 @@ function ModelRow({
           notImplemented: entry.notImplemented,
           ...(entry.vendorLabel ? { vendorLabel: entry.vendorLabel } : {}),
           ...(entry.makerLabel ? { makerLabel: entry.makerLabel } : {}),
+          // The switch is a full replace, so the stored tier must ride along or it would be cleared.
+          ...(entry.tier ? { tier: entry.tier } : {}),
         },
       },
       {
@@ -324,6 +326,9 @@ function ModelRow({
       </td>
       <td data-label={columns.mode} className="model-catalog-col-extra">
         {t(`modelCatalog.modes.${entry.mode}`, { defaultValue: entry.mode })}
+      </td>
+      <td data-label={columns.tier} className="model-catalog-col-extra">
+        {entry.tier ? t(`modelCatalog.tiers.${entry.tier}`, { defaultValue: entry.tier }) : '—'}
       </td>
       <td data-label={columns.descriptor} className="model-catalog-col-extra">
         {entry.mode !== 'text' ? (
@@ -410,6 +415,7 @@ function ModelsSection({
     modelKey: t('modelCatalog.models.columns.modelKey'),
     provider: t('modelCatalog.models.columns.provider'),
     mode: t('modelCatalog.models.columns.mode'),
+    tier: t('modelCatalog.models.columns.tier'),
     descriptor: t('modelCatalog.models.columns.descriptor'),
     enabled: t('modelCatalog.models.columns.enabled'),
     actions: t('modelCatalog.models.columns.actions'),
@@ -487,6 +493,9 @@ function ModelsSection({
                 </th>
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.mode}
+                </th>
+                <th scope="col" className="model-catalog-col-extra">
+                  {columns.tier}
                 </th>
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.descriptor}

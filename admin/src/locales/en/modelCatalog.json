@@ -73,6 +73,12 @@
     "ingest": "Ingest",
     "control": "Control"
   },
+  "tiers": {
+    "cheap": "Economy",
+    "standard": "Standard",
+    "premium": "Premium",
+    "vn_native": "Vietnamese-native"
+  },
   "statuses": {
     "stable": "Stable",
     "preview": "Preview",
@@ -123,6 +129,7 @@
       "modelKey": "Model id",
       "provider": "Provider",
       "mode": "Mode",
+      "tier": "Tier",
       "descriptor": "Descriptor",
       "enabled": "Enabled",
       "actions": "Actions"
@@ -153,6 +160,9 @@
     "providerFromDescriptor": "Filled from the model's descriptor.",
     "vendorLabel": "Vendor label",
     "makerLabel": "Maker label",
+    "tier": "Tier",
+    "tierNone": "No tier",
+    "tierHint": "Which group of models a step pin by tier may choose.",
     "enabled": "Enabled",
     "notImplemented": "Not implemented",
     "cancel": "Cancel",
