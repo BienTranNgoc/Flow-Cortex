@@ -46,6 +46,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "flowcortex.llm.catalog.refresh-interval=PT1H",
         "flowcortex.workflow.schedules.enabled=true",
+        "flowcortex.workflow.cancel.enabled=true",
         "flowcortex.workflow.reaper-interval-ms=3600000"})
 @AutoConfigureTestRestTemplate
 class CatalogGatesIT extends AbstractWorkflowHttpIT {
@@ -214,6 +215,25 @@ class CatalogGatesIT extends AbstractWorkflowHttpIT {
 
         assertThat(started.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(runCount(workflow.id())).isOne();
+        // The started run holds a provider job; stop it so nothing is left running after the test.
+        ResponseEntity<Map> cancelled = call(restTemplate, HttpMethod.POST,
+                "/api/v1/runs/" + started.getBody().get("id") + "/cancel", token, null, null);
+        assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void renamingAnotherStepOfAWorkflowHoldingTheSwitchedOffStepIsRefusedAndChangesNothing() {
+        WorkflowView workflow = videoWorkflow();
+        switchCapability(VIDEO, false);
+        UUID firstStep = workflow.steps().getFirst().id();
+
+        ResponseEntity<Map> renamed = call(restTemplate, HttpMethod.PATCH,
+                "/api/v1/workflows/" + workflow.id() + "/steps/" + firstStep, token, Map.of("name", "renamed"), null);
+
+        assertThat(renamed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, Object>) renamed.getBody().get("errors")).containsOnlyKeys("steps[1].type");
+        assertThat(jdbc.queryForObject("SELECT name FROM workflow_step WHERE id = ?", String.class, firstStep))
+                .isEqualTo("say");
     }
 
     /** {@code echo}, {@code generate_video}, {@code echo}: the video step is the second. */

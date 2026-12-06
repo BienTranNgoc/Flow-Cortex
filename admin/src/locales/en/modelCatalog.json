@@ -119,7 +119,6 @@
     "routed": "Runs of this capability pick their model from the catalog.",
     "stateLabel": "State",
     "resolutionLabel": "Resolution",
-    "resolvedModel": "Model: {{model}}",
     "runnableModels": "Runnable models: {{models}}",
     "switch": {
       "label": "Capability is on",

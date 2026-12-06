@@ -119,7 +119,6 @@
     "routed": "Khi chạy, năng lực này chọn mô hình từ danh mục.",
     "stateLabel": "Trạng thái",
     "resolutionLabel": "Kết quả chọn mô hình",
-    "resolvedModel": "Mô hình: {{model}}",
     "runnableModels": "Mô hình chạy được: {{models}}",
     "switch": {
       "label": "Năng lực đang bật",
