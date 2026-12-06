@@ -52,4 +52,16 @@ class CatalogCoverageTest {
 
         assertThat(declared.declared()).containsExactlyInAnyOrder("echo", "translate");
     }
+
+    @Test
+    void modelRoutedCapabilitiesAreEmptyUntilDeclaredAndReplacedWhole() {
+        DeclaredCapabilities declared = new DeclaredCapabilities();
+        assertThat(declared.modelRouted()).isEmpty();
+
+        declared.declareModelRouted(List.of("translate", "translate"));
+        declared.declareModelRouted(List.of("dub"));
+
+        assertThat(declared.modelRouted()).containsExactly("dub");
+        assertThat(declared.declared()).isEmpty();
+    }
 }

@@ -13,6 +13,25 @@ interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogMode
 
     Page<CatalogModel> findByCapabilityOrderByModelKeyAsc(String capability, Pageable pageable);
 
+    /** Every model row's resolver fields, for the in-memory snapshot. */
+    List<ModelFields> findAllByOrderByCapabilityAscModelKeyAsc();
+
+    /** The columns of a model row the resolver reads. */
+    interface ModelFields {
+
+        String getCapability();
+
+        String getModelKey();
+
+        String getProviderKey();
+
+        String getMode();
+
+        Boolean getEnabled();
+
+        Boolean getNotImplemented();
+    }
+
     /** Model counts of every capability that has rows, in one query; a capability without rows is absent. */
     @Query("SELECT m.capability AS capability, COUNT(m) AS total, COUNT(CASE WHEN m.enabled = true THEN 1 END) AS enabled "
             + "FROM CatalogModel m GROUP BY m.capability")
