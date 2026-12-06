@@ -1,0 +1,217 @@
+{
+  "page": {
+    "title": "Thư viện",
+    "lede": "Video, hình ảnh và âm thanh từ các lượt chạy và tệp tải lên của bạn.",
+    "listLabel": "Tài sản",
+    "loading": "Đang tải thư viện",
+    "loadingMore": "Đang tải thêm",
+    "retry": "Thử lại",
+    "failed": "Không tải được thư viện. Hãy thử lại.",
+    "total_one": "{{count}} tệp",
+    "total_other": "{{count}} tệp"
+  },
+  "usage": {
+    "label": "Dung lượng",
+    "loading": "Đang tải dung lượng đã dùng",
+    "failed": "Không tải được dung lượng đã dùng.",
+    "retry": "Thử lại",
+    "used": "Đã dùng {{size}}",
+    "files_one": "{{count}} tệp",
+    "files_other": "{{count}} tệp",
+    "kindLine": "{{kind}}: {{size}}"
+  },
+  "kind": {
+    "all": "Tất cả",
+    "video": "Video",
+    "image": "Hình ảnh",
+    "audio": "Âm thanh"
+  },
+  "filters": {
+    "label": "Bộ lọc",
+    "kindLabel": "Loại",
+    "kindOption": "{{kind}} ({{count}})",
+    "sourceLabel": "Nguồn",
+    "sourceAll": "Mọi nguồn",
+    "sourceRun": "Từ lượt chạy",
+    "sourceUpload": "Tải lên",
+    "favorite": "Yêu thích",
+    "favoriteCount": "Yêu thích ({{count}})",
+    "tagLabel": "Thẻ",
+    "tagAll": "Mọi thẻ",
+    "tagLoading": "Đang tải thẻ",
+    "tagNone": "Chưa có thẻ",
+    "tagFailed": "Không tải được thẻ.",
+    "tagRetry": "Thử lại",
+    "timeLabel": "Thời gian",
+    "timeAll": "Mọi lúc",
+    "time7d": "7 ngày qua",
+    "time30d": "30 ngày qua",
+    "searchLabel": "Tìm kiếm",
+    "searchPlaceholder": "Tìm theo tên và thẻ",
+    "sortLabel": "Sắp xếp",
+    "sortNewest": "Mới nhất",
+    "sortOldest": "Cũ nhất",
+    "sortSizeDesc": "Lớn nhất",
+    "sortSizeAsc": "Nhỏ nhất",
+    "viewLabel": "Cách xem",
+    "viewFlat": "Danh sách",
+    "viewGrouped": "Theo nhóm",
+    "groupByLabel": "Nhóm theo",
+    "groupByWorkflow": "Quy trình",
+    "groupByDay": "Ngày",
+    "group": "Nhóm: {{name}}",
+    "groupClear": "Hiện mọi nhóm",
+    "clear": "Xóa bộ lọc"
+  },
+  "tile": {
+    "select": "Chọn {{title}}",
+    "favorite": "Thêm {{title}} vào yêu thích",
+    "unfavorite": "Bỏ {{title}} khỏi yêu thích",
+    "actions": "Thao tác cho {{title}}",
+    "missing": "Mất tệp"
+  },
+  "actions": {
+    "rename": "Đổi tên",
+    "tags": "Sửa thẻ",
+    "download": "Tải xuống",
+    "trash": "Chuyển vào Thùng rác",
+    "favorite": "Thêm vào yêu thích",
+    "unfavorite": "Bỏ khỏi yêu thích"
+  },
+  "list": {
+    "loadMore": "Tải thêm",
+    "emptyTitle": "Chưa có tệp nào. Chạy một quy trình hoặc tải một tệp lên, kết quả sẽ hiện ở đây.",
+    "emptyAction": "Xem các quy trình",
+    "noMatch": "Không có tệp nào khớp bộ lọc.",
+    "noMatchAction": "Xóa bộ lọc"
+  },
+  "groups": {
+    "uploads": "Tải lên",
+    "untitled": "Quy trình chưa đặt tên",
+    "count_one": "{{count}} tệp",
+    "count_other": "{{count}} tệp",
+    "seeAll": "Xem tất cả",
+    "seeAllFor": "Xem tất cả tệp của {{title}}",
+    "loadMore": "Tải thêm nhóm",
+    "listLabel": "Các nhóm tệp"
+  },
+  "dialog": {
+    "cancel": "Hủy",
+    "rename": {
+      "title": "Đổi tên tệp",
+      "label": "Tên",
+      "submit": "Lưu",
+      "saving": "Đang lưu",
+      "empty": "Hãy nhập tên.",
+      "tooLong": "Tên dài tối đa {{max}} ký tự."
+    },
+    "tags": {
+      "title": "Sửa thẻ",
+      "label": "Thẻ mới",
+      "add": "Thêm thẻ",
+      "remove": "Xóa thẻ {{tag}}",
+      "none": "Chưa có thẻ.",
+      "listLabel": "Thẻ",
+      "limit": "Một tệp có tối đa {{max}} thẻ.",
+      "empty": "Hãy nhập thẻ.",
+      "tooLong": "Thẻ dài tối đa {{max}} ký tự.",
+      "submit": "Lưu thẻ",
+      "saving": "Đang lưu"
+    },
+    "trash": {
+      "title": "Chuyển vào Thùng rác?",
+      "message": "\"{{title}}\" sẽ được chuyển vào Thùng rác.",
+      "confirm": "Chuyển vào Thùng rác",
+      "busy": "Đang chuyển"
+    },
+    "inUse": {
+      "title": "Tệp này đang được dùng",
+      "message": "\"{{title}}\" vẫn đang được dùng bởi:",
+      "unnamed": "Một mục đang dùng tệp này.",
+      "confirm": "Vẫn chuyển vào Thùng rác"
+    }
+  },
+  "bulk": {
+    "label": "Thao tác cho các tệp đã chọn",
+    "selected_one": "Đã chọn {{count}} tệp",
+    "selected_other": "Đã chọn {{count}} tệp",
+    "selectAll": "Chọn tất cả đã tải",
+    "clear": "Bỏ chọn",
+    "tagLabel": "Thẻ cần gắn hoặc gỡ",
+    "tagPlaceholder": "Tên thẻ",
+    "tag": "Gắn thẻ",
+    "untag": "Gỡ thẻ",
+    "favorite": "Yêu thích",
+    "unfavorite": "Bỏ yêu thích",
+    "trash": "Chuyển vào Thùng rác",
+    "tagEmpty": "Hãy nhập thẻ.",
+    "tagTooLong": "Thẻ dài tối đa {{max}} ký tự.",
+    "capped": "Chỉ chọn được tối đa {{max}} tệp một lần.",
+    "trashTitle": "Chuyển các tệp đã chọn vào Thùng rác?",
+    "trashMessage_one": "{{count}} tệp sẽ được chuyển vào Thùng rác.",
+    "trashMessage_other": "{{count}} tệp sẽ được chuyển vào Thùng rác.",
+    "trashConfirm": "Chuyển vào Thùng rác",
+    "reportDone_one": "Đã cập nhật {{count}} tệp.",
+    "reportDone_other": "Đã cập nhật {{count}} tệp.",
+    "reportSkipped_one": "Bỏ qua {{count}} tệp: {{reasons}}.",
+    "reportSkipped_other": "Bỏ qua {{count}} tệp: {{reasons}}.",
+    "reason": {
+      "notFound": "không còn tồn tại",
+      "tagLimit": "đã có 20 thẻ",
+      "inUse": "vẫn đang được dùng"
+    },
+    "failed": "Thao tác không thành công. Chưa có gì thay đổi."
+  },
+  "detail": {
+    "back": "Về thư viện",
+    "loading": "Đang tải tệp",
+    "retry": "Thử lại",
+    "failed": "Không tải được tệp này.",
+    "notFoundTitle": "Không tìm thấy tệp",
+    "notFound": "Tệp này không tồn tại hoặc bạn không mở được.",
+    "notFoundAction": "Về thư viện",
+    "viewerLabel": "Xem trước",
+    "viewerLoading": "Đang tải bản xem trước",
+    "viewerFailed": "Không tải được bản xem trước.",
+    "viewerRetry": "Thử lại",
+    "missingTitle": "Tệp bị mất",
+    "missing": "Tệp của mục này đã bị mất nên không thể xem hay tải xuống.",
+    "downloadMissing": "Không thể tải xuống vì tệp bị mất.",
+    "info": "Chi tiết",
+    "fields": {
+      "title": "Tên",
+      "kind": "Loại",
+      "mime": "Định dạng",
+      "size": "Dung lượng",
+      "created": "Ngày tạo",
+      "source": "Nguồn",
+      "tags": "Thẻ",
+      "origin": "Xuất xứ"
+    },
+    "source": {
+      "run": "Lượt chạy quy trình",
+      "upload": "Tải lên"
+    },
+    "noTags": "Chưa có thẻ",
+    "openRun": "Mở lượt chạy",
+    "openWorkflow": "Mở quy trình {{name}}",
+    "openWorkflowPlain": "Mở quy trình"
+  },
+  "errors": {
+    "downloadGone": "Tệp không còn nữa.",
+    "downloadUnavailable": "Kho lưu trữ đang không khả dụng, hãy thử lại.",
+    "downloadFailed": "Không bắt đầu được việc tải xuống. Hãy thử lại.",
+    "favoriteFailed": "Không cập nhật được yêu thích. Đã hoàn lại.",
+    "trashFailed": "Không chuyển được vào Thùng rác. Tệp vẫn ở trong thư viện.",
+    "renameFailed": "Không đổi được tên. Hãy thử lại.",
+    "tagsFailed": "Không lưu được thẻ. Hãy thử lại."
+  },
+  "status": {
+    "trashed": "Đã chuyển \"{{title}}\" vào Thùng rác.",
+    "renamed": "Đã đổi tên thành \"{{title}}\".",
+    "tagsSaved": "Đã lưu thẻ.",
+    "favorited": "Đã thêm \"{{title}}\" vào yêu thích.",
+    "unfavorited": "Đã bỏ \"{{title}}\" khỏi yêu thích.",
+    "downloadStarted": "Đã bắt đầu tải xuống."
+  }
+}
