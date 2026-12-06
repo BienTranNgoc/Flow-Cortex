@@ -30,7 +30,7 @@ FRAME_PATTERN = "track_frame_%05d.jpg"
 
 def frame_name(index: int) -> str:
     """The file name of decoded frame `index` (`FRAME_PATTERN` filled in)."""
-    return FRAME_PATTERN % index
+    return FRAME_PATTERN % (index,)  # a tuple operand: a string format, never a modulo by `index`
 
 
 @dataclass(frozen=True)
