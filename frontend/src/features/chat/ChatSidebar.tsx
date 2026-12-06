@@ -235,6 +235,9 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
         <Link to="/chat/history" className="chat-link" onClick={onClose}>
           {t('chat.list.history')}
         </Link>
+        <Link to="/chat/memory" className="chat-link" onClick={onClose}>
+          {t('chat.list.memory')}
+        </Link>
         {!nothingPinned && (
           <section aria-labelledby="chat-sidebar-pinned" className="chat-section">
             <h3 id="chat-sidebar-pinned" className="chat-section__title">

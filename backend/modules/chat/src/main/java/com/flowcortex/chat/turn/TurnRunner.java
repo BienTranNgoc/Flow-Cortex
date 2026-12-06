@@ -2,6 +2,8 @@ package com.flowcortex.chat.turn;
 
 import com.flowcortex.chat.cards.Attachments;
 import com.flowcortex.chat.config.ChatProperties;
+import com.flowcortex.chat.memory.MemoryDue;
+import com.flowcortex.chat.personal.MemberContext;
 import com.flowcortex.chat.quota.ChatQuota;
 import com.flowcortex.chat.tools.ChatTools;
 import com.flowcortex.chat.tools.ToolContext;
@@ -52,13 +54,18 @@ public class TurnRunner {
     private final Clock clock;
     private final ChatTools tools;
     private final JsonMapper jsonMapper;
+    private final MemberContext memberContext;
+    private final MemoryDue memoryDue;
     private final ThreadPoolExecutor executor;
     private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
 
     TurnRunner(TurnStore store, ChatEvents events, LlmChatClient llm, ChatQuota quota, ChatTelemetry telemetry,
-            ChatProperties properties, Clock clock, ChatTools tools, JsonMapper jsonMapper) {
+            ChatProperties properties, Clock clock, ChatTools tools, JsonMapper jsonMapper,
+            MemberContext memberContext, MemoryDue memoryDue) {
         this.tools = tools;
         this.jsonMapper = jsonMapper;
+        this.memberContext = memberContext;
+        this.memoryDue = memoryDue;
         this.store = store;
         this.events = events;
         this.llm = llm;
@@ -107,7 +114,7 @@ public class TurnRunner {
             }
             LlmChatRequest request = ChatPromptBuilder.request(properties.model(),
                     store.window(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW), job.language(),
-                    tools.declarations(), properties.maxOutputTokens(), properties.thinkingBudget());
+                    memberBlock(job), tools.declarations(), properties.maxOutputTokens(), properties.thinkingBudget());
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
             ToolRounds.Result result = ToolRounds.run(llm, request, tools, context, listener,
@@ -168,6 +175,27 @@ public class TurnRunner {
         }
         events.updated(job.conversationId(), job.assistantId());
         telemetry.turn(status, errorCode == null ? "none" : errorCode, inputTokens, outputTokens, started);
+        turnEnded(job, status);
+    }
+
+    /** Only the winner of the terminal write gets here; the schedule of what the chat learns never fails the turn. */
+    private void turnEnded(TurnJob job, String status) {
+        try {
+            memoryDue.turnEnded(job.conversationId(), status, clock.instant());
+        } catch (RuntimeException e) {
+            LOG.error("chat.memory outcome=turn_ended_failed", e);
+        }
+    }
+
+    /** The member block of the instruction; empty when it cannot be built, so the turn runs without it. */
+    private String memberBlock(TurnJob job) {
+        try {
+            String block = memberContext.block(job.ownerId(), job.conversationId());
+            return block == null ? "" : block;
+        } catch (RuntimeException e) {
+            LOG.warn("chat.personal part=block outcome=read_failed error={}", e.getClass().getSimpleName());
+            return "";
+        }
     }
 
     private void refund(TurnJob job) {

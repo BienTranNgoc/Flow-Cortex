@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { chatProblem } from './chatProblem';
 import { Composer } from './Composer';
+import { useOpening } from './memory/useChatMemory';
+import { openingKey } from './openingKey';
 import { useCreateConversation } from './useConversations';
 
 /** `/chat` without an id: an empty thread whose first message creates the conversation. */
@@ -11,11 +13,12 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
   const create = useCreateConversation();
   const problem = create.error ? chatProblem(create.error, t) : null;
   const chatOff = !chatEnabled || problem?.kind === 'disabled';
+  const greeting = openingKey(useOpening());
 
   return (
     <>
       <div className="chat-thread">
-        <p className="chat-thread__empty">{t('chat.thread.empty')}</p>
+        {greeting && <p className="chat-opening">{t(greeting)}</p>}
       </div>
       {chatOff ? (
         <p className="chat-off" role="status">

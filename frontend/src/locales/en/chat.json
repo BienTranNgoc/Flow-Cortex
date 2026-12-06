@@ -14,6 +14,7 @@
     "loadFailed": "Could not load your conversations.",
     "retry": "Retry",
     "history": "History",
+    "memory": "What Nodi remembers",
     "pinned": "Pinned",
     "folders": "Folders",
     "recent": "Recent",
@@ -176,6 +177,39 @@
     "outputs": "Results:",
     "results": "Open results",
     "open": "Open run"
+  },
+  "memory": {
+    "title": "What Nodi remembers",
+    "intro": "Facts Nodi learned from your chats to help you better. Delete any you do not want kept.",
+    "toChat": "Back to chat",
+    "off": "Nodi is not learning new things from your chats right now. What it already remembers is listed below and you can still delete it.",
+    "loading": "Loading what Nodi remembers…",
+    "loadFailed": "Could not load what Nodi remembers.",
+    "retry": "Retry",
+    "empty": "Nodi does not remember anything about you yet.",
+    "listLabel": "Remembered facts",
+    "deleteOne": "Delete {{label}}",
+    "deleteOneFailed": "Could not delete this fact. Please try again.",
+    "deleteAll": "Delete all",
+    "time": {
+      "justNow": "Just now",
+      "minutes_one": "{{count}} minute ago",
+      "minutes_other": "{{count}} minutes ago",
+      "hours_one": "{{count}} hour ago",
+      "hours_other": "{{count}} hours ago",
+      "yesterday": "Yesterday"
+    },
+    "deleteAllDialog": {
+      "title": "Delete everything Nodi remembers?",
+      "text": "All remembered facts will be deleted and Nodi will not learn from your earlier messages. This cannot be undone.",
+      "failed": "Could not delete what Nodi remembers."
+    }
+  },
+  "opening": {
+    "new": "Welcome! Tell me what you would like to make and I can suggest a workflow to start with.",
+    "activating": "You are all set up. Tell me what you would like to make and I will help you run your first workflow.",
+    "returning": "Welcome back. What would you like to continue or make today?",
+    "neutral": "Ask anything, or describe what you want to create."
   },
   "problems": {
     "notFound": "This conversation no longer exists.",

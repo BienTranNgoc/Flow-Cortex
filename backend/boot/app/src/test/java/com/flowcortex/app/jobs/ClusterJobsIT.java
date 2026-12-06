@@ -319,6 +319,7 @@ class ClusterJobsIT extends AbstractPostgresBootTest {
             Map<String, Long> expected = Map.ofEntries(
                     Map.entry("jobs.publication-resubmitter", 60_000L),
                     Map.entry("workflow.lease-reaper", 30_000L),
+                    Map.entry("chat.memory-learning", 30_000L),
                     Map.entry("workflow.discovery-stats", 600_000L),
                     Map.entry("workflow.batch-dispatch", 5_000L),
                     Map.entry("workflow.schedule-tick", 60_000L),

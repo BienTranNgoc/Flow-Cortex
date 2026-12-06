@@ -14,6 +14,7 @@
     "loadFailed": "Không tải được các cuộc trò chuyện của bạn.",
     "retry": "Thử lại",
     "history": "Lịch sử",
+    "memory": "Nodi nhớ gì về bạn",
     "pinned": "Đã ghim",
     "folders": "Thư mục",
     "recent": "Gần đây",
@@ -176,6 +177,39 @@
     "outputs": "Kết quả:",
     "results": "Mở kết quả",
     "open": "Mở lượt chạy"
+  },
+  "memory": {
+    "title": "Nodi nhớ gì về bạn",
+    "intro": "Những điều Nodi học được từ các cuộc trò chuyện để hỗ trợ bạn tốt hơn. Xoá bất kỳ điều nào bạn không muốn giữ.",
+    "toChat": "Quay lại trò chuyện",
+    "off": "Hiện Nodi không học thêm điều mới từ các cuộc trò chuyện của bạn. Những gì Nodi đã nhớ vẫn được liệt kê bên dưới và bạn vẫn có thể xoá.",
+    "loading": "Đang tải những gì Nodi nhớ…",
+    "loadFailed": "Không tải được những gì Nodi nhớ.",
+    "retry": "Thử lại",
+    "empty": "Nodi chưa nhớ điều gì về bạn.",
+    "listLabel": "Các điều được nhớ",
+    "deleteOne": "Xoá {{label}}",
+    "deleteOneFailed": "Không thể xoá mục này. Vui lòng thử lại.",
+    "deleteAll": "Xoá tất cả",
+    "time": {
+      "justNow": "Vừa xong",
+      "minutes_one": "{{count}} phút trước",
+      "minutes_other": "{{count}} phút trước",
+      "hours_one": "{{count}} giờ trước",
+      "hours_other": "{{count}} giờ trước",
+      "yesterday": "Hôm qua"
+    },
+    "deleteAllDialog": {
+      "title": "Xoá mọi điều Nodi nhớ?",
+      "text": "Mọi điều được nhớ sẽ bị xoá và Nodi sẽ không học từ các tin nhắn trước đó của bạn. Không thể hoàn tác.",
+      "failed": "Không thể xoá những gì Nodi nhớ."
+    }
+  },
+  "opening": {
+    "new": "Chào mừng bạn! Hãy cho mình biết bạn muốn tạo gì, mình có thể gợi ý một quy trình để bắt đầu.",
+    "activating": "Bạn đã thiết lập xong. Hãy cho mình biết bạn muốn tạo gì, mình sẽ giúp bạn chạy quy trình đầu tiên.",
+    "returning": "Chào mừng bạn quay lại. Hôm nay bạn muốn tiếp tục hay tạo gì?",
+    "neutral": "Hỏi bất cứ điều gì, hoặc mô tả bạn muốn tạo gì."
   },
   "problems": {
     "notFound": "Cuộc trò chuyện này không còn tồn tại.",
