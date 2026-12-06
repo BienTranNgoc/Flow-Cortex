@@ -4066,6 +4066,20 @@ export interface UpdateDriveItemRequest {
   textValue?: string;
 }
 
+export interface UsageRequest {
+  usageEnabled: boolean;
+}
+
+export interface ConnectorListItem {
+  provider?: string;
+  kind?: string;
+  state?: string;
+  account?: string;
+  usageEnabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface TelegramDefaultChatRequest {
   chatId: number;
 }
@@ -5600,6 +5614,13 @@ export interface GoogleHealth {
   valid?: boolean;
   email?: string;
   reason?: string;
+}
+
+export interface ConnectorDirectoryEntry {
+  key?: string;
+  label?: string;
+  auth?: string;
+  state?: string;
 }
 
 export interface ChatFolderList {
@@ -17301,24 +17322,24 @@ export const recommendJobsForCv = async (
   });
 };
 
-export type refreshChatsResponse200 = {
+export type refreshTelegramChatsResponse200 = {
   data: TelegramChatList;
   status: 200;
 };
 
-export type refreshChatsResponseSuccess = refreshChatsResponse200 & {
+export type refreshTelegramChatsResponseSuccess = refreshTelegramChatsResponse200 & {
   headers: Headers;
 };
-export type refreshChatsResponse = refreshChatsResponseSuccess;
+export type refreshTelegramChatsResponse = refreshTelegramChatsResponseSuccess;
 
-export const getRefreshChatsUrl = () => {
+export const getRefreshTelegramChatsUrl = () => {
   return `/api/v1/connectors/telegram/refresh-chats`;
 };
 
-export const refreshChats = async (
+export const refreshTelegramChats = async (
   telegramRefreshChatsRequest?: TelegramRefreshChatsRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<refreshChatsResponse> => {
+): Promise<refreshTelegramChatsResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17338,7 +17359,7 @@ export const refreshChats = async (
     }
     return headers;
   };
-  return customFetch<refreshChatsResponse>(getRefreshChatsUrl(), {
+  return customFetch<refreshTelegramChatsResponse>(getRefreshTelegramChatsUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17346,24 +17367,24 @@ export const refreshChats = async (
   });
 };
 
-export type connectResponse200 = {
+export type connectTelegramResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type connectResponseSuccess = connectResponse200 & {
+export type connectTelegramResponseSuccess = connectTelegramResponse200 & {
   headers: Headers;
 };
-export type connectResponse = connectResponseSuccess;
+export type connectTelegramResponse = connectTelegramResponseSuccess;
 
-export const getConnectUrl = () => {
+export const getConnectTelegramUrl = () => {
   return `/api/v1/connectors/telegram/connect`;
 };
 
-export const connect = async (
+export const connectTelegram = async (
   telegramConnectRequest: TelegramConnectRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<connectResponse> => {
+): Promise<connectTelegramResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17383,7 +17404,7 @@ export const connect = async (
     }
     return headers;
   };
-  return customFetch<connectResponse>(getConnectUrl(), {
+  return customFetch<connectTelegramResponse>(getConnectTelegramUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17414,24 +17435,24 @@ export const listHttpConnectors = async (
   });
 };
 
-export type saveResponse200 = {
+export type saveHttpConnectorResponse200 = {
   data: Saved;
   status: 200;
 };
 
-export type saveResponseSuccess = saveResponse200 & {
+export type saveHttpConnectorResponseSuccess = saveHttpConnectorResponse200 & {
   headers: Headers;
 };
-export type saveResponse = saveResponseSuccess;
+export type saveHttpConnectorResponse = saveHttpConnectorResponseSuccess;
 
-export const getSaveUrl = () => {
+export const getSaveHttpConnectorUrl = () => {
   return `/api/v1/connectors/http`;
 };
 
-export const save = async (
+export const saveHttpConnector = async (
   saveRequest: SaveRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<saveResponse> => {
+): Promise<saveHttpConnectorResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17451,7 +17472,7 @@ export const save = async (
     }
     return headers;
   };
-  return customFetch<saveResponse>(getSaveUrl(), {
+  return customFetch<saveHttpConnectorResponse>(getSaveHttpConnectorUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -22834,24 +22855,79 @@ export const updateDriveItem = async (
   });
 };
 
-export type setDefaultChatResponse200 = {
-  data: TelegramDefaultChat;
+export type disconnectConnectorResponse200 = {
+  data: void;
   status: 200;
 };
 
-export type setDefaultChatResponseSuccess = setDefaultChatResponse200 & {
+export type disconnectConnectorResponseSuccess = disconnectConnectorResponse200 & {
   headers: Headers;
 };
-export type setDefaultChatResponse = setDefaultChatResponseSuccess;
+export type disconnectConnectorResponse = disconnectConnectorResponseSuccess;
 
-export const getSetDefaultChatUrl = () => {
-  return `/api/v1/connectors/telegram/default-chat`;
+export const getDisconnectConnectorUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
 };
 
-export const setDefaultChat = async (
-  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+export const disconnectConnector = async (
+  provider: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<setDefaultChatResponse> => {
+): Promise<disconnectConnectorResponse> => {
+  return customFetch<disconnectConnectorResponse>(getDisconnectConnectorUrl(provider), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setConnectorUsageResponse200 = {
+  data: ConnectorListItem;
+  status: 200;
+};
+
+export type setConnectorUsageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setConnectorUsageResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setConnectorUsageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setConnectorUsageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type setConnectorUsageResponseSuccess = setConnectorUsageResponse200 & {
+  headers: Headers;
+};
+export type setConnectorUsageResponseError = (
+  | setConnectorUsageResponse400
+  | setConnectorUsageResponse403
+  | setConnectorUsageResponse404
+  | setConnectorUsageResponse503
+) & {
+  headers: Headers;
+};
+
+export type setConnectorUsageResponse =
+  setConnectorUsageResponseSuccess | setConnectorUsageResponseError;
+
+export const getSetConnectorUsageUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
+};
+
+export const setConnectorUsage = async (
+  provider: string,
+  usageRequest: UsageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setConnectorUsageResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -22871,7 +22947,52 @@ export const setDefaultChat = async (
     }
     return headers;
   };
-  return customFetch<setDefaultChatResponse>(getSetDefaultChatUrl(), {
+  return customFetch<setConnectorUsageResponse>(getSetConnectorUsageUrl(provider), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usageRequest),
+  });
+};
+
+export type setTelegramDefaultChatResponse200 = {
+  data: TelegramDefaultChat;
+  status: 200;
+};
+
+export type setTelegramDefaultChatResponseSuccess = setTelegramDefaultChatResponse200 & {
+  headers: Headers;
+};
+export type setTelegramDefaultChatResponse = setTelegramDefaultChatResponseSuccess;
+
+export const getSetTelegramDefaultChatUrl = () => {
+  return `/api/v1/connectors/telegram/default-chat`;
+};
+
+export const setTelegramDefaultChat = async (
+  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setTelegramDefaultChatResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setTelegramDefaultChatResponse>(getSetTelegramDefaultChatUrl(), {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -26820,22 +26941,56 @@ export const getContentDocumentPublication = async (
   );
 };
 
-export type readResponse200 = {
+export type listConnectorsResponse200 = {
+  data: ConnectorListItem[];
+  status: 200;
+};
+
+export type listConnectorsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorsResponseSuccess = listConnectorsResponse200 & {
+  headers: Headers;
+};
+export type listConnectorsResponseError = listConnectorsResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorsResponse = listConnectorsResponseSuccess | listConnectorsResponseError;
+
+export const getListConnectorsUrl = () => {
+  return `/api/v1/connectors`;
+};
+
+export const listConnectors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorsResponse> => {
+  return customFetch<listConnectorsResponse>(getListConnectorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type readTelegramConnectionResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type readResponseSuccess = readResponse200 & {
+export type readTelegramConnectionResponseSuccess = readTelegramConnectionResponse200 & {
   headers: Headers;
 };
-export type readResponse = readResponseSuccess;
+export type readTelegramConnectionResponse = readTelegramConnectionResponseSuccess;
 
-export const getReadUrl = () => {
+export const getReadTelegramConnectionUrl = () => {
   return `/api/v1/connectors/telegram`;
 };
 
-export const read = async (options?: Parameters<typeof customFetch>[1]): Promise<readResponse> => {
-  return customFetch<readResponse>(getReadUrl(), {
+export const readTelegramConnection = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readTelegramConnectionResponse> => {
+  return customFetch<readTelegramConnectionResponse>(getReadTelegramConnectionUrl(), {
     ...options,
     method: 'GET',
   });
@@ -27239,6 +27394,39 @@ export const googleCallback = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<googleCallbackResponse> => {
   return customFetch<googleCallbackResponse>(getGoogleCallbackUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listConnectorDirectoryResponse200 = {
+  data: ConnectorDirectoryEntry[];
+  status: 200;
+};
+
+export type listConnectorDirectoryResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorDirectoryResponseSuccess = listConnectorDirectoryResponse200 & {
+  headers: Headers;
+};
+export type listConnectorDirectoryResponseError = listConnectorDirectoryResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorDirectoryResponse =
+  listConnectorDirectoryResponseSuccess | listConnectorDirectoryResponseError;
+
+export const getListConnectorDirectoryUrl = () => {
+  return `/api/v1/connectors/directory`;
+};
+
+export const listConnectorDirectory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorDirectoryResponse> => {
+  return customFetch<listConnectorDirectoryResponse>(getListConnectorDirectoryUrl(), {
     ...options,
     method: 'GET',
   });
@@ -29779,30 +29967,6 @@ export const revoke = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<revokeResponse> => {
   return customFetch<revokeResponse>(getRevokeUrl(id), {
-    ...options,
-    method: 'DELETE',
-  });
-};
-
-export type disconnectResponse200 = {
-  data: void;
-  status: 200;
-};
-
-export type disconnectResponseSuccess = disconnectResponse200 & {
-  headers: Headers;
-};
-export type disconnectResponse = disconnectResponseSuccess;
-
-export const getDisconnectUrl = (provider: string) => {
-  return `/api/v1/connectors/${provider}`;
-};
-
-export const disconnect = async (
-  provider: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<disconnectResponse> => {
-  return customFetch<disconnectResponse>(getDisconnectUrl(provider), {
     ...options,
     method: 'DELETE',
   });

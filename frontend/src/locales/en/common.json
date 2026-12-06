@@ -156,32 +156,5 @@
       "approveOnRun": "<strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays <em>Waiting for review</em> on the run page until you act.",
       "byoProvider": "<strong>Bring your own AI provider.</strong> Add a key on the <integrationsLink>Integrations</integrationsLink> page; any workflow that needs that model will pick it up automatically."
     }
-  },
-  "integrations": {
-    "title": "Integrations",
-    "subtitle": "Bring the AI providers and social accounts your workflows depend on. Keys stay on your account and are reused across every run.",
-    "tabsLegend": "Integration categories",
-    "tabs": {
-      "models": "AI providers",
-      "social": "Social accounts"
-    },
-    "category": {
-      "text": "Text LLMs",
-      "media": "Media / Video AI",
-      "audio": "Audio & Voice AI",
-      "social": "Social"
-    },
-    "maskedKey": "API key (masked)",
-    "connected": "Connected",
-    "notConnected": "Not connected",
-    "reconnectNeeded": "Reconnect needed",
-    "lastUsed": "last used {{when}}",
-    "lastUsedHoursAgo": "2h ago",
-    "lastUsedYesterday": "yesterday",
-    "rotateKey": "Rotate key",
-    "addKey": "Add key",
-    "noHandle": "— not connected —",
-    "manage": "Manage",
-    "connect": "Connect"
   }
 }

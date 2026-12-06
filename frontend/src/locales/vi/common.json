@@ -156,32 +156,5 @@
       "approveOnRun": "<strong>Duyệt một bước.</strong> Khi lượt chạy tới bước duyệt, nó ở trạng thái <em>Chờ duyệt</em> trên trang lượt chạy cho tới khi bạn xử lý.",
       "byoProvider": "<strong>Dùng nhà cung cấp AI của riêng bạn.</strong> Thêm khóa trên trang <integrationsLink>Tích hợp</integrationsLink>; mọi quy trình cần mô hình đó sẽ tự động dùng nó."
     }
-  },
-  "integrations": {
-    "title": "Tích hợp",
-    "subtitle": "Kết nối các nhà cung cấp AI và tài khoản mạng xã hội mà quy trình của bạn cần. Khóa được lưu trong tài khoản của bạn và dùng lại cho mọi lượt chạy.",
-    "tabsLegend": "Nhóm tích hợp",
-    "tabs": {
-      "models": "Nhà cung cấp AI",
-      "social": "Tài khoản mạng xã hội"
-    },
-    "category": {
-      "text": "LLM văn bản",
-      "media": "AI media / video",
-      "audio": "AI âm thanh và giọng nói",
-      "social": "Mạng xã hội"
-    },
-    "maskedKey": "Khóa API (đã che)",
-    "connected": "Đã kết nối",
-    "notConnected": "Chưa kết nối",
-    "reconnectNeeded": "Cần kết nối lại",
-    "lastUsed": "dùng lần cuối {{when}}",
-    "lastUsedHoursAgo": "2 giờ trước",
-    "lastUsedYesterday": "hôm qua",
-    "rotateKey": "Đổi khóa",
-    "addKey": "Thêm khóa",
-    "noHandle": "— chưa kết nối —",
-    "manage": "Quản lý",
-    "connect": "Kết nối"
   }
 }

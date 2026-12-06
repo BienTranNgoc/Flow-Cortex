@@ -241,6 +241,15 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Chips: `control-h` tall, fully rounded, `card-edge` edge; pressed is a `primary` fill with `primary-foreground` text.
 - Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius, in a grid of `repeat(auto-fill, minmax(min(100%, 280px), 1fr))`, so a narrow screen stacks them. A focused card takes `focus-ring`.
 
+### Integrations
+
+- Page: as wide as `--content-max` and centred. A toolbar like Explore's (search field and `All`, `Connected`, `Not connected` chips) sits above a grid of `repeat(auto-fill, minmax(min(100%, 17rem), 1fr))`, one column below 640px.
+- Card: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius; a 40px `paper-3` logo tile, the name in `ink`, a state badge, an `ink-3` description, the account in `ink-2`, then the actions. Coming soon is `paper-3` with `ink-3` text, announced as a disabled group, with no button.
+- State badges are fully rounded: Connected `green` on `green-soft`; Needs reconnect and Turned off `warning` on `warning-soft`; Not connected and Coming soon `ink-3` on `paper-3`. A turned-off card offers Disconnect only.
+- Buttons keep `control-h` (`hit-min` below 1024px); Connect and Reconnect are `primary` fill, disabled is flat `paper-3` with `ink-4`. The usage switch is a `role="switch"` with a `line-2` track that fills `primary` when on and holds still while its request is in flight.
+- Outcome line (Google result): a `role="status"` bar, `green` on `green-soft` for success, `red` on `red-soft` for a failure, `paper-2` for cancelled.
+- Dialogs: native modal on `paper-3`, `line` edge, `md` radius, `shadow`, `min(34rem, 100vw − 2rem)` wide, title and Close in the head. Disconnect and replace ask inline in a `red`-edged `paper-2` panel naming the integration and account; secrets are `type="password"` fields that empty after every send.
+
 ## Do's and Don'ts
 
 - Do take every colour from a token; no literal colour outside `tokens.css`.

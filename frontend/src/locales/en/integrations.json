@@ -1,0 +1,168 @@
+{
+  "title": "Integrations",
+  "subtitle": "Connect the accounts your workflows read from and send to. Secrets stay on the server and are never shown again.",
+  "search": {
+    "label": "Search integrations",
+    "placeholder": "Search integrations"
+  },
+  "filters": {
+    "label": "Filter integrations",
+    "all": "All",
+    "connected": "Connected",
+    "notConnected": "Not connected"
+  },
+  "state": {
+    "connected": "Connected",
+    "needsReconnect": "Needs reconnect",
+    "notConnected": "Not connected",
+    "turnedOff": "Turned off",
+    "comingSoon": "Coming soon"
+  },
+  "cards": {
+    "google": {
+      "description": "Read and write Google Drive files and Sheets from your workflows."
+    },
+    "telegram": {
+      "description": "Send messages to your Telegram chats through your own bot."
+    },
+    "http": {
+      "description": "Call any HTTPS API with a bearer token, header or query key."
+    },
+    "gmail": {
+      "description": "Read and send email from your workflows."
+    },
+    "zalo": {
+      "description": "Send Zalo messages from your workflows."
+    },
+    "facebook": {
+      "description": "Publish to your Facebook pages."
+    },
+    "tiktok": {
+      "description": "Publish videos to your TikTok account."
+    },
+    "youtube": {
+      "description": "Upload videos to your YouTube channel."
+    }
+  },
+  "count_one": "{{count}} connection",
+  "count_other": "{{count}} connections",
+  "actions": {
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "connecting": "Connecting…",
+    "manage": "Manage",
+    "details": "Details",
+    "disconnect": "Disconnect"
+  },
+  "landing": {
+    "connected": "Google is connected.",
+    "cancelled": "Google connection cancelled. Nothing changed.",
+    "scopeMissing": "The Drive and Sheets permissions were not granted. Connect again with both boxes ticked.",
+    "turnedOff": "Google is turned off right now. Try again later.",
+    "failed": "Google could not be connected. Try again."
+  },
+  "connectFailed": "The connection could not be started. Try again.",
+  "load": {
+    "directoryError": "The integrations could not be loaded.",
+    "connectionsError": "Your connections could not be loaded.",
+    "retry": "Retry"
+  },
+  "empty": {
+    "catalogue": "No integrations are available yet."
+  },
+  "noMatch": {
+    "message": "No integration matches “{{query}}”.",
+    "clear": "Clear search"
+  },
+  "filterEmpty": {
+    "message": "Nothing here with this filter.",
+    "seeAll": "See all"
+  },
+  "usage": {
+    "label": "Use {{provider}} in runs",
+    "hint": "Off pauses every run step that uses this connection.",
+    "failed": "The switch could not be changed. Try again."
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "disconnect": {
+    "confirm": "Disconnect {{provider}} {{account}}? Runs that use it will stop working until you connect again.",
+    "confirmNoAccount": "Disconnect {{provider}}? Runs that use it will stop working until you connect again.",
+    "keep": "Keep connection",
+    "yes": "Disconnect",
+    "busy": "Disconnecting…",
+    "failed": "The connection could not be removed. Try again.",
+    "done": "{{provider}} disconnected."
+  },
+  "google": {
+    "title": "Google",
+    "account": "Account"
+  },
+  "telegram": {
+    "title": "Telegram",
+    "account": "Bot",
+    "tokenLabel": "Bot token",
+    "tokenHint": "Create a bot with @BotFather and paste its token here. It is stored encrypted and never shown again.",
+    "connect": "Connect bot",
+    "connecting": "Connecting…",
+    "connectFailed": "The bot could not be connected. Check the token and try again.",
+    "connected": "Telegram connected.",
+    "loading": "Loading chats…",
+    "readFailed": "The bot details could not be loaded.",
+    "chats": "Chats",
+    "noChats": "No chat found yet. Message your bot, then refresh, or add a chat by id.",
+    "refresh": "Refresh chats",
+    "refreshing": "Refreshing…",
+    "refreshFailed": "The chats could not be refreshed. Try again.",
+    "needsUsage": "Turn the switch on to refresh or add chats.",
+    "chatId": "Chat id",
+    "chatTitle": "Chat title",
+    "chatIdInvalid": "Enter the chat id as a whole number, for example -100123.",
+    "addChat": "Add chat",
+    "adding": "Adding…",
+    "addFailed": "The chat could not be added. Try again.",
+    "defaultChat": "Default chat",
+    "defaultChatNone": "Choose a chat",
+    "defaultChatHint": "Choose a default chat so messages know where to go.",
+    "defaultFailed": "The default chat could not be set. Try again."
+  },
+  "http": {
+    "title": "Custom API",
+    "listLoading": "Loading connections…",
+    "listFailed": "Your Custom API connections could not be loaded.",
+    "empty": "No Custom API connection yet.",
+    "listLabel": "Saved connections",
+    "authType": {
+      "bearer": "Bearer token",
+      "header": "Header",
+      "query": "Query parameter"
+    },
+    "formTitle": "Add a connection",
+    "key": "Key",
+    "keyHint": "A short name your steps use, for example notion-main.",
+    "label": "Label",
+    "baseUrl": "Base URL",
+    "baseUrlHint": "https only, for example https://api.example.com/v1.",
+    "auth": "Authentication",
+    "headerName": "Header name",
+    "paramName": "Parameter name",
+    "token": "Token",
+    "save": "Save connection",
+    "saving": "Saving…",
+    "saveFailed": "The connection could not be saved. Check the fields and try again.",
+    "saved": "{{key}} saved.",
+    "replaceTitle": "Replace {{key}}?",
+    "replace": "{{key}} already exists. Saving replaces its URL and token.",
+    "replaceHeaders": "{{key}} also holds the extra headers {{headers}}. They will be removed.",
+    "replaceKeep": "Keep existing",
+    "replaceYes": "Replace",
+    "delete": "Delete",
+    "deleteConfirm": "Delete {{key}}? Runs that use it will stop working.",
+    "deleteKeep": "Keep",
+    "deleteYes": "Delete connection",
+    "deleting": "Deleting…",
+    "deleteFailed": "The connection could not be deleted. Try again.",
+    "deleted": "{{key}} deleted."
+  }
+}
