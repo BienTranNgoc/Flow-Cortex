@@ -7,6 +7,14 @@
     "active": "Đang chạy",
     "paused": "Đã tạm dừng"
   },
+  "pauseReason": {
+    "workflowUnavailable": "Lịch này đã bị tạm dừng vì bạn không còn chạy được quy trình của nó.",
+    "workflowIncomplete": "Đã tạm dừng: quy trình chưa hoàn chỉnh. Hãy hoàn thiện rồi tiếp tục.",
+    "textInputOnly": "Đã tạm dừng: quy trình giờ bắt đầu từ một tệp tải lên mà lịch không thể cung cấp.",
+    "connectorNotOwned": "Đã tạm dừng: quy trình dùng một kết nối của thành viên khác.",
+    "ruleInvalid": "Đã tạm dừng: không đọc được quy tắc thời gian. Hãy lưu lại lịch.",
+    "unknown": "Lịch này đã bị hệ thống tạm dừng."
+  },
   "frequency": {
     "daily": "Hằng ngày",
     "weekly": "Hằng tuần",
