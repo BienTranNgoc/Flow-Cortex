@@ -1,10 +1,8 @@
 package com.flowcortex.app.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doReturn;
 
 import com.flowcortex.app.media.ImageFixtures;
-import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.user.api.UserView;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -28,8 +26,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.util.AopTestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -57,12 +53,8 @@ class ScriptRevisionApprovalIT extends AbstractWorkflowHttpIT {
     @Autowired
     private AmqpAdmin amqpAdmin;
 
-    @MockitoSpyBean
-    private MediaJobs mediaJobs;
-
     @BeforeEach
-    void enableMediaEngineAndDrainProviderQueues() {
-        doReturn(true).when(AopTestUtils.<MediaJobs>getUltimateTargetObject(mediaJobs)).isEnabled();
+    void drainProviderQueues() {
         amqpAdmin.purgeQueue("provider.jobs", false);
     }
 
