@@ -7,6 +7,7 @@ import { PageHeading } from '../../app/PageHeading';
 import { StatusPill } from '../../app/StatusPill';
 import { TableRegion } from '../../app/TableRegion';
 import { usePageTitle } from '../../app/usePageTitle';
+import { CapabilityStatePill, ResolutionPill } from './CatalogPills';
 import { DescriptorsView } from './DescriptorsView';
 import { useCapabilities } from './useModelCatalog';
 import './modelCatalog.css';
@@ -42,6 +43,8 @@ function CapabilitiesTab({
     capability: t('modelCatalog.capabilities.columns.capability'),
     category: t('modelCatalog.capabilities.columns.category'),
     group: t('modelCatalog.capabilities.columns.group'),
+    state: t('modelCatalog.capabilities.columns.state'),
+    resolution: t('modelCatalog.capabilities.columns.resolution'),
     models: t('modelCatalog.capabilities.columns.models'),
     engine: t('modelCatalog.capabilities.columns.engine'),
   };
@@ -76,6 +79,8 @@ function CapabilitiesTab({
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.group}
                 </th>
+                <th scope="col">{columns.state}</th>
+                <th scope="col">{columns.resolution}</th>
                 <th scope="col">{columns.models}</th>
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.engine}
@@ -98,6 +103,15 @@ function CapabilitiesTab({
                   </td>
                   <td data-label={columns.group} className="model-catalog-col-extra">
                     {t(`modelCatalog.groups.${row.uiGroup}`, { defaultValue: row.uiGroup })}
+                  </td>
+                  <td data-label={columns.state}>
+                    <CapabilityStatePill enabled={row.enabled} />
+                  </td>
+                  <td data-label={columns.resolution}>
+                    <ResolutionPill
+                      status={row.resolution.status}
+                      modelKey={row.resolution.modelKey}
+                    />
                   </td>
                   <td data-label={columns.models}>
                     {t('modelCatalog.capabilities.modelsValue', {
