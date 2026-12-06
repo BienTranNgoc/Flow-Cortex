@@ -89,6 +89,16 @@ class MediaExternalizationConfigTest {
     }
 
     @Test
+    void anOverlayJobGetsTheSameTraceableIds() {
+        MessageProperties sent = ids.postProcessMessage(job(null), null, "media", "overlay.job")
+                .getMessageProperties();
+
+        assertThat(sent.getMessageId()).isEqualTo(jobId.toString());
+        assertThat(sent.getCorrelationId()).isEqualTo(runId.toString());
+        assertThat(sent.getHeaders()).containsEntry("baggage", "runId=" + runId);
+    }
+
+    @Test
     void videoClipsLeaveOnTheVideoKeyAndOtherProviderJobsOnTheJobKey() {
         EventExternalizationConfiguration configuration = new MediaExternalizationConfig().mediaExternalization();
 

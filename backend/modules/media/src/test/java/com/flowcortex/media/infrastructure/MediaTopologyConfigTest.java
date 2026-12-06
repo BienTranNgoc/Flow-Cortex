@@ -97,12 +97,40 @@ class MediaTopologyConfigTest {
         for (MediaCapability capability : MediaCapability.values()) {
             String expected = switch (capability) {
                 case SEPARATE_AUDIO -> "audio.job";
-                case RENDER_VIDEO, COMPOSE_DUB -> "render.job";
                 case FETCH_VIDEO -> "fetch.job";
+                case CLEAN_OVERLAY, DERIVE, REFRAME -> "overlay.job";
+                case RENDER_VIDEO, COMPOSE_DUB, STILL, FLIP, GRADE_MATCH, CONCAT_VIDEO, CAPTION_BURN -> "render.job";
                 default -> "job";
             };
             assertThat(MediaTopologyConfig.mediaJobKey(capability)).as(capability.value()).isEqualTo(expected);
         }
+    }
+
+    @Test
+    void aCapabilityWithoutALaneLandsOnTheDefaultQueue() {
+        for (MediaCapability capability : List.of(MediaCapability.INSPECT, MediaCapability.CONTACT_SHEET,
+                MediaCapability.DETECT_SHOTS)) {
+            assertThat(MediaTopologyConfig.mediaJobKey(capability)).as(capability.value()).isEqualTo("job");
+        }
+    }
+
+    @Test
+    void declaresTheOverlayLaneLikeTheDefaultJobQueue() {
+        Declarables topology = new MediaTopologyConfig().mediaTopology(properties());
+
+        assertThat(argumentsOf(topology, "media.overlay.jobs")).containsOnly(
+                Map.entry("x-queue-type", "quorum"),
+                Map.entry("x-delivery-limit", 3),
+                Map.entry("x-dead-letter-exchange", "media.dlx"),
+                Map.entry("x-consumer-timeout", Duration.ofMinutes(20).toMillis()));
+        assertThat(topology.getDeclarablesByType(Queue.class))
+                .extracting(Queue::getName)
+                .contains("media.overlay.jobs.dlq");
+        assertThat(topology.getDeclarablesByType(Binding.class))
+                .extracting(Binding::getDestination, Binding::getExchange, Binding::getRoutingKey)
+                .contains(
+                        tuple("media.overlay.jobs", "media", "overlay.job"),
+                        tuple("media.overlay.jobs.dlq", "media.dlx", "overlay.job"));
     }
 
     private static Map<String, Object> argumentsOf(Declarables topology, String name) {

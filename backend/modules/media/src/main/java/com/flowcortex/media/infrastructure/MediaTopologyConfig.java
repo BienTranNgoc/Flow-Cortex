@@ -52,10 +52,13 @@ class MediaTopologyConfig {
     static final String AUDIO_JOBS = "media.audio.jobs";
     /** Mirrored by {@code MEDIA_QUEUES} in {@code worker/src/flowcortex_worker/roles.py}. */
     static final String FETCH_JOBS = "media.fetch.jobs";
+    /** Mirrored by {@code MEDIA_QUEUES} in {@code worker/src/flowcortex_worker/roles.py}. */
+    static final String OVERLAY_JOBS = "media.overlay.jobs";
     static final String JOB_KEY = "job";
     static final String RENDER_JOB_KEY = "render.job";
     static final String AUDIO_JOB_KEY = "audio.job";
     static final String FETCH_JOB_KEY = "fetch.job";
+    static final String OVERLAY_JOB_KEY = "overlay.job";
     static final String RESULT_KEY = "result";
     static final String PROGRESS_KEY = "progress";
     static final String PROVIDER_EXCHANGE = "provider";
@@ -74,9 +77,20 @@ class MediaTopologyConfig {
     static final String PROVIDER_VIDEO_JOBS = "provider.video.jobs";
     static final String VIDEO_JOB_KEY = "video.job";
     private static final String VIDEO_CAPABILITY = "generate_video";
-    /** Capabilities that run for minutes and so travel on the render lane, not the default queue. */
-    private static final Set<MediaCapability> RENDER_LANE =
-            EnumSet.of(MediaCapability.RENDER_VIDEO, MediaCapability.COMPOSE_DUB);
+    /**
+     * Capabilities that run for minutes and so travel on the render lane, not the default queue: each
+     * is one libx264 encode of a whole clip.
+     */
+    private static final Set<MediaCapability> RENDER_LANE = EnumSet.of(
+            MediaCapability.RENDER_VIDEO, MediaCapability.COMPOSE_DUB, MediaCapability.STILL,
+            MediaCapability.FLIP, MediaCapability.GRADE_MATCH, MediaCapability.CONCAT_VIDEO,
+            MediaCapability.CAPTION_BURN);
+    /**
+     * Capabilities that need the overlay runtime (OpenCV, the vision child, LaMa and YuNet): the
+     * render pool lacks them, so no other capability shares this lane.
+     */
+    private static final Set<MediaCapability> OVERLAY_LANE = EnumSet.of(
+            MediaCapability.CLEAN_OVERLAY, MediaCapability.DERIVE, MediaCapability.REFRAME);
     /** CPU-bound audio analysis runs on its own worker pool, apart from the default and render lanes. */
     private static final Set<MediaCapability> AUDIO_LANE = EnumSet.of(MediaCapability.SEPARATE_AUDIO);
     /** The one lane whose worker may reach the internet, so no other capability shares it. */
@@ -116,12 +130,18 @@ class MediaTopologyConfig {
                 .deadLetterExchange(DEAD_LETTER_EXCHANGE)
                 .withArgument("x-consumer-timeout", properties.consumerTimeout().toMillis())
                 .build();
+        Queue overlayJobs = QueueBuilder.durable(OVERLAY_JOBS).quorum()
+                .deliveryLimit(JOB_DELIVERY_LIMIT)
+                .deadLetterExchange(DEAD_LETTER_EXCHANGE)
+                .withArgument("x-consumer-timeout", properties.consumerTimeout().toMillis())
+                .build();
         Queue results = QueueBuilder.durable(RESULTS).quorum().deadLetterExchange(DEAD_LETTER_EXCHANGE).build();
         Queue progress = QueueBuilder.durable(PROGRESS).quorum().deadLetterExchange(DEAD_LETTER_EXCHANGE).build();
         Queue jobsDlq = QueueBuilder.durable(JOBS + ".dlq").quorum().build();
         Queue renderJobsDlq = QueueBuilder.durable(RENDER_JOBS + ".dlq").quorum().build();
         Queue audioJobsDlq = QueueBuilder.durable(AUDIO_JOBS + ".dlq").quorum().build();
         Queue fetchJobsDlq = QueueBuilder.durable(FETCH_JOBS + ".dlq").quorum().build();
+        Queue overlayJobsDlq = QueueBuilder.durable(OVERLAY_JOBS + ".dlq").quorum().build();
         Queue resultsDlq = QueueBuilder.durable(RESULTS + ".dlq").quorum().build();
         Queue progressDlq = QueueBuilder.durable(PROGRESS + ".dlq").quorum().build();
         DirectExchange provider = ExchangeBuilder.directExchange(PROVIDER_EXCHANGE).durable(true)
@@ -179,7 +199,10 @@ class MediaTopologyConfig {
                 bind(audioJobsDlq, deadLetters, AUDIO_JOB_KEY),
                 fetchJobs, fetchJobsDlq,
                 bind(fetchJobs, media, FETCH_JOB_KEY),
-                bind(fetchJobsDlq, deadLetters, FETCH_JOB_KEY));
+                bind(fetchJobsDlq, deadLetters, FETCH_JOB_KEY),
+                overlayJobs, overlayJobsDlq,
+                bind(overlayJobs, media, OVERLAY_JOB_KEY),
+                bind(overlayJobsDlq, deadLetters, OVERLAY_JOB_KEY));
     }
 
     /** The routing key a media job of {@code capability} is published with. */
@@ -189,6 +212,9 @@ class MediaTopologyConfig {
         }
         if (FETCH_LANE.contains(capability)) {
             return FETCH_JOB_KEY;
+        }
+        if (OVERLAY_LANE.contains(capability)) {
+            return OVERLAY_JOB_KEY;
         }
         return RENDER_LANE.contains(capability) ? RENDER_JOB_KEY : JOB_KEY;
     }
