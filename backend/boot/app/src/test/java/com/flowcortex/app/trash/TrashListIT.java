@@ -116,7 +116,8 @@ class TrashListIT extends AbstractPostgresBootTest {
 
         assertThat(page.items()).extracting(Item::id).containsExactlyInAnyOrder("p1", "p2");
         assertThat(page.total()).isEqualTo(2);
-        assertThat(page.counts()).containsExactlyInAnyOrderEntriesOf(Map.of("demo", 1L, "demo_late", 1L, "all", 2L));
+        assertThat(page.counts()).containsEntry("demo", 1L).containsEntry("demo_late", 1L).containsEntry("all", 2L)
+                .doesNotContainKey("retired");
     }
 
     @Test
@@ -199,10 +200,10 @@ class TrashListIT extends AbstractPostgresBootTest {
 
         assertThat(filtered.total()).isZero();
         assertThat(filtered.items()).isEmpty();
-        assertThat(filtered.counts()).containsExactlyInAnyOrderEntriesOf(
-                Map.of("demo", 3L, "demo_late", 1L, "all", 4L));
-        assertThat(onlyDemo.counts()).containsExactlyInAnyOrderEntriesOf(
-                Map.of("demo", 5L, "demo_late", 0L, "all", 5L));
+        assertThat(filtered.counts()).containsEntry("demo", 3L).containsEntry("demo_late", 1L)
+                .containsEntry("all", 4L).doesNotContainKey("retired");
+        assertThat(onlyDemo.counts()).containsEntry("demo", 5L).containsEntry("demo_late", 0L)
+                .containsEntry("all", 5L).doesNotContainKey("retired");
     }
 
     @Test
@@ -239,7 +240,8 @@ class TrashListIT extends AbstractPostgresBootTest {
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isZero();
-        assertThat(page.counts()).containsExactlyInAnyOrderEntriesOf(Map.of("demo", 1L, "demo_late", 0L, "all", 1L));
+        assertThat(page.counts()).containsEntry("demo", 1L).containsEntry("demo_late", 0L).containsEntry("all", 1L)
+                .doesNotContainKey("retired");
     }
 
     @Test

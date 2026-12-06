@@ -4,5 +4,6 @@ package com.flowcortex.space.api;
 public enum SpaceAction {
     SPACE_READ,
     ENTITY_READ,
-    ENTITY_WRITE
+    ENTITY_WRITE,
+    ASSET_WRITE
 }
