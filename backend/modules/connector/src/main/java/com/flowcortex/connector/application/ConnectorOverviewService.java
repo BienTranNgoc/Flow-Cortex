@@ -54,11 +54,12 @@ public class ConnectorOverviewService {
      * so a provider with a switch of its own cannot be flipped past it.
      */
     public Item setUsage(UUID memberId, String provider, boolean enabled) {
+        boolean switchOn = ConnectorDirectory.switchOn(provider, google.enabled(), telegram.enabled());
+        access.requireMember(memberId, switchOn);
         if (!ConnectorCredentials.PROVIDER_PATTERN.matcher(provider).matches()) {
             throw ConnectorException.of(Reason.NOT_CONNECTED);
         }
-        Granted granted = access.manage(memberId, provider,
-                ConnectorDirectory.switchOn(provider, google.enabled(), telegram.enabled()), false);
+        Granted granted = access.manage(memberId, provider, switchOn, false);
         if (ConnectorListing.item(granted.connection()).isEmpty()) {
             throw ConnectorException.of(Reason.NOT_CONNECTED);
         }

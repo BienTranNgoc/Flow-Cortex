@@ -152,6 +152,15 @@ class ConnectorOverviewServiceTest {
     }
 
     @Test
+    void aSuspendedMemberWithAMalformedProviderIsSuspendedNotNotConnected() {
+        when(users.findById(member)).thenThrow(new AccessDeniedException("suspended"));
+
+        assertRefusal(() -> service(true, true).setUsage(member, "Bad!", true), Reason.SUSPENDED);
+
+        verifyNoInteractions(credentials);
+    }
+
+    @Test
     void theListKeepsTheStoreOrderAndDropsARowItCannotClassify() {
         when(credentials.list(member, true)).thenReturn(List.of(
                 row("google", false, true, Map.of("email", "ana@example.com")),

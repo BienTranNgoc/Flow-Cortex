@@ -10,6 +10,8 @@ const DIRECTORY = 'GET /api/v1/connectors/directory';
 const LIST = 'GET /api/v1/connectors';
 const USAGE = 'PATCH /api/v1/connectors/google';
 const TELEGRAM_CONNECT = 'POST /api/v1/connectors/telegram/connect';
+const TELEGRAM_READ = 'GET /api/v1/connectors/telegram';
+const TELEGRAM_USAGE = 'PATCH /api/v1/connectors/telegram';
 
 const ENTRIES = [
   { key: 'google', label: 'Google', auth: 'oauth2', state: 'available' },
@@ -23,6 +25,14 @@ const GOOGLE = {
   kind: 'google',
   state: 'connected',
   account: 'mai@example.com',
+  usageEnabled: true,
+};
+
+const TELEGRAM = {
+  provider: 'telegram',
+  kind: 'telegram',
+  state: 'connected',
+  account: 'nodi_bot',
   usageEnabled: true,
 };
 
@@ -123,6 +133,57 @@ describe('IntegrationsPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Telegram' })).toBeInTheDocument();
     expect(calls.filter((call) => call.path === '/api/v1/connectors/directory')).toHaveLength(1);
+  });
+
+  it('offers the placeholder chat while the server sends a null default chat', async () => {
+    stubApi({
+      [DIRECTORY]: { status: 200, body: ENTRIES },
+      [LIST]: { status: 200, body: [TELEGRAM] },
+      [TELEGRAM_READ]: {
+        status: 200,
+        body: {
+          state: 'awaiting_chat',
+          botUsername: 'nodi_bot',
+          chats: [{ id: 42, title: 'Team' }],
+          defaultChatId: null,
+        },
+      },
+    });
+    const user = userEvent.setup();
+
+    renderPage();
+    const telegram = (await screen.findByRole('heading', { name: 'Telegram' })).closest('li');
+    await user.click(within(telegram as HTMLElement).getByRole('button', { name: 'Manage' }));
+
+    const select = await screen.findByRole('combobox', { name: 'Default chat' });
+    expect(within(select).getByRole('option', { name: 'Choose a chat' })).toBeInTheDocument();
+    expect(select).toHaveValue('');
+  });
+
+  it('closes the Telegram dialog when its bot is removed elsewhere', async () => {
+    let list: FakeReply = { status: 200, body: [TELEGRAM] };
+    stubApi({
+      [DIRECTORY]: { status: 200, body: ENTRIES },
+      [LIST]: () => list,
+      [TELEGRAM_READ]: {
+        status: 200,
+        body: { state: 'ready', botUsername: 'nodi_bot', chats: [], defaultChatId: null },
+      },
+      [TELEGRAM_USAGE]: () => {
+        list = { status: 200, body: [] };
+        return { status: 404, body: { status: 404, detail: 'Not connected.' } };
+      },
+    });
+    const user = userEvent.setup();
+
+    renderPage();
+    const telegram = (await screen.findByRole('heading', { name: 'Telegram' })).closest('li');
+    await user.click(within(telegram as HTMLElement).getByRole('button', { name: 'Manage' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Telegram', hidden: true });
+    await user.click(await within(dialog).findByRole('switch', { name: 'Use Telegram in runs' }));
+
+    await waitFor(() => expect(screen.queryAllByRole('switch', { name: 'Use Telegram in runs' })).toHaveLength(0));
+    expect(screen.queryByLabelText('Bot token')).toBeNull();
   });
 
   it('sends the Telegram token once and leaves the field empty', async () => {

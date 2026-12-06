@@ -6,7 +6,7 @@ import {
   unwrap,
 } from '@flow-cortex/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConnectorDialog } from './ConnectorDialog';
 import { refreshConnectors, refusalMessage, TELEGRAM_KEY } from './connectorActions';
@@ -34,6 +34,21 @@ export function TelegramConnectionDialog({
 }: Readonly<TelegramConnectionDialogProps>) {
   const { t } = useTranslation();
   const connected = card?.state === 'connected';
+  const turnedOff = card?.state === 'turned_off';
+  const wasConnected = useRef(false);
+
+  // A bot that was connected while the dialog was open and is gone now, or a provider turned off, closes the
+  // dialog instead of dropping the member into the token form.
+  useEffect(() => {
+    if (!open) {
+      wasConnected.current = false;
+    } else if (connected) {
+      wasConnected.current = true;
+    } else if (wasConnected.current || turnedOff) {
+      onClose();
+    }
+  }, [open, connected, turnedOff, onClose]);
+
   return (
     <ConnectorDialog open={open} title={t('integrations.telegram.title')} onClose={onClose}>
       {card &&
@@ -198,7 +213,7 @@ function ConnectedBot({
                   setDefault.mutate(Number(event.target.value));
                 }}
               >
-                {read.data.defaultChatId === undefined && (
+                {read.data.defaultChatId == null && (
                   <option value="" disabled>
                     {t('integrations.telegram.defaultChatNone')}
                   </option>
