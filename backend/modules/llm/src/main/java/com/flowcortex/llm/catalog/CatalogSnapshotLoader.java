@@ -1,7 +1,6 @@
 package com.flowcortex.llm.catalog;
 
 import com.flowcortex.llm.catalog.CatalogCapabilityRepository.CapabilityFlag;
-import com.flowcortex.llm.catalog.CatalogModelRepository.ModelFields;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.HashMap;
 import java.util.List;
@@ -101,13 +100,7 @@ class CatalogSnapshotLoader {
         for (CapabilityFlag flag : capabilities.findAllBy()) {
             capabilityOn.put(flag.getCapability(), flag.getEnabled());
         }
-        List<ModelRow> rows = models.findAllByOrderByCapabilityAscModelKeyAsc().stream().map(CatalogSnapshotLoader::row)
-                .toList();
+        List<ModelRow> rows = models.findAllByOrderByCapabilityAscModelKeyAsc().stream().map(ModelRow::of).toList();
         return CatalogSnapshot.of(capabilityOn, rows);
-    }
-
-    private static ModelRow row(ModelFields fields) {
-        return new ModelRow(fields.getCapability(), fields.getModelKey(), fields.getProviderKey(), fields.getMode(),
-                fields.getEnabled(), fields.getNotImplemented());
     }
 }
