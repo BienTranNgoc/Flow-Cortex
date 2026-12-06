@@ -9,6 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.flowcortex.chat.config.ChatProperties;
+import com.flowcortex.chat.tools.ChatSurface;
+import com.flowcortex.chat.tools.SurfaceProfiles;
 import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmTool;
@@ -43,6 +45,9 @@ class ChatTurnIT extends ChatItSupport {
 
     @Autowired
     private ChatProperties properties;
+
+    @Autowired
+    private SurfaceProfiles profiles;
 
     record FirstMessage(String text, List<Att> attachments) {
     }
@@ -92,6 +97,24 @@ class ChatTurnIT extends ChatItSupport {
     }
 
     @Test
+    void aToolTheModelInventsIsRefusedAndTheTurnStillEndsDone() {
+        UserView owner = member("turn-unknown-tool");
+        UUID conversation = conversation(owner.id(), "Thread");
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(
+                new LlmChatOutcome.ToolCall("delete_everything", "{}", "sig-1"))), text("Trying."));
+        stub.script(finished(), text("I cannot do that."));
+
+        Sent sent = sendOk(login(owner.email()), conversation, "wipe it");
+        awaitStatus(sent.assistantMessageId(), "done");
+
+        assertThat(stub.requests).hasSize(2);
+        assertThat(stub.requests.get(1).turns()).contains(new LlmTurn.FunctionResult("delete_everything",
+                "{\"error\":\"tool-not-allowed\",\"tool\":\"delete_everything\"}"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM chat_message WHERE conversation_id = ? "
+                + "AND kind = 'card'", Integer.class, conversation)).isZero();
+    }
+
+    @Test
     void memberTextReachesTheModelInsideDelimitersWithTheMarkersStrippedInTheRequestLanguage() {
         UserView owner = member("turn-prompt");
         UUID conversation = conversation(owner.id(), "Thread");
@@ -108,6 +131,7 @@ class ChatTurnIT extends ChatItSupport {
         assertThat(request.systemInstruction()).isNotBlank();
         assertThat(request.tools()).extracting(LlmTool::name)
                 .containsExactly("find_workflows", "propose_run", "run_status");
+        assertThat(request.tools()).isEqualTo(profiles.declarations(ChatSurface.MEMBER_CHAT));
         assertThat(request.language()).isEqualTo("vi");
         assertThat(request.model()).isEqualTo(properties.model());
     }
