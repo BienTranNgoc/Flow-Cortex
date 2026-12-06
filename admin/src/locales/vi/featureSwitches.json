@@ -40,6 +40,10 @@
     "drive": {
       "label": "Ổ đĩa",
       "help": "Thành viên có thể dùng trang Ổ đĩa và không gian cá nhân."
+    },
+    "schedules": {
+      "label": "Lịch chạy",
+      "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
     }
   }
 }

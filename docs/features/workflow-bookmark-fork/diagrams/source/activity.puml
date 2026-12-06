@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở danh sách hoặc trang workflow;
+if (Thao tác?) then (Lưu / bỏ lưu)
+  :Nhấn nút lưu;
+  |Giao diện|
+  :Đổi trạng thái ngay (optimistic);
+  :Gửi PUT bookmark;
+  |Hệ thống|
+  if (Workflow còn hiển thị?) then (Có)
+    :Ghi trạng thái và trả lại giá trị hiện tại;
+    |Giao diện|
+    :Làm mới danh sách workflow;
+  else (Không, 404)
+    |Giao diện|
+    :Hoàn tác, báo không còn khả dụng;
+    :Bỏ workflow khỏi danh sách đệm;
+  endif
+else (Sao chép)
+  |Thành viên|
+  :Nhấn nút sao chép;
+  |Giao diện|
+  :Khóa nút và gửi POST fork;
+  |Hệ thống|
+  if (Được phép sao chép?) then (Có)
+    :Tạo bản nháp mới của thành viên;
+    |Giao diện|
+    :Chuyển sang trang bản nháp mới;
+  else (Không)
+    |Giao diện|
+    :Hiện thông báo theo mã lỗi\n(403, 404, 409, 422);
+    if (Lỗi làm đổi điều kiện hiển thị?) then (Có)
+      :Tải lại workflow hoặc ẩn nút;
+    endif
+  endif
+endif
+|Thành viên|
+stop
+@enduml

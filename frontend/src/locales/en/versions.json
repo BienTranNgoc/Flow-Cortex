@@ -1,1 +1,101 @@
-{}
+{
+  "panel": {
+    "title": "Versions",
+    "show": "Show versions",
+    "hide": "Hide versions",
+    "loading": "Loading versions",
+    "empty": "No versions yet.",
+    "retry": "Retry",
+    "backToList": "Back to workflows",
+    "loadMore": "Load more",
+    "loadingMore": "Loading...",
+    "versionHeading": "Version {{n}}",
+    "published": "Published",
+    "pinned": "Pinned",
+    "released": "Released {{date}}",
+    "noChangelog": "No description",
+    "restoredFrom": "Restored from version {{n}}"
+  },
+  "source": {
+    "manual": "Saved",
+    "publish": "Publish",
+    "rollback": "Rollback",
+    "hotfix": "Hotfix"
+  },
+  "actions": {
+    "save": "Save version",
+    "saving": "Saving...",
+    "changelog": "Changelog (optional)",
+    "hotfix": "Hotfix",
+    "hotfixing": "Applying...",
+    "note": "Hotfix note (optional)",
+    "rename": "Rename",
+    "renameLabel": "Changelog of version {{n}}",
+    "renameSave": "Save changelog",
+    "renaming": "Saving...",
+    "cancel": "Cancel",
+    "setPublished": "Set as published",
+    "settingPublished": "Publishing...",
+    "counter": "{{count}} of 200 characters"
+  },
+  "rollback": {
+    "button": "Roll back",
+    "title": "Roll back to version {{n}}?",
+    "text": "The live draft steps and name will be overwritten by this version. Save a version first if you want to keep the current draft.",
+    "confirm": "Roll back",
+    "cancel": "Cancel"
+  },
+  "diff": {
+    "open": "Compare versions",
+    "title": "Compare versions",
+    "source": "From",
+    "target": "To",
+    "choose": "Choose...",
+    "draft": "Draft (live)",
+    "published": "Published",
+    "version": "Version {{n}}",
+    "run": "Show differences",
+    "close": "Close",
+    "loading": "Loading differences",
+    "skeleton": "Step contents are hidden because you do not own this workflow.",
+    "nameChanged": "Name: {{before}} to {{after}}",
+    "noChanges": "No differences.",
+    "tableLabel": "Step differences between the two versions",
+    "step": "Step",
+    "type": "Type",
+    "change": "Change",
+    "fields": "Changed fields",
+    "status": {
+      "added": "Added",
+      "removed": "Removed",
+      "modified": "Changed",
+      "moved": "Moved"
+    }
+  },
+  "pin": {
+    "button": "Pin",
+    "title": "Pin version {{n}}",
+    "reason": "Reason (optional)",
+    "confirm": "Pin this version",
+    "cancel": "Cancel",
+    "banner": "You run version {{n}}",
+    "unpin": "Unpin",
+    "unpinning": "Unpinning..."
+  },
+  "deduplicated": "Nothing changed since the last version.",
+  "deduplicatedRollback": "The draft already matched this version.",
+  "errors": {
+    "workflowGone": "This workflow is no longer available.",
+    "notOwner": "Only the owner can change this workflow.",
+    "readOnly": "This is a built-in workflow and cannot be changed.",
+    "versionGone": "That version no longer exists.",
+    "notRenameable": "Only saved and hotfix versions can be renamed.",
+    "notInWorkflow": "That is not an available version of this workflow.",
+    "ownerPin": "The owner always runs the live draft and cannot pin a version.",
+    "tooLong": "At most 200 characters.",
+    "sideInvalid": "Choose draft, published or a version number.",
+    "draftOwnerOnly": "Only the owner can compare the live draft.",
+    "noPublished": "This workflow has no published version yet.",
+    "failed": "Something went wrong. Try again."
+  }
+}

@@ -1,0 +1,380 @@
+/* ===== Entry on the workflow page ======================================= */
+
+.batch-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+/* ===== Buttons, links, inputs ============================================ */
+
+.batch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.batch-btn--primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.batch-btn--quiet {
+  background: transparent;
+}
+
+.batch-btn:disabled,
+.batch-btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.batch-btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.batch-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.batch-select,
+.batch-input,
+.batch-textarea {
+  padding: 0 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+}
+
+.batch-select,
+.batch-input {
+  min-height: var(--target-min);
+}
+
+.batch-textarea {
+  min-height: calc(var(--target-min) * 3);
+  padding: 0.5rem 0.75rem;
+  resize: vertical;
+}
+
+.batch-file {
+  min-height: var(--target-min);
+  padding: 0.5rem 0;
+  color: var(--ink);
+}
+
+.batch-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.batch-tab[aria-selected='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--ink);
+}
+
+.batch-btn:focus-visible,
+.batch-link:focus-visible,
+.batch-select:focus-visible,
+.batch-input:focus-visible,
+.batch-textarea:focus-visible,
+.batch-file:focus-visible,
+.batch-tab:focus-visible,
+.batch-check input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ===== Start dialog ======================================================= */
+
+.batch-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.25rem;
+  overflow-y: auto;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.batch-dialog h2 {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-card-title);
+}
+
+.batch-dialog__lede {
+  margin: 0 0 0.75rem;
+  color: var(--ink-2);
+}
+
+.batch-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.batch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.batch-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.batch-help,
+.batch-counter {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+}
+
+.batch-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+}
+
+.batch-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.batch-error {
+  margin: 0;
+  color: var(--pill-error-fg);
+  font-size: 0.88rem;
+}
+
+.batch-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--red);
+  border-radius: var(--radius-md);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.batch-alert p {
+  margin: 0;
+}
+
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ===== Status pill ======================================================== */
+
+.batch-pill {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-full);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.batch-pill--running,
+.batch-pill--completed {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.batch-pill--completed_with_errors,
+.batch-pill--failed {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* ===== Batch list page ==================================================== */
+
+.batch-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: var(--content-max, 1440px);
+  margin: 0 auto;
+}
+
+.batch-page__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.batch-page__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.batch-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.batch-page__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--card-surface);
+}
+
+.batch-page__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.batch-page__name {
+  overflow-wrap: anywhere;
+}
+
+.batch-page__meta {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.batch-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ===== Batch detail page ================================================== */
+
+.batch-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: var(--content-max, 1440px);
+  margin: 0 auto;
+}
+
+.batch-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.batch-detail__meta {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.batch-progress {
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-full);
+  background: var(--paper-2);
+}
+
+.batch-progress__fill {
+  height: 100%;
+  background: var(--primary);
+}
+
+.batch-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+
+.batch-reason {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+/* ===== Rows table ========================================================= */
+
+.batch-rows__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.batch-rows__scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.batch-rows__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.batch-rows__table th,
+.batch-rows__table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.batch-rows__input {
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+.batch-rows__error {
+  color: var(--pill-error-fg);
+}

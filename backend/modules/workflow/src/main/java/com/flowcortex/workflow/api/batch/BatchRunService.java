@@ -21,8 +21,13 @@ public interface BatchRunService {
      */
     BatchView create(UUID callerId, UUID workflowId, CreateBatch request);
 
-    /** The caller's batches, newest first. */
-    PageView<BatchView> list(UUID callerId, int page, int size);
+    /**
+     * The caller's batches, newest first, optionally of one workflow ({@code null} for all) and of one status
+     * ({@code running}, {@code paused}, {@code completed}, {@code completed_with_errors} or {@code cancelled}).
+     * A workflow id that is not the caller's, or unknown, gives an empty page.
+     * @throws BatchRequestException (400) for any other {@code status}
+     */
+    PageView<BatchView> list(UUID callerId, UUID workflowId, String status, int page, int size);
 
     BatchView get(UUID callerId, UUID batchId);
 

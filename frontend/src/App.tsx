@@ -46,6 +46,10 @@ import { LegalIndexPage } from './features/legal/LegalIndexPage';
 import { LegalLayout } from './features/legal/LegalLayout';
 import { LegalVersionPage } from './features/legal/LegalVersionPage';
 import { RunHistoryPage } from './features/runHistory/RunHistoryPage';
+import { BatchDetailPage } from './features/batches/BatchDetailPage';
+import { BatchesPage } from './features/batches/BatchesPage';
+import { SchedulesFeatureGate } from './features/schedules/SchedulesFeatureGate';
+import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
@@ -197,6 +201,16 @@ export function App() {
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
               <Route path="runs" element={<RunHistoryPage />} />
+              <Route
+                path="runs/schedules"
+                element={
+                  <SchedulesFeatureGate>
+                    <SchedulesPage />
+                  </SchedulesFeatureGate>
+                }
+              />
+              <Route path="runs/batches" element={<BatchesPage />} />
+              <Route path="runs/batches/:batchId" element={<BatchDetailPage />} />
               <Route path="runs/:runId" element={<RunProgressPage />} />
               <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />

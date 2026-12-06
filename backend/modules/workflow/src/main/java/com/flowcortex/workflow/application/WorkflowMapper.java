@@ -48,13 +48,21 @@ final class WorkflowMapper {
     static WorkflowView toWorkflowView(Workflow workflow, List<WorkflowStep> steps, Predicate<String> isRemoteType,
             Predicate<String> isAvailableType, Predicate<String> snapshotsRunInputs, UUID publishedVersionId,
             Integer servedVersion) {
+        return toWorkflowView(workflow, steps, isRemoteType, isAvailableType, snapshotsRunInputs, publishedVersionId,
+                servedVersion, false);
+    }
+
+    /** {@code bookmarked} is whether the viewer saved the workflow; the builders that do not know it pass false. */
+    static WorkflowView toWorkflowView(Workflow workflow, List<WorkflowStep> steps, Predicate<String> isRemoteType,
+            Predicate<String> isAvailableType, Predicate<String> snapshotsRunInputs, UUID publishedVersionId,
+            Integer servedVersion, boolean bookmarked) {
         return new WorkflowView(workflow.getId(), workflow.getOwnerId(), workflow.getName(), workflow.getVisibility(),
                 workflow.getCreatedAt(), workflow.getUpdatedAt(),
                 steps.stream().map(step -> toStepView(step, isRemoteType)).toList(),
                 steps.stream().map(WorkflowStep::getType).allMatch(isAvailableType),
                 wire(workflow.getStatus().name()), publishedVersionId, servedVersion, workflow.isAllowFork(),
                 workflow.getForkCount(), workflow.getForkedFromId(), startInput(steps, snapshotsRunInputs),
-                workflow.isGenerateInsight());
+                workflow.isGenerateInsight(), bookmarked);
     }
 
     private static String startInput(List<WorkflowStep> steps, Predicate<String> snapshotsRunInputs) {
@@ -85,7 +93,7 @@ final class WorkflowMapper {
                                 step.mode(), null, null))
                         .toList(),
                 view.available(), view.status(), view.publishedVersionId(), view.servedVersion(), view.allowFork(),
-                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight());
+                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked());
     }
 
     static WorkflowStepView toStepView(WorkflowStep step, Predicate<String> isRemoteType) {

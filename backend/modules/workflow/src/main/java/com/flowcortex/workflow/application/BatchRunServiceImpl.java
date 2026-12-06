@@ -106,8 +106,13 @@ class BatchRunServiceImpl implements BatchRunService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageView<BatchView> list(UUID callerId, int page, int size) {
-        Page<BatchWithWorkflowName> found = batches.findPageByOwner(callerId, null, PageRequest.of(page, size));
+    public PageView<BatchView> list(UUID callerId, UUID workflowId, String status, int page, int size) {
+        String stored = status == null ? null : BatchStatus.parse(status)
+                .orElseThrow(() -> new BatchRequestException("status",
+                        new LocalizedMessage("workflow.batch.listStatus.invalid")))
+                .value();
+        Page<BatchWithWorkflowName> found = batches.findPageByOwner(callerId, workflowId, stored,
+                PageRequest.of(page, size));
         Map<UUID, BatchRowCounts> counts = countsFor(found.stream().map(row -> row.batch().getId()).toList());
         return new PageView<>(found.stream()
                 .map(row -> view(row.batch(), row.workflowName(), counts.get(row.batch().getId())))

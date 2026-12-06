@@ -13,6 +13,8 @@ import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.schedule.ScheduleFireView;
 import com.flowcortex.workflow.api.schedule.ScheduleFrequency;
+import com.flowcortex.workflow.api.schedule.ScheduleListItemView;
+import com.flowcortex.workflow.api.schedule.ScheduleRequestException;
 import com.flowcortex.workflow.api.schedule.ScheduleService;
 import com.flowcortex.workflow.api.schedule.ScheduleView;
 import com.flowcortex.workflow.api.schedule.SetSchedule;
@@ -24,12 +26,14 @@ import com.flowcortex.workflow.infrastructure.ScheduleFireRepository;
 import com.flowcortex.workflow.infrastructure.ScheduleFireRow;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowScheduleRepository;
+import com.flowcortex.workflow.infrastructure.WorkflowScheduleRepository.ScheduleWithWorkflowName;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +56,7 @@ class ScheduleServiceImpl implements ScheduleService {
 
     private static final Logger LOG = LoggerFactory.getLogger(ScheduleServiceImpl.class);
     private static final int RESUME_ATTEMPTS = 3;
+    private static final Set<String> LIST_STATUSES = Set.of("active", "paused");
     private static final TypeReference<List<Object>> ARGS = new TypeReference<>() {
     };
 
@@ -112,6 +117,19 @@ class ScheduleServiceImpl implements ScheduleService {
     public ScheduleView get(UUID callerId, UUID workflowId) {
         requireEnabled();
         return view(own(callerId, workflowId));
+    }
+
+    @Override
+    public PageView<ScheduleListItemView> list(UUID callerId, String status, int page, int size) {
+        // Checked before the switch: a malformed status is a 400 whether or not schedules are turned on.
+        if (status != null && !LIST_STATUSES.contains(status)) {
+            throw new ScheduleRequestException("status", new LocalizedMessage("workflow.schedule.status.invalid"));
+        }
+        requireEnabled();
+        Page<ScheduleWithWorkflowName> rows = schedules.findPageVisible(callerId, status, PageRequest.of(page, size));
+        return new PageView<>(rows.stream()
+                .map(row -> new ScheduleListItemView(view(row.schedule()), row.workflowName())).toList(), page, size,
+                rows.getTotalElements());
     }
 
     @Override

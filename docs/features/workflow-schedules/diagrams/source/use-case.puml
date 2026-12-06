@@ -1,0 +1,16 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+rectangle "Lịch chạy workflow" {
+  usecase "UC-WF-SCH-01\nĐặt lịch cho workflow dạng văn bản" as Set
+  usecase "UC-WF-SCH-02\nTạm dừng, tiếp tục,\nchạy ngay, xóa lịch" as Manage
+  usecase "UC-WF-SCH-03\nXem lịch sử các lần chạy" as Fires
+  usecase "UC-WF-SCH-04\nXem mọi lịch của mình" as All
+}
+Member -- Set
+Member -- Manage
+Member -- Fires
+Member -- All
+@enduml

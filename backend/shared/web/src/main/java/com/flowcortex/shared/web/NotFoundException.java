@@ -9,10 +9,22 @@ package com.flowcortex.shared.web;
 public class NotFoundException extends RuntimeException implements LocalizedProblem {
 
     private final LocalizedMessage detail;
+    private final String code;
 
     public NotFoundException(LocalizedMessage detail) {
+        this(detail, null);
+    }
+
+    /** {@code code} is a stable machine code a client can branch on; {@code null} when the detail alone is the contract. */
+    public NotFoundException(LocalizedMessage detail, String code) {
         super(detail.toString());
         this.detail = detail;
+        this.code = code;
+    }
+
+    /** The machine code, or {@code null}. */
+    public String getCode() {
+        return code;
     }
 
     /** The bundle key for the problem detail. */
