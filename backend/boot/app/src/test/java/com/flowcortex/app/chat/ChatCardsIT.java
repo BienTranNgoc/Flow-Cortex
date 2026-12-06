@@ -1,6 +1,5 @@
 package com.flowcortex.app.chat;
 
-import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.finished;
 import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.text;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -601,7 +600,6 @@ class ChatCardsIT extends ChatItSupport {
         Att cup = new Att(UUID.randomUUID(), "cup.png");
         stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(new LlmChatOutcome.ToolCall("propose_run",
                 "{\"workflowId\":\"" + imageWorkflow.id() + "\"}", "sig-1"))), text("Let me set that up."));
-        stub.script(finished(), text("Check the card."));
 
         ResponseEntity<Sent> sent = restTemplate.exchange(BASE + "/" + conversation + "/messages", HttpMethod.POST,
                 new HttpEntity<>(new SendRequest("make a clip", List.of(cup)),
@@ -611,7 +609,7 @@ class ChatCardsIT extends ChatItSupport {
         await().atMost(WAIT).until(runner::idle);
 
         assertThat(jdbcTemplate.queryForObject("SELECT body FROM chat_message WHERE id = ?", String.class, answer))
-                .isEqualTo("Let me set that up.\n\nCheck the card.");
+                .isEqualTo("Let me set that up.");
         Map<String, Object> cardRow = jdbcTemplate.queryForMap("SELECT id, seq, role, status, payload::text AS p "
                 + "FROM chat_message WHERE conversation_id = ? AND kind = 'card'", conversation);
         assertThat(cardRow.get("seq")).isEqualTo(3);
@@ -619,11 +617,8 @@ class ChatCardsIT extends ChatItSupport {
         assertThat(cardRow.get("p").toString()).contains("\"state\": \"pending\"", "cup.png",
                 imageWorkflow.id().toString()).contains(cup.uploadId().toString());
         assertThat(events.updatesOf((UUID) cardRow.get("id"))).isEqualTo(1);
-        assertThat(stub.requests).hasSize(2);
-        assertThat(stub.requests.get(1).turns()).anySatisfy(turn -> assertThat(turn)
-                .isEqualTo(new LlmTurn.FunctionCall("propose_run",
-                        "{\"workflowId\":\"" + imageWorkflow.id() + "\"}", "sig-1")));
-        assertThat(stub.requests.get(1).turns()).anyMatch(LlmTurn.FunctionResult.class::isInstance);
+        // an approval-gated proposal pauses tool calling: the model is not called again this turn
+        assertThat(stub.requests).hasSize(1);
         assertThat(runsOf(owner)).isZero();
         assertThat(((LlmTurn.User) stub.requests.get(0).turns().getLast()).text()).contains("cup.png");
     }
