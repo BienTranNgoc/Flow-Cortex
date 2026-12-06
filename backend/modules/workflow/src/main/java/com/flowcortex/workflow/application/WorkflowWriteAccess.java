@@ -1,5 +1,6 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
@@ -13,8 +14,11 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -28,11 +32,20 @@ class WorkflowWriteAccess {
     private final WorkflowRepository workflowRepository;
     private final StepExecutorRegistry registry;
     private final Validator validator;
+    private final CapabilityModels capabilityModels;
 
+    /** Without a model read: no capability has a runnable model, so {@link #requirePins} refuses every pin. */
     WorkflowWriteAccess(WorkflowRepository workflowRepository, StepExecutorRegistry registry, Validator validator) {
+        this(workflowRepository, registry, validator, capabilities -> Map.of());
+    }
+
+    @Autowired
+    WorkflowWriteAccess(WorkflowRepository workflowRepository, StepExecutorRegistry registry, Validator validator,
+            CapabilityModels capabilityModels) {
         this.workflowRepository = workflowRepository;
         this.registry = registry;
         this.validator = validator;
+        this.capabilityModels = capabilityModels;
     }
 
     /**
@@ -89,6 +102,27 @@ class WorkflowWriteAccess {
                 validator.validate(new KnownStepTypes.Definition(steps, registry.knownTypes(),
                         registry.storedInputTypes(), registry.remoteTypes(), registry.ingestTypes(),
                         registry.iterateChildTypes(), StepFileOutputs.all()));
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
+    }
+
+    /**
+     * Judges the model pins the writes introduce or change ({@link StepPins}). Reads the runnable models once for
+     * the distinct types being judged, and not at all when no write holds a changed pin.
+     *
+     * @throws ConstraintViolationException one violation per refused pin, at {@code steps[i].config}
+     */
+    void requirePins(List<StepPins.PinnedWrite> writes) {
+        List<StepPins.PinnedWrite> judged = writes.stream()
+                .filter(write -> StepPins.judges(write.storedConfig(), write.sentConfig()))
+                .toList();
+        if (judged.isEmpty()) {
+            return;
+        }
+        Set<String> types = judged.stream().map(StepPins.PinnedWrite::type).collect(Collectors.toSet());
+        Set<ConstraintViolation<StepPins.Check>> violations =
+                validator.validate(new StepPins.Check(judged, capabilityModels.runnable(types)));
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
