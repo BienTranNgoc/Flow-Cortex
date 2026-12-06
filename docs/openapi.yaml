@@ -1849,42 +1849,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/admin/ai/capabilities/{capability}/enabled:
-    put:
-      tags:
-      - admin-ai-catalog-controller
-      operationId: switchAdminAiCatalogCapability
-      parameters:
-      - name: capability
-        in: path
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CatalogCapabilitySwitchRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CatalogCapability"
-        "400":
-          description: validation-failed (errors)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "404":
-          description: capability-not-found
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/capabilities/{capability}/model:
     get:
       tags:
@@ -1983,6 +1947,42 @@ paths:
           description: No Content
         "404":
           description: "capability-not-found, catalog-model-not-found"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/enabled:
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: switchAdminAiCatalogCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCapabilitySwitchRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
           content:
             application/problem+json:
               schema:
@@ -16521,13 +16521,6 @@ components:
       required:
       - runnableModelKeys
       - status
-    CatalogCapabilitySwitchRequest:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-      required:
-      - enabled
     CatalogModelReplaceRequest:
       type: object
       properties:
@@ -16697,6 +16690,13 @@ components:
       required:
       - knob
       - values
+    CatalogCapabilitySwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     DeletionBlockConditionUpdate:
       type: object
       properties:

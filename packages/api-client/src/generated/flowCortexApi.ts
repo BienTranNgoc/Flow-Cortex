@@ -1168,6 +1168,13 @@ export interface CatalogCapabilityRequest {
   uiIcon?: string;
 }
 
+export interface CatalogResolution {
+  status: string;
+  /** @nullable */
+  modelKey?: string | null;
+  runnableModelKeys: string[];
+}
+
 export interface CatalogCapability {
   capability: string;
   category: string;
@@ -1182,13 +1189,6 @@ export interface CatalogCapability {
   resolution: CatalogResolution;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface CatalogResolution {
-  status: string;
-  /** @nullable */
-  modelKey?: string | null;
-  runnableModelKeys: string[];
 }
 
 export interface CatalogCapabilitySwitchRequest {
@@ -1219,6 +1219,16 @@ export interface CatalogModelReplaceRequest {
   enabled?: boolean;
   notImplemented?: boolean;
 }
+
+export type CatalogModelAdapterStatus =
+  (typeof CatalogModelAdapterStatus)[keyof typeof CatalogModelAdapterStatus];
+
+export const CatalogModelAdapterStatus = {
+  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
+  READY: 'READY',
+} as const;
 
 export type ModelDescriptorInputModalitiesItem =
   (typeof ModelDescriptorInputModalitiesItem)[keyof typeof ModelDescriptorInputModalitiesItem];
@@ -1287,16 +1297,6 @@ export interface ModelDescriptor {
   /** @nullable */
   rateCardRef?: string | null;
 }
-
-export type CatalogModelAdapterStatus =
-  (typeof CatalogModelAdapterStatus)[keyof typeof CatalogModelAdapterStatus];
-
-export const CatalogModelAdapterStatus = {
-  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
-  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
-  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
-  READY: 'READY',
-} as const;
 
 export interface CatalogModel {
   capability: string;
