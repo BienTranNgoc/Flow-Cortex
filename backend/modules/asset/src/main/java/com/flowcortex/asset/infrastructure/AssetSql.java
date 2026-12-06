@@ -29,11 +29,11 @@ final class AssetSql {
     private AssetSql() {}
 
     /**
-     * Whether a row of {@code alias} is one the member can see: the caller's space. The single place
-     * the Trash conditions join in; every library read except usage goes through it.
+     * Whether a row of {@code alias} is one the member can see: the caller's space, not in the Trash. The single
+     * place the Trash conditions join in; every library read except usage goes through it.
      */
     static String listable(String alias) {
-        return alias(alias) + ".space_id = :spaceId";
+        return alias(alias) + ".space_id = :spaceId AND " + alias(alias) + ".deleted_at IS NULL";
     }
 
     /** {@link #ITEM_COLUMNS} for the alias. */
