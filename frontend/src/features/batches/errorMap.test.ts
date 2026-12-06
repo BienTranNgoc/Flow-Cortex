@@ -61,13 +61,22 @@ function expected(overrides: Partial<Shape> = {}): Omit<Shape, 'message'> {
 }
 
 const FAILED = ['Something went wrong. Try again.', 'Đã xảy ra lỗi. Hãy thử lại.'] as const;
-const CREDITS = ['Not enough credits for this batch.', 'Không đủ credit cho lượt chạy hàng loạt này.'] as const;
+const CREDITS = [
+  'Not enough credits for this batch.',
+  'Không đủ credit cho lượt chạy hàng loạt này.',
+] as const;
 const STATE = [
   'This batch is now completed.',
   'Lượt chạy hàng loạt này hiện ở trạng thái completed.',
 ] as const;
 
-function row(id: string, en: string, vi: string, read: (t: TFunction) => Shape, want: Omit<Shape, 'message'>): Row {
+function row(
+  id: string,
+  en: string,
+  vi: string,
+  read: (t: TFunction) => Shape,
+  want: Omit<Shape, 'message'>,
+): Row {
   return { id, en, vi, read, want };
 }
 
@@ -100,7 +109,10 @@ const ROWS: readonly Row[] = [
     'S4-4',
     CREDITS[0],
     CREDITS[1],
-    mapped(refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 }), 'create'),
+    mapped(
+      refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 }),
+      'create',
+    ),
     expected({ canAcknowledge: true }),
   ),
   row(
@@ -128,7 +140,10 @@ const ROWS: readonly Row[] = [
     'S4-8',
     'This workflow cannot run yet: step 2 is not fully configured.',
     'Quy trình này chưa thể chạy: bước 2 chưa được cấu hình đầy đủ.',
-    mapped(refused(422, { code: 'WORKFLOW_INCOMPLETE', errors: { step3: 'b', step2: 'a' } }), 'retry'),
+    mapped(
+      refused(422, { code: 'WORKFLOW_INCOMPLETE', errors: { step3: 'b', step2: 'a' } }),
+      'retry',
+    ),
     expected({ detail: 'server text' }),
   ),
   row(
@@ -145,9 +160,27 @@ const ROWS: readonly Row[] = [
     mapped(refused(404), 'get'),
     expected({ effect: 'batchGone' }),
   ),
-  row('S4-11', STATE[0], STATE[1], (t) => mapped(refused(409), 'pause', { status: 'completed' })(t), expected({ effect: 'refetch' })),
-  row('S4-12', STATE[0], STATE[1], (t) => mapped(refused(409), 'resume', { status: 'completed' })(t), expected({ effect: 'refetch' })),
-  row('S4-13', STATE[0], STATE[1], (t) => mapped(refused(409), 'cancel', { status: 'completed' })(t), expected({ effect: 'refetch' })),
+  row(
+    'S4-11',
+    STATE[0],
+    STATE[1],
+    (t) => mapped(refused(409), 'pause', { status: 'completed' })(t),
+    expected({ effect: 'refetch' }),
+  ),
+  row(
+    'S4-12',
+    STATE[0],
+    STATE[1],
+    (t) => mapped(refused(409), 'resume', { status: 'completed' })(t),
+    expected({ effect: 'refetch' }),
+  ),
+  row(
+    'S4-13',
+    STATE[0],
+    STATE[1],
+    (t) => mapped(refused(409), 'cancel', { status: 'completed' })(t),
+    expected({ effect: 'refetch' }),
+  ),
   row(
     'S4-14',
     'A batch can be retried once it has finished.',
@@ -173,7 +206,10 @@ const ROWS: readonly Row[] = [
     'S4-17',
     CREDITS[0],
     CREDITS[1],
-    mapped(refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 }), 'retry'),
+    mapped(
+      refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 }),
+      'retry',
+    ),
     expected({ canAcknowledge: false }),
   ),
   row(
@@ -234,7 +270,9 @@ describe('batchProblem', () => {
     expect(
       batchProblem(refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 0 }), 'create', t).credits,
     ).toEqual({ canAcknowledge: false });
-    expect(batchProblem(refused(402, { code: 'INSUFFICIENT_CREDITS' }), 'create', t).credits).toEqual({
+    expect(
+      batchProblem(refused(402, { code: 'INSUFFICIENT_CREDITS' }), 'create', t).credits,
+    ).toEqual({
       canAcknowledge: false,
     });
   });
@@ -247,9 +285,9 @@ describe('batchProblem', () => {
     expect(batchProblem(reworded, 'retry', t, { finished: true, childFound: true }).effect).toBe(
       'alreadyRetried',
     );
-    expect(batchProblem(reworded, 'retry', t, { finished: true, childFound: false }).linkToList).toBe(
-      true,
-    );
+    expect(
+      batchProblem(reworded, 'retry', t, { finished: true, childFound: false }).linkToList,
+    ).toBe(true);
   });
 
   it('shows the generic failure for a network error and the server text of an unmapped 4xx', () => {
@@ -258,4 +296,18 @@ describe('batchProblem', () => {
     expect(batchProblem(new TypeError('Failed to fetch'), 'create', t).message).toBe(FAILED[0]);
     expect(batchProblem(refused(429), 'create', t).message).toBe('server text');
   });
+
+  it.each(['CAPABILITY_SWITCHED_OFF', 'MODEL_UNRESOLVED'])(
+    'shows the server detail of a 422 %s with no follow-up action',
+    (code) => {
+      for (const route of ['create', 'retry'] as const) {
+        const shown = batchProblem(refused(422, { code }), route, i18n.getFixedT('en'));
+
+        expect(shown.message).toBe('server text');
+        expect(shown.effect).toBe('none');
+        expect(shown.fields).toEqual({});
+        expect(shown.detail).toBeUndefined();
+      }
+    },
+  );
 });
