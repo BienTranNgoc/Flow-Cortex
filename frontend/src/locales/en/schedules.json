@@ -7,6 +7,14 @@
     "active": "Active",
     "paused": "Paused"
   },
+  "pauseReason": {
+    "workflowUnavailable": "This schedule was paused because you can no longer run its workflow.",
+    "workflowIncomplete": "Paused: the workflow is incomplete. Finish it, then resume.",
+    "textInputOnly": "Paused: the workflow now starts from an uploaded file, which a schedule cannot give.",
+    "connectorNotOwned": "Paused: the workflow uses a connector that belongs to another member.",
+    "ruleInvalid": "Paused: the time rule could not be read. Save the schedule again.",
+    "unknown": "This schedule was paused by the system."
+  },
   "frequency": {
     "daily": "Daily",
     "weekly": "Weekly",

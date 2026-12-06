@@ -111,6 +111,20 @@ export const ScheduleResponseStatus = {
   paused: 'paused',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleResponsePauseReason =
+  (typeof ScheduleResponsePauseReason)[keyof typeof ScheduleResponsePauseReason] | null;
+
+export const ScheduleResponsePauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
 export interface ScheduleResponse {
   id: string;
   workflowId: string;
@@ -124,6 +138,8 @@ export interface ScheduleResponse {
   status: ScheduleResponseStatus;
   /** @nullable */
   pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleResponsePauseReason;
   /** @nullable */
   nextRunAt?: string | null;
   /** @nullable */
@@ -4811,6 +4827,20 @@ export const ScheduleListItemStatus = {
   paused: 'paused',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleListItemPauseReason =
+  (typeof ScheduleListItemPauseReason)[keyof typeof ScheduleListItemPauseReason] | null;
+
+export const ScheduleListItemPauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
 export interface ScheduleListItem {
   id: string;
   workflowId: string;
@@ -4825,6 +4855,8 @@ export interface ScheduleListItem {
   status: ScheduleListItemStatus;
   /** @nullable */
   pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleListItemPauseReason;
   /** @nullable */
   nextRunAt?: string | null;
   /** @nullable */

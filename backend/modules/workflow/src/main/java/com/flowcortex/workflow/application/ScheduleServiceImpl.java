@@ -235,7 +235,7 @@ class ScheduleServiceImpl implements ScheduleService {
                 ScheduleFrequency.fromWire(schedule.getFrequency()),
                 schedule.getDayOfWeek() == null ? null : DayOfWeek.of(schedule.getDayOfWeek()),
                 toInt(schedule.getDayOfMonth()), schedule.getLocalTime(), schedule.getTimeZone(),
-                schedule.getStatus(), schedule.getPausedAt(), next,
+                schedule.getStatus(), schedule.getPausedAt(), schedule.getPauseReason(), next,
                 next == null ? null : ScheduleClock.local(next, zone), schedule.getInput(),
                 schedule.isAcknowledgeCost(), schedule.getCreatedAt(), schedule.getUpdatedAt());
     }

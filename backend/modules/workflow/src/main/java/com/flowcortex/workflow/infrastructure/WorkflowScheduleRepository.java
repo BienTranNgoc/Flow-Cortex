@@ -3,6 +3,7 @@ package com.flowcortex.workflow.infrastructure;
 import com.flowcortex.workflow.domain.WorkflowSchedule;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -75,6 +76,7 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
                    paused_at = CASE WHEN EXCLUDED.status = 'paused'
                                     THEN COALESCE(workflow_schedule.paused_at, EXCLUDED.paused_at) END,
                    next_run_at = EXCLUDED.next_run_at,
+                   pause_reason = NULL,
                    input = EXCLUDED.input,
                    acknowledge_cost = EXCLUDED.acknowledge_cost,
                    updated_at = EXCLUDED.updated_at
@@ -93,7 +95,7 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE workflow_schedule
-               SET status = 'paused', paused_at = :now, next_run_at = NULL, updated_at = :now
+               SET status = 'paused', paused_at = :now, next_run_at = NULL, pause_reason = NULL, updated_at = :now
              WHERE owner_id = :ownerId AND workflow_id = :workflowId AND status = 'active'
             """, nativeQuery = true)
     int pause(@Param("ownerId") UUID ownerId, @Param("workflowId") UUID workflowId, @Param("now") Instant now);
@@ -108,7 +110,8 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """
             UPDATE workflow_schedule
-               SET status = 'active', paused_at = NULL, next_run_at = :nextRunAt, updated_at = :now
+               SET status = 'active', paused_at = NULL, next_run_at = :nextRunAt, pause_reason = NULL,
+                   updated_at = :now
              WHERE owner_id = :ownerId AND workflow_id = :workflowId AND status = 'paused'
                AND frequency = :frequency
                AND day_of_week IS NOT DISTINCT FROM CAST(:dayOfWeek AS smallint)
@@ -119,6 +122,65 @@ public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedu
             @Param("frequency") String frequency, @Param("dayOfWeek") Short dayOfWeek,
             @Param("dayOfMonth") Short dayOfMonth, @Param("localTime") LocalTime localTime,
             @Param("timeZone") String timeZone, @Param("nextRunAt") Instant nextRunAt, @Param("now") Instant now);
+
+    /**
+     * The active schedules whose next fire has passed, longest-waiting first (ties on id), at most {@code limit}.
+     * Served by {@code idx_workflow_schedule_due}.
+     */
+    @Query(value = """
+            SELECT * FROM workflow_schedule
+             WHERE status = 'active' AND next_run_at <= :now
+             ORDER BY next_run_at, id
+             LIMIT :limit
+            """, nativeQuery = true)
+    List<WorkflowSchedule> findDue(@Param("now") Instant now, @Param("limit") int limit);
+
+    /**
+     * The tick's claim: moves the cursor of an active schedule from {@code cursor} to {@code next}. The cursor
+     * equality is the whole mutual exclusion: another tick, a member's replace, a pause or a delete changes the
+     * cursor or the status first, and this answers {@code 0}.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE workflow_schedule
+               SET next_run_at = :next, updated_at = :now
+             WHERE id = :id AND status = 'active' AND next_run_at = :cursor
+            """, nativeQuery = true)
+    int claim(@Param("id") UUID id, @Param("cursor") Instant cursor, @Param("next") Instant next,
+            @Param("now") Instant now);
+
+    /** The claim of a schedule whose owner may not have work started: the same statement, and no fire follows. */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE workflow_schedule
+               SET next_run_at = :next, updated_at = :now
+             WHERE id = :id AND status = 'active' AND next_run_at = :cursor
+            """, nativeQuery = true)
+    int advance(@Param("id") UUID id, @Param("cursor") Instant cursor, @Param("next") Instant next,
+            @Param("now") Instant now);
+
+    /**
+     * A system pause: {@code active -> paused} with a reason, only while the cursor is still the one the claim
+     * wrote ({@code claimedNext}), so a member's replace, pause or delete in between wins and this answers
+     * {@code 0}.
+     */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE workflow_schedule
+               SET status = 'paused', paused_at = :now, next_run_at = NULL, pause_reason = :reason,
+                   updated_at = :now
+             WHERE id = :id AND status = 'active' AND next_run_at = :claimedNext
+            """, nativeQuery = true)
+    int pauseRefused(@Param("id") UUID id, @Param("claimedNext") Instant claimedNext,
+            @Param("reason") String reason, @Param("now") Instant now);
+
+    /** How many active schedules are due before {@code cutoff}. */
+    @Query(value = "SELECT count(*) FROM workflow_schedule WHERE status = 'active' AND next_run_at < :cutoff",
+            nativeQuery = true)
+    long countOverdue(@Param("cutoff") Instant cutoff);
 
     /** Removes the owner's schedule; its fires stay with {@code schedule_id} cleared. Returns the rows removed. */
     @Transactional
