@@ -113,24 +113,27 @@ public class RunResumption {
      * @throws NotFoundException if the run or the step is not the caller's
      * @throws ConflictException if the run or step is not in a state the operation accepts, or the run's input files expired
      * @throws LocalizedStatusException 503 when workflows, the media engine or dubbing are switched off
+     * <p>Once the state refusals pass, the run-start guards judge this one step before it is re-armed (402 credits,
+     * 422 readiness, as a start); {@code acknowledgeCost} is the member's confirmation of a cost above the balance.
      */
-    public RunView retryStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.RETRY, callerId, runId, stepId);
+    public RunView retryStep(UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
+        return resume(Operation.RETRY, callerId, runId, stepId, acknowledgeCost);
     }
 
     /** Puts the failed step back to pending as its next attempt; nothing runs and the run stays failed. */
     public RunView resetStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.RESET, callerId, runId, stepId);
+        return resume(Operation.RESET, callerId, runId, stepId, false);
     }
 
     /** Starts the run's first step that has not completed, re-opening the run when it is failed. */
-    public RunView executeStep(UUID callerId, UUID runId, UUID stepId) {
-        return resume(Operation.EXECUTE, callerId, runId, stepId);
+    public RunView executeStep(UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
+        return resume(Operation.EXECUTE, callerId, runId, stepId, acknowledgeCost);
     }
 
-    private RunView resume(Operation operation, UUID callerId, UUID runId, UUID stepId) {
+    private RunView resume(Operation operation, UUID callerId, UUID runId, UUID stepId, boolean acknowledgeCost) {
         WorkflowRun run = workflowRunRepository.findByIdAndOwnerId(runId, callerId)
-                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId),
+                        "workflow.run.notFound"));
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
         List<StepState> states = steps.stream()
                 .map(step -> new StepState(step.getId(), step.getStepOrder(), step.getType(), step.getStatus(),
@@ -148,14 +151,28 @@ public class RunResumption {
 
         RunStep step = steps.stream().filter(candidate -> candidate.getId().equals(stepId)).findFirst().orElseThrow();
         List<MediaJobInput> bound = mediaJobs.boundRunInputs(runId).stream().map(MediaAssetInput::input).toList();
+        short attempt = step.getAttempt();
         if (operation != Operation.RESET) {
             requireAvailable(steps);
             requireInputsStored(runId, bound, steps);
         }
+        Optional<RunStep> companion = parallelClipCompanion(operation, run, steps, step);
+        if (operation != Operation.RESET) {
+            // The credit check comes after every state refusal that can be read without the run's lock. The
+            // running-items count is read here too, so a step with running items is refused as itemsRunning
+            // before it is priced; the same count is read again under the lock below, which stays the decider.
+            if (operation == Operation.RETRY && runStepRepository.countRunningChildrenOfAnyAttempt(stepId) > 0) {
+                logRefusal(operation, "items_running", runId, stepId, attempt);
+                throw conflict(new LocalizedMessage("workflow.runStep.itemsRunning"));
+            }
+            // The same credit and readiness verdict as a start, over this one step; a refusal changes nothing.
+            // A retry that carries over every item charges nothing (the iterate step itself is free), so
+            // there is nothing to check and even a member at zero balance may retry.
+            pricedDef(operation, step).ifPresent(def -> runStartGuards.checkDefs(callerId, run.getWorkflowId(),
+                    List.of(def), new StartContext(acknowledgeCost)));
+        }
         // A claim overwrites a step's stored input with the resolved one, so it is rebuilt, never kept.
         String restoredInput = snapshotsUpload(steps, step) ? RunInputShape.storedInput(bound) : null;
-        short attempt = step.getAttempt();
-        Optional<RunStep> companion = parallelClipCompanion(operation, run, steps, step);
 
         transactionTemplate.executeWithoutResult(status -> {
             workflowRunRepository.lockById(runId);
@@ -164,26 +181,26 @@ public class RunResumption {
             // has failed, so under the run's lock this count only falls.
             if (operation != Operation.EXECUTE && runStepRepository.countRunningChildrenOfAnyAttempt(stepId) > 0) {
                 logRefusal(operation, "items_running", runId, stepId, attempt);
-                throw new ConflictException(new LocalizedMessage("workflow.runStep.itemsRunning"));
+                throw conflict(new LocalizedMessage("workflow.runStep.itemsRunning"));
             }
             if (operation != Operation.EXECUTE
                     && runStepRepository.reArm(stepId, runId, attempt, restoredInput) == 0) {
                 logRefusal(operation, "step_not_failed", runId, stepId, attempt);
-                throw new ConflictException(new LocalizedMessage("workflow.runStep.notFailed"));
+                throw conflict(new LocalizedMessage("workflow.runStep.notFailed"));
             }
             if (companion.isPresent() && runStepRepository.reArm(companion.get().getId(), runId,
                     companion.get().getAttempt(), restoredInput) == 0) {
                 logRefusal(operation, "companion_not_failed", runId, companion.get().getId(),
                         companion.get().getAttempt());
-                throw new ConflictException(new LocalizedMessage("workflow.runStep.notFailed"));
+                throw conflict(new LocalizedMessage("workflow.runStep.notFailed"));
             }
             boolean reopen = operation == Operation.RETRY
                     || (operation == Operation.EXECUTE && run.getStatus() == RunStatus.ERROR);
             if (reopen && workflowRunRepository.reopen(runId, callerId) == 0) {
                 logRefusal(operation, "run_not_reopened", runId, stepId, attempt);
                 throw operation == Operation.RETRY
-                        ? new ConflictException(new LocalizedMessage("workflow.run.notFailed"))
-                        : new ConflictException(new LocalizedMessage("workflow.run.notResumable"));
+                        ? conflict(new LocalizedMessage("workflow.run.notFailed"))
+                        : conflict(new LocalizedMessage("workflow.run.notResumable"));
             }
             runUpdates.touched(runId);
             if (operation != Operation.RESET) {
@@ -193,6 +210,44 @@ public class RunResumption {
         LOG.info("Run resume: op={} outcome=resumed runId={} stepId={} attempt={}", operation.logName, runId, stepId,
                 operation == Operation.EXECUTE ? attempt : attempt + 1);
         return currentView(callerId, runId);
+    }
+
+    /**
+     * The config the credit check prices. A start prices an iterate step at its {@code maxItems} ceiling, but a
+     * retry carries over every item an earlier attempt completed on the same input (see
+     * {@code IterateStepExecutor}) and pays only for the others, so a retried iterate step is priced at its
+     * items that will run again. Read from the stored input, which a retry of a failed step re-reads as it
+     * was; an input that is not a list, or any other step, is priced as a start would. Empty when every item
+     * is carried over: the retry then charges nothing and needs no check.
+     */
+    private Optional<StepDef> pricedDef(Operation operation, RunStep step) {
+        String config = step.getConfig();
+        StepDef asStarted = new StepDef(step.getStepOrder(), step.getType(), step.getType(), config,
+                step.getInputRef());
+        if (operation != Operation.RETRY || !IterateStepConfig.TYPE.equals(step.getType())
+                || IterateStepConfig.fault(config) != null) {
+            return Optional.of(asStarted);
+        }
+        IterateStepConfig iterate = IterateStepConfig.parse(config);
+        if (!(IterateItems.classify(step.getInput(), iterate.maxItems()) instanceof IterateItems.Items items)) {
+            return Optional.of(asStarted);
+        }
+        Map<Integer, String> reusable = new HashMap<>();
+        for (RunStep child : runStepRepository.findLatestCompletedChildren(step.getId(),
+                (short) (step.getAttempt() + 1))) {
+            reusable.put(child.getItemIndex().intValue(), child.getInput());
+        }
+        int rerun = 0;
+        for (int index = 0; index < items.inputs().size(); index++) {
+            if (!items.inputs().get(index).equals(reusable.get(index))) {
+                rerun++;
+            }
+        }
+        if (rerun == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new StepDef(step.getStepOrder(), step.getType(), step.getType(),
+                IterateStepConfig.withMaxItems(config, rerun), step.getInputRef()));
     }
 
     /**
@@ -215,7 +270,7 @@ public class RunResumption {
         }
         LOG.info("Run resume: op={} outcome=refused kind=sibling_clip_failed runId={} stepId={}",
                 operation.logName, run.getId(), step.getId());
-        throw new ConflictException(new LocalizedMessage("workflow.runStep.siblingClipFailed"));
+        throw conflict(new LocalizedMessage("workflow.runStep.siblingClipFailed"));
     }
 
     /**
@@ -233,7 +288,8 @@ public class RunResumption {
                     new LocalizedMessage("workflow.disabled"));
         }
         WorkflowRun original = workflowRunRepository.findByIdAndOwnerId(runId, callerId)
-                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId),
+                        "workflow.run.notFound"));
         if (ProductVideoWorkflow.isProductVideo(original.getWorkflowId())) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.run.retry.productVideo"));
@@ -252,7 +308,7 @@ public class RunResumption {
 
         workflowRepository.findVisibleTo(original.getWorkflowId(), callerId)
                 .orElseThrow(() -> new NotFoundException(
-                        new LocalizedMessage("workflow.notFound", original.getWorkflowId())));
+                        new LocalizedMessage("workflow.notFound", original.getWorkflowId()), "workflow.notFound"));
         List<RunStep> reusedSteps = steps.stream().filter(step -> step.getStepOrder() < from).toList();
         List<RunStep> tail = steps.stream().filter(step -> step.getStepOrder() >= from).toList();
         requireAvailableToRun(tail);
@@ -350,7 +406,7 @@ public class RunResumption {
         try {
             return mediaJobs.copyRunInputs(newRunId, inputs);
         } catch (UploadRejectedException e) {
-            throw new ConflictException(new LocalizedMessage("workflow.run.retry.objectGone", 0));
+            throw conflict(new LocalizedMessage("workflow.run.retry.objectGone", 0));
         }
     }
 
@@ -358,7 +414,7 @@ public class RunResumption {
         try {
             return mediaJobs.copyStepOutputs(fromRunId, toRunId, stepOrder, stored);
         } catch (UploadRejectedException e) {
-            throw new ConflictException(new LocalizedMessage("workflow.run.retry.objectGone", stepOrder));
+            throw conflict(new LocalizedMessage("workflow.run.retry.objectGone", stepOrder));
         }
     }
 
@@ -383,7 +439,7 @@ public class RunResumption {
 
     private RuntimeException runRetryRefusal(Kind kind) {
         return switch (kind) {
-            case RUN_NOT_FINISHED -> new ConflictException(new LocalizedMessage("workflow.run.notFinished"));
+            case RUN_NOT_FINISHED -> conflict(new LocalizedMessage("workflow.run.notFinished"));
             case FROM_INVALID -> new UnprocessableEntityException(new LocalizedMessage("workflow.run.retry.fromInvalid"),
                     "WORKFLOW_RETRY_FROM_INVALID",
                     Map.of("fromStepOrder", new LocalizedMessage("workflow.run.retry.fromInvalid")));
@@ -416,20 +472,26 @@ public class RunResumption {
         boolean readerLeft = steps.stream()
                 .anyMatch(step -> step.getStatus() != RunStepStatus.COMPLETED && snapshotsUpload(steps, step));
         if (!bound.isEmpty() && readerLeft && !mediaJobs.runInputsStored(runId)) {
-            throw new ConflictException(new LocalizedMessage("workflow.run.retry.objectGone", 0));
+            throw conflict(new LocalizedMessage("workflow.run.retry.objectGone", 0));
         }
+    }
+
+    /** A 409 whose machine {@code code} is the message key, so a client branches on it and never on the text. */
+    private static ConflictException conflict(LocalizedMessage detail) {
+        return new ConflictException(detail, detail.code());
     }
 
     private RuntimeException refusal(Kind kind, UUID stepId) {
         return switch (kind) {
-            case STEP_NOT_FOUND -> new NotFoundException(new LocalizedMessage("workflow.runStep.notFound", stepId));
-            case RUN_NOT_FAILED -> new ConflictException(new LocalizedMessage("workflow.run.notFailed"));
-            case RUN_NOT_RESUMABLE -> new ConflictException(new LocalizedMessage("workflow.run.notResumable"));
-            case STEP_NOT_FAILED -> new ConflictException(new LocalizedMessage("workflow.runStep.notFailed"));
-            case STEP_NOT_PENDING -> new ConflictException(new LocalizedMessage("workflow.runStep.notPending"));
-            case STEP_NOT_NEXT -> new ConflictException(new LocalizedMessage("workflow.runStep.notNext"));
-            case STEP_NOT_RETRYABLE -> new ConflictException(new LocalizedMessage("workflow.runStep.notRetryable"));
-            case ATTEMPT_LIMIT -> new ConflictException(new LocalizedMessage("workflow.runStep.attemptLimit"));
+            case STEP_NOT_FOUND -> new NotFoundException(new LocalizedMessage("workflow.runStep.notFound", stepId),
+                    "workflow.runStep.notFound");
+            case RUN_NOT_FAILED -> conflict(new LocalizedMessage("workflow.run.notFailed"));
+            case RUN_NOT_RESUMABLE -> conflict(new LocalizedMessage("workflow.run.notResumable"));
+            case STEP_NOT_FAILED -> conflict(new LocalizedMessage("workflow.runStep.notFailed"));
+            case STEP_NOT_PENDING -> conflict(new LocalizedMessage("workflow.runStep.notPending"));
+            case STEP_NOT_NEXT -> conflict(new LocalizedMessage("workflow.runStep.notNext"));
+            case STEP_NOT_RETRYABLE -> conflict(new LocalizedMessage("workflow.runStep.notRetryable"));
+            case ATTEMPT_LIMIT -> conflict(new LocalizedMessage("workflow.runStep.attemptLimit"));
             case RUN_NOT_FINISHED, FROM_INVALID ->
                     new IllegalStateException(kind + " is not a verdict of a step operation");
         };

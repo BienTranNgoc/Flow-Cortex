@@ -29,6 +29,11 @@ class WorkflowViewTest {
     }
 
     @Test
+    void theShortConstructorLeavesTheWorkflowUnsaved() {
+        assertThat(view().bookmarked()).isFalse();
+    }
+
+    @Test
     void anIterateStepIsEstimatedAsItsMaxItemsChildren() {
         when(credits.enabled()).thenReturn(true);
         when(credits.estimate(anyList())).thenReturn(1001L);

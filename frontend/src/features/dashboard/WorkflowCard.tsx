@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { BookmarkButton } from '../workflow/BookmarkButton';
 import { iconForWorkflow } from './workflowIconKey';
 import { WorkflowIcon } from './WorkflowIcon';
 import { metaFor, stepsFor, type WorkflowMeta } from './workflowMeta';
@@ -74,6 +75,11 @@ export function WorkflowCard({ workflow }: Readonly<WorkflowCardProps>) {
           <ArrowRight size={14} weight="bold" />
         </span>
       </Link>
+      {workflow.id && (
+        <div className="workflow-card__save">
+          <BookmarkButton workflowId={workflow.id} name={title} bookmarked={workflow.bookmarked} />
+        </div>
+      )}
     </article>
   );
 }

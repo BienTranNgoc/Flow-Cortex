@@ -36,6 +36,7 @@ import { RunInputPanel } from './RunInputPanel';
 import { RunInputs } from './RunInputs';
 import { RunInsightCard } from './RunInsightCard';
 import { RunLogPanel } from './RunLogPanel';
+import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
@@ -84,6 +85,7 @@ function runHeading(status: string | undefined, t: TFunction): string {
 }
 
 const STOPPABLE: ReadonlySet<string> = new Set(['running', 'waiting_approval']);
+const FINISHED: ReadonlySet<string> = new Set(['error', 'cancelled', 'completed']);
 
 /** A refusal keeps the server's own sentence; a broken request or a server fault gets ours. */
 function stopProblem(error: unknown, t: TFunction): string {
@@ -187,7 +189,13 @@ interface RunHeaderProps {
 }
 
 /** The run's heading (the product-video run gets its own header with the status pill) and the stop control. */
-function RunHeader({ run, steps, isProductVideo, headingRef, stopButton }: Readonly<RunHeaderProps>) {
+function RunHeader({
+  run,
+  steps,
+  isProductVideo,
+  headingRef,
+  stopButton,
+}: Readonly<RunHeaderProps>) {
   const { t } = useTranslation();
   if (isProductVideo) {
     return (
@@ -217,7 +225,11 @@ function findMcKeyframeStep(
   isMcTemplate: boolean,
   waitingStep: NonNullable<RunResponse['steps']>[number] | undefined,
 ) {
-  if (!isMcTemplate || waitingStep?.type !== 'APPROVAL_CHECKPOINT' || waitingStep.stepOrder === undefined) {
+  if (
+    !isMcTemplate ||
+    waitingStep?.type !== 'APPROVAL_CHECKPOINT' ||
+    waitingStep.stepOrder === undefined
+  ) {
     return undefined;
   }
   return steps.find(
@@ -231,9 +243,7 @@ function isSingleShotProductVideo(
   isMcTemplate: boolean,
 ): boolean {
   return (
-    isProductVideo &&
-    !isMcTemplate &&
-    steps.filter((s) => s.type === 'generate_video').length === 1
+    isProductVideo && !isMcTemplate && steps.filter((s) => s.type === 'generate_video').length === 1
   );
 }
 
@@ -358,6 +368,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           name={stepLabel(selected, t, steps, isProductVideo)}
           runStatus={run.status}
           runStartedAt={run.startedAt}
+          steps={steps}
+          workflowId={backTo}
           fileName={fileName}
           isProductVideo={isProductVideo}
           isMcTemplate={isMcTemplate}
@@ -366,9 +378,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           stepTitle={stepLabel(selected, t, steps, isProductVideo)}
           productName={brief?.productName}
           onReopenScript={() => {
-            const cp1 = steps.find(
-              (s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT',
-            );
+            const cp1 = steps.find((s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT');
             if (cp1) {
               onSelect(stepKey(cp1));
             }
@@ -384,6 +394,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       chargedCredits={run.chargedCredits}
       onStopped={() => setStopped(true)}
     />
+  ) : !isProductVideo && FINISHED.has(run.status ?? '') ? (
+    <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />
   ) : null;
 
   return (

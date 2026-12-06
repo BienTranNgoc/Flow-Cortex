@@ -3,9 +3,13 @@ package com.flowcortex.app.llm;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.flowcortex.llm.ark.ArkProperties;
+import com.flowcortex.llm.cooldown.CooldownProperties;
+import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -61,6 +65,35 @@ class ShippedGeminiSlotsTest {
         assertThat(properties.safetyThreshold()).isEqualTo("BLOCK_MEDIUM_AND_ABOVE");
         assertThat(properties.slots().get("dub-translate").safetyThreshold()).isEqualTo("OFF");
         assertThat(properties.slots().get("support-assistant").safetyThreshold()).isNull();
+    }
+
+    @Test
+    void noShippedSlotListsAnArkModel() {
+        assertThat(bind().slots().values()).allSatisfy(slot -> assertThat(slot.models())
+                .noneMatch(model -> ModelVendor.of(model) == ModelVendor.ARK));
+    }
+
+    @Test
+    void everyShippedSlotHasReaskOff() {
+        assertThat(bind().slots()).hasSize(8).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+    }
+
+    @Test
+    void theArkBlockBindsWithAnEmptyKeyAndTheDefaultBaseUrl() {
+        ArkProperties ark = Binder.get(environment).bind("flowcortex.llm.ark", ArkProperties.class).get();
+
+        assertThat(ark.apiKey()).isEmpty();
+        assertThat(ark.baseUrl()).isEqualTo("https://ark.ap-southeast.bytepluses.com/api/v3");
+        assertThat(ark.strictSchemaModels()).isEmpty();
+    }
+
+    @Test
+    void theCooldownBlockBindsToItsDefaults() {
+        CooldownProperties cooldown = Binder.get(environment)
+                .bind("flowcortex.llm.cooldown", CooldownProperties.class).get();
+
+        assertThat(cooldown).isEqualTo(new CooldownProperties(true, 3, Duration.ofSeconds(5),
+                Duration.ofSeconds(60), Duration.ofMillis(250)));
     }
 
     @Test

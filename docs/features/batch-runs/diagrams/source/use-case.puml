@@ -1,0 +1,16 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+rectangle "Chạy hàng loạt" {
+  usecase "UC-BATCH-01\nBắt đầu chạy hàng loạt\n(dán dòng hoặc tải tệp)" as Start
+  usecase "UC-BATCH-02\nXem danh sách các lượt chạy" as List
+  usecase "UC-BATCH-03\nTheo dõi chi tiết\n(đọc lại mỗi 5 giây)" as Detail
+  usecase "UC-BATCH-04\nTạm dừng, tiếp tục, hủy,\nchạy lại dòng thất bại" as Manage
+}
+Member -- Start
+Member -- List
+Member -- Detail
+Member -- Manage
+@enduml

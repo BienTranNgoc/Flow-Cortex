@@ -51,6 +51,14 @@
   outline: none;
 }
 
+/* The save toggle floats over the media tile's corner; it is a sibling of the link, not inside it. */
+.workflow-card__save {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  z-index: 1;
+}
+
 .workflow-card__media {
   position: relative;
   display: flex;

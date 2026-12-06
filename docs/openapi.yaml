@@ -3609,9 +3609,20 @@ paths:
           type: string
           format: uuid
       - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepResumeRequest"
       responses:
         "401":
           description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "402":
+          description: Payment Required
           content:
             application/problem+json:
               schema:
@@ -3624,6 +3635,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -3645,8 +3662,6 @@ paths:
                 $ref: "#/components/schemas/RunResponse"
         "400":
           $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/reset:
@@ -3721,9 +3736,20 @@ paths:
           type: string
           format: uuid
       - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StepResumeRequest"
       responses:
         "401":
           description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "402":
+          description: Payment Required
           content:
             application/problem+json:
               schema:
@@ -3736,6 +3762,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Unprocessable Content
           content:
             application/problem+json:
               schema:
@@ -3757,8 +3789,6 @@ paths:
                 $ref: "#/components/schemas/RunResponse"
         "400":
           $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/runs/{id}/steps/{stepId}/children/{itemIndex}/regenerate:
@@ -5473,7 +5503,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: refreshChats
+      operationId: refreshTelegramChats
       requestBody:
         content:
           application/json:
@@ -5490,7 +5520,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: connect
+      operationId: connectTelegram
       requestBody:
         content:
           application/json:
@@ -5521,7 +5551,7 @@ paths:
     post:
       tags:
       - http-connector-controller
-      operationId: save
+      operationId: saveHttpConnector
       requestBody:
         content:
           application/json:
@@ -6680,6 +6710,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/assets/bulk:
+    post:
+      tags:
+      - assets-controller
+      operationId: bulkUpdateAssets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetBulkBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetBulkResponse"
   /api/v1/admin/workflows:
     get:
       tags:
@@ -8844,11 +8892,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DriveItemResponse"
+  /api/v1/connectors/{provider}:
+    delete:
+      tags:
+      - connector-controller
+      operationId: disconnectConnector
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags:
+      - connector-controller
+      operationId: setConnectorUsage
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsageRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConnectorListItem"
+        "400":
+          description: usageEnabled missing or not a boolean
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No active connection of a known kind (NOT_CONNECTED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Connector switched off (TURNED_OFF)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram/default-chat:
     patch:
       tags:
       - telegram-connector-controller
-      operationId: setDefaultChat
+      operationId: setTelegramDefaultChat
       requestBody:
         content:
           application/json:
@@ -9019,6 +9128,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PrivacySettings"
+  /api/v1/assets/{id}:
+    get:
+      tags:
+      - assets-controller
+      operationId: getAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+    delete:
+      tags:
+      - assets-controller
+      operationId: trashAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: force
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "204":
+          description: No Content
+    patch:
+      tags:
+      - assets-controller
+      operationId: updateAsset
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetPatchBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
   /api/v1/admin/workflows/{id}:
     delete:
       tags:
@@ -10511,6 +10682,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/schedules:
+    get:
+      tags:
+      - my-schedules-controller
+      summary: "The caller's schedules whose workflow is visible: active by next fire,\
+        \ then paused"
+      operationId: listSchedules
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - paused
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewScheduleListItem"
   /api/v1/runs:
     get:
       tags:
@@ -11767,11 +11991,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/connectors:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectors
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorListItem"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram:
     get:
       tags:
       - telegram-connector-controller
-      operationId: read
+      operationId: readTelegramConnection
       responses:
         "200":
           description: OK
@@ -12103,6 +12347,26 @@ paths:
               schema:
                 type: string
       security: []
+  /api/v1/connectors/directory:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectorDirectory
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorDirectoryEntry"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/opening:
     get:
       tags:
@@ -12537,6 +12801,23 @@ paths:
       - batch-runs-controller
       operationId: listBatches
       parameters:
+      - name: workflowId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - running
+          - paused
+          - completed
+          - completed_with_errors
+          - cancelled
       - name: page
         in: query
         required: false
@@ -12556,6 +12837,12 @@ paths:
           maximum: 100
           minimum: 1
       responses:
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           content:
@@ -12827,25 +13114,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetPageResponse"
-  /api/v1/assets/{id}:
-    get:
-      tags:
-      - assets-controller
-      operationId: getAsset
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetItemResponse"
   /api/v1/assets/{id}/view-url:
     get:
       tags:
@@ -14379,20 +14647,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/connectors/{provider}:
-    delete:
-      tags:
-      - connector-controller
-      operationId: disconnect
-      parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
   /api/v1/chat/memory/{id}:
     delete:
       tags:
@@ -16492,9 +16746,12 @@ components:
           type: boolean
         owned:
           type: boolean
+        bookmarked:
+          type: boolean
       required:
       - allowFork
       - available
+      - bookmarked
       - forkCount
       - generateInsight
       - owned
@@ -17521,6 +17778,11 @@ components:
       - revision
       - runId
       - stepId
+    StepResumeRequest:
+      type: object
+      properties:
+        acknowledgeCost:
+          type: boolean
     RetryRunRequest:
       type: object
       properties:
@@ -19348,6 +19610,87 @@ components:
           type: string
       required:
       - status
+    AssetBulkBody:
+      type: object
+      properties:
+        ids:
+          type: array
+          description: 1-200 asset ids; a repeated id counts once
+          items:
+            type: string
+            format: uuid
+        action:
+          type: string
+          enum:
+          - tag
+          - untag
+          - favorite
+          - unfavorite
+          - trash
+        tag:
+          type: string
+          description: "Required for tag and untag, 1-40 characters"
+        force:
+          type: boolean
+          description: "With trash: also trash assets entities still use"
+      required:
+      - action
+      - ids
+    AssetBulkResponse:
+      type: object
+      properties:
+        succeeded:
+          type: array
+          items:
+            type: string
+            format: uuid
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetBulkSkipResponse"
+      required:
+      - skipped
+      - succeeded
+    AssetBulkSkipResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - notFound
+          - tagLimit
+          - inUse
+        usage:
+          $ref: "#/components/schemas/AssetUsageEntitiesResponse"
+      required:
+      - id
+      - reason
+    AssetUsageEntitiesResponse:
+      type: object
+      properties:
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetUserResponse"
+      required:
+      - entities
+    AssetUserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        name:
+          type: string
+      required:
+      - handle
+      - id
+      - name
     ImportWorkflowRequest:
       type: object
       properties:
@@ -20379,6 +20722,32 @@ components:
           type: string
         textValue:
           type: string
+    UsageRequest:
+      type: object
+      properties:
+        usageEnabled:
+          type: boolean
+      required:
+      - usageEnabled
+    ConnectorListItem:
+      type: object
+      properties:
+        provider:
+          type: string
+        kind:
+          type: string
+        state:
+          type: string
+        account:
+          type: string
+        usageEnabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     TelegramDefaultChatRequest:
       type: object
       properties:
@@ -20434,6 +20803,77 @@ components:
           enum:
           - show
           - hide
+    AssetPatchBody:
+      type: object
+      properties:
+        title:
+          type: string
+          description: 1-200 characters after trimming
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          description: "Replaces the tags: at most 20, each 1-40 characters, one per\
+            \ folded key"
+          items:
+            type: string
+    AssetItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - image
+          - audio
+        title:
+          type: string
+        source:
+          type: string
+          enum:
+          - run
+          - upload
+        mimeType:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        missing:
+          type: boolean
+        thumbnailUrl:
+          type: string
+      required:
+      - bytes
+      - createdAt
+      - favorite
+      - id
+      - kind
+      - mimeType
+      - missing
+      - runId
+      - source
+      - tags
+      - title
     AdminTrendTagUpdateRequest:
       type: object
       properties:
@@ -21438,6 +21878,110 @@ components:
       - role
       - sources
       - text
+    PageViewScheduleListItem:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleListItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    ScheduleListItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        frequency:
+          type: string
+          enum:
+          - daily
+          - weekly
+          - monthly
+        dayOfWeek:
+          type:
+          - string
+          - "null"
+          enum:
+          - monday
+          - tuesday
+          - wednesday
+          - thursday
+          - friday
+          - saturday
+          - sunday
+        dayOfMonth:
+          type:
+          - integer
+          - "null"
+          format: int32
+        time:
+          type: string
+          example: 08:00
+        timezone:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+        pausedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        nextRunAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        nextRunLocal:
+          type:
+          - string
+          - "null"
+          format: date-time
+          example: 2026-11-17T08:00:00+07:00
+        input:
+          type:
+          - string
+          - "null"
+        acknowledgeCost:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - acknowledgeCost
+      - createdAt
+      - frequency
+      - id
+      - status
+      - time
+      - timezone
+      - updatedAt
+      - workflowId
+      - workflowName
     PageViewRunHistoryRowResponse:
       type: object
       properties:
@@ -22251,6 +22795,8 @@ components:
           type: boolean
         drive:
           type: boolean
+        schedules:
+          type: boolean
       required:
       - chat
       - credits
@@ -22261,6 +22807,7 @@ components:
       - personalAccessTokens
       - phoneVerification
       - runCancellation
+      - schedules
       - supportAssistant
       - supportWidget
       - uploadContentCheck
@@ -22895,6 +23442,17 @@ components:
         email:
           type: string
         reason:
+          type: string
+    ConnectorDirectoryEntry:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        auth:
+          type: string
+        state:
           type: string
     ChatOpening:
       type: object
@@ -23840,63 +24398,6 @@ components:
       - favorite
       - image
       - video
-    AssetItemResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          enum:
-          - video
-          - image
-          - audio
-        title:
-          type: string
-        source:
-          type: string
-          enum:
-          - run
-          - upload
-        mimeType:
-          type: string
-        bytes:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-        runId:
-          type: string
-          format: uuid
-        workflowId:
-          type: string
-          format: uuid
-        workflowName:
-          type: string
-        favorite:
-          type: boolean
-        tags:
-          type: array
-          items:
-            type: string
-        missing:
-          type: boolean
-        thumbnailUrl:
-          type: string
-      required:
-      - bytes
-      - createdAt
-      - favorite
-      - id
-      - kind
-      - mimeType
-      - missing
-      - runId
-      - source
-      - tags
-      - title
     AssetPageMetaResponse:
       type: object
       properties:

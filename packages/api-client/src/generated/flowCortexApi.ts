@@ -1400,6 +1400,7 @@ export interface WorkflowResponse {
   startInput: WorkflowResponseStartInput;
   generateInsight: boolean;
   owned: boolean;
+  bookmarked: boolean;
 }
 
 export interface SaveVersionRequest {
@@ -2068,6 +2069,10 @@ export interface StepEditResponse {
   editDiffPct?: number;
   editedAt?: string;
   revision: number;
+}
+
+export interface StepResumeRequest {
+  acknowledgeCost?: boolean;
 }
 
 export interface RetryRunRequest {
@@ -3309,6 +3314,56 @@ export interface ResetRequestedResponse {
   status: string;
 }
 
+export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
+
+export const AssetBulkBodyAction = {
+  tag: 'tag',
+  untag: 'untag',
+  favorite: 'favorite',
+  unfavorite: 'unfavorite',
+  trash: 'trash',
+} as const;
+
+export interface AssetBulkBody {
+  /** 1-200 asset ids; a repeated id counts once */
+  ids: string[];
+  action: AssetBulkBodyAction;
+  /** Required for tag and untag, 1-40 characters */
+  tag?: string;
+  /** With trash: also trash assets entities still use */
+  force?: boolean;
+}
+
+export type AssetBulkSkipResponseReason =
+  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
+
+export const AssetBulkSkipResponseReason = {
+  notFound: 'notFound',
+  tagLimit: 'tagLimit',
+  inUse: 'inUse',
+} as const;
+
+export interface AssetUserResponse {
+  id: string;
+  handle: string;
+  name: string;
+}
+
+export interface AssetUsageEntitiesResponse {
+  entities: AssetUserResponse[];
+}
+
+export interface AssetBulkSkipResponse {
+  id: string;
+  reason: AssetBulkSkipResponseReason;
+  usage?: AssetUsageEntitiesResponse;
+}
+
+export interface AssetBulkResponse {
+  succeeded: string[];
+  skipped: AssetBulkSkipResponse[];
+}
+
 export interface ImportWorkflowRequest {
   /** @minLength 1 */
   token: string;
@@ -4011,6 +4066,20 @@ export interface UpdateDriveItemRequest {
   textValue?: string;
 }
 
+export interface UsageRequest {
+  usageEnabled: boolean;
+}
+
+export interface ConnectorListItem {
+  provider?: string;
+  kind?: string;
+  state?: string;
+  account?: string;
+  usageEnabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface TelegramDefaultChatRequest {
   chatId: number;
 }
@@ -4079,6 +4148,48 @@ export interface PrivacySettings {
   activity?: PrivacySettingsActivity;
   message?: PrivacySettingsMessage;
   stats?: PrivacySettingsStats;
+}
+
+export interface AssetPatchBody {
+  /** 1-200 characters after trimming */
+  title?: string;
+  favorite?: boolean;
+  /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
+  tags?: string[];
+}
+
+export type AssetItemResponseKind =
+  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
+
+export const AssetItemResponseKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+} as const;
+
+export type AssetItemResponseSource =
+  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
+
+export const AssetItemResponseSource = {
+  run: 'run',
+  upload: 'upload',
+} as const;
+
+export interface AssetItemResponse {
+  id: string;
+  kind: AssetItemResponseKind;
+  title: string;
+  source: AssetItemResponseSource;
+  mimeType: string;
+  bytes: number;
+  createdAt: string;
+  runId: string;
+  workflowId?: string;
+  workflowName?: string;
+  favorite: boolean;
+  tags: string[];
+  missing: boolean;
+  thumbnailUrl?: string;
 }
 
 export interface AdminTrendTagUpdateRequest {
@@ -4667,6 +4778,71 @@ export interface SupportAssistantConversation {
   messages: SupportAssistantHistoryMessage[];
 }
 
+export type ScheduleListItemFrequency =
+  (typeof ScheduleListItemFrequency)[keyof typeof ScheduleListItemFrequency];
+
+export const ScheduleListItemFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleListItemDayOfWeek =
+  (typeof ScheduleListItemDayOfWeek)[keyof typeof ScheduleListItemDayOfWeek] | null;
+
+export const ScheduleListItemDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export type ScheduleListItemStatus =
+  (typeof ScheduleListItemStatus)[keyof typeof ScheduleListItemStatus];
+
+export const ScheduleListItemStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+export interface ScheduleListItem {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  frequency: ScheduleListItemFrequency;
+  /** @nullable */
+  dayOfWeek?: ScheduleListItemDayOfWeek;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  time: string;
+  timezone: string;
+  status: ScheduleListItemStatus;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  nextRunLocal?: string | null;
+  /** @nullable */
+  input?: string | null;
+  acknowledgeCost: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageViewScheduleListItem {
+  items: ScheduleListItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PageViewRunHistoryRowResponse {
   items: RunHistoryRowResponse[];
   page: number;
@@ -5143,6 +5319,7 @@ export interface FeaturesResponse {
   onboarding: boolean;
   chat: boolean;
   drive: boolean;
+  schedules: boolean;
 }
 
 export interface EntityKindCounts {
@@ -5437,6 +5614,13 @@ export interface GoogleHealth {
   valid?: boolean;
   email?: string;
   reason?: string;
+}
+
+export interface ConnectorDirectoryEntry {
+  key?: string;
+  label?: string;
+  auth?: string;
+  state?: string;
 }
 
 /**
@@ -6003,40 +6187,6 @@ export interface AssetCountsResponse {
   image: number;
   audio: number;
   favorite: number;
-}
-
-export type AssetItemResponseKind =
-  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
-
-export const AssetItemResponseKind = {
-  video: 'video',
-  image: 'image',
-  audio: 'audio',
-} as const;
-
-export type AssetItemResponseSource =
-  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
-
-export const AssetItemResponseSource = {
-  run: 'run',
-  upload: 'upload',
-} as const;
-
-export interface AssetItemResponse {
-  id: string;
-  kind: AssetItemResponseKind;
-  title: string;
-  source: AssetItemResponseSource;
-  mimeType: string;
-  bytes: number;
-  createdAt: string;
-  runId: string;
-  workflowId?: string;
-  workflowName?: string;
-  favorite: boolean;
-  tags: string[];
-  missing: boolean;
-  thumbnailUrl?: string;
 }
 
 export interface AssetPageMetaResponse {
@@ -7041,6 +7191,10 @@ export type GetWorkflowParams = {
   key?: string;
 };
 
+export type TrashAssetParams = {
+  force?: boolean;
+};
+
 export type GetWorkflowVisibilityAuditParams = {
   limit?: number;
   cursor?: string;
@@ -7201,6 +7355,27 @@ export type SearchSupportKbParams = {
    */
   q: string;
 };
+
+export type ListSchedulesParams = {
+  status?: ListSchedulesStatus;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListSchedulesStatus = (typeof ListSchedulesStatus)[keyof typeof ListSchedulesStatus];
+
+export const ListSchedulesStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
 
 export type ListRunsParams = {
   /**
@@ -7558,6 +7733,8 @@ export type ListPurchaseAgreementsParams = {
 };
 
 export type ListBatchesParams = {
+  workflowId?: string;
+  status?: ListBatchesStatus;
   /**
    * @minimum 0
    * @maximum 21474836
@@ -7569,6 +7746,16 @@ export type ListBatchesParams = {
    */
   size?: number;
 };
+
+export type ListBatchesStatus = (typeof ListBatchesStatus)[keyof typeof ListBatchesStatus];
+
+export const ListBatchesStatus = {
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  completed_with_errors: 'completed_with_errors',
+  cancelled: 'cancelled',
+} as const;
 
 export type ListBatchRowsParams = {
   status?: ListBatchRowsStatus;
@@ -14038,6 +14225,11 @@ export type retryRunStepResponse401 = {
   status: 401;
 };
 
+export type retryRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type retryRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14049,7 +14241,7 @@ export type retryRunStepResponse409 = {
 };
 
 export type retryRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14069,6 +14261,7 @@ export type retryRunStepResponseSuccess = retryRunStepResponse200 & {
 export type retryRunStepResponseError = (
   | retryRunStepResponse400
   | retryRunStepResponse401
+  | retryRunStepResponse402
   | retryRunStepResponse404
   | retryRunStepResponse409
   | retryRunStepResponse422
@@ -14087,11 +14280,33 @@ export const getRetryRunStepUrl = (id: string, stepId: string) => {
 export const retryRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<retryRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<retryRunStepResponse>(getRetryRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -14176,6 +14391,11 @@ export type executeRunStepResponse401 = {
   status: 401;
 };
 
+export type executeRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type executeRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14187,7 +14407,7 @@ export type executeRunStepResponse409 = {
 };
 
 export type executeRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14207,6 +14427,7 @@ export type executeRunStepResponseSuccess = executeRunStepResponse200 & {
 export type executeRunStepResponseError = (
   | executeRunStepResponse400
   | executeRunStepResponse401
+  | executeRunStepResponse402
   | executeRunStepResponse404
   | executeRunStepResponse409
   | executeRunStepResponse422
@@ -14225,11 +14446,33 @@ export const getExecuteRunStepUrl = (id: string, stepId: string) => {
 export const executeRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<executeRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<executeRunStepResponse>(getExecuteRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -17109,24 +17352,24 @@ export const recommendJobsForCv = async (
   });
 };
 
-export type refreshChatsResponse200 = {
+export type refreshTelegramChatsResponse200 = {
   data: TelegramChatList;
   status: 200;
 };
 
-export type refreshChatsResponseSuccess = refreshChatsResponse200 & {
+export type refreshTelegramChatsResponseSuccess = refreshTelegramChatsResponse200 & {
   headers: Headers;
 };
-export type refreshChatsResponse = refreshChatsResponseSuccess;
+export type refreshTelegramChatsResponse = refreshTelegramChatsResponseSuccess;
 
-export const getRefreshChatsUrl = () => {
+export const getRefreshTelegramChatsUrl = () => {
   return `/api/v1/connectors/telegram/refresh-chats`;
 };
 
-export const refreshChats = async (
+export const refreshTelegramChats = async (
   telegramRefreshChatsRequest?: TelegramRefreshChatsRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<refreshChatsResponse> => {
+): Promise<refreshTelegramChatsResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17146,7 +17389,7 @@ export const refreshChats = async (
     }
     return headers;
   };
-  return customFetch<refreshChatsResponse>(getRefreshChatsUrl(), {
+  return customFetch<refreshTelegramChatsResponse>(getRefreshTelegramChatsUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17154,24 +17397,24 @@ export const refreshChats = async (
   });
 };
 
-export type connectResponse200 = {
+export type connectTelegramResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type connectResponseSuccess = connectResponse200 & {
+export type connectTelegramResponseSuccess = connectTelegramResponse200 & {
   headers: Headers;
 };
-export type connectResponse = connectResponseSuccess;
+export type connectTelegramResponse = connectTelegramResponseSuccess;
 
-export const getConnectUrl = () => {
+export const getConnectTelegramUrl = () => {
   return `/api/v1/connectors/telegram/connect`;
 };
 
-export const connect = async (
+export const connectTelegram = async (
   telegramConnectRequest: TelegramConnectRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<connectResponse> => {
+): Promise<connectTelegramResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17191,7 +17434,7 @@ export const connect = async (
     }
     return headers;
   };
-  return customFetch<connectResponse>(getConnectUrl(), {
+  return customFetch<connectTelegramResponse>(getConnectTelegramUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17222,24 +17465,24 @@ export const listHttpConnectors = async (
   });
 };
 
-export type saveResponse200 = {
+export type saveHttpConnectorResponse200 = {
   data: Saved;
   status: 200;
 };
 
-export type saveResponseSuccess = saveResponse200 & {
+export type saveHttpConnectorResponseSuccess = saveHttpConnectorResponse200 & {
   headers: Headers;
 };
-export type saveResponse = saveResponseSuccess;
+export type saveHttpConnectorResponse = saveHttpConnectorResponseSuccess;
 
-export const getSaveUrl = () => {
+export const getSaveHttpConnectorUrl = () => {
   return `/api/v1/connectors/http`;
 };
 
-export const save = async (
+export const saveHttpConnector = async (
   saveRequest: SaveRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<saveResponse> => {
+): Promise<saveHttpConnectorResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17259,7 +17502,7 @@ export const save = async (
     }
     return headers;
   };
-  return customFetch<saveResponse>(getSaveUrl(), {
+  return customFetch<saveHttpConnectorResponse>(getSaveHttpConnectorUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -19158,6 +19401,51 @@ export const confirmEmail = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(confirmEmailRequest),
+  });
+};
+
+export type bulkUpdateAssetsResponse200 = {
+  data: AssetBulkResponse;
+  status: 200;
+};
+
+export type bulkUpdateAssetsResponseSuccess = bulkUpdateAssetsResponse200 & {
+  headers: Headers;
+};
+export type bulkUpdateAssetsResponse = bulkUpdateAssetsResponseSuccess;
+
+export const getBulkUpdateAssetsUrl = () => {
+  return `/api/v1/assets/bulk`;
+};
+
+export const bulkUpdateAssets = async (
+  assetBulkBody: AssetBulkBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<bulkUpdateAssetsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<bulkUpdateAssetsResponse>(getBulkUpdateAssetsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetBulkBody),
   });
 };
 
@@ -22597,24 +22885,79 @@ export const updateDriveItem = async (
   });
 };
 
-export type setDefaultChatResponse200 = {
-  data: TelegramDefaultChat;
+export type disconnectConnectorResponse200 = {
+  data: void;
   status: 200;
 };
 
-export type setDefaultChatResponseSuccess = setDefaultChatResponse200 & {
+export type disconnectConnectorResponseSuccess = disconnectConnectorResponse200 & {
   headers: Headers;
 };
-export type setDefaultChatResponse = setDefaultChatResponseSuccess;
+export type disconnectConnectorResponse = disconnectConnectorResponseSuccess;
 
-export const getSetDefaultChatUrl = () => {
-  return `/api/v1/connectors/telegram/default-chat`;
+export const getDisconnectConnectorUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
 };
 
-export const setDefaultChat = async (
-  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+export const disconnectConnector = async (
+  provider: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<setDefaultChatResponse> => {
+): Promise<disconnectConnectorResponse> => {
+  return customFetch<disconnectConnectorResponse>(getDisconnectConnectorUrl(provider), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setConnectorUsageResponse200 = {
+  data: ConnectorListItem;
+  status: 200;
+};
+
+export type setConnectorUsageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setConnectorUsageResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setConnectorUsageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setConnectorUsageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type setConnectorUsageResponseSuccess = setConnectorUsageResponse200 & {
+  headers: Headers;
+};
+export type setConnectorUsageResponseError = (
+  | setConnectorUsageResponse400
+  | setConnectorUsageResponse403
+  | setConnectorUsageResponse404
+  | setConnectorUsageResponse503
+) & {
+  headers: Headers;
+};
+
+export type setConnectorUsageResponse =
+  setConnectorUsageResponseSuccess | setConnectorUsageResponseError;
+
+export const getSetConnectorUsageUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
+};
+
+export const setConnectorUsage = async (
+  provider: string,
+  usageRequest: UsageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setConnectorUsageResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -22634,7 +22977,52 @@ export const setDefaultChat = async (
     }
     return headers;
   };
-  return customFetch<setDefaultChatResponse>(getSetDefaultChatUrl(), {
+  return customFetch<setConnectorUsageResponse>(getSetConnectorUsageUrl(provider), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usageRequest),
+  });
+};
+
+export type setTelegramDefaultChatResponse200 = {
+  data: TelegramDefaultChat;
+  status: 200;
+};
+
+export type setTelegramDefaultChatResponseSuccess = setTelegramDefaultChatResponse200 & {
+  headers: Headers;
+};
+export type setTelegramDefaultChatResponse = setTelegramDefaultChatResponseSuccess;
+
+export const getSetTelegramDefaultChatUrl = () => {
+  return `/api/v1/connectors/telegram/default-chat`;
+};
+
+export const setTelegramDefaultChat = async (
+  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setTelegramDefaultChatResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setTelegramDefaultChatResponse>(getSetTelegramDefaultChatUrl(), {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -22942,6 +23330,113 @@ export const patchPrivacy = async (
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(privacySettings),
+  });
+};
+
+export type getAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type getAssetResponseSuccess = getAssetResponse200 & {
+  headers: Headers;
+};
+export type getAssetResponse = getAssetResponseSuccess;
+
+export const getGetAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const getAsset = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetResponse> => {
+  return customFetch<getAssetResponse>(getGetAssetUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type trashAssetResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type trashAssetResponseSuccess = trashAssetResponse204 & {
+  headers: Headers;
+};
+export type trashAssetResponse = trashAssetResponseSuccess;
+
+export const getTrashAssetUrl = (id: string, params?: TrashAssetParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/${id}?${stringifiedParams}`
+    : `/api/v1/assets/${id}`;
+};
+
+export const trashAsset = async (
+  id: string,
+  params?: TrashAssetParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<trashAssetResponse> => {
+  return customFetch<trashAssetResponse>(getTrashAssetUrl(id, params), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type updateAssetResponseSuccess = updateAssetResponse200 & {
+  headers: Headers;
+};
+export type updateAssetResponse = updateAssetResponseSuccess;
+
+export const getUpdateAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const updateAsset = async (
+  id: string,
+  assetPatchBody: AssetPatchBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAssetResponse>(getUpdateAssetUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetPatchBody),
   });
 };
 
@@ -24946,6 +25441,59 @@ export const getSupportAssistantLatestConversation = async (
   );
 };
 
+export type listSchedulesResponse200 = {
+  data: PageViewScheduleListItem;
+  status: 200;
+};
+
+export type listSchedulesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listSchedulesResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSchedulesResponseSuccess = listSchedulesResponse200 & {
+  headers: Headers;
+};
+export type listSchedulesResponseError = (listSchedulesResponse400 | listSchedulesResponse503) & {
+  headers: Headers;
+};
+
+export type listSchedulesResponse = listSchedulesResponseSuccess | listSchedulesResponseError;
+
+export const getListSchedulesUrl = (params?: ListSchedulesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/schedules?${stringifiedParams}`
+    : `/api/v1/schedules`;
+};
+
+/**
+ * @summary The caller's schedules whose workflow is visible: active by next fire, then paused
+ */
+export const listSchedules = async (
+  params?: ListSchedulesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSchedulesResponse> => {
+  return customFetch<listSchedulesResponse>(getListSchedulesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listRunsResponse200 = {
   data: PageViewRunHistoryRowResponse;
   status: 200;
@@ -26423,22 +26971,56 @@ export const getContentDocumentPublication = async (
   );
 };
 
-export type readResponse200 = {
+export type listConnectorsResponse200 = {
+  data: ConnectorListItem[];
+  status: 200;
+};
+
+export type listConnectorsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorsResponseSuccess = listConnectorsResponse200 & {
+  headers: Headers;
+};
+export type listConnectorsResponseError = listConnectorsResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorsResponse = listConnectorsResponseSuccess | listConnectorsResponseError;
+
+export const getListConnectorsUrl = () => {
+  return `/api/v1/connectors`;
+};
+
+export const listConnectors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorsResponse> => {
+  return customFetch<listConnectorsResponse>(getListConnectorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type readTelegramConnectionResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type readResponseSuccess = readResponse200 & {
+export type readTelegramConnectionResponseSuccess = readTelegramConnectionResponse200 & {
   headers: Headers;
 };
-export type readResponse = readResponseSuccess;
+export type readTelegramConnectionResponse = readTelegramConnectionResponseSuccess;
 
-export const getReadUrl = () => {
+export const getReadTelegramConnectionUrl = () => {
   return `/api/v1/connectors/telegram`;
 };
 
-export const read = async (options?: Parameters<typeof customFetch>[1]): Promise<readResponse> => {
-  return customFetch<readResponse>(getReadUrl(), {
+export const readTelegramConnection = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readTelegramConnectionResponse> => {
+  return customFetch<readTelegramConnectionResponse>(getReadTelegramConnectionUrl(), {
     ...options,
     method: 'GET',
   });
@@ -26842,6 +27424,39 @@ export const googleCallback = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<googleCallbackResponse> => {
   return customFetch<googleCallbackResponse>(getGoogleCallbackUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listConnectorDirectoryResponse200 = {
+  data: ConnectorDirectoryEntry[];
+  status: 200;
+};
+
+export type listConnectorDirectoryResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorDirectoryResponseSuccess = listConnectorDirectoryResponse200 & {
+  headers: Headers;
+};
+export type listConnectorDirectoryResponseError = listConnectorDirectoryResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorDirectoryResponse =
+  listConnectorDirectoryResponseSuccess | listConnectorDirectoryResponseError;
+
+export const getListConnectorDirectoryUrl = () => {
+  return `/api/v1/connectors/directory`;
+};
+
+export const listConnectorDirectory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorDirectoryResponse> => {
+  return customFetch<listConnectorDirectoryResponse>(getListConnectorDirectoryUrl(), {
     ...options,
     method: 'GET',
   });
@@ -27522,10 +28137,19 @@ export type listBatchesResponse200 = {
   status: 200;
 };
 
+export type listBatchesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
 export type listBatchesResponseSuccess = listBatchesResponse200 & {
   headers: Headers;
 };
-export type listBatchesResponse = listBatchesResponseSuccess;
+export type listBatchesResponseError = listBatchesResponse400 & {
+  headers: Headers;
+};
+
+export type listBatchesResponse = listBatchesResponseSuccess | listBatchesResponseError;
 
 export const getListBatchesUrl = (params?: ListBatchesParams) => {
   const normalizedParams = new URLSearchParams();
@@ -27810,30 +28434,6 @@ export const listAssets = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listAssetsResponse> => {
   return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type getAssetResponse200 = {
-  data: AssetItemResponse;
-  status: 200;
-};
-
-export type getAssetResponseSuccess = getAssetResponse200 & {
-  headers: Headers;
-};
-export type getAssetResponse = getAssetResponseSuccess;
-
-export const getGetAssetUrl = (id: string) => {
-  return `/api/v1/assets/${id}`;
-};
-
-export const getAsset = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getAssetResponse> => {
-  return customFetch<getAssetResponse>(getGetAssetUrl(id), {
     ...options,
     method: 'GET',
   });
@@ -29469,30 +30069,6 @@ export const revoke = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<revokeResponse> => {
   return customFetch<revokeResponse>(getRevokeUrl(id), {
-    ...options,
-    method: 'DELETE',
-  });
-};
-
-export type disconnectResponse200 = {
-  data: void;
-  status: 200;
-};
-
-export type disconnectResponseSuccess = disconnectResponse200 & {
-  headers: Headers;
-};
-export type disconnectResponse = disconnectResponseSuccess;
-
-export const getDisconnectUrl = (provider: string) => {
-  return `/api/v1/connectors/${provider}`;
-};
-
-export const disconnect = async (
-  provider: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<disconnectResponse> => {
-  return customFetch<disconnectResponse>(getDisconnectUrl(provider), {
     ...options,
     method: 'DELETE',
   });

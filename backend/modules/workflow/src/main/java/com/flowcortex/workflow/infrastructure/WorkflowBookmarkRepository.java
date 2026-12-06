@@ -4,6 +4,7 @@ import com.flowcortex.workflow.domain.WorkflowBookmark;
 import com.flowcortex.workflow.domain.WorkflowBookmarkId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,6 +43,10 @@ public interface WorkflowBookmarkRepository extends JpaRepository<WorkflowBookma
     int deleteByUserIdAndWorkflowId(@Param("userId") UUID userId, @Param("workflowId") UUID workflowId);
 
     boolean existsByUserIdAndWorkflowId(UUID userId, UUID workflowId);
+
+    /** Every workflow id the member saved: one statement on the primary key prefix, whatever the list size. */
+    @Query("SELECT b.workflowId FROM WorkflowBookmark b WHERE b.userId = :userId")
+    Set<UUID> findBookmarkedIds(@Param("userId") UUID userId);
 
     /** The caller's visible saved workflows, newest saved first. */
     @Query("SELECT new com.flowcortex.workflow.infrastructure.BookmarkedWorkflowRow(w, b.createdAt) "

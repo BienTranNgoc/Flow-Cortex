@@ -33,7 +33,8 @@ class ChatCatalogTest {
             new WorkflowWriteAccess(workflowRepository, registry,
                     Validation.buildDefaultValidatorFactory().getValidator()),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
-            new ServedDefinitions(workflowStepRepository, versionRepository), credits);
+            new ServedDefinitions(workflowStepRepository, versionRepository), credits,
+            mock(com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository.class));
     private final UUID memberId = UUID.randomUUID();
 
     @Test

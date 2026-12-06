@@ -706,6 +706,22 @@ flowcortex:
       api-key: ${IDEOGRAM_API_KEY:}
     image:
       deadline: 600s
+    # BytePlus ModelArk for slot calls. Off while the key is empty: a slot that lists an Ark model
+    # (ids starting seed, dola, deepseek or glm) runs on its other models; no shipped slot lists one.
+    ark:
+      api-key: ${ARK_API_KEY:}
+      base-url: ${ARK_BASE_URL:https://ark.ap-southeast.bytepluses.com/api/v3}
+      # Ark model ids that validate a strict response schema; any other Ark model gets a non-strict one.
+      strict-schema-models: ${ARK_STRICT_SCHEMA_MODELS:}
+    # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
+    # by every instance for duration. One shared store read per call, bounded to store-timeout; any
+    # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.
+    cooldown:
+      enabled: ${LLM_COOLDOWN_ENABLED:true}
+      failure-threshold: 3
+      failure-window: 5s
+      duration: 60s
+      store-timeout: 250ms
     gemini:
       api-key: ${GEMINI_API_KEY:}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
@@ -718,6 +734,8 @@ flowcortex:
       # Model chains by purpose. Per model: attempts, the waits between them and how long one call
       # may take; the models are tried in order, the later one is the fallback. The dub steps' max
       # run times are derived from these. A model switched off in the admin registry is skipped.
+      # A slot may set reask-unparseable: true to ask once more when an answer is not JSON after local
+      # repair; that adds one call-timeout to the slot's worst case, so none of these set it.
       slots:
         dub-translate:
           models: gemini-3.5-flash-lite,gemini-3.8-flash

@@ -56,6 +56,60 @@ class RunResumptionEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void withCreditsOffAStepRetryAcceptsTheOptionalBodyAndBehavesAsWithoutOne() {
+        UserView owner = newUser("resume-retry-body");
+        String token = loginAs(owner);
+        UUID runId = seedFailedRun(owner, "lease_expired");
+        UUID stepId = stepId(runId, 1);
+
+        ResponseEntity<RunResponseView> response = post(stepPath(runId, stepId, "retry"), token,
+                new StepResumeRequestView(true), RunResponseView.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(pollUntil(owner.id(), runId, run -> "completed".equals(run.status()), TIMEOUT).status())
+                .isEqualTo("completed");
+    }
+
+    @Test
+    void everyDistinctRefusalOfTheResumeRoutesCarriesItsMachineCode() {
+        UserView owner = newUser("resume-codes");
+        String token = loginAs(owner);
+        UUID failedRun = seedFailedRun(owner, "lease_expired");
+        UUID failedStep = stepId(failedRun, 1);
+        UUID completedRun = seedCompletedRun(owner);
+        UUID completedStep = stepId(completedRun, 1);
+        UUID rejectedRun = seedFailedRun(owner, "input_rejected");
+        UUID rejectedStep = stepId(rejectedRun, 1);
+        UUID runningRun = insertRun(owner, newWorkflow(owner.id(), false, new NewWorkflowStep("only", "echo", null)),
+                "running");
+        insertStep(runningRun, 1, "running", null);
+        WorkflowView two = newWorkflow(owner.id(), false, new NewWorkflowStep("a", "echo", null),
+                new NewWorkflowStep("b", "echo", null));
+        UUID pendingRun = insertRun(owner, two, "error");
+        insertStep(pendingRun, 1, "pending", null);
+        insertStep(pendingRun, 2, "pending", null);
+
+        assertRefusal(stepPath(completedRun, completedStep, "retry"), token, 409, "workflow.run.notFailed");
+        assertRefusal(stepPath(completedRun, completedStep, "reset"), token, 409, "workflow.run.notFailed");
+        assertRefusal(stepPath(completedRun, completedStep, "execute"), token, 409, "workflow.run.notResumable");
+        assertRefusal(stepPath(failedRun, failedStep, "execute"), token, 409, "workflow.runStep.notPending");
+        assertRefusal(stepPath(rejectedRun, rejectedStep, "retry"), token, 409, "workflow.runStep.notRetryable");
+        assertRefusal(stepPath(pendingRun, stepId(pendingRun, 2), "execute"), token, 409, "workflow.runStep.notNext");
+        assertRefusal(stepPath(runningRun, stepId(runningRun, 1), "retry"), token, 409, "workflow.run.notFailed");
+        assertRefusal("/api/v1/runs/" + runningRun + "/retry", token, 409, "workflow.run.notFinished");
+        assertRefusal(stepPath(failedRun, UUID.randomUUID(), "retry"), token, 404, "workflow.runStep.notFound");
+        assertRefusal(stepPath(UUID.randomUUID(), failedStep, "retry"), token, 404, "workflow.run.notFound");
+        assertRefusal("/api/v1/runs/" + UUID.randomUUID() + "/retry", token, 404, "workflow.run.notFound");
+    }
+
+    private void assertRefusal(String path, String token, int status, String code) {
+        ResponseEntity<ProblemView> response = post(path, token, null, ProblemView.class);
+
+        assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.valueOf(status));
+        assertThat(response.getBody().code()).as(path).isEqualTo(code);
+    }
+
+    @Test
     void resetLeavesTheRunFailedAndExecuteThenFinishesIt() {
         UserView owner = newUser("resume-reset-execute");
         String token = loginAs(owner);
@@ -197,5 +251,8 @@ class RunResumptionEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     record RetryRunRequestView(Integer fromStepOrder, Boolean acknowledgeCost) {
+    }
+
+    record StepResumeRequestView(Boolean acknowledgeCost) {
     }
 }

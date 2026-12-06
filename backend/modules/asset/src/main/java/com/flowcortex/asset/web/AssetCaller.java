@@ -35,12 +35,17 @@ class AssetCaller {
      * @throws com.flowcortex.shared.web.LocalizedStatusException 503 {@code feature.turnedOff} when spaces are off
      */
     Caller require(Jwt jwt) {
+        return require(jwt, SpaceAction.SPACE_READ);
+    }
+
+    /** As {@link #require(Jwt)}, but the membership must grant {@code action}; a refusal answers the same 404. */
+    Caller require(Jwt jwt, SpaceAction action) {
         UUID id = UUID.fromString(jwt.getSubject());
         UUID userId = userDirectory.findById(id)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("user.current.notFound", id)))
                 .id();
         UUID spaceId = sessionSpaces.sessionSpace(userId).spaceId();
-        spaceAccess.assertCan(userId, SpaceAction.SPACE_READ, spaceId,
+        spaceAccess.assertCan(userId, action, spaceId,
                 () -> new NotFoundException(new LocalizedMessage("asset.notFound")));
         return new Caller(userId, spaceId);
     }

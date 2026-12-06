@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
  * fields the way a caller wrote them ({@code scenes.items.duration_sec}); {@code properties} is left out
  * of the path, tuple items and composite branches add their index ({@code items.0}, {@code anyOf.1}).
  */
-final class GeminiSchemaCompat {
+public final class GeminiSchemaCompat {
 
     private static final String ROOT = "(root)";
     private static final List<String> COMPOSITES = List.of("anyOf", "oneOf", "allOf");
@@ -20,7 +20,7 @@ final class GeminiSchemaCompat {
     }
 
     /** One entry per violation, "path: reason"; empty when Gemini would take the schema. */
-    static List<String> violations(JsonNode schema) {
+    public static List<String> violations(JsonNode schema) {
         List<String> found = new ArrayList<>();
         walk(schema, "", found);
         return found;

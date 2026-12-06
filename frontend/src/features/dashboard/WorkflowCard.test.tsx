@@ -1,9 +1,20 @@
 import type { WorkflowResponse } from '@flow-cortex/api-client';
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render as renderUi, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from '../../lib/i18n';
+import { stubApi, type FakeReply } from '../../test/fakeApi';
 import { WorkflowCard } from './WorkflowCard';
+
+/** The card holds the save toggle, which needs a query client. */
+function render(ui: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+}
 
 const PRODUCT_VIDEO: WorkflowResponse = {
   id: 'wf-pv',
@@ -13,6 +24,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
   allowFork: false,
   generateInsight: false,
   forkCount: 0,
+  bookmarked: false,
   owned: false,
   startInput: 'text',
   steps: [
@@ -47,6 +59,8 @@ describe('WorkflowCard in Vietnamese', () => {
     await i18n.changeLanguage('vi');
   });
   afterEach(async () => {
+    // Unmount first: switching the language back would re-render the mounted card outside act.
+    cleanup();
     await i18n.changeLanguage('en');
   });
 
@@ -113,5 +127,88 @@ describe('WorkflowCard anatomy', () => {
     await user.click(screen.getByRole('link', { name: 'Open Product Video' }));
 
     expect(screen.getByText('Detail wf-pv')).toBeInTheDocument();
+  });
+});
+
+describe('WorkflowCard save toggle', () => {
+  const PUT = 'PUT /api/v1/workflows/wf-pv/bookmark';
+
+  function renderCard(workflow: WorkflowResponse) {
+    return render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<WorkflowCard workflow={workflow} />} />
+          <Route path="/workflows/:id" element={<p>Detail wf-pv</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('shows pressed at once and sends one PUT with the opposite value when saving', async () => {
+    const user = userEvent.setup();
+    let answer: (reply: FakeReply) => void = () => {};
+    const calls = stubApi({ [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)) });
+    renderCard(PRODUCT_VIDEO);
+
+    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+
+    // Pressed before the answer arrives.
+    expect(screen.getByRole('button', { name: 'Remove Product Video from saved' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1));
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ bookmarked: true });
+    expect(screen.queryByText('Detail wf-pv')).not.toBeInTheDocument();
+    answer({ status: 200, body: { bookmarked: true } });
+  });
+
+  it('sends bookmarked false when unsaving a saved workflow', async () => {
+    const user = userEvent.setup();
+    let answer: (reply: FakeReply) => void = () => {};
+    const calls = stubApi({ [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)) });
+    renderCard({ ...PRODUCT_VIDEO, bookmarked: true });
+
+    await user.click(screen.getByRole('button', { name: 'Remove Product Video from saved' }));
+
+    expect(screen.getByRole('button', { name: 'Save Product Video' })).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ bookmarked: false }));
+    answer({ status: 200, body: { bookmarked: false } });
+  });
+
+  it('is busy while the request is pending and ignores a second press', async () => {
+    const user = userEvent.setup();
+    let answer: (reply: FakeReply) => void = () => {};
+    const calls = stubApi({
+      [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)),
+    });
+    renderCard(PRODUCT_VIDEO);
+
+    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    await user.click(toggle);
+    const busy = screen.getByRole('button', { name: 'Remove Product Video from saved' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    await user.click(busy);
+
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+    answer({ status: 200, body: { bookmarked: true } });
+    await waitFor(() => expect(busy).toHaveAttribute('aria-busy', 'false'));
+  });
+
+  it('still renders the toggle for a workflow the member owns', () => {
+    renderCard({ ...PRODUCT_VIDEO, owned: true });
+
+    expect(screen.getByRole('button', { name: 'Save Product Video' })).toBeInTheDocument();
+  });
+
+  it('keeps the toggle outside the link to the workflow', () => {
+    renderCard(PRODUCT_VIDEO);
+
+    const link = screen.getByRole('link', { name: 'Open Product Video' });
+    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    expect(link.contains(toggle)).toBe(false);
+    expect(link.closest('article')).toContainElement(toggle);
   });
 });

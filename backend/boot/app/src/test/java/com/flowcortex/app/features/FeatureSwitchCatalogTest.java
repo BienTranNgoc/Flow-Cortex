@@ -109,7 +109,8 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("personalAccessTokens", "flowcortex.auth.personal-access-tokens.enabled", true),
                 Arguments.of("onboarding", "flowcortex.onboarding.enabled", true),
                 Arguments.of("chat", "flowcortex.chat.enabled", true),
-                Arguments.of("drive", "flowcortex.spaces.enabled", true));
+                Arguments.of("drive", "flowcortex.spaces.enabled", true),
+                Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true));
     }
 
     @ParameterizedTest

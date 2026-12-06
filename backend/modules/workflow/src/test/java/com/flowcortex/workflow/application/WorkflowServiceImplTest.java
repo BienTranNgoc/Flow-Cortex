@@ -29,6 +29,7 @@ import com.flowcortex.workflow.domain.WorkflowStatus;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.domain.WorkflowVersion;
 import com.flowcortex.workflow.domain.WorkflowVersionSource;
+import com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowVersionRepository;
@@ -55,11 +56,12 @@ class WorkflowServiceImplTest {
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
     private final WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
             Validation.buildDefaultValidatorFactory().getValidator());
+    private final WorkflowBookmarkRepository bookmarkRepository = mock(WorkflowBookmarkRepository.class);
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry, writeAccess,
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository),
-            mock(com.flowcortex.credit.api.CreditAccounts.class));
+            mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
 
     {
         when(versionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -471,7 +473,7 @@ class WorkflowServiceImplTest {
                         Validation.buildDefaultValidatorFactory().getValidator()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class));
+                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
     }
 
     private List<WorkflowStep> withEchoThenConnectorStep(Workflow workflow) {
@@ -696,7 +698,7 @@ class WorkflowServiceImplTest {
                         Validation.buildDefaultValidatorFactory().getValidator()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class));
+                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
         Workflow workflow = stored(draft(ANA, false));
         withSteps(workflow, "probe", "mystery_capability");
 
@@ -1432,6 +1434,32 @@ class WorkflowServiceImplTest {
 
         assertThat(steps.get(1).getInputRef()).isEqualTo("{step:5.output}");
         assertThat(steps.get(1).getConfig()).isEqualTo("{\"label\":\"y\"}");
+    }
+
+    @Test
+    void listingThirtyWorkflowsReadsTheSavedIdsOnceAndNeverPerWorkflow() {
+        List<Workflow> owned = java.util.stream.IntStream.range(0, 30).mapToObj(i -> draft(ANA, false)).toList();
+        when(workflowRepository.findAllVisibleTo(ANA)).thenReturn(owned);
+        when(bookmarkRepository.findBookmarkedIds(ANA))
+                .thenReturn(java.util.Set.of(owned.get(3).getId(), owned.get(29).getId()));
+
+        List<WorkflowView> views = service.listVisibleWorkflows(ANA);
+
+        assertThat(views).hasSize(30);
+        assertThat(views).filteredOn(WorkflowView::bookmarked).extracting(WorkflowView::id)
+                .containsExactlyInAnyOrder(owned.get(3).getId(), owned.get(29).getId());
+        verify(bookmarkRepository, org.mockito.Mockito.times(1)).findBookmarkedIds(ANA);
+        verify(bookmarkRepository, never()).existsByUserIdAndWorkflowId(any(), any());
+    }
+
+    @Test
+    void theDetailReadAsksOnlyWhetherThisWorkflowIsSaved() {
+        Workflow workflow = draft(ANA, false);
+        visibleTo(ANA, workflow);
+        when(bookmarkRepository.existsByUserIdAndWorkflowId(ANA, workflow.getId())).thenReturn(true);
+
+        assertThat(service.getVisibleWorkflow(ANA, workflow.getId()).bookmarked()).isTrue();
+        verify(bookmarkRepository, never()).findBookmarkedIds(any());
     }
 
     private static NewWorkflowStep remote(String name, String outputInputs) {

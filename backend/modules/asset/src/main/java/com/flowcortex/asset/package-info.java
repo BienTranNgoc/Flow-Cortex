@@ -3,7 +3,8 @@
  * that registers them.
  * <p>
  * This is a Spring Modulith application module. It reads other modules only through their public
- * {@code api} ports; other modules read it through {@code SpaceAssets}.
+ * {@code api} ports; other modules read it through {@code SpaceAssets}, and the entity module answers the
+ * {@code AssetUsage} port the asset module asks.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Asset",
@@ -13,6 +14,7 @@
                 "space :: api",
                 "jobs :: api",
                 "user :: api",
+                "trash :: api",
                 "shared :: web"
         }
 )

@@ -101,7 +101,7 @@ class RunResumptionUploadRuleTest {
     void retryOfAnIngestStepRestoresTheUploadItReads() {
         List<RunStep> steps = givenFailedRun("ingest_video");
 
-        resumption.retryStep(owner, runId, steps.getFirst().getId());
+        resumption.retryStep(owner, runId, steps.getFirst().getId(), false);
 
         assertThat(reArmedInput(steps.getFirst())).contains("\"key\":\"media\"");
     }
@@ -110,7 +110,7 @@ class RunResumptionUploadRuleTest {
     void retryOfTheStepAfterAnIngestStepRestoresNoUpload() {
         List<RunStep> steps = givenFailedRun("ingest_video", "probe");
 
-        resumption.retryStep(owner, runId, steps.get(1).getId());
+        resumption.retryStep(owner, runId, steps.get(1).getId(), false);
 
         assertThat(reArmedInput(steps.get(1))).isNull();
     }
@@ -145,7 +145,7 @@ class RunResumptionUploadRuleTest {
         List<RunStep> steps = givenFailedRun("ingest_video");
         when(mediaJobs.runInputsStored(runId)).thenReturn(false);
 
-        assertThatThrownBy(() -> resumption.retryStep(owner, runId, steps.getFirst().getId()))
+        assertThatThrownBy(() -> resumption.retryStep(owner, runId, steps.getFirst().getId(), false))
                 .isInstanceOf(ConflictException.class);
     }
 }
