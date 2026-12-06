@@ -2,9 +2,12 @@
 
 One Python codebase serves two isolated runtimes:
 
-- the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default) or
-  `media.render.jobs` (`render_video`, `compose_dub`, compose service `render-worker`) or `media.audio.jobs`
-  (`separate_audio`, compose service `audio-worker`) — reads assets, runs FFmpeg/FFprobe
+- the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default),
+  `media.render.jobs` (`render_video`, `compose_dub`, `still`, `flip`, `grade_match`,
+  `concat_video`, `caption_burn`; compose service `render-worker`), `media.audio.jobs`
+  (`separate_audio`, compose service `audio-worker`), `media.fetch.jobs` (`fetch_video`, compose
+  service `fetch-worker`) or `media.overlay.jobs` (`clean_overlay`, `derive`, `reframe`, compose
+  service `overlay-worker`) — reads assets, runs FFmpeg/FFprobe
   capabilities and publishes through exchange `media`. It runs the capabilities
   `WORKER_CAPABILITIES` lists, comma-separated (empty = every capability except the opt-in
   `preview_video` and `clean_overlay`, which need a dedicated image and run only when named). An
@@ -27,6 +30,21 @@ handler, so an out-of-memory kill or crash fails one job, not the worker. Licenc
 bundled models and libraries are under `/app/licenses` (`worker/docker/AUDIO-LICENSES.md`,
 `speakers-NOTICE.txt`). Pool size: `MEDIA_AUDIO_WORKERS`; longest run:
 `FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`.
+
+**Render lane** — `render-worker` runs the `media-runtime` image on `media.render.jobs` and accepts
+`render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn`:
+the whole-clip encodes, so none waits behind a probe or an audio job. Pool size:
+`MEDIA_RENDER_WORKERS`. A capability added to the backend's render lane is added to the service's
+`WORKER_CAPABILITIES` in the same change.
+
+**Overlay lane** — `overlay-worker` builds the `overlay-runtime` Dockerfile target (OpenCV, the
+vision child, EasyOCR, LaMa and YuNet baked in) on `media.overlay.jobs` and runs `clean_overlay`,
+`derive` and `reframe`, on the `internal` network only. The image's own defaults are that queue and
+those three capabilities (`MEDIA_QUEUE`, `WORKER_CAPABILITIES`), so a bare container never takes
+`media.jobs`. Pool size: `MEDIA_OVERLAY_WORKERS`; longest runs:
+`FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY`, `_DERIVE` and `_REFRAME`. The overlay host's free
+memory against the 4.70 GiB peak below is checked after merge (see the figures at the end of the
+image clean overlay section).
 
 **Run** — `docker compose up worker provider-worker provider-video-worker` from the repo root (env in `.env`, see
 `.env.example`). Local entrypoints are `uv run python -m flowcortex_worker` and
@@ -58,10 +76,11 @@ the recognised text can be returned as layers.
   `contract_violation`. Result: `clean.png` (BGRA when a PNG/WebP input had transparency) and the
   pipeline's result keys, among them `regionsRemoved` and `textLayers`.
 - It runs only on the `overlay-runtime` image (`docker build --target overlay-runtime worker/`);
-  there is no compose service until the owner of the capability enum adds the lane. The default
+  compose service `overlay-worker` runs it on `media.overlay.jobs`. The default
   `media-runtime` and `provider-runtime` images are unchanged and never import numpy, OpenCV or
   torch. The handler is registered under `clean_overlay` through `HANDLER_MODULES` and is opt-in:
-  the image sets `WORKER_CAPABILITIES=clean_overlay`, and a worker without that name never loads it.
+  the image sets `MEDIA_QUEUE=media.overlay.jobs` and
+  `WORKER_CAPABILITIES=clean_overlay,derive,reframe`, and a worker without the name never loads it.
 - Models live in `/opt/flowcortex/models` (`FLOWCORTEX_OVERLAY_MODELS`), sha256-checked at build
   time and again in the final stage; nothing is downloaded at run time. Licences and source URLs:
   `models/MODEL-LICENSES.md`.
@@ -83,8 +102,8 @@ the recognised text can be returned as layers.
   3840×2160 peaked at 6.11 GiB (over the 6 GiB budget) and 5000² was killed by signal 9 (OOM).
   Hence the 2048² cap. The production worker host's figures are still to be added there.
 - Promotion rule (ADR-0011): the measured P95 is compared with
-  `flowcortex.media.max-runtime.clean_overlay` once the enum owner adds the capability; the
-  max-runtime must sit above it with headroom.
+  `flowcortex.media.max-runtime.clean_overlay` (10 minutes); the max-runtime must sit above it
+  with headroom. The production P95 of `clean_overlay` is recorded here after merge.
 
 ## Preview video (`preview_video`)
 

@@ -114,7 +114,8 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
 ENTRYPOINT ["python", "-m", "flowcortex_worker.provider"]
 
 # --- overlay-runtime: CPU torch, EasyOCR, OpenCV and the baked models ---------------------
-# Consumed by no compose service yet; CI builds it and runs the offline self-check.
+# Run by compose service overlay-worker on media.overlay.jobs (the stage default below);
+# CI builds it, runs the offline self-check and asserts the default queue and capabilities.
 FROM build AS build-overlay
 COPY engines/requirements-overlay.txt ./engines/requirements-overlay.txt
 RUN uv sync --frozen --no-build --no-dev --no-editable --extra overlay
@@ -162,7 +163,8 @@ RUN sha256sum -c ../SHA256SUMS
 WORKDIR /tmp
 ENV FLOWCORTEX_OVERLAY_MODELS=/opt/flowcortex/models \
     EASYOCR_MODULE_PATH=/opt/flowcortex/models/easyocr \
-    WORKER_CAPABILITIES=clean_overlay
+    MEDIA_QUEUE=media.overlay.jobs \
+    WORKER_CAPABILITIES=clean_overlay,derive,reframe
 USER 10001
 # --- audio-build stage: the locked venv plus the torch audio engines -------------------------
 # One hash-pinned torch base (requirements-torch-cpu.txt), then the engines. Only demucs is a
