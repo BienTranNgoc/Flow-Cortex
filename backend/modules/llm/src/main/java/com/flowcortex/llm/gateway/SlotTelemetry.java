@@ -1,4 +1,4 @@
-package com.flowcortex.llm.gemini;
+package com.flowcortex.llm.gateway;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -14,9 +14,9 @@ import org.slf4j.LoggerFactory;
  * {@code outcome} only), an {@code llm.attempt} observation and one log line. None of them carries the
  * prompt, the answer, a provider message or the key.
  */
-final class GeminiTelemetry {
+public final class SlotTelemetry {
 
-    private static final Logger LOG = LoggerFactory.getLogger(GeminiTelemetry.class);
+    private static final Logger LOG = LoggerFactory.getLogger(SlotTelemetry.class);
 
     static final String OBSERVATION = "llm.attempt";
 
@@ -24,13 +24,13 @@ final class GeminiTelemetry {
 
     private final ObservationRegistry observations;
 
-    GeminiTelemetry(MeterRegistry meters, ObservationRegistry observations) {
+    public SlotTelemetry(MeterRegistry meters, ObservationRegistry observations) {
         this.meters = meters;
         this.observations = observations;
     }
 
     /** Opens the attempt's observation; the caller makes the request inside its scope. */
-    Observation start(String slot, String model, int attempt) {
+    public Observation start(String slot, String model, int attempt) {
         return Observation.createNotStarted(OBSERVATION, observations)
                 .lowCardinalityKeyValue("slot", slot)
                 .lowCardinalityKeyValue("model", model)
@@ -39,7 +39,7 @@ final class GeminiTelemetry {
     }
 
     /** Closes the observation, records the timer and writes the log line. {@code detail} is appended as is. */
-    void finish(Observation observation, String slot, String model, int attempt, String outcome, int status,
+    public void finish(Observation observation, String slot, String model, int attempt, String outcome, int status,
             long startedNanos, String detail) {
         long latencyMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
         observation.lowCardinalityKeyValue("outcome", outcome).stop();
@@ -47,7 +47,7 @@ final class GeminiTelemetry {
     }
 
     /** One model the resolver left out of a slot's chain for this call. */
-    void skipped(String slot, String model) {
+    public void skipped(String slot, String model) {
         Counter.builder("llm.slot.skipped")
                 .description("Models left out of a slot's chain because the registry marks them inactive")
                 .tag("slot", slot)
@@ -57,12 +57,12 @@ final class GeminiTelemetry {
     }
 
     /** A call whose chain the registry could not narrow; carries no prompt, answer or key. */
-    void degraded(String slot, String reason) {
+    public void degraded(String slot, String reason) {
         LOG.warn("llm.slot.degraded slot={} reason={}", slot, reason);
     }
 
     /** For a call that never reached the provider, such as a missing key. */
-    void record(String slot, String model, int attempt, String outcome, int status, long latencyMillis,
+    public void record(String slot, String model, int attempt, String outcome, int status, long latencyMillis,
             String detail) {
         Timer.builder("llm.requests")
                 .description("Calls to the language model provider, by model and outcome")

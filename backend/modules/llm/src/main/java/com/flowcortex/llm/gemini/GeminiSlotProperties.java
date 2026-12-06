@@ -32,7 +32,7 @@ public record GeminiSlotProperties(Map<String, Slot> slots, String safetyThresho
     }
 
     /** @throws IllegalArgumentException when no such slot is configured */
-    Slot slot(String name) {
+    public Slot slot(String name) {
         Slot slot = slots.get(name);
         if (slot == null) {
             throw new IllegalArgumentException("No Gemini slot named " + name + " in flowcortex.llm.gemini.slots");
@@ -96,12 +96,12 @@ public record GeminiSlotProperties(Map<String, Slot> slots, String safetyThresho
         }
 
         /** Every attempt timing out and every wait taken, on every model. */
-        Duration jsonWorstCase() {
+        public Duration jsonWorstCase() {
             return perModelWorstCase().multipliedBy(models.size());
         }
 
         /** Every attempt on the first model, and one call timing out on each later one. */
-        Duration speechWorstCase() {
+        public Duration speechWorstCase() {
             return perModelWorstCase().plus(callTimeout.multipliedBy(models.size() - 1L));
         }
 

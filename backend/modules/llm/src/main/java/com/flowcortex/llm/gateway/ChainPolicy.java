@@ -1,4 +1,4 @@
-package com.flowcortex.llm.gemini;
+package com.flowcortex.llm.gateway;
 
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 
@@ -7,7 +7,7 @@ import com.flowcortex.llm.api.LlmJsonResult.Kind;
  * the wait; speech calls move on at once because a daily quota does not come back within any wait, and
  * give every later voice model one request only.
  */
-final class GeminiChainPolicy {
+public final class ChainPolicy {
 
     enum Mode {
         JSON,
@@ -20,7 +20,7 @@ final class GeminiChainPolicy {
         STOP
     }
 
-    private GeminiChainPolicy() {
+    private ChainPolicy() {
     }
 
     /** The attempts model number {@code modelIndex} gets. */

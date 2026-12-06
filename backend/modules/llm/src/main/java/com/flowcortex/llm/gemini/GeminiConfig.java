@@ -4,6 +4,9 @@ import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
+import com.flowcortex.llm.gateway.ModelPort;
+import com.flowcortex.llm.gateway.SlotGateway;
+import com.flowcortex.llm.gateway.SlotTelemetry;
 import com.flowcortex.llm.registry.ModelActivity;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
@@ -41,11 +44,11 @@ class GeminiConfig {
     @Bean
     LlmSlots llmSlots(GeminiProperties properties, GeminiSlotProperties slots, HttpClient geminiHttpClient,
             MeterRegistry meters, ObjectProvider<ObservationRegistry> observations, ModelActivity modelActivity) {
-        GeminiTelemetry telemetry = new GeminiTelemetry(meters,
+        SlotTelemetry telemetry = new SlotTelemetry(meters,
                 observations.getIfAvailable(() -> ObservationRegistry.NOOP));
-        return new GeminiChainClient(properties, slots,
-                callTimeout -> GeminiAttempts.restClient(geminiHttpClient, callTimeout), Thread::sleep, telemetry,
-                modelActivity::activeByModelKey);
+        ModelPort gemini = new GeminiModelPort(properties, slots,
+                callTimeout -> GeminiAttempts.restClient(geminiHttpClient, callTimeout));
+        return new SlotGateway(slots, gemini, Thread::sleep, telemetry, modelActivity::activeByModelKey);
     }
 
     @Bean
