@@ -20,7 +20,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +51,7 @@ import { viewDuration } from './canvasMotion';
 import { EdgeLegend, ProblemSummary, ZoomControls } from './CanvasChrome';
 import { stepTypeLabel } from './stepCatalog';
 import { StepNode } from './StepNode';
+import { useKeydownOnRef } from './useKeydownListener';
 import { useWorkflowGraph } from './useWorkflowGraph';
 import './BuilderCanvas.css';
 
@@ -322,7 +322,7 @@ function CanvasBody({
     onConnect(from.id, to.id);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey) return;
     const stepId = (event.target as HTMLElement).closest<HTMLElement>('[data-node-for]')?.dataset[
       'nodeFor'
@@ -352,7 +352,7 @@ function CanvasBody({
   };
 
   /** Delete, C, A and D on a focused node; any other key is left alone. */
-  const letterOnNode = (event: KeyboardEvent<HTMLDivElement>, stepId: string, index: number) => {
+  const letterOnNode = (event: KeyboardEvent, stepId: string, index: number) => {
     const actions: Record<string, () => void> = {
       Delete: () => onDeleteStep(stepId),
       c: () => onReadsFrom(stepId),
@@ -364,6 +364,8 @@ function CanvasBody({
     event.preventDefault();
     action();
   };
+  // A native listener keeps the stage free of a key attribute; it only acts for a focused node.
+  useKeydownOnRef(stageRef, onKeyDown);
 
   return (
     <section className="wb-canvas" aria-labelledby={headingId} aria-describedby={hintId}>
@@ -391,13 +393,7 @@ function CanvasBody({
       />
       <CanvasContext.Provider value={context}>
         {/* The keydown handler only acts for a focused node, so typing anywhere else opens nothing. */}
-        <div
-          ref={stageRef}
-          className="wb-canvas__stage"
-          data-framed={framed}
-          role="presentation"
-          onKeyDown={onKeyDown}
-        >
+        <div ref={stageRef} className="wb-canvas__stage" data-framed={framed}>
           <ReactFlow
             className="wb-canvas__flow"
             nodes={nodes}

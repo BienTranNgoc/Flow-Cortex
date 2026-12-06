@@ -1,14 +1,5 @@
 import type { TFunction } from 'i18next';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -47,6 +38,7 @@ import { findReaders, type StepReader } from './stepReaders';
 import { UnsavedTextBlock } from './UnsavedTextBlock';
 import { HistoryReplayError, useBuilderHistory } from './useBuilderHistory';
 import { useBuilderSteps } from './useBuilderSteps';
+import { useKeydownRef } from './useKeydownListener';
 import { useBuilderWorkflow, useReloadBuilder } from './useBuilderWorkflow';
 import { configText } from './stepConfigText';
 import { draftIsInvalid, useUnsavedDrafts, type DraftValues } from './useUnsavedDrafts';
@@ -633,7 +625,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   };
 
   /** Keys that act on the steps; they run only while focus is inside the builder and outside a field or dialog. */
-  const onBuilderKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onBuilderKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || isTypingTarget(event.target)) return;
     const action = shortcutOf(event);
     const selectedIndex = ordered.findIndex((step) => step.id === selectedId);
@@ -657,6 +649,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       setDeleting(ordered[selectedIndex] ?? null);
     } else void moveStep(selectedIndex, action === 'moveUp' ? -1 : 1);
   };
+  // A native listener keeps the layout free of a key attribute; the layout mounts after the page has loaded.
+  const layoutRef = useKeydownRef(onBuilderKeyDown);
 
   if (ownerOnlyText !== null) {
     return (
@@ -715,7 +709,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         enqueue={enqueue}
         hasPendingEdits={() => panelDirtyRef.current || drafts.count > 0}
       />
-      <div className="wb-layout" role="presentation" onKeyDown={onBuilderKeyDown}>
+      <div className="wb-layout" ref={layoutRef}>
         <section className="wb-list" aria-labelledby={headingId}>
           <div className="wb-list__head">
             <h2 id={headingId} className="wb-list__title">

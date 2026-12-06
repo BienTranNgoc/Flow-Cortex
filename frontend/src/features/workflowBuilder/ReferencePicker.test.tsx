@@ -58,7 +58,7 @@ describe('ReferencePicker', () => {
     const user = await openPanel('Name3');
 
     await user.type(field(), '@');
-    fireEvent.click(screen.getByRole('listbox'));
+    fireEvent.mouseDown(screen.getByRole('listbox'));
 
     expect(field()).toHaveValue('@');
     expect(screen.getByRole('listbox')).toBeVisible();

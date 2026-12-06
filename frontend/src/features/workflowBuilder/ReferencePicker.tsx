@@ -213,12 +213,12 @@ export function ReferencePicker({
             role="listbox"
             aria-label={t('workflowBuilder.picker.label')}
             className="wb-picker"
-            // Keys stay in the field (aria-activedescendant); the list only takes the pointer. Keeping
-            // focus in the field stops the blur handler from closing the list before the click lands.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => {
-              const option = (event.target as Element).closest('[data-index]');
-              const picked = options[Number(option?.getAttribute('data-index'))];
+            // Keys stay in the field (aria-activedescendant); the list only takes the pointer. Choosing on
+            // mousedown, with the default prevented, keeps focus in the field so its blur never closes the list first.
+            onMouseDown={(event) => {
+              event.preventDefault();
+              const option = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
+              const picked = options[Number(option?.dataset['index'])];
               if (picked) choose(picked);
             }}
           >

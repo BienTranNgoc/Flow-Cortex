@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkflowReadinessResponse, WorkflowResponse } from '@flow-cortex/api-client';
 import { useModalDialog } from '../../lib/useModalDialog';
@@ -85,6 +85,165 @@ function PublishFailure({ stage, unsaved, version }: Readonly<PublishFailureProp
 }
 
 /**
+ * The one request path of the dialog: a guard against a second press, the failure shown, `onDone`
+ * called on success. The guard is a ref because state updates too late for two presses in one tick.
+ */
+function useRequest(onDone: () => void) {
+  const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<Action | null>(null);
+  const [failed, setFailed] = useState<FailureStage | null>(null);
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const [unsaved, setUnsaved] = useState<readonly UnsavedLine[]>([]);
+
+  const attempt = async (
+    which: Action,
+    job: () => Promise<void>,
+    stageOf: (error: unknown) => FailureStage,
+  ) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setAction(which);
+    setFailed(null);
+    setUnsaved([]);
+    try {
+      await job();
+      onDone();
+      setSavedVersion(null);
+    } catch (error) {
+      if (error instanceof UnsavedEditsError) setUnsaved(error.lines);
+      if (error instanceof HalfPublishedError) setSavedVersion(error.version);
+      setFailed(stageOf(error));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+      setAction(null);
+    }
+  };
+
+  return { attempt, busy, action, failed, setFailed, savedVersion, unsaved };
+}
+
+interface DialogBodyProps {
+  readonly published: boolean;
+  readonly differs: boolean;
+  readonly pointed: number | null;
+  readonly visibility: WorkflowResponse['visibility'];
+  /** The line saying which version members will run. */
+  readonly runs: string;
+  readonly credits: number | null | undefined;
+}
+
+/** What the dialog says before the buttons: the unpublish warning, or the visibility, the version and the cost. */
+function DialogBody({
+  published,
+  differs,
+  pointed,
+  visibility,
+  runs,
+  credits,
+}: Readonly<DialogBodyProps>) {
+  const { t } = useTranslation();
+  if (published) {
+    return (
+      <>
+        <p>{t('workflowBuilder.publish.unpublishMessage')}</p>
+        {differs && <p>{t('workflowBuilder.publish.publishedDiffers', { n: pointed })}</p>}
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        {t('workflowBuilder.publish.visibility', {
+          visibility: t(`workflowBuilder.visibility.${visibility ?? 'private'}`),
+        })}
+      </p>
+      <p>{runs}</p>
+      {typeof credits === 'number' && (
+        <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
+      )}
+    </>
+  );
+}
+
+/** The confirm button's text: its busy label while its own request is out, else the plain one. */
+function confirmLabel(
+  t: TFunction,
+  action: Action | null,
+  published: boolean,
+  differs: boolean,
+  pointed: number | null,
+) {
+  if (action !== 'confirm') return confirmText(t, published, differs, pointed);
+  return t(
+    published ? 'workflowBuilder.publish.unpublishing' : 'workflowBuilder.publish.publishing',
+  );
+}
+
+interface DialogActionsProps {
+  readonly published: boolean;
+  readonly differs: boolean;
+  readonly pointed: number | null;
+  readonly busy: boolean;
+  /** The button whose request is out; only it shows a busy label. */
+  readonly action: Action | null;
+  /** The save is done and a later call failed: Retry replaces the two options. */
+  readonly retrying: boolean;
+  readonly confirmRef: RefObject<HTMLButtonElement>;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+  readonly onSaveAndPublish: () => void;
+  readonly onRetry: () => void;
+}
+
+/** Cancel plus either Retry, or the confirm button and, when the draft differs, "Save current draft and publish it". */
+function DialogActions({
+  published,
+  differs,
+  pointed,
+  busy,
+  action,
+  retrying,
+  confirmRef,
+  onCancel,
+  onConfirm,
+  onSaveAndPublish,
+  onRetry,
+}: Readonly<DialogActionsProps>) {
+  const { t } = useTranslation();
+  const disabled = busy || undefined;
+  const saveLabel =
+    action === 'saveAndPublish'
+      ? 'workflowBuilder.publish.publishing'
+      : 'workflowBuilder.publish.saveAndPublish';
+  return (
+    <div className="wb-dialog__actions">
+      <button type="button" disabled={busy} onClick={onCancel}>
+        {t('workflowBuilder.publish.cancel')}
+      </button>
+      {retrying ? (
+        <button ref={confirmRef} type="button" aria-disabled={disabled} onClick={onRetry}>
+          {t('workflowBuilder.publish.retry')}
+        </button>
+      ) : (
+        <>
+          <button ref={confirmRef} type="button" aria-disabled={disabled} onClick={onConfirm}>
+            {confirmLabel(t, action, published, differs, pointed)}
+          </button>
+          {differs && (
+            <button type="button" aria-disabled={disabled} onClick={onSaveAndPublish}>
+              {t(saveLabel)}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * Publish a ready draft, or take a published workflow back to draft. Publishing is enabled only
  * when the readiness read says ready; an unknown readiness blocks it with the reason.
  */
@@ -98,13 +257,9 @@ export function PublishControl({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState<FailureStage | null>(null);
-  const [savedVersion, setSavedVersion] = useState<number | null>(null);
-  const [unsaved, setUnsaved] = useState<readonly UnsavedLine[]>([]);
-  // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
-  const sending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [action, setAction] = useState<Action | null>(null);
+  const { attempt, busy, action, failed, setFailed, savedVersion, unsaved } = useRequest(() =>
+    setOpen(false),
+  );
   // Read when the dialog opens: text not saved yet makes the draft differ even before the diff shows it.
   const [pending, setPending] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -129,33 +284,6 @@ export function PublishControl({
 
   const close = () => {
     if (!busy) setOpen(false);
-  };
-
-  /** The one request path of the dialog: a guard against a second press, the failure shown, the dialog closed on success. */
-  const attempt = async (
-    which: Action,
-    job: () => Promise<void>,
-    stageOf: (error: unknown) => FailureStage,
-  ) => {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setAction(which);
-    setFailed(null);
-    setUnsaved([]);
-    try {
-      await job();
-      setOpen(false);
-      setSavedVersion(null);
-    } catch (error) {
-      if (error instanceof UnsavedEditsError) setUnsaved(error.lines);
-      if (error instanceof HalfPublishedError) setSavedVersion(error.version);
-      setFailed(stageOf(error));
-    } finally {
-      sending.current = false;
-      setBusy(false);
-      setAction(null);
-    }
   };
 
   const confirm = () => {
@@ -231,70 +359,28 @@ export function PublishControl({
             ? t('workflowBuilder.publish.unpublishTitle')
             : t('workflowBuilder.publish.publishTitle')}
         </h2>
-        {published ? (
-          <>
-            <p>{t('workflowBuilder.publish.unpublishMessage')}</p>
-            {differs && <p>{t('workflowBuilder.publish.publishedDiffers', { n: pointed })}</p>}
-          </>
-        ) : (
-          <>
-            <p>
-              {t('workflowBuilder.publish.visibility', {
-                visibility: t(`workflowBuilder.visibility.${workflow.visibility ?? 'private'}`),
-              })}
-            </p>
-            <p>{runsText(t, hasPointer, pointed, diff.isPending)}</p>
-            {typeof credits === 'number' && (
-              <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
-            )}
-          </>
-        )}
+        <DialogBody
+          published={published}
+          differs={differs}
+          pointed={pointed}
+          visibility={workflow.visibility}
+          runs={runsText(t, hasPointer, pointed, diff.isPending)}
+          credits={credits}
+        />
         {failed && <PublishFailure stage={failed} unsaved={unsaved} version={savedVersion} />}
-        <div className="wb-dialog__actions">
-          <button type="button" disabled={busy} onClick={close}>
-            {t('workflowBuilder.publish.cancel')}
-          </button>
-          {failed === 'half' ? (
-            <button
-              ref={confirmRef}
-              type="button"
-              aria-disabled={busy || undefined}
-              onClick={() => void retryHalf()}
-            >
-              {t('workflowBuilder.publish.retry')}
-            </button>
-          ) : (
-            <>
-              <button
-                ref={confirmRef}
-                type="button"
-                aria-disabled={busy || undefined}
-                onClick={() => void confirm()}
-              >
-                {action === 'confirm'
-                  ? t(
-                      published
-                        ? 'workflowBuilder.publish.unpublishing'
-                        : 'workflowBuilder.publish.publishing',
-                    )
-                  : confirmText(t, published, differs, pointed)}
-              </button>
-              {differs && (
-                <button
-                  type="button"
-                  aria-disabled={busy || undefined}
-                  onClick={() => void saveAndPublish()}
-                >
-                  {t(
-                    action === 'saveAndPublish'
-                      ? 'workflowBuilder.publish.publishing'
-                      : 'workflowBuilder.publish.saveAndPublish',
-                  )}
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        <DialogActions
+          published={published}
+          differs={differs}
+          pointed={pointed}
+          busy={busy}
+          action={action}
+          retrying={failed === 'half'}
+          confirmRef={confirmRef}
+          onCancel={close}
+          onConfirm={() => void confirm()}
+          onSaveAndPublish={() => void saveAndPublish()}
+          onRetry={() => void retryHalf()}
+        />
       </dialog>
     </div>
   );
