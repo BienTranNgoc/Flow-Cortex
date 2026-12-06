@@ -25,6 +25,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
@@ -198,6 +200,19 @@ class RunStepTransactionsTest {
 
         assertThat(run.getStatus().name()).isEqualTo("ERROR");
         assertThat(run.getErrorMessage()).isEqualTo("boom");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"contract_violation", "input_rejected", "provider_capability_unavailable",
+            "media_disabled", "queue_timeout", "run_timeout"})
+    void everyVideoOperationErrorPathErrorsTheRunAndHandsItsCodeToTheRefundPolicy(String code) {
+        when(runStepRepository.failIfRunning(stepId, runId, (short) 1, code, "worker said no", NOW)).thenReturn(1);
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+
+        assertThat(transactions.fail(runId, stepId, (short) 1, code, "worker said no", NOW)).isTrue();
+
+        assertThat(run.getStatus().name()).isEqualTo("ERROR");
+        verify(credits).refundStep(runId, stepId, (short) 1, code);
     }
 
     @Test

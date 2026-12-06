@@ -64,4 +64,63 @@ class KnownStepTypesTest {
         assertThat(violationsOf(review("[1]"))).containsExactly("steps[0].config config is not a JSON object");
         assertThat(violationsOf(review("{not json"))).containsExactly("steps[0].config config is not JSON");
     }
+
+    private static final String FILE_REFUSAL =
+            "'flip' needs a file from an earlier step, so it must read it through outputInputs";
+    private static final String VIDEO_FROM_STEP_1 =
+            "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"video\",\"inputKey\":\"video\"}]}";
+
+    /** The registry's view of a workflow that mixes the run-upload types, an ingest, a link and a video operation. */
+    private List<String> mediaViolationsOf(NewWorkflowStep... steps) {
+        Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
+                new KnownStepTypes.Definition(List.of(steps),
+                        Set.of("echo", "probe", "extract_audio", "fetch_video", "ingest_video", "flip"),
+                        Set.of("probe", "extract_audio", "flip"),
+                        Set.of("probe", "extract_audio", "fetch_video", "flip"),
+                        Set.of("ingest_video"), Set.of(),
+                        Map.of("fetch_video", Set.of("audio", "video"), "flip", Set.of("flip.mp4"))));
+        return violations.stream()
+                .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                .sorted()
+                .toList();
+    }
+
+    private static NewWorkflowStep step(String type, String config) {
+        return new NewWorkflowStep(type, type, null, config);
+    }
+
+    @Test
+    void aVideoOperationAsTheFirstStepIsRefused() {
+        assertThat(mediaViolationsOf(step("flip", null))).containsExactly("steps[0].type " + FILE_REFUSAL);
+    }
+
+    @Test
+    void aVideoOperationAfterAProbeWithNoOutputInputsIsRefused() {
+        assertThat(mediaViolationsOf(step("probe", null), step("flip", null)))
+                .containsExactly("steps[1].type " + FILE_REFUSAL);
+    }
+
+    @Test
+    void aVideoOperationAfterAnIngestStepWithNoOutputInputsKeepsTheIngestSentence() {
+        assertThat(mediaViolationsOf(step("ingest_video", null), step("flip", null)))
+                .containsExactly("steps[1].type 'flip' follows an ingest step, so it must read the file through outputInputs");
+    }
+
+    @Test
+    void aVideoOperationReadingALinkStepThroughOutputInputsIsSaved() {
+        assertThat(mediaViolationsOf(step("fetch_video", "{\"url\":\"https://example.com/v\"}"),
+                step("flip", VIDEO_FROM_STEP_1))).isEmpty();
+    }
+
+    @Test
+    void aVideoOperationReadingATextStepIsRefused() {
+        assertThat(mediaViolationsOf(step("echo", null), step("flip", VIDEO_FROM_STEP_1)))
+                .containsExactly("steps[1].type " + FILE_REFUSAL);
+    }
+
+    @Test
+    void aProbeAfterExtractAudioStillReadsTheRunUpload() {
+        assertThat(mediaViolationsOf(step("extract_audio", null), step("probe", null))).isEmpty();
+        assertThat(mediaViolationsOf(step("probe", null))).isEmpty();
+    }
 }

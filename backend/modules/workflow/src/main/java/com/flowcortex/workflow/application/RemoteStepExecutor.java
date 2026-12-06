@@ -151,6 +151,9 @@ class RemoteStepExecutor implements StepExecutor {
         if (params == null) {
             throw new StepFailedException("contract_violation", "The step config is not a JSON object");
         }
+        // outputInputs wires earlier outputs into the job inputs (jobInputs); no handler reads it,
+        // and clean_overlay's strict parser refuses any unknown key.
+        params.remove("outputInputs");
         return params;
     }
 }

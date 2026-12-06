@@ -55,6 +55,16 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
         private static final ObjectMapper CONFIG_READER = new ObjectMapper();
         private static final String INSTRUCTION = "instruction";
         private static final int MAX_INSTRUCTION_CHARACTERS = 2000;
+        private static final String INGEST_REFUSAL =
+                "'{type}' follows an ingest step, so it must read the file through outputInputs";
+        private static final String FILE_REFUSAL =
+                "'{type}' needs a file from an earlier step, so it must read it through outputInputs";
+        /**
+         * The video operations: their handlers read a file by input key ({@code video}, {@code image},
+         * {@code clip_N}), never the run upload's {@code media}, so each takes its file from an earlier step.
+         */
+        private static final Set<String> FILE_READING_TYPES = Set.of("inspect", "contact_sheet", "detect_shots",
+                "still", "flip", "reframe", "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay");
 
         @Override
         public boolean isValid(Definition definition, ConstraintValidatorContext context) {
@@ -79,12 +89,17 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 if (!allowedTypes.contains(type)) {
                     valid = false;
                     violation(hibernateContext, template, type, i);
+                } else if (FILE_READING_TYPES.contains(type)) {
+                    if (!readsOnlyFileSteps(steps, i, definition)) {
+                        valid = false;
+                        violation(hibernateContext, startsWithIngest ? INGEST_REFUSAL : FILE_REFUSAL, type, i);
+                    }
                 } else if (i > 0 && definition.storedInputTypes().contains(type)) {
                     boolean readsEarlierFiles = readsOnlyFileSteps(steps, i, definition);
                     String refusal = null;
                     if (startsWithIngest) {
                         if (!readsEarlierFiles) {
-                            refusal = "'{type}' follows an ingest step, so it must read the file through outputInputs";
+                            refusal = INGEST_REFUSAL;
                         }
                     } else if (!startsWithStoredInput && !readsEarlierFiles) {
                         refusal = "'{type}' needs an uploaded file, so the workflow must start with a media step";
