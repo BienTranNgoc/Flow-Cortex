@@ -35,6 +35,38 @@ Slice này bổ sung ở backend cờ `schedules` (cuối thân `FeaturesRespons
 - **Luồng chính** — Trang `/runs/schedules` (qua `SchedulesFeatureGate`, cờ tắt thì chuyển về `/runs`) gửi `GET /api/v1/schedules?status=&page=&size=20`. Bộ lọc trạng thái gồm tất cả, `active`, `paused`. Mỗi dòng có tên workflow, tần suất, lần chạy tới, trạng thái, liên kết tới workflow và "Pause" hoặc "Resume". Liên kết tới trang nằm ở tiêu đề trang Run history, chỉ khi cờ bật; không có mục trong thanh bên.
 - **Quy tắc backend** — Chỉ trả lịch của người gọi mà workflow vẫn hiện với họ: workflow đã xóa hoặc không còn thấy bị ẩn khỏi danh sách và tổng, lịch vẫn được giữ và xuất hiện lại khi workflow hiện lại. Thứ tự: `active` theo lần chạy tới sớm nhất trước, rồi `paused`. `status` sai trả `400` với `errors.status`. Không có token trả `401`.
 
+## Máy chủ chạy lịch
+
+Công việc cụm `workflow.schedule-tick` (`ScheduleTickJob`) chạy khi cờ `schedules` bật; cờ tắt thì mỗi lượt chạy không đọc và không ghi gì, chỉ đếm `workflow.schedule.tick.passes{result=disabled}`. Chu kỳ `flowcortex.workflow.schedules.tick-interval` (mặc định `PT1M`, tính từ lúc một lượt kết thúc), thuê (lease) 5 phút; tại mọi thời điểm chỉ một instance giữ công việc.
+
+### UC-WF-SCH-05 — Tick chạy lịch đến hạn
+
+- **Tác nhân** — Máy chủ (công việc cụm), thay mặt chủ lịch.
+- **Luồng chính** — Mỗi lượt đọc lịch `active` có `next_run_at` đã qua, cũ nhất trước, theo lô 200; dừng sau 1 000 lịch hoặc 4 phút. Mỗi lịch được nhận bằng một lệnh cập nhật có điều kiện trên `next_run_at` (cùng giao dịch với dòng kích hoạt `scheduled`), rồi chạy qua đường bắt đầu chạy với chủ lịch là người gọi, đầu vào và `acknowledgeCost` của lịch, khóa yêu cầu `scheduled:<scheduleId>:<mili-giây của khung giờ>`. Mỗi khung giờ chỉ một lượt chạy, kể cả khi hai instance cùng quét: chỉ lệnh nhận thắng, và chỉ mục duy nhất `(schedule_id, scheduled_at)` chặn dòng kích hoạt thứ hai.
+- **Lịch trễ** — Lịch trễ (máy chủ tắt, cờ tắt rồi bật) chỉ chạy một lần rồi chuyển sang khung giờ đầu tiên sau hiện tại; các khung đã lỡ không chạy bù và không có ngưỡng trễ (như Xood).
+- **Chủ lịch không được chạy nền** — Chủ lịch bị tạm khóa hoặc đang có yêu cầu xóa tài khoản (chờ, hết hạn hoặc đang hoàn tất) thì không chạy, không ghi dòng kích hoạt, không rung chuông; con trỏ chuyển sang khung kế tiếp và lịch vẫn `active` (cổng `BackgroundWorkGate` của module `user`). Cổng lỗi thì lô đó giữ nguyên và lượt kết thúc `error`.
+- **Dòng kích hoạt kẹt** — Dòng `scheduled` ở `starting` quá 10 phút mà không có lượt chạy thì thành `failed` với `startInterrupted` và một chuông; nếu đã có lượt chạy thì chuyển `started`.
+
+### UC-WF-SCH-06 — Lịch bị hệ thống tạm dừng
+
+- **Tác nhân** — Máy chủ; thành viên thấy kết quả.
+- **Luồng chính** — Khi đường bắt đầu chạy từ chối một lượt chạy theo lịch, bảng sau quyết định (thứ tự từ trên xuống, dòng đầu khớp thắng):
+
+| Từ chối | Kết quả | Chuông |
+|---|---|---|
+| 503 (công tắc tắt) | Giữ lịch | Không |
+| Không đủ credit | Giữ lịch | Có |
+| Workflow không còn thấy được | Tạm dừng `workflowUnavailable` | Có, không nêu tên workflow |
+| Workflow chưa hoàn chỉnh | Tạm dừng `workflowIncomplete` | Có |
+| Giờ bắt đầu từ tệp tải lên | Tạm dừng `textInputOnly` | Có |
+| Connector của thành viên khác | Tạm dừng `connectorNotOwned` | Có |
+| Quy tắc thời gian không tính được | Tạm dừng `ruleInvalid` | Có |
+| Lỗi 4xx khác | Giữ lịch | Có |
+| Lỗi bất ngờ | Giữ lịch | Không (ghi log ERROR) |
+
+  Dòng kích hoạt luôn `failed` với mã và khóa thông báo của lỗi. Tạm dừng chỉ ghi khi con trỏ vẫn là giá trị lệnh nhận đã ghi, nên chỉnh sửa đồng thời của thành viên luôn thắng. Cột `pause_reason` hiện ra `pauseReason` trên `GET /schedule` và danh sách; bảng điều khiển và dòng ở "Your schedules" hiện một câu lý do (`schedules.pauseReason.*`). Tạm dừng, đặt lại và tiếp tục bởi thành viên xóa lý do; tiếp tục vẫn bị chặn bởi các kiểm tra thông thường khi workflow chưa chạy được.
+- **Chỉ số** — `workflow.schedule.fire{outcome,reason}`, `workflow.schedule.tick.duration`, `workflow.schedule.tick.passes{result}`, `workflow.schedule.fire.lag.seconds` (phân vị 0,5, 0,95, 0,99), `workflow.schedule.overdue` (lịch trễ hơn 5 phút); mỗi lượt ghi một dòng log `schedule.tick due=… started=… refused=… paused=… skipped=… lost=… error=… overdue=… ms=…`.
+
 ## Sơ đồ use case
 
 ![Use case lịch chạy workflow](diagrams/images/use-case.svg)

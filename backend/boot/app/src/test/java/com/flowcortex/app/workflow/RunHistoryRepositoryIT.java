@@ -2,6 +2,7 @@ package com.flowcortex.app.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.flowcortex.app.ThreadStatementCounter;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.WorkflowView;
@@ -13,14 +14,11 @@ import com.flowcortex.workflow.infrastructure.RunStepAudioPeaksRepository;
 import com.flowcortex.workflow.infrastructure.RunUsageRow;
 import com.flowcortex.workflow.infrastructure.WorkflowChoice;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
-import jakarta.persistence.EntityManagerFactory;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The run-history reads and writes of {@link WorkflowRunRepository} and the stored waveforms,
  * against the real schema. Every test owns a fresh user, so owner-scoped reads see only its rows.
  */
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest
 class RunHistoryRepositoryIT extends AbstractWorkflowModuleIT {
 
     @Autowired
@@ -47,9 +45,6 @@ class RunHistoryRepositoryIT extends AbstractWorkflowModuleIT {
 
     @Autowired
     private TransactionTemplate transactions;
-
-    @Autowired
-    private EntityManagerFactory entityManagerFactory;
 
     @Test
     void softDeleteRemovesOnlyAFinishedRunOfTheOwner() {
@@ -133,15 +128,14 @@ class RunHistoryRepositoryIT extends AbstractWorkflowModuleIT {
         for (int i = 0; i < 100; i++) {
             seedRun(workflow, owner.id(), "completed", base.plusSeconds(i), base.plusSeconds(i + 1));
         }
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
+        ThreadStatementCounter.reset();
 
         Page<RunHistoryRow> page = runs.findHistory(owner.id(), null, null, null, null, false, PageRequest.of(0, 100));
 
         assertThat(page.getContent()).hasSize(100);
-        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(3);
+        assertThat(ThreadStatementCounter.count()).isLessThanOrEqualTo(3);
         assertThat(page.getContent()).allSatisfy(row -> assertThat(row.workflowName()).isNotNull());
-        assertThat(statistics.getPrepareStatementCount()).as("reading the names issues no further statement")
+        assertThat(ThreadStatementCounter.count()).as("reading the names issues no further statement")
                 .isLessThanOrEqualTo(3);
     }
 

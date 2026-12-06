@@ -1,4 +1,5 @@
 import { createAppI18n } from '@flow-cortex/i18n';
+import enAssets from '../locales/en/assets.json';
 import enAuth from '../locales/en/auth.json';
 import enBilling from '../locales/en/billing.json';
 import enChat from '../locales/en/chat.json';
@@ -22,6 +23,7 @@ import enSchedules from '../locales/en/schedules.json';
 import enBatches from '../locales/en/batches.json';
 import enRunResume from '../locales/en/runResume.json';
 import enWorkflowActions from '../locales/en/workflowActions.json';
+import viAssets from '../locales/vi/assets.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
 import viChat from '../locales/vi/chat.json';
@@ -73,6 +75,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     batches: viBatches,
     runResume: viRunResume,
     workflowActions: viWorkflowActions,
+    assets: viAssets,
   },
   en: {
     common: enCommon,
@@ -98,6 +101,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     batches: enBatches,
     runResume: enRunResume,
     workflowActions: enWorkflowActions,
+    assets: enAssets,
   },
 });
 
