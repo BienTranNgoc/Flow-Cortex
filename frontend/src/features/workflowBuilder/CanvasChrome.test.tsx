@@ -8,10 +8,12 @@ import {
   findNode,
   installCanvasEnvironment,
   openCanvas,
+  preloadCanvasChunk,
   restoreCanvasEnvironment,
 } from './canvasTestKit';
 
 describe('canvas chrome', () => {
+  beforeAll(preloadCanvasChunk);
   beforeEach(installCanvasEnvironment);
   afterEach(restoreCanvasEnvironment);
 

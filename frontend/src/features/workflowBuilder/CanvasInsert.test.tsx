@@ -5,11 +5,13 @@ import {
   clickNode,
   installCanvasEnvironment,
   openCanvas,
+  preloadCanvasChunk,
   restoreCanvasEnvironment,
   findNode,
 } from './canvasTestKit';
 
 describe('insert a step on the canvas', () => {
+  beforeAll(preloadCanvasChunk);
   beforeEach(installCanvasEnvironment);
   afterEach(restoreCanvasEnvironment);
 

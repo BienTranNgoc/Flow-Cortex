@@ -67,6 +67,15 @@ export function restoreCanvasEnvironment() {
   vi.restoreAllMocks();
 }
 
+/**
+ * The page loads the canvas with `lazy(import(...))`. Pass this to `beforeAll` so the cold import
+ * is paid in setup (hookTimeout), not inside the first test of the file. Not for a file that asserts
+ * when the chunk is requested (BuilderCanvas.test.tsx).
+ */
+export const preloadCanvasChunk = async () => {
+  await import('./BuilderCanvas');
+};
+
 /** The node button of step `order` of `count`; the first wait covers loading the lazy canvas chunk. */
 export const findNode = (order: number, count = 3) =>
   screen.findByRole(

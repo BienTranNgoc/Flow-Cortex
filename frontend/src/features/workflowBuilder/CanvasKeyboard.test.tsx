@@ -8,10 +8,12 @@ import {
   findNode,
   installCanvasEnvironment,
   openCanvas,
+  preloadCanvasChunk,
   restoreCanvasEnvironment,
 } from './canvasTestKit';
 
 describe('canvas keyboard path', () => {
+  beforeAll(preloadCanvasChunk);
   beforeEach(installCanvasEnvironment);
   afterEach(async () => {
     restoreCanvasEnvironment();

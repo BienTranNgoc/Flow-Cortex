@@ -8,6 +8,7 @@ import {
   flowSpy,
   installCanvasEnvironment,
   openCanvas,
+  preloadCanvasChunk,
   restoreCanvasEnvironment,
 } from './canvasTestKit';
 
@@ -36,6 +37,7 @@ const dropAt = (id: string, x: number) =>
   });
 
 describe('canvas edits', () => {
+  beforeAll(preloadCanvasChunk);
   beforeEach(installCanvasEnvironment);
   afterEach(restoreCanvasEnvironment);
 
