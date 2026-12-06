@@ -74,7 +74,7 @@
     "capability": {
       "title": "MediaCapability",
       "type": "string",
-      "enum": ["probe", "extract_audio", "align_audio", "render_video", "separate_audio", "fetch_video", "compose_dub"]
+      "enum": ["probe", "extract_audio", "align_audio", "render_video", "separate_audio", "fetch_video", "compose_dub", "inspect", "contact_sheet", "detect_shots", "still", "flip", "reframe", "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay"]
     },
     "input": {
       "title": "MediaJobInput",

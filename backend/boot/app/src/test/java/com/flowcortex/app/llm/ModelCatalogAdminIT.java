@@ -88,7 +88,18 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("ingest_image", "ingest/input"),
             Map.entry("connector.call", "ingest/input"),
             Map.entry("drive.read", "ingest/input"),
-            Map.entry("load_template", "ingest/input"));
+            Map.entry("load_template", "ingest/input"),
+            Map.entry("inspect", "analyze/analyze"),
+            Map.entry("contact_sheet", "analyze/analyze"),
+            Map.entry("detect_shots", "analyze/analyze"),
+            Map.entry("still", "transform/generate"),
+            Map.entry("flip", "transform/edit"),
+            Map.entry("reframe", "transform/edit"),
+            Map.entry("derive", "transform/edit"),
+            Map.entry("grade_match", "transform/edit"),
+            Map.entry("concat_video", "transform/edit"),
+            Map.entry("caption_burn", "transform/edit"),
+            Map.entry("clean_overlay", "transform/edit"));
 
     /** A descriptor the vendor has retired, so a text row naming it is refused unless it is being switched off. */
     @TestConfiguration
@@ -188,14 +199,14 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededRowsAreTheTwentySixStepTypesWithTheirCategoryAndGroup() {
+    void theSeededRowsAreTheThirtySevenStepTypesWithTheirCategoryAndGroup() {
         Map<String, String> stored = new LinkedHashMap<>();
         jdbc.queryForList("SELECT capability, category, ui_group, ui_icon FROM capability_catalog").forEach(row -> {
             stored.put((String) row.get("capability"), row.get("category") + "/" + row.get("ui_group"));
             assertThat(row.get("ui_icon")).isNull();
         });
 
-        assertThat(stored).hasSize(26).containsExactlyInAnyOrderEntriesOf(SEEDED);
+        assertThat(stored).hasSize(37).containsExactlyInAnyOrderEntriesOf(SEEDED);
     }
 
     @Test
