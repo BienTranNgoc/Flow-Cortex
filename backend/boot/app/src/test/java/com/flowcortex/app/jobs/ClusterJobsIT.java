@@ -321,6 +321,7 @@ class ClusterJobsIT extends AbstractPostgresBootTest {
                     Map.entry("workflow.lease-reaper", 30_000L),
                     Map.entry("workflow.discovery-stats", 600_000L),
                     Map.entry("workflow.batch-dispatch", 5_000L),
+                    Map.entry("workflow.schedule-tick", 60_000L),
                     Map.entry("user.auth-retention", 3_600_000L),
                     Map.entry("user.unconfirmed-account-purge", 3_600_000L),
                     Map.entry("user.phone-retention", 3_600_000L),
