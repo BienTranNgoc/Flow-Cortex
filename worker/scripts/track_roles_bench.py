@@ -260,7 +260,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Torch threads: {sorted({run.threads for run in runs})}")
     print(f"Frame size: {WIDTH}x{HEIGHT}, runs per clip: {QUICK_RUNS if quick else RUNS_PER_CLIP}")
     for clip in clips:
-        mine = [run for run in runs if run.clip is clip]
+        # By value: a run comes back from its forked child with a pickled copy of its clip.
+        mine = [run for run in runs if run.clip == clip]
         jobs = [run.seconds for run in mine]
         passes = [run.per_pass_seconds for run in mine]
         loads = [run.load_seconds for run in mine]
