@@ -32,6 +32,11 @@ vi.mock('./features/workflow/WorkflowsListPage', async () => {
   return { WorkflowsListPage: () => <PageHeading title="Workflows" /> };
 });
 
+vi.mock('./features/integrations/IntegrationsPage', async () => {
+  const { PageHeading } = await import('./app/PageHeading');
+  return { IntegrationsPage: () => <PageHeading title="Integrations" /> };
+});
+
 afterEach(() => {
   pages.homeThrows = true;
 });
@@ -219,7 +224,7 @@ describe('App', () => {
     expect(nav).toHaveTextContent('Workflows');
     expect(nav).toHaveTextContent('Docs');
     expect(nav).toHaveTextContent('Runs');
-    expect(nav).not.toHaveTextContent('Integrations');
+    expect(nav).toHaveTextContent('Integrations');
     expect(consoleError.mock.calls.filter(([first]) => first === 'client_error')).toEqual([
       ['client_error', { route: '/', name: 'TypeError' }],
     ]);
@@ -300,25 +305,6 @@ describe('App', () => {
     vi.unstubAllGlobals();
     consoleError.mockRestore();
   });
-
-  it.each(['/integrations'])(
-    'sends %s to / while the demo pages are off',
-    async (path) => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      stubApi(MEMBER_ME);
-      setToken('t', true);
-      window.history.pushState({}, '', path);
-
-      render(<App />);
-
-      expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
-      expect(window.location.pathname).toBe('/');
-
-      setToken(null);
-      vi.unstubAllGlobals();
-      consoleError.mockRestore();
-    },
-  );
 
   it('lists Runs and Integrations in the sidebar nav when the demo pages flag is on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});

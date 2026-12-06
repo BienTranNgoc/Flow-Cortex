@@ -5,19 +5,29 @@ import static org.mockito.Mockito.mock;
 
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
+import com.flowcortex.llm.ark.ArkConfig;
+import com.flowcortex.llm.ark.ArkFiles;
+import com.flowcortex.llm.ark.ArkModelPort;
+import com.flowcortex.llm.cooldown.CooldownGate;
 import com.flowcortex.llm.registry.ModelActivity;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class GeminiConfigTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
             .withBean(ModelActivity.class, () -> mock(ModelActivity.class))
-            .withUserConfiguration(GeminiConfig.class);
+            .withBean(CooldownGate.class, () -> mock(CooldownGate.class))
+            .withBean(ArkFiles.class, () -> mock(ArkFiles.class))
+            .withUserConfiguration(GeminiConfig.class, ArkConfig.class);
 
     @Test
     void theAnswerTimeoutDefaultsToTwentySecondsAndIsConfigurable() {
@@ -40,6 +50,56 @@ class GeminiConfigTest {
                             .isEqualTo(Duration.ofSeconds(440));
                     assertThat(context.getBean(LlmSlots.class).configured()).isFalse();
                     assertThat(context.getBean("geminiHttpClient")).isInstanceOf(java.net.http.HttpClient.class);
+                    assertThat(context.getBean(ArkModelPort.class).keyed()).isFalse();
+                });
+    }
+
+    @Test
+    void slotsStillBindAndTheWorstCaseIsUnchanged() {
+        runner.withPropertyValues(
+                "flowcortex.llm.gemini.slots.dub-translate.models=m1,m2",
+                "flowcortex.llm.gemini.slots.dub-translate.attempts=3",
+                "flowcortex.llm.gemini.slots.dub-translate.retry-waits=10s,30s",
+                "flowcortex.llm.gemini.slots.dub-translate.call-timeout=60s",
+                "flowcortex.llm.gemini.slots.with-reask.models=m1",
+                "flowcortex.llm.gemini.slots.with-reask.attempts=1",
+                "flowcortex.llm.gemini.slots.with-reask.call-timeout=10s",
+                "flowcortex.llm.gemini.slots.with-reask.reask-unparseable=true").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    LlmSlots slots = context.getBean(LlmSlots.class);
+                    assertThat(slots.jsonWorstCase("dub-translate")).isEqualTo(Duration.ofSeconds(440));
+                    assertThat(slots.jsonWorstCase("with-reask")).isEqualTo(Duration.ofSeconds(20));
+                });
+    }
+
+    @Test
+    void withoutAnArkKeyStartupWarnsOncePerSlotListingAnArkModel(CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.gemini.slots.mixed.models=gemini-3.8-flash,seed-2-0-mini-260428,glm-5-3-flash-260828",
+                "flowcortex.llm.gemini.slots.mixed.attempts=1",
+                "flowcortex.llm.gemini.slots.mixed.call-timeout=10s",
+                "flowcortex.llm.gemini.slots.gemini-only.models=gemini-3.8-flash",
+                "flowcortex.llm.gemini.slots.gemini-only.attempts=1",
+                "flowcortex.llm.gemini.slots.gemini-only.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    String log = output.getAll();
+                    assertThat(log.split("llm.ark.unkeyed", -1)).hasSize(2);
+                    assertThat(log).contains("slot=mixed")
+                            .contains("seed-2-0-mini-260428").contains("glm-5-3-flash-260828")
+                            .doesNotContain("slot=gemini-only");
+                });
+    }
+
+    @Test
+    void withAnArkKeyStartupWarnsAboutNothing(CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.ark.api-key=k-ark",
+                "flowcortex.llm.gemini.slots.mixed.models=gemini-3.8-flash,seed-2-0-mini-260428",
+                "flowcortex.llm.gemini.slots.mixed.attempts=1",
+                "flowcortex.llm.gemini.slots.mixed.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(output.getAll()).doesNotContain("llm.ark.unkeyed").doesNotContain("k-ark");
+                    assertThat(context.getBean(ArkModelPort.class).keyed()).isTrue();
                 });
     }
 

@@ -1,4 +1,4 @@
-package com.flowcortex.llm.gemini;
+package com.flowcortex.llm.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -16,6 +16,9 @@ import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSpeechResult;
+import com.flowcortex.llm.gemini.GeminiModelPort;
+import com.flowcortex.llm.gemini.GeminiProperties;
+import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.common.KeyValue;
@@ -50,13 +53,14 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseActions;
 import org.springframework.web.client.RestClient;
 
 /** The model chains over HTTP: requests, waits, fallbacks, interrupts and what is logged. */
 @ExtendWith(OutputCaptureExtension.class)
-class GeminiChainClientTest {
+class SlotGatewayTest {
 
     private static final String KEY = "fake-key-3c9e";
     private static final String BASE = "https://gemini.test/v1beta";
@@ -87,10 +91,11 @@ class GeminiChainClientTest {
 
     private static GeminiSlotProperties slots(List<Duration> retryWaits, Duration callTimeout) {
         int attempts = retryWaits.size() + 1;
-        return GeminiSlotProperties.of(Map.of(
-                TRANSLATE, Slot.of(List.of(LITE, FLASH), attempts, retryWaits, callTimeout),
-                SPEECH, Slot.of(List.of(TTS, LITE_TTS), attempts, retryWaits, callTimeout),
-                ASSISTANT, new Slot(List.of(LITE, FLASH), 1, List.of(), callTimeout, "off", "BLOCK_ONLY_HIGH")));
+        return new GeminiSlotProperties(Map.of(
+                TRANSLATE, new Slot(List.of(LITE, FLASH), attempts, retryWaits, callTimeout, null, null),
+                SPEECH, new Slot(List.of(TTS, LITE_TTS), attempts, retryWaits, callTimeout, null, null),
+                ASSISTANT, new Slot(List.of(LITE, FLASH), 1, List.of(), callTimeout, "off", "BLOCK_ONLY_HIGH")),
+                null);
     }
 
     private ObservationRegistry recording() {
@@ -109,28 +114,39 @@ class GeminiChainClientTest {
         return registry;
     }
 
-    private GeminiChainClient client(List<Duration> retryWaits) {
-        return new GeminiChainClient(properties(KEY, BASE), slots(retryWaits, Duration.ofSeconds(60)),
-                timeout -> builder.build(), waits::add, new GeminiTelemetry(meters, recording()), NO_ENTRIES);
+    private static SlotGateway gateway(GeminiProperties properties, GeminiSlotProperties slots,
+            Function<Duration, RestClient> clientFor, SlotGateway.Sleeper sleeper, SlotTelemetry telemetry,
+            Function<Collection<String>, Map<String, Boolean>> activity) {
+        return new SlotGateway(slots, new GeminiModelPort(properties, slots, clientFor), sleeper, telemetry, activity);
     }
 
-    private GeminiChainClient client() {
+    private static RestClient realClient(Duration readTimeout) {
+        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().build());
+        requests.setReadTimeout(readTimeout);
+        return RestClient.builder().requestFactory(requests).build();
+    }
+
+    private SlotGateway client(List<Duration> retryWaits) {
+        return gateway(properties(KEY, BASE), slots(retryWaits, Duration.ofSeconds(60)),
+                timeout -> builder.build(), waits::add, new SlotTelemetry(meters, recording()), NO_ENTRIES);
+    }
+
+    private SlotGateway client() {
         return client(WAITS);
     }
 
-    private GeminiChainClient client(Map<String, Boolean> registry) {
+    private SlotGateway client(Map<String, Boolean> registry) {
         return client(models -> registry);
     }
 
-    private GeminiChainClient client(Function<Collection<String>, Map<String, Boolean>> activity) {
-        return new GeminiChainClient(properties(KEY, BASE), slots(WAITS, Duration.ofSeconds(60)),
-                timeout -> builder.build(), waits::add, new GeminiTelemetry(meters, recording()), activity);
+    private SlotGateway client(Function<Collection<String>, Map<String, Boolean>> activity) {
+        return gateway(properties(KEY, BASE), slots(WAITS, Duration.ofSeconds(60)),
+                timeout -> builder.build(), waits::add, new SlotTelemetry(meters, recording()), activity);
     }
 
-    private GeminiChainClient overRealHttp(String base, Duration callTimeout) {
-        return new GeminiChainClient(properties(KEY, base), slots(WAITS, callTimeout),
-                timeout -> GeminiAttempts.restClient(HttpClient.newBuilder().build(), timeout), waits::add,
-                new GeminiTelemetry(meters, recording()), NO_ENTRIES);
+    private SlotGateway overRealHttp(String base, Duration callTimeout) {
+        return gateway(properties(KEY, base), slots(WAITS, callTimeout), SlotGatewayTest::realClient, waits::add,
+                new SlotTelemetry(meters, recording()), NO_ENTRIES);
     }
 
     /** Each attempt the client made, in order, as {@code model#attempt:outcome}. */
@@ -226,7 +242,7 @@ class GeminiChainClientTest {
     void anInactiveModelGetsNoRequestAndIsCounted() {
         expectTranslate(FLASH).andRespond(withSuccess(candidate("[]"), MediaType.APPLICATION_JSON));
         expectTranslate(FLASH).andRespond(withSuccess(candidate("[]"), MediaType.APPLICATION_JSON));
-        GeminiChainClient client = client(Map.of(LITE, false));
+        SlotGateway client = client(Map.of(LITE, false));
 
         assertThat(client.generateJson(TRANSLATE, "translate these", SCHEMA))
                 .isEqualTo(new LlmJsonResult.Answered("[]", FLASH, 0, 0));
@@ -254,7 +270,7 @@ class GeminiChainClientTest {
     void aRegistryFailureWalksTheConfiguredChainAndWarns(CapturedOutput output) {
         expectTranslate(LITE).andRespond(withStatus(HttpStatus.BAD_REQUEST));
         expectTranslate(FLASH).andRespond(withSuccess(candidate("[]"), MediaType.APPLICATION_JSON));
-        GeminiChainClient client = client(models -> {
+        SlotGateway client = client(models -> {
             throw new IllegalStateException("database down");
         });
 
@@ -498,10 +514,10 @@ class GeminiChainClientTest {
     @Test
     void anInterruptedWaitEscapesWithoutAProviderResult() {
         expectSpeech(TTS).andRespond(withServerError());
-        GeminiChainClient interrupted = new GeminiChainClient(properties(KEY, BASE),
+        SlotGateway interrupted = gateway(properties(KEY, BASE),
                 slots(WAITS, Duration.ofSeconds(60)), timeout -> builder.build(), wait -> {
                     throw new InterruptedException("shutting down");
-                }, new GeminiTelemetry(meters, ObservationRegistry.NOOP), NO_ENTRIES);
+                }, new SlotTelemetry(meters, ObservationRegistry.NOOP), NO_ENTRIES);
         try {
             assertThatThrownBy(() -> interrupted.speak(SPEECH, TEXT, "Kore")).isInstanceOf(IllegalStateException.class);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
@@ -564,7 +580,7 @@ class GeminiChainClientTest {
         quota(expectSpeech(TTS));
         expectSpeech(LITE_TTS).andRespond(withSuccess(speech("RIFF".getBytes(StandardCharsets.US_ASCII)),
                 MediaType.APPLICATION_JSON));
-        GeminiChainClient client = client();
+        SlotGateway client = client();
 
         client.generateJson(TRANSLATE, "translate these", SCHEMA);
         client.speak(SPEECH, TEXT, "Kore");
@@ -593,9 +609,9 @@ class GeminiChainClientTest {
 
     @Test
     void aBlankKeyFailsRejectedWithoutCallingGemini() {
-        GeminiChainClient unconfigured = new GeminiChainClient(properties(" ", BASE),
+        SlotGateway unconfigured = gateway(properties(" ", BASE),
                 slots(WAITS, Duration.ofSeconds(60)), timeout -> builder.build(), waits::add,
-                new GeminiTelemetry(meters, ObservationRegistry.NOOP), NO_ENTRIES);
+                new SlotTelemetry(meters, ObservationRegistry.NOOP), NO_ENTRIES);
 
         assertThat(unconfigured.configured()).isFalse();
         assertThat(unconfigured.generateJson(TRANSLATE, "translate these", SCHEMA))
@@ -606,7 +622,7 @@ class GeminiChainClientTest {
 
     @Test
     void anUnknownSlotIsAnIllegalArgumentAndTheWorstCasesComeFromTheSlot() {
-        GeminiChainClient client = client();
+        SlotGateway client = client();
 
         assertThat(client.configured()).isTrue();
         assertThat(client.jsonWorstCase(TRANSLATE)).isEqualTo(Duration.ofSeconds(440));
@@ -636,7 +652,7 @@ class GeminiChainClientTest {
         });
         slow.start();
         try {
-            GeminiChainClient client = overRealHttp("http://127.0.0.1:" + slow.getAddress().getPort() + "/v1beta",
+            SlotGateway client = overRealHttp("http://127.0.0.1:" + slow.getAddress().getPort() + "/v1beta",
                     Duration.ofMillis(200));
             long started = System.nanoTime();
 
@@ -677,7 +693,7 @@ class GeminiChainClientTest {
         });
         stalling.start();
         try {
-            GeminiChainClient client = overRealHttp("http://127.0.0.1:" + stalling.getAddress().getPort() + "/v1beta",
+            SlotGateway client = overRealHttp("http://127.0.0.1:" + stalling.getAddress().getPort() + "/v1beta",
                     Duration.ofMillis(200));
             long started = System.nanoTime();
 

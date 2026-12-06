@@ -9,7 +9,12 @@ import java.time.Duration;
  *
  * <p>An unknown slot throws {@link IllegalArgumentException}. An interrupt of the calling thread ends
  * the call with an {@link IllegalStateException} that carries no provider code, with the interrupt
- * flag set and no further request sent.
+ * flag set and no further request sent. That covers the upload and the polls of a video too: an
+ * interrupted call leaves no request behind and never waits on one.
+ *
+ * <p>A request's {@code deadline} bounds the whole call: each attempt gets at most the time left less a
+ * margin, and a wait, a retry or a model that no longer fits ends the call with a {@code TIMEOUT}
+ * failure instead. A request with a video goes to the Ark models of the slot only.
  */
 public interface LlmSlots {
 

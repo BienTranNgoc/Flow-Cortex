@@ -5503,7 +5503,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: refreshChats
+      operationId: refreshTelegramChats
       requestBody:
         content:
           application/json:
@@ -5520,7 +5520,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: connect
+      operationId: connectTelegram
       requestBody:
         content:
           application/json:
@@ -5551,7 +5551,7 @@ paths:
     post:
       tags:
       - http-connector-controller
-      operationId: save
+      operationId: saveHttpConnector
       requestBody:
         content:
           application/json:
@@ -8892,11 +8892,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DriveItemResponse"
+  /api/v1/connectors/{provider}:
+    delete:
+      tags:
+      - connector-controller
+      operationId: disconnectConnector
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags:
+      - connector-controller
+      operationId: setConnectorUsage
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsageRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConnectorListItem"
+        "400":
+          description: usageEnabled missing or not a boolean
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No active connection of a known kind (NOT_CONNECTED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Connector switched off (TURNED_OFF)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram/default-chat:
     patch:
       tags:
       - telegram-connector-controller
-      operationId: setDefaultChat
+      operationId: setTelegramDefaultChat
       requestBody:
         content:
           application/json:
@@ -11930,11 +11991,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/connectors:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectors
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorListItem"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram:
     get:
       tags:
       - telegram-connector-controller
-      operationId: read
+      operationId: readTelegramConnection
       responses:
         "200":
           description: OK
@@ -12266,6 +12347,26 @@ paths:
               schema:
                 type: string
       security: []
+  /api/v1/connectors/directory:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectorDirectory
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorDirectoryEntry"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/conversations/{id}/messages:
     get:
       tags:
@@ -14513,20 +14614,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/connectors/{provider}:
-    delete:
-      tags:
-      - connector-controller
-      operationId: disconnect
-      parameters:
-      - name: provider
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
 components:
   schemas:
     ReorderStepsRequest:
@@ -20589,6 +20676,32 @@ components:
           type: string
         textValue:
           type: string
+    UsageRequest:
+      type: object
+      properties:
+        usageEnabled:
+          type: boolean
+      required:
+      - usageEnabled
+    ConnectorListItem:
+      type: object
+      properties:
+        provider:
+          type: string
+        kind:
+          type: string
+        state:
+          type: string
+        account:
+          type: string
+        usageEnabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     TelegramDefaultChatRequest:
       type: object
       properties:
@@ -23293,6 +23406,17 @@ components:
         email:
           type: string
         reason:
+          type: string
+    ConnectorDirectoryEntry:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        auth:
+          type: string
+        state:
           type: string
     ChatFolderList:
       type: object
