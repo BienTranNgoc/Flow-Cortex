@@ -770,7 +770,7 @@ flowcortex:
         # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
         # floor of flowcortex.chat.memory.lease, which must be at least twice that.
         chat-memory:
-          models: gemini-3.5-flash,gemini-3.8-flash
+          models: gemini-3.8-flash,gemini-3.5-flash-lite
           attempts: 2
           retry-waits: 5s
           call-timeout: 20s

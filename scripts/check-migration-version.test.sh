@@ -171,6 +171,15 @@ commit_all "$REPO" add
 run_guard "$REPO"
 expect_refused "Duplicate version in HEAD tree is refused" "V2026.11.08.001__a.sql" "V2026.11.08.001" "V2026.11.08.001__b.sql"
 
+# --- A Flyway script config beside its script is not a second migration
+base_repo
+write_mig "$REPO" "V2026.10.19.001__other_change.sql"
+write_mig "$REPO" "V2026.10.19.001__other_change.sql.conf"
+commit_all "$REPO" add
+run_guard "$REPO"
+ok=1; [ "$CODE" -eq 0 ] || ok=0
+check "A .sql.conf beside its script is not a duplicate" "$ok" "exit=$CODE, expected 0"
+
 # --- Added migration in non-ADR format is refused
 base_repo
 write_mig "$REPO" "V2026_10_05_001__x.sql"
