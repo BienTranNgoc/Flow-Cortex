@@ -35,6 +35,10 @@ export interface BuilderApiOptions {
   publishedVersionId?: string;
   /** The version number the pointer names, as the diff's published side reports it; the owner's `servedVersion` is always null. */
   pointerVersion?: number;
+  /** How many changes the draft holds beyond the pointed version; the diff lists that many moved steps. */
+  draftChanges?: number;
+  /** What a save of a version answers: its number and id, and whether the draft matched the latest version. */
+  savedVersion?: { version: number; id?: string; deduplicated?: boolean };
   /** Answers a call instead of the stateful default; return undefined to fall through. */
   override?: (call: RecordedCall) => FakeReply | undefined | Promise<FakeReply | undefined>;
 }
@@ -65,6 +69,9 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     steps: structuredClone(options.steps ?? []),
     problems: structuredClone(options.problems ?? []),
     status: options.status ?? 'draft',
+    pointerId: options.publishedVersionId,
+    pointerVersion: options.pointerVersion ?? 1,
+    draftChanges: options.draftChanges ?? 0,
     readiness: structuredClone(
       options.readiness ?? { ready: true, faults: [], unavailableTypes: [] },
     ),
@@ -84,9 +91,10 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     id: 'w1',
     name: state.name,
     visibility: options.visibility ?? 'private',
-    ...(options.publishedVersionId ? { publishedVersionId: options.publishedVersionId } : {}),
+    ...(state.pointerId ? { publishedVersionId: state.pointerId } : {}),
     servedVersion: null,
     owned: options.owned ?? true,
+    bookmarked: false,
     available: true,
     allowFork: false,
     generateInsight: false,
@@ -134,15 +142,18 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     if (method !== 'GET') return undefined;
     if (path === `${WORKFLOW_PATH}/graph`) return { status: 200, body: graphView() };
     if (path === `${WORKFLOW_PATH}/diff`) {
-      if (!options.publishedVersionId) return { status: 404, body: { status: 404 } };
+      if (!state.pointerId) return { status: 404, body: { status: 404 } };
       return {
         status: 200,
         body: {
-          source: { ref: 'published', version: options.pointerVersion ?? 1 },
+          source: { ref: 'published', version: state.pointerVersion },
           target: { ref: 'draft', version: null },
           skeleton: false,
           name: { changed: false },
-          steps: [],
+          steps: Array.from({ length: state.draftChanges }, (_, index) => ({
+            id: `moved${index}`,
+            change: 'moved',
+          })),
         },
       };
     }
@@ -225,10 +236,44 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     return { status: 200, body: stepView(seed, index) };
   };
 
+  /** The version a save answered, so the pointer move can name its number. */
+  const saved = {
+    id: options.savedVersion?.id ?? `v${options.savedVersion?.version ?? 2}`,
+    version: options.savedVersion?.version ?? 2,
+  };
+  const versionsReply = (
+    { method, path }: RecordedCall,
+    fields: Record<string, unknown>,
+  ): FakeReply | undefined => {
+    if (method === 'POST' && path === `${WORKFLOW_PATH}/versions`) {
+      const deduplicated = options.savedVersion?.deduplicated ?? false;
+      return {
+        status: deduplicated ? 200 : 201,
+        body: {
+          version: {
+            ...saved,
+            source: 'manual',
+            publishedAt: '2026-12-04T00:00:00Z',
+            published: false,
+          },
+          deduplicated,
+        },
+      };
+    }
+    if (method === 'PATCH' && path === `${WORKFLOW_PATH}/published-version`) {
+      state.pointerId = String(fields['versionId']);
+      if (state.pointerId === saved.id) state.pointerVersion = saved.version;
+      state.draftChanges = 0;
+      return { status: 200, body: view() };
+    }
+    return undefined;
+  };
+
   const respond = (call: RecordedCall): FakeReply => {
     const fields = (call.body ?? {}) as Record<string, unknown>;
     return (
       readReply(call) ??
+      versionsReply(call, fields) ??
       workflowReply(call, fields) ??
       stepsReply(call, fields) ??
       oneStepReply(call, fields) ?? { status: 404, body: { status: 404, detail: 'Not found' } }

@@ -36,6 +36,7 @@ import { RefusalLine } from './RefusalLine';
 import { stepDisplayName } from './stepCatalog';
 import { PublishControl, UnsavedEditsError } from './PublishDialog';
 import { ReadinessChecklist } from './ReadinessChecklist';
+import { SaveVersionDialog } from './SaveVersionDialog';
 import { StatusLine } from './StatusLine';
 import { StepList } from './StepList';
 import { StepPalette } from './StepPalette';
@@ -704,13 +705,14 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         onGoToStep={setSelectedId}
         onAddStep={openPalette}
       />
+      <SaveVersionDialog workflowId={workflowId} flush={settlePanelEdits} enqueue={enqueue} />
       <PublishControl
         workflow={workflow}
         readiness={readiness}
         flush={settlePanelEdits}
         enqueue={enqueue}
       />
-      <div className="wb-layout" onKeyDown={onBuilderKeyDown}>
+      <div className="wb-layout" role="presentation" onKeyDown={onBuilderKeyDown}>
         <section className="wb-list" aria-labelledby={headingId}>
           <div className="wb-list__head">
             <h2 id={headingId} className="wb-list__title">
@@ -722,7 +724,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
               </button>
             )}
           </div>
-          <div className="wb-history" role="group" aria-label={t('workflowBuilder.history.group')}>
+          <fieldset className="wb-history">
+            <legend className="visually-hidden">{t('workflowBuilder.history.group')}</legend>
             <button
               type="button"
               aria-disabled={!history.canUndo || undefined}
@@ -740,7 +743,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             <button type="button" onClick={() => setShortcutsOpen(true)}>
               {t('workflowBuilder.shortcuts.open')}
             </button>
-          </div>
+          </fieldset>
           {listRefusal?.key === `${KEY}orderStale` ? (
             <StatusBlock
               kind="error"
@@ -757,7 +760,8 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
               onReload={() => void reloadSteps()}
             />
           )}
-          <div className="wb-view" role="group" aria-label={t('workflowBuilder.view.label')}>
+          <fieldset className="wb-view">
+            <legend className="visually-hidden">{t('workflowBuilder.view.label')}</legend>
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
               {t('workflowBuilder.view.list')}
             </button>
@@ -768,7 +772,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
             >
               {t('workflowBuilder.view.canvas')}
             </button>
-          </div>
+          </fieldset>
           {view === 'canvas' && ordered.length > 0 && (
             <>
               <RefusalLine

@@ -364,6 +364,23 @@
     "unsavedList": "Edits that were not saved",
     "draftInvalid": "The settings text is not valid, so it was not sent. Open the step to fix it.",
     "draftUnsent": "Typed text was not sent. Open the step to save it.",
-    "showFaults": "Show what to fix"
+    "showFaults": "Show what to fix",
+    "asSaved": "Publish version {{n}} as saved",
+    "saveAndPublish": "Save current draft and publish it",
+    "saveFailed": "Could not save a version, so nothing was published.",
+    "halfDone": "Version {{n}} is saved but not published.",
+    "retry": "Retry"
+  },
+  "saveVersion": {
+    "open": "Save version",
+    "title": "Save a version",
+    "changelog": "What changed (optional)",
+    "count": "{{count}} of {{max}} characters",
+    "save": "Save",
+    "close": "Close",
+    "saved": "Saved as version {{n}}",
+    "unchanged": "No changes since version {{n}}",
+    "flushFailed": "Your latest edit could not be saved, so no version was saved.",
+    "failed": "Could not save the version. Try again."
   }
 }

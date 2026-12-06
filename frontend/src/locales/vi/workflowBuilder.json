@@ -364,6 +364,23 @@
     "unsavedList": "Các chỉnh sửa chưa được lưu",
     "draftInvalid": "Văn bản cài đặt không hợp lệ nên chưa được gửi. Hãy mở bước để sửa.",
     "draftUnsent": "Văn bản đã nhập chưa được gửi. Hãy mở bước để lưu.",
-    "showFaults": "Xem việc cần sửa"
+    "showFaults": "Xem việc cần sửa",
+    "asSaved": "Xuất bản phiên bản {{n}} như đã lưu",
+    "saveAndPublish": "Lưu bản nháp hiện tại và xuất bản",
+    "saveFailed": "Không lưu được phiên bản nên chưa xuất bản gì.",
+    "halfDone": "Phiên bản {{n}} đã được lưu nhưng chưa xuất bản.",
+    "retry": "Thử lại"
+  },
+  "saveVersion": {
+    "open": "Lưu phiên bản",
+    "title": "Lưu một phiên bản",
+    "changelog": "Nội dung thay đổi (không bắt buộc)",
+    "count": "{{count}} trên {{max}} ký tự",
+    "save": "Lưu",
+    "close": "Đóng",
+    "saved": "Đã lưu thành phiên bản {{n}}",
+    "unchanged": "Không có thay đổi kể từ phiên bản {{n}}",
+    "flushFailed": "Chỉnh sửa mới nhất chưa lưu được nên chưa lưu phiên bản.",
+    "failed": "Không lưu được phiên bản. Hãy thử lại."
   }
 }

@@ -20,6 +20,7 @@ import enVersions from '../locales/en/versions.json';
 import enSchedules from '../locales/en/schedules.json';
 import enBatches from '../locales/en/batches.json';
 import enRunResume from '../locales/en/runResume.json';
+import enWorkflowActions from '../locales/en/workflowActions.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
 import viChat from '../locales/vi/chat.json';
@@ -41,6 +42,7 @@ import viVersions from '../locales/vi/versions.json';
 import viSchedules from '../locales/vi/schedules.json';
 import viBatches from '../locales/vi/batches.json';
 import viRunResume from '../locales/vi/runResume.json';
+import viWorkflowActions from '../locales/vi/workflowActions.json';
 
 export type { Locale } from '@flow-cortex/i18n';
 
@@ -67,6 +69,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     schedules: viSchedules,
     batches: viBatches,
     runResume: viRunResume,
+    workflowActions: viWorkflowActions,
   },
   en: {
     common: enCommon,
@@ -90,6 +93,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     schedules: enSchedules,
     batches: enBatches,
     runResume: enRunResume,
+    workflowActions: enWorkflowActions,
   },
 });
 

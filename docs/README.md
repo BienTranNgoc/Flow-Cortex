@@ -9,6 +9,11 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
 - [Trình soạn quy trình](features/workflow-builder/README.md) — lát soạn theo danh sách đã có mã và test frontend. Các lát canvas, biểu mẫu theo schema và xuất bản là dự kiến.
 - [Check CV](features/check-cv/README.md) — dự kiến. Tài liệu gồm đặc tả, thiết kế, kiểm thử và thực nghiệm NLP.
+- [Lưu và sao chép workflow](features/workflow-bookmark-fork/README.md) — đã gắn vào giao diện: nút lưu trên thẻ, danh sách và đầu trang chi tiết workflow, bộ lọc Đã lưu, nút Sao chép (`ForkButton`) và liên kết "Forked from" trong vùng đầu trang.
+- [Phiên bản workflow](features/workflow-versions/README.md) — bảng phiên bản (`VersionsPanel`: xem, lưu, khôi phục, sửa nóng, so sánh, đặt bản phát hành, ghim) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`VersionsSlot`).
+- [Lịch chạy workflow](features/workflow-schedules/README.md) — đã gắn vào giao diện: trang liệt kê lịch `/runs/schedules` và liên kết từ lịch sử chạy, chỉ hiện khi cờ `schedules` bật. Bảng đặt lịch của từng workflow (`SchedulePanel`: hằng ngày, hằng tuần, hằng tháng, tạm dừng, chạy ngay, lịch sử) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`ScheduleSlot`).
+- [Chạy hàng loạt](features/batch-runs/README.md) — đã gắn vào giao diện: danh sách có bộ lọc workflow và trạng thái, trang chi tiết đọc lại mỗi 5 giây, tạm dừng, hủy và chạy lại dòng thất bại một lần. Hộp thoại bắt đầu chạy hàng loạt (`BatchStartDialog`: dán dòng hoặc tải tệp, tối đa 500 dòng, 1 đến 10 lượt chạy cùng lúc, 5 lượt chưa xong) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`BatchSlot`).
+- [Thử lại và chạy tiếp lượt chạy](features/run-resume/README.md) — bước lỗi có Thử lại, Đặt lại và Thực thi; lượt chạy đã kết thúc có Thử lại lượt chạy từ một bước. Backend kiểm tra số dư tín dụng trước khi thử lại hoặc thực thi một bước, và mỗi từ chối 404 hoặc 409 mang một `code` máy đọc được.
 
 ## Danh mục mở rộng
 

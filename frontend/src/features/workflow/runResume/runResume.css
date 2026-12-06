@@ -1,0 +1,51 @@
+.run-resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.run-resume-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0 1rem;
+}
+
+.run-resume-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.run-resume-btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.run-resume-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+
+.run-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.run-retry-select {
+  min-height: var(--target-min);
+  padding: 0 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+}
+
+.run-retry-field {
+  flex-basis: 100%;
+}

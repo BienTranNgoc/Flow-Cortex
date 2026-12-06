@@ -29,11 +29,8 @@ export function ZoomControls({ zoom, onZoomIn, onZoomOut, onFit }: Readonly<Zoom
   const atMin = zoom <= MIN_ZOOM + ZOOM_BOUND_EPSILON;
   const atMax = zoom >= MAX_ZOOM - ZOOM_BOUND_EPSILON;
   return (
-    <div
-      className="wb-canvas__controls"
-      role="group"
-      aria-label={t('workflowBuilder.canvas.controls')}
-    >
+    <fieldset className="wb-canvas__controls">
+      <legend className="visually-hidden">{t('workflowBuilder.canvas.controls')}</legend>
       <button
         type="button"
         className="wb-canvas__button"
@@ -70,7 +67,7 @@ export function ZoomControls({ zoom, onZoomIn, onZoomOut, onFit }: Readonly<Zoom
       >
         <FrameCorners size={20} aria-hidden="true" />
       </button>
-    </div>
+    </fieldset>
   );
 }
 

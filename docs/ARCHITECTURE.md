@@ -55,6 +55,14 @@ classDiagram
 
 Xem [Tạo video quảng cáo](features/product-video/README.md) để theo dõi một ví dụ có các bước tạo clip song song.
 
+### Cờ `schedules`
+
+Lịch chạy workflow có cờ `schedules` ở cuối thân `GET /api/v1/features`. Cờ chỉ đọc từ cấu hình máy chủ (`flowcortex.workflow.schedules.enabled`, biến `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED`) lúc khởi động, nên admin thấy hàng chỉ đọc và đổi cần khởi động lại. Khi cờ tắt, mọi tuyến lịch trả `503` `feature.turnedOff`, kể cả `GET /api/v1/schedules` của người chưa có lịch. Ở frontend, `useFeatures` đọc cờ và giữ kết quả 30 giây; mọi hook, bảng lịch, liên kết và tuyến `/runs/schedules` đều tắt khi cờ chưa đọc xong hoặc tắt, và một `503` làm giao diện đọc lại cờ. Chi tiết nằm trong [Lịch chạy workflow](features/workflow-schedules/README.md).
+
+### Quy tắc đọc lại 5 giây của lượt chạy hàng loạt
+
+Backend không có luồng sự kiện (SSE) cho lượt chạy hàng loạt, nên trang `/runs/batches/:batchId` đọc lại bằng `refetchInterval` của TanStack Query. Lượt chạy `['batches', id]` và trang dòng đang hiện đọc lại mỗi 5000 ms chỉ khi trạng thái là `running` hoặc `paused`; `refetchInterval` trả `false` khi lượt chạy đã kết thúc (`completed`, `completed_with_errors`, `cancelled`) và tab bị ẩn thì không đọc (`refetchIntervalInBackground` mặc định `false`). Mỗi thao tác ghi (pause, resume, cancel, retry) ghi câu trả lời vào bộ nhớ đệm của lượt chạy nên trang không phải chờ nhịp kế tiếp. Test dùng đồng hồ giả và khẳng định số lần đọc ở 4999 ms và 5000 ms. Chi tiết nằm trong [Chạy hàng loạt](features/batch-runs/README.md).
+
 ## Kiểm tra kết quả của nhà cung cấp tại biên tin cậy
 
 Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì worker đã kiểm tra đầu vào. Adapter dùng fixture không tạo ra các lỗi mà API thật có thể trả, như nội dung rỗng, từ chối chế độ JSON hoặc độ dài vượt giới hạn. Vì vậy `RunAdvancer.applyResult` kiểm tra `data` của các bước nhà cung cấp trước khi đánh dấu bước hoàn thành. [`RunAdvancer.java`](../backend/modules/workflow/src/main/java/com/flowcortex/workflow/application/RunAdvancer.java)

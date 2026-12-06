@@ -1,0 +1,55 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở trang workflow dạng văn bản;
+|Giao diện|
+if (Cờ schedules tắt, lỗi hoặc chưa đọc xong?) then (Có)
+  :Không hiện bảng, không gửi yêu cầu lịch;
+  |Thành viên|
+  stop
+endif
+:Gửi GET schedule và GET schedule/runs;
+if (Có lịch?) then (404, chưa có)
+  :Hiện biểu mẫu trống, không báo lỗi;
+else (Có)
+  :Hiện trạng thái, lần chạy tới\ntheo múi giờ của lịch;
+endif
+|Thành viên|
+:Lưu lịch, Pause, Resume,\nRun now hoặc Delete;
+|Giao diện|
+if (Nội dung quá 10000 ký tự?) then (Có)
+  :Báo lỗi bộ đếm, không gửi yêu cầu;
+  |Thành viên|
+  stop
+endif
+if (Delete?) then (Có)
+  :Mở hộp thoại xác nhận;
+  if (Xác nhận?) then (Hủy hoặc Escape)
+    :Không gửi yêu cầu,\ntrả tiêu điểm về nút Delete;
+    |Thành viên|
+    stop
+  endif
+endif
+:Gửi yêu cầu ghi;
+|Hệ thống|
+if (Được chấp nhận?) then (Có)
+  |Giao diện|
+  if (Run now?) then (201)
+    :Mở trang lần chạy mới;
+  else (Khác)
+    :Cập nhật bảng,\nlàm mới danh sách lịch;
+  endif
+else (Từ chối)
+  |Giao diện|
+  :Hiện thông báo theo trạng thái, code\nvà trường lỗi (S3-1 đến S3-13);
+  if (503?) then (Có)
+    :Đọc lại cờ schedules;\ncờ tắt thì gỡ bảng;
+  else (Không)
+    :Tải lại lịch, ẩn biểu mẫu\nhoặc đề nghị bật xác nhận chi phí;
+  endif
+endif
+|Thành viên|
+stop
+@enduml

@@ -332,6 +332,10 @@
 
 /* List and Canvas switch: the pressed button is marked by its fill and edge as well as by aria-pressed. */
 .wb-view {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin-inline: 0;
   display: flex;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
@@ -343,6 +347,10 @@
 }
 
 .wb-history {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin-inline: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

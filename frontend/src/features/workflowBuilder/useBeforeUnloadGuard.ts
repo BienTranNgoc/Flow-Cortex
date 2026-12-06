@@ -6,6 +6,7 @@ export function useBeforeUnloadGuard(active: boolean) {
     if (!active) return;
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      // Deprecated, but older Safari shows the leave prompt only when it is set.
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', guard);

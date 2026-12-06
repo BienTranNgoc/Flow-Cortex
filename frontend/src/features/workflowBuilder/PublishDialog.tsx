@@ -7,7 +7,8 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
 import { READINESS_ID } from './ReadinessChecklist';
-import { pointerVersion, useDraftDiff } from './useDraftDiff';
+import { draftChangeCount, pointerVersion, useDraftDiff } from './useDraftDiff';
+import { HalfPublishedError, useSaveAndPublish } from './useSaveAndPublish';
 import './WorkflowBuilderPage.css';
 
 interface PublishControlProps {
@@ -58,18 +59,36 @@ function runsText(t: TFunction, hasPointer: boolean, pointed: number | null, loa
   return t(loading ? 'workflowBuilder.publish.runsLoading' : 'workflowBuilder.publish.runsSaved');
 }
 
+/** The main button: unpublish, a plain publish, or publishing the pointed version as it was saved. */
+function confirmText(t: TFunction, published: boolean, differs: boolean, pointed: number | null) {
+  if (published) return t('workflowBuilder.publish.unpublishConfirm');
+  if (differs) return t('workflowBuilder.publish.asSaved', { n: pointed });
+  return t('workflowBuilder.publish.publishConfirm');
+}
+
+type FailureStage = 'flush' | 'publish' | 'save' | 'half';
+
+const FAILURE_KEYS: Record<FailureStage, string> = {
+  flush: 'workflowBuilder.publish.flushFailed',
+  publish: 'workflowBuilder.publish.failed',
+  save: 'workflowBuilder.publish.saveFailed',
+  half: 'workflowBuilder.publish.halfDone',
+};
+
 interface PublishFailureProps {
-  readonly stage: 'flush' | 'publish';
+  readonly stage: FailureStage;
   readonly unsaved: readonly UnsavedLine[];
+  /** The number of the version a half-done publish saved. */
+  readonly version: number | null;
 }
 
 /** The alert after a refused publish; a flush failure also lists each step that holds unsaved text. */
-function PublishFailure({ stage, unsaved }: Readonly<PublishFailureProps>) {
+function PublishFailure({ stage, unsaved, version }: Readonly<PublishFailureProps>) {
   const { t } = useTranslation();
   const flushed = stage === 'flush';
   return (
     <div role="alert">
-      <p>{t(flushed ? 'workflowBuilder.publish.flushFailed' : 'workflowBuilder.publish.failed')}</p>
+      <p>{t(FAILURE_KEYS[stage], { n: version })}</p>
       {flushed && unsaved.length > 0 && (
         <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
           {unsaved.map((line) => (
@@ -94,7 +113,8 @@ export function PublishControl({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState<'flush' | 'publish' | null>(null);
+  const [failed, setFailed] = useState<FailureStage | null>(null);
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
   const [unsaved, setUnsaved] = useState<readonly UnsavedLine[]>([]);
   // A second press while the request is out is dropped; state alone updates too late for two presses in one tick.
   const sending = useRef(false);
@@ -114,34 +134,59 @@ export function PublishControl({
   const blocked = !published && !(known && readiness.data?.ready);
   const reason = published ? null : blockReason(t, readiness.isError || !known, faults);
   const credits = workflow.estimatedCredits;
+  // A pointer and a draft that moved past it: the owner chooses between the saved version and a new one.
+  const differs = pointed !== null && diff.data != null && draftChangeCount(diff.data) > 0;
+  const savedAndPublish = useSaveAndPublish(workflow.id ?? '', flush, enqueue);
 
   const close = () => {
     if (!busy) setOpen(false);
   };
 
-  const confirm = async () => {
+  /** The one request path of the dialog: a guard against a second press, the failure shown, the dialog closed on success. */
+  const attempt = async (job: () => Promise<void>, stageOf: (error: unknown) => FailureStage) => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setFailed(null);
     setUnsaved([]);
-    let stage: 'flush' | 'publish' = 'flush';
     try {
-      // Publishing must not outrun, or ignore a failure of, the text still waiting in a panel.
-      if (!published) await flush();
-      stage = 'publish';
-      const id = workflow.id ?? '';
-      await enqueue(() => builderUpdateWorkflow(id, { status: published ? 'draft' : 'published' }));
-      await invalidateWorkflow(queryClient, id);
+      await job();
       setOpen(false);
+      setSavedVersion(null);
     } catch (error) {
       if (error instanceof UnsavedEditsError) setUnsaved(error.lines);
-      setFailed(stage);
+      if (error instanceof HalfPublishedError) setSavedVersion(error.version);
+      setFailed(stageOf(error));
     } finally {
       sending.current = false;
       setBusy(false);
     }
   };
+
+  const confirm = () => {
+    let stage: FailureStage = 'flush';
+    return attempt(
+      async () => {
+        // Publishing must not outrun, or ignore a failure of, the text still waiting in a panel.
+        if (!published) await flush();
+        stage = 'publish';
+        const id = workflow.id ?? '';
+        await enqueue(() =>
+          builderUpdateWorkflow(id, { status: published ? 'draft' : 'published' }),
+        );
+        await invalidateWorkflow(queryClient, id);
+      },
+      () => stage,
+    );
+  };
+
+  const saveAndPublish = () =>
+    attempt(savedAndPublish.run, (error) => {
+      if (error instanceof HalfPublishedError) return 'half';
+      return error instanceof UnsavedEditsError ? 'flush' : 'save';
+    });
+
+  const retryHalf = () => attempt(savedAndPublish.retry, () => 'half');
 
   return (
     <div className="wb-publish">
@@ -199,21 +244,41 @@ export function PublishControl({
             )}
           </>
         )}
-        {failed && <PublishFailure stage={failed} unsaved={unsaved} />}
+        {failed && <PublishFailure stage={failed} unsaved={unsaved} version={savedVersion} />}
         <div className="wb-dialog__actions">
           <button type="button" disabled={busy} onClick={close}>
             {t('workflowBuilder.publish.cancel')}
           </button>
-          <button
-            ref={confirmRef}
-            type="button"
-            aria-disabled={busy || undefined}
-            onClick={() => void confirm()}
-          >
-            {published
-              ? t('workflowBuilder.publish.unpublishConfirm')
-              : t('workflowBuilder.publish.publishConfirm')}
-          </button>
+          {failed === 'half' ? (
+            <button
+              ref={confirmRef}
+              type="button"
+              aria-disabled={busy || undefined}
+              onClick={() => void retryHalf()}
+            >
+              {t('workflowBuilder.publish.retry')}
+            </button>
+          ) : (
+            <>
+              <button
+                ref={confirmRef}
+                type="button"
+                aria-disabled={busy || undefined}
+                onClick={() => void confirm()}
+              >
+                {confirmText(t, published, differs, pointed)}
+              </button>
+              {differs && (
+                <button
+                  type="button"
+                  aria-disabled={busy || undefined}
+                  onClick={() => void saveAndPublish()}
+                >
+                  {t('workflowBuilder.publish.saveAndPublish')}
+                </button>
+              )}
+            </>
+          )}
         </div>
       </dialog>
     </div>

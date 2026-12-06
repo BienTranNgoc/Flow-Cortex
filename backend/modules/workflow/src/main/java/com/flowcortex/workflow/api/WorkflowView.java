@@ -15,19 +15,20 @@ import java.util.UUID;
  * how many times it was forked and {@code forkedFromId} the workflow it was forked from, null when it is not a fork.
  * {@code startInput} is what a run needs from the member: {@code link} (a pasted link), {@code image} (one uploaded
  * image), {@code upload} (an uploaded file) or {@code text}. {@code generateInsight} is the owner's switch for a
- * model-written reading of a table result.
+ * model-written reading of a table result. {@code bookmarked} is whether the viewer saved it; only the member list,
+ * the detail read and the saved list fill it, every other builder leaves it false.
  */
 public record WorkflowView(
         UUID id, UUID ownerId, String name, WorkflowVisibility visibility, Instant createdAt, Instant updatedAt,
         List<WorkflowStepView> steps, boolean available, String status, UUID publishedVersionId,
         Integer servedVersion, boolean allowFork, int forkCount, UUID forkedFromId, String startInput,
-        boolean generateInsight) {
+        boolean generateInsight, boolean bookmarked) {
 
     public WorkflowView(UUID id, UUID ownerId, String name, WorkflowVisibility visibility, Instant createdAt,
             Instant updatedAt, List<WorkflowStepView> steps, boolean available, String status, UUID publishedVersionId,
             Integer servedVersion) {
         this(id, ownerId, name, visibility, createdAt, updatedAt, steps, available, status, publishedVersionId,
-                servedVersion, false, 0, null, "text", false);
+                servedVersion, false, 0, null, "text", false, false);
     }
 
     /**

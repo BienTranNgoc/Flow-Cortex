@@ -391,7 +391,13 @@ function CanvasBody({
       />
       <CanvasContext.Provider value={context}>
         {/* The keydown handler only acts for a focused node, so typing anywhere else opens nothing. */}
-        <div ref={stageRef} className="wb-canvas__stage" data-framed={framed} onKeyDown={onKeyDown}>
+        <div
+          ref={stageRef}
+          className="wb-canvas__stage"
+          data-framed={framed}
+          role="presentation"
+          onKeyDown={onKeyDown}
+        >
           <ReactFlow
             className="wb-canvas__flow"
             nodes={nodes}

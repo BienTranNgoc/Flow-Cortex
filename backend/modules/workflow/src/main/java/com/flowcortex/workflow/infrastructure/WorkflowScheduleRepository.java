@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -20,7 +22,30 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public interface WorkflowScheduleRepository extends JpaRepository<WorkflowSchedule, UUID> {
 
+    /** A schedule with its workflow's name, read in the same statement. */
+    record ScheduleWithWorkflowName(WorkflowSchedule schedule, String workflowName) {
+    }
+
     Optional<WorkflowSchedule> findByOwnerIdAndWorkflowId(UUID ownerId, UUID workflowId);
+
+    /**
+     * The owner's schedules whose workflow is not deleted and is visible to the owner (the rule of
+     * {@link WorkflowRepository#VISIBLE_TO_OWNER}), optionally of one status; a {@code null} {@code status}
+     * matches all. Active ones come first by soonest fire, then paused ones, latest pause first. The order uses a
+     * {@code CASE} on the status, not the status text, so it does not depend on alphabetical order.
+     */
+    @Query(value = "SELECT new com.flowcortex.workflow.infrastructure.WorkflowScheduleRepository"
+            + "$ScheduleWithWorkflowName(s, w.name) "
+            + "FROM WorkflowSchedule s JOIN Workflow w ON w.id = s.workflowId "
+            + "WHERE s.ownerId = :ownerId AND (:status IS NULL OR s.status = :status) AND "
+            + WorkflowRepository.VISIBLE_TO_OWNER + " "
+            + "ORDER BY CASE WHEN s.status = 'active' THEN 0 ELSE 1 END, s.nextRunAt ASC NULLS LAST, "
+            + "s.pausedAt DESC, s.id",
+            countQuery = "SELECT count(s) FROM WorkflowSchedule s JOIN Workflow w ON w.id = s.workflowId "
+                    + "WHERE s.ownerId = :ownerId AND (:status IS NULL OR s.status = :status) AND "
+                    + WorkflowRepository.VISIBLE_TO_OWNER)
+    Page<ScheduleWithWorkflowName> findPageVisible(@Param("ownerId") UUID ownerId, @Param("status") String status,
+            Pageable page);
 
     boolean existsByOwnerIdAndStatus(UUID ownerId, String status);
 

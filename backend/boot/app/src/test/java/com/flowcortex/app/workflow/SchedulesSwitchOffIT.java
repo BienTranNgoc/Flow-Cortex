@@ -45,6 +45,7 @@ class SchedulesSwitchOffIT extends AbstractWorkflowHttpIT {
         answers.put("resume", call(restTemplate, HttpMethod.POST, path + "/resume", token, null, null));
         answers.put("run-now", call(restTemplate, HttpMethod.POST, path + "/run-now", token, null, null));
         answers.put("history", call(restTemplate, HttpMethod.GET, path + "/runs", token, null, null));
+        answers.put("list", call(restTemplate, HttpMethod.GET, "/api/v1/schedules", token, null, null));
 
         answers.forEach((route, response) -> {
             assertThat(response.getStatusCode()).as(route).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
@@ -53,6 +54,28 @@ class SchedulesSwitchOffIT extends AbstractWorkflowHttpIT {
         assertThat(count("workflow_schedule", workflowId)).isZero();
         assertThat(count("workflow_schedule_fire", workflowId)).isZero();
         assertThat(count("workflow_run", workflowId)).isZero();
+    }
+
+    @Test
+    void aMemberWithNoScheduleGets503OnTheListNeverAnEmptyPage() {
+        String token = loginAs(newUser("sched-off-list"));
+
+        ResponseEntity<Map> response = call(restTemplate, HttpMethod.GET, "/api/v1/schedules", token, null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody().get("detail")).isEqualTo("This feature is turned off");
+        assertThat(response.getBody()).doesNotContainKey("items");
+    }
+
+    @Test
+    void aMalformedListStatusIsStillThe400NamingStatus() {
+        String token = loginAs(newUser("sched-off-status"));
+
+        ResponseEntity<Map> response = call(restTemplate, HttpMethod.GET, "/api/v1/schedules?status=stopped", token,
+                null, null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, Object>) response.getBody().get("errors")).containsOnlyKeys("status");
     }
 
     @Test

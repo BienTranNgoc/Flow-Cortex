@@ -1400,6 +1400,7 @@ export interface WorkflowResponse {
   startInput: WorkflowResponseStartInput;
   generateInsight: boolean;
   owned: boolean;
+  bookmarked: boolean;
 }
 
 export interface SaveVersionRequest {
@@ -2069,6 +2070,10 @@ export interface StepEditResponse {
   editDiffPct?: number;
   editedAt?: string;
   revision: number;
+}
+
+export interface StepResumeRequest {
+  acknowledgeCost?: boolean;
 }
 
 export interface RetryRunRequest {
@@ -3310,6 +3315,56 @@ export interface ResetRequestedResponse {
   status: string;
 }
 
+export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
+
+export const AssetBulkBodyAction = {
+  tag: 'tag',
+  untag: 'untag',
+  favorite: 'favorite',
+  unfavorite: 'unfavorite',
+  trash: 'trash',
+} as const;
+
+export interface AssetBulkBody {
+  /** 1-200 asset ids; a repeated id counts once */
+  ids: string[];
+  action: AssetBulkBodyAction;
+  /** Required for tag and untag, 1-40 characters */
+  tag?: string;
+  /** With trash: also trash assets entities still use */
+  force?: boolean;
+}
+
+export type AssetBulkSkipResponseReason =
+  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
+
+export const AssetBulkSkipResponseReason = {
+  notFound: 'notFound',
+  tagLimit: 'tagLimit',
+  inUse: 'inUse',
+} as const;
+
+export interface AssetUserResponse {
+  id: string;
+  handle: string;
+  name: string;
+}
+
+export interface AssetUsageEntitiesResponse {
+  entities: AssetUserResponse[];
+}
+
+export interface AssetBulkSkipResponse {
+  id: string;
+  reason: AssetBulkSkipResponseReason;
+  usage?: AssetUsageEntitiesResponse;
+}
+
+export interface AssetBulkResponse {
+  succeeded: string[];
+  skipped: AssetBulkSkipResponse[];
+}
+
 export interface ImportWorkflowRequest {
   /** @minLength 1 */
   token: string;
@@ -4082,6 +4137,48 @@ export interface PrivacySettings {
   stats?: PrivacySettingsStats;
 }
 
+export interface AssetPatchBody {
+  /** 1-200 characters after trimming */
+  title?: string;
+  favorite?: boolean;
+  /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
+  tags?: string[];
+}
+
+export type AssetItemResponseKind =
+  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
+
+export const AssetItemResponseKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+} as const;
+
+export type AssetItemResponseSource =
+  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
+
+export const AssetItemResponseSource = {
+  run: 'run',
+  upload: 'upload',
+} as const;
+
+export interface AssetItemResponse {
+  id: string;
+  kind: AssetItemResponseKind;
+  title: string;
+  source: AssetItemResponseSource;
+  mimeType: string;
+  bytes: number;
+  createdAt: string;
+  runId: string;
+  workflowId?: string;
+  workflowName?: string;
+  favorite: boolean;
+  tags: string[];
+  missing: boolean;
+  thumbnailUrl?: string;
+}
+
 export interface AdminTrendTagUpdateRequest {
   /**
    * @minLength 0
@@ -4689,6 +4786,71 @@ export interface SupportAssistantConversation {
   messages: SupportAssistantHistoryMessage[];
 }
 
+export type ScheduleListItemFrequency =
+  (typeof ScheduleListItemFrequency)[keyof typeof ScheduleListItemFrequency];
+
+export const ScheduleListItemFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleListItemDayOfWeek =
+  (typeof ScheduleListItemDayOfWeek)[keyof typeof ScheduleListItemDayOfWeek] | null;
+
+export const ScheduleListItemDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export type ScheduleListItemStatus =
+  (typeof ScheduleListItemStatus)[keyof typeof ScheduleListItemStatus];
+
+export const ScheduleListItemStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+export interface ScheduleListItem {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  frequency: ScheduleListItemFrequency;
+  /** @nullable */
+  dayOfWeek?: ScheduleListItemDayOfWeek;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  time: string;
+  timezone: string;
+  status: ScheduleListItemStatus;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  nextRunLocal?: string | null;
+  /** @nullable */
+  input?: string | null;
+  acknowledgeCost: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageViewScheduleListItem {
+  items: ScheduleListItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PageViewRunHistoryRowResponse {
   items: RunHistoryRowResponse[];
   page: number;
@@ -5165,6 +5327,7 @@ export interface FeaturesResponse {
   onboarding: boolean;
   chat: boolean;
   drive: boolean;
+  schedules: boolean;
 }
 
 export interface EntityKindCounts {
@@ -5995,40 +6158,6 @@ export interface AssetCountsResponse {
   image: number;
   audio: number;
   favorite: number;
-}
-
-export type AssetItemResponseKind =
-  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
-
-export const AssetItemResponseKind = {
-  video: 'video',
-  image: 'image',
-  audio: 'audio',
-} as const;
-
-export type AssetItemResponseSource =
-  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
-
-export const AssetItemResponseSource = {
-  run: 'run',
-  upload: 'upload',
-} as const;
-
-export interface AssetItemResponse {
-  id: string;
-  kind: AssetItemResponseKind;
-  title: string;
-  source: AssetItemResponseSource;
-  mimeType: string;
-  bytes: number;
-  createdAt: string;
-  runId: string;
-  workflowId?: string;
-  workflowName?: string;
-  favorite: boolean;
-  tags: string[];
-  missing: boolean;
-  thumbnailUrl?: string;
 }
 
 export interface AssetPageMetaResponse {
@@ -7033,6 +7162,10 @@ export type GetWorkflowParams = {
   key?: string;
 };
 
+export type TrashAssetParams = {
+  force?: boolean;
+};
+
 export type GetWorkflowVisibilityAuditParams = {
   limit?: number;
   cursor?: string;
@@ -7193,6 +7326,27 @@ export type SearchSupportKbParams = {
    */
   q: string;
 };
+
+export type ListSchedulesParams = {
+  status?: ListSchedulesStatus;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListSchedulesStatus = (typeof ListSchedulesStatus)[keyof typeof ListSchedulesStatus];
+
+export const ListSchedulesStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
 
 export type ListRunsParams = {
   /**
@@ -7550,6 +7704,8 @@ export type ListPurchaseAgreementsParams = {
 };
 
 export type ListBatchesParams = {
+  workflowId?: string;
+  status?: ListBatchesStatus;
   /**
    * @minimum 0
    * @maximum 21474836
@@ -7561,6 +7717,16 @@ export type ListBatchesParams = {
    */
   size?: number;
 };
+
+export type ListBatchesStatus = (typeof ListBatchesStatus)[keyof typeof ListBatchesStatus];
+
+export const ListBatchesStatus = {
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  completed_with_errors: 'completed_with_errors',
+  cancelled: 'cancelled',
+} as const;
 
 export type ListBatchRowsParams = {
   status?: ListBatchRowsStatus;
@@ -14030,6 +14196,11 @@ export type retryRunStepResponse401 = {
   status: 401;
 };
 
+export type retryRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type retryRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14041,7 +14212,7 @@ export type retryRunStepResponse409 = {
 };
 
 export type retryRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14061,6 +14232,7 @@ export type retryRunStepResponseSuccess = retryRunStepResponse200 & {
 export type retryRunStepResponseError = (
   | retryRunStepResponse400
   | retryRunStepResponse401
+  | retryRunStepResponse402
   | retryRunStepResponse404
   | retryRunStepResponse409
   | retryRunStepResponse422
@@ -14079,11 +14251,33 @@ export const getRetryRunStepUrl = (id: string, stepId: string) => {
 export const retryRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<retryRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<retryRunStepResponse>(getRetryRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -14168,6 +14362,11 @@ export type executeRunStepResponse401 = {
   status: 401;
 };
 
+export type executeRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
 export type executeRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14179,7 +14378,7 @@ export type executeRunStepResponse409 = {
 };
 
 export type executeRunStepResponse422 = {
-  data: IdempotencyKeyReusedResponse;
+  data: ProblemDetail;
   status: 422;
 };
 
@@ -14199,6 +14398,7 @@ export type executeRunStepResponseSuccess = executeRunStepResponse200 & {
 export type executeRunStepResponseError = (
   | executeRunStepResponse400
   | executeRunStepResponse401
+  | executeRunStepResponse402
   | executeRunStepResponse404
   | executeRunStepResponse409
   | executeRunStepResponse422
@@ -14217,11 +14417,33 @@ export const getExecuteRunStepUrl = (id: string, stepId: string) => {
 export const executeRunStep = async (
   id: string,
   stepId: string,
+  stepResumeRequest?: StepResumeRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<executeRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<executeRunStepResponse>(getExecuteRunStepUrl(id, stepId), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
   });
 };
 
@@ -19153,6 +19375,51 @@ export const confirmEmail = async (
   });
 };
 
+export type bulkUpdateAssetsResponse200 = {
+  data: AssetBulkResponse;
+  status: 200;
+};
+
+export type bulkUpdateAssetsResponseSuccess = bulkUpdateAssetsResponse200 & {
+  headers: Headers;
+};
+export type bulkUpdateAssetsResponse = bulkUpdateAssetsResponseSuccess;
+
+export const getBulkUpdateAssetsUrl = () => {
+  return `/api/v1/assets/bulk`;
+};
+
+export const bulkUpdateAssets = async (
+  assetBulkBody: AssetBulkBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<bulkUpdateAssetsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<bulkUpdateAssetsResponse>(getBulkUpdateAssetsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetBulkBody),
+  });
+};
+
 export type listAdminWorkflowsResponse200 = {
   data: PageViewAdminWorkflowResponse;
   status: 200;
@@ -22937,6 +23204,113 @@ export const patchPrivacy = async (
   });
 };
 
+export type getAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type getAssetResponseSuccess = getAssetResponse200 & {
+  headers: Headers;
+};
+export type getAssetResponse = getAssetResponseSuccess;
+
+export const getGetAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const getAsset = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetResponse> => {
+  return customFetch<getAssetResponse>(getGetAssetUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type trashAssetResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type trashAssetResponseSuccess = trashAssetResponse204 & {
+  headers: Headers;
+};
+export type trashAssetResponse = trashAssetResponseSuccess;
+
+export const getTrashAssetUrl = (id: string, params?: TrashAssetParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/${id}?${stringifiedParams}`
+    : `/api/v1/assets/${id}`;
+};
+
+export const trashAsset = async (
+  id: string,
+  params?: TrashAssetParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<trashAssetResponse> => {
+  return customFetch<trashAssetResponse>(getTrashAssetUrl(id, params), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type updateAssetResponseSuccess = updateAssetResponse200 & {
+  headers: Headers;
+};
+export type updateAssetResponse = updateAssetResponseSuccess;
+
+export const getUpdateAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const updateAsset = async (
+  id: string,
+  assetPatchBody: AssetPatchBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAssetResponse>(getUpdateAssetUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetPatchBody),
+  });
+};
+
 export type deleteAdminWorkflowResponse204 = {
   data: void;
   status: 204;
@@ -24984,6 +25358,59 @@ export const getSupportAssistantLatestConversation = async (
       method: 'GET',
     },
   );
+};
+
+export type listSchedulesResponse200 = {
+  data: PageViewScheduleListItem;
+  status: 200;
+};
+
+export type listSchedulesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listSchedulesResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSchedulesResponseSuccess = listSchedulesResponse200 & {
+  headers: Headers;
+};
+export type listSchedulesResponseError = (listSchedulesResponse400 | listSchedulesResponse503) & {
+  headers: Headers;
+};
+
+export type listSchedulesResponse = listSchedulesResponseSuccess | listSchedulesResponseError;
+
+export const getListSchedulesUrl = (params?: ListSchedulesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/schedules?${stringifiedParams}`
+    : `/api/v1/schedules`;
+};
+
+/**
+ * @summary The caller's schedules whose workflow is visible: active by next fire, then paused
+ */
+export const listSchedules = async (
+  params?: ListSchedulesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSchedulesResponse> => {
+  return customFetch<listSchedulesResponse>(getListSchedulesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listRunsResponse200 = {
@@ -27490,10 +27917,19 @@ export type listBatchesResponse200 = {
   status: 200;
 };
 
+export type listBatchesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
 export type listBatchesResponseSuccess = listBatchesResponse200 & {
   headers: Headers;
 };
-export type listBatchesResponse = listBatchesResponseSuccess;
+export type listBatchesResponseError = listBatchesResponse400 & {
+  headers: Headers;
+};
+
+export type listBatchesResponse = listBatchesResponseSuccess | listBatchesResponseError;
 
 export const getListBatchesUrl = (params?: ListBatchesParams) => {
   const normalizedParams = new URLSearchParams();
@@ -27778,30 +28214,6 @@ export const listAssets = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listAssetsResponse> => {
   return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type getAssetResponse200 = {
-  data: AssetItemResponse;
-  status: 200;
-};
-
-export type getAssetResponseSuccess = getAssetResponse200 & {
-  headers: Headers;
-};
-export type getAssetResponse = getAssetResponseSuccess;
-
-export const getGetAssetUrl = (id: string) => {
-  return `/api/v1/assets/${id}`;
-};
-
-export const getAsset = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getAssetResponse> => {
-  return customFetch<getAssetResponse>(getGetAssetUrl(id), {
     ...options,
     method: 'GET',
   });

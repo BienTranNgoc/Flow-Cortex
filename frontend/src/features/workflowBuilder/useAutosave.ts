@@ -107,6 +107,7 @@ export function useAutosave({
    */
   const settle = useCallback(async () => {
     const failed = () => new Error('Pending changes were not saved');
+    // Each request must be answered before the next is looked at, so the await in the loop is the point.
     while (running.current) {
       if ((await running.current) !== 'ok') throw failed();
     }

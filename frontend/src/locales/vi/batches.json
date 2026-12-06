@@ -1,1 +1,172 @@
-{}
+{
+  "entry": {
+    "label": "Chạy hàng loạt",
+    "button": "Chạy hàng loạt",
+    "viewBatches": "Xem các lượt chạy hàng loạt"
+  },
+  "dialog": {
+    "title": "Chạy hàng loạt",
+    "lede": "Chạy quy trình này một lần cho mỗi dòng.",
+    "tabs": "Nguồn của các dòng",
+    "tabPaste": "Dán các dòng",
+    "tabUpload": "Tải tệp lên",
+    "rows": "Các dòng, mỗi dòng một mục",
+    "rowsHelp": "Dòng trống sẽ bị bỏ. Một lượt chạy hàng loạt có tối đa 500 dòng.",
+    "rowCount": "Đã đếm {{count}} dòng",
+    "file": "Chọn tệp",
+    "fileHelp": "Tệp csv, json hoặc jsonl dài tối đa 2000000 ký tự.",
+    "fileNone": "Chưa chọn tệp.",
+    "fileChosen": "Tệp đã chọn: {{name}}",
+    "skipFirstLine": "Bỏ qua dòng đầu tiên",
+    "name": "Tên (không bắt buộc)",
+    "concurrency": "Số lượt chạy cùng lúc",
+    "cost": "Tôi chấp nhận lượt chạy hàng loạt này tốn credit, kể cả khi số dư sắp hết",
+    "start": "Bắt đầu chạy hàng loạt",
+    "starting": "Đang bắt đầu",
+    "close": "Đóng"
+  },
+  "rules": {
+    "noRows": "Hãy thêm ít nhất một dòng.",
+    "tooManyRows": "Một lượt chạy hàng loạt có tối đa 500 dòng.",
+    "rowTooLong": "Dòng {{row}} dài hơn 10000 ký tự.",
+    "contentTooLong": "Tệp dài hơn 2000000 ký tự.",
+    "noContent": "Tệp trống.",
+    "fileFormat": "Hãy chọn tệp csv, json hoặc jsonl.",
+    "fileRead": "Không đọc được tệp.",
+    "nameTooLong": "Tên dài tối đa 200 ký tự.",
+    "concurrency": "Hãy chọn từ 1 đến 10 lượt chạy cùng lúc."
+  },
+  "status": {
+    "running": "Đang chạy",
+    "paused": "Đã tạm dừng",
+    "completed": "Đã hoàn tất",
+    "completed_with_errors": "Hoàn tất nhưng có lỗi",
+    "cancelled": "Đã hủy"
+  },
+  "rowStatus": {
+    "pending": "Đang chờ",
+    "running": "Đang chạy",
+    "completed": "Đã hoàn tất",
+    "failed": "Thất bại",
+    "cancelled": "Đã hủy"
+  },
+  "pause": {
+    "member": "Bạn đã tạm dừng lượt chạy hàng loạt này.",
+    "insufficientCredits": "Đã tạm dừng vì bạn hết credit",
+    "unavailable": "Đã tạm dừng vì hiện chưa thể bắt đầu lượt chạy",
+    "topUp": "Nạp thêm credit"
+  },
+  "cancel": {
+    "member": "Bạn đã hủy lượt chạy hàng loạt này.",
+    "workflowUnavailable": "Đã hủy vì quy trình không còn khả dụng.",
+    "ownerInactive": "Đã hủy vì tài khoản của bạn không còn hoạt động."
+  },
+  "errors": {
+    "field": {
+      "rows": "Hãy kiểm tra các dòng.",
+      "content": "Hãy kiểm tra tệp.",
+      "name": "Hãy kiểm tra tên.",
+      "concurrency": "Hãy kiểm tra số lượt chạy cùng lúc."
+    },
+    "productVideo": "Hãy bắt đầu Product Video từ trang riêng của nó.",
+    "credits": "Không đủ credit cho lượt chạy hàng loạt này.",
+    "workflowGone": "Quy trình này không còn khả dụng.",
+    "tooManyActive": "Bạn đang có 5 lượt chạy hàng loạt chưa xong. Hãy chờ một lượt xong hoặc hủy một lượt.",
+    "textInputOnly": "Quy trình này bắt đầu từ một tệp tải lên nên không thể chạy hàng loạt theo các dòng văn bản.",
+    "incomplete": "Quy trình này chưa thể chạy: bước {{n}} chưa được cấu hình đầy đủ.",
+    "incompleteNoStep": "Quy trình này chưa thể chạy: có một bước chưa được cấu hình đầy đủ.",
+    "connectorNotOwner": "Có một bước dùng kết nối không phải của bạn.",
+    "executionDisabled": "Hiện chưa thể bắt đầu lượt chạy. Hãy thử lại sau.",
+    "batchGone": "Lượt chạy hàng loạt này không tồn tại.",
+    "stateChanged": "Lượt chạy hàng loạt này hiện ở trạng thái {{status}}.",
+    "notFinished": "Chỉ có thể chạy lại một lượt chạy hàng loạt sau khi nó đã kết thúc.",
+    "alreadyRetried": "Lượt chạy hàng loạt này đã được chạy lại rồi.",
+    "openRetry": "Mở lượt chạy lại",
+    "noFailedRows": "Lượt chạy hàng loạt này không còn dòng thất bại nào để chạy lại.",
+    "failed": "Đã xảy ra lỗi. Hãy thử lại.",
+    "retry": "Thử lại",
+    "topUp": "Nạp thêm credit",
+    "openList": "Mở danh sách chạy hàng loạt",
+    "unfinishedLink": "Xem các lượt chạy hàng loạt"
+  },
+  "empty": {
+    "none": "Bạn chưa chạy hàng loạt lần nào.",
+    "filtered": "Quy trình này chưa có lượt chạy hàng loạt nào.",
+    "clearFilter": "Hiện tất cả lượt chạy hàng loạt",
+    "status": "Không có lượt chạy hàng loạt nào ở trạng thái này.",
+    "browse": "Xem các quy trình"
+  },
+  "page": {
+    "title": "Chạy hàng loạt",
+    "lede": "Mọi lượt chạy hàng loạt bạn đã bắt đầu từ các dòng hoặc từ một tệp.",
+    "link": "Chạy hàng loạt",
+    "listLabel": "Các lượt chạy hàng loạt của bạn",
+    "loading": "Đang tải các lượt chạy hàng loạt",
+    "retry": "Thử lại",
+    "statusFilter": "Trạng thái",
+    "statusAll": "Tất cả",
+    "pager": "Các trang chạy hàng loạt",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "pageOf": "Trang {{page}} trên {{pages}}"
+  },
+  "list": {
+    "unnamed": "Lượt chạy hàng loạt chưa đặt tên",
+    "open": "Mở {{name}}",
+    "progress": "{{completed}} trên {{total}} dòng đã hoàn tất",
+    "createdAt": "Tạo lúc {{when}}",
+    "workflow": "Quy trình: {{name}}"
+  },
+  "detail": {
+    "loading": "Đang tải lượt chạy hàng loạt",
+    "retry": "Thử lại",
+    "back": "Tất cả lượt chạy hàng loạt",
+    "workflow": "Mở quy trình",
+    "created": "Tạo lúc {{when}}",
+    "concurrency": "{{count}} lượt chạy cùng lúc",
+    "progressLabel": "Số dòng đã xong",
+    "progressText": "{{finished}} trên {{total}} dòng đã xong",
+    "announce": "{{completed}} trên {{total}} dòng đã hoàn tất",
+    "announceStatus": "Lượt chạy hàng loạt này hiện ở trạng thái {{status}}.",
+    "counts": {
+      "pending": "Đang chờ: {{count}}",
+      "running": "Đang chạy: {{count}}",
+      "completed": "Đã hoàn tất: {{count}}",
+      "failed": "Thất bại: {{count}}",
+      "cancelled": "Đã hủy: {{count}}"
+    }
+  },
+  "actions": {
+    "label": "Thao tác với lượt chạy hàng loạt",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "cancel": "Hủy lượt chạy hàng loạt",
+    "retryFailed": "Chạy lại các dòng thất bại",
+    "working": "Đang xử lý"
+  },
+  "cancelDialog": {
+    "title": "Hủy lượt chạy hàng loạt này?",
+    "text": "Các dòng chưa bắt đầu sẽ không chạy. Các lượt chạy đã bắt đầu vẫn chạy xong.",
+    "keep": "Tiếp tục chạy",
+    "confirm": "Hủy lượt chạy hàng loạt"
+  },
+  "rows": {
+    "title": "Các dòng",
+    "tableLabel": "Các dòng của lượt chạy hàng loạt này",
+    "filter": "Trạng thái dòng",
+    "all": "Tất cả",
+    "loading": "Đang tải các dòng",
+    "empty": "Không có dòng nào ở trạng thái này.",
+    "retry": "Thử lại",
+    "index": "Dòng",
+    "input": "Đầu vào",
+    "status": "Trạng thái",
+    "error": "Lỗi",
+    "run": "Lượt chạy",
+    "openRun": "Mở lượt chạy",
+    "pager": "Các trang dòng",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "pageOf": "Trang {{page}} trên {{pages}}"
+  }
+}

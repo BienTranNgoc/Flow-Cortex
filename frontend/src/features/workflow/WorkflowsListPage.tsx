@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
@@ -17,6 +17,7 @@ import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
+import { BookmarkButton } from './BookmarkButton';
 import { OwnerCell } from './OwnerCell';
 import { WorkflowExamples } from './WorkflowExamples';
 import './WorkflowsListPage.css';
@@ -70,6 +71,8 @@ export function WorkflowsListPage() {
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<ScopeFilter>('all');
   const [layout, setLayout] = useState<LayoutMode>('list');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const visible = useMemo(() => {
     if (capabilitiesQuery.isPending) return undefined;
@@ -87,10 +90,22 @@ export function WorkflowsListPage() {
     return visible.filter((workflow) => {
       if (scope === 'shared' && workflow.owned) return false;
       if (scope === 'mine' && !workflow.owned) return false;
+      if (savedOnly && !workflow.bookmarked) return false;
       if (q === '') return true;
       return safeName(workflow, t).toLowerCase().includes(q);
     });
-  }, [visible, query, scope, t]);
+  }, [visible, query, scope, savedOnly, t]);
+
+  // With "Saved only" on, unsaving a row removes it, and the focused button goes with it: hand
+  // focus to the list heading instead of dropping it on the page.
+  const savedCount = visible?.filter((workflow) => workflow.bookmarked).length ?? 0;
+  const previousSavedCount = useRef(savedCount);
+  useEffect(() => {
+    if (savedOnly && savedCount < previousSavedCount.current && document.activeElement === document.body) {
+      headingRef.current?.focus();
+    }
+    previousSavedCount.current = savedCount;
+  }, [savedOnly, savedCount]);
 
   const total = visible?.length ?? 0;
   const showLoading =
@@ -102,6 +117,7 @@ export function WorkflowsListPage() {
   return (
     <div className="wf-list">
       <PageHeading
+        ref={headingRef}
         title={t('workflow.list.heading')}
         lede={
           <Trans
@@ -161,6 +177,15 @@ export function WorkflowsListPage() {
             </button>
           ))}
         </fieldset>
+
+        <button
+          type="button"
+          aria-pressed={savedOnly}
+          className={`wf-list__saved-btn${savedOnly ? ' is-active' : ''}`}
+          onClick={() => setSavedOnly((on) => !on)}
+        >
+          {t('workflowActions.bookmark.filterSaved')}
+        </button>
 
         <fieldset className="wf-list__layout">
           <legend className="visually-hidden">{t('workflow.list.layout.legend')}</legend>
@@ -244,12 +269,17 @@ export function WorkflowsListPage() {
         ) : (
           <StatusBlock
             kind="empty"
-            message={t('common.state.noMatch')}
+            message={
+              savedOnly && savedCount === 0
+                ? t('workflowActions.bookmark.filterEmpty')
+                : t('common.state.noMatch')
+            }
             action={{
               label: t('common.state.clearFilters'),
               onClick: () => {
                 setQuery('');
                 setScope('all');
+                setSavedOnly(false);
               },
             }}
           />
@@ -300,7 +330,16 @@ export function WorkflowsListPage() {
                           </span>
                         </td>
                         <td data-label={t('workflow.list.column.owner')}>
-                          <OwnerCell workflow={workflow} />
+                          <div className="wf-list__owner-wrap">
+                            <OwnerCell workflow={workflow} />
+                            {workflow.id && (
+                              <BookmarkButton
+                                workflowId={workflow.id}
+                                name={label}
+                                bookmarked={workflow.bookmarked}
+                              />
+                            )}
+                          </div>
                         </td>
                         <td className="wf-list__muted" data-label={t('workflow.list.column.steps')}>
                           {stepCount(steps.length, t)}
@@ -351,7 +390,16 @@ export function WorkflowsListPage() {
                       <span className="wf-list__status-dot" aria-hidden="true" />
                       {status.label}
                     </p>
-                    <OwnerCell workflow={workflow} />
+                    <div className="wf-list__owner-wrap">
+                      <OwnerCell workflow={workflow} />
+                      {workflow.id && (
+                        <BookmarkButton
+                          workflowId={workflow.id}
+                          name={label}
+                          bookmarked={workflow.bookmarked}
+                        />
+                      )}
+                    </div>
                     <dl className="wf-list__grid-meta">
                       <div>
                         <dt>{t('workflow.list.column.steps')}</dt>

@@ -8,6 +8,7 @@ import { parseStoryboardOutput } from './productVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
+import { StepFailureActions } from './StepFailureActions';
 import { StepDownloads } from './StepDownloads';
 import {
   formatTime,
@@ -154,6 +155,9 @@ interface StepDetailProps {
   name: string;
   runStatus: string | undefined;
   runStartedAt: string | undefined;
+  /** Every step of the run and the run's workflow, for the retry, reset and execute actions. */
+  steps?: readonly RunStepResponse[] | undefined;
+  workflowId?: string | undefined;
   fileName: string | undefined;
   isProductVideo?: boolean | undefined;
   isMcTemplate?: boolean | undefined;
@@ -168,7 +172,11 @@ function visibleProductVideoArtifacts(
   stepType: string | undefined,
   artifacts: readonly NonNullable<RunStepResponse['outputs']>[number][],
 ) {
-  if (stepType === 'render_video' || stepType === 'generate_video' || stepType === 'lipsync_video') {
+  if (
+    stepType === 'render_video' ||
+    stepType === 'generate_video' ||
+    stepType === 'lipsync_video'
+  ) {
     return artifacts.filter((a) => a.mime?.startsWith('video/') || a.name.endsWith('.mp4'));
   }
   if (stepType === 'generate_speech') {
@@ -197,6 +205,8 @@ export function StepDetail({
   name,
   runStatus,
   runStartedAt,
+  steps = [],
+  workflowId,
   fileName,
   isProductVideo = false,
   isMcTemplate = false,
@@ -235,7 +245,9 @@ export function StepDetail({
       className="step-detail"
       aria-labelledby={stepNameId(stepKey(step))}
     >
-      {!isProductVideo && <ResultHeader step={step} position={position} name={name} state={state} />}
+      {!isProductVideo && (
+        <ResultHeader step={step} position={position} name={name} state={state} />
+      )}
       {(duration || started || finished) && (
         <div className="step-timing-bar">
           {duration && (
@@ -287,10 +299,22 @@ export function StepDetail({
         {!isProductVideo && status === 'pending' && !needsYou && (
           <p className="step-result-pending">{t('workflow.result.noResultYet')}</p>
         )}
+        {status === 'pending' && !needsYou && (
+          <StepFailureActions
+            runId={runId}
+            step={step}
+            steps={steps}
+            runStatus={runStatus}
+            workflowId={workflowId}
+            isProductVideo={isProductVideo}
+          />
+        )}
         {!isProductVideo && status === 'skipped' && (
           <p className="step-result-pending">{t('workflow.result.skipped')}</p>
         )}
-        {status === 'completed' && !isProductVideo && <StepOutcome step={step} text={shownOutput} />}
+        {status === 'completed' && !isProductVideo && (
+          <StepOutcome step={step} text={shownOutput} />
+        )}
         {status === 'completed' && isProductVideo && storyboard ? (
           <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
         ) : (
@@ -343,6 +367,14 @@ export function StepDetail({
                 </>
               )}
             </p>
+            <StepFailureActions
+              runId={runId}
+              step={step}
+              steps={steps}
+              runStatus={runStatus}
+              workflowId={workflowId}
+              isProductVideo={isProductVideo}
+            />
             {isProductVideo &&
               step.type === 'generate_speech' &&
               (step.errorCode === 'speech_too_long' ||

@@ -311,7 +311,7 @@ class RunResumptionIT {
     void retryReArmsTheFailedStepAndReopensTheRun() {
         Seed seed = failedRun("boom_code", 1, LOCAL, LOCAL, LOCAL);
 
-        RunView view = resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().get(1));
+        RunView view = resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().get(1), false);
 
         RunStep retried = step(seed, 1);
         assertThat(retried.getStatus()).isEqualTo(RunStepStatus.PENDING);
@@ -354,7 +354,7 @@ class RunResumptionIT {
         Seed seed = failedRun("boom_code", 0, LOCAL, LOCAL);
         resumption.resetStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
 
-        RunView view = resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        RunView view = resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
 
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.RUNNING);
         assertThat(run(seed).getErrorMessage()).isNull();
@@ -367,11 +367,11 @@ class RunResumptionIT {
     void executeOnARunningRunWritesNothingAndPublishes() {
         Seed seed = failedRun("boom_code", 0, LOCAL, LOCAL);
         resumption.resetStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
-        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
         recorder.resumed.clear();
         String before = snapshot(seed);
 
-        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
 
         assertThat(snapshot(seed)).isEqualTo(before);
         assertThat(recorder.resumed).hasSize(1);
@@ -384,11 +384,11 @@ class RunResumptionIT {
         UUID stepId = seed.stepIds().getFirst();
         String before = snapshot(seed);
 
-        assertThatThrownBy(() -> resumption.retryStep(stranger, seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.retryStep(stranger, seed.runId(), stepId, false))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> resumption.resetStep(stranger, seed.runId(), stepId))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> resumption.executeStep(stranger, seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.executeStep(stranger, seed.runId(), stepId, false))
                 .isInstanceOf(NotFoundException.class);
         assertThat(snapshot(seed)).isEqualTo(before);
     }
@@ -399,11 +399,11 @@ class RunResumptionIT {
         Seed other = failedRun("boom_code", 0, LOCAL);
         UUID foreignStep = other.stepIds().getFirst();
 
-        assertThatThrownBy(() -> resumption.retryStep(mine.ownerId(), mine.runId(), foreignStep))
+        assertThatThrownBy(() -> resumption.retryStep(mine.ownerId(), mine.runId(), foreignStep, false))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> resumption.resetStep(mine.ownerId(), mine.runId(), foreignStep))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> resumption.executeStep(mine.ownerId(), mine.runId(), foreignStep))
+        assertThatThrownBy(() -> resumption.executeStep(mine.ownerId(), mine.runId(), foreignStep, false))
                 .isInstanceOf(NotFoundException.class);
         assertThat(step(other, 0).getAttempt()).isEqualTo((short) 1);
     }
@@ -430,7 +430,7 @@ class RunResumptionIT {
         assertRefused(capped, 0, "reset", "workflow.runStep.attemptLimit");
 
         Seed running = failedRun("boom_code", 0, LOCAL);
-        resumption.retryStep(running.ownerId(), running.runId(), running.stepIds().getFirst());
+        resumption.retryStep(running.ownerId(), running.runId(), running.stepIds().getFirst(), false);
         claim(running.runId(), running.stepIds().getFirst(), (short) 2, "resolved");
         assertRefused(running, 0, "retry", "workflow.run.notFailed");
         assertRefused(running, 0, "reset", "workflow.run.notFailed");
@@ -443,9 +443,9 @@ class RunResumptionIT {
 
         Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(() -> {
             switch (operation) {
-                case "retry" -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId);
+                case "retry" -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false);
                 case "reset" -> resumption.resetStep(seed.ownerId(), seed.runId(), stepId);
-                default -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId);
+                default -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false);
             }
         });
 
@@ -463,20 +463,20 @@ class RunResumptionIT {
         RunResumption disabled = new RunResumption(workflowRepository, workflowRunRepository,
                 runStepRepository, versionRepository, registry, mediaJobs, transactionTemplate, runUpdates,
                 runStartGuards, events, viewFacts, false);
-        assertThatThrownBy(() -> disabled.retryStep(seed.ownerId(), seed.runId(), stepId))
+        assertThatThrownBy(() -> disabled.retryStep(seed.ownerId(), seed.runId(), stepId, false))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         assertThat(snapshot(seed)).isEqualTo(before);
 
         when(mediaJobs.isEnabled()).thenReturn(false);
-        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         assertThat(snapshot(seed)).isEqualTo(before);
 
         resumption.resetStep(seed.ownerId(), seed.runId(), stepId);
         String afterReset = snapshot(seed);
-        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
         assertThat(snapshot(seed)).isEqualTo(afterReset);
@@ -484,7 +484,7 @@ class RunResumptionIT {
         when(mediaJobs.isEnabled()).thenReturn(true);
         StepExecutor dubbing = unavailableExecutor();
         when(registry.firstUnavailable(List.of(REMOTE))).thenReturn(Optional.of(dubbing));
-        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false))
                 .isInstanceOf(DubDisabledException.class);
         assertThat(snapshot(seed)).isEqualTo(afterReset);
         assertThat(recorder.resumed).isEmpty();
@@ -502,13 +502,13 @@ class RunResumptionIT {
         when(registry.firstUnavailable(List.of(LOCAL))).thenReturn(Optional.of(connectorStep));
         String before = snapshot(seed);
 
-        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId)).isSameAs(turnedOff);
+        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false)).isSameAs(turnedOff);
         assertThatThrownBy(() -> resumption.retryRun(seed.ownerId(), seed.runId(), null, true)).isSameAs(turnedOff);
         assertThat(snapshot(seed)).isEqualTo(before);
 
         resumption.resetStep(seed.ownerId(), seed.runId(), stepId);
         String afterReset = snapshot(seed);
-        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId)).isSameAs(turnedOff);
+        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false)).isSameAs(turnedOff);
         assertThat(snapshot(seed)).isEqualTo(afterReset);
         assertThat(recorder.resumed).isEmpty();
     }
@@ -526,7 +526,7 @@ class RunResumptionIT {
         CountDownLatch go = new CountDownLatch(1);
         Callable<Object> retry = () -> {
             go.await();
-            return resumption.retryStep(seed.ownerId(), seed.runId(), stepId);
+            return resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false);
         };
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -559,7 +559,7 @@ class RunResumptionIT {
     void aRetriedAttemptIsChargedWithItsAttempt() {
         Seed seed = failedRun("boom_code", 0, LOCAL);
         UUID stepId = seed.stepIds().getFirst();
-        resumption.retryStep(seed.ownerId(), seed.runId(), stepId);
+        resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false);
 
         claim(seed.runId(), stepId, step(seed, 0).getAttempt(), "resolved");
 
@@ -573,14 +573,14 @@ class RunResumptionIT {
         when(mediaJobs.boundRunInputs(seed.runId())).thenReturn(bound(seed.runId(), "media"));
         assertThat(step(seed, 0).getInput()).isEqualTo("resolved text");
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
 
         assertThat(JSON.readTree(step(seed, 0).getInput()).isObject()).isTrue();
         assertThat(JSON.readTree(step(seed, 0).getInput()).get("key").asText()).isEqualTo("media");
 
         Seed local = failedRun("boom_code", 0, LOCAL);
         when(mediaJobs.boundRunInputs(local.runId())).thenReturn(bound(local.runId(), "media"));
-        resumption.retryStep(local.ownerId(), local.runId(), local.stepIds().getFirst());
+        resumption.retryStep(local.ownerId(), local.runId(), local.stepIds().getFirst(), false);
         assertThat(step(local, 0).getInput()).isNull();
     }
 
@@ -590,7 +590,7 @@ class RunResumptionIT {
         when(mediaJobs.boundRunInputs(seed.runId())).thenReturn(bound(seed.runId(), "media"));
         assertThat(step(seed, 1).getInput()).isEqualTo("resolved text");
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().get(1));
+        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().get(1), false);
 
         String resolved = new StoredWithOutputsResolver().resolve(step(seed, 1).getInput(), configOf(REMOTE, 1),
                 Map.of(1, outputsOf(seed.runId(), 1)), seed.runId(), 2);
@@ -603,7 +603,7 @@ class RunResumptionIT {
         Seed seed = failedRun("boom_code", 0, REMOTE);
         when(mediaJobs.boundRunInputs(seed.runId())).thenReturn(bound(seed.runId(), "image_1", "image_2"));
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
 
         List<MediaJobInput> inputs = JSON.readValue(step(seed, 0).getInput(), new TypeReference<>() { });
         assertThat(inputs).extracting(MediaJobInput::key).containsExactly("image_1", "image_2");
@@ -618,17 +618,20 @@ class RunResumptionIT {
         when(mediaJobs.runInputsStored(seed.runId())).thenReturn(false);
         String before = snapshot(seed);
 
-        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId))
+        assertThatThrownBy(() -> resumption.retryStep(seed.ownerId(), seed.runId(), stepId, false))
                 .isInstanceOfSatisfying(ConflictException.class, e -> {
                     assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone");
                     assertThat(e.getDetail().args()).containsExactly(0);
+                    assertThat(e.getCode()).isEqualTo("workflow.run.retry.objectGone");
                 });
         assertThat(snapshot(seed)).isEqualTo(before);
 
         resumption.resetStep(seed.ownerId(), seed.runId(), stepId);
-        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId))
-                .isInstanceOfSatisfying(ConflictException.class,
-                        e -> assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone"));
+        assertThatThrownBy(() -> resumption.executeStep(seed.ownerId(), seed.runId(), stepId, false))
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.getDetail().code()).isEqualTo("workflow.run.retry.objectGone");
+                    assertThat(e.getCode()).isEqualTo("workflow.run.retry.objectGone");
+                });
         assertThat(step(seed, 0).getAttempt()).isEqualTo((short) 2);
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.ERROR);
     }
@@ -650,14 +653,14 @@ class RunResumptionIT {
         Seed seed = failedRun("store_unavailable", 0, "ingest_video", "probe");
         when(mediaJobs.boundRunInputs(seed.runId())).thenReturn(bound(seed.runId(), "media"));
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst());
+        resumption.retryStep(seed.ownerId(), seed.runId(), seed.stepIds().getFirst(), false);
 
         assertThat(JSON.readTree(step(seed, 0).getInput()).get("key").asText()).isEqualTo("media");
 
         Seed after = failedRun("boom_code", 1, "ingest_video", "probe");
         when(mediaJobs.boundRunInputs(after.runId())).thenReturn(bound(after.runId(), "media"));
 
-        resumption.retryStep(after.ownerId(), after.runId(), after.stepIds().get(1));
+        resumption.retryStep(after.ownerId(), after.runId(), after.stepIds().get(1), false);
 
         assertThat(step(after, 1).getInput()).isNull();
     }
@@ -830,7 +833,7 @@ class RunResumptionIT {
     @Test
     void aRunRetryRefusesWhatTheArbiterRefusesAndCreatesNothing() {
         Seed running = failedRun("boom_code", 0, LOCAL, LOCAL);
-        resumption.retryStep(running.ownerId(), running.runId(), running.stepIds().getFirst());
+        resumption.retryStep(running.ownerId(), running.runId(), running.stepIds().getFirst(), false);
         Seed failed = failedRun("boom_code", 1, LOCAL, LOCAL, LOCAL);
         long runsBefore = workflowRunRepository.count();
 
@@ -887,7 +890,7 @@ class RunResumptionIT {
         UUID cancelled = seed.stepIds().get(SECOND_CLIP);
         assertThat(decisionAfterResume(seed)).isInstanceOf(ReadyStepSelector.Decision.Halt.class);
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), failed);
+        resumption.retryStep(seed.ownerId(), seed.runId(), failed, false);
 
         for (int clip : new int[] {FIRST_CLIP, SECOND_CLIP}) {
             RunStep rearmed = step(seed, clip);
@@ -931,7 +934,7 @@ class RunResumptionIT {
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.ERROR);
         assertThat(step(seed, SECOND_CLIP).getStatus()).isEqualTo(RunStepStatus.PENDING);
 
-        resumption.retryStep(seed.ownerId(), seed.runId(), first);
+        resumption.retryStep(seed.ownerId(), seed.runId(), first, false);
 
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.RUNNING);
         assertThat(decisionAfterResume(seed)).isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
@@ -950,7 +953,7 @@ class RunResumptionIT {
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.ERROR);
         assertThat(recorder.resumed).isEmpty();
 
-        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().get(FIRST_CLIP));
+        resumption.executeStep(seed.ownerId(), seed.runId(), seed.stepIds().get(FIRST_CLIP), false);
 
         assertThat(run(seed).getStatus()).isEqualTo(RunStatus.RUNNING);
         assertThat(decisionAfterResume(seed)).isInstanceOf(ReadyStepSelector.Decision.Dispatch.class);

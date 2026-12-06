@@ -215,7 +215,8 @@ export function ReferencePicker({
             className="wb-picker"
           >
             {options.map((step, index) => (
-              // Keyboard use stays in the field through aria-activedescendant; this handler is the pointer path.
+              // Keys normally stay in the field (aria-activedescendant); the Enter and Space handler serves a
+              // technology that moves focus to the option itself, so an option never acts on a click alone.
               <li
                 key={step.id}
                 id={optionId(step)}
@@ -225,6 +226,11 @@ export function ReferencePicker({
                 // Keeps focus in the field so the blur handler does not close the list first.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(step)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  choose(step);
+                }}
               >
                 {optionText(t, step)}
               </li>

@@ -75,12 +75,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail handleNotFound(NotFoundException ex, HttpServletRequest request) {
-        return problem(HttpStatus.NOT_FOUND, "not-found", detail(ex.getDetail(), request));
+        ProblemDetail detail = problem(HttpStatus.NOT_FOUND, "not-found", detail(ex.getDetail(), request));
+        if (ex.getCode() != null) {
+            detail.setProperty("code", ex.getCode());
+        }
+        return detail;
     }
 
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException ex, HttpServletRequest request) {
-        return problem(HttpStatus.CONFLICT, "conflict", detail(ex.getDetail(), request));
+        ProblemDetail detail = problem(HttpStatus.CONFLICT, "conflict", detail(ex.getDetail(), request));
+        if (ex.getCode() != null) {
+            detail.setProperty("code", ex.getCode());
+        }
+        return detail;
     }
 
     @ExceptionHandler(UnprocessableEntityException.class)

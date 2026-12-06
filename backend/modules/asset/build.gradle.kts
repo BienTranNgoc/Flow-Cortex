@@ -8,6 +8,7 @@ dependencies {
     implementation(project(":modules:space"))
     implementation(project(":modules:jobs"))
     implementation(project(":modules:user"))
+    implementation(project(":modules:trash"))
     implementation(project(":shared:web"))
 
     // Gradle exposes a project dependency's `implementation` deps at runtime only,

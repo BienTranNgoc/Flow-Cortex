@@ -38,6 +38,10 @@
 /* Controls */
 
 .wb-canvas__controls {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

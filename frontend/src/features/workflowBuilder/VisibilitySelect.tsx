@@ -56,6 +56,7 @@ export function VisibilitySelect({
     setSaved(false);
     setRefusal(null);
     const when = choice === 'unlisted' && expiry ? new Date(expiry) : null;
+    // Not `<= now`: an unparseable date is NaN, and every comparison with NaN is false, so it must fail here.
     if (when && !(when.getTime() > Date.now())) {
       setClientError(true);
       return;
