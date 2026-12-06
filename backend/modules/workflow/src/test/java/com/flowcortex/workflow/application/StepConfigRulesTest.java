@@ -103,7 +103,7 @@ class StepConfigRulesTest {
     private static KnownStepTypes.Definition definition(NewWorkflowStep... steps) {
         return new KnownStepTypes.Definition(List.of(steps),
                 Set.of("echo", "connector.call", "workflow.call", "drive.read"),
-                Set.of(), Set.of(), Set.of(), Set.of(), Map.of());
+                Set.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of());
     }
 
     @Test
@@ -163,7 +163,7 @@ class StepConfigRulesTest {
         var definition = new KnownStepTypes.Definition(List.of(step),
                 Set.of("echo", "fail", "translate", "tts", "iterate", "workflow.call", "probe", "generate_video"),
                 Set.of(), Set.of("probe", "generate_video"), Set.of(), Set.of("echo", "fail", "translate", "tts"),
-                Map.of());
+                Map.of(), Map.of());
         return validator.validate(definition);
     }
 }

@@ -31,7 +31,8 @@ class ChatCatalogTest {
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository), credits,
             mock(com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository.class));

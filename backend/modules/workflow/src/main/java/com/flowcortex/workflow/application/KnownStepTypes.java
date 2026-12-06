@@ -15,6 +15,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import org.hibernate.validator.constraintvalidation.HibernateConstraintValidatorContext;
@@ -42,12 +43,13 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
      * The steps being created, with the types the registry knows, those of them that take the
      * assets stored at run start, those of them that run remotely, those that copy an upload
      * into their own output, those an iterate step may run per item, and the files each type
-     * declares it records ({@link StepFileOutputs}).
+     * declares it records ({@link StepFileOutputs}), and the capability types the catalog has switched off, each
+     * with the refusal text already resolved at the request's locale.
      */
     @KnownStepTypes
     record Definition(List<NewWorkflowStep> steps, Set<String> knownTypes, Set<String> storedInputTypes,
             Set<String> remoteTypes, Set<String> ingestTypes, Set<String> iterateChildTypes,
-            Map<String, Set<String>> declaredOutputs) {
+            Map<String, Set<String>> declaredOutputs, Map<String, String> switchedOff) {
     }
 
     final class Validator implements ConstraintValidator<KnownStepTypes, Definition> {
@@ -79,6 +81,15 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 if (!allowedTypes.contains(type)) {
                     valid = false;
                     violation(hibernateContext, template, type, i);
+                } else if (switchedOffText(steps.get(i), definition.switchedOff()) != null) {
+                    valid = false;
+                    // A message parameter is inserted literally: `{`, `}` and `$` in the text are never interpolated.
+                    hibernateContext.addMessageParameter("reason",
+                                    switchedOffText(steps.get(i), definition.switchedOff()))
+                            .buildConstraintViolationWithTemplate("{reason}")
+                            .addPropertyNode("steps")
+                            .addPropertyNode("type").inIterable().atIndex(i)
+                            .addConstraintViolation();
                 } else if (i > 0 && definition.storedInputTypes().contains(type)) {
                     boolean readsEarlierFiles = readsOnlyFileSteps(steps, i, definition);
                     String refusal = null;
@@ -107,6 +118,18 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 }
             }
             return valid;
+        }
+
+        /** The refusal text of the first switched-off type the step runs (an iterate step also runs its child), or null. */
+        private static String switchedOffText(NewWorkflowStep step, Map<String, String> switchedOff) {
+            if (switchedOff.isEmpty()) {
+                return null;
+            }
+            return IterateStepConfig.effectiveTypes(step.type(), step.config()).stream()
+                    .map(switchedOff::get)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
         }
 
         /**

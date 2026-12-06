@@ -164,6 +164,12 @@ class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    Set<String> modelRoutedTypes() {
+        return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     Set<String> storedInputTypes() {
         return byType.keySet().stream().filter(this::usesStoredInput).collect(Collectors.toUnmodifiableSet());
     }

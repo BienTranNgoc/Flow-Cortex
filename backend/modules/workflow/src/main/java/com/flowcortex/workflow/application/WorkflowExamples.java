@@ -160,7 +160,7 @@ public class WorkflowExamples {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
                 new KnownStepTypes.Definition(steps, registry.knownTypes(), registry.storedInputTypes(),
                         registry.remoteTypes(), registry.ingestTypes(), registry.iterateChildTypes(),
-                        StepFileOutputs.all()));
+                        StepFileOutputs.all(), Map.of()));
         if (!violations.isEmpty()) {
             throw fault(label, "has invalid steps: " + violations.stream()
                     .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
