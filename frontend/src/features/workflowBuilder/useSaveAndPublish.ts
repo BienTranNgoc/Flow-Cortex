@@ -4,23 +4,34 @@ import { useSaveVersion, useSetPublishedVersion } from '../workflow/useVersions'
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
 
-/** The version is saved but the pointer move or the status change after it failed (WB-607). */
+/** The version is saved but a later call failed (WB-607); `moved` says whether the pointer already names it. */
 export class HalfPublishedError extends Error {
   readonly version: number;
+  readonly moved: boolean;
 
-  constructor(version: number) {
+  constructor(version: number, moved: boolean) {
     super(`Version ${version} is saved but not published`);
     this.version = version;
+    this.moved = moved;
   }
 }
 
 type Enqueue = <T>(job: () => Promise<T>) => Promise<T>;
 
+interface Progress {
+  readonly id: string;
+  readonly version: number;
+  /** The workflow is a draft, so its status changes after the pointer moves. */
+  readonly publishStatus: boolean;
+  moved: boolean;
+}
+
 /**
  * "Save current draft and publish it": settle the step text still waiting, save a version, move the
- * pointer to it, then publish the workflow. The calls are the shared version hooks, sent one after
- * the other through the page's write queue. When the save is taken and a later call fails,
- * `retry` repeats only what is left and never saves a second version.
+ * pointer to it and, for a draft workflow, set its status to published. A workflow that is already
+ * published keeps its status, so members run the old version until the move succeeds. The calls
+ * are the shared version hooks, sent one after the other through the page's write queue. When the
+ * save is taken and a later call fails, `retry` repeats only the calls not yet answered, never the save.
  */
 export function useSaveAndPublish(
   workflowId: string,
@@ -30,30 +41,35 @@ export function useSaveAndPublish(
   const queryClient = useQueryClient();
   const save = useSaveVersion(workflowId);
   const move = useSetPublishedVersion(workflowId);
-  const saved = useRef<{ id: string; version: number } | null>(null);
+  const progress = useRef<Progress | null>(null);
 
-  const finish = async (info: { id: string; version: number }) => {
+  const finish = async (state: Progress) => {
     try {
-      await enqueue(() => move.mutateAsync(info.id));
-      await enqueue(() => builderUpdateWorkflow(workflowId, { status: 'published' }));
+      if (!state.moved) {
+        await enqueue(() => move.mutateAsync(state.id));
+        state.moved = true;
+      }
+      if (state.publishStatus) {
+        await enqueue(() => builderUpdateWorkflow(workflowId, { status: 'published' }));
+      }
     } catch {
-      throw new HalfPublishedError(info.version);
+      throw new HalfPublishedError(state.version, state.moved);
     }
-    saved.current = null;
+    progress.current = null;
     await invalidateWorkflow(queryClient, workflowId);
   };
 
   return {
     /** Rejects with whatever `flush` rejects with, the save's error, or a `HalfPublishedError`. */
-    run: async () => {
+    run: async (publishStatus: boolean) => {
       await flush();
       const { version } = await enqueue(() => save.mutateAsync(''));
-      saved.current = { id: version.id, version: version.version };
-      await finish(saved.current);
+      progress.current = { id: version.id, version: version.version, publishStatus, moved: false };
+      await finish(progress.current);
     },
-    /** Repeats the pointer move and the publish after a `HalfPublishedError`. */
+    /** Repeats what a `HalfPublishedError` left undone. */
     retry: async () => {
-      if (saved.current) await finish(saved.current);
+      if (progress.current) await finish(progress.current);
     },
   };
 }

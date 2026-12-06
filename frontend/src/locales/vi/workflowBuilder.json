@@ -369,6 +369,8 @@
     "saveAndPublish": "Lưu bản nháp hiện tại và xuất bản",
     "saveFailed": "Không lưu được phiên bản nên chưa xuất bản gì.",
     "halfDone": "Phiên bản {{n}} đã được lưu nhưng chưa xuất bản.",
+    "publishing": "Đang xuất bản…",
+    "publishedDiffers": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có thay đổi mà họ chưa thấy.",
     "retry": "Thử lại"
   },
   "saveVersion": {
@@ -377,6 +379,7 @@
     "changelog": "Nội dung thay đổi (không bắt buộc)",
     "count": "{{count}} trên {{max}} ký tự",
     "save": "Lưu",
+    "saving": "Đang lưu…",
     "close": "Đóng",
     "saved": "Đã lưu thành phiên bản {{n}}",
     "unchanged": "Không có thay đổi kể từ phiên bản {{n}}",

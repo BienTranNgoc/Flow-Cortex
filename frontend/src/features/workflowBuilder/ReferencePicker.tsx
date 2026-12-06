@@ -213,24 +213,23 @@ export function ReferencePicker({
             role="listbox"
             aria-label={t('workflowBuilder.picker.label')}
             className="wb-picker"
+            // Keys stay in the field (aria-activedescendant); the list only takes the pointer. Keeping
+            // focus in the field stops the blur handler from closing the list before the click lands.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              const option = (event.target as Element).closest('[data-index]');
+              const picked = options[Number(option?.getAttribute('data-index'))];
+              if (picked) choose(picked);
+            }}
           >
             {options.map((step, index) => (
-              // Keys normally stay in the field (aria-activedescendant); the Enter and Space handler serves a
-              // technology that moves focus to the option itself, so an option never acts on a click alone.
               <li
                 key={step.id}
                 id={optionId(step)}
                 role="option"
                 aria-selected={index === active}
+                data-index={index}
                 className="wb-picker__option"
-                // Keeps focus in the field so the blur handler does not close the list first.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(step)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  event.preventDefault();
-                  choose(step);
-                }}
               >
                 {optionText(t, step)}
               </li>

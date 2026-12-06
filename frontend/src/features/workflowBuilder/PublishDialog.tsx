@@ -9,6 +9,7 @@ import { invalidateWorkflow } from './builderKeys';
 import { READINESS_ID } from './ReadinessChecklist';
 import { draftChangeCount, pointerVersion, useDraftDiff } from './useDraftDiff';
 import { HalfPublishedError, useSaveAndPublish } from './useSaveAndPublish';
+import { UnsavedEditsError, UnsavedEditsList, type UnsavedLine } from './UnsavedEditsList';
 import './WorkflowBuilderPage.css';
 
 interface PublishControlProps {
@@ -27,22 +28,6 @@ interface PublishControlProps {
   readonly flush: () => Promise<void>;
   /** The page's serial write queue, so publish goes out after every write already waiting. */
   readonly enqueue: <T>(job: () => Promise<T>) => Promise<T>;
-}
-
-/** One step that holds text no write has carried, with why; `id` is the step's first id. */
-export interface UnsavedLine {
-  readonly id: string;
-  readonly text: string;
-}
-
-/** Step text the server did not take; each line names the step and the reason. */
-export class UnsavedEditsError extends Error {
-  readonly lines: readonly UnsavedLine[];
-
-  constructor(lines: readonly UnsavedLine[]) {
-    super('A step edit was not saved');
-    this.lines = lines;
-  }
 }
 
 /** Why publishing is not offered yet, or null when nothing in the readiness read stands in the way. */
@@ -89,13 +74,7 @@ function PublishFailure({ stage, unsaved, version }: Readonly<PublishFailureProp
   return (
     <div role="alert">
       <p>{t(FAILURE_KEYS[stage], { n: version })}</p>
-      {flushed && unsaved.length > 0 && (
-        <ul aria-label={t('workflowBuilder.publish.unsavedList')}>
-          {unsaved.map((line) => (
-            <li key={line.id}>{line.text}</li>
-          ))}
-        </ul>
-      )}
+      {flushed && <UnsavedEditsList lines={unsaved} />}
     </div>
   );
 }
@@ -127,7 +106,7 @@ export function PublishControl({
   const published = workflow.status === 'published';
   // The owner's `servedVersion` is always null, so the version the pointer names comes from the diff, as in the status line.
   const hasPointer = Boolean(workflow.publishedVersionId);
-  const diff = useDraftDiff(workflow.id ?? '', hasPointer && open && !published);
+  const diff = useDraftDiff(workflow.id ?? '', hasPointer && open);
   const pointed = pointerVersion(diff.data);
   const faults = readiness.data?.faults.length ?? 0;
   const known = readiness.data !== undefined;
@@ -181,10 +160,14 @@ export function PublishControl({
   };
 
   const saveAndPublish = () =>
-    attempt(savedAndPublish.run, (error) => {
-      if (error instanceof HalfPublishedError) return 'half';
-      return error instanceof UnsavedEditsError ? 'flush' : 'save';
-    });
+    // A published workflow keeps its status: only the pointer moves, so members switch when the move succeeds.
+    attempt(
+      () => savedAndPublish.run(!published),
+      (error) => {
+        if (error instanceof HalfPublishedError) return 'half';
+        return error instanceof UnsavedEditsError ? 'flush' : 'save';
+      },
+    );
 
   const retryHalf = () => attempt(savedAndPublish.retry, () => 'half');
 
@@ -230,7 +213,10 @@ export function PublishControl({
             : t('workflowBuilder.publish.publishTitle')}
         </h2>
         {published ? (
-          <p>{t('workflowBuilder.publish.unpublishMessage')}</p>
+          <>
+            <p>{t('workflowBuilder.publish.unpublishMessage')}</p>
+            {differs && <p>{t('workflowBuilder.publish.publishedDiffers', { n: pointed })}</p>}
+          </>
         ) : (
           <>
             <p>
@@ -266,7 +252,9 @@ export function PublishControl({
                 aria-disabled={busy || undefined}
                 onClick={() => void confirm()}
               >
-                {confirmText(t, published, differs, pointed)}
+                {busy && !published
+                  ? t('workflowBuilder.publish.publishing')
+                  : confirmText(t, published, differs, pointed)}
               </button>
               {differs && (
                 <button
@@ -274,7 +262,11 @@ export function PublishControl({
                   aria-disabled={busy || undefined}
                   onClick={() => void saveAndPublish()}
                 >
-                  {t('workflowBuilder.publish.saveAndPublish')}
+                  {t(
+                    busy
+                      ? 'workflowBuilder.publish.publishing'
+                      : 'workflowBuilder.publish.saveAndPublish',
+                  )}
                 </button>
               )}
             </>

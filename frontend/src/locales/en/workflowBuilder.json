@@ -369,6 +369,8 @@
     "saveAndPublish": "Save current draft and publish it",
     "saveFailed": "Could not save a version, so nothing was published.",
     "halfDone": "Version {{n}} is saved but not published.",
+    "publishing": "Publishing…",
+    "publishedDiffers": "Members run version {{n}}. Your draft has changes they do not see yet.",
     "retry": "Retry"
   },
   "saveVersion": {
@@ -377,6 +379,7 @@
     "changelog": "What changed (optional)",
     "count": "{{count}} of {{max}} characters",
     "save": "Save",
+    "saving": "Saving…",
     "close": "Close",
     "saved": "Saved as version {{n}}",
     "unchanged": "No changes since version {{n}}",

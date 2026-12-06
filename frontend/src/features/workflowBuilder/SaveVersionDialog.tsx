@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { useSaveVersion } from '../workflow/useVersions';
-import { UnsavedEditsError } from './PublishDialog';
+import { UnsavedEditsError, UnsavedEditsList, type UnsavedLine } from './UnsavedEditsList';
 import './WorkflowBuilderPage.css';
 
 /** The longest changelog the server takes. */
@@ -19,7 +19,8 @@ interface SaveVersionDialogProps {
 type Outcome =
   | { readonly kind: 'saved'; readonly version: number }
   | { readonly kind: 'unchanged'; readonly version: number }
-  | { readonly kind: 'flush' | 'failed' };
+  | { readonly kind: 'flush'; readonly lines: readonly UnsavedLine[] }
+  | { readonly kind: 'failed' };
 
 /** "Save version": an optional changelog, then one save through the shared version mutation. Saving does not publish. */
 export function SaveVersionDialog({
@@ -37,6 +38,7 @@ export function SaveVersionDialog({
   const dialogRef = useModalDialog(open, fieldRef);
   const titleId = useId();
   const fieldId = useId();
+  const countId = useId();
   const save = useSaveVersion(workflowId);
 
   const close = () => {
@@ -59,7 +61,11 @@ export function SaveVersionDialog({
       });
       if (!saved.deduplicated) setChangelog('');
     } catch (error) {
-      setOutcome({ kind: error instanceof UnsavedEditsError ? 'flush' : 'failed' });
+      setOutcome(
+        error instanceof UnsavedEditsError
+          ? { kind: 'flush', lines: error.lines }
+          : { kind: 'failed' },
+      );
     } finally {
       sending.current = false;
       setBusy(false);
@@ -100,9 +106,10 @@ export function SaveVersionDialog({
             value={changelog}
             maxLength={CHANGELOG_MAX}
             rows={3}
+            aria-describedby={countId}
             onChange={(event) => setChangelog(event.target.value)}
           />
-          <p>
+          <p id={countId}>
             {t('workflowBuilder.saveVersion.count', {
               count: changelog.length,
               max: CHANGELOG_MAX,
@@ -114,7 +121,7 @@ export function SaveVersionDialog({
               {t('workflowBuilder.saveVersion.close')}
             </button>
             <button type="submit" aria-disabled={busy || undefined}>
-              {t('workflowBuilder.saveVersion.save')}
+              {t(busy ? 'workflowBuilder.saveVersion.saving' : 'workflowBuilder.saveVersion.save')}
             </button>
           </div>
         </form>
@@ -130,6 +137,13 @@ function SaveOutcome({ outcome }: Readonly<{ outcome: Outcome | null }>) {
     const key = outcome.kind === 'saved' ? 'saved' : 'unchanged';
     return <output>{t(`workflowBuilder.saveVersion.${key}`, { n: outcome.version })}</output>;
   }
-  const key = outcome.kind === 'flush' ? 'flushFailed' : 'failed';
-  return <p role="alert">{t(`workflowBuilder.saveVersion.${key}`)}</p>;
+  if (outcome.kind === 'flush') {
+    return (
+      <div role="alert">
+        <p>{t('workflowBuilder.saveVersion.flushFailed')}</p>
+        <UnsavedEditsList lines={outcome.lines} />
+      </div>
+    );
+  }
+  return <p role="alert">{t('workflowBuilder.saveVersion.failed')}</p>;
 }

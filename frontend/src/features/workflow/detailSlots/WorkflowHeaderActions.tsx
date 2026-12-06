@@ -5,7 +5,7 @@ import type { WorkflowSlotProps } from './slotProps';
 
 /**
  * Mount point in the actions area of the workflow detail heading, in this fixed order:
- * EditWorkflowLink (workflow-builder), BookmarkButton, ForkButton (member-ui).
+ * EditWorkflowLink (workflow-builder), BookmarkButton, ForkButton, ForkedFromLink (member-ui).
  */
 export function WorkflowHeaderActions({ workflow, productVideo }: Readonly<WorkflowSlotProps>) {
   return (

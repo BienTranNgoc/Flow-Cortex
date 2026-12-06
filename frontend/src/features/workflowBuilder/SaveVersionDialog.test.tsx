@@ -105,6 +105,27 @@ describe('save a version', () => {
       await screen.findByText('Your latest edit could not be saved, so no version was saved.'),
     ).toBeInTheDocument();
     expect(writes(api.calls).filter((call) => call.method === 'POST')).toHaveLength(1);
+    const list = screen.getByRole('list', { name: 'Edits that were not saved' });
+    expect(within(list).getByText('Typed: Could not do that.')).toBeInTheDocument();
+  });
+
+  it('shows a busy label on the Save button while the version is being saved', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user, dialog } = await open({
+      override: async (call) => {
+        if (call.path === VERSIONS_PATH && call.method === 'POST') await gate;
+        return undefined;
+      },
+    });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    release();
+    expect(await within(dialog).findByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
   it('defines no version call of its own in the builder', () => {

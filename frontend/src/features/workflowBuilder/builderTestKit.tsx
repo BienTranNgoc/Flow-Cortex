@@ -51,6 +51,8 @@ export interface BuilderApi {
     steps: StepSeed[];
     problems: Problem[];
     readiness: WorkflowReadinessResponse;
+    /** The version id members run, as the pointer move last set it. */
+    pointerId: string | undefined;
   };
 }
 
