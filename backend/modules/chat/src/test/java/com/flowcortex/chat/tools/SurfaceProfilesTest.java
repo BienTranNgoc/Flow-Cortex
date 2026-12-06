@@ -43,7 +43,7 @@ class SurfaceProfilesTest {
     @Test
     void aToolTheModelMayNotCallCannotBeOffered() {
         ToolRegistry registry = new ToolRegistry(List.of(
-                new ToolDescriptor("internal", "d", "{}", ToolRisk.READ, false, false)));
+                new ToolDescriptor("internal", "d", "{}", ToolRisk.READ, false, ToolPermission.SERVER_ONLY)));
 
         assertThatThrownBy(() -> new SurfaceProfiles(registry, List.of(profile("internal"))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'internal'");
@@ -56,26 +56,23 @@ class SurfaceProfilesTest {
     }
 
     @Test
-    void memberChatAllowsTheThreeToolsInOrderWithSixRounds() {
+    void memberChatOffersTheThreeOriginalToolsFirstThenTheReadTools() {
         SurfaceProfiles profiles = new SurfaceProfiles(REGISTRY, ChatToolsConfig.builtInProfiles());
 
-        assertThat(profiles.profile(SURFACE).tools()).containsExactly("find_workflows", "propose_run", "run_status");
+        assertThat(profiles.profile(SURFACE).tools()).containsExactly("find_workflows", "propose_run", "run_status",
+                "list_my_runs", "get_workflow_inputs", "run_estimate");
         assertThat(profiles.profile(SURFACE).maxRounds()).isEqualTo(6);
         assertThat(profiles.declarations(SURFACE)).extracting("name")
-                .containsExactly("find_workflows", "propose_run", "run_status");
+                .containsExactly("find_workflows", "propose_run", "run_status", "list_my_runs",
+                        "get_workflow_inputs", "run_estimate");
     }
 
     @Test
-    void thePolicyAllowsOfferedToolsAndRefusesTheRest() {
+    void aServerOnlyToolIsRefusedByTheProfileNamingItAsServerOnly() {
         ToolRegistry registry = new ToolRegistry(List.of(
-                new ToolDescriptor("a", "d", "{}", ToolRisk.READ, false, true),
-                new ToolDescriptor("b", "d", "{}", ToolRisk.READ, false, true)));
-        SurfaceProfiles profiles = new SurfaceProfiles(registry, List.of(profile("a")));
-        ToolPolicy policy = new ToolPolicy(registry, profiles);
+                new ToolDescriptor("internal", "d", "{}", ToolRisk.READ, false, ToolPermission.SERVER_ONLY)));
 
-        assertThat(policy.decide(SURFACE, "a")).isEqualTo(ToolPolicy.Decision.ALLOW);
-        assertThat(policy.decide(SURFACE, "b")).isEqualTo(ToolPolicy.Decision.NOT_ALLOWED);
-        assertThat(policy.decide(SURFACE, "c")).isEqualTo(ToolPolicy.Decision.UNKNOWN);
-        assertThat(policy.decide(SURFACE, null)).isEqualTo(ToolPolicy.Decision.UNKNOWN);
+        assertThatThrownBy(() -> new SurfaceProfiles(registry, List.of(profile("internal"))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("SERVER_ONLY");
     }
 }

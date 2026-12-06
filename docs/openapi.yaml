@@ -5980,7 +5980,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: chat-card-images-expired
+          description: "chat-card-images-expired, chat-card-expired or chat-card-estimate-changed\
+            \ (the new price is in the estimate member); no run is started"
           content:
             application/problem+json:
               schema:

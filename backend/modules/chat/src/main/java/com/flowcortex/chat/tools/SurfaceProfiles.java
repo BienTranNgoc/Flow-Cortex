@@ -25,7 +25,7 @@ public final class SurfaceProfiles {
                         "profile " + profile.surface() + " names unknown tool '" + name + "'"));
                 if (!tool.modelCallable()) {
                     throw new IllegalArgumentException("profile " + profile.surface() + " names tool '" + name
-                            + "' that the model may not call");
+                            + "' that is SERVER_ONLY, so the model may not call it");
                 }
                 if (!seen.add(name)) {
                     throw new IllegalArgumentException("profile " + profile.surface() + " names tool '" + name

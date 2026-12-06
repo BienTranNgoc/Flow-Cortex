@@ -92,6 +92,21 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.card.imagesExpired"));
     }
 
+    /** 409 {@code chat-card-expired}: the card was proposed too long ago to confirm; the member asks again. */
+    public static ChatProblemException cardExpired() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-expired",
+                new LocalizedMessage("chat.card.expired"));
+    }
+
+    /**
+     * 409 {@code chat-card-estimate-changed}: the run costs something else than the card said; {@code estimate}
+     * is the price now ({@code totalCredits} and {@code steps}), and no run was started.
+     */
+    public static ChatProblemException cardEstimateChanged(Map<String, Object> estimate) {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-estimate-changed",
+                new LocalizedMessage("chat.card.estimateChanged")).with("estimate", estimate);
+    }
+
     /** 429 {@code chat-quota} for a day limit; {@code resumeAt} is the next 00:00 Asia/Ho_Chi_Minh. */
     public static ChatProblemException quotaExhausted(Instant resumeAt) {
         return new ChatProblemException(HttpStatus.TOO_MANY_REQUESTS, "chat-quota",
