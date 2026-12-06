@@ -1,6 +1,7 @@
 package com.flowcortex.app.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.flowcortex.jobs.api.ClusterJob;
@@ -253,6 +254,56 @@ class ScheduleTickIT extends AbstractWorkflowModuleIT {
         assertThat(scheduleRow(schedule)).containsEntry("status", "paused")
                 .containsEntry("pause_reason", "workflowIncomplete");
         await().atMost(WAIT).untilAsserted(() -> assertThat(notifications(owner, "schedule_paused")).isEqualTo(1));
+    }
+
+    @Test
+    void aRuleWithAnUnknownZonePausesRuleInvalidWithOneBellAndTheNextRowIsHandled() {
+        UUID owner = newUser("tick-bad-rule").id();
+        UUID badWorkflow = echoWorkflow(owner, false);
+        UUID bad = schedule(owner, badWorkflow, true, overdue(Duration.ofHours(4)));
+        jdbc.update("UPDATE workflow_schedule SET time_zone = 'Mars/Olympus' WHERE id = ?", bad);
+        UUID other = newUser("tick-after-bad").id();
+        UUID good = schedule(other, echoWorkflow(other, false), true, overdue(Duration.ofHours(3)));
+
+        tickJob().run();
+
+        assertThat(scheduleRow(bad)).containsEntry("status", "paused").containsEntry("pause_reason", "ruleInvalid")
+                .containsEntry("next_run_at", null);
+        assertThat(fires(bad)).isZero();
+        await().atMost(WAIT).untilAsserted(() -> assertThat(notifications(owner, "schedule_paused")).isEqualTo(1));
+        assertThat(runsOf(other)).hasSize(1);
+        assertThat(fires(good)).isEqualTo(1);
+    }
+
+    @Test
+    void anInactiveOwnerWithAnUnknownZoneIsPausedWithNoBellInsteadOfStayingDue() {
+        UUID owner = newUser("tick-bad-rule-suspended").id();
+        UUID schedule = schedule(owner, echoWorkflow(owner, false), true, overdue(Duration.ofHours(4)));
+        jdbc.update("UPDATE workflow_schedule SET time_zone = 'Mars/Olympus' WHERE id = ?", schedule);
+        jdbc.update("UPDATE app_user SET status = 'SUSPENDED' WHERE id = ?", owner);
+
+        tickJob().run();
+
+        assertThat(scheduleRow(schedule)).containsEntry("status", "paused")
+                .containsEntry("pause_reason", "ruleInvalid");
+        assertThat(fires(schedule)).isZero();
+        assertThat(notifications(owner, "schedule_paused")).isZero();
+    }
+
+    @Test
+    void resumeStaysRefusedWhileTheWorkflowIsPrivateAndTheReasonIsKept() {
+        UUID author = newUser("tick-resume-author").id();
+        UUID member = newUser("tick-resume-member").id();
+        UUID workflow = echoWorkflow(author, true);
+        UUID schedule = schedule(member, workflow, true, overdue(Duration.ofHours(2)));
+        jdbc.update("UPDATE workflow SET visibility = 'private', is_shared = false WHERE id = ?", workflow);
+        tickJob().run();
+
+        assertThatThrownBy(() -> scheduleService.resume(member, workflow))
+                .isInstanceOf(com.flowcortex.shared.web.NotFoundException.class);
+
+        assertThat(scheduleRow(schedule)).containsEntry("status", "paused")
+                .containsEntry("pause_reason", "workflowUnavailable");
     }
 
     @Test

@@ -220,24 +220,32 @@ class ScheduleTick {
         WorkflowSchedule row = planned.row();
         switch (planned.kind()) {
             case INACTIVE -> {
-                if (planned.next() != null && !claims.advance(row, planned.next(), now)) {
+                if (planned.next() == null) {
+                    // No slot to move to, so the row would stay due for ever: pause it, with no bell (the owner
+                    // may not have work started) and no fire.
+                    pauseRuleInvalid(row, false, tally, now);
+                    return;
+                }
+                if (!claims.advance(row, planned.next(), now)) {
                     lost(tally);
                     return;
                 }
                 tally.skipped++;
                 telemetry.fired("skipped", "inactive_owner");
             }
-            case RULE_INVALID -> {
-                if (!claims.pauseRuleInvalid(row, now)) {
-                    lost(tally);
-                    return;
-                }
-                tally.paused++;
-                telemetry.fired("paused", PauseReason.RULE_INVALID.wire());
-                LOG.warn("schedule.tick schedule={} paused reason={}", row.getId(), PauseReason.RULE_INVALID.wire());
-            }
+            case RULE_INVALID -> pauseRuleInvalid(row, true, tally, now);
             default -> claimAndStart(row, planned.next(), tally, now);
         }
+    }
+
+    private void pauseRuleInvalid(WorkflowSchedule row, boolean notify, Tally tally, Instant now) {
+        if (!claims.pauseRuleInvalid(row, notify, now)) {
+            lost(tally);
+            return;
+        }
+        tally.paused++;
+        telemetry.fired("paused", PauseReason.RULE_INVALID.wire());
+        LOG.warn("schedule.tick schedule={} paused reason={}", row.getId(), PauseReason.RULE_INVALID.wire());
     }
 
     private void claimAndStart(WorkflowSchedule row, Instant next, Tally tally, Instant now) {

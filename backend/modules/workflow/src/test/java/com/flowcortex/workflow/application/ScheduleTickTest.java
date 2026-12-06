@@ -241,6 +241,84 @@ class ScheduleTickTest {
         verify(claims, times(1)).claim(any(), any(), any());
     }
 
+    private WorkflowSchedule invalidRule() {
+        return ScheduleRows.row(UUID.randomUUID(), owner, "daily", null, null, java.time.LocalTime.of(8, 0),
+                "Mars/Olympus", now.minusSeconds(60));
+    }
+
+    @Test
+    void aRuleThatCannotBeComputedPausesRuleInvalidWithABellAndTheNextRowIsHandled() {
+        WorkflowSchedule bad = invalidRule();
+        WorkflowSchedule good = due();
+        when(schedules.findDue(any(), anyInt())).thenReturn(List.of(bad, good));
+        when(gate.allowed(any())).thenReturn(Set.of(owner));
+        when(claims.pauseRuleInvalid(eq(bad), eq(true), any())).thenReturn(true);
+        when(claims.claim(eq(good), any(), any())).thenReturn(Optional.of(claimed(good)));
+
+        tick().pass();
+
+        verify(claims, never()).claim(eq(bad), any(), any());
+        assertThat(fired("paused", "ruleInvalid")).isEqualTo(1.0);
+        assertThat(fired("started", "none")).isEqualTo(1.0);
+    }
+
+    @Test
+    void aRuleInvalidPauseThatLostToAMemberEditIsCountedLost() {
+        WorkflowSchedule bad = invalidRule();
+        when(schedules.findDue(any(), anyInt())).thenReturn(List.of(bad));
+        when(gate.allowed(any())).thenReturn(Set.of(owner));
+        when(claims.pauseRuleInvalid(eq(bad), eq(true), any())).thenReturn(false);
+
+        tick().pass();
+
+        assertThat(fired("lost", "none")).isEqualTo(1.0);
+        assertThat(fired("paused", "ruleInvalid")).isZero();
+    }
+
+    @Test
+    void anInactiveOwnerWithAnUncomputableRuleIsPausedWithoutABellInsteadOfStayingDue() {
+        WorkflowSchedule bad = invalidRule();
+        when(schedules.findDue(any(), anyInt())).thenReturn(List.of(bad));
+        when(gate.allowed(any())).thenReturn(Set.of());
+        when(claims.pauseRuleInvalid(eq(bad), eq(false), any())).thenReturn(true);
+
+        tick().pass();
+
+        verify(claims, never()).advance(any(), any(), any());
+        verify(claims, never()).claim(any(), any(), any());
+        assertThat(fired("paused", "ruleInvalid")).isEqualTo(1.0);
+    }
+
+    @Test
+    void aQuietPassLogsAtDebugAndABusyPassLogsTheDocumentedFieldsAtInfo() {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                .getLogger(ScheduleTick.class);
+        ch.qos.logback.classic.Level before = logger.getLevel();
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        try {
+            when(schedules.findDue(any(), anyInt())).thenReturn(List.of());
+            tick().pass();
+
+            WorkflowSchedule row = due();
+            when(schedules.findDue(any(), anyInt())).thenReturn(List.of(row));
+            when(gate.allowed(any())).thenReturn(Set.of(owner));
+            when(claims.claim(any(), any(), any())).thenReturn(Optional.of(claimed(row)));
+            tick().pass();
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(before);
+        }
+
+        assertThat(appender.list).extracting(ch.qos.logback.classic.spi.ILoggingEvent::getLevel)
+                .containsExactly(ch.qos.logback.classic.Level.DEBUG, ch.qos.logback.classic.Level.INFO);
+        assertThat(appender.list.getLast().getFormattedMessage()).matches("schedule\\.tick due=1 started=1 refused=0 "
+                + "paused=0 skipped=0 lost=0 error=0 overdue=\\d+ ms=\\d+");
+    }
+
     private static int anyInt() {
         return org.mockito.ArgumentMatchers.anyInt();
     }

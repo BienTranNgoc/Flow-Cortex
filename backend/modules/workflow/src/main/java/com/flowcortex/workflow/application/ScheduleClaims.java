@@ -119,15 +119,15 @@ class ScheduleClaims {
 
     /**
      * Pauses a schedule whose next fire cannot be computed, only while its cursor is still the one read, and rings
-     * the bell. No fire is recorded.
+     * the bell when {@code notify} (not for an owner who may not have work started). No fire is recorded.
      *
      * @return {@code false} when the member changed the schedule meanwhile
      */
-    boolean pauseRuleInvalid(WorkflowSchedule row, Instant now) {
+    boolean pauseRuleInvalid(WorkflowSchedule row, boolean notify, Instant now) {
         Boolean paused = transaction.execute(status -> {
             boolean applied = schedules.pauseRefused(row.getId(), row.getNextRunAt(),
                     PauseReason.RULE_INVALID.wire(), now) == 1;
-            if (applied) {
+            if (applied && notify) {
                 String slot = "slot:" + row.getId() + ":" + row.getNextRunAt().toEpochMilli();
                 events.publishEvent(ScheduleNotices.paused(row.getOwnerId(), slot, PauseReason.RULE_INVALID,
                         workflowName(row.getWorkflowId(), PauseReason.RULE_INVALID)));

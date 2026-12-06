@@ -110,6 +110,38 @@ class ScheduleTickSchemaIT extends AbstractWorkflowModuleIT {
     }
 
     @Test
+    void theDueQueryUsesTheDueIndex() {
+        UUID workflow = workflow();
+        // Far future, so no tick of another test picks these rows up; removed at the end.
+        jdbc.update("INSERT INTO workflow_schedule (id, owner_id, workflow_id, frequency, local_time, time_zone, "
+                + "status, next_run_at, acknowledge_cost, created_at, updated_at) "
+                + "SELECT gen_random_uuid(), gen_random_uuid(), ?, 'daily', '08:00', 'UTC', 'active', "
+                + "TIMESTAMPTZ '2090-01-01 00:00:00+00' + n * INTERVAL '1 minute', false, now(), now() "
+                + "FROM generate_series(1, 10000) AS n", workflow);
+        try {
+            jdbc.execute("ANALYZE workflow_schedule");
+            String plan = jdbc.execute((java.sql.Connection connection) -> {
+                try (java.sql.Statement statement = connection.createStatement()) {
+                    // A small table may be scanned in order; the index must at least be usable for the query.
+                    statement.execute("SET enable_seqscan = off");
+                    StringBuilder text = new StringBuilder();
+                    try (java.sql.ResultSet rows = statement.executeQuery("EXPLAIN SELECT id FROM workflow_schedule "
+                            + "WHERE status = 'active' AND next_run_at <= now() ORDER BY next_run_at, id LIMIT 200")) {
+                        while (rows.next()) {
+                            text.append(rows.getString(1)).append('\n');
+                        }
+                    }
+                    statement.execute("RESET enable_seqscan");
+                    return text.toString();
+                }
+            });
+            assertThat(plan).contains("idx_workflow_schedule_due");
+        } finally {
+            jdbc.update("DELETE FROM workflow_schedule WHERE workflow_id = ?", workflow);
+        }
+    }
+
+    @Test
     void theIndexesExist() {
         List<String> names = jdbc.queryForList("SELECT indexname FROM pg_indexes WHERE tablename IN "
                 + "('workflow_schedule', 'workflow_schedule_fire')", String.class);
