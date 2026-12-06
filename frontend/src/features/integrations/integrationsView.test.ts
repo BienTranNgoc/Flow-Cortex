@@ -5,6 +5,7 @@ import {
   googleLanding,
   httpSaveBody,
   needsReplaceConfirm,
+  parseChatId,
   type ConnectorCard,
   type HttpForm,
 } from './integrationsView';
@@ -254,5 +255,19 @@ describe('needsReplaceConfirm', () => {
 
   it('is false for an empty key', () => {
     expect(needsReplaceConfirm('   ', ['notion-main'])).toBe(false);
+  });
+});
+
+describe('parseChatId', () => {
+  it('reads a whole number, negative group ids included', () => {
+    expect(parseChatId(' -100123 ')).toBe(-100123);
+    expect(parseChatId('42')).toBe(42);
+  });
+
+  it('refuses text, decimals, empty input and numbers too large to hold exactly', () => {
+    expect(parseChatId('abc')).toBeNull();
+    expect(parseChatId('1.5')).toBeNull();
+    expect(parseChatId('')).toBeNull();
+    expect(parseChatId('99999999999999999999')).toBeNull();
   });
 });

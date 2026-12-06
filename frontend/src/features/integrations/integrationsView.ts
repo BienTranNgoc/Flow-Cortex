@@ -137,7 +137,7 @@ export function googleLanding(search: string): GoogleLanding | null {
   const params = new URLSearchParams(search);
   if (params.get('connector') !== 'google') return null;
   const result = params.get('result') ?? '';
-  return Object.hasOwn(LANDINGS, result) ? LANDINGS[result] : LANDING_FAILED;
+  return (Object.hasOwn(LANDINGS, result) ? LANDINGS[result] : undefined) ?? LANDING_FAILED;
 }
 
 export type HttpAuthType = 'bearer' | 'header' | 'query';
@@ -163,6 +163,14 @@ export function httpSaveBody(form: HttpForm): SaveRequest {
     ...(form.authType === 'header' ? { headerName: form.headerName.trim() } : {}),
     ...(form.authType === 'query' ? { paramName: form.paramName.trim() } : {}),
   };
+}
+
+/** The Telegram chat id typed as a whole number (groups are negative), or null when it is not one. */
+export function parseChatId(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^-?\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) ? value : null;
 }
 
 /** True when the typed key, normalised like the server does, is one the member already saved. */
