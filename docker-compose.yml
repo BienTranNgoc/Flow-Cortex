@@ -344,6 +344,11 @@ services:
       FAL_KEY: ${FAL_KEY:-}
       IDEOGRAM_API_KEY: ${IDEOGRAM_API_KEY:-}
       GEMINI_SAFETY_THRESHOLD: ${GEMINI_SAFETY_THRESHOLD:-BLOCK_MEDIUM_AND_ABOVE}
+      # BytePlus ModelArk for slot calls: off while the key is empty. The base URL falls back to the public endpoint.
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
+      ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
+      LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
       # false forces role and permission edits off; empty lets the super admin decide.

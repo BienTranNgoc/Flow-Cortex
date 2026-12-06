@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -32,7 +33,7 @@ public record GeminiSlotProperties(Map<String, Slot> slots, String safetyThresho
     }
 
     /** @throws IllegalArgumentException when no such slot is configured */
-    Slot slot(String name) {
+    public Slot slot(String name) {
         Slot slot = slots.get(name);
         if (slot == null) {
             throw new IllegalArgumentException("No Gemini slot named " + name + " in flowcortex.llm.gemini.slots");
@@ -73,18 +74,30 @@ public record GeminiSlotProperties(Map<String, Slot> slots, String safetyThresho
     /**
      * One chain: each model gets {@code attempts} tries, separated by {@code retryWaits} in order, each
      * try bounded by {@code callTimeout}. {@code thinking} is {@code off} or {@code default} (unset means
-     * default); {@code safetyThreshold} overrides the global one when set.
+     * default); {@code safetyThreshold} overrides the global one when set. {@code reaskUnparseable} (unset
+     * means off) lets a call that got an answer no local repair could read ask the model once more.
      */
     public record Slot(List<String> models, int attempts, List<Duration> retryWaits, Duration callTimeout,
-            String thinking, String safetyThreshold) {
+            String thinking, String safetyThreshold, Boolean reaskUnparseable) {
 
+        @ConstructorBinding
         public Slot {
             models = models == null ? List.of() : List.copyOf(models);
             retryWaits = retryWaits == null ? List.of() : List.copyOf(retryWaits);
         }
 
+        /** A slot with no re-ask. */
+        public Slot(List<String> models, int attempts, List<Duration> retryWaits, Duration callTimeout,
+                String thinking, String safetyThreshold) {
+            this(models, attempts, retryWaits, callTimeout, thinking, safetyThreshold, null);
+        }
+
         static Slot of(List<String> models, int attempts, List<Duration> retryWaits, Duration callTimeout) {
-            return new Slot(models, attempts, retryWaits, callTimeout, null, null);
+            return new Slot(models, attempts, retryWaits, callTimeout, null, null, null);
+        }
+
+        public boolean reask() {
+            return Boolean.TRUE.equals(reaskUnparseable);
         }
 
         GeminiThinkingFloor.Mode thinkingMode() {
@@ -95,13 +108,14 @@ public record GeminiSlotProperties(Map<String, Slot> slots, String safetyThresho
             return safetyThreshold != null ? safetyThreshold : global;
         }
 
-        /** Every attempt timing out and every wait taken, on every model. */
-        Duration jsonWorstCase() {
-            return perModelWorstCase().multipliedBy(models.size());
+        /** Every attempt timing out and every wait taken, on every model, and the one re-ask when the slot has it. */
+        public Duration jsonWorstCase() {
+            Duration chain = perModelWorstCase().multipliedBy(models.size());
+            return reask() ? chain.plus(callTimeout) : chain;
         }
 
         /** Every attempt on the first model, and one call timing out on each later one. */
-        Duration speechWorstCase() {
+        public Duration speechWorstCase() {
             return perModelWorstCase().plus(callTimeout.multipliedBy(models.size() - 1L));
         }
 

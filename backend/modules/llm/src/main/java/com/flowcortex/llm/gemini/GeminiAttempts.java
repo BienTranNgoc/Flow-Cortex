@@ -2,6 +2,7 @@ package com.flowcortex.llm.gemini;
 
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
+import com.flowcortex.llm.gateway.AttemptResult;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
@@ -53,8 +54,15 @@ final class GeminiAttempts {
         }
     }
 
-    /** What reading a 200 answer came to: the result, the telemetry outcome and log detail. */
-    record Interpreted(String outcome, LlmJsonResult result, String detail) {
+    /**
+     * What reading a 200 answer came to: the result, the telemetry outcome and log detail. {@code unparsed}
+     * is set only when the reader was asked to hand back text that is not JSON.
+     */
+    record Interpreted(String outcome, LlmJsonResult result, String detail, AttemptResult.Unparsed unparsed) {
+
+        Interpreted(String outcome, LlmJsonResult result, String detail) {
+            this(outcome, result, detail, null);
+        }
     }
 
     private record Raw(int status, byte[] body) {
@@ -133,8 +141,20 @@ final class GeminiAttempts {
         return kind == Kind.REJECTED ? "config_error" : kind.name().toLowerCase(Locale.ROOT);
     }
 
-    /** Reads a 200 generateContent answer in JSON mode. */
+    /** Reads a 200 generateContent answer in JSON mode; text that is not JSON is unusable. */
     static Interpreted interpretJson(String model, byte[] response) {
+        return interpretJson(model, response, false);
+    }
+
+    /**
+     * As {@link #interpretJson(String, byte[])}, but text that is not JSON comes back as
+     * {@link Interpreted#unparsed()} for the caller to repair instead of as an unusable answer.
+     */
+    static Interpreted interpretSlotJson(String model, byte[] response) {
+        return interpretJson(model, response, true);
+    }
+
+    private static Interpreted interpretJson(String model, byte[] response, boolean handBackText) {
         JsonNode root;
         try {
             root = response == null ? JSON.missingNode() : JSON.readTree(response);
@@ -156,7 +176,14 @@ final class GeminiAttempts {
         }
 
         String text = answerText(candidate);
-        if (text == null || (finishReason != null && !"STOP".equals(finishReason)) || !isJson(text)) {
+        boolean endedNormally = finishReason == null || "STOP".equals(finishReason);
+        if (text != null && handBackText && !isJson(text)) {
+            AttemptResult.Unparsed unparsed = new AttemptResult.Unparsed(text, endedNormally, model, inputTokens,
+                    outputTokens);
+            return new Interpreted("unusable", new LlmJsonResult.Failed(Kind.UNUSABLE),
+                    " finish_reason=" + finishReason + " error=unusable_answer", unparsed);
+        }
+        if (text == null || !endedNormally || !isJson(text)) {
             return failure(Kind.UNUSABLE, " finish_reason=" + finishReason + " error=unusable_answer");
         }
         String version = textOrNull(root.path("modelVersion"));
