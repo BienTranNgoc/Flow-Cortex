@@ -345,8 +345,19 @@ class FalClientTest {
 
         assertThat(failure.reason()).isEqualTo(Reason.TIMEOUT);
         assertThat(waits).hasSize(200);
-        assertThat(hitsOn(STATUS_ROUTE)).isEqualTo(200);
+        assertThat(hitsOn(STATUS_ROUTE)).isEqualTo(199);
         assertThat(hitsOn(RESULT_ROUTE)).isZero();
+    }
+
+    @Test
+    void noStatusIsReadOnceTheDeadlineHasPassedDuringTheWait() {
+        route(STATUS_ROUTE, hit -> Reply.of(200, status("IN_PROGRESS")));
+
+        VendorFailure failure = failure(fal.poll(job, POLL, Duration.ofSeconds(7)));
+
+        assertThat(failure.reason()).isEqualTo(Reason.TIMEOUT);
+        assertThat(waits).containsExactly(POLL, POLL, POLL);
+        assertThat(hitsOn(STATUS_ROUTE)).isEqualTo(2);
     }
 
     @Test
