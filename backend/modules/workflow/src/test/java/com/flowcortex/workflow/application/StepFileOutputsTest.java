@@ -48,6 +48,13 @@ class StepFileOutputsTest {
     }
 
     @Test
+    void imageGenDeclaresTwelveNamesAndNothingPastTheFourthImage() {
+        Set<String> names = StepFileOutputs.declared("image.gen").orElseThrow();
+        assertThat(names).hasSize(12).contains("image-1.png", "image-1.jpg", "image-4.webp")
+                .doesNotContain("image-5.png", "image-0.png");
+    }
+
+    @Test
     void translateDeclaresNoFiles() {
         assertThat(StepFileOutputs.declared("translate")).contains(Set.of());
     }

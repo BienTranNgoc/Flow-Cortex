@@ -53,7 +53,8 @@ FROM (VALUES
     ('ideogram', 'ideogram-v3-turbo', 30),
     ('ideogram', 'ideogram-v3-default', 60),
     ('ideogram', 'ideogram-v3-quality', 90)
-) AS p (provider, model, credits);
+) AS p (provider, model, credits)
+ON CONFLICT DO NOTHING;
 
 INSERT INTO capability_pricing (capability, estimator_kind, rate_card_ref, pricing_unit, provider_key, quantity_params)
 VALUES ('image.gen', 'rate_card', 'image.gen', 'per_image', 'flowcortex', ARRAY['numImages'])
