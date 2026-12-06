@@ -115,6 +115,9 @@ final class StepFailureTaxonomy {
                 "audio_alignment_out_of_range", "load_template_invalid_input", "load_template_missing_input",
                 "no_beats_detected", "drive_folder_missing", "drive_not_a_folder",
                 "too_many_segments_dropped");
+        // The vendor refused the member's words or pictures: not the member's fault for the charge, so the source
+        // is the provider and the step is refunded.
+        add(rows, Category.VALIDATION, Source.PROVIDER, "image_refused");
         add(rows, Category.HANDOFF, Source.SYSTEM, "input_unresolved", "iterate_source_not_list",
                 "iterate_item_field_missing");
         add(rows, Category.CONFIGURATION, Source.SYSTEM, "workflow_call_cycle", "workflow_call_too_deep",
@@ -122,7 +125,7 @@ final class StepFailureTaxonomy {
                 "workflow_call_needs_upload", "workflow_call_has_checkpoint", "workflow_call_invalid_config",
                 "workflow_call_child_incomplete", "workflow_call_child_connector_not_owner", "load_template_not_found",
                 "load_template_invalid_template", "connector_url_outside_base_url", "connector_invalid_request",
-                "iterate_config_invalid");
+                "iterate_config_invalid", "image_config_invalid");
         add(rows, Category.REVIEW_REJECTED, Source.USER, "APPROVAL_REJECTED");
         // Nobody decided: the charge is refunded, so the fault is not the member's.
         add(rows, Category.REVIEW_REJECTED, Source.SYSTEM, ReviewExpirySweep.CODE);

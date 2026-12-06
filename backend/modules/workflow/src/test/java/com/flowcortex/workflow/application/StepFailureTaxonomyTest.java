@@ -28,6 +28,9 @@ class StepFailureTaxonomyTest {
     private static final Set<String> KEPT_CHARGE_CODES =
             Set.of("INSUFFICIENT_CREDITS", "APPROVAL_REJECTED", "input_rejected", "probe_failed");
 
+    /** A vendor's content verdict is a validation failure whose source is the provider, so the charge is refunded. */
+    private static final Set<String> PROVIDER_VERDICT_CODES = Set.of("image_refused");
+
     private static final Pattern FAILURE_CONSTRUCTOR = Pattern.compile(
             "\\bnew\\s+(?:StepFailedException|Rejection|Refusal|Fail|Failure|Failed)\\s*\\(\\s*"
                     + "(?:\"([^\"\\\\]*)\"|([A-Z][A-Z0-9_]*))\\s*[,)]");
@@ -130,6 +133,7 @@ class StepFailureTaxonomyTest {
                     ? StepFailureTaxonomy.Source.USER
                     : row.category() == StepFailureTaxonomy.Category.PROVIDER_ERROR
                             || row.category() == StepFailureTaxonomy.Category.QUOTA_EXCEEDED
+                            || PROVIDER_VERDICT_CODES.contains(code)
                             ? StepFailureTaxonomy.Source.PROVIDER
                             : StepFailureTaxonomy.Source.SYSTEM;
             assertThat(row.source()).as("source of " + code).isEqualTo(expected);
