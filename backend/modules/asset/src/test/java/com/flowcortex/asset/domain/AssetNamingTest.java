@@ -91,7 +91,7 @@ class AssetNamingTest {
     }
 
     @Test
-    void aProductVideoImageWithoutAFileNameIsWorkflowNameDotImage1() {
+    void aAdVideoImageWithoutAFileNameIsWorkflowNameDotImage1() {
         assertThat(AssetNaming.uploadTitle(null, 1, "Product video", "image_1")).isEqualTo("Product video · image_1");
     }
 

@@ -19,11 +19,11 @@ const THREE = {
   },
 };
 
-function renderPanel(owned: boolean, productVideo = false) {
+function renderPanel(owned: boolean, adVideo = false) {
   return renderRoute(
     '/',
     '/',
-    <VersionsPanel workflow={workflow(owned)} productVideo={productVideo} />,
+    <VersionsPanel workflow={workflow(owned)} adVideo={adVideo} />,
   );
 }
 
@@ -112,7 +112,7 @@ describe('VersionsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
   });
 
-  it('renders nothing for Product Video and sends no request', () => {
+  it('renders nothing for Ad Video and sends no request', () => {
     const calls = stubApi({ [LIST]: THREE });
     const { container } = renderPanel(true, true);
 

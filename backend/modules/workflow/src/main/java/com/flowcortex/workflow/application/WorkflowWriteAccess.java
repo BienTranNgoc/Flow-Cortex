@@ -9,7 +9,7 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -62,13 +62,13 @@ class WorkflowWriteAccess {
 
     /**
      * Loads under the row lock, then applies the owner and visibility rule (skipped for an admin), then refuses the
-     * fixed Product Video workflow, which nobody edits.
+     * fixed Ad Video workflow, which nobody edits.
      */
     Workflow lockForWrite(Caller caller, UUID workflowId) {
         Workflow workflow = workflowRepository.findByIdAndDeletedAtIsNull(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
         requireOwnerOrAdmin(caller, workflow);
-        if (ProductVideoWorkflow.isProductVideo(workflow.getId())) {
+        if (AdVideoWorkflow.isAdVideo(workflow.getId())) {
             throw new ConflictException(new LocalizedMessage("workflow.system.readOnly"));
         }
         return workflow;
@@ -83,7 +83,7 @@ class WorkflowWriteAccess {
     }
 
     /**
-     * The same 404/403 rule as {@link #lockForWrite} for a read: no row lock, and the fixed Product Video workflow
+     * The same 404/403 rule as {@link #lockForWrite} for a read: no row lock, and the fixed Ad Video workflow
      * stays readable.
      */
     Workflow requireOwned(Caller caller, UUID workflowId) {

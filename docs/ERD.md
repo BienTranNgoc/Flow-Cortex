@@ -16,7 +16,7 @@ erDiagram
   workflow ||--o{ workflow_run : "workflow_id"
   workflow_run ||--|{ run_step : "run_id"
   workflow_run ||--o{ media_asset_binding : "run_id"
-  workflow_run ||--o| product_video_input : "run_id"
+  workflow_run ||--o| ad_video_input : "run_id"
   workflow_run ||--o{ review_task : "run_id"
   run_step ||--o| review_task : "run_step_id, UNIQUE — one checkpoint per step"
   review_task ||--o{ script_revision : "review_task_id"
@@ -179,7 +179,7 @@ erDiagram
     timestamptz deleted_at "expiry = deleted_at + retention, never stored"
     timestamptz reminded_at "NULL until the expiry reminder claims it; cleared when the item is deleted again"
   }
-  product_video_input {
+  ad_video_input {
     uuid run_id PK,FK
     varchar product_name
     varchar description

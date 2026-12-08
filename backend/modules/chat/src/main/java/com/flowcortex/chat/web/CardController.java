@@ -38,16 +38,16 @@ class CardController {
         this.views = views;
     }
 
-    @Schema(name = "ChatCardProductVideo")
-    record ProductVideoEdit(String productName, String description, String cta, String price, String promotion) {
+    @Schema(name = "ChatCardAdVideo")
+    record AdVideoEdit(String productName, String description, String cta, String price, String promotion) {
     }
 
     /**
-     * {@code productVideo}, when sent, carries all five product fields as the member left them;
+     * {@code adVideo}, when sent, carries all five product fields as the member left them;
      * {@code attachments}, when sent, replaces the card's images.
      */
     @Schema(name = "ChatCardConfirm")
-    record ConfirmRequest(Boolean acknowledgeCost, ProductVideoEdit productVideo,
+    record ConfirmRequest(Boolean acknowledgeCost, AdVideoEdit adVideo,
             @ArraySchema(maxItems = SendInput.MAX_ATTACHMENTS) List<Attachment> attachments) {
     }
 
@@ -75,7 +75,7 @@ class CardController {
             @PathVariable UUID messageId, @RequestBody(required = false) ConfirmRequest body) {
         UUID owner = caller.require(jwt).id();
         ConfirmRequest request = body == null ? new ConfirmRequest(null, null, null) : body;
-        ProductVideoEdit edit = request.productVideo();
+        AdVideoEdit edit = request.adVideo();
         ProductFields fields = edit == null ? null : new ProductFields(edit.productName(), edit.description(),
                 edit.cta(), edit.price(), edit.promotion());
         Confirmation confirmation = cards.confirm(owner, conversationId, messageId,

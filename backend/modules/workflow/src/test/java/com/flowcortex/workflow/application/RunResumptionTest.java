@@ -14,7 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
@@ -280,8 +280,8 @@ class RunResumptionTest {
 
     @Test
     void aZeroBalanceDoesNotHideASiblingClipFailedRefusal() {
-        UUID productVideoId = ProductVideoWorkflow.ID;
-        WorkflowRun run = new WorkflowRun(runId, productVideoId, ownerId, "in", NOW);
+        UUID adVideoId = AdVideoWorkflow.ID;
+        WorkflowRun run = new WorkflowRun(runId, adVideoId, ownerId, "in", NOW);
         run.markError("clip failed", NOW);
         List<RunStep> steps = new java.util.ArrayList<>();
         for (int order = 1; order <= 6; order++) {

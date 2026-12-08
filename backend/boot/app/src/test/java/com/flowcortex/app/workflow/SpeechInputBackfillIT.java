@@ -24,7 +24,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The Product Video speech-input backfill migration, re-run against seeded rows: Flyway already
+ * The Ad Video speech-input backfill migration, re-run against seeded rows: Flyway already
  * applied it at boot, so the test executes the same classpath SQL inside the test transaction,
  * which rolls every seeded and updated row back. The shared database may hold rows from other
  * tests, so assertions target the seeded steps rather than the global update count — except for
@@ -36,8 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 class SpeechInputBackfillIT extends AbstractPostgresBootTest {
 
     private static final String MIGRATION =
-            "db/migration/V2026.10.14.004__product_video_speech_input_backfill.sql";
-    private static final UUID PRODUCT_VIDEO = UUID.fromString("9aa35334-b672-4b6c-93e8-1a4c2cc14301");
+            "db/migration/V2026.10.14.004__ad_video_speech_input_backfill.sql";
+    private static final UUID AD_VIDEO = UUID.fromString("9aa35334-b672-4b6c-93e8-1a4c2cc14301");
     private static final UUID DOUYIN = UUID.fromString("f2c8d6ef-9d9c-4c8a-91b3-7c6a7d2fb101");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -57,13 +57,13 @@ class SpeechInputBackfillIT extends AbstractPostgresBootTest {
         try (InputStream in = new ClassPathResource(MIGRATION).getInputStream()) {
             backfill = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        preUpgrade = seed(PRODUCT_VIDEO, "completed", "{\"script\":\"Kịch bản A\"}", true);
-        withoutApprovedRevision = seed(PRODUCT_VIDEO, "completed", "{\"script\":\"Kịch bản B\"}", false);
-        alreadyBackfilled = seed(PRODUCT_VIDEO, "completed",
+        preUpgrade = seed(AD_VIDEO, "completed", "{\"script\":\"Kịch bản A\"}", true);
+        withoutApprovedRevision = seed(AD_VIDEO, "completed", "{\"script\":\"Kịch bản B\"}", false);
+        alreadyBackfilled = seed(AD_VIDEO, "completed",
                 "{\"script\":\"Kịch bản C\",\"sourceRevisionId\":\"" + UUID.randomUUID() + "\"}", true);
-        stillRunning = seed(PRODUCT_VIDEO, "running", "{\"script\":\"Kịch bản D\"}", true);
+        stillRunning = seed(AD_VIDEO, "running", "{\"script\":\"Kịch bản D\"}", true);
         otherWorkflow = seed(DOUYIN, "completed", "{\"script\":\"Kịch bản E\"}", true);
-        notJson = seed(PRODUCT_VIDEO, "completed", "plain reviewed text", true);
+        notJson = seed(AD_VIDEO, "completed", "plain reviewed text", true);
     }
 
     @Test

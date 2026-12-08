@@ -15,7 +15,7 @@ async function openOwnerPanel() {
   const { queryClient } = renderRoute(
     '/',
     '/',
-    <VersionsPanel workflow={workflow(true)} productVideo={false} />,
+    <VersionsPanel workflow={workflow(true)} adVideo={false} />,
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Versions' }));

@@ -75,8 +75,8 @@ class ChatToolsTest {
             List.of("generate_storyboard", "render_video"), "image", 120L);
     private final ChatWorkflowView textFlow = new ChatWorkflowView(UUID.randomUUID(), "Echo",
             List.of("echo"), "text", null);
-    private final ChatWorkflowView videoFlow = new ChatWorkflowView(UUID.randomUUID(), "Product Video",
-            List.of("generate_script", "generate_video"), "product_video", 600L);
+    private final ChatWorkflowView videoFlow = new ChatWorkflowView(UUID.randomUUID(), "Ad Video",
+            List.of("generate_script", "generate_video"), "ad_video", 600L);
 
     private ToolContext context(int attachments) {
         List<Attachment> files = IntStream.range(0, attachments)
@@ -155,10 +155,10 @@ class ChatToolsTest {
     }
 
     @Test
-    void proposeRunRefusesAProductVideoWorkflowWithoutOneToThreeImages() {
+    void proposeRunRefusesAAdVideoWorkflowWithoutOneToThreeImages() {
         catalog(videoFlow);
         cardWillBeStored();
-        String args = "{\"workflowId\":\"" + videoFlow.id() + "\",\"productVideo\":{\"productName\":\"Lamp\","
+        String args = "{\"workflowId\":\"" + videoFlow.id() + "\",\"adVideo\":{\"productName\":\"Lamp\","
                 + "\"description\":\"A lamp\"}}";
 
         assertRefused(propose(context(0), args), "attachments");
@@ -177,13 +177,13 @@ class ChatToolsTest {
     }
 
     @Test
-    void proposeRunRefusesAProductVideoCardWithABlankOrOverlongField() {
+    void proposeRunRefusesAAdVideoCardWithABlankOrOverlongField() {
         catalog(videoFlow);
         String id = "\"workflowId\":\"" + videoFlow.id() + "\"";
 
-        JsonNode blank = propose(context(1), "{" + id + ",\"productVideo\":{\"productName\":\" \","
+        JsonNode blank = propose(context(1), "{" + id + ",\"adVideo\":{\"productName\":\" \","
                 + "\"description\":\"A lamp\"}}");
-        JsonNode overlong = propose(context(1), "{" + id + ",\"productVideo\":{\"productName\":\"Lamp\","
+        JsonNode overlong = propose(context(1), "{" + id + ",\"adVideo\":{\"productName\":\"Lamp\","
                 + "\"description\":\"" + "d".repeat(4001) + "\",\"price\":\"" + "9".repeat(201) + "\"}}");
         JsonNode missing = propose(context(1), "{" + id + "}");
 
@@ -240,20 +240,20 @@ class ChatToolsTest {
     }
 
     @Test
-    void aValidProductVideoProposalCarriesTheTrimmedProductFields() {
+    void aValidAdVideoProposalCarriesTheTrimmedProductFields() {
         catalog(videoFlow);
         cardWillBeStored();
 
-        propose(context(1), "{\"workflowId\":\"" + videoFlow.id() + "\",\"productVideo\":{\"productName\":\" Lamp \","
+        propose(context(1), "{\"workflowId\":\"" + videoFlow.id() + "\",\"adVideo\":{\"productName\":\" Lamp \","
                 + "\"description\":\"A desk lamp\",\"cta\":\"Buy now\"}}");
 
         ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
         verify(cards).append(any(), any(), anyString(), payload.capture());
         JsonNode card = JSON.readTree(payload.getValue());
-        assertThat(card.path("type").asString()).isEqualTo("product_video");
-        assertThat(card.path("productVideo").path("productName").asString()).isEqualTo("Lamp");
-        assertThat(card.path("productVideo").path("cta").asString()).isEqualTo("Buy now");
-        assertThat(card.path("productVideo").path("price").isNull()).isTrue();
+        assertThat(card.path("type").asString()).isEqualTo("ad_video");
+        assertThat(card.path("adVideo").path("productName").asString()).isEqualTo("Lamp");
+        assertThat(card.path("adVideo").path("cta").asString()).isEqualTo("Buy now");
+        assertThat(card.path("adVideo").path("price").isNull()).isTrue();
         assertThat(card.path("uploads")).hasSize(1);
         assertThat(card.path("input").isNull()).isTrue();
     }
@@ -694,7 +694,7 @@ class ChatToolsTest {
 
     // The literals the model saw before the registry existed; the registry must keep offering exactly these.
     private static final String PREVIOUS_FIND_DESCRIPTION = "Looks up the workflows the member can run: id, name, "
-            + "step types and what input each takes (text, image or product_video).";
+            + "step types and what input each takes (text, image or ad_video).";
     private static final String PREVIOUS_FIND_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":"
             + "\"STRING\",\"description\":\"Words describing what the member wants to make; empty lists every "
             + "workflow.\"}}}";
@@ -704,8 +704,8 @@ class ChatToolsTest {
     private static final String PREVIOUS_PROPOSE_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":"
             + "{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},\"inputText\":"
             + "{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose inputKind is text.\"},"
-            + "\"productVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
-            + "inputKind is product_video.\",\"properties\":{\"productName\":{\"type\":\"STRING\"},"
+            + "\"adVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
+            + "inputKind is ad_video.\",\"properties\":{\"productName\":{\"type\":\"STRING\"},"
             + "\"description\":{\"type\":\"STRING\"},\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},"
             + "\"promotion\":{\"type\":\"STRING\"}}}},\"required\":[\"workflowId\"]}";
     private static final String PREVIOUS_STATUS_DESCRIPTION = "Reads the status and step progress of a run the "

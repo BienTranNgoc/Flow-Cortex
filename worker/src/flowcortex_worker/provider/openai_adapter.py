@@ -35,7 +35,7 @@ from .adapter import (
     VideoIdentity,
     VideoRequest,
 )
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 from .openai_parsing import (
     _accept_shortened_script,
     _build_shorten_prompt,
@@ -79,7 +79,7 @@ _VIDEO_NOT_IMPLEMENTED = "OpenAI video generation is not implemented"
 
 T = TypeVar("T")
 
-_SCRIPT_SCHEMA_NAME = "product_ad_script_v1"
+_SCRIPT_SCHEMA_NAME = "ad_video_script_v1"
 _SCRIPT_RESPONSE_FORMAT: dict[str, Any] = {
     "type": "json_schema",
     "json_schema": {
@@ -107,7 +107,7 @@ _SCRIPT_RESPONSE_FORMAT: dict[str, Any] = {
 _STORYBOARD_RESPONSE_FORMAT: dict[str, Any] = {
     "type": "json_schema",
     "json_schema": {
-        "name": "product_ad_storyboard_v1",
+        "name": "ad_video_storyboard_v1",
         "strict": True,
         "schema": {
             "type": "object",
@@ -266,7 +266,7 @@ class OpenAIProviderAdapter:
 
     def generate_script(
         self,
-        payload: ProductAdPayload,
+        payload: AdVideoPayload,
         reference_image: bytes | None = None,
         *,
         abort: ScriptAbort | None = None,
@@ -294,7 +294,7 @@ class OpenAIProviderAdapter:
     def _shorten_script_if_needed(
         self,
         script: str,
-        payload: ProductAdPayload,
+        payload: AdVideoPayload,
         *,
         abort: ScriptAbort | None = None,
         deadline_monotonic: float | None = None,
@@ -585,7 +585,7 @@ class OpenAIProviderAdapter:
         return _extract_choice_result(parsed, model)
 
     @staticmethod
-    def _user_message(payload: ProductAdPayload) -> str:
+    def _user_message(payload: AdVideoPayload) -> str:
         parts = [
             f"productName: {payload.productName}",
             f"description: {payload.description}",
@@ -600,7 +600,7 @@ class OpenAIProviderAdapter:
 
     @classmethod
     def _user_content(
-        cls, payload: ProductAdPayload, reference_image: bytes | None
+        cls, payload: AdVideoPayload, reference_image: bytes | None
     ) -> str | list[dict[str, Any]]:
         text = cls._user_message(payload)
         if reference_image is None:

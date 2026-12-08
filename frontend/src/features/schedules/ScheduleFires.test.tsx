@@ -54,7 +54,7 @@ describe('ScheduleFires', () => {
         },
       }),
     );
-    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} adVideo={false} />);
     const user = userEvent.setup();
 
     expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();

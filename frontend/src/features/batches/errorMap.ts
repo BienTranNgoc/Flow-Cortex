@@ -16,7 +16,7 @@ export type BatchRoute =
 /** What the view does besides showing the text (design D-6, rows S4-1 to S4-20). */
 export type BatchEffect =
   | 'none'
-  /** Product Video or an upload-start workflow: hide "Run a batch". */
+  /** Ad Video or an upload-start workflow: hide "Run a batch". */
   | 'hideEntry'
   /** The workflow is gone: error block, no Retry. */
   | 'gone'
@@ -77,7 +77,7 @@ function badRequest(error: ApiError, route: BatchRoute, t: TFunction): BatchProb
   if (route !== 'create') return undefined;
   const errors = error.problem?.errors ?? {};
   const named = BATCH_FIELDS.filter((field) => field in errors);
-  if (named.length === 0) return problem(t, 'productVideo', 'hideEntry');
+  if (named.length === 0) return problem(t, 'adVideo', 'hideEntry');
   const fields = Object.fromEntries(
     named.map((field) => [field, errors[field]?.trim() || t(`batches.errors.field.${field}`)]),
   ) as Partial<Record<BatchField, string>>;

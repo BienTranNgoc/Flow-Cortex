@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 
-class ProductAdPayload(BaseModel):
+class AdVideoPayload(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -26,7 +26,7 @@ class ProductAdParams(BaseModel):
         extra="forbid",
     )
     profile: Literal["product_ad_v1"]
-    payload: ProductAdPayload
+    payload: AdVideoPayload
 
 
 class SpeechPayload(BaseModel):

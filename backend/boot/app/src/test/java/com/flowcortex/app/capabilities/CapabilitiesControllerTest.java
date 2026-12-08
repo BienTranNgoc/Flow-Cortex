@@ -38,13 +38,13 @@ class CapabilitiesControllerTest {
         mockMvc.perform(get("/api/v1/capabilities"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mediaEnabled").value(true))
-                .andExpect(jsonPath("$.productVideoEnabled").value(false));
+                .andExpect(jsonPath("$.adVideoEnabled").value(false));
     }
 
     @Test
-    void capabilitiesNameTheSeededProductVideoWorkflow() throws Exception {
+    void capabilitiesNameTheSeededAdVideoWorkflow() throws Exception {
         mockMvc.perform(get("/api/v1/capabilities"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.productVideoWorkflowId").value("9aa35334-b672-4b6c-93e8-1a4c2cc14301"));
+                .andExpect(jsonPath("$.adVideoWorkflowId").value("9aa35334-b672-4b6c-93e8-1a4c2cc14301"));
     }
 }

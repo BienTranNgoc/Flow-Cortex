@@ -59,7 +59,7 @@ describe('workflow actions accessibility and layout', () => {
       startInput: 'text',
       steps: [],
     };
-    render(withProviders(<ForkButton workflow={workflow} productVideo={false} />));
+    render(withProviders(<ForkButton workflow={workflow} adVideo={false} />));
 
     await user.click(screen.getByRole('button', { name: 'Fork' }));
 

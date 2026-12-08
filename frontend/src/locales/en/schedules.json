@@ -121,7 +121,7 @@
       "timezone": "Check this field.",
       "input": "Check this field."
     },
-    "productVideo": "Start Product Video from its own page.",
+    "adVideo": "Start Ad Video from its own page.",
     "workflowGone": "This workflow is no longer available.",
     "scheduleGone": "This schedule no longer exists.",
     "textInputOnly": "This workflow starts from an uploaded file, so it cannot run on a schedule.",

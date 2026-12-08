@@ -28,7 +28,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import com.flowcortex.workflow.api.RunView;
@@ -803,15 +803,15 @@ class RunResumptionIT {
     }
 
     @Test
-    void aProductVideoRunIsRefused() throws Exception {
+    void aAdVideoRunIsRefused() throws Exception {
         Seed seed = failedRun("boom_code", 0, LOCAL);
-        setWorkflow(seed.runId(), ProductVideoWorkflow.ID);
+        setWorkflow(seed.runId(), AdVideoWorkflow.ID);
         long runsBefore = workflowRunRepository.count();
 
         assertThatThrownBy(() -> resumption.retryRun(seed.ownerId(), seed.runId(), null, false))
                 .isInstanceOfSatisfying(LocalizedStatusException.class, e -> {
                     assertThat(e.getStatusCode().value()).isEqualTo(400);
-                    assertThat(e.getDetailMessageCode()).isEqualTo("workflow.run.retry.productVideo");
+                    assertThat(e.getDetailMessageCode()).isEqualTo("workflow.run.retry.adVideo");
                 });
         assertThat(workflowRunRepository.count()).isEqualTo(runsBefore);
     }
@@ -852,11 +852,11 @@ class RunResumptionIT {
     private static final int FIRST_CLIP = 4;
     private static final int SECOND_CLIP = 5;
 
-    /** A Product Video run whose two parallel clips were both claimed, then failed with the given codes in order. */
+    /** A Ad Video run whose two parallel clips were both claimed, then failed with the given codes in order. */
     private Seed failedClipPair(String firstClipCode, String secondClipCode) throws Exception {
         UUID ownerId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
-        workflowRunRepository.saveAndFlush(new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "in", NOW));
+        workflowRunRepository.saveAndFlush(new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "in", NOW));
         String[] types = {"generate_script", "APPROVAL_CHECKPOINT", "generate_storyboard", "generate_speech",
                 "generate_video", "generate_video", "render_video"};
         List<UUID> stepIds = new ArrayList<>();
@@ -880,7 +880,7 @@ class RunResumptionIT {
     }
 
     private ReadyStepSelector.Decision decisionAfterResume(Seed seed) {
-        return ReadyStepSelector.select(true, ProductVideoWorkflow.ID, run(seed).getStatus(), stepsOf(seed.runId()));
+        return ReadyStepSelector.select(true, AdVideoWorkflow.ID, run(seed).getStatus(), stepsOf(seed.runId()));
     }
 
     @Test

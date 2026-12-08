@@ -7,12 +7,12 @@ import { workflow } from '../workflow/versions/versionsFixtures';
 import { BatchSlot } from './BatchSlot';
 import { CREATE_URL, batch } from './batchesFixtures';
 
-function renderSlot(extra: Record<string, Handler> = {}, overrides = {}, productVideo = false) {
+function renderSlot(extra: Record<string, Handler> = {}, overrides = {}, adVideo = false) {
   const calls = stubApi({ [`POST ${CREATE_URL}`]: { status: 201, body: batch() }, ...extra });
   const view = renderRoute(
     '/',
     '/',
-    <BatchSlot workflow={workflow(false, overrides)} productVideo={productVideo} />,
+    <BatchSlot workflow={workflow(false, overrides)} adVideo={adVideo} />,
     <Route path="/runs/batches/:batchId" element={<p>Batch detail page</p>} />,
   );
   return { calls, ...view };
@@ -212,15 +212,15 @@ describe('BatchStartDialog', () => {
     expect(await screen.findByText('Row 3 is longer than 10000 characters')).toBeInTheDocument();
   });
 
-  it('shows "Run a batch" only for a workflow that starts from text and is not Product Video', () => {
+  it('shows "Run a batch" only for a workflow that starts from text and is not Ad Video', () => {
     for (const startInput of ['link', 'image', 'upload'] as const) {
       const { unmount } = renderSlot({}, { startInput });
       expect(screen.queryByRole('button', { name: 'Run a batch' })).not.toBeInTheDocument();
       unmount();
     }
-    const productVideo = renderSlot({}, {}, true);
+    const adVideo = renderSlot({}, {}, true);
     expect(screen.queryByRole('button', { name: 'Run a batch' })).not.toBeInTheDocument();
-    productVideo.unmount();
+    adVideo.unmount();
 
     renderSlot();
     expect(screen.getByRole('button', { name: 'Run a batch' })).toBeInTheDocument();

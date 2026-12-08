@@ -41,7 +41,7 @@ const BALANCE_STUB = { status: 200, body: { balance: 100, granted: 100 } };
 
 function renderActions(
   target: RunStepResponse,
-  options: { steps?: RunStepResponse[]; runStatus?: string; productVideo?: boolean } = {},
+  options: { steps?: RunStepResponse[]; runStatus?: string; adVideo?: boolean } = {},
 ) {
   return renderRoute(
     '/',
@@ -52,7 +52,7 @@ function renderActions(
       steps={options.steps ?? [target]}
       runStatus={options.runStatus ?? 'error'}
       workflowId="w1"
-      isProductVideo={options.productVideo ?? false}
+      isAdVideo={options.adVideo ?? false}
     />,
   );
 }
@@ -96,13 +96,13 @@ describe('StepFailureActions', () => {
     expect(names()).toEqual([]);
   });
 
-  it('shows nothing for a human step or a Product Video run', () => {
+  it('shows nothing for a human step or a Ad Video run', () => {
     stubApi({});
     const { unmount } = renderActions(step({ type: 'APPROVAL_CHECKPOINT' }));
     expect(names()).toEqual([]);
     unmount();
 
-    renderActions(step(), { productVideo: true });
+    renderActions(step(), { adVideo: true });
     expect(names()).toEqual([]);
   });
 

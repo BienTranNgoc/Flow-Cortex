@@ -16,7 +16,7 @@ import com.flowcortex.chat.cards.CardService.Edits;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
-import com.flowcortex.workflow.api.ProductVideoRuns;
+import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -46,7 +46,7 @@ class CardServiceTest {
     private final WorkflowRunService runs = mock(WorkflowRunService.class);
     private final WorkflowEstimates estimates = mock(WorkflowEstimates.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final CardService service = new CardService(cards, runs, mock(ProductVideoRuns.class), estimates, events,
+    private final CardService service = new CardService(cards, runs, mock(AdVideoRuns.class), estimates, events,
             JSON, Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class));
 
     private final UUID owner = UUID.randomUUID();

@@ -3,7 +3,7 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ class WorkflowPortabilitySchemaIT extends AbstractWorkflowModuleIT {
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT forked_from_id FROM workflow WHERE id = ?", UUID.class, legacy))
                 .isNull();
-        for (UUID seed : List.of(DOUYIN_ID, ProductVideoWorkflow.ID)) {
+        for (UUID seed : List.of(DOUYIN_ID, AdVideoWorkflow.ID)) {
             assertThat(jdbc.queryForObject("SELECT allow_fork FROM workflow WHERE id = ?", Boolean.class, seed))
                     .isFalse();
         }

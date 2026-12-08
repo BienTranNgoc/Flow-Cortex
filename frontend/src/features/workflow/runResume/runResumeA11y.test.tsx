@@ -48,7 +48,7 @@ describe('run resume accessibility and layout', () => {
         steps={[FAILED]}
         runStatus="error"
         workflowId="w1"
-        isProductVideo={false}
+        isAdVideo={false}
       />,
     );
     const user = userEvent.setup();

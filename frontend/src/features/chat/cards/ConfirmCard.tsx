@@ -1,4 +1,4 @@
-import type { ChatCardProductVideo } from '@flow-cortex/api-client';
+import type { ChatCardAdVideo } from '@flow-cortex/api-client';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../../lib/i18n';
@@ -173,7 +173,7 @@ function ExpiredNotice({
 export function ConfirmCard({ conversationId, messageId, card }: Readonly<ConfirmCardProps>) {
   const { t } = useTranslation();
   const confirm = useConfirmCard(conversationId, messageId);
-  const isVideo = card.kind === 'product_video';
+  const isVideo = card.kind === 'ad_video';
   const hasImages = isVideo || card.uploads.length > 0;
   const attachments = useAttachments(isVideo ? 3 : MAX_IMAGES);
   const [draft, setDraft] = useState<ProductFields>(card.product);
@@ -205,17 +205,17 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
   const send = (acknowledgeCost: boolean) => {
     if (pressed.current) return;
     pressed.current = true;
-    const productVideo: ChatCardProductVideo = {
+    const adVideo: ChatCardAdVideo = {
       productName: draft.productName.trim(),
       description: draft.description.trim(),
     };
     for (const name of ['cta', 'price', 'promotion'] as const) {
-      if (draft[name].trim() !== '') productVideo[name] = draft[name].trim();
+      if (draft[name].trim() !== '') adVideo[name] = draft[name].trim();
     }
     confirm.mutate(
       {
         acknowledgeCost,
-        ...(isVideo && edited ? { productVideo } : {}),
+        ...(isVideo && edited ? { adVideo } : {}),
         ...(attachments.ready.length > 0 ? { attachments: attachments.ready } : {}),
       },
       { onSettled: () => (pressed.current = false) },

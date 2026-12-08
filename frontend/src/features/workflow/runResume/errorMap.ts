@@ -17,7 +17,7 @@ export type ResumeEffect =
   | 'hideRetry'
   /** Neither Retry nor Reset can work for this step: remove both. */
   | 'hideRetryReset'
-  /** A Product Video run cannot be retried here: remove the control. */
+  /** A Ad Video run cannot be retried here: remove the control. */
   | 'hideControl'
   /** The run's start files expired: offer a link to start a new run. */
   | 'startNew';
@@ -101,7 +101,7 @@ export function resumeProblem(
 
   switch (error.status) {
     case 400:
-      if (route === 'retryRun') return problem(t, 'productVideo', 'hideControl');
+      if (route === 'retryRun') return problem(t, 'adVideo', 'hideControl');
       break;
     case 402:
       if (error.problem?.code === 'INSUFFICIENT_CREDITS') {

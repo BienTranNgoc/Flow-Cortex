@@ -8,7 +8,7 @@
     "echo": "Thử một quy trình hai bước đơn giản chỉ trả lại dữ liệu bạn nhập. Rất hợp để tìm hiểu cách lượt chạy hoạt động.",
     "failure": "Chạy một quy trình cố ý thất bại để bạn xem lỗi hiển thị và được báo cáo ra sao.",
     "repurpose": "Biến một video dài thành clip ngắn có kích thước phù hợp với mạng xã hội.",
-    "productVideo": "Tạo video sản phẩm trọn gói: kịch bản, giọng đọc và bản kết xuất cuối.",
+    "adVideo": "Tạo video quảng cáo trọn gói: kịch bản, giọng đọc và bản kết xuất cuối.",
     "probe": "Tải lên một tệp media và nhận báo cáo kỹ thuật nhanh (thời lượng, dung lượng, codec).",
     "extractAudio": "Tách rãnh âm thanh khỏi video và lưu thành một tệp riêng.",
     "default": "Chạy quy trình này với dữ liệu của riêng bạn và tải kết quả xuống khi hoàn tất."

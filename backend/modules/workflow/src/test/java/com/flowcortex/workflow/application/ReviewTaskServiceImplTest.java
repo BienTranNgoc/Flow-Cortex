@@ -82,7 +82,7 @@ class ReviewTaskServiceImplTest {
         when(reviewTaskRepository.save(owned)).thenReturn(owned);
     }
 
-    /** A Product Video checkpoint arrives with revision 1 already attached to the task. */
+    /** A Ad Video checkpoint arrives with revision 1 already attached to the task. */
     private ScriptRevision givenScriptTask() {
         givenOwnedTask();
         ScriptRevision revision = new ScriptRevision(UUID.randomUUID(), run.getId(), task.getId(), 1,

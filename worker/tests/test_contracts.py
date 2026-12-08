@@ -142,7 +142,10 @@ def test_provider_jobs_and_result_data_validate() -> None:
     ("capability", "change"),
     [
         ("generate_script", {"params": {"profile": "product_ad_v1"}}),
-        ("generate_speech", {"params": {"profile": "product_ad_v1", "payload": {"script": "x"}}}),
+        (
+            "generate_speech",
+            {"params": {"profile": "product_ad_v1", "payload": {"script": "x"}}},
+        ),
         (
             "generate_speech",
             {"params": {"profile": "vi_voice_v1", "payload": {"script": "x"}}},
@@ -536,7 +539,7 @@ def test_render_target_matches_the_shared_video_duration() -> None:
 
     limits = json.loads((CONTRACTS / "limits.json").read_text())
 
-    assert limits["productVideoDurationSeconds"] == render_video.TARGET_DURATION_SECONDS
+    assert limits["adVideoDurationSeconds"] == render_video.TARGET_DURATION_SECONDS
 
 
 def test_fixture_speech_fits_the_video_for_the_longest_script() -> None:
@@ -550,4 +553,4 @@ def test_fixture_speech_fits_the_video_for_the_longest_script() -> None:
         SpeechRequest("a" * 8000, uuid4()), MagicMock()
     )
 
-    assert speech.duration_ms <= limits["productVideoDurationSeconds"] * 1000
+    assert speech.duration_ms <= limits["adVideoDurationSeconds"] * 1000

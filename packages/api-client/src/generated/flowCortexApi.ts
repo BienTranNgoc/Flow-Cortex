@@ -2190,98 +2190,6 @@ export interface AnswerReviewTaskRequest {
   answers: AnswerReviewTaskRequestAnswers;
 }
 
-export interface VideoConfig {
-  /** @pattern 9:16 */
-  aspectRatio: string;
-}
-
-export interface ProductVideoRunRequest {
-  /**
-   * @minLength 0
-   * @maxLength 200
-   */
-  productName: string;
-  /**
-   * @minLength 0
-   * @maxLength 4000
-   */
-  description: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  cta?: string;
-  /**
-   * @minLength 0
-   * @maxLength 200
-   */
-  price?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  promotion?: string;
-  /**
-   * @minItems 1
-   * @maxItems 3
-   */
-  uploadIds: string[];
-  video: VideoConfig;
-  acknowledgeCost?: boolean;
-  /** @pattern showroom-v1|mc-v1 */
-  templateId?: string;
-  /** @pattern male|female */
-  voiceGender?: string;
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  mcPresetId?: string;
-  mcUploadId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  backgroundPresetId?: string;
-  backgroundUploadId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  /** @pattern voice_bgm|music_only */
-  audioMode?: string;
-}
-
-export interface RedoProductVideoRequest {
-  /**
-   * @minItems 0
-   * @maxItems 3
-   * @items.exclusiveMinimum 0
-   */
-  redoSteps: number[];
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  acknowledgeCost?: boolean;
-}
-
-export interface RegenerateKeyframeRequest {
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  backgroundPresetId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  acknowledgeCost?: boolean;
-}
-
 export interface OnboardingResetResponse {
   completed: boolean;
 }
@@ -3083,7 +2991,7 @@ export interface ChatMessageSent {
   assistantMessageId?: string;
 }
 
-export interface ChatCardProductVideo {
+export interface ChatCardAdVideo {
   productName?: string;
   description?: string;
   cta?: string;
@@ -3093,7 +3001,7 @@ export interface ChatCardProductVideo {
 
 export interface ChatCardConfirm {
   acknowledgeCost?: boolean;
-  productVideo?: ChatCardProductVideo;
+  adVideo?: ChatCardAdVideo;
   /** @maxItems 10 */
   attachments?: Attachment[];
 }
@@ -3965,6 +3873,98 @@ export interface AdminAccountResponse {
   adminDisabled: boolean;
   adminDisabledAt?: string;
   createdAt: string;
+}
+
+export interface VideoConfig {
+  /** @pattern 9:16 */
+  aspectRatio: string;
+}
+
+export interface AdVideoRunRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @minLength 0
+   * @maxLength 4000
+   */
+  description: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  cta?: string;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  price?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  promotion?: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  uploadIds: string[];
+  video: VideoConfig;
+  acknowledgeCost?: boolean;
+  /** @pattern showroom-v1|mc-v1 */
+  templateId?: string;
+  /** @pattern male|female */
+  voiceGender?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  mcPresetId?: string;
+  mcUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  backgroundUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  /** @pattern voice_bgm|music_only */
+  audioMode?: string;
+}
+
+export interface RedoAdVideoRequest {
+  /**
+   * @minItems 0
+   * @maxItems 3
+   * @items.exclusiveMinimum 0
+   */
+  redoSteps: number[];
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
+}
+
+export interface RegenerateKeyframeRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
 }
 
 /**
@@ -5100,35 +5100,6 @@ export interface CurrentImages {
   cover?: ProfileImageView;
 }
 
-export interface BackgroundPreset {
-  id?: string;
-  imageUrl?: string;
-  resourcePath?: string;
-}
-
-export interface McPreset {
-  id?: string;
-  voiceGender?: string;
-  imageUrl?: string;
-  resourcePath?: string;
-}
-
-export interface TemplateSpec {
-  id?: string;
-  version?: number;
-  estimatedCredits?: number;
-  maxProductImages?: number;
-  requiredRoles?: string[];
-  optionalRoles?: string[];
-  available?: boolean;
-}
-
-export interface TemplatesResponse {
-  templates?: TemplateSpec[];
-  mcPresets?: McPreset[];
-  backgroundPresets?: BackgroundPreset[];
-}
-
 export interface OnboardingSampleWorkflow {
   id: string;
   name: string;
@@ -5836,8 +5807,8 @@ export interface ChatConversationCounts {
 
 export interface CapabilitiesResponse {
   mediaEnabled?: boolean;
-  productVideoEnabled?: boolean;
-  productVideoWorkflowId?: string;
+  adVideoEnabled?: boolean;
+  adVideoWorkflowId?: string;
 }
 
 export interface BuilderSummaryResponse {
@@ -7008,6 +6979,35 @@ export interface PageViewAdminAccountResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface BackgroundPreset {
+  id?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface McPreset {
+  id?: string;
+  voiceGender?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface TemplateSpec {
+  id?: string;
+  version?: number;
+  estimatedCredits?: number;
+  maxProductImages?: number;
+  requiredRoles?: string[];
+  optionalRoles?: string[];
+  available?: boolean;
+}
+
+export interface TemplatesResponse {
+  templates?: TemplateSpec[];
+  mcPresets?: McPreset[];
+  backgroundPresets?: BackgroundPreset[];
 }
 
 export interface Metadata {
@@ -15348,287 +15348,6 @@ export const requestProfileImageUpload = async (
   });
 };
 
-export type startProductVideoRunResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type startProductVideoRunResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type startProductVideoRunResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type startProductVideoRunResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type startProductVideoRunResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type startProductVideoRunResponseSuccess = startProductVideoRunResponse200 & {
-  headers: Headers;
-};
-export type startProductVideoRunResponseError = (
-  | startProductVideoRunResponse400
-  | startProductVideoRunResponse409
-  | startProductVideoRunResponse422
-  | startProductVideoRunResponse429
-) & {
-  headers: Headers;
-};
-
-export type startProductVideoRunResponse =
-  startProductVideoRunResponseSuccess | startProductVideoRunResponseError;
-
-export const getStartProductVideoRunUrl = () => {
-  return `/api/v1/product-videos/runs`;
-};
-
-export const startProductVideoRun = async (
-  productVideoRunRequest: ProductVideoRunRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<startProductVideoRunResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<startProductVideoRunResponse>(getStartProductVideoRunUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(productVideoRunRequest),
-  });
-};
-
-export type reopenProductVideoScriptResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type reopenProductVideoScriptResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type reopenProductVideoScriptResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type reopenProductVideoScriptResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type reopenProductVideoScriptResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type reopenProductVideoScriptResponseSuccess = reopenProductVideoScriptResponse200 & {
-  headers: Headers;
-};
-export type reopenProductVideoScriptResponseError = (
-  | reopenProductVideoScriptResponse400
-  | reopenProductVideoScriptResponse409
-  | reopenProductVideoScriptResponse422
-  | reopenProductVideoScriptResponse429
-) & {
-  headers: Headers;
-};
-
-export type reopenProductVideoScriptResponse =
-  reopenProductVideoScriptResponseSuccess | reopenProductVideoScriptResponseError;
-
-export const getReopenProductVideoScriptUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/script/reopen`;
-};
-
-export const reopenProductVideoScript = async (
-  runId: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<reopenProductVideoScriptResponse> => {
-  return customFetch<reopenProductVideoScriptResponse>(getReopenProductVideoScriptUrl(runId), {
-    ...options,
-    method: 'POST',
-  });
-};
-
-export type redoProductVideoStepsResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type redoProductVideoStepsResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type redoProductVideoStepsResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type redoProductVideoStepsResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type redoProductVideoStepsResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type redoProductVideoStepsResponseSuccess = redoProductVideoStepsResponse200 & {
-  headers: Headers;
-};
-export type redoProductVideoStepsResponseError = (
-  | redoProductVideoStepsResponse400
-  | redoProductVideoStepsResponse409
-  | redoProductVideoStepsResponse422
-  | redoProductVideoStepsResponse429
-) & {
-  headers: Headers;
-};
-
-export type redoProductVideoStepsResponse =
-  redoProductVideoStepsResponseSuccess | redoProductVideoStepsResponseError;
-
-export const getRedoProductVideoStepsUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/redo`;
-};
-
-export const redoProductVideoSteps = async (
-  runId: string,
-  redoProductVideoRequest: RedoProductVideoRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<redoProductVideoStepsResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<redoProductVideoStepsResponse>(getRedoProductVideoStepsUrl(runId), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(redoProductVideoRequest),
-  });
-};
-
-export type regenerateKeyframeResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type regenerateKeyframeResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type regenerateKeyframeResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type regenerateKeyframeResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type regenerateKeyframeResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
-  headers: Headers;
-};
-export type regenerateKeyframeResponseError = (
-  | regenerateKeyframeResponse400
-  | regenerateKeyframeResponse409
-  | regenerateKeyframeResponse422
-  | regenerateKeyframeResponse429
-) & {
-  headers: Headers;
-};
-
-export type regenerateKeyframeResponse =
-  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
-
-export const getRegenerateKeyframeUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/keyframes/regenerate`;
-};
-
-export const regenerateKeyframe = async (
-  runId: string,
-  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<regenerateKeyframeResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(regenerateKeyframeRequest),
-  });
-};
-
 export type resetOnboardingResponse200 = {
   data: OnboardingResetResponse;
   status: 200;
@@ -21920,6 +21639,286 @@ export const activateAdminAccount = async (
   });
 };
 
+export type startAdVideoRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type startAdVideoRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type startAdVideoRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type startAdVideoRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type startAdVideoRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type startAdVideoRunResponseSuccess = startAdVideoRunResponse200 & {
+  headers: Headers;
+};
+export type startAdVideoRunResponseError = (
+  | startAdVideoRunResponse400
+  | startAdVideoRunResponse409
+  | startAdVideoRunResponse422
+  | startAdVideoRunResponse429
+) & {
+  headers: Headers;
+};
+
+export type startAdVideoRunResponse = startAdVideoRunResponseSuccess | startAdVideoRunResponseError;
+
+export const getStartAdVideoRunUrl = () => {
+  return `/api/v1/ad-videos/runs`;
+};
+
+export const startAdVideoRun = async (
+  adVideoRunRequest: AdVideoRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startAdVideoRunResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<startAdVideoRunResponse>(getStartAdVideoRunUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adVideoRunRequest),
+  });
+};
+
+export type reopenAdVideoScriptResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type reopenAdVideoScriptResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reopenAdVideoScriptResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reopenAdVideoScriptResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type reopenAdVideoScriptResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reopenAdVideoScriptResponseSuccess = reopenAdVideoScriptResponse200 & {
+  headers: Headers;
+};
+export type reopenAdVideoScriptResponseError = (
+  | reopenAdVideoScriptResponse400
+  | reopenAdVideoScriptResponse409
+  | reopenAdVideoScriptResponse422
+  | reopenAdVideoScriptResponse429
+) & {
+  headers: Headers;
+};
+
+export type reopenAdVideoScriptResponse =
+  reopenAdVideoScriptResponseSuccess | reopenAdVideoScriptResponseError;
+
+export const getReopenAdVideoScriptUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/script/reopen`;
+};
+
+export const reopenAdVideoScript = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reopenAdVideoScriptResponse> => {
+  return customFetch<reopenAdVideoScriptResponse>(getReopenAdVideoScriptUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type redoAdVideoStepsResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type redoAdVideoStepsResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type redoAdVideoStepsResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type redoAdVideoStepsResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type redoAdVideoStepsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type redoAdVideoStepsResponseSuccess = redoAdVideoStepsResponse200 & {
+  headers: Headers;
+};
+export type redoAdVideoStepsResponseError = (
+  | redoAdVideoStepsResponse400
+  | redoAdVideoStepsResponse409
+  | redoAdVideoStepsResponse422
+  | redoAdVideoStepsResponse429
+) & {
+  headers: Headers;
+};
+
+export type redoAdVideoStepsResponse =
+  redoAdVideoStepsResponseSuccess | redoAdVideoStepsResponseError;
+
+export const getRedoAdVideoStepsUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/redo`;
+};
+
+export const redoAdVideoSteps = async (
+  runId: string,
+  redoAdVideoRequest: RedoAdVideoRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<redoAdVideoStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<redoAdVideoStepsResponse>(getRedoAdVideoStepsUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(redoAdVideoRequest),
+  });
+};
+
+export type regenerateKeyframeResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type regenerateKeyframeResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateKeyframeResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type regenerateKeyframeResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateKeyframeResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
+  headers: Headers;
+};
+export type regenerateKeyframeResponseError = (
+  | regenerateKeyframeResponse400
+  | regenerateKeyframeResponse409
+  | regenerateKeyframeResponse422
+  | regenerateKeyframeResponse429
+) & {
+  headers: Headers;
+};
+
+export type regenerateKeyframeResponse =
+  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
+
+export const getRegenerateKeyframeUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/keyframes/regenerate`;
+};
+
+export const regenerateKeyframe = async (
+  runId: string,
+  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateKeyframeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(regenerateKeyframeRequest),
+  });
+};
+
 export type getWorkflowResponse200 = {
   data: WorkflowResponse;
   status: 200;
@@ -26110,54 +26109,6 @@ export const getCurrentProfileImages = async (
   });
 };
 
-export type listTemplatesResponse200 = {
-  data: TemplatesResponse;
-  status: 200;
-};
-
-export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
-  headers: Headers;
-};
-export type listTemplatesResponse = listTemplatesResponseSuccess;
-
-export const getListTemplatesUrl = () => {
-  return `/api/v1/product-videos/templates`;
-};
-
-export const listTemplates = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listTemplatesResponse> => {
-  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type getPresetImageResponse200 = {
-  data: Blob;
-  status: 200;
-};
-
-export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
-  headers: Headers;
-};
-export type getPresetImageResponse = getPresetImageResponseSuccess;
-
-export const getGetPresetImageUrl = (category: string, id: string) => {
-  return `/api/v1/product-videos/presets/${category}/${id}`;
-};
-
-export const getPresetImage = async (
-  category: string,
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getPresetImageResponse> => {
-  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
-    ...options,
-    method: 'GET',
-  });
-};
-
 export type getOnboardingStatusResponse200 = {
   data: OnboardingStatusResponse;
   status: 200;
@@ -30183,6 +30134,54 @@ export const listAdminDeletionBlockConditions = async (
       method: 'GET',
     },
   );
+};
+
+export type listTemplatesResponse200 = {
+  data: TemplatesResponse;
+  status: 200;
+};
+
+export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
+  headers: Headers;
+};
+export type listTemplatesResponse = listTemplatesResponseSuccess;
+
+export const getListTemplatesUrl = () => {
+  return `/api/v1/ad-videos/templates`;
+};
+
+export const listTemplates = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTemplatesResponse> => {
+  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPresetImageResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
+  headers: Headers;
+};
+export type getPresetImageResponse = getPresetImageResponseSuccess;
+
+export const getGetPresetImageUrl = (category: string, id: string) => {
+  return `/api/v1/ad-videos/presets/${category}/${id}`;
+};
+
+export const getPresetImage = async (
+  category: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPresetImageResponse> => {
+  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type oauthMetadataResponse200 = {

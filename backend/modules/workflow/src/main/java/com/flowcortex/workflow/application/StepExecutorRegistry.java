@@ -128,7 +128,7 @@ public class StepExecutorRegistry {
         return find(type).map(executor -> executor.inputPolicy() != StepExecutor.InputPolicy.RESOLVED).orElse(false);
     }
 
-    /** Whether a Product Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
+    /** Whether a Ad Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
     public boolean snapshotsRunInputs(String type) {
         return find(type).map(StepExecutor::bindsRunInputs).orElse(false);
     }

@@ -133,8 +133,8 @@ const ROWS: readonly Row[] = [
     refused(400),
     'retryRun',
     [
-      'A Product Video run cannot be retried here.',
-      'Không thể chạy lại lượt Product Video tại đây.',
+      'An Ad Video run cannot be retried here.',
+      'Không thể chạy lại lượt Ad Video tại đây.',
     ],
     'hideControl',
   ),
