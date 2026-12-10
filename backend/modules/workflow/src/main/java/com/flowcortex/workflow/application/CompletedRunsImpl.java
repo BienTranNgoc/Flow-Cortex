@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.application;
 
-import com.flowcortex.workflow.api.RunHistory;
+import com.flowcortex.workflow.api.CompletedRuns;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import java.util.Optional;
@@ -9,11 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class RunHistoryImpl implements RunHistory {
+class CompletedRunsImpl implements CompletedRuns {
 
     private final WorkflowRunRepository runs;
 
-    RunHistoryImpl(WorkflowRunRepository runs) {
+    CompletedRunsImpl(WorkflowRunRepository runs) {
         this.runs = runs;
     }
 
