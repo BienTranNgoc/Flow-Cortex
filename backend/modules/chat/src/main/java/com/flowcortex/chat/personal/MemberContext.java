@@ -6,7 +6,7 @@ import com.flowcortex.chat.memory.MemoryFactStore;
 import com.flowcortex.chat.memory.MemoryFactStore.Fact;
 import com.flowcortex.onboarding.api.OnboardingProfile;
 import com.flowcortex.onboarding.api.OnboardingProfiles;
-import com.flowcortex.workflow.api.RunHistory;
+import com.flowcortex.workflow.api.CompletedRuns;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -31,12 +31,12 @@ public class MemberContext {
 
     private final JdbcTemplate jdbcTemplate;
     private final OnboardingProfiles onboarding;
-    private final RunHistory runHistory;
+    private final CompletedRuns runHistory;
     private final MemoryFactStore facts;
     private final ChatMemorySwitch memorySwitch;
     private final ChatMemoryProperties memoryProperties;
 
-    MemberContext(JdbcTemplate jdbcTemplate, OnboardingProfiles onboarding, RunHistory runHistory,
+    MemberContext(JdbcTemplate jdbcTemplate, OnboardingProfiles onboarding, CompletedRuns runHistory,
             MemoryFactStore facts, ChatMemorySwitch memorySwitch, ChatMemoryProperties memoryProperties) {
         this.jdbcTemplate = jdbcTemplate;
         this.onboarding = onboarding;

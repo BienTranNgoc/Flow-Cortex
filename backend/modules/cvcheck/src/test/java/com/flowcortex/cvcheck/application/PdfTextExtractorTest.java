@@ -52,6 +52,24 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    void aMultiPagePdfSeparatesPagesWithLineFeedsOnly() throws IOException {
+        byte[] pdf;
+        try (PDDocument document = new PDDocument()) {
+            for (int i = 1; i <= 3; i++) {
+                PDPage page = new PDPage();
+                document.addPage(page);
+                writeText(document, page, "page-" + i);
+            }
+            pdf = save(document);
+        }
+
+        String extracted = PdfTextExtractor.extract(pdf);
+
+        assertThat(extracted).doesNotContain("\r");
+        assertThat(extracted).contains("page-1\npage-2\npage-3");
+    }
+
+    @Test
     void emptyBytesReturnsEmpty() throws IOException {
         assertThat(PdfTextExtractor.extract(new byte[0])).isEmpty();
         assertThat(PdfTextExtractor.extract(null)).isEmpty();
