@@ -16,9 +16,13 @@ class KnownStepTypesTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     private List<String> violationsOf(NewWorkflowStep... steps) {
+        return violationsOf(Set.of(), steps);
+    }
+
+    private List<String> violationsOf(Set<String> outputInputTypes, NewWorkflowStep... steps) {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
-                new KnownStepTypes.Definition(List.of(steps), Set.of("echo"), Set.of(), Set.of(), Set.of(), Set.of(),
-                        Map.of()));
+                new KnownStepTypes.Definition(List.of(steps), Set.of("echo", "reader"), Set.of(), Set.of(), Set.of(),
+                        Set.of(), Map.of(), outputInputTypes));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
@@ -57,6 +61,27 @@ class KnownStepTypesTest {
 
         assertThat(violationsOf(new NewWorkflowStep("first", "echo", null), review(config)))
                 .containsExactly("steps[1].config only a remote step reads outputInputs; 'qa.review' runs inline");
+    }
+
+    @Test
+    void anInlineTypeThatReadsOutputInputsAcceptsTheDeclarationWhileOtherInlineTypesStillRefuseIt() {
+        String config = "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"a.png\",\"inputKey\":\"a\"}]}";
+        NewWorkflowStep first = new NewWorkflowStep("first", "echo", null);
+
+        assertThat(violationsOf(Set.of("reader"), first, new NewWorkflowStep("read", "reader", null, config)))
+                .isEmpty();
+        assertThat(violationsOf(Set.of(), first, new NewWorkflowStep("read", "reader", null, config)))
+                .containsExactly("steps[1].config only a remote step reads outputInputs; 'reader' runs inline");
+        assertThat(violationsOf(Set.of("reader"), first, new NewWorkflowStep("again", "echo", null, config)))
+                .containsExactly("steps[1].config only a remote step reads outputInputs; 'echo' runs inline");
+    }
+
+    @Test
+    void anInlineTypeThatReadsOutputInputsStillHasItsDeclarationChecked() {
+        String config = "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"a.png\",\"inputKey\":\"a\"}]}";
+
+        assertThat(violationsOf(Set.of("reader"), new NewWorkflowStep("first", "echo", null),
+                new NewWorkflowStep("read", "reader", null, config))).isNotEmpty();
     }
 
     @Test

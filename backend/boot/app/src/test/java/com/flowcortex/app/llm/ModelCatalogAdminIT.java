@@ -73,6 +73,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("generate_video", "generate/generate"),
             Map.entry("generate_keyframe", "generate/generate"),
             Map.entry("tts", "generate/generate"),
+            Map.entry("image.gen", "generate/generate"),
             Map.entry("probe", "analyze/analyze"),
             Map.entry("extract_audio", "transform/edit"),
             Map.entry("align_audio", "transform/edit"),
@@ -188,14 +189,14 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededRowsAreTheTwentySixStepTypesWithTheirCategoryAndGroup() {
+    void theSeededRowsAreTheTwentySevenStepTypesWithTheirCategoryAndGroup() {
         Map<String, String> stored = new LinkedHashMap<>();
         jdbc.queryForList("SELECT capability, category, ui_group, ui_icon FROM capability_catalog").forEach(row -> {
             stored.put((String) row.get("capability"), row.get("category") + "/" + row.get("ui_group"));
             assertThat(row.get("ui_icon")).isNull();
         });
 
-        assertThat(stored).hasSize(26).containsExactlyInAnyOrderEntriesOf(SEEDED);
+        assertThat(stored).hasSize(27).containsExactlyInAnyOrderEntriesOf(SEEDED);
     }
 
     @Test

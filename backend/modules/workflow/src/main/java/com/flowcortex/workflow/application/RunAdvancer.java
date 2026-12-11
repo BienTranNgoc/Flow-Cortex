@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.media.api.MediaJobCompleted;
 import com.flowcortex.media.api.MediaJobProgressed;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
 import com.flowcortex.media.api.provider.ProviderKeyframeData;
@@ -782,7 +783,14 @@ class RunAdvancer {
         try {
             String stored = context.storedOutputs().isEmpty() ? null : json(context.storedOutputs());
             Instant now = clock.instant();
-            if (transactions.complete(context.runId(), context.stepId(), context.attempt(), output, stored, now)) {
+            // Registered inside the completion transaction, after its compare-and-set wins: a lost one leaves
+            // its objects unreferenced instead of listing them as the step's assets.
+            Runnable afterAccepted = executor.registersStoredOutputs()
+                    ? () -> registerOutputs(context.runId(), context.stepId(), context.stepOrder(),
+                            context.attempt(), context.storedOutputs())
+                    : () -> { };
+            if (transactions.complete(context.runId(), context.stepId(), context.attempt(), output, stored, now,
+                    afterAccepted)) {
                 LOG.info("Step finished: runId={} runStepId={} stepOrder={} type={} outcome=completed durationMs={}",
                         context.runId(), context.stepId(), context.stepOrder(), context.type(),
                         Duration.between(pickedUpAt, now).toMillis());
@@ -1002,13 +1010,17 @@ class RunAdvancer {
     }
 
     private void registerOutputs(MediaResult result, int stepOrder, short attempt) {
-        if (mediaJobs == null || result.outputs() == null || result.outputs().isEmpty()) {
+        registerOutputs(result.runId(), result.jobId(), stepOrder, attempt, result.outputs());
+    }
+
+    /** Registers the files a step recorded as its media assets; call it only inside the accepted completion. */
+    private void registerOutputs(UUID runId, UUID runStepId, int stepOrder, short attempt, List<MediaOutput> outputs) {
+        if (mediaJobs == null || outputs == null || outputs.isEmpty()) {
             return;
         }
-        WorkflowRun run = workflowRunRepository.findById(result.runId())
-                .orElseThrow(() -> new IllegalStateException("Workflow run disappeared: " + result.runId()));
-        mediaJobs.registerOutputs(run.getOwnerId(), result.runId(), result.jobId(), stepOrder, attempt,
-                result.outputs());
+        WorkflowRun run = workflowRunRepository.findById(runId)
+                .orElseThrow(() -> new IllegalStateException("Workflow run disappeared: " + runId));
+        mediaJobs.registerOutputs(run.getOwnerId(), runId, runStepId, stepOrder, attempt, outputs);
     }
 
     private void applyProgress(MediaProgress progress) {

@@ -57,7 +57,8 @@ class ImageProvidersConfig {
     }
 
     @Bean
-    ImageGeneration imageGeneration(List<ImageModelAdapter> adapters, List<RegisteredProvider> providers) {
-        return new ImageGenerationService(adapters, providers);
+    ImageGeneration imageGeneration(List<ImageModelAdapter> adapters, List<RegisteredProvider> providers,
+            ImageProperties properties) {
+        return new ImageGenerationService(adapters, providers, properties.deadline());
     }
 }

@@ -194,17 +194,32 @@ class CreditAccountsImpl implements CreditAccounts {
         if (!enabled) {
             return true;
         }
-        long cost = stepPrice(stepType, rates.findPricing(List.of(stepType)), Instant.now(clock));
+        return charge(userId, runId, runStepId, attempt, stepType,
+                stepPrice(stepType, rates.findPricing(List.of(stepType)), Instant.now(clock)));
+    }
+
+    @Override
+    @Transactional
+    public boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType,
+            List<RateLine> lines) {
+        if (!enabled) {
+            return true;
+        }
+        return charge(userId, runId, runStepId, attempt, stepType, estimateLines(lines));
+    }
+
+    /** The one ledger insert both {@code debitForStep} forms share: a zero cost writes nothing. */
+    private boolean charge(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType, long cost) {
         if (cost == 0) {
             return true;
         }
         if (ledger.debit(UUID.randomUUID(), userId, runId, runStepId, attempt, cost, Instant.now(clock)) == 1) {
-            LOG.info("Credits: outcome=debit userId={} runId={} stepId={} attempt={} amount={}", userId, runId,
-                    runStepId, attempt, cost);
+            LOG.info("Credits: outcome=debit userId={} runId={} stepId={} attempt={} type={} amount={}", userId,
+                    runId, runStepId, attempt, stepType, cost);
             return true;
         }
-        LOG.info("Credits: outcome=debit_refused userId={} runId={} stepId={} attempt={} amount={}", userId, runId,
-                runStepId, attempt, cost);
+        LOG.info("Credits: outcome=debit_refused userId={} runId={} stepId={} attempt={} type={} amount={}", userId,
+                runId, runStepId, attempt, stepType, cost);
         return false;
     }
 

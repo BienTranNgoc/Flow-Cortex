@@ -150,4 +150,12 @@ class ImageModelFactsTest {
         assertThat(all.get("imagen-4").maxCount()).isEqualTo(4);
         assertThat(all.get("ideogram").maxCount()).isEqualTo(4);
     }
+
+    @Test
+    void theModelKeysAreTheEightRunnableKeysAndEveryOneHasFacts() {
+        assertThat(ImageModelFacts.modelKeys()).containsExactly("ideogram-v3-default",
+                "ideogram-v3-quality", "ideogram-v3-turbo", "imagen-4", "nano-banana", "nano-banana-2", "nano-banana-2-lite",
+                "nano-banana-pro");
+        ImageModelFacts.modelKeys().forEach(key -> assertThat(ImageModelFacts.forModel(key)).as(key).isPresent());
+    }
 }
