@@ -66,7 +66,8 @@ class CardController {
     @ApiResponse(responseCode = "404", description = "chat-conversation-not-found or chat-message-not-found",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "chat-card-images-expired",
+    @ApiResponse(responseCode = "409", description = "chat-card-images-expired, chat-card-expired or "
+            + "chat-card-estimate-changed (the new price is in the estimate member); no run is started",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping(value = "/confirm", produces = MediaType.APPLICATION_JSON_VALUE)

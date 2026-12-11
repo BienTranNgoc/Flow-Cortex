@@ -154,7 +154,14 @@
     "running": "Starting…",
     "started": "Run started",
     "invalid": "Some details need fixing before this can run.",
-    "failed": "Could not start the run. Please try again."
+    "failed": "Could not start the run. Please try again.",
+    "estimateSteps": "Cost per step",
+    "expired": "This card expired. Ask again to get a fresh one.",
+    "validUntil": "Valid until {{time}}",
+    "askAgain": "Ask again",
+    "askAgainText": "Please prepare “{{name}}” again.",
+    "repriced": "The price changed to {{amount}} credits. Review it, then run again.",
+    "repricedGeneric": "The price changed. Review it, then run again."
   },
   "run": {
     "label": "Run",

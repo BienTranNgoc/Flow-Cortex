@@ -1,6 +1,6 @@
 import type { RunResponse, RunStepOutputResponse, RunStepResponse } from '@flow-cortex/api-client';
 import { looksLikeJson, orderedSteps, runProgress } from './runCanvasModel';
-import { parseStoryboardOutput, type StoryboardOutput } from './productVideoSchemas';
+import { parseStoryboardOutput, type StoryboardOutput } from './product-video/productVideoSchemas';
 import { stepKey, type StepState } from './stepDisplay';
 import { parseReport } from './stepOutputFields';
 

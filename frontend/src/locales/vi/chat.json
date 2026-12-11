@@ -154,7 +154,14 @@
     "running": "Đang bắt đầu…",
     "started": "Đã bắt đầu chạy",
     "invalid": "Một số thông tin cần sửa trước khi chạy.",
-    "failed": "Không bắt đầu được lượt chạy. Vui lòng thử lại."
+    "failed": "Không bắt đầu được lượt chạy. Vui lòng thử lại.",
+    "estimateSteps": "Chi phí từng bước",
+    "expired": "Thẻ này đã hết hạn. Hãy hỏi lại để nhận thẻ mới.",
+    "validUntil": "Có hiệu lực đến {{time}}",
+    "askAgain": "Hỏi lại",
+    "askAgainText": "Vui lòng chuẩn bị lại “{{name}}”.",
+    "repriced": "Giá đã đổi thành {{amount}} Credit. Hãy xem lại rồi chạy lại.",
+    "repricedGeneric": "Giá đã thay đổi. Hãy xem lại rồi chạy lại."
   },
   "run": {
     "label": "Lượt chạy",

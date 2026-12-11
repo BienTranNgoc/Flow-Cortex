@@ -18,11 +18,11 @@ import {
   useRevisionsQuery,
 } from './useWorkflows';
 import { isLostRace } from './lostRace';
-import { KeyframeReviewPanel } from './KeyframeReviewPanel';
+import { KeyframeReviewPanel } from './product-video/KeyframeReviewPanel';
 import { PickList, type PickChoice } from './PickList';
 import { QaReviewForm } from './QaReviewForm';
 import { decisionRefusal, fieldMessage, ownSentence } from './reviewRefusal';
-import { ScriptEditor } from './ScriptEditor';
+import { ScriptEditor } from './product-video/ScriptEditor';
 
 interface ReviewFormProps {
   runId: string;

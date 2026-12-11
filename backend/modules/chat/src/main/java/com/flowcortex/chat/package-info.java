@@ -11,6 +11,7 @@
                 "user :: api",
                 "llm :: api",
                 "workflow :: api",
+                "workflow :: runhistory",
                 "media :: api",
                 "realtime :: api",
                 "onboarding :: api",

@@ -9,15 +9,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.flowcortex.chat.config.ChatProperties;
+import com.flowcortex.chat.tools.ChatSurface;
+import com.flowcortex.chat.tools.SurfaceProfiles;
 import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.workflow.api.NewWorkflowStep;
+import com.flowcortex.workflow.api.WorkflowService;
+import com.flowcortex.workflow.api.WorkflowView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -43,6 +49,12 @@ class ChatTurnIT extends ChatItSupport {
 
     @Autowired
     private ChatProperties properties;
+
+    @Autowired
+    private SurfaceProfiles profiles;
+
+    @Autowired
+    private WorkflowService workflowService;
 
     record FirstMessage(String text, List<Att> attachments) {
     }
@@ -92,6 +104,93 @@ class ChatTurnIT extends ChatItSupport {
     }
 
     @Test
+    void aToolTheModelInventsIsRefusedAndTheTurnStillEndsDone() {
+        UserView owner = member("turn-unknown-tool");
+        UUID conversation = conversation(owner.id(), "Thread");
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(
+                new LlmChatOutcome.ToolCall("delete_everything", "{}", "sig-1"))), text("Trying."));
+        stub.script(finished(), text("I cannot do that."));
+
+        Sent sent = sendOk(login(owner.email()), conversation, "wipe it");
+        awaitStatus(sent.assistantMessageId(), "done");
+
+        assertThat(stub.requests).hasSize(2);
+        assertThat(stub.requests.get(1).turns()).contains(new LlmTurn.FunctionResult("delete_everything",
+                "{\"error\":\"tool-not-allowed\",\"tool\":\"delete_everything\"}"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM chat_message WHERE conversation_id = ? "
+                + "AND kind = 'card'", Integer.class, conversation)).isZero();
+    }
+
+    @Test
+    void aForbiddenToolNameIsRefusedAsNotAllowedAndNothingRuns() {
+        UserView owner = member("turn-forbidden-tool");
+        UUID conversation = conversation(owner.id(), "Thread");
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(
+                new LlmChatOutcome.ToolCall("start_run", "{\"workflowId\":\"" + UUID.randomUUID() + "\"}", "sig-1"))),
+                text("Trying."));
+        stub.script(finished(), text("I cannot start runs myself."));
+
+        Sent sent = sendOk(login(owner.email()), conversation, "run it now");
+        awaitStatus(sent.assistantMessageId(), "done");
+
+        assertThat(stub.requests).hasSize(2);
+        assertThat(stub.requests.get(1).turns()).contains(new LlmTurn.FunctionResult("start_run",
+                "{\"error\":\"tool-not-allowed\",\"tool\":\"start_run\"}"));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workflow_run WHERE owner_id = ?",
+                Integer.class, owner.id())).isZero();
+    }
+
+    @Test
+    void invalidToolArgumentsGoBackToTheModelWhichFixesThemAndTheTurnEndsDone() {
+        UserView owner = member("turn-invalid-args");
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID runId = UUID.randomUUID();
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(
+                new LlmChatOutcome.ToolCall("run_status", "{}", "sig-1"))), text("Checking."));
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(
+                new LlmChatOutcome.ToolCall("run_status", "{\"runId\":\"" + runId + "\"}", "sig-2"))));
+        stub.script(finished(), text("There is no such run."));
+
+        Sent sent = sendOk(login(owner.email()), conversation, "how is my run");
+        awaitStatus(sent.assistantMessageId(), "done");
+
+        assertThat(stub.requests).hasSize(3);
+        LlmTurn.FunctionResult first = (LlmTurn.FunctionResult) stub.requests.get(1).turns().getLast();
+        assertThat(first.name()).isEqualTo("run_status");
+        assertThat(first.resultJson()).startsWith("{\"error\":\"invalid-arguments\",\"tool\":\"run_status\","
+                + "\"problems\":[{\"path\":\"$.runId\"");
+        LlmTurn.FunctionResult second = (LlmTurn.FunctionResult) stub.requests.get(2).turns().getLast();
+        assertThat(second.resultJson()).contains("\"error\":\"not found\"");
+        assertThat(row(sent.assistantMessageId())).containsEntry("body", "Checking.\n\nThere is no such run.");
+    }
+
+    @Test
+    void aProposedRunPausesTheTurnWithAPricedExpiringCardAndTheFallbackLine() {
+        UserView owner = member("turn-pause");
+        UUID conversation = conversation(owner.id(), "Thread");
+        WorkflowView echo = workflowService.createWorkflow(admin.id(), "chat-pause-" + UUID.randomUUID(), true,
+                List.of(new NewWorkflowStep("say", "echo", null)));
+        stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(new LlmChatOutcome.ToolCall("propose_run",
+                "{\"workflowId\":\"" + echo.id() + "\",\"inputText\":\"say hi\"}", "sig-1"))));
+        stub.script(finished(), text("never asked for"));
+
+        Sent sent = sendOk(login(owner.email()), conversation, "make an echo");
+        awaitStatus(sent.assistantMessageId(), "done");
+
+        assertThat(stub.requests).hasSize(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT body FROM chat_message WHERE id = ?", String.class,
+                sent.assistantMessageId()))
+                .isEqualTo("Mình đã chuẩn bị một thẻ cho bạn. Hãy xem lại và xác nhận để bắt đầu.");
+        Map<String, Object> card = jdbcTemplate.queryForMap("SELECT payload->>'state' AS state, "
+                + "payload->>'expiresAt' AS expires_at, payload->'estimate'->>'totalCredits' AS total "
+                + "FROM chat_message WHERE conversation_id = ? AND kind = 'card'", conversation);
+        assertThat(card).containsEntry("state", "pending");
+        assertThat(Instant.parse((String) card.get("expires_at"))).isAfter(Instant.now().plusSeconds(25 * 60))
+                .isBefore(Instant.now().plusSeconds(31 * 60));
+        assertThat(card.get("total")).isNotNull();
+    }
+
+    @Test
     void memberTextReachesTheModelInsideDelimitersWithTheMarkersStrippedInTheRequestLanguage() {
         UserView owner = member("turn-prompt");
         UUID conversation = conversation(owner.id(), "Thread");
@@ -107,7 +206,9 @@ class ChatTurnIT extends ChatItSupport {
         assertThat(inner).doesNotContain("<<<").doesNotContain(">>>").contains("MESSAGE b").contains("c");
         assertThat(request.systemInstruction()).isNotBlank();
         assertThat(request.tools()).extracting(LlmTool::name)
-                .containsExactly("find_workflows", "propose_run", "run_status");
+                .containsExactly("find_workflows", "propose_run", "run_status", "list_my_runs",
+                        "get_workflow_inputs", "run_estimate");
+        assertThat(request.tools()).isEqualTo(profiles.declarations(ChatSurface.MEMBER_CHAT));
         assertThat(request.language()).isEqualTo("vi");
         assertThat(request.model()).isEqualTo(properties.model());
     }

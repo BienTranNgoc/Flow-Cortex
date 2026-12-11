@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(-1)
-class CatalogRunStartGuard implements RunStartGuard {
+public class CatalogRunStartGuard implements RunStartGuard {
 
     static final String CODE_SWITCHED_OFF = "CAPABILITY_SWITCHED_OFF";
     static final String CODE_MODEL_UNRESOLVED = "MODEL_UNRESOLVED";
@@ -34,7 +34,7 @@ class CatalogRunStartGuard implements RunStartGuard {
     private final ModelCatalog modelCatalog;
     private final StepExecutorRegistry registry;
 
-    CatalogRunStartGuard(ModelCatalog modelCatalog, StepExecutorRegistry registry) {
+    public CatalogRunStartGuard(ModelCatalog modelCatalog, StepExecutorRegistry registry) {
         this.modelCatalog = modelCatalog;
         this.registry = registry;
     }

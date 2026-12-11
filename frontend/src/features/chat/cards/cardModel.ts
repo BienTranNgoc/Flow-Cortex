@@ -15,12 +15,29 @@ export interface ProductFields {
 
 export type CardState = 'pending' | 'images-expired' | 'started';
 
+/** What one step of the workflow costs, as priced when the card was proposed. */
+export interface CardEstimateStep {
+  order: number;
+  type: string;
+  credits: number;
+}
+
+/** The price of a run: the total and each step, in step order. */
+export interface CardEstimate {
+  totalCredits: number;
+  steps: CardEstimateStep[];
+}
+
 /** A confirm card as the server stored it. */
 export interface CardModel {
   kind: 'run' | 'product_video';
   state: CardState;
   workflowName: string;
   estimatedCredits: number | null;
+  /** The priced breakdown; `null` for a card proposed while credits are off, or before cards were priced. */
+  estimate: CardEstimate | null;
+  /** When the card stops being confirmable (ISO time); `null` for a card from before cards expired. */
+  expiresAt: string | null;
   uploads: CardImage[];
   input: string;
   product: ProductFields;
@@ -45,6 +62,28 @@ function readUploads(value: unknown): CardImage[] {
   );
 }
 
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** A priced breakdown from a card or from a refused confirm; `null` unless it has a numeric total. */
+export function readEstimate(value: unknown): CardEstimate | null {
+  if (!isRecord(value) || !isCount(value.totalCredits)) return null;
+  const steps = Array.isArray(value.steps)
+    ? value.steps.flatMap((step): CardEstimateStep[] =>
+        isRecord(step) && isCount(step.credits) && typeof step.type === 'string'
+          ? [{ order: isCount(step.order) ? step.order : 0, type: step.type, credits: step.credits }]
+          : [],
+      )
+    : [];
+  return { totalCredits: value.totalCredits, steps };
+}
+
+/** The card's expiry as a time, or `null` when it has none or it is not a time. */
+export function expiryOf(card: Pick<CardModel, 'expiresAt'>): number | null {
+  if (card.expiresAt === null) return null;
+  const time = Date.parse(card.expiresAt);
+  return Number.isNaN(time) ? null : time;
+}
+
 function readState(value: unknown): CardState {
   return value === 'started' || value === 'images-expired' ? value : 'pending';
 }
@@ -60,7 +99,9 @@ export function readCard(payload: ChatMessage['payload']): CardModel | null {
     kind: payload.type === 'product_video' ? 'product_video' : 'run',
     state: readState(payload.state),
     workflowName,
-    estimatedCredits: typeof credits === 'number' && Number.isFinite(credits) ? credits : null,
+    estimatedCredits: isCount(credits) ? credits : null,
+    estimate: readEstimate(payload.estimate),
+    expiresAt: typeof payload.expiresAt === 'string' && payload.expiresAt !== '' ? payload.expiresAt : null,
     uploads: readUploads(payload.uploads),
     input: text(payload.input),
     product: {
