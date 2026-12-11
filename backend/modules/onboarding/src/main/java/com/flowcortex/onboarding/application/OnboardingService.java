@@ -18,7 +18,7 @@ import com.flowcortex.onboarding.infrastructure.OnboardingRepository;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.RunHistory;
+import com.flowcortex.workflow.api.CompletedRuns;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -43,13 +43,13 @@ public class OnboardingService {
     private static final String INVALID_CODE = "ONBOARDING_INVALID";
 
     private final OnboardingRepository repository;
-    private final RunHistory runHistory;
+    private final CompletedRuns runHistory;
     private final OnboardingSwitch onboardingSwitch;
     private final OnboardingSampleService sample;
     private final FirstResultService firstResults;
     private final Clock clock;
 
-    OnboardingService(OnboardingRepository repository, RunHistory runHistory, OnboardingSwitch onboardingSwitch,
+    OnboardingService(OnboardingRepository repository, CompletedRuns runHistory, OnboardingSwitch onboardingSwitch,
             OnboardingSampleService sample, FirstResultService firstResults, Clock clock) {
         this.repository = repository;
         this.runHistory = runHistory;
