@@ -189,11 +189,13 @@ class StepFailureTaxonomyTest {
         assertCategory("configuration", "workflow_call_cycle", "workflow_call_too_deep", "workflow_call_not_found",
                 "workflow_call_unsupported", "workflow_call_child_empty", "workflow_call_needs_upload",
                 "workflow_call_has_checkpoint", "workflow_call_invalid_config", "workflow_call_child_incomplete",
-                "workflow_call_child_connector_not_owner", "load_template_not_found", "load_template_invalid_template",
-                "connector_url_outside_base_url", "connector_invalid_request");
+                "workflow_call_child_connector_not_owner", "workflow_call_child_capability_off",
+                "load_template_not_found", "load_template_invalid_template", "connector_url_outside_base_url",
+                "connector_invalid_request");
         assertCategory("validation", "load_template_invalid_input", "load_template_missing_input",
                 "no_beats_detected");
-        assertCategory("unavailable", "workflow_call_unavailable", "connector_member_suspended",
+        assertCategory("unavailable", "workflow_call_unavailable", "workflow_call_child_model_unresolved",
+                "connector_member_suspended",
                 "connector_turned_off", "connector_not_connected", "connector_usage_disabled",
                 "connector_reconnect_needed");
         assertCategory("processing", "workflow_call_child_failed", "workflow_call_child_cancelled",
@@ -202,6 +204,13 @@ class StepFailureTaxonomyTest {
                 "connector_refused");
         assertCategory("quota_exceeded", "connector_rate_limited");
         assertCategory("timeout", "provider_timeout");
+    }
+
+    @Test
+    void theTwoCatalogChildCodesAreSystemFaults() {
+        assertThat(StepFailureTaxonomy.recordFor("workflow_call_child_capability_off").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("workflow_call_child_model_unresolved").source())
+                .isEqualTo("system");
     }
 
     @Test

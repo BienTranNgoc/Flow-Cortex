@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -70,6 +71,10 @@ class AdminAiCatalogController {
         CapabilityDraft draft() {
             return new CapabilityDraft(category, uiGroup, uiIcon);
         }
+    }
+
+    @Schema(name = "CatalogCapabilitySwitchRequest")
+    record CapabilitySwitchRequest(@NotNull Boolean enabled) {
     }
 
     @Schema(name = "CatalogModelCreateRequest")
@@ -144,6 +149,22 @@ class AdminAiCatalogController {
     @PutMapping(value = "/capabilities/{capability}", produces = MediaType.APPLICATION_JSON_VALUE)
     CapabilityView replaceCapability(@PathVariable String capability, @Valid @RequestBody CapabilityRequest body) {
         return catalog.replaceCapability(capability, body.draft());
+    }
+
+    @Operation(operationId = "switchAdminAiCatalogCapability")
+    @ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "400", description = "validation-failed (errors)",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "capability-not-found",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @AdminAudit(value = "capability_catalog.switch", resourceParam = "capability", capture = {"enabled"})
+    @RequirePermission(Permission.AI_MODEL_UPDATE)
+    @PutMapping(value = "/capabilities/{capability}/enabled", produces = MediaType.APPLICATION_JSON_VALUE)
+    CapabilityView switchCapability(@PathVariable String capability,
+            @Valid @RequestBody CapabilitySwitchRequest body) {
+        return catalog.switchCapability(capability, body.enabled());
     }
 
     @Operation(operationId = "listAdminAiCatalogModels")

@@ -218,7 +218,8 @@ class StepExecutorRegistryTest {
                 "{\"child\":{\"type\":\"inline.extra\"}}");
         var definition = new KnownStepTypes.Definition(List.of(iterate),
                 Stream.concat(withExtra.knownTypes().stream(), Stream.of("iterate")).collect(Collectors.toSet()),
-                Set.of(), Set.of(), withExtra.ingestTypes(), withExtra.iterateChildTypes(), Map.of());
+                Set.of(), Set.of(), withExtra.ingestTypes(), withExtra.iterateChildTypes(), Map.of(),
+                Map.of());
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Set<ConstraintViolation<KnownStepTypes.Definition>> violations = factory.getValidator().validate(definition);
 

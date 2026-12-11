@@ -56,6 +56,32 @@ class BatchRefusalsTest {
     }
 
     @Test
+    void aCatalogRefusalCancelsTheBatchAsWorkflowUnavailable() {
+        Throwable[] refusals = {
+                new UnprocessableEntityException(new LocalizedMessage("workflow.catalog.switchedOff", 2, "echo"),
+                        CatalogRunStartGuard.CODE_SWITCHED_OFF),
+                new UnprocessableEntityException(
+                        new LocalizedMessage("workflow.catalog.modelUnresolved", 1, "NO_MODEL", "echo"),
+                        CatalogRunStartGuard.CODE_MODEL_UNRESOLVED)};
+
+        for (Throwable refusal : refusals) {
+            Outcome outcome = BatchRefusals.classify(refusal, 0);
+
+            assertThat(outcome.action()).as(refusal.getMessage()).isEqualTo(Action.CANCEL_BATCH);
+            assertThat(outcome.reason()).isEqualTo(BatchStatus.CANCEL_WORKFLOW_UNAVAILABLE);
+        }
+    }
+
+    @Test
+    void theCatalogNotBeingLoadedStillPausesAsUnavailable() {
+        Outcome outcome = BatchRefusals.classify(new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                new LocalizedMessage("catalog.unavailable")), 0);
+
+        assertThat(outcome.action()).isEqualTo(Action.PAUSE);
+        assertThat(outcome.reason()).isEqualTo(BatchStatus.PAUSE_UNAVAILABLE);
+    }
+
+    @Test
     void anotherFourHundredFailsOnlyTheRowWithItsCodeAndAThreeHundredCharacterMessage() {
         String longArgument = "x".repeat(500);
         Outcome unprocessable = BatchRefusals.classify(new UnprocessableEntityException(

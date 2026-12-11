@@ -1951,6 +1951,42 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/enabled:
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: switchAdminAiCatalogCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCapabilitySwitchRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/account-deletion/block-conditions/{key}:
     put:
       tags:
@@ -16448,7 +16484,11 @@ components:
           type:
           - string
           - "null"
+        enabled:
+          type: boolean
         registered:
+          type: boolean
+        modelRouted:
           type: boolean
         modelCount:
           type: integer
@@ -16456,6 +16496,8 @@ components:
         enabledModelCount:
           type: integer
           format: int64
+        resolution:
+          $ref: "#/components/schemas/CatalogResolution"
         createdAt:
           type: string
           format: date-time
@@ -16466,11 +16508,30 @@ components:
       - capability
       - category
       - createdAt
+      - enabled
       - enabledModelCount
       - modelCount
+      - modelRouted
       - registered
+      - resolution
       - uiGroup
       - updatedAt
+    CatalogResolution:
+      type: object
+      properties:
+        status:
+          type: string
+        modelKey:
+          type:
+          - string
+          - "null"
+        runnableModelKeys:
+          type: array
+          items:
+            type: string
+      required:
+      - runnableModelKeys
+      - status
     CatalogModelReplaceRequest:
       type: object
       properties:
@@ -16520,6 +16581,13 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        adapterStatus:
+          type: string
+          enum:
+          - PROVIDER_NOT_REGISTERED
+          - PROVIDER_NOT_CONFIGURED
+          - MODEL_NOT_ACCEPTED
+          - READY
         descriptor:
           type: "null"
           $ref: "#/components/schemas/ModelDescriptor"
@@ -16530,6 +16598,7 @@ components:
           type: string
           format: date-time
       required:
+      - adapterStatus
       - capability
       - createdAt
       - enabled
@@ -16632,6 +16701,13 @@ components:
       required:
       - knob
       - values
+    CatalogCapabilitySwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     DeletionBlockConditionUpdate:
       type: object
       properties:

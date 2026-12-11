@@ -62,7 +62,8 @@ class WorkflowVersionServiceImplTest {
     private final WorkflowVersionServiceImpl service = new WorkflowVersionServiceImpl(workflowRepository,
             workflowStepRepository, versionRepository, pinRepository,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository), registry);
 
     {

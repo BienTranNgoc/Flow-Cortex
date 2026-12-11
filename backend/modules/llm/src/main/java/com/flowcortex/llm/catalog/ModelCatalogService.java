@@ -1,9 +1,13 @@
 package com.flowcortex.llm.catalog;
 
+import com.flowcortex.llm.api.AdapterStatus;
 import com.flowcortex.llm.api.ModelDescriptor;
 import com.flowcortex.llm.api.ModelDescriptors;
+import com.flowcortex.llm.api.ModelResolution;
+import com.flowcortex.llm.api.ModelResolution.ModelLess;
+import com.flowcortex.llm.api.ModelResolution.Refused;
+import com.flowcortex.llm.api.ModelResolution.Resolved;
 import com.flowcortex.llm.catalog.CatalogCoverage.Coverage;
-import com.flowcortex.llm.catalog.CatalogModelRepository.ModelCount;
 import com.flowcortex.llm.catalog.ModelRowRules.ModelRowDraft;
 import com.flowcortex.llm.catalog.ModelRowRules.Operation;
 import com.flowcortex.llm.registry.ProviderRegistry;
@@ -14,9 +18,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -24,8 +30,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The admin's capability and model catalog: validation through {@link ModelRowRules}, then one write per call.
- * Nothing at runtime reads the rows yet; they are display and curation data.
+ * The admin's capability and model catalog: validation through {@link ModelRowRules}, then one write per call,
+ * which publishes {@link CatalogChanged} so the in-memory snapshot reloads once the write commits. The views
+ * compute resolution and adapter state from the rows read in the request's own transaction, never from the
+ * snapshot, so a write shows at once on every instance.
  */
 @Service
 public class ModelCatalogService {
@@ -37,15 +45,18 @@ public class ModelCatalogService {
     private final ProviderRegistry providers;
     private final ModelDescriptors descriptors;
     private final DeclaredCapabilities declared;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     ModelCatalogService(CatalogCapabilityRepository capabilities, CatalogModelRepository models,
-            ProviderRegistry providers, ModelDescriptors descriptors, DeclaredCapabilities declared, Clock clock) {
+            ProviderRegistry providers, ModelDescriptors descriptors, DeclaredCapabilities declared,
+            ApplicationEventPublisher events, Clock clock) {
         this.capabilities = capabilities;
         this.models = models;
         this.providers = providers;
         this.descriptors = descriptors;
         this.declared = declared;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -59,11 +70,25 @@ public class ModelCatalogService {
             @Schema(requiredMode = RequiredMode.REQUIRED) String category,
             @Schema(requiredMode = RequiredMode.REQUIRED) String uiGroup,
             @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) String uiIcon,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean registered,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean modelRouted,
             @Schema(requiredMode = RequiredMode.REQUIRED) long modelCount,
             @Schema(requiredMode = RequiredMode.REQUIRED) long enabledModelCount,
+            @Schema(requiredMode = RequiredMode.REQUIRED) CatalogResolution resolution,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt) {
+    }
+
+    /**
+     * What the runtime would do for the capability with no pin: {@code status} is {@code MODEL_LESS},
+     * {@code RESOLVED} or the refusal code of the resolution rules; {@code modelKey} is set only when resolved.
+     */
+    @Schema(name = "CatalogResolution")
+    public record CatalogResolution(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String status,
+            @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) String modelKey,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<String> runnableModelKeys) {
     }
 
     /** Every capability row, plus the declared capabilities that have no row. */
@@ -84,6 +109,7 @@ public class ModelCatalogService {
             @Schema(requiredMode = RequiredMode.REQUIRED) String mode,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean notImplemented,
+            @Schema(requiredMode = RequiredMode.REQUIRED) AdapterStatus adapterStatus,
             @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) ModelDescriptor descriptor,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt) {
@@ -92,24 +118,40 @@ public class ModelCatalogService {
     @Transactional(readOnly = true)
     public CapabilityList capabilities() {
         List<CatalogCapability> rows = capabilities.findAllByOrderByCategoryAscCapabilityAsc();
-        Map<String, ModelCount> counts = counts();
+        Map<String, List<ModelRow>> rowsByCapability = rowsByCapability();
         Coverage coverage = CatalogCoverage.assemble(rows.stream().map(CatalogCapability::capability).toList(),
                 declared.declared());
         return new CapabilityList(
-                rows.stream().map(row -> capabilityView(row, coverage.isRegistered(row.capability()), counts)).toList(),
+                rows.stream().map(row -> capabilityView(row, coverage.isRegistered(row.capability()),
+                        rowsByCapability.getOrDefault(row.capability(), List.of()))).toList(),
                 coverage.uncatalogued());
     }
 
     @Transactional(readOnly = true)
     public CapabilityView capability(String capability) {
-        return capabilityView(requireCapability(capability), declared.declared().contains(capability), counts());
+        return capabilityView(requireCapability(capability), declared.declared().contains(capability),
+                modelRows(capability));
     }
 
     @Transactional
     public CapabilityView replaceCapability(String capability, CapabilityDraft draft) {
         CatalogCapability row = requireCapability(capability);
         row.replace(draft.category(), draft.uiGroup(), draft.uiIcon(), clock.instant());
-        return capabilityView(capabilities.save(row), declared.declared().contains(capability), counts());
+        CapabilityView view = capabilityView(capabilities.save(row), declared.declared().contains(capability),
+                modelRows(capability));
+        changed();
+        return view;
+    }
+
+    /** Sets the switch; a value the row already holds leaves {@code updatedAt} as it is. */
+    @Transactional
+    public CapabilityView switchCapability(String capability, boolean enabled) {
+        CatalogCapability row = requireCapability(capability);
+        row.switchTo(enabled, clock.instant());
+        CapabilityView view = capabilityView(capabilities.save(row), declared.declared().contains(capability),
+                modelRows(capability));
+        changed();
+        return view;
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +179,7 @@ public class ModelCatalogService {
             throw new LlmProblemException(HttpStatus.CONFLICT, "catalog-model-exists",
                     new LocalizedMessage("llm.problem.catalogModelExists", draft.modelKey()));
         }
+        changed();
         return modelView(requireModel(capability, draft.modelKey()));
     }
 
@@ -146,12 +189,15 @@ public class ModelCatalogService {
         validated(draft, Operation.REPLACE);
         row.replace(draft.providerKey(), draft.vendorLabel(), draft.makerLabel(), draft.mode(), draft.enabled(),
                 draft.notImplemented(), clock.instant());
-        return modelView(models.save(row));
+        ModelView view = modelView(models.save(row));
+        changed();
+        return view;
     }
 
     @Transactional
     public void deleteModel(String capability, String modelKey) {
         models.delete(requireModel(capability, modelKey));
+        changed();
     }
 
     /** Every code-defined descriptor, ordered by id. */
@@ -167,19 +213,46 @@ public class ModelCatalogService {
         }
     }
 
-    private Map<String, ModelCount> counts() {
-        Map<String, ModelCount> byCapability = new HashMap<>();
-        for (ModelCount count : models.countByCapability()) {
-            byCapability.put(count.getCapability(), count);
+    /** The snapshot reloads after the surrounding transaction commits. */
+    private void changed() {
+        events.publishEvent(new CatalogChanged());
+    }
+
+    /** Every model row, grouped by capability in one query; a capability without rows is absent. */
+    private Map<String, List<ModelRow>> rowsByCapability() {
+        Map<String, List<ModelRow>> byCapability = new LinkedHashMap<>();
+        for (CatalogModelRepository.ModelFields fields : models.findAllByOrderByCapabilityAscModelKeyAsc()) {
+            ModelRow row = ModelRow.of(fields);
+            byCapability.computeIfAbsent(row.capability(), key -> new ArrayList<>()).add(row);
         }
         return byCapability;
     }
 
-    private CapabilityView capabilityView(CatalogCapability row, boolean registered, Map<String, ModelCount> counts) {
-        ModelCount count = counts.get(row.capability());
-        return new CapabilityView(row.capability(), row.category(), row.uiGroup(), row.uiIcon(), registered,
-                count == null ? 0 : count.getTotal(), count == null ? 0 : count.getEnabled(), row.createdAt(),
-                row.updatedAt());
+    private List<ModelRow> modelRows(String capability) {
+        return models.findFieldsByCapabilityOrderByModelKeyAsc(capability).stream().map(ModelRow::of).toList();
+    }
+
+    private CapabilityView capabilityView(CatalogCapability row, boolean registered, List<ModelRow> rows) {
+        return new CapabilityView(row.capability(), row.category(), row.uiGroup(), row.uiIcon(), row.enabled(),
+                registered, declared.modelRouted().contains(row.capability()), rows.size(),
+                rows.stream().filter(ModelRow::enabled).count(), resolution(row.capability(), row.enabled(), rows),
+                row.createdAt(), row.updatedAt());
+    }
+
+    /** The runtime's no-pin answer over the rows this request read, through a one-capability snapshot. */
+    private CatalogResolution resolution(String capability, boolean on, List<ModelRow> rows) {
+        CatalogSnapshot snapshot = CatalogSnapshot.of(Map.of(capability, on), rows);
+        ModelResolution outcome = ModelResolver.resolve(capability, null, snapshot, this::adapterStatus);
+        return switch (outcome) {
+            case Resolved resolved ->
+                new CatalogResolution("RESOLVED", resolved.modelKey(), List.of(resolved.modelKey()));
+            case ModelLess modelLess -> new CatalogResolution("MODEL_LESS", null, List.of());
+            case Refused refused -> new CatalogResolution(refused.code().name(), null, refused.runnableModelKeys());
+        };
+    }
+
+    private AdapterStatus adapterStatus(ModelRow row) {
+        return AdapterReadiness.of(row.providerKey(), row.modelKey(), providers::find);
     }
 
     private ModelView modelView(CatalogModel row) {
@@ -187,7 +260,8 @@ public class ModelCatalogService {
                 ? descriptors.describe(row.modelKey()).orElse(null)
                 : null;
         return new ModelView(row.capability(), row.modelKey(), row.providerKey(), row.vendorLabel(),
-                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(), descriptor, row.createdAt(),
+                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(),
+                AdapterReadiness.of(row.providerKey(), row.modelKey(), providers::find), descriptor, row.createdAt(),
                 row.updatedAt());
     }
 

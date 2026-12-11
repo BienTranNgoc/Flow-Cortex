@@ -34,6 +34,7 @@ const ENTRY: CatalogModel = {
   mode: 'text',
   enabled: true,
   notImplemented: false,
+  adapterStatus: 'READY',
   createdAt: '2026-11-20T00:00:00Z',
   updatedAt: '2026-11-20T00:00:00Z',
 };

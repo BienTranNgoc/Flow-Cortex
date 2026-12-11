@@ -1,5 +1,6 @@
 package com.flowcortex.workflow.application.productvideo;
 
+import com.flowcortex.workflow.application.CatalogRunStartGuard;
 import com.flowcortex.workflow.application.HumanSteps;
 import com.flowcortex.workflow.application.ReviewSettings;
 import com.flowcortex.workflow.application.RunStartGuards;
@@ -18,6 +19,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.llm.api.CapabilityState;
+import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaJobs;
@@ -25,6 +28,7 @@ import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.UploadPurpose;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ProductVideoDraft;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard;
@@ -330,6 +334,44 @@ class ProductVideoServiceTest {
         assertThat(steps.getValue().get(1).getConfig())
                 .contains("\"scenePreset\":\"bg-studio-minimal\"")
                 .contains("\"sceneNote\":\"Ánh sáng mềm\"");
+    }
+
+    @Test
+    void aSwitchedOffKeyframeCapabilityRefusesTheRegenerationAndLeavesTheReviewPending() {
+        UUID ownerId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        Instant now = Instant.now();
+        WorkflowRun run = new WorkflowRun(runId, ProductVideoWorkflow.MC_ID, ownerId, "{}", now);
+        run.markWaitingApproval();
+        RunStep keyframeStep = new RunStep(UUID.randomUUID(), runId, (short) 5, "generate_keyframe", null,
+                "{\"profile\":\"vertical_ad_keyframe_v1\"}", null);
+        keyframeStep.markRunning(now);
+        keyframeStep.markCompleted("{}", "{\"keyframe\":\"old\"}", now);
+        RunStep checkpointStep = new RunStep(UUID.randomUUID(), runId, (short) 6, HumanSteps.APPROVAL_CHECKPOINT,
+                null, "{\"kind\":\"keyframe_review\"}", "{step:5}");
+        ReviewTask pendingTask = new ReviewTask(UUID.randomUUID(), runId, checkpointStep.getId(),
+                "approval", "{\"keyframe\":\"old\"}", now, now.plusSeconds(3600), null);
+        ModelCatalog catalog = mock(ModelCatalog.class);
+        when(catalog.capabilityState("generate_keyframe")).thenReturn(CapabilityState.OFF);
+        when(media.isEnabled()).thenReturn(true);
+        when(runs.findByIdAndOwnerId(runId, ownerId)).thenReturn(Optional.of(run));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(List.of(keyframeStep, checkpointStep));
+        when(reviewTasks.findByRunStepId(checkpointStep.getId())).thenReturn(Optional.of(pendingTask));
+        WorkflowStep keyframeDef = configured(5, "generate_keyframe", keyframeStep.getConfig(), null);
+        when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(ProductVideoWorkflow.MC_ID))
+                .thenReturn(List.of(keyframeDef));
+        ProductVideoService service = new ProductVideoService(workflows, workflowSteps, runs, runSteps, inputs,
+                reviewTasks, stubPresetCatalog(), media, registry, events, runUpdates, transactions,
+                new RunStartGuards(List.of(new CatalogRunStartGuard(catalog, registry))),
+                Tracer.NOOP, RunViewFactsFactories.insightOff(), true, true, true);
+
+        assertThatThrownBy(() -> service.regenerateKeyframe(runId, ownerId, null, null, false))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("CAPABILITY_SWITCHED_OFF"));
+
+        verify(reviewTasks, never()).delete(any());
+        assertThat(keyframeStep.getAttempt()).isEqualTo((short) 1);
+        assertThat(run.getStatus()).isEqualTo(RunStatus.WAITING_APPROVAL);
     }
 
     @Test
