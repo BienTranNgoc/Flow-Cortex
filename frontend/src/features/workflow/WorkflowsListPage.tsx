@@ -13,6 +13,7 @@ import { useMeQuery } from '../auth/useAuth';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
+import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
@@ -126,9 +127,12 @@ export function WorkflowsListPage() {
           />
         }
         actions={
-          <Link to="/builder/dashboard" className="action-link">
-            {t('workflow.builderDashboard.linkLabel')}
-          </Link>
+          <>
+            <Link to="/builder/dashboard" className="action-link">
+              {t('workflow.builderDashboard.linkLabel')}
+            </Link>
+            <NewWorkflowButton />
+          </>
         }
       />
 

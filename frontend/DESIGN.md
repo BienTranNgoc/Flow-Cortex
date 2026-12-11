@@ -234,6 +234,44 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Forms and dialogs: native modal on `paper-3`; fields are `input-bg` with an `input-border` edge, `red` edge and message when refused; the text counter is `ink-3` and turns `red` over the limit; refusals with no field of their own show as one `red` on `red-soft` message above the buttons. An upload shows "Sending n%" with a determinate progress, then "Saving to Drive…" with an indeterminate one while Cancel holds.
 - Controls keep `control-h`, and `hit-min` on coarse pointers or below 1024px.
 
+### Workflow builder
+
+- Layout: `/workflows/:id/edit` is one column up to 767px (the step panel opens below the list) and two equal columns from 768px (list and panel side by side); the page is capped at `content-max` and never scrolls sideways. The list and the panel are `paper-2` blocks with a `card-edge` edge and `md` radius.
+- Step rows: `paper-3` fill, `line` edge, `md` radius, in an ordered list; order in `ink-3` with tabular figures, name in `ink` semibold, type label in `ink-3`; the selected row has a `primary` edge and `aria-current`. A remote step carries a bordered "Remote" text mark (`line-2` edge, `ink-2`), so it is never told apart by colour alone.
+- Row buttons: Move up, Move down, Edit and Delete keep the global 44px target; a move at an end uses `aria-disabled` (flat `paper-3`, `ink-4`) so focus stays on the button that was just used.
+- Dialogs (new workflow, add step): native modal on `paper-3` with a `line` edge, `md` radius and `shadow`, `min(28rem, 100vw − 2rem)` wide, the palette `min(40rem, …)`; focus starts on the name or search field and returns to the opener. The delete confirmations reuse the Drive confirm dialog.
+- Palette: step types as wrapping buttons grouped under Basic, Media, AI and Review headings; the count of listed types is a polite status line in `ink-3`; while the capabilities load a Skeleton stands in for the list.
+- Fields and refusals: inputs are `input-bg` with an `input-border` edge and a `red` edge when `aria-invalid`; a refusal is a `red` line linked by `aria-describedby`, with the server's own sentence below it in `ink-2`. The raw settings field is monospace, resizes vertically only and keeps the typed text when it is not valid.
+- States: default, hover, `focus-visible` (`primary` 2px outline), disabled or `aria-disabled`, busy (`aria-busy`, the label changes to the progressive form) and error are covered for every control; moves, deletes and refusals are announced in a polite live region.
+
+### Workflow builder publish
+
+- Visibility choice: a bordered group (`card-edge` edge, `md` radius) of three radios, Private, Unlisted and Public, each row at least the 44px target with its effect line in `ink-3`; the effect is text, never colour alone.
+- Link expiry: a `datetime-local` field on `input-bg` with an `input-border` edge, shown only for Unlisted; a refusal turns the edge `red` and adds a `red` line linked by `aria-describedby`.
+- Outcome: the Apply button shows the progressive label and `aria-busy` while sending; the result is a polite status line in `ink-2`.
+- Readiness: a line in `ink-2` under the status line, "Ready to run" or "N things to fix" with one row per fault (step order and name, the server's sentence, a "Go to step" button); a count change is spoken in a polite live region. Loading is a Skeleton row in a busy region, a failed read an error StatusBlock with Retry.
+- Publish: Publish and Unpublish are plain buttons; when not ready Publish is `aria-disabled` and its reason ("N things to fix first" or "Readiness unknown") sits beside it in `ink-2`, linked by `aria-describedby`. The dialog is the shared `wb-dialog` shell with the visibility, the cost line when there is one, Cancel and the confirm button.
+- Unavailable step type: a type the server cannot run now stays in the palette with `aria-disabled` and a line in `ink-2` below its name, never hidden and never told by colour alone.
+
+### Workflow builder canvas
+
+- View switch: two buttons, List and Canvas, with `aria-pressed`; the pressed one takes a `primary` edge and `primary-soft` fill. Canvas is the default from 768px, List below; in Canvas the list folds into a `details` row under the diagram.
+- Stage: `paper-2` fill, `line` edge, `lg` radius, 24rem high, dot background in `line`; React Flow variables are pointed at tokens, so both themes follow. Nodes sit on one row at the pitch and width of the run canvas and are never saved.
+- Node: a button on `paper-3` with a `line` edge, a 4px `line-2` start edge and `lg` radius; order in `ink-3`, name in `ink` semibold, type label in `ink-3`, a bordered "Remote" text mark for remote steps. Selected: `primary` edge and the `focus-ring` shadow. Focus-visible: 2px `primary` outline.
+- Problem badge: `red` on `red-soft` with a `red` edge, a warning icon and the count; the kind of each problem is visually hidden text, so a badge never relies on colour.
+- Edges, told apart by pattern and label, never colour alone: next step solid, "reads" dashed, "output" dotted, all in `edge` (3:1 against `paper-2`); non-adjacent and read edges arc over the row, and the label sits on the arc in `ink-2` with a `paper-2` halo. The legend under the diagram repeats the three patterns with their names.
+- Handles: the hit area is the 44px `target-min` square straddling the node edge; the visible dot is 12px, `paper-2` with a `line-2` edge that turns `primary` on hover. Zoom, fit and the Reads from choices keep the 44px target on every width.
+- Motion: only `transform` and `opacity` change. Nodes slide back to their place over `dur-quick`; under `prefers-reduced-motion: reduce` transitions are off and Fit and zoom use duration 0.
+- Summary: "N problems in M steps" in `red` above the diagram with a link to the first affected node, in a polite live region; when the last problem goes the line empties and a hidden status says "No problems".
+- Insert: each node carries a "Insert step here" icon button in the gap after it, a 44px `target-min` square on `paper-3` with a `line` edge and `md` radius, its edge turning `primary` on hover; it is outside the Tab order (a node takes `A` instead) and its accessible name says which step it follows.
+
+### Workflow builder tools
+
+- History row: Undo, Redo and Keyboard shortcuts are plain buttons in a labelled group above the view switch; Undo and Redo use `aria-disabled` (`ink-4`, not-allowed cursor) when there is nothing to replay, so focus stays on the button just used. Each replay is announced in the polite status line ("Undone: ...").
+- Shortcuts dialog: a native modal in the same `wb-dialog` shell, a description list with each key combination in a `kbd` and its action beside it, rows separated by a `line` rule; focus starts on Close and returns to the opener.
+- Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
+- Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
+
 ### Explore
 
 - Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.

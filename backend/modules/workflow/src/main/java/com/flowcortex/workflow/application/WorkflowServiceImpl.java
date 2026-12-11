@@ -11,6 +11,7 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
+import com.flowcortex.workflow.api.InvalidStepPositionException;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
@@ -243,6 +244,14 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
                     Map.of("steps", new LocalizedMessage("workflow.definitionStep.tooMany")));
         }
         requireObjectConfig(step.config());
+        if (step.position() != null) {
+            if (step.position() < 1 || step.position() > last + 1) {
+                throw new InvalidStepPositionException(new LocalizedMessage("workflow.definitionStep.positionInvalid"));
+            }
+            if (step.position() <= last) {
+                return insertStep(workflow, step, step.position());
+            }
+        }
         List<NewWorkflowStep> definition = new ArrayList<>(WorkflowWriteAccess.definitionOf(stepsOf(workflow)));
         definition.add(new NewWorkflowStep(step.name(), step.type(), step.inputRef(), step.config()));
         writeAccess.validateDefinition(definition);
@@ -254,6 +263,37 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
 
         WorkflowStep saved = workflowStepRepository.save(new WorkflowStep(newId, workflow.getId(),
                 (short) (last + 1), step.name(), step.type(), step.inputRef(), step.config()));
+        return WorkflowMapper.toStepView(saved, registry::isRemote);
+    }
+
+    /**
+     * Places a step before the one now at {@code position}: later steps move up one and the references to them
+     * follow, the same renumbering a delete or a reorder does. The new step's own reference is read against the list
+     * as it will be, so it must name an earlier step than {@code position}.
+     */
+    private WorkflowStepView insertStep(Workflow workflow, NewStep step, int position) {
+        List<WorkflowStep> steps = stepsOf(workflow);
+        StepRenumbering.Plan plan = StepRenumbering.forInsert(rowsOf(steps), position);
+        UUID newId = UUID.randomUUID();
+        List<NewWorkflowStep> definition = new ArrayList<>(definitionOfPlan(plan.rows()));
+        definition.add(position - 1, new NewWorkflowStep(step.name(), step.type(), step.inputRef(), step.config()));
+        writeAccess.validateDefinition(definition);
+        List<StepReferences.Step> after = new ArrayList<>(plan.rows().stream()
+                .map(planned -> new StepReferences.Step(planned.row().id(), planned.row().order(),
+                        planned.row().name(), planned.row().inputRef()))
+                .toList());
+        after.add(position - 1, new StepReferences.Step(newId, position, step.name(), step.inputRef()));
+        requireReferencesIntact(referenceStepsOf(steps), after, newId);
+
+        List<StepRenumbering.Planned> moved = plan.rows().stream().filter(StepRenumbering.Planned::orderChanged)
+                .toList();
+        workflowStepRepository.parkOrders(workflow.getId(), moved.stream().map(planned -> planned.row().id()).toList());
+        for (StepRenumbering.Planned planned : moved) {
+            workflowStepRepository.setOrder(planned.row().id(), (short) planned.row().order());
+        }
+        applyReferenceRewrites(workflow, plan.rows());
+        WorkflowStep saved = workflowStepRepository.save(new WorkflowStep(newId, workflow.getId(), (short) position,
+                step.name(), step.type(), step.inputRef(), step.config()));
         return WorkflowMapper.toStepView(saved, registry::isRemote);
     }
 

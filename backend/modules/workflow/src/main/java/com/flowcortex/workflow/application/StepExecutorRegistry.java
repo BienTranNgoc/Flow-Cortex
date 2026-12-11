@@ -154,6 +154,12 @@ class StepExecutorRegistry {
         return byType.keySet();
     }
 
+    /** Every registered type that may not run now, sorted; a workflow using one is refused at run start. */
+    List<String> unavailableTypes() {
+        return byType.values().stream().filter(executor -> !executor.available()).map(StepExecutor::type).sorted()
+                .toList();
+    }
+
     Set<String> remoteTypes() {
         return byType.keySet().stream().filter(this::isRemote).collect(Collectors.toUnmodifiableSet());
     }

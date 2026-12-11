@@ -9881,6 +9881,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReviewSummaryResponse"
+  /api/v1/workflows/{id}/readiness:
+    get:
+      tags:
+      - workflow-readiness-controller
+      operationId: getWorkflowReadiness
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReadinessResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/workflows/{id}/link-grants:
     get:
       tags:
@@ -16874,6 +16911,9 @@ components:
           minLength: 0
         config:
           type: string
+        position:
+          type: integer
+          format: int32
       required:
       - type
     EditableFieldResponse:
@@ -21198,6 +21238,45 @@ components:
       required:
       - distribution
       - total
+    Fault:
+      type: object
+      properties:
+        stepOrder:
+          type: integer
+          format: int32
+        stepId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - INCOMPLETE
+          - UNAVAILABLE
+        message:
+          type: string
+      required:
+      - kind
+      - message
+      - stepOrder
+    WorkflowReadinessResponse:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        faults:
+          type: array
+          items:
+            $ref: "#/components/schemas/Fault"
+        unavailableTypes:
+          type: array
+          items:
+            type: string
+      required:
+      - faults
+      - ready
+      - unavailableTypes
     Grant:
       type: object
       properties:

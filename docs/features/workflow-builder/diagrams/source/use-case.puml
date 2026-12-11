@@ -1,0 +1,26 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu quy trình" as Owner
+actor "Thành viên khác" as Other
+rectangle "Trình soạn quy trình" {
+  usecase "UC-WB-01\nTạo quy trình mới" as Create
+  usecase "Đổi tên quy trình" as Rename
+  usecase "Xóa quy trình" as Delete
+  usecase "Thêm bước từ bảng chọn" as Add
+  usecase "Sửa tên, tham chiếu đầu vào\nvà cài đặt JSON của bước" as Edit
+  usecase "Đổi thứ tự bước" as Reorder
+  usecase "Xóa bước" as Remove
+  usecase "Mở trang soạn từ trang chi tiết" as OpenEditor
+}
+Owner -- Create
+Owner -- Rename
+Owner -- Delete
+Owner -- Add
+Owner -- Edit
+Owner -- Reorder
+Owner -- Remove
+Owner -- OpenEditor
+Other -- OpenEditor : chỉ thấy thông báo\n"chỉ chủ sở hữu được sửa"
+@enduml
