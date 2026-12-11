@@ -51,6 +51,9 @@ import { BatchDetailPage } from './features/batches/BatchDetailPage';
 import { BatchesPage } from './features/batches/BatchesPage';
 import { AssetDetailPage } from './features/assets/AssetDetailPage';
 import { AssetsPage } from './features/assets/AssetsPage';
+import { EntitiesPage } from './features/entities/EntitiesPage';
+import { EntityDetailPage } from './features/entities/EntityDetailPage';
+import { EntityFormPage } from './features/entities/EntityFormPage';
 import { SchedulesFeatureGate } from './features/schedules/SchedulesFeatureGate';
 import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
@@ -223,6 +226,13 @@ export function App() {
               <Route path="runs/:runId" element={<RunProgressPage />} />
               <Route path="assets" element={<AssetsPage />} />
               <Route path="assets/:assetId" element={<AssetDetailPage />} />
+              <Route path="entities" element={<EntitiesPage />} />
+              <Route path="entities/new" element={<EntityFormPage key="create" mode="create" />} />
+              <Route path="entities/:entityId" element={<EntityDetailPage />} />
+              <Route
+                path="entities/:entityId/edit"
+                element={<EntityFormPage key="edit" mode="edit" />}
+              />
               <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
