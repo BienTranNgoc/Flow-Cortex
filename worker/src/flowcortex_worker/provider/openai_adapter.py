@@ -11,24 +11,16 @@ boundary, and the worker redaction rule is enforced by the runtime logger (see
 from __future__ import annotations
 
 import base64
-import contextlib
-import http.client
 import json
 import logging
 import os
-import re
-import threading
 import time
-import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
-from typing import Any, Literal, NoReturn, TypeVar
+from typing import Any, TypeVar
 
 from ..errors import PermanentError, TransientError
-from ..runtime import ProcessKilled
 from .adapter import (
     Abort,
     ScriptAbort,
@@ -44,19 +36,31 @@ from .adapter import (
     VideoRequest,
 )
 from .contracts.provider_job import ProductAdPayload
-from .edge_adapter import split_mc_script_segments
+from .openai_parsing import (
+    _accept_shortened_script,
+    _build_shorten_prompt,
+    _decode_json_object,
+    _extract_choice_result,
+    _script_within_limit,
+    _shorten_budget,
+    _validate_script_response,
+    _validate_storyboard_response,
+)
+from .openai_transport import (
+    _MAX_ERROR_BODY_BYTES as _MAX_ERROR_BODY_BYTES,
+)
+from .openai_transport import (
+    _AttemptFailure,
+    _classify_failure,
+    _fetch_http_payload,
+    _reraise_unwrapped,
+    _resolve_fallback_timeout,
+    _resolve_primary_timeout,
+)
 from .prompts.templates import MC_STORYBOARD_SYSTEM_PROMPT, scene_setting_instruction
-from .vendor_jobs import VendorJobTimeout, read_bounded_response
+from .replicate_client import image_mime as _image_mime
 
 log = logging.getLogger("flowcortex_provider_worker.openai")
-
-
-class _NoopAbort:
-    def check(self) -> None:
-        return None
-
-
-_NOOP_ABORT = _NoopAbort()
 
 PROVIDER_OPENAI = "openai"
 
@@ -70,19 +74,11 @@ _OPENAI_BASE_URL = os.environ.get("FLOWCORTEX_PROVIDER_BASE_URL") or "https://ap
 # OpenAI or a proxy may sit behind a slow upstream — keep a generous read timeout so the broker's
 # lease runs out, not the urllib call. The broker still owns redelivery on transient I/O.
 _REQUEST_TIMEOUT_SECONDS = float(os.environ.get("FLOWCORTEX_PROVIDER_TIMEOUT_SECONDS", "60"))
-_FALLBACK_ATTEMPT_CAP_SECONDS = 45.0
-_FALLBACK_DEADLINE_RESERVE_SECONDS = 10.0
-_FALLBACK_MIN_BUDGET_SECONDS = 1.0
-_MAX_ERROR_BODY_BYTES = 65_536
 _JSON_OBJECT_RESPONSE_FORMAT: dict[str, Any] = {"type": "json_object"}
 _VIDEO_NOT_IMPLEMENTED = "OpenAI video generation is not implemented"
-_REQUEST_TIMED_OUT_MSG = "provider request timed out"
 
 T = TypeVar("T")
 
-# JSON Schema the model must return. Mirrors `ProductAdScript` from
-# `contracts/provider-script-result.schema.json` — language and profile are not on the wire;
-# only `script` is.
 _SCRIPT_SCHEMA_NAME = "product_ad_script_v1"
 _SCRIPT_RESPONSE_FORMAT: dict[str, Any] = {
     "type": "json_schema",
@@ -201,11 +197,9 @@ _SYSTEM_PROMPT = (
     "(TikTok, Reels, Shorts).\n"
     "Write a crisp, high-impact Vietnamese voice-over script structured in TWO balanced beats "
     "(Beat 1 for Scene 1: 0-5s; Beat 2 for Scene 2: 5-10s).\n\n"
-
     "OUTPUT FORMAT:\n"
     "- Return ONLY a valid JSON object with exactly one string field: `script`.\n"
     "- Do not include markdown, explanations, or extra fields.\n\n"
-
     "TWO-BEAT SCRIPT STRUCTURE (MAXIMUM 2 SENTENCES TOTAL):\n"
     "1. BEAT 1 (Scene 1, 0-5s — 9 to 13 words): Open with a compelling hook or the SINGLE "
     "strongest standout benefit/desire (do NOT open with a dry list of raw specs or long model "
@@ -213,7 +207,6 @@ _SYSTEM_PROMPT = (
     "2. BEAT 2 (Scene 2, 5-10s — 9 to 13 words): Product name + ONE decisive benefit (plus every "
     "explicitly provided price and promotion — include both when both are given) + the exact CTA "
     "(or a natural short Vietnamese CTA like 'Khám phá ngay!' if none provided).\n\n"
-
     "TTS-FRIENDLY VIETNAMESE & DURATION RULES:\n"
     "- Target 18-26 Vietnamese whitespace-separated words in total (~7.5 to 9.2 seconds spoken).\n"
     "- Select at most TWO strongest selling points — never cram 4-5 technical specs into 10s.\n"
@@ -221,13 +214,11 @@ _SYSTEM_PROMPT = (
     "TTS sounds effortless and premium.\n"
     "- Use at most 2 sentences total so TTS does not insert choppy mid-sentence pauses.\n"
     "- No emojis, hashtags, stage directions, or timestamps.\n\n"
-
     "FACTUAL ACCURACY:\n"
     "- Use ONLY product information explicitly provided in the input and visible details from the "
     "attached product photos. Never invent features, materials, prices, discounts, or guarantees.\n"
     "- If a CTA is provided, preserve it verbatim."
 )
-
 
 _SCRIPT_FALLBACK_SCHEMA_INSTRUCTIONS = (
     "\n\nSTRICT JSON SCHEMA CONTRACT:\n"
@@ -246,26 +237,6 @@ _STORYBOARD_FALLBACK_SCHEMA_INSTRUCTIONS = (
 )
 
 
-def _storyboard_prompts(result: dict[str, Any]) -> tuple[Any, Any]:
-    """Read common OpenAI-compatible variants without weakening the public result contract."""
-    first = result.get("scene1Prompt", result.get("scene_1_prompt", result.get("scene1")))
-    second = result.get("scene2Prompt", result.get("scene_2_prompt", result.get("scene2")))
-    scenes = result.get("scenes")
-    if (first is None or second is None) and isinstance(scenes, list) and len(scenes) == 2:
-        first, second = scenes
-    return _prompt_text(first), _prompt_text(second)
-
-
-def _prompt_text(value: Any) -> Any:
-    if not isinstance(value, dict):
-        return value
-    for key in ("prompt", "visualPrompt", "visual_prompt", "description"):
-        candidate = value.get(key)
-        if isinstance(candidate, str):
-            return candidate
-    return value
-
-
 @dataclass(frozen=True)
 class OpenAIConfig:
     """Capability-scoped OpenAI-compatible endpoint configuration."""
@@ -281,40 +252,6 @@ class OpenAIConfig:
         raw_fallback = self.fallback_model.strip() if self.fallback_model is not None else ""
         normalized = raw_fallback if raw_fallback and raw_fallback != model else None
         object.__setattr__(self, "fallback_model", normalized)
-
-
-def _validate_script_response(script_obj: dict[str, Any]) -> str:
-    if "script" not in script_obj:
-        raise PermanentError("provider_response_invalid", "provider response has no script field")
-    script = script_obj["script"]
-    if not isinstance(script, str):
-        raise PermanentError("provider_response_invalid", "provider script field is not a string")
-    # One last defensive cap: an OpenAI-compatible server may ignore the requested schema, so
-    # a future schema edit must keep this boundary check in lockstep.
-    if not script:
-        raise PermanentError("provider_response_invalid", "provider returned an empty script")
-    if len(script) > 8000:
-        raise PermanentError(
-            "provider_response_invalid", "provider script exceeds 8000 characters"
-        )
-    return script
-
-
-def _validate_storyboard_response(result: dict[str, Any]) -> StoryboardArtifact:
-    first, second = _storyboard_prompts(result)
-    if not isinstance(first, str) or not isinstance(second, str):
-        raise PermanentError(
-            "provider_response_invalid", "provider storyboard fields must be strings"
-        )
-    first = first.strip()
-    second = second.strip()
-    if not first or not second or len(first) > 2500 or len(second) > 2500:
-        raise PermanentError("provider_response_invalid", "provider storyboard prompts are invalid")
-    if first == second:
-        raise PermanentError(
-            "provider_response_invalid", "provider storyboard scenes must be distinct"
-        )
-    return StoryboardArtifact(first, second)
 
 
 @dataclass(frozen=True)
@@ -513,7 +450,7 @@ class OpenAIProviderAdapter:
         fallback_model = self.config.fallback_model
         bounded = max_timeout_seconds is not None
         primary_timeout = _resolve_primary_timeout(
-            fallback_model, deadline_monotonic, max_timeout_seconds
+            fallback_model, deadline_monotonic, max_timeout_seconds, _REQUEST_TIMEOUT_SECONDS
         )
         try:
             result = self._dispatch_request(
@@ -581,7 +518,9 @@ class OpenAIProviderAdapter:
             _reraise_unwrapped(exc)
         if abort is not None:
             abort.check()
-        fallback_timeout = _resolve_fallback_timeout(deadline_monotonic, max_timeout_seconds)
+        fallback_timeout = _resolve_fallback_timeout(
+            deadline_monotonic, max_timeout_seconds, _REQUEST_TIMEOUT_SECONDS
+        )
         if fallback_timeout is None:
             log.warning(
                 "provider fallback skipped due to insufficient remaining budget",
@@ -647,9 +586,6 @@ class OpenAIProviderAdapter:
 
     @staticmethod
     def _user_message(payload: ProductAdPayload) -> str:
-        # Stripped to the wire contract fields the model is allowed to quote. Anything not in here
-        # is invented content by definition, and the JSON-Schema `additionalProperties=false` keeps
-        # the model honest on field names; the `script` field itself is free text but bounded.
         parts = [
             f"productName: {payload.productName}",
             f"description: {payload.description}",
@@ -711,755 +647,6 @@ class OpenAIProviderAdapter:
                 }
             )
         return content
-
-
-_THINK_BLOCK_RE = re.compile(
-    r"<(?:think|thought)>.*?</(?:think|thought)>", re.DOTALL | re.IGNORECASE
-)
-_CODE_FENCE_RE = re.compile(r"```(?:json)?([^`]+)```", re.IGNORECASE)
-_MAX_TRANSIENT_MESSAGE_CHARS = 300
-_TRANSIENT_CONTENT_HINTS: tuple[tuple[str, str], ...] = (
-    ("upstream_temporarily_unavailable", "upstream temporarily unavailable"),
-    ("temporarily_unavailable", "temporarily unavailable"),
-    ("service_unavailable", "service unavailable"),
-    ("bad_gateway", "bad gateway"),
-    ("gateway_timeout", "gateway timeout"),
-    ("upstream_error", "upstream error"),
-    ("please_retry", "please retry"),
-    ("try_again_later", "try again later"),
-    ("model_overloaded", "overloaded"),
-    ("rate_limited", "rate limit"),
-)
-
-
-def _transient_hint_for_text(text: str) -> str | None:
-    normalized = text.strip().lower()
-    if not normalized or len(normalized) > _MAX_TRANSIENT_MESSAGE_CHARS:
-        return None
-    for label, pattern in _TRANSIENT_CONTENT_HINTS:
-        if pattern in normalized:
-            return label
-    return None
-
-
-def _extract_text_content(raw: Any) -> str | None:
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        parts = [
-            part["text"]
-            for part in raw
-            if isinstance(part, dict) and isinstance(part.get("text"), str)
-        ]
-        return "".join(parts) if parts else None
-    return None
-
-
-def _script_within_limit(candidate: str, is_mc: bool) -> bool:
-    stripped = candidate.strip()
-    if not stripped:
-        return False
-    if is_mc:
-        parts = split_mc_script_segments(stripped)
-        return (
-            parts is not None
-            and len(parts[0].split()) <= 14
-            and len(parts[1].split()) <= 14
-            and len(stripped.split()) <= 28
-        )
-    return len(stripped.split()) <= 26
-
-
-def _shorten_budget(deadline_monotonic: float | None) -> tuple[float, float] | None:
-    shorten_timeout = 15.0
-    if deadline_monotonic is not None:
-        remaining = deadline_monotonic - time.monotonic()
-        if remaining < 8.0:
-            return None
-        shorten_timeout = min(15.0, remaining - 3.0)
-    return shorten_timeout, time.monotonic() + shorten_timeout
-
-
-def _build_shorten_prompt(script: str, payload: ProductAdPayload, is_mc: bool) -> str:
-    keep_parts: list[str] = []
-    if payload.price and payload.price.strip():
-        keep_parts.append(f"price '{payload.price.strip()}'")
-    if payload.promotion and payload.promotion.strip():
-        keep_parts.append(f"promotion '{payload.promotion.strip()}'")
-    if payload.cta and payload.cta.strip():
-        keep_parts.append(f"exact CTA '{payload.cta.strip()}'")
-    keep_note = (
-        f" Keep {' and '.join(keep_parts)}; trim intro/benefits first if needed."
-        if keep_parts
-        else ""
-    )
-    if is_mc:
-        return (
-            "Shorten this Vietnamese product ad script into EXACTLY TWO short paragraphs "
-            "separated by a blank line: Paragraph 1 (9-12 Vietnamese words, MC hook) and "
-            "Paragraph 2 (9-12 Vietnamese words, product close + CTA). "
-            f"Preserve all facts.{keep_note}\n\nOriginal:\n{script}"
-        )
-    return (
-        "Shorten this Vietnamese product ad script to 18-26 whitespace-separated words "
-        "total (max 2 sentences) so spoken audio stays under 9.2 seconds. Preserve key "
-        f"facts.{keep_note}\n\nOriginal:\n{script}"
-    )
-
-
-def _accept_shortened_script(
-    original: str, shortened: str, cta: str | None, is_mc: bool
-) -> str:
-    required_cta = cta.strip() if cta and cta.strip() else None
-    cta_preserved = required_cta is None or _contains_exact_cta(shortened, required_cta)
-    if _script_within_limit(shortened, is_mc) and cta_preserved:
-        return shortened.strip()
-    return original
-
-
-def _resolve_primary_timeout(
-    fallback_model: str | None,
-    deadline_monotonic: float | None,
-    max_timeout_seconds: float | None,
-) -> float:
-    if max_timeout_seconds is not None:
-        budget = max(_FALLBACK_MIN_BUDGET_SECONDS, max_timeout_seconds)
-        if fallback_model is not None:
-            return max(_FALLBACK_MIN_BUDGET_SECONDS, budget / 2.0)
-        return budget
-    if fallback_model is None:
-        return _REQUEST_TIMEOUT_SECONDS
-    return _primary_attempt_timeout(deadline_monotonic)
-
-
-def _resolve_fallback_timeout(
-    deadline_monotonic: float | None,
-    max_timeout_seconds: float | None,
-) -> float | None:
-    if max_timeout_seconds is None:
-        return _fallback_attempt_timeout(deadline_monotonic)
-    remaining_budget = (
-        max_timeout_seconds
-        if deadline_monotonic is None
-        else deadline_monotonic - time.monotonic()
-    )
-    if remaining_budget < _FALLBACK_MIN_BUDGET_SECONDS:
-        return None
-    return min(max_timeout_seconds, remaining_budget)
-
-
-def _open_and_read_http(
-    request: urllib.request.Request,
-    *,
-    socket_timeout: float,
-    attempt_deadline: float | None,
-    abort: ScriptAbort | None,
-    model: str,
-) -> bytes:
-    with urllib.request.urlopen(request, timeout=socket_timeout) as response:
-        if attempt_deadline is None:
-            return bytes(response.read())
-        if isinstance(response, http.client.HTTPResponse):
-            return read_bounded_response(
-                response,
-                max_bytes=4 * 1024 * 1024,
-                provider="openai",
-                task_id=model,
-                abort=abort if abort is not None else _NOOP_ABORT,
-                deadline=attempt_deadline,
-            )
-        if time.monotonic() >= attempt_deadline:
-            raise VendorJobTimeout("openai", model)
-        raw = bytes(response.read())
-        if time.monotonic() >= attempt_deadline:
-            raise VendorJobTimeout("openai", model)
-        return raw
-
-
-def _run_bounded_http_thread(
-    request: urllib.request.Request,
-    *,
-    socket_timeout: float,
-    attempt_deadline: float,
-    abort: ScriptAbort | None,
-    model: str,
-) -> bytes:
-    result_box: list[bytes] = []
-    error_box: list[Exception] = []
-    done = threading.Event()
-
-    def _worker() -> None:
-        try:
-            result_box.append(
-                _open_and_read_http(
-                    request,
-                    socket_timeout=socket_timeout,
-                    attempt_deadline=attempt_deadline,
-                    abort=abort,
-                    model=model,
-                )
-            )
-        except Exception as exc:
-            error_box.append(exc)
-        finally:
-            done.set()
-
-    thread = threading.Thread(target=_worker, daemon=True)
-    thread.start()
-    if not done.wait(timeout=max(0.0, attempt_deadline - time.monotonic())):
-        raise VendorJobTimeout("openai", model)
-    if error_box:
-        raise error_box[0]
-    return result_box[0]
-
-
-def _fetch_http_payload(
-    request: urllib.request.Request,
-    *,
-    timeout: float,
-    attempt_deadline: float | None,
-    abort: ScriptAbort | None,
-    model: str,
-) -> bytes:
-    socket_timeout = timeout
-    if attempt_deadline is not None:
-        remaining = attempt_deadline - time.monotonic()
-        if remaining <= 0:
-            raise _AttemptFailure(
-                TransientError("provider request deadline exceeded"),
-                "transport",
-            )
-        socket_timeout = min(timeout, max(0.001, remaining))
-    try:
-        if attempt_deadline is None:
-            return _open_and_read_http(
-                request,
-                socket_timeout=socket_timeout,
-                attempt_deadline=None,
-                abort=abort,
-                model=model,
-            )
-        return _run_bounded_http_thread(
-            request,
-            socket_timeout=socket_timeout,
-            attempt_deadline=attempt_deadline,
-            abort=abort,
-            model=model,
-        )
-    except VendorJobTimeout as exc:
-        log.warning(_REQUEST_TIMED_OUT_MSG, extra={"model": model})
-        raise _AttemptFailure(TransientError(_REQUEST_TIMED_OUT_MSG), "transport") from exc
-    except urllib.error.HTTPError as exc:
-        _handle_http_error(exc, attempt_deadline=attempt_deadline, abort=abort, model=model)
-    except (http.client.HTTPException, OSError) as exc:
-        log.warning(
-            "provider connection failed",
-            extra={"errorType": type(exc).__name__, "model": model},
-        )
-        raise _AttemptFailure(
-            TransientError(f"provider connection failed: {type(exc).__name__}"),
-            "transport",
-        ) from exc
-
-
-def _handle_http_error(
-    exc: urllib.error.HTTPError,
-    *,
-    attempt_deadline: float | None,
-    abort: ScriptAbort | None,
-    model: str,
-) -> NoReturn:
-    if attempt_deadline is not None and time.monotonic() >= attempt_deadline:
-        with contextlib.suppress(Exception):
-            exc.close()
-        raise _AttemptFailure(TransientError(_REQUEST_TIMED_OUT_MSG), "transport") from exc
-    log_code, tokens = _read_http_error_tokens(
-        exc, attempt_deadline=attempt_deadline, abort=abort, model=model
-    )
-    log.warning(
-        "provider HTTP request failed",
-        extra={"status": exc.code, "providerErrorCode": log_code, "model": model},
-    )
-    kind = _classify_http_error(exc.code, tokens)
-    if kind == "retryable_http":
-        error: PermanentError | TransientError = TransientError(
-            f"provider HTTP {exc.code}",
-            retry_after_seconds=_retry_after_seconds(exc),
-        )
-    else:
-        error = PermanentError(
-            "provider_request_failed",
-            f"provider rejected the request with HTTP {exc.code}",
-        )
-    raise _AttemptFailure(error, kind) from exc
-
-
-def _decode_json_object(payload_bytes: bytes) -> dict[str, Any]:
-    try:
-        parsed = json.loads(payload_bytes)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider response was not valid JSON"),
-            "bad_output",
-        ) from exc
-    if not isinstance(parsed, dict):
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider response was not a JSON object"),
-            "bad_output",
-        )
-    return parsed
-
-
-def _raise_for_body_error(err: dict[str, Any], model: str) -> NoReturn:
-    log_code, tokens = _extract_error_tokens(err)
-    if tokens & _MODERATION_ERROR_CODES:
-        log.warning(
-            "provider returned moderation error in HTTP 200 body",
-            extra={"providerErrorCode": log_code, "model": model},
-        )
-        raise _AttemptFailure(
-            PermanentError(
-                "provider_request_failed",
-                "provider rejected the request due to content moderation",
-            ),
-            "moderation",
-        )
-    hint = _transient_hint_for_text(
-        " ".join(str(err.get(k) or "") for k in ("code", "type", "message"))
-    )
-    log.warning(
-        "provider returned error object in HTTP 200 body",
-        extra={"providerErrorCode": log_code, "matchedHint": hint, "model": model},
-    )
-    if hint is not None:
-        raise _AttemptFailure(
-            TransientError(f"provider masked transient failure: {hint}"),
-            "masked_transient",
-        )
-    if tokens & _AUTH_ERROR_CODES:
-        err_kind: _FailureKind = "auth_failure"
-    elif tokens & _MODEL_REJECTION_CODES:
-        err_kind = "model_rejected"
-    else:
-        err_kind = "bad_request"
-    raise _AttemptFailure(
-        PermanentError(
-            "provider_request_failed", "provider returned an error in HTTP 200 response"
-        ),
-        err_kind,
-    )
-
-
-def _extract_choice_result(parsed: dict[str, Any], model: str) -> dict[str, Any]:
-    choices = parsed.get("choices")
-    if not (isinstance(choices, list) and choices):
-        if isinstance(parsed.get("error"), dict):
-            _raise_for_body_error(parsed["error"], model)
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider response has no choices"),
-            "bad_output",
-        )
-    choice = choices[0]
-    if not isinstance(choice, dict):
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider choice is not an object"),
-            "bad_output",
-        )
-    safe_finish_reason = _safe_finish_reason(choice.get("finish_reason"))
-    if safe_finish_reason == "content_filter":
-        log.warning(
-            "provider filtered response content",
-            extra={"finishReason": "content_filter", "model": model},
-        )
-        raise _AttemptFailure(
-            PermanentError("provider_request_failed", "provider filtered the response"),
-            "content_filter",
-        )
-    raw = _extract_message_content(choice, safe_finish_reason, model)
-    return _parse_or_fail_content(raw, parsed, safe_finish_reason, model)
-
-
-def _extract_message_content(
-    choice: dict[str, Any], safe_finish_reason: str | None, model: str
-) -> Any:
-    message = choice.get("message")
-    if not isinstance(message, dict):
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider response has no message object"),
-            "bad_output",
-        )
-    refusal = message.get("refusal")
-    has_refusal = bool(refusal.strip()) if isinstance(refusal, str) else bool(refusal)
-    if has_refusal:
-        log.warning(
-            "provider refused response",
-            extra={"finishReason": safe_finish_reason, "model": model},
-        )
-        raise _AttemptFailure(
-            PermanentError("provider_request_failed", "provider refused the request"),
-            "refusal",
-        )
-    if "content" not in message:
-        raise _AttemptFailure(
-            PermanentError("provider_response_invalid", "provider response has no message content"),
-            "bad_output",
-        )
-    return message["content"]
-
-
-def _parse_or_fail_content(
-    raw: Any,
-    parsed: dict[str, Any],
-    safe_finish_reason: str | None,
-    model: str,
-) -> dict[str, Any]:
-    try:
-        result = _parse_structured_content(raw)
-    except ValueError as exc:
-        usage = parsed.get("usage")
-        prompt_tokens = (
-            _safe_token_count(usage.get("prompt_tokens")) if isinstance(usage, dict) else None
-        )
-        raw_text = _extract_text_content(raw)
-        transient_hint = _transient_hint_for_text(raw_text) if raw_text is not None else None
-        if transient_hint is not None:
-            log.warning(
-                "provider returned masked transient error",
-                extra={
-                    "finishReason": safe_finish_reason,
-                    "contentLength": len(raw_text) if raw_text is not None else None,
-                    "promptTokens": prompt_tokens,
-                    "matchedHint": transient_hint,
-                    "model": model,
-                },
-            )
-            raise _AttemptFailure(
-                TransientError(f"provider masked transient failure: {transient_hint}"),
-                "masked_transient",
-            ) from exc
-        log.warning(
-            "provider returned invalid structured content",
-            extra={
-                "finishReason": safe_finish_reason,
-                "contentType": type(raw).__name__,
-                "contentLength": len(raw) if isinstance(raw, str) else None,
-                "startsWithFence": isinstance(raw, str) and raw.lstrip().startswith("```"),
-                "hasJsonBrace": isinstance(raw, str) and "{" in raw,
-                "promptTokens": prompt_tokens,
-                "model": model,
-            },
-        )
-        raise _AttemptFailure(
-            PermanentError(
-                "provider_response_invalid", "provider did not honour the response format"
-            ),
-            "bad_output",
-        ) from exc
-    if not isinstance(result, dict):
-        raise _AttemptFailure(
-            PermanentError(
-                "provider_response_invalid", "provider structured response is not an object"
-            ),
-            "bad_output",
-        )
-    return result
-
-
-def _try_json_loads(text: str) -> tuple[bool, Any]:
-    try:
-        return True, json.loads(text)
-    except json.JSONDecodeError:
-        return False, None
-
-
-def _scan_json_object(cleaned: str) -> dict[str, Any] | None:
-    decoder = json.JSONDecoder()
-    index = cleaned.find("{")
-    while index != -1:
-        try:
-            obj, _ = decoder.raw_decode(cleaned, index)
-            if isinstance(obj, dict):
-                return obj
-        except json.JSONDecodeError:
-            pass
-        index = cleaned.find("{", index + 1)
-    return None
-
-
-def _parse_structured_content(raw: Any) -> Any:
-    """Parse JSON from `choices[0].message.content`, tolerating proxy fences or preamble text."""
-    if isinstance(raw, dict):
-        return raw
-    text = _extract_text_content(raw)
-    if text is None or not text.strip():
-        raise ValueError("content is empty or not text")
-    stripped = text.strip()
-    ok, parsed = _try_json_loads(stripped)
-    if ok:
-        return parsed
-
-    cleaned = _THINK_BLOCK_RE.sub("", stripped).strip()
-    if cleaned and cleaned != stripped:
-        ok, parsed = _try_json_loads(cleaned)
-        if ok:
-            return parsed
-
-    for match in _CODE_FENCE_RE.finditer(cleaned):
-        candidate = match.group(1).strip()
-        if candidate:
-            ok, parsed = _try_json_loads(candidate)
-            if ok:
-                return parsed
-
-    scanned = _scan_json_object(cleaned)
-    if scanned is not None:
-        return scanned
-    raise ValueError("no valid JSON object in content")
-
-
-def _image_mime(body: bytes) -> str:
-    if body[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if body[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if body[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if body[:4] == b"RIFF" and body[8:12] == b"WEBP":
-        return "image/webp"
-    raise PermanentError("input_rejected", "product image format is not supported")
-
-
-_FailureKind = Literal[
-    "moderation",
-    "content_filter",
-    "refusal",
-    "transport",
-    "retryable_http",
-    "masked_transient",
-    "auth_failure",
-    "model_rejected",
-    "bad_output",
-    "bad_request",
-]
-
-_SAFE_ERROR_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:/-]{1,100}$")
-_KNOWN_FINISH_REASONS = frozenset({
-    "stop",
-    "length",
-    "content_filter",
-    "tool_calls",
-    "function_call",
-})
-_TERMINAL_PERMANENT_CODES = frozenset({
-    "input_rejected",
-    "contract_violation",
-    "run_timeout",
-    "provider_capability_unavailable",
-})
-
-_MODERATION_ERROR_CODES = frozenset({
-    "content_policy_violation",
-    "content_filter",
-    "moderation_blocked",
-    "policy_violation",
-    "safety_violation",
-    "safety_blocked",
-    "input_moderation",
-    "output_moderation",
-    "prohibited_content",
-    "unsafe_content",
-    "sensitive_content",
-    "responsible_ai_policy_violation",
-})
-
-_AUTH_ERROR_CODES = frozenset({
-    "invalid_api_key",
-    "authentication_error",
-    "unauthorized",
-    "invalid_auth",
-    "permission_denied",
-    "access_denied",
-    "forbidden",
-    "insufficient_permissions",
-    "account_deactivated",
-    "billing_not_active",
-    "insufficient_quota",
-})
-
-_MODEL_REJECTION_CODES = frozenset({
-    "model_not_found",
-    "model_not_available",
-    "model_unavailable",
-    "model_not_supported",
-    "unsupported_model",
-    "invalid_model",
-    "model_access_denied",
-    "model_not_allowed",
-    "model_permission_denied",
-    "no_such_model",
-    "deployment_not_found",
-    "engine_not_found",
-})
-
-_FAILURE_POLICY: dict[_FailureKind, tuple[bool, str]] = {
-    "moderation": (False, "moderation"),
-    "content_filter": (False, "content_filter"),
-    "refusal": (False, "refusal"),
-    "transport": (True, "transport_failure"),
-    "retryable_http": (True, "upstream_transient"),
-    "masked_transient": (True, "upstream_transient"),
-    "auth_failure": (True, "auth_failure"),
-    "model_rejected": (True, "model_rejected"),
-    "bad_output": (True, "bad_output"),
-    "bad_request": (False, "bad_request"),
-}
-
-
-class _AttemptFailure(Exception):
-    def __init__(self, error: PermanentError | TransientError, kind: _FailureKind) -> None:
-        super().__init__(str(error))
-        self.error = error
-        self.kind: _FailureKind = kind
-
-
-def _reraise_unwrapped(exc: Exception) -> NoReturn:
-    if isinstance(exc, _AttemptFailure):
-        raise exc.error from exc.__cause__
-    raise exc
-
-
-def _classify_http_error(status: int, tokens: frozenset[str]) -> _FailureKind:
-    if tokens & _MODERATION_ERROR_CODES:
-        return "moderation"
-    if status in (408, 429) or 500 <= status < 600:
-        return "retryable_http"
-    if status in (401, 403):
-        return "auth_failure"
-    if tokens & _MODEL_REJECTION_CODES:
-        return "model_rejected"
-    return "bad_request"
-
-
-def _classify_failure(exc: BaseException) -> tuple[bool, str]:
-    if isinstance(exc, ProcessKilled):
-        return False, "aborted"
-    if isinstance(exc, PermanentError) and exc.code in _TERMINAL_PERMANENT_CODES:
-        return False, exc.code
-    if isinstance(exc, _AttemptFailure):
-        return _FAILURE_POLICY[exc.kind]
-    if isinstance(exc, PermanentError) and exc.code == "provider_response_invalid":
-        return True, "bad_output"
-    return False, "terminal_error"
-
-
-def _primary_attempt_timeout(deadline_monotonic: float | None) -> float:
-    cap = min(_FALLBACK_ATTEMPT_CAP_SECONDS, _REQUEST_TIMEOUT_SECONDS)
-    if deadline_monotonic is None:
-        return cap
-    usable = deadline_monotonic - time.monotonic() - _FALLBACK_DEADLINE_RESERVE_SECONDS
-    if usable < _FALLBACK_MIN_BUDGET_SECONDS:
-        raise PermanentError(
-            "run_timeout", "insufficient remaining job runtime before provider request"
-        )
-    if usable < 2.0:
-        return min(cap, usable)
-    return min(cap, usable / 2.0)
-
-
-def _fallback_attempt_timeout(deadline_monotonic: float | None) -> float | None:
-    cap = min(_FALLBACK_ATTEMPT_CAP_SECONDS, _REQUEST_TIMEOUT_SECONDS)
-    if deadline_monotonic is None:
-        return cap
-    usable = deadline_monotonic - time.monotonic() - _FALLBACK_DEADLINE_RESERVE_SECONDS
-    if usable < _FALLBACK_MIN_BUDGET_SECONDS:
-        return None
-    return min(cap, usable)
-
-
-def _safe_finish_reason(value: Any) -> str | None:
-    if not isinstance(value, str):
-        return None
-    normalized = value.strip().lower()
-    return normalized if normalized in _KNOWN_FINISH_REASONS else "unknown"
-
-
-def _safe_token_count(value: Any) -> int | None:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return None
-    return value
-
-
-def _sanitize_error_token(value: Any) -> str | None:
-    if isinstance(value, bool) or not isinstance(value, str | int):
-        return None
-    text = str(value).strip()
-    if not text or not _SAFE_ERROR_TOKEN_RE.match(text):
-        return None
-    return text
-
-
-def _extract_error_tokens(err: dict[str, Any]) -> tuple[str, frozenset[str]]:
-    code = _sanitize_error_token(err.get("code"))
-    error_type = _sanitize_error_token(err.get("type"))
-    tokens = frozenset(t.lower() for t in (code, error_type) if t is not None)
-    return code or error_type or "unknown", tokens
-
-
-def _contains_exact_cta(text: str, cta: str) -> bool:
-    prefix = r"(?<!\w)" if cta[0].isalnum() or cta[0] == "_" else ""
-    suffix = r"(?!\w)" if cta[-1].isalnum() or cta[-1] == "_" else ""
-    return re.search(f"{prefix}{re.escape(cta)}{suffix}", text) is not None
-
-
-def _read_http_error_tokens(
-    exc: urllib.error.HTTPError,
-    *,
-    attempt_deadline: float | None = None,
-    abort: ScriptAbort | None = None,
-    model: str = "openai",
-) -> tuple[str, frozenset[str]]:
-    """Read at most 64 KiB from HTTPError, close it, and extract only sanitized code/type."""
-    raw = b""
-    try:
-        if attempt_deadline is not None and isinstance(exc.fp, http.client.HTTPResponse):
-            raw = read_bounded_response(
-                exc.fp,
-                max_bytes=_MAX_ERROR_BODY_BYTES,
-                provider="openai",
-                task_id=model,
-                abort=abort if abort is not None else _NOOP_ABORT,
-                deadline=attempt_deadline,
-            )
-        else:
-            raw = exc.read(_MAX_ERROR_BODY_BYTES)
-    except Exception:
-        raw = b""
-    finally:
-        with contextlib.suppress(Exception):
-            exc.close()
-    try:
-        body = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
-        return "unknown", frozenset()
-    if isinstance(body, dict) and isinstance(body.get("error"), dict):
-        return _extract_error_tokens(body["error"])
-    return "unknown", frozenset()
-
-
-def _retry_after_seconds(exc: urllib.error.HTTPError) -> float | None:
-    value = exc.headers.get("Retry-After") if exc.headers else None
-    if not value:
-        return None
-    try:
-        return max(0.0, float(value))
-    except ValueError:
-        try:
-            retry_at = parsedate_to_datetime(value)
-            if retry_at.tzinfo is None:
-                retry_at = retry_at.replace(tzinfo=UTC)
-            return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
-        except (TypeError, ValueError, OverflowError):
-            return None
 
 
 def select_adapter(

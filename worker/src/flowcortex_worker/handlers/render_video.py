@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..contracts.media_job import MediaJob
 from ..errors import PermanentError
-from ..provider.edge_adapter import extract_audio_mode, extract_mc_end_ms
+from ..provider.speech_wav import extract_audio_mode, extract_mc_end_ms
 from ..render.document import PROJECT_PROFILES
 from ..render.execute import render_project
 from ..runtime import ProcessRunner
@@ -49,6 +49,109 @@ def handle(
     raise PermanentError("contract_violation", f"render_video requires profile {allowed}")
 
 
+def _scale_pad_filter(
+    input_idx: int, duration: float, *, include_format: bool = True
+) -> str:
+    fmt = "format=yuv420p," if include_format else "fps=30,"
+    return (
+        f"[{input_idx}:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
+        f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
+        f"{fmt}tpad=stop_mode=clone:stop_duration={duration},"
+    )
+
+
+def _run_ffmpeg_compose(
+    input_args: list[str],
+    filter_graph: str,
+    target_dur: float,
+    video: Path,
+    processes: ProcessRunner,
+    *,
+    log_failure: bool = False,
+) -> None:
+    completed = processes.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            *input_args,
+            "-filter_complex",
+            filter_graph,
+            "-map",
+            "[v]",
+            "-map",
+            "[a]",
+            "-t",
+            str(target_dur),
+            "-c:v",
+            "libx264",
+            "-preset",
+            VIDEO_PRESET,
+            "-crf",
+            VIDEO_CRF,
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            "30",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-ar",
+            "24000",
+            "-ac",
+            "1",
+            "-map_metadata",
+            "-1",
+            "-movflags",
+            _FASTSTART_FLAG,
+            str(video),
+        ]
+    )
+    if completed.returncode != 0 or not video.is_file() or video.stat().st_size == 0:
+        if log_failure:
+            log.warning(
+                "product video ffmpeg compose failed: rc=%s stderr=%s",
+                completed.returncode,
+                completed.stderr.decode("utf-8", errors="replace").strip()[-500:],
+            )
+        video.unlink(missing_ok=True)
+        raise PermanentError(
+            "contract_violation",
+            "the generated Product Video could not be composed",
+        )
+
+
+def _build_manifest_outcome(
+    video: Path, *, duration_seconds: float, image_count: int, profile: str
+) -> HandlerOutcome:
+    manifest = {
+        "aspectRatio": "9:16",
+        "durationSeconds": duration_seconds,
+        "height": HEIGHT,
+        "imageCount": image_count,
+        "profile": profile,
+        "renderer": "generated_clip",
+        "width": WIDTH,
+    }
+    encoded_manifest = json.dumps(
+        manifest,
+        ensure_ascii=True,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    return HandlerOutcome(
+        data=manifest,
+        files=[
+            OutputFile(VIDEO_NAME, VIDEO_MIME, video),
+            OutputFile(MANIFEST_NAME, "application/json", encoded_manifest),
+        ],
+    )
+
+
 def _build_single_clip_compose(
     generated_video_1: Path,
     speech: Path,
@@ -59,9 +162,7 @@ def _build_single_clip_compose(
     fade_dur = 0.35
     fade_start = round(max(0.0, target_dur - fade_dur), 3)
     video_filter = (
-        f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-        f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-        f"format=yuv420p,tpad=stop_mode=clone:stop_duration={target_dur},"
+        f"{_scale_pad_filter(0, target_dur)}"
         f"trim=duration={target_dur},setpts=PTS-STARTPTS,fps=30,"
         f"fade=t=out:st={fade_start}:d={fade_dur}[v];"
     )
@@ -104,14 +205,8 @@ def _build_two_clip_compose(
         split_fade = 0.25
         offset_2 = round(offset_1 + scene2_len - split_fade, 3)
         video_filter = (
-            f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"format=yuv420p,tpad=stop_mode=clone:stop_duration={CLIP_DURATION_SECONDS},"
-            f"split=2[s0a][s0b];"
-            f"[1:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"format=yuv420p,tpad=stop_mode=clone:stop_duration={CLIP_DURATION_SECONDS},"
-            f"split=2[s1a][s1b];"
+            f"{_scale_pad_filter(0, CLIP_DURATION_SECONDS)}split=2[s0a][s0b];"
+            f"{_scale_pad_filter(1, CLIP_DURATION_SECONDS)}split=2[s1a][s1b];"
             f"[s0a]trim=duration={scene1_len},setpts=PTS-STARTPTS,fps=30[v0];"
             f"[s1a]trim=duration={scene2_len},setpts=PTS-STARTPTS,fps=30[v1];"
             f"[v0][v1]xfade=transition=dissolve:duration={dissolve_dur}:offset={offset_1}[v01];"
@@ -128,13 +223,9 @@ def _build_two_clip_compose(
         xfade_offset = round(float(CLIP_DURATION_SECONDS) - dissolve_dur, 3)
         clip2_len = round(float(CLIP_DURATION_SECONDS) + dissolve_dur, 3)
         video_filter = (
-            f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"format=yuv420p,tpad=stop_mode=clone:stop_duration={CLIP_DURATION_SECONDS},"
+            f"{_scale_pad_filter(0, CLIP_DURATION_SECONDS)}"
             f"trim=duration={CLIP_DURATION_SECONDS},setpts=PTS-STARTPTS,fps=30[v0];"
-            f"[1:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"format=yuv420p,tpad=stop_mode=clone:stop_duration={clip2_len},"
+            f"{_scale_pad_filter(1, clip2_len)}"
             f"trim=duration={clip2_len},setpts=PTS-STARTPTS,fps=30[v1];"
             f"[v0][v1]xfade=transition=dissolve:duration={dissolve_dur}:offset={xfade_offset}[v];"
         )
@@ -195,85 +286,14 @@ def _render_product_video(
             generated_video_1, generated_video_2, speech, bgm, image_count, audio_mode
         )
     try:
-        completed = processes.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-y",
-                *input_args,
-                "-filter_complex",
-                filter_graph,
-                "-map",
-                "[v]",
-                "-map",
-                "[a]",
-                "-t",
-                str(target_dur),
-                "-c:v",
-                "libx264",
-                "-preset",
-                VIDEO_PRESET,
-                "-crf",
-                VIDEO_CRF,
-                "-pix_fmt",
-                "yuv420p",
-                "-r",
-                "30",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-ar",
-                "24000",
-                "-ac",
-                "1",
-                "-map_metadata",
-                "-1",
-                "-movflags",
-                _FASTSTART_FLAG,
-                str(video),
-            ]
+        _run_ffmpeg_compose(
+            input_args, filter_graph, target_dur, video, processes, log_failure=True
         )
     finally:
         bgm.unlink(missing_ok=True)
-    if completed.returncode != 0 or not video.is_file() or video.stat().st_size == 0:
-        log.warning(
-            "product video ffmpeg compose failed: rc=%s stderr=%s",
-            completed.returncode,
-            completed.stderr.decode("utf-8", errors="replace").strip()[-500:],
-        )
-        video.unlink(missing_ok=True)
-        raise PermanentError(
-            "contract_violation",
-            "the generated Product Video could not be composed",
-        )
-
     duration_seconds = _verify_video(video, processes, expected_duration=target_dur)
-
-    manifest = {
-        "aspectRatio": "9:16",
-        "durationSeconds": duration_seconds,
-        "height": HEIGHT,
-        "imageCount": image_count,
-        "profile": PROFILE,
-        "renderer": "generated_clip",
-        "width": WIDTH,
-    }
-    encoded_manifest = json.dumps(
-        manifest,
-        ensure_ascii=True,
-        separators=(",", ":"),
-        sort_keys=True,
-    ).encode()
-    return HandlerOutcome(
-        data=manifest,
-        files=[
-            OutputFile(VIDEO_NAME, VIDEO_MIME, video),
-            OutputFile(MANIFEST_NAME, "application/json", encoded_manifest),
-        ],
+    return _build_manifest_outcome(
+        video, duration_seconds=duration_seconds, image_count=image_count, profile=PROFILE
     )
 
 
@@ -352,72 +372,27 @@ def _render_product_video_v2(
             min(float(TARGET_DURATION_SECONDS), max(target_dur, clip1_dur + 0.5)), 3
         )
         clip2_dur = round(max(0.5, target_dur - clip1_dur), 3)
-        cmd = [
-            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", str(clip1), "-i", str(clip2), "-i", str(speech),
-            "-filter_complex",
-            f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"fps=30,tpad=stop_mode=clone:stop_duration={clip1_dur},"
+        input_args = ["-i", str(clip1), "-i", str(clip2), "-i", str(speech)]
+        filter_graph = (
+            f"{_scale_pad_filter(0, clip1_dur, include_format=False)}"
             f"trim=duration={clip1_dur},setpts=PTS-STARTPTS[v0];"
-            f"[1:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"fps=30,tpad=stop_mode=clone:stop_duration={clip2_dur},"
+            f"{_scale_pad_filter(1, clip2_dur, include_format=False)}"
             f"trim=duration={clip2_dur},setpts=PTS-STARTPTS[v1];"
             "[v0][v1]concat=n=2:v=1:a=0[v];"
-            f"[2:a]atrim=duration={target_dur},asetpts=PTS-STARTPTS[a]",
-            "-map", "[v]", "-map", "[a]",
-            "-t", str(target_dur),
-            "-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", VIDEO_CRF,
-            "-pix_fmt", "yuv420p", "-r", "30",
-            "-c:a", "aac", "-b:a", "128k", "-ar", "24000", "-ac", "1",
-            "-map_metadata", "-1", "-movflags", _FASTSTART_FLAG,
-            str(video),
-        ]
-    else:
-        cmd = [
-            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", str(clip1), "-i", str(speech),
-            "-filter_complex",
-            f"[0:v]scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,"
-            f"fps=30,tpad=stop_mode=clone:stop_duration={target_dur},"
-            f"trim=duration={target_dur},setpts=PTS-STARTPTS[v];"
-            f"[1:a]atrim=duration={target_dur},asetpts=PTS-STARTPTS[a]",
-            "-map", "[v]", "-map", "[a]",
-            "-t", str(target_dur),
-            "-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", VIDEO_CRF,
-            "-pix_fmt", "yuv420p", "-r", "30",
-            "-c:a", "aac", "-b:a", "128k", "-ar", "24000", "-ac", "1",
-            "-map_metadata", "-1", "-movflags", _FASTSTART_FLAG,
-            str(video),
-        ]
-    completed = processes.run(cmd)
-    if completed.returncode != 0 or not video.is_file() or video.stat().st_size == 0:
-        video.unlink(missing_ok=True)
-        raise PermanentError(
-            "contract_violation", "the generated Product Video could not be composed"
+            f"[2:a]atrim=duration={target_dur},asetpts=PTS-STARTPTS[a]"
         )
+    else:
+        input_args = ["-i", str(clip1), "-i", str(speech)]
+        filter_graph = (
+            f"{_scale_pad_filter(0, target_dur, include_format=False)}"
+            f"trim=duration={target_dur},setpts=PTS-STARTPTS[v];"
+            f"[1:a]atrim=duration={target_dur},asetpts=PTS-STARTPTS[a]"
+        )
+    _run_ffmpeg_compose(input_args, filter_graph, target_dur, video, processes)
     duration_seconds = _verify_video(video, processes, expected_duration=target_dur)
     image_count = sum(1 for ref in job.inputs if ref.key.startswith(("image_", "product_")))
-    manifest = {
-        "aspectRatio": "9:16",
-        "durationSeconds": duration_seconds,
-        "height": HEIGHT,
-        "imageCount": image_count,
-        "profile": PROFILE_V2,
-        "renderer": "generated_clip",
-        "width": WIDTH,
-    }
-    encoded_manifest = json.dumps(
-        manifest, ensure_ascii=True, separators=(",", ":"), sort_keys=True
-    ).encode()
-    return HandlerOutcome(
-        data=manifest,
-        files=[
-            OutputFile(VIDEO_NAME, VIDEO_MIME, video),
-            OutputFile(MANIFEST_NAME, "application/json", encoded_manifest),
-        ],
+    return _build_manifest_outcome(
+        video, duration_seconds=duration_seconds, image_count=image_count, profile=PROFILE_V2
     )
 
 

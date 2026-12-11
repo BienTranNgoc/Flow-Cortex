@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.web;
 
+import com.flowcortex.workflow.web.productvideo.ProductVideoRunRequest;
+
 import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -19,17 +19,17 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { useFeatures } from '../../app/useFeatures';
 import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultClaim';
 import './WorkflowPages.css';
-import './ProductVideoStudio.css';
+import './product-video/ProductVideoStudio.css';
 import { Pipeline } from './Pipeline';
-import { ProductBriefBanner } from './ProductBriefBanner';
-import { ProductVideoRunHeader } from './ProductVideoRunHeader';
-import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
+import { ProductBriefBanner } from './product-video/ProductBriefBanner';
+import { ProductVideoRunHeader } from './product-video/ProductVideoRunHeader';
+import { ProductVideoShowcaseCard } from './product-video/ProductVideoShowcaseCard';
 import {
   findFinalVideoArtifact,
   isMcProductVideoRun,
   isProductVideoRun,
   parseProductBrief,
-} from './productVideoSchemas';
+} from './product-video/productVideoSchemas';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';

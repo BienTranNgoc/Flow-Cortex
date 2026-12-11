@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * next resync repairs it.
  */
 @Component
-class RunUpdates {
+public class RunUpdates {
 
     static final String EVENT_TYPE = "run.updated";
 
@@ -29,7 +29,7 @@ class RunUpdates {
         this.realtimeEvents = realtimeEvents;
     }
 
-    void touched(UUID runId) {
+    public void touched(UUID runId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             publish(runId);
             return;

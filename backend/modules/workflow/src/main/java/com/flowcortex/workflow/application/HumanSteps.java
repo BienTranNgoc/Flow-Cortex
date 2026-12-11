@@ -6,9 +6,9 @@ import java.util.Set;
  * The step types a person decides. Neither has a {@link StepExecutor}: the advancer pauses the run
  * at them and a review task carries the decision back.
  */
-final class HumanSteps {
+public final class HumanSteps {
 
-    static final String APPROVAL_CHECKPOINT = "APPROVAL_CHECKPOINT";
+    public static final String APPROVAL_CHECKPOINT = "APPROVAL_CHECKPOINT";
     static final String QA_REVIEW = "qa.review";
 
     static final Set<String> TYPES = Set.of(APPROVAL_CHECKPOINT, QA_REVIEW);

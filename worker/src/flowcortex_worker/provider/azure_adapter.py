@@ -22,12 +22,12 @@ from .edge_adapter import (
     _TARGET_FIT_MS,
     DEFAULT_EDGE_RATE,
     DEFAULT_EDGE_VOICE,
-    _concat_aligned_wav,
     _to_wav,
     _valid_rate,
-    _validate_wav,
     resolve_edge_voice,
 )
+from .speech_wav import concat_aligned_wav as _concat_aligned_wav
+from .speech_wav import validate_wav as _validate_wav
 from .vendor_jobs import WORKER_USER_AGENT
 
 log = logging.getLogger("flowcortex_provider_worker.azure_speech")
