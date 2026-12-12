@@ -148,8 +148,8 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
 
         /**
          * What is wrong with the config of step {@code steps[index]}: its {@code outputInputs} declaration, the files
-         * those entries take from earlier steps, then its type's rule, then an iterate step's child type; or
-         * {@code null}.
+         * those entries take from earlier steps, then its type's rule, then an iterate step's child type, then its
+         * type's params schema; or {@code null}.
          */
         private static String configFault(List<NewWorkflowStep> steps, int index, boolean runsInline,
                 Definition definition) {
@@ -165,10 +165,15 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 return fault;
             }
             if (HumanSteps.QA_REVIEW.equals(step.type())) {
-                return qaReviewFault(step.config());
+                fault = qaReviewFault(step.config());
+            } else {
+                fault = StepConfigRules.fault(step.type(), step.config());
+                if (fault == null) {
+                    fault = iterateChildFault(step, definition.iterateChildTypes());
+                }
             }
-            fault = StepConfigRules.fault(step.type(), step.config());
-            return fault != null ? fault : iterateChildFault(step, definition.iterateChildTypes());
+            return fault != null ? fault
+                    : StepConfigRules.schemaFault(step.type(), step.config(), StepParamSchemas::schemaOf);
         }
 
         /** The child type is not echoed: it is the caller's text. */
@@ -184,7 +189,7 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
          * What is wrong with a {@code qa.review} config, or {@code null}. Runs after
          * {@link StoredWithOutputsResolver#declarationFault}, so the config is absent or a JSON object here.
          */
-        private static String qaReviewFault(String config) {
+        static String qaReviewFault(String config) {
             if (config == null || config.isBlank()) {
                 return null;
             }

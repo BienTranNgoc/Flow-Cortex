@@ -503,6 +503,136 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
         assertThat((Map<String, Object>) response.getBody().get("errors")).containsKey("modelKey");
     }
 
+    private String storedTier(String capability, String modelKey) {
+        return jdbc.queryForObject("SELECT tier FROM model_catalog WHERE capability = ? AND model_key = ?",
+                String.class, capability, modelKey);
+    }
+
+    private ResponseEntity<Map> postWithLanguage(String path, String token, Object body, String language) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, language);
+        return restTemplate.exchange(path, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
+    }
+
+    @Test
+    void createWithATierRoundTrips() {
+        String token = adminToken("tier-create");
+        String key = uniqueModel();
+        Map<String, Object> body = row(key, "video");
+        body.put("tier", "standard");
+
+        ResponseEntity<Map> created = call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, body,
+                Map.class);
+        ResponseEntity<Map> read = call(HttpMethod.GET, modelPath("generate_video", key), token, null, Map.class);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody()).containsEntry("tier", "standard");
+        assertThat(read.getBody()).containsEntry("tier", "standard");
+        assertThat(storedTier("generate_video", key)).isEqualTo("standard");
+    }
+
+    @Test
+    void replaceWithoutATierClears() {
+        String token = adminToken("tier-clear");
+        String key = uniqueModel();
+        Map<String, Object> create = row(key, "video");
+        create.put("tier", "premium");
+        call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, create, Map.class);
+        Map<String, Object> replace = row(key, "video");
+        replace.remove("modelKey");
+
+        ResponseEntity<Map> replaced = call(HttpMethod.PUT, modelPath("generate_video", key), token, replace,
+                Map.class);
+
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(replaced.getBody().get("tier")).isNull();
+        assertThat(storedTier("generate_video", key)).isNull();
+    }
+
+    @Test
+    void anUnknownTierIsRefusedOnTierForATextAndAVideoRow() {
+        String token = adminToken("tier-bad");
+        Map<String, Object> video = row(uniqueModel(), "video");
+        video.put("tier", "gold");
+        Map<String, Object> text = row("gemini-3.8-flash", "text");
+        text.put("providerKey", "gemini");
+        text.put("tier", "gold");
+
+        for (String language : List.of("vi", "en")) {
+            String expected = "vi".equals(language)
+                    ? "phải khớp định dạng \"^(cheap|standard|premium|vn_native)$\""
+                    : "must match \"^(cheap|standard|premium|vn_native)$\"";
+            for (Map.Entry<String, Map<String, Object>> attempt : Map.of("/generate_video/models", video,
+                    "/generate_script/models", text).entrySet()) {
+                ResponseEntity<Map> response = postWithLanguage(CAPABILITIES + attempt.getKey(), token,
+                        attempt.getValue(), language);
+
+                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat((Map<String, Object>) response.getBody().get("errors")).containsEntry("tier", expected);
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM model_catalog", Integer.class)).isZero();
+    }
+
+    @Test
+    void aDisabledRowKeepsItsTierOnReplace() {
+        String token = adminToken("tier-disabled");
+        String key = uniqueModel();
+        Map<String, Object> create = row(key, "video");
+        create.put("tier", "cheap");
+        call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, create, Map.class);
+        Map<String, Object> replace = row(key, "video");
+        replace.remove("modelKey");
+        replace.put("tier", "cheap");
+        replace.put("enabled", false);
+
+        ResponseEntity<Map> replaced = call(HttpMethod.PUT, modelPath("generate_video", key), token, replace,
+                Map.class);
+
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(replaced.getBody()).containsEntry("enabled", false).containsEntry("tier", "cheap");
+        assertThat(storedTier("generate_video", key)).isEqualTo("cheap");
+    }
+
+    @Test
+    void theDatabaseRefusesAnUnknownTier() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO model_catalog (capability, model_key, provider_key, mode,"
+                + " tier) VALUES ('generate_video', 'fal-ai/gold', 'fal', 'video', 'gold')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aRowInsertedWithoutTierReadsNull() {
+        String token = adminToken("tier-null");
+        insertRow("generate_video", "fal-ai/untiered", "fal", "video");
+
+        ResponseEntity<Map> read = call(HttpMethod.GET, modelPath("generate_video", "fal-ai/untiered"), token, null,
+                Map.class);
+
+        assertThat(read.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(read.getBody()).containsKey("tier");
+        assertThat(read.getBody().get("tier")).isNull();
+        assertThat(storedTier("generate_video", "fal-ai/untiered")).isNull();
+    }
+
+    @Test
+    void listAndGetCarryTheTier() {
+        String token = adminToken("tier-list");
+        jdbc.update("INSERT INTO model_catalog (capability, model_key, provider_key, mode, tier) VALUES"
+                + " ('generate_video', 'fal-ai/a', 'fal', 'video', 'vn_native'),"
+                + " ('generate_video', 'fal-ai/b', 'fal', 'video', NULL)");
+
+        ResponseEntity<Map> page = call(HttpMethod.GET, CAPABILITIES + "/generate_video/models", token, null,
+                Map.class);
+        ResponseEntity<Map> one = call(HttpMethod.GET, modelPath("generate_video", "fal-ai/a"), token, null,
+                Map.class);
+
+        List<Map<String, Object>> items = (List<Map<String, Object>>) page.getBody().get("items");
+        assertThat(items).extracting(item -> item.get("tier")).containsExactly("vn_native", null);
+        assertThat(one.getBody()).containsEntry("tier", "vn_native");
+    }
+
     private static String enabledPath(String capability) {
         return CAPABILITIES + "/" + capability + "/enabled";
     }

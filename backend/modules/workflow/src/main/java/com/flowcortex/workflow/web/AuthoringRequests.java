@@ -25,7 +25,8 @@ final class AuthoringRequests {
     }
 
     static StepEdit stepEdit(UpdateStepRequest request) {
-        return new StepEdit(request.name(), configText(request.config()), request.inputRef());
+        return new StepEdit(request.name(), configText(request.config()), request.inputRef(),
+                request.type());
     }
 
     /** An absent or JSON-null config means unchanged; anything else, objects or not, goes to the service's check. */

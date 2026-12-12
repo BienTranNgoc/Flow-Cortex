@@ -55,6 +55,7 @@ class AdminAiCatalogController {
     private static final String MODE = "^(text|image|video|audio|transform|deliver|ingest|control)$";
     private static final String MODEL_KEY = "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$";
     private static final String PROVIDER_KEY = "^[a-z0-9._-]{1,64}$";
+    private static final String TIER = "^(cheap|standard|premium|vn_native)$";
 
     private final ModelCatalogService catalog;
 
@@ -85,11 +86,12 @@ class AdminAiCatalogController {
             @Size(max = 128) String makerLabel,
             @NotBlank @Pattern(regexp = MODE) String mode,
             Boolean enabled,
-            Boolean notImplemented) {
+            Boolean notImplemented,
+            @Pattern(regexp = TIER) String tier) {
 
         ModelRowDraft draft() {
             return new ModelRowDraft(modelKey, providerKey, label(vendorLabel), label(makerLabel), mode,
-                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented));
+                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented), tier);
         }
     }
 
@@ -100,11 +102,12 @@ class AdminAiCatalogController {
             @Size(max = 128) String makerLabel,
             @NotBlank @Pattern(regexp = MODE) String mode,
             Boolean enabled,
-            Boolean notImplemented) {
+            Boolean notImplemented,
+            @Pattern(regexp = TIER) String tier) {
 
         ModelRowDraft draft(String modelKey) {
             return new ModelRowDraft(modelKey, providerKey, label(vendorLabel), label(makerLabel), mode,
-                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented));
+                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented), tier);
         }
     }
 

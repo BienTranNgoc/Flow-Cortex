@@ -13,6 +13,7 @@ import {
   MODEL_KEY_PATTERN,
   MODES,
   PROVIDER_KEY_PATTERN,
+  TIERS,
 } from './catalogOptions';
 import {
   useCreateCatalogModelMutation,
@@ -26,11 +27,13 @@ interface FormValues {
   mode: string;
   vendorLabel: string;
   makerLabel: string;
+  /** One of `TIERS`, or `''` for none. */
+  tier: string;
   enabled: boolean;
   notImplemented: boolean;
 }
 
-type FieldName = 'modelKey' | 'providerKey' | 'mode' | 'vendorLabel' | 'makerLabel';
+type FieldName = 'modelKey' | 'providerKey' | 'mode' | 'vendorLabel' | 'makerLabel' | 'tier';
 type FieldErrors = Partial<Record<FieldName, string | undefined>>;
 
 const FIELD_NAMES: readonly FieldName[] = [
@@ -39,6 +42,7 @@ const FIELD_NAMES: readonly FieldName[] = [
   'mode',
   'vendorLabel',
   'makerLabel',
+  'tier',
 ];
 
 /** Client-side checks that mirror the request limits; the server stays the arbiter. */
@@ -70,6 +74,7 @@ function initialValues(entry: CatalogModel | undefined): FormValues {
       mode: entry.mode,
       vendorLabel: entry.vendorLabel ?? '',
       makerLabel: entry.makerLabel ?? '',
+      tier: entry.tier ?? '',
       enabled: entry.enabled,
       notImplemented: entry.notImplemented,
     };
@@ -80,6 +85,7 @@ function initialValues(entry: CatalogModel | undefined): FormValues {
     mode: 'text',
     vendorLabel: '',
     makerLabel: '',
+    tier: '',
     enabled: true,
     notImplemented: false,
   };
@@ -176,6 +182,8 @@ export function ModelRowDialog({ capability, entry, onSaved, onClose }: ModelRow
       notImplemented: values.notImplemented,
       ...(vendorLabel === '' ? {} : { vendorLabel }),
       ...(makerLabel === '' ? {} : { makerLabel }),
+      // A replace is a full write, so the tier is always carried; an absent tier is none.
+      ...(values.tier === '' ? {} : { tier: values.tier }),
     };
     if (adding) {
       const body: CatalogModelCreateRequest = { ...common, modelKey: values.modelKey.trim() };
@@ -325,6 +333,28 @@ export function ModelRowDialog({ capability, entry, onSaved, onClose }: ModelRow
             />
             {fieldError('makerLabel')}
           </div>
+        </div>
+
+        <div className="cortex-admin-field">
+          <label htmlFor={`${baseId}-tier`}>{t('modelCatalog.form.tier')}</label>
+          <select
+            {...fieldProps('tier')}
+            value={values.tier}
+            disabled={mutation.isPending}
+            onChange={(event) => set('tier', event.target.value)}
+          >
+            <option value="">{t('modelCatalog.form.tierNone')}</option>
+            {values.tier !== '' && !TIERS.some((tier) => tier === values.tier) && (
+              <option value={values.tier}>{values.tier}</option>
+            )}
+            {TIERS.map((tier) => (
+              <option key={tier} value={tier}>
+                {t(`modelCatalog.tiers.${tier}`)}
+              </option>
+            ))}
+          </select>
+          <small className="model-catalog-hint">{t('modelCatalog.form.tierHint')}</small>
+          {fieldError('tier')}
         </div>
 
         <div className="model-catalog-dialog__checks">

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.domain.Workflow;
@@ -14,6 +15,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -66,6 +68,11 @@ class WorkflowStepRenumberIT {
         @Bean
         StepExecutorRegistry stepExecutorRegistry() {
             return new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
+        }
+
+        @Bean
+        CapabilityModels capabilityModels() {
+            return capabilities -> Map.of();
         }
 
         @Bean

@@ -1230,6 +1230,8 @@ export interface CatalogModelReplaceRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
 
 export type CatalogModelAdapterStatus =
@@ -1321,6 +1323,8 @@ export interface CatalogModel {
   mode: string;
   enabled: boolean;
   notImplemented: boolean;
+  /** @nullable */
+  tier?: string | null;
   adapterStatus: CatalogModelAdapterStatus;
   /** @nullable */
   descriptor?: ModelDescriptor;
@@ -3947,6 +3951,8 @@ export interface CatalogModelCreateRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
 
 export interface AdminAccountResponse {
@@ -4024,6 +4030,11 @@ export interface UpdateStepRequest {
    */
   inputRef?: string;
   config?: JsonNode;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  type?: string;
 }
 
 export interface PublishedVersionRequest {
@@ -4817,6 +4828,80 @@ export interface SupportAssistantHistoryMessage {
 export interface SupportAssistantConversation {
   conversationId: string;
   messages: SupportAssistantHistoryMessage[];
+}
+
+export interface ParamField {
+  key: string;
+  kind: string;
+  required: boolean;
+  /** @nullable */
+  choices: string[] | null;
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+  /** @nullable */
+  maxLength: number | null;
+  /** @nullable */
+  maxItems: number | null;
+  /** A JSON scalar, or null when none */
+  default: unknown;
+  /** @nullable */
+  closed: boolean | null;
+  fields: ParamField[];
+}
+
+export interface StepModelOption {
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel: string | null;
+  /** @nullable */
+  makerLabel: string | null;
+  /** @nullable */
+  tier: string | null;
+}
+
+export interface StepParamSchema {
+  declared: boolean;
+  closed: boolean;
+  fields: ParamField[];
+}
+
+export interface StepPin {
+  models: StepModelOption[];
+  tiers: string[];
+}
+
+/**
+ * @nullable
+ */
+export type StepPriceRowDimensions = { [key: string]: unknown } | null;
+
+export interface StepPriceRow {
+  unit: string;
+  providerKey: string;
+  /** @nullable */
+  modelKey: string | null;
+  /** @nullable */
+  dimensions: StepPriceRowDimensions;
+  creditsPerUnit: number;
+  charged: boolean;
+}
+
+export interface StepPriceTable {
+  estimatorKind: string;
+  /** @nullable */
+  creditsPerRun: number | null;
+  rows: StepPriceRow[];
+}
+
+export interface StepType {
+  type: string;
+  schema: StepParamSchema;
+  pin: StepPin;
+  /** @nullable */
+  prices: StepPriceTable;
 }
 
 export type ScheduleListItemFrequency =
@@ -25563,6 +25648,38 @@ export const getSupportAssistantLatestConversation = async (
       method: 'GET',
     },
   );
+};
+
+export type getStepTypesResponse200 = {
+  data: StepType[];
+  status: 200;
+};
+
+export type getStepTypesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getStepTypesResponseSuccess = getStepTypesResponse200 & {
+  headers: Headers;
+};
+export type getStepTypesResponseError = getStepTypesResponse401 & {
+  headers: Headers;
+};
+
+export type getStepTypesResponse = getStepTypesResponseSuccess | getStepTypesResponseError;
+
+export const getGetStepTypesUrl = () => {
+  return `/api/v1/step-types`;
+};
+
+export const getStepTypes = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getStepTypesResponse> => {
+  return customFetch<getStepTypesResponse>(getGetStepTypesUrl(), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listSchedulesResponse200 = {

@@ -16,6 +16,14 @@ final class CreditPrice {
     private CreditPrice() {
     }
 
+    /** The row's price per unit with its markup, at the line scale and without trailing zeros (never an exponent). */
+    static BigDecimal perUnit(RateCard card) {
+        BigDecimal markup = BigDecimal.ONE.add(card.markupPct().divide(HUNDRED));
+        BigDecimal price = card.creditsPerUnit().multiply(markup).setScale(NOISE_SCALE, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+        return price.scale() < 0 ? price.setScale(0) : price;
+    }
+
     static long credits(PricingUnit unit, RateCard card, RateQuantity quantity) {
         BigDecimal markup = BigDecimal.ONE.add(card.markupPct().divide(HUNDRED));
         BigDecimal exact = unit.units(quantity).multiply(card.creditsPerUnit()).multiply(markup);

@@ -1,6 +1,7 @@
 package com.flowcortex.llm.catalog;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,10 @@ import org.springframework.data.repository.query.Param;
 interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogModel.Key> {
 
     Page<CatalogModel> findByCapabilityOrderByModelKeyAsc(String capability, Pageable pageable);
+
+    /** The rows of every named capability in one statement, ordered by capability then model key. */
+    @Query("SELECT m FROM CatalogModel m WHERE m.capability IN :capabilities ORDER BY m.capability, m.modelKey")
+    List<CatalogModel> findByCapabilityIn(@Param("capabilities") Collection<String> capabilities);
 
     /** Every model row's resolver fields, for the in-memory snapshot. */
     List<ModelFields> findAllByOrderByCapabilityAscModelKeyAsc();
@@ -42,13 +47,13 @@ interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogMode
      */
     @Modifying
     @Query(value = "INSERT INTO model_catalog (capability, model_key, provider_key, vendor_label, maker_label, "
-            + "mode, enabled, not_implemented, created_at, updated_at) "
+            + "mode, enabled, not_implemented, tier, created_at, updated_at) "
             + "VALUES (:capability, :modelKey, :providerKey, :vendorLabel, :makerLabel, :mode, :enabled, "
-            + ":notImplemented, :now, :now) "
+            + ":notImplemented, :tier, :now, :now) "
             + "ON CONFLICT (capability, model_key) DO NOTHING", nativeQuery = true)
     int insertIfAbsent(@Param("capability") String capability, @Param("modelKey") String modelKey,
             @Param("providerKey") String providerKey, @Param("vendorLabel") String vendorLabel,
             @Param("makerLabel") String makerLabel, @Param("mode") String mode,
             @Param("enabled") boolean enabled, @Param("notImplemented") boolean notImplemented,
-            @Param("now") Instant now);
+            @Param("tier") String tier, @Param("now") Instant now);
 }

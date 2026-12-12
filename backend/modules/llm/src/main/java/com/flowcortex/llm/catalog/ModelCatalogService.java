@@ -33,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The admin's capability and model catalog: validation through {@link ModelRowRules}, then one write per call,
  * which publishes {@link CatalogChanged} so the in-memory snapshot reloads once the write commits. The views
  * compute resolution and adapter state from the rows read in the request's own transaction, never from the
- * snapshot, so a write shows at once on every instance.
+ * snapshot, so a write shows at once on every instance; {@link CapabilityModelsReader} serves runnable rows to
+ * other modules.
  */
 @Service
 public class ModelCatalogService {
@@ -109,6 +110,7 @@ public class ModelCatalogService {
             @Schema(requiredMode = RequiredMode.REQUIRED) String mode,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean notImplemented,
+            @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) String tier,
             @Schema(requiredMode = RequiredMode.REQUIRED) AdapterStatus adapterStatus,
             @Schema(requiredMode = RequiredMode.NOT_REQUIRED, nullable = true) ModelDescriptor descriptor,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
@@ -174,7 +176,7 @@ public class ModelCatalogService {
         requireCapability(capability);
         validated(draft, Operation.CREATE);
         int created = models.insertIfAbsent(capability, draft.modelKey(), draft.providerKey(), draft.vendorLabel(),
-                draft.makerLabel(), draft.mode(), draft.enabled(), draft.notImplemented(), clock.instant());
+                draft.makerLabel(), draft.mode(), draft.enabled(), draft.notImplemented(), draft.tier(), clock.instant());
         if (created == 0) {
             throw new LlmProblemException(HttpStatus.CONFLICT, "catalog-model-exists",
                     new LocalizedMessage("llm.problem.catalogModelExists", draft.modelKey()));
@@ -188,7 +190,7 @@ public class ModelCatalogService {
         CatalogModel row = requireModel(capability, modelKey);
         validated(draft, Operation.REPLACE);
         row.replace(draft.providerKey(), draft.vendorLabel(), draft.makerLabel(), draft.mode(), draft.enabled(),
-                draft.notImplemented(), clock.instant());
+                draft.notImplemented(), draft.tier(), clock.instant());
         ModelView view = modelView(models.save(row));
         changed();
         return view;
@@ -260,7 +262,7 @@ public class ModelCatalogService {
                 ? descriptors.describe(row.modelKey()).orElse(null)
                 : null;
         return new ModelView(row.capability(), row.modelKey(), row.providerKey(), row.vendorLabel(),
-                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(),
+                row.makerLabel(), row.mode(), row.enabled(), row.notImplemented(), row.tier(),
                 AdapterReadiness.of(row.providerKey(), row.modelKey(), providers::find), descriptor, row.createdAt(),
                 row.updatedAt());
     }
