@@ -5,6 +5,7 @@ import {
   FlowArrow,
   HardDrives,
   House,
+  IdentificationCard,
   Images,
   PlugsConnected,
   Play,
@@ -18,13 +19,22 @@ describe('primaryNavItems', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists Home, Explore, Workflows, Runs, Assets and Integrations while the demo pages flag is off', () => {
+  it('lists Home, Explore, Workflows, Runs, Assets, Entities and Integrations while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
-    expect(labels()).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Assets', 'Integrations']);
+    expect(labels()).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Integrations',
+    ]);
   });
 
-  it('points Assets at /assets', () => {
+  it('points Assets at /assets and Entities at /entities', () => {
     expect(primaryNavItems().find((item) => item.label === 'Assets')?.to).toBe('/assets');
+    expect(primaryNavItems().find((item) => item.label === 'Entities')?.to).toBe('/entities');
   });
 
   it('gives every entry its icon, and Docs the shared docs icon', () => {
@@ -34,12 +44,13 @@ describe('primaryNavItems', () => {
       ['Workflows', FlowArrow],
       ['Runs', Play],
       ['Assets', Images],
+      ['Entities', IdentificationCard],
       ['Integrations', PlugsConnected],
     ]);
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('adds Chat after Assets only while the chat switch is on', () => {
+  it('adds Chat after Entities only while the chat switch is on', () => {
     const withChat = primaryNavItems(undefined, { chat: true });
     expect(withChat.map((item) => item.label)).toEqual([
       'Home',
@@ -47,6 +58,7 @@ describe('primaryNavItems', () => {
       'Workflows',
       'Runs',
       'Assets',
+      'Entities',
       'Chat',
       'Integrations',
     ]);
@@ -57,7 +69,7 @@ describe('primaryNavItems', () => {
     );
   });
 
-  it('adds Drive after Assets, and after Chat when both switches are on', () => {
+  it('adds Drive after Entities, and after Chat when both switches are on', () => {
     const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
       primaryNavItems(undefined, options).map((item) => item.label);
 
@@ -65,7 +77,7 @@ describe('primaryNavItems', () => {
     expect(both[both.indexOf('Chat') + 1]).toBe('Drive');
 
     const driveOnly = labelsOf({ drive: true });
-    expect(driveOnly[driveOnly.indexOf('Assets') + 1]).toBe('Drive');
+    expect(driveOnly[driveOnly.indexOf('Entities') + 1]).toBe('Drive');
     expect(driveOnly.indexOf('Drive')).toBeLessThan(driveOnly.indexOf('Integrations'));
     expect(both.indexOf('Drive')).toBeLessThan(both.indexOf('Integrations'));
 
