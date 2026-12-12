@@ -159,6 +159,16 @@ class StepFailureTaxonomyTest {
     }
 
     @Test
+    void theErrorPathsOfAVideoOperationAreAttributedByCode() {
+        assertThat(StepFailureTaxonomy.recordFor("contract_violation").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("input_rejected").source()).isEqualTo("user");
+        assertThat(StepFailureTaxonomy.recordFor("provider_capability_unavailable").source()).isEqualTo("provider");
+        assertThat(StepFailureTaxonomy.recordFor("media_disabled").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("queue_timeout").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("run_timeout").source()).isEqualTo("system");
+    }
+
+    @Test
     void approvalRejectedIsUserFault() {
         assertThat(StepFailureTaxonomy.recordFor("APPROVAL_REJECTED").source()).isEqualTo("user");
     }

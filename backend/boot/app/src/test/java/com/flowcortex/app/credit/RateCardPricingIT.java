@@ -102,6 +102,27 @@ class RateCardPricingIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void videoOpsArePricedPerRequest() {
+        List<String> eleven = List.of("inspect", "contact_sheet", "detect_shots", "still", "flip", "reframe",
+                "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay");
+
+        assertThat(creditAccounts.estimate(List.of("inspect", "contact_sheet", "detect_shots"))).isEqualTo(30);
+        assertThat(creditAccounts.estimate(List.of("concat_video"))).isEqualTo(50);
+        assertThat(creditAccounts.estimate(eleven)).isEqualTo(430);
+        assertThatCode(() -> creditAccounts.requirePriced(eleven)).doesNotThrowAnyException();
+
+        UUID runId = UUID.randomUUID();
+        jdbc.update("INSERT INTO credit_wallet (user_id, balance) VALUES (?, 60)", userId);
+
+        assertThat(creditAccounts.debitForStep(userId, runId, UUID.randomUUID(), (short) 1, "flip")).isTrue();
+
+        assertThat(jdbc.queryForList("SELECT amount FROM credit_ledger WHERE run_id = ? AND kind = 'debit'",
+                Long.class, runId)).containsExactly(50L);
+        assertThat(jdbc.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class, userId))
+                .isEqualTo(10);
+    }
+
+    @Test
     void twoCapabilitiesSharingARefAreEachPricedByIt() {
         insertCard("test.shared", 3);
         mapCapability("test.a", "test.shared");

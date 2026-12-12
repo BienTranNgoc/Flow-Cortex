@@ -53,6 +53,17 @@ const LABEL_KEYS: Record<string, string> = {
   generate_video: 'workflow.step.label.generate_video',
   lipsync_video: 'workflow.step.label.lipsync_video',
   render_video: 'workflow.step.label.render_video',
+  inspect: 'workflow.step.label.inspect',
+  contact_sheet: 'workflow.step.label.contact_sheet',
+  detect_shots: 'workflow.step.label.detect_shots',
+  still: 'workflow.step.label.still',
+  flip: 'workflow.step.label.flip',
+  reframe: 'workflow.step.label.reframe',
+  derive: 'workflow.step.label.derive',
+  grade_match: 'workflow.step.label.grade_match',
+  concat_video: 'workflow.step.label.concat_video',
+  caption_burn: 'workflow.step.label.caption_burn',
+  clean_overlay: 'workflow.step.label.clean_overlay',
 };
 
 type StepIdentity = Pick<RunStepResponse, 'id' | 'stepOrder' | 'type'>;

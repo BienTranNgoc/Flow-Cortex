@@ -251,7 +251,27 @@ def test_compose_dub_capability_validates() -> None:
     MediaJob.model_validate(job() | {"capability": "compose_dub"})
 
 
-@pytest.mark.parametrize("capability", ["transcribe"])
+@pytest.mark.parametrize(
+    "capability",
+    [
+        "inspect",
+        "contact_sheet",
+        "detect_shots",
+        "still",
+        "flip",
+        "reframe",
+        "derive",
+        "grade_match",
+        "concat_video",
+        "caption_burn",
+        "clean_overlay",
+    ],
+)
+def test_video_ops_capabilities_validate(capability: str) -> None:
+    MediaJob.model_validate(job() | {"capability": capability})
+
+
+@pytest.mark.parametrize("capability", ["transcribe", "video.inspect", "image.clean_overlay"])
 def test_removed_capabilities_are_rejected(capability: str) -> None:
     with pytest.raises(ValidationError):
         MediaJob.model_validate(job() | {"capability": capability})

@@ -49,7 +49,9 @@ class StepExecutorRegistryTest {
                 .containsExactlyInAnyOrder("echo", "fail", "generate_script", "generate_storyboard",
                         "generate_speech", "generate_keyframe", "generate_video", "lipsync_video", "probe",
                         "extract_audio", "align_audio", "render_video", "separate_audio", "fetch_video",
-                        "compose_dub", "ingest_video", "ingest_image");
+                        "compose_dub", "ingest_video", "ingest_image", "inspect", "contact_sheet",
+                        "detect_shots", "still", "flip", "reframe", "derive", "grade_match", "concat_video",
+                        "caption_burn", "clean_overlay");
     }
 
     @Test

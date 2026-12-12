@@ -183,8 +183,9 @@ line for any shared or deployed stack.
 | `egress-fetch` | the open-policy proxy tier for URL downloads, on the `fetch` network; `fetch-worker` is its client | not published |
 | `fetch-worker` | the same image on `media.fetch.jobs`: `fetch_video` only, the one service on `internal` and `fetch`. It downloads a member's link through `egress-fetch` (yt-dlp for platform pages, a guarded download for direct files); `FETCH_PLATFORM_LINKS_ENABLED` and `FETCH_UPSTREAM_ROTATES` set its behaviour. Its store key (`FETCH_S3_*`) can only write under `runs/`, its broker login (`FETCH_RABBITMQ_*`) can only consume `media.fetch.jobs` and publish to `media`, and it holds no database credential | none — it reaches the internet only through `egress-fetch` |
 | `worker` | the Python media worker on `media.jobs` (internal network only, no proxy): probe, audio and caption jobs | none — and no internet access |
-| `render-worker` | the same image on `media.render.jobs`: `render_video` and `compose_dub` only. `MEDIA_RENDER_WORKERS` replicas (default 1), one encode each, so a render never waits behind a probe or audio job | none — and no internet access |
+| `render-worker` | the same image on `media.render.jobs`: `render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn` only. `MEDIA_RENDER_WORKERS` replicas (default 1), one encode each, so a render never waits behind a probe or audio job | none — and no internet access |
 | `audio-worker` | the audio image (`audio-runtime`: torch, demucs and the models baked in, large) on `media.audio.jobs`: `separate_audio` only. `MEDIA_AUDIO_WORKERS` replicas (default 1), one separation each, so a separation never waits behind a probe or render. The first build of this image is slow and large | none — and no internet access |
+| `overlay-worker` | the overlay image (`overlay-runtime`: OpenCV, EasyOCR, LaMa and YuNet baked in, large) on `media.overlay.jobs`: `clean_overlay`, `derive` and `reframe` only. `MEDIA_OVERLAY_WORKERS` replicas (default 1), one job each, so a watermark clean or a stabilize never waits behind an encode. On `internal` only. The first build of this image is slow and large | none — and no internet access |
 | `provider-worker` | the Python provider worker, on `provider.jobs`: script, storyboard and speech — `SCRIPT_PROVIDER` (fixture or openai) and `SPEECH_PROVIDER` (fixture or edge). Edge TTS is demo-only — it calls Microsoft's undocumented Edge Read Aloud endpoint (no SLA, it has broken before) and sends the approved script there; keep the pinned `edge-tts` current and move production speech to a contracted provider | none |
 | `provider-video-worker` | the same image on `provider.video.jobs`: the video clips — `VIDEO_PROVIDER` (fixture, seedance, veo or wan). `PROVIDER_VIDEO_WORKERS` replicas (default 2), one clip each, so a clip that runs for minutes never delays another run's script or speech. Seedance, Veo and Wan receive the storyboard scene prompts and the run's first product image | none |
 | `frontend` | the member app (nginx, proxies `/api` to the backend) | <http://localhost:5173> |
@@ -412,20 +413,21 @@ fix named in each case, when:
   changing `FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT` (or the delivery limit in code) on an
   existing broker makes the backend stay not-ready and log one ERROR naming the
   queue and the differing argument. Delete **every** job queue — `media.jobs`,
-  `media.render.jobs`, `media.audio.jobs`, `media.fetch.jobs`, `provider.jobs` and `provider.video.jobs` — and restart the backend, or `down -v`:
+  `media.render.jobs`, `media.audio.jobs`, `media.fetch.jobs`, `media.overlay.jobs`, `provider.jobs` and `provider.video.jobs` — and restart the backend, or `down -v`:
 
   ```bash
   docker compose exec rabbitmq rabbitmqctl delete_queue media.jobs
   docker compose exec rabbitmq rabbitmqctl delete_queue media.render.jobs
   docker compose exec rabbitmq rabbitmqctl delete_queue media.audio.jobs
   docker compose exec rabbitmq rabbitmqctl delete_queue media.fetch.jobs
+  docker compose exec rabbitmq rabbitmqctl delete_queue media.overlay.jobs
   docker compose exec rabbitmq rabbitmqctl delete_queue provider.jobs
   docker compose exec rabbitmq rabbitmqctl delete_queue provider.video.jobs
   docker compose up -d backend
   ```
 
   Deleting a queue drops the messages still waiting in it, so stop the workers first
-  (`docker compose stop worker render-worker audio-worker fetch-worker provider-worker provider-video-worker`) if any run is in flight. The queues
+  (`docker compose stop worker render-worker audio-worker overlay-worker fetch-worker provider-worker provider-video-worker`) if any run is in flight. The queues
   are recreated by the backend at startup with the new argument.
 - **A store key was rotated.** `minio-init` creates a user for the new
   `BACKEND_S3_ACCESS_KEY` / `WORKER_S3_ACCESS_KEY` but leaves the old one in place.
@@ -609,7 +611,7 @@ docker compose -f docker-compose.yml -f compose.observability.yaml up -d --build
   without credentials on <http://127.0.0.1:9000/minio/v2/metrics/cluster>. That is
   loopback-only here; a shared or deployed host needs a bearer token instead.
 
-Turning the overlay on recreates `backend`, `worker`, `render-worker`, `audio-worker` and `minio`, which take their
+Turning the overlay on recreates `backend`, `worker`, `render-worker`, `audio-worker`, `overlay-worker` and `minio`, which take their
 exporter and metrics settings from it, and they come back healthy.
 
 **Trace a failed job.** In the admin SPA (<http://127.0.0.1:5174>), open
@@ -617,10 +619,10 @@ exporter and metrics settings from it, and they come back healthy.
 **Explore → Loki** and run:
 
 ```
-{service_name=~"flow-cortex|flow-worker|render-worker|audio-worker"} | jobId="<job id>"
+{service_name=~"flow-cortex|flow-worker|render-worker|audio-worker|overlay-worker"} | jobId="<job id>"
 ```
 
-Render jobs log as `render-worker` and audio separation jobs as `audio-worker`; the API's and the workers' lines for that job appear: dispatch, pickup, the worker's
+Render jobs log as `render-worker`, audio separation jobs as `audio-worker` and overlay jobs as `overlay-worker`; the API's and the workers' lines for that job appear: dispatch, pickup, the worker's
 `input downloaded` / `job answered`, and the API's `Job result applied` with the
 error code. Expand a line and follow its `trace_id` link to Tempo. The trace runs
 from the run's HTTP request through the job publication, the worker's processing
@@ -659,7 +661,7 @@ it, then recreate the core from the core file alone:
 docker compose --env-file .env up -d --remove-orphans
 ```
 
-That removes the overlay containers and recreates `backend`, `worker`, `render-worker`, `audio-worker` and `minio`
+That removes the overlay containers and recreates `backend`, `worker`, `render-worker`, `audio-worker`, `overlay-worker` and `minio`
 with their core settings: exporters `none`, and minio metrics behind auth again.
 Do not use `docker compose -f docker-compose.yml -f compose.observability.yaml down`,
 which stops the core too. Removing only the overlay services is not enough either,

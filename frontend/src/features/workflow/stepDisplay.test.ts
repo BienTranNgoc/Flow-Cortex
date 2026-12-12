@@ -19,6 +19,8 @@ import {
   type StepChoice,
 } from './stepDisplay';
 import { outputFields } from './stepOutputFields';
+import enWorkflow from '../../locales/en/workflow.json';
+import viWorkflow from '../../locales/vi/workflow.json';
 
 function step(overrides: Partial<RunStepResponse> = {}): RunStepResponse {
   return {
@@ -46,6 +48,42 @@ function withoutId(source: RunStepResponse): RunStepResponse {
   delete copy.id;
   return copy;
 }
+
+const VIDEO_OPS: readonly [string, string, string][] = [
+  ['inspect', 'Inspect video', 'Kiểm tra video'],
+  ['contact_sheet', 'Contact sheet', 'Bảng ảnh xem trước'],
+  ['detect_shots', 'Detect shots', 'Tách cảnh'],
+  ['still', 'Image to clip', 'Ảnh thành clip'],
+  ['flip', 'Flip video', 'Lật video'],
+  ['reframe', 'Reframe video', 'Đổi khung hình'],
+  ['derive', 'Edit clip', 'Chỉnh clip'],
+  ['grade_match', 'Match colour', 'Đồng bộ màu'],
+  ['concat_video', 'Join clips', 'Ghép clip'],
+  ['caption_burn', 'Burn captions', 'Chèn phụ đề'],
+  ['clean_overlay', 'Remove overlay', 'Xoá chữ chèn'],
+];
+
+describe('stepLabel for the video operations', () => {
+  it.each(VIDEO_OPS)('names %s in English and Vietnamese', (type, en, vi) => {
+    expect(stepLabel(step({ type, stepOrder: 4 }), i18n.getFixedT('en'))).toBe(en);
+    expect(stepLabel(step({ type, stepOrder: 4 }), i18n.getFixedT('vi'))).toBe(vi);
+  });
+
+  it('keeps the numbered fallback for an unknown type', () => {
+    expect(stepLabel(step({ type: 'future_op', stepOrder: 4 }), i18n.getFixedT('en'))).toBe(
+      'Step 4',
+    );
+  });
+
+  it('holds all eleven non-empty labels in both locale files', () => {
+    for (const [type] of VIDEO_OPS) {
+      const en = (enWorkflow.step.label as Record<string, string>)[type];
+      const vi = (viWorkflow.step.label as Record<string, string>)[type];
+      expect(en, `en ${type}`).toBeTruthy();
+      expect(vi, `vi ${type}`).toBeTruthy();
+    }
+  });
+});
 
 describe('stepLabel', () => {
   it.each<[string, number, string]>([

@@ -24,7 +24,7 @@ class RefundPolicyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"lease_expired", "queue_timeout", "run_timeout", "contract_violation", "media_disabled",
-            "worker_crashed", "approval_rejected", ""})
+            "provider_capability_unavailable", "worker_crashed", "approval_rejected", ""})
     void aSystemOrUnknownFailureIsRefunded(String code) {
         assertThat(RefundPolicy.refunds(code)).isTrue();
     }

@@ -105,6 +105,15 @@ jobs:
           cache-from: type=gha,scope=worker-overlay
           cache-to: type=gha,scope=worker-overlay,mode=max
 
+      - name: Default lane and capabilities of the image
+        # The compose overlay-worker sets both, but an image started without them must still
+        # consume only the overlay lane and load only the overlay handlers.
+        run: |
+          queue=$(docker run --rm --entrypoint sh flowcortex-worker-overlay:ci -c 'printf %s "$MEDIA_QUEUE"')
+          capabilities=$(docker run --rm --entrypoint sh flowcortex-worker-overlay:ci -c 'printf %s "$WORKER_CAPABILITIES"')
+          test "$queue" = "media.overlay.jobs" || { echo "::error::default MEDIA_QUEUE is '$queue'"; exit 1; }
+          test "$capabilities" = "clean_overlay,derive,reframe" || { echo "::error::default WORKER_CAPABILITIES is '$capabilities'"; exit 1; }
+
       - name: Vidstab in the image
         run: |
           docker run --rm --network none --entrypoint sh flowcortex-worker-overlay:ci \
