@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** The one place that decides which start checks run and in what order. */
 @Component
-class RunStartGuards {
+public class RunStartGuards {
 
     private final List<RunStartGuard> guards;
 
@@ -24,13 +24,13 @@ class RunStartGuards {
         this(guards.stream().toList());
     }
 
-    RunStartGuards(List<RunStartGuard> guards) {
+    public RunStartGuards(List<RunStartGuard> guards) {
         List<RunStartGuard> ordered = new ArrayList<>(guards);
         AnnotationAwareOrderComparator.sort(ordered);
         this.guards = List.copyOf(ordered);
     }
 
-    void check(UUID ownerId, UUID workflowId, List<WorkflowStep> steps, StartContext context) {
+    public void check(UUID ownerId, UUID workflowId, List<WorkflowStep> steps, StartContext context) {
         checkDefs(ownerId, workflowId, defsOf(steps), context);
     }
 
@@ -54,7 +54,7 @@ class RunStartGuards {
      * Validates structural readiness against the full workflow while charging/checking per-step guards
      * only for the single step being regenerated.
      */
-    void checkSingleStep(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, WorkflowStep targetStep,
+    public void checkSingleStep(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, WorkflowStep targetStep,
             StartContext context) {
         checkSubset(ownerId, workflowId, allSteps, List.of(targetStep), context);
     }
@@ -63,13 +63,13 @@ class RunStartGuards {
      * Validates structural readiness against the full workflow while charging/checking per-step guards
      * only for the subset of steps being re-executed.
      */
-    void checkSubset(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, List<WorkflowStep> targetSteps,
+    public void checkSubset(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, List<WorkflowStep> targetSteps,
             StartContext context) {
         checkSubsetDefs(ownerId, workflowId, defsOf(allSteps), defsOf(targetSteps), context);
     }
 
     /** {@link #checkSubset} over a run's own persisted steps, which keep the shape the run was started with. */
-    void checkRunSubset(UUID ownerId, UUID workflowId, List<RunStep> allSteps, List<RunStep> targetSteps,
+    public void checkRunSubset(UUID ownerId, UUID workflowId, List<RunStep> allSteps, List<RunStep> targetSteps,
             StartContext context) {
         checkSubsetDefs(ownerId, workflowId, defsOfRun(allSteps), defsOfRun(targetSteps), context);
     }

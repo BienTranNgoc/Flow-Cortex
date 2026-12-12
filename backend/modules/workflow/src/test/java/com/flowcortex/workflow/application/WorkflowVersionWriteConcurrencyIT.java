@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.VersionSavedView;
 import com.flowcortex.workflow.api.WorkflowVersionService;
@@ -21,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -72,8 +74,18 @@ class WorkflowVersionWriteConcurrencyIT {
     static class Beans {
 
         @Bean
+        com.flowcortex.llm.api.ModelCatalog modelCatalog() {
+            return CatalogFixtures.UNPRIMED;
+        }
+
+        @Bean
         StepExecutorRegistry stepExecutorRegistry() {
             return new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
+        }
+
+        @Bean
+        CapabilityModels capabilityModels() {
+            return capabilities -> Map.of();
         }
 
         @Bean

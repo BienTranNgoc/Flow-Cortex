@@ -2,13 +2,18 @@ package com.flowcortex.chat.tools;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.flowcortex.chat.cards.Attachment;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
@@ -17,15 +22,24 @@ import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmChatListener;
 import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatRequest;
+import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.ChatWorkflowView;
+import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
+import com.flowcortex.workflow.api.runhistory.RunHistoryFilter;
+import com.flowcortex.workflow.api.runhistory.RunHistoryItem;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,18 +47,27 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class ChatToolsTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final ChatSurface SURFACE = ChatSurface.MEMBER_CHAT;
+    private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
 
     private final WorkflowService workflows = mock(WorkflowService.class);
     private final WorkflowRunService runs = mock(WorkflowRunService.class);
     private final CardStore cards = mock(CardStore.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final ChatTools tools = new ChatTools(workflows, runs, cards, events, JSON);
+    private final WorkflowEstimates estimates = mock(WorkflowEstimates.class);
+    private final RunHistoryService history = mock(RunHistoryService.class);
+    private final ChatTools tools = new ChatTools(workflows, runs, estimates, history, cards, events, JSON,
+            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ToolRegistry registry = new ToolRegistry(ChatToolsConfig.builtIn());
+    private final SurfaceProfiles profiles = new SurfaceProfiles(registry, ChatToolsConfig.builtInProfiles());
+    private final ToolDecider policy = new ToolDecider(registry, profiles);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID conversation = UUID.randomUUID();
@@ -83,14 +106,6 @@ class ChatToolsTest {
         assertThat(result.path("reason").asString()).isEqualTo(reason);
         verify(cards, never()).append(any(), any(), anyString(), anyString());
         verify(events, never()).updated(any(), any());
-    }
-
-    @Test
-    void theThreeDeclarationsAreOfferedAndNoneOfThemStartsARun() {
-        assertThat(tools.declarations()).extracting("name")
-                .containsExactly("find_workflows", "propose_run", "run_status");
-        assertThat(tools.declarations()).allSatisfy(tool -> assertThat(JSON.readTree(tool.parametersSchemaJson())
-                .path("type").asString()).isEqualTo("OBJECT"));
     }
 
     @Test
@@ -275,7 +290,7 @@ class ChatToolsTest {
                 .asString()).isEqualTo("invalid-arguments");
     }
 
-    /** Asks for a tool on every round it is called. */
+    /** Asks for a tool on every round it is called, with other arguments each round. */
     private static final class AlwaysCalling implements LlmChatClient {
 
         final List<LlmChatRequest> requests = new ArrayList<>();
@@ -284,8 +299,8 @@ class ChatToolsTest {
         public LlmChatOutcome stream(LlmChatRequest request, LlmChatListener listener) {
             requests.add(request);
             listener.onText("round " + requests.size() + ". ");
-            return new LlmChatOutcome.Finished("m", 10, 5, List.of(
-                    new LlmChatOutcome.ToolCall("find_workflows", "{}", "sig-" + requests.size())));
+            return new LlmChatOutcome.Finished("m", 10, 5, List.of(new LlmChatOutcome.ToolCall("find_workflows",
+                    "{\"query\":\"round" + requests.size() + "\"}", "sig-" + requests.size())));
         }
     }
 
@@ -310,7 +325,8 @@ class ChatToolsTest {
     }
 
     private LlmChatRequest firstRequest() {
-        return new LlmChatRequest("m", "system", List.of(new LlmTurn.User("hi")), tools.declarations(), 0.7, 256,
+        return new LlmChatRequest("m", "system", List.of(new LlmTurn.User("hi")), profiles.declarations(SURFACE), 0.7,
+                256,
                 "en", 64);
     }
 
@@ -319,7 +335,7 @@ class ChatToolsTest {
         catalog(textFlow);
         AlwaysCalling llm = new AlwaysCalling();
 
-        ToolRounds.run(llm, firstRequest(), tools, context(0), new Collector(), 2, () -> { });
+        ToolRounds.run(llm, firstRequest(), tools, policy, SURFACE, context(0), new Collector(), 2, () -> { });
 
         assertThat(llm.requests).hasSize(3)
                 .allSatisfy(sent -> {
@@ -334,8 +350,8 @@ class ChatToolsTest {
         AlwaysCalling llm = new AlwaysCalling();
         Collector listener = new Collector();
 
-        ToolRounds.Result result = ToolRounds.run(llm, firstRequest(), tools, context(0), listener, 4,
-                () -> listener.rounds++);
+        ToolRounds.Result result = ToolRounds.run(llm, firstRequest(), tools, policy, SURFACE, context(0),
+                listener, 4, () -> listener.rounds++);
 
         assertThat(llm.requests).hasSize(5);
         assertThat(listener.rounds).isEqualTo(4);
@@ -354,14 +370,16 @@ class ChatToolsTest {
         catalog(textFlow);
         AlwaysCalling llm = new AlwaysCalling();
 
-        ToolRounds.run(llm, firstRequest(), tools, context(0), new Collector(), 2, () -> { });
+        ToolRounds.run(llm, firstRequest(), tools, policy, SURFACE, context(0), new Collector(), 2, () -> { });
 
         List<LlmTurn> third = llm.requests.get(2).turns();
         assertThat(third).hasSize(5);
-        assertThat(third.get(1)).isEqualTo(new LlmTurn.FunctionCall("find_workflows", "{}", "sig-1"));
+        assertThat(third.get(1)).isEqualTo(new LlmTurn.FunctionCall("find_workflows", "{\"query\":\"round1\"}",
+                "sig-1"));
         assertThat(third.get(2)).isInstanceOf(LlmTurn.FunctionResult.class);
         assertThat(((LlmTurn.FunctionResult) third.get(2)).name()).isEqualTo("find_workflows");
-        assertThat(third.get(3)).isEqualTo(new LlmTurn.FunctionCall("find_workflows", "{}", "sig-2"));
+        assertThat(third.get(3)).isEqualTo(new LlmTurn.FunctionCall("find_workflows", "{\"query\":\"round2\"}",
+                "sig-2"));
         assertThat(llm.requests.get(2).tools()).isEqualTo(llm.requests.get(0).tools());
     }
 
@@ -372,8 +390,8 @@ class ChatToolsTest {
             return new LlmChatOutcome.Finished("m", 3, 2, List.of());
         };
 
-        ToolRounds.Result result = ToolRounds.run(plain, firstRequest(), tools, context(0), new Collector(), 4,
-                () -> { });
+        ToolRounds.Result result = ToolRounds.run(plain, firstRequest(), tools, policy, SURFACE, context(0),
+                new Collector(), 4, () -> { });
 
         assertThat(result.limitReached()).isFalse();
         assertThat(result.cardProposed()).isFalse();
@@ -397,8 +415,8 @@ class ChatToolsTest {
                     "{\"workflowId\":\"" + textFlow.id() + "\",\"inputText\":\"go\"}", null)));
         };
 
-        ToolRounds.Result result = ToolRounds.run(client, firstRequest(), tools, context(0), cancelling, 4,
-                () -> { });
+        ToolRounds.Result result = ToolRounds.run(client, firstRequest(), tools, policy, SURFACE, context(0),
+                cancelling, 4, () -> { });
 
         assertThat(seen).hasSize(1);
         assertThat(result.outcome()).isInstanceOf(LlmChatOutcome.Cancelled.class);
@@ -415,10 +433,284 @@ class ChatToolsTest {
                         "{\"workflowId\":\"" + textFlow.id() + "\",\"inputText\":\"go\"}", null)))
                 : new LlmChatOutcome.Finished("m", 1, 1, List.of());
 
-        ToolRounds.Result result = ToolRounds.run(client, firstRequest(), tools, context(0), new Collector(), 4,
-                () -> { });
+        ToolRounds.Result result = ToolRounds.run(client, firstRequest(), tools, policy, SURFACE, context(0),
+                new Collector(), 4, () -> { });
 
         assertThat(result.cardProposed()).isTrue();
         assertThat(result.limitReached()).isFalse();
     }
+
+    @Test
+    void anUnknownOrDisallowedToolIsRefusedNotRunAndTheTurnGoesOn() {
+        catalog(textFlow);
+        cardWillBeStored();
+        ToolRegistry twoTools = new ToolRegistry(List.of(
+                new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, ToolPermission.MODEL),
+                new ToolDescriptor("propose_run", "d", "{}", ToolRisk.WRITE, false, ToolPermission.MODEL)));
+        SurfaceProfiles findOnly = new SurfaceProfiles(twoTools,
+                List.of(new SurfaceProfile(SURFACE, List.of("find_workflows"), 6)));
+        ToolDecider narrow = new ToolDecider(twoTools, findOnly);
+        List<LlmChatRequest> seen = new ArrayList<>();
+        LlmChatClient client = (request, listener) -> {
+            seen.add(request);
+            return seen.size() == 1
+                    ? new LlmChatOutcome.Finished("m", 1, 1, List.of(
+                            new LlmChatOutcome.ToolCall("delete_everything", "{}", null),
+                            new LlmChatOutcome.ToolCall("propose_run", "{\"workflowId\":\"" + textFlow.id()
+                                    + "\",\"inputText\":\"go\"}", null)))
+                    : new LlmChatOutcome.Finished("m", 1, 1, List.of());
+        };
+
+        ToolRounds.Result result = ToolRounds.run(client, firstRequest(), tools, narrow, SURFACE, context(0),
+                new Collector(), 4, () -> { });
+
+        assertThat(seen).hasSize(2);
+        List<LlmTurn> replay = seen.get(1).turns();
+        assertThat(replay.get(2)).isEqualTo(new LlmTurn.FunctionResult("delete_everything",
+                "{\"error\":\"tool-not-allowed\",\"tool\":\"delete_everything\"}"));
+        assertThat(replay.get(4)).isEqualTo(new LlmTurn.FunctionResult("propose_run",
+                "{\"error\":\"tool-not-allowed\",\"tool\":\"propose_run\"}"));
+        assertThat(result.cardProposed()).isFalse();
+        assertThat(result.limitReached()).isFalse();
+        assertThat(result.outcome()).isInstanceOf(LlmChatOutcome.Finished.class);
+        verify(cards, never()).append(any(), any(), anyString(), anyString());
+        verify(workflows, never()).listChatCatalog(any());
+    }
+
+    @Test
+    void memberChatOffersTheSameThreeToolsFirstAndThenTheReadTools() {
+        List<LlmTool> offered = profiles.declarations(SURFACE);
+
+        assertThat(offered).hasSize(6);
+        assertThat(offered.subList(0, 3)).containsExactly(
+                new LlmTool("find_workflows", PREVIOUS_FIND_DESCRIPTION, PREVIOUS_FIND_SCHEMA),
+                new LlmTool("propose_run", PREVIOUS_PROPOSE_DESCRIPTION, PREVIOUS_PROPOSE_SCHEMA),
+                new LlmTool("run_status", PREVIOUS_STATUS_DESCRIPTION, PREVIOUS_STATUS_SCHEMA));
+        assertThat(offered.subList(3, 6)).extracting(LlmTool::name)
+                .containsExactly("list_my_runs", "get_workflow_inputs", "run_estimate");
+        assertThat(offered).allSatisfy(tool -> assertThat(JSON.readTree(tool.parametersSchemaJson())
+                .path("type").asString()).isEqualTo("OBJECT"));
+    }
+
+    @Test
+    void memberChatAllowsSixRoundsOfToolCalls() {
+        assertThat(profiles.profile(SURFACE).maxRounds()).isEqualTo(6);
+    }
+
+    @Test
+    void aRefusedCallIsLoggedWithTheSurfaceTheToolAndTheDecision() {
+        ToolRegistry twoTools = new ToolRegistry(List.of(
+                new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, ToolPermission.MODEL),
+                new ToolDescriptor("propose_run", "d", "{}", ToolRisk.WRITE, false, ToolPermission.MODEL)));
+        ToolDecider narrow = new ToolDecider(twoTools, new SurfaceProfiles(twoTools,
+                List.of(new SurfaceProfile(SURFACE, List.of("find_workflows"), 6))));
+        String forged = "evil\r\nchat.tool outcome=allow " + "x".repeat(100);
+        List<LlmChatRequest> seen = new ArrayList<>();
+        LlmChatClient client = (request, listener) -> {
+            seen.add(request);
+            return seen.size() == 1
+                    ? new LlmChatOutcome.Finished("m", 1, 1, List.of(
+                            new LlmChatOutcome.ToolCall("delete_everything", "{}", null),
+                            new LlmChatOutcome.ToolCall("propose_run", "{}", null),
+                            new LlmChatOutcome.ToolCall(forged, "{}", null)))
+                    : new LlmChatOutcome.Finished("m", 1, 1, List.of());
+        };
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        Logger roundsLog = (Logger) LoggerFactory.getLogger(ToolRounds.class);
+        logs.start();
+        roundsLog.addAppender(logs);
+        try {
+            ToolRounds.run(client, firstRequest(), tools, narrow, SURFACE, context(0), new Collector(), 4,
+                    () -> { });
+        } finally {
+            roundsLog.detachAppender(logs);
+        }
+
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly(
+                "chat.tool outcome=unknown surface=MEMBER_CHAT tool=delete_everything",
+                "chat.tool outcome=not_allowed surface=MEMBER_CHAT tool=propose_run",
+                ("chat.tool outcome=unknown surface=MEMBER_CHAT tool=" + forged.replaceAll("[\r\n]", "_"))
+                        .substring(0, "chat.tool outcome=unknown surface=MEMBER_CHAT tool=".length() + 64));
+    }
+
+    private JsonNode storedCard() {
+        ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
+        verify(cards).append(any(), any(), anyString(), payload.capture());
+        return JSON.readTree(payload.getValue());
+    }
+
+    @Test
+    void aProposedCardCarriesThePriceAndAThirtyMinuteExpiry() {
+        catalog(imageFlow);
+        cardWillBeStored();
+        when(estimates.estimateOf(owner, imageFlow.id())).thenReturn(new WorkflowEstimateView(12, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "generate_storyboard", 4),
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 2, "render_video", 8))));
+
+        propose(context(1), "{\"workflowId\":\"" + imageFlow.id() + "\"}");
+
+        JsonNode card = storedCard();
+        assertThat(card.path("estimate").path("totalCredits").asLong()).isEqualTo(12);
+        assertThat(card.path("estimate").path("steps")).hasSize(2);
+        assertThat(card.path("estimate").path("steps").get(1).path("order").asInt()).isEqualTo(2);
+        assertThat(card.path("estimate").path("steps").get(1).path("type").asString()).isEqualTo("render_video");
+        assertThat(card.path("estimate").path("steps").get(1).path("credits").asLong()).isEqualTo(8);
+        assertThat(card.path("expiresAt").asString()).isEqualTo("2026-12-07T10:30:00Z");
+    }
+
+    @Test
+    void aCardProposedWhileCreditsAreOffHasAnExpiryButNoEstimateAndIsNotPriced() {
+        catalog(textFlow);
+        cardWillBeStored();
+
+        propose(context(0), "{\"workflowId\":\"" + textFlow.id() + "\",\"inputText\":\"go\"}");
+
+        JsonNode card = storedCard();
+        assertThat(card.has("estimate")).isFalse();
+        assertThat(card.path("expiresAt").asString()).isEqualTo("2026-12-07T10:30:00Z");
+        verify(estimates, never()).estimateOf(any(), any());
+    }
+
+    @Test
+    void anEstimateThatCannotBeReadStillStoresTheCardWithoutAPrice() {
+        catalog(imageFlow);
+        cardWillBeStored();
+        when(estimates.estimateOf(owner, imageFlow.id())).thenThrow(new IllegalStateException("down"));
+
+        JsonNode result = propose(context(1), "{\"workflowId\":\"" + imageFlow.id() + "\"}");
+
+        assertThat(result.path("proposed").asBoolean()).isTrue();
+        assertThat(storedCard().has("estimate")).isFalse();
+    }
+
+    @Test
+    void listMyRunsReturnsTheMembersNewestRunsAndPassesTheStatusFilter() {
+        UUID runId = UUID.randomUUID();
+        when(history.list(eq(owner), any(), eq(0), eq(20))).thenReturn(new PageView<>(List.of(
+                new RunHistoryItem(runId, textFlow.id(), "Echo", null, "completed", false, NOW, null, null, null,
+                        null)), 0, 20, 1));
+
+        JsonNode result = JSON.readTree(tools.call(context(0), "list_my_runs", "{\"status\":\"completed\"}").json());
+
+        assertThat(result.path("runs")).hasSize(1);
+        assertThat(result.path("runs").get(0).path("id").asString()).isEqualTo(runId.toString());
+        assertThat(result.path("runs").get(0).path("workflowName").asString()).isEqualTo("Echo");
+        assertThat(result.path("runs").get(0).path("status").asString()).isEqualTo("completed");
+        assertThat(result.path("runs").get(0).path("startedAt").asString()).isEqualTo("2026-12-07T10:00:00Z");
+        ArgumentCaptor<RunHistoryFilter> filter = ArgumentCaptor.forClass(RunHistoryFilter.class);
+        verify(history).list(eq(owner), filter.capture(), eq(0), eq(20));
+        assertThat(filter.getValue().status()).isEqualTo("completed");
+        assertThat(filter.getValue().favoriteOnly()).isFalse();
+    }
+
+    @Test
+    void listMyRunsWithoutAStatusAsksForEveryStatus() {
+        when(history.list(eq(owner), any(), eq(0), eq(20))).thenReturn(new PageView<>(List.of(), 0, 20, 0));
+
+        JsonNode result = JSON.readTree(tools.call(context(0), "list_my_runs", "{}").json());
+
+        assertThat(result.path("runs")).isEmpty();
+        ArgumentCaptor<RunHistoryFilter> filter = ArgumentCaptor.forClass(RunHistoryFilter.class);
+        verify(history).list(eq(owner), filter.capture(), eq(0), eq(20));
+        assertThat(filter.getValue().status()).isNull();
+    }
+
+    @Test
+    void getWorkflowInputsDescribesWhatEachKindOfWorkflowNeeds() {
+        catalog(imageFlow, textFlow, videoFlow);
+
+        JsonNode text = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + textFlow.id() + "\"}").json());
+        JsonNode image = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + imageFlow.id() + "\"}").json());
+        JsonNode video = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + videoFlow.id() + "\"}").json());
+
+        assertThat(text.path("inputs")).hasSize(1);
+        assertThat(text.path("inputs").get(0).path("name").asString()).isEqualTo("inputText");
+        assertThat(text.path("inputs").get(0).path("type").asString()).isEqualTo("text");
+        assertThat(text.path("inputs").get(0).path("required").asBoolean()).isTrue();
+        assertThat(text.path("inputs").get(0).path("description").asString()).isNotBlank();
+        assertThat(image.path("inputs")).extracting(node -> node.path("name").asString()).containsExactly("images");
+        assertThat(image.path("inputs").get(0).path("type").asString()).isEqualTo("image");
+        assertThat(video.path("inputs")).extracting(node -> node.path("name").asString())
+                .containsExactly("images", "productName", "description", "cta", "price", "promotion");
+        assertThat(video.path("inputs")).extracting(node -> node.path("required").asBoolean())
+                .containsExactly(true, true, true, false, false, false);
+    }
+
+    @Test
+    void theReadToolsAnswerNotFoundForAnUnknownOrForeignWorkflowAndNeverThrow() {
+        catalog(textFlow);
+        String foreign = "{\"workflowId\":\"" + UUID.randomUUID() + "\"}";
+
+        for (String tool : List.of("get_workflow_inputs", "run_estimate")) {
+            assertThat(tools.call(context(0), tool, foreign).json()).isEqualTo("{\"error\":\"not-found\"}");
+            assertThat(tools.call(context(0), tool, "{\"workflowId\":\"nope\"}").json())
+                    .isEqualTo("{\"error\":\"not-found\"}");
+            assertThat(tools.call(context(0), tool, "{}").json()).isEqualTo("{\"error\":\"not-found\"}");
+        }
+        verify(estimates, never()).estimateOf(any(), any());
+    }
+
+    @Test
+    void runEstimateReportsTheTotalAndEachStepAndAnswersNotFoundWhenTheEstimateServiceDoes() {
+        catalog(imageFlow);
+        when(estimates.estimateOf(owner, imageFlow.id())).thenReturn(new WorkflowEstimateView(12, List.of(
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 1, "generate_storyboard", 4),
+                new WorkflowEstimateView.Line(UUID.randomUUID(), 2, "render_video", 8))));
+
+        JsonNode result = JSON.readTree(tools.call(context(0), "run_estimate",
+                "{\"workflowId\":\"" + imageFlow.id() + "\"}").json());
+
+        assertThat(result.path("totalCredits").asLong()).isEqualTo(12);
+        assertThat(result.path("steps")).hasSize(2);
+        assertThat(result.path("steps").get(0).path("credits").asLong()).isEqualTo(4);
+
+        when(estimates.estimateOf(owner, imageFlow.id())).thenThrow(new NotFoundException(
+                new LocalizedMessage("workflow.notFound", imageFlow.id())));
+        assertThat(tools.call(context(0), "run_estimate", "{\"workflowId\":\"" + imageFlow.id() + "\"}").json())
+                .isEqualTo("{\"error\":\"not-found\"}");
+    }
+
+    @Test
+    void runEstimateSaysSoWhileCreditsAreOff() {
+        catalog(textFlow);
+
+        JsonNode result = JSON.readTree(tools.call(context(0), "run_estimate",
+                "{\"workflowId\":\"" + textFlow.id() + "\"}").json());
+
+        assertThat(result.path("error").asString()).isEqualTo("estimate-unavailable");
+        verify(estimates, never()).estimateOf(any(), any());
+    }
+
+    @Test
+    void aReadToolThatFailsAnswersToolFailedInsteadOfThrowing() {
+        when(history.list(any(), any(), anyInt(), anyInt())).thenThrow(new IllegalStateException("db down"));
+
+        assertThat(JSON.readTree(tools.call(context(0), "list_my_runs", "{}").json()).path("error").asString())
+                .isEqualTo("tool-failed");
+    }
+
+    // The literals the model saw before the registry existed; the registry must keep offering exactly these.
+    private static final String PREVIOUS_FIND_DESCRIPTION = "Looks up the workflows the member can run: id, name, "
+            + "step types and what input each takes (text, image or product_video).";
+    private static final String PREVIOUS_FIND_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":"
+            + "\"STRING\",\"description\":\"Words describing what the member wants to make; empty lists every "
+            + "workflow.\"}}}";
+    private static final String PREVIOUS_PROPOSE_DESCRIPTION = "Shows the member a confirmation card for a "
+            + "workflow. The run starts only when the member confirms; this call never starts it. Images the "
+            + "member attached to their message are used automatically.";
+    private static final String PREVIOUS_PROPOSE_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":"
+            + "{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},\"inputText\":"
+            + "{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose inputKind is text.\"},"
+            + "\"productVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
+            + "inputKind is product_video.\",\"properties\":{\"productName\":{\"type\":\"STRING\"},"
+            + "\"description\":{\"type\":\"STRING\"},\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},"
+            + "\"promotion\":{\"type\":\"STRING\"}}}},\"required\":[\"workflowId\"]}";
+    private static final String PREVIOUS_STATUS_DESCRIPTION = "Reads the status and step progress of a run the "
+            + "member started.";
+    private static final String PREVIOUS_STATUS_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"runId\":"
+            + "{\"type\":\"STRING\",\"description\":\"The id of a run the member started.\"}},\"required\":"
+            + "[\"runId\"]}";
 }

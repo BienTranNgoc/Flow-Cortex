@@ -68,4 +68,13 @@ class ModelCatalogCoverageIT extends AbstractPostgresBootTest {
                 .containsEntry("registered", true));
         assertThat((List<String>) response.getBody().get("uncatalogued")).isEmpty();
     }
+
+    @Test
+    void everySeededCapabilityRowIsSwitchedOnAfterTheMigration() {
+        Integer total = jdbc.queryForObject("SELECT count(*) FROM capability_catalog", Integer.class);
+        Integer on = jdbc.queryForObject("SELECT count(*) FROM capability_catalog WHERE enabled", Integer.class);
+
+        assertThat(total).isEqualTo(26);
+        assertThat(on).isEqualTo(total);
+    }
 }

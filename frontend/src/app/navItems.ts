@@ -5,6 +5,8 @@ import {
   FlowArrow,
   HardDrives,
   House,
+  IdentificationCard,
+  Images,
   PlugsConnected,
   Play,
   type Icon,
@@ -35,6 +37,8 @@ const CORE_NAV_ITEMS: readonly NavEntry[] = [
   { to: '/explore', labelKey: 'common.nav.explore', icon: Compass },
   { to: '/workflows', labelKey: 'common.nav.workflows', icon: FlowArrow },
   { to: '/runs', labelKey: 'common.nav.runs', icon: Play },
+  { to: '/assets', labelKey: 'common.nav.assets', icon: Images },
+  { to: '/entities', labelKey: 'common.nav.entities', icon: IdentificationCard },
 ];
 
 const CHAT_NAV_ITEMS: readonly NavEntry[] = [

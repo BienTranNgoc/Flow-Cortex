@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -54,6 +55,7 @@ class AdminAiCatalogController {
     private static final String MODE = "^(text|image|video|audio|transform|deliver|ingest|control)$";
     private static final String MODEL_KEY = "^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$";
     private static final String PROVIDER_KEY = "^[a-z0-9._-]{1,64}$";
+    private static final String TIER = "^(cheap|standard|premium|vn_native)$";
 
     private final ModelCatalogService catalog;
 
@@ -72,6 +74,10 @@ class AdminAiCatalogController {
         }
     }
 
+    @Schema(name = "CatalogCapabilitySwitchRequest")
+    record CapabilitySwitchRequest(@NotNull Boolean enabled) {
+    }
+
     @Schema(name = "CatalogModelCreateRequest")
     record ModelCreateRequest(
             @NotBlank @Size(max = 128) @Pattern(regexp = MODEL_KEY) String modelKey,
@@ -80,11 +86,12 @@ class AdminAiCatalogController {
             @Size(max = 128) String makerLabel,
             @NotBlank @Pattern(regexp = MODE) String mode,
             Boolean enabled,
-            Boolean notImplemented) {
+            Boolean notImplemented,
+            @Pattern(regexp = TIER) String tier) {
 
         ModelRowDraft draft() {
             return new ModelRowDraft(modelKey, providerKey, label(vendorLabel), label(makerLabel), mode,
-                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented));
+                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented), tier);
         }
     }
 
@@ -95,11 +102,12 @@ class AdminAiCatalogController {
             @Size(max = 128) String makerLabel,
             @NotBlank @Pattern(regexp = MODE) String mode,
             Boolean enabled,
-            Boolean notImplemented) {
+            Boolean notImplemented,
+            @Pattern(regexp = TIER) String tier) {
 
         ModelRowDraft draft(String modelKey) {
             return new ModelRowDraft(modelKey, providerKey, label(vendorLabel), label(makerLabel), mode,
-                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented));
+                    enabled == null || enabled, Boolean.TRUE.equals(notImplemented), tier);
         }
     }
 
@@ -144,6 +152,22 @@ class AdminAiCatalogController {
     @PutMapping(value = "/capabilities/{capability}", produces = MediaType.APPLICATION_JSON_VALUE)
     CapabilityView replaceCapability(@PathVariable String capability, @Valid @RequestBody CapabilityRequest body) {
         return catalog.replaceCapability(capability, body.draft());
+    }
+
+    @Operation(operationId = "switchAdminAiCatalogCapability")
+    @ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "400", description = "validation-failed (errors)",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "capability-not-found",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @AdminAudit(value = "capability_catalog.switch", resourceParam = "capability", capture = {"enabled"})
+    @RequirePermission(Permission.AI_MODEL_UPDATE)
+    @PutMapping(value = "/capabilities/{capability}/enabled", produces = MediaType.APPLICATION_JSON_VALUE)
+    CapabilityView switchCapability(@PathVariable String capability,
+            @Valid @RequestBody CapabilitySwitchRequest body) {
+        return catalog.switchCapability(capability, body.enabled());
     }
 
     @Operation(operationId = "listAdminAiCatalogModels")

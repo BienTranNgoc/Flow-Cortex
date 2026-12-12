@@ -706,6 +706,10 @@ flowcortex:
       api-key: ${IDEOGRAM_API_KEY:}
     image:
       deadline: 600s
+    # The in-memory capability and model snapshot reloads after each admin write on the same instance
+    # and every refresh-interval, so another instance reads a write within one interval.
+    catalog:
+      refresh-interval: ${FLOWCORTEX_LLM_CATALOG_REFRESH_INTERVAL:PT10S}
     # BytePlus ModelArk for slot calls. Off while the key is empty: a slot that lists an Ark model
     # (ids starting seed, dola, deepseek or glm) runs on its other models; no shipped slot lists one.
     ark:

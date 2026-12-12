@@ -28,25 +28,43 @@ describe('SidebarNav', () => {
     features.drive = false;
   });
 
-  it('lists Chat after Runs while the chat switch is on', () => {
+  it('lists Chat after Entities while the chat switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Chat', 'Integrations']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Chat',
+      'Integrations',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
   });
 
-  it('lists Drive after Runs while the drive switch is on', () => {
+  it('lists Drive after Entities while the drive switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.drive = true;
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Drive', 'Integrations']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Drive',
+      'Integrations',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
   });
 
@@ -63,19 +81,31 @@ describe('SidebarNav', () => {
       'Explore',
       'Workflows',
       'Runs',
+      'Assets',
+      'Entities',
       'Chat',
       'Drive',
       'Integrations',
     ]);
   });
 
-  it('lists Home, Explore, Workflows, Runs, Integrations and the Docs group while the demo pages flag is off', () => {
+  it('lists Home, Explore, Workflows, Runs, Assets, Entities, Integrations and the Docs group while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Integrations']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Integrations',
+    ]);
+    expect(within(nav).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+    expect(within(nav).getByRole('link', { name: 'Entities' })).toHaveAttribute('href', '/entities');
     expect(within(nav).getByRole('button', { name: 'Docs' })).toHaveAttribute(
       'aria-expanded',
       'false',

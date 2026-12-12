@@ -15,6 +15,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import org.hibernate.validator.constraintvalidation.HibernateConstraintValidatorContext;
@@ -42,12 +43,13 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
      * The steps being created, with the types the registry knows, those of them that take the
      * assets stored at run start, those of them that run remotely, those that copy an upload
      * into their own output, those an iterate step may run per item, and the files each type
-     * declares it records ({@link StepFileOutputs}).
+     * declares it records ({@link StepFileOutputs}), and the capability types the catalog has switched off, each
+     * with the refusal text already resolved at the request's locale.
      */
     @KnownStepTypes
     record Definition(List<NewWorkflowStep> steps, Set<String> knownTypes, Set<String> storedInputTypes,
             Set<String> remoteTypes, Set<String> ingestTypes, Set<String> iterateChildTypes,
-            Map<String, Set<String>> declaredOutputs) {
+            Map<String, Set<String>> declaredOutputs, Map<String, String> switchedOff) {
     }
 
     final class Validator implements ConstraintValidator<KnownStepTypes, Definition> {
@@ -89,6 +91,15 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 if (!allowedTypes.contains(type)) {
                     valid = false;
                     violation(hibernateContext, template, type, i);
+                } else if (switchedOffText(steps.get(i), definition.switchedOff()) != null) {
+                    valid = false;
+                    // A message parameter is inserted literally: `{`, `}` and `$` in the text are never interpolated.
+                    hibernateContext.addMessageParameter("reason",
+                                    switchedOffText(steps.get(i), definition.switchedOff()))
+                            .buildConstraintViolationWithTemplate("{reason}")
+                            .addPropertyNode("steps")
+                            .addPropertyNode("type").inIterable().atIndex(i)
+                            .addConstraintViolation();
                 } else if (FILE_READING_TYPES.contains(type)) {
                     if (!readsOnlyFileSteps(steps, i, definition)) {
                         valid = false;
@@ -124,6 +135,18 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
             return valid;
         }
 
+        /** The refusal text of the first switched-off type the step runs (an iterate step also runs its child), or null. */
+        private static String switchedOffText(NewWorkflowStep step, Map<String, String> switchedOff) {
+            if (switchedOff.isEmpty()) {
+                return null;
+            }
+            return IterateStepConfig.effectiveTypes(step.type(), step.config()).stream()
+                    .map(switchedOff::get)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+        }
+
         /**
          * Whether step {@code index} declares {@code outputInputs} and every step it names is an earlier remote
          * or ingest step: those record the file the step reads, an inline text step does not.
@@ -140,8 +163,8 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
 
         /**
          * What is wrong with the config of step {@code steps[index]}: its {@code outputInputs} declaration, the files
-         * those entries take from earlier steps, then its type's rule, then an iterate step's child type; or
-         * {@code null}.
+         * those entries take from earlier steps, then its type's rule, then an iterate step's child type, then its
+         * type's params schema; or {@code null}.
          */
         private static String configFault(List<NewWorkflowStep> steps, int index, boolean runsInline,
                 Definition definition) {
@@ -157,10 +180,15 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 return fault;
             }
             if (HumanSteps.QA_REVIEW.equals(step.type())) {
-                return qaReviewFault(step.config());
+                fault = qaReviewFault(step.config());
+            } else {
+                fault = StepConfigRules.fault(step.type(), step.config());
+                if (fault == null) {
+                    fault = iterateChildFault(step, definition.iterateChildTypes());
+                }
             }
-            fault = StepConfigRules.fault(step.type(), step.config());
-            return fault != null ? fault : iterateChildFault(step, definition.iterateChildTypes());
+            return fault != null ? fault
+                    : StepConfigRules.schemaFault(step.type(), step.config(), StepParamSchemas::schemaOf);
         }
 
         /** The child type is not echoed: it is the caller's text. */
@@ -176,7 +204,7 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
          * What is wrong with a {@code qa.review} config, or {@code null}. Runs after
          * {@link StoredWithOutputsResolver#declarationFault}, so the config is absent or a JSON object here.
          */
-        private static String qaReviewFault(String config) {
+        static String qaReviewFault(String config) {
             if (config == null || config.isBlank()) {
                 return null;
             }

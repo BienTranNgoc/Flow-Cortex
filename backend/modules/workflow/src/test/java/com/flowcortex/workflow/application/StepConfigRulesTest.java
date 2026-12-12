@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.NewWorkflowStep;
+import com.flowcortex.workflow.api.ParamField;
+import com.flowcortex.workflow.api.StepParamSchema;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -103,7 +106,7 @@ class StepConfigRulesTest {
     private static KnownStepTypes.Definition definition(NewWorkflowStep... steps) {
         return new KnownStepTypes.Definition(List.of(steps),
                 Set.of("echo", "connector.call", "workflow.call", "drive.read"),
-                Set.of(), Set.of(), Set.of(), Set.of(), Map.of());
+                Set.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of());
     }
 
     @Test
@@ -155,6 +158,41 @@ class StepConfigRulesTest {
         assertThat(violations.iterator().next().getMessage()).contains("maxItems");
     }
 
+    private static final StepParamSchema FAKE = StepParamSchema.closed(
+            ParamField.choice("quality", List.of("low", "high")), ParamField.integer("count").between(1, 5));
+
+    private static final Function<String, StepParamSchema> LOOKUP =
+            type -> "fake.type".equals(type) ? FAKE : StepParamSchema.undeclared();
+
+    @Test
+    void schemaFaultRunsOnlyAfterTheTypeRulePasses() {
+        // The type rule speaks first: a drive.read config over its own bound keeps the rule's message, not the schema's.
+        NewWorkflowStep step = new NewWorkflowStep("a", "drive.read", null, "{\"folderFromInput\":true,\"maxFiles\":0}");
+
+        Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(definition(step));
+
+        assertThat(violations).hasSize(1);
+        assertThat(violations.iterator().next().getMessage())
+                .isEqualTo(DriveReadConfig.fault("{\"folderFromInput\":true,\"maxFiles\":0}"));
+        // An undeclared type, a null type and a passing config have no schema fault.
+        assertThat(StepConfigRules.schemaFault("echo", "{\"anything\":1}", LOOKUP)).isNull();
+        assertThat(StepConfigRules.schemaFault(null, "{}", LOOKUP)).isNull();
+        assertThat(StepConfigRules.schemaFault("fake.type", "{\"quality\":\"low\"}", LOOKUP)).isNull();
+    }
+
+    @Test
+    void aSchemaFaultIsTheFirstViolationWithItsPath() {
+        assertThat(StepConfigRules.schemaFault("fake.type", "{\"quality\":\"ultra\",\"count\":9,\"extra\":1}", LOOKUP))
+                .isEqualTo("extra: UNKNOWN_KEY");
+        assertThat(StepConfigRules.schemaFault("fake.type", "{\"quality\":\"ultra\",\"count\":9}", LOOKUP))
+                .isEqualTo("quality: NOT_IN_LIST (low, high)");
+        assertThat(StepConfigRules.schemaFault("fake.type", "{\"count\":\"3\"}", LOOKUP))
+                .isEqualTo("count: WRONG_TYPE (integer)");
+        assertThat(StepConfigRules.schemaFault("fake.type", null, LOOKUP)).isNull();
+        assertThat(StepConfigRules.schemaFault("fake.type", "not json", LOOKUP))
+                .isEqualTo("config: WRONG_TYPE (object)");
+    }
+
     private static NewWorkflowStep iterateStep(String childType) {
         return new NewWorkflowStep("a", "iterate", null, "{\"child\":{\"type\":\"" + childType + "\"}}");
     }
@@ -163,7 +201,7 @@ class StepConfigRulesTest {
         var definition = new KnownStepTypes.Definition(List.of(step),
                 Set.of("echo", "fail", "translate", "tts", "iterate", "workflow.call", "probe", "generate_video"),
                 Set.of(), Set.of("probe", "generate_video"), Set.of(), Set.of("echo", "fail", "translate", "tts"),
-                Map.of());
+                Map.of(), Map.of());
         return validator.validate(definition);
     }
 }

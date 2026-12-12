@@ -1,18 +1,22 @@
 package com.flowcortex.chat.tools;
 
 import com.flowcortex.chat.cards.Attachment;
+import com.flowcortex.chat.cards.CardEstimate;
 import com.flowcortex.chat.cards.CardFields;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
-import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.ProductVideoDraft;
+import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +32,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The functions the model may call. Arguments are untrusted model output: every id is parsed, every value is
+ * Runs the functions the model may call; what they are and who may call them is in {@link ChatToolsConfig}.
+ * Arguments are untrusted model output: every id is parsed, every value is
  * validated here, and every lookup is scoped to the member. {@code propose_run} only ever stores a pending
  * card; no tool starts a run.
  */
@@ -38,6 +43,9 @@ public class ChatTools {
     static final String FIND_WORKFLOWS = "find_workflows";
     static final String PROPOSE_RUN = "propose_run";
     static final String RUN_STATUS = "run_status";
+    static final String LIST_MY_RUNS = "list_my_runs";
+    static final String GET_WORKFLOW_INPUTS = "get_workflow_inputs";
+    static final String RUN_ESTIMATE = "run_estimate";
 
     static final int MAX_FOUND = 20;
     static final int MAX_IMAGES = 10;
@@ -47,44 +55,25 @@ public class ChatTools {
 
     private static final Logger LOG = LoggerFactory.getLogger(ChatTools.class);
 
-    private static final String SCHEMAS_FIND = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":\"STRING\","
-            + "\"description\":\"Words describing what the member wants to make; empty lists every workflow.\"}}}";
-    private static final String SCHEMAS_PROPOSE = "{\"type\":\"OBJECT\",\"properties\":{"
-            + "\"workflowId\":{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},"
-            + "\"inputText\":{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose "
-            + "inputKind is text.\"},"
-            + "\"productVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
-            + "inputKind is product_video.\",\"properties\":{"
-            + "\"productName\":{\"type\":\"STRING\"},\"description\":{\"type\":\"STRING\"},"
-            + "\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},\"promotion\":{\"type\":\"STRING\"}}}},"
-            + "\"required\":[\"workflowId\"]}";
-    private static final String SCHEMAS_STATUS = "{\"type\":\"OBJECT\",\"properties\":{\"runId\":{\"type\":\"STRING\","
-            + "\"description\":\"The id of a run the member started.\"}},\"required\":[\"runId\"]}";
-
     private final WorkflowService workflows;
     private final WorkflowRunService runs;
+    private final WorkflowEstimates estimates;
     private final CardStore cards;
     private final ChatEvents events;
     private final JsonMapper json;
+    private final Clock clock;
+    private final ReadTools readTools;
 
-    ChatTools(WorkflowService workflows, WorkflowRunService runs, CardStore cards, ChatEvents events,
-            JsonMapper json) {
+    ChatTools(WorkflowService workflows, WorkflowRunService runs, WorkflowEstimates estimates,
+            RunHistoryService history, CardStore cards, ChatEvents events, JsonMapper json, Clock clock) {
         this.workflows = workflows;
         this.runs = runs;
+        this.estimates = estimates;
         this.cards = cards;
         this.events = events;
         this.json = json;
-    }
-
-    public List<LlmTool> declarations() {
-        return List.of(
-                new LlmTool(FIND_WORKFLOWS, "Looks up the workflows the member can run: id, name, step types and "
-                        + "what input each takes (text, image or product_video).", SCHEMAS_FIND),
-                new LlmTool(PROPOSE_RUN, "Shows the member a confirmation card for a workflow. The run starts only "
-                        + "when the member confirms; this call never starts it. Images the member attached to "
-                        + "their message are used automatically.", SCHEMAS_PROPOSE),
-                new LlmTool(RUN_STATUS, "Reads the status and step progress of a run the member started.",
-                        SCHEMAS_STATUS));
+        this.clock = clock;
+        this.readTools = new ReadTools(workflows, estimates, history, json);
     }
 
     /** Runs one call; every refusal and failure comes back as a JSON {@code error}, never as an exception. */
@@ -100,6 +89,9 @@ public class ChatTools {
                 case FIND_WORKFLOWS -> findWorkflows(context, args);
                 case PROPOSE_RUN -> proposeRun(context, args);
                 case RUN_STATUS -> runStatus(context, args);
+                case LIST_MY_RUNS -> readTools.listMyRuns(context, args);
+                case GET_WORKFLOW_INPUTS -> readTools.workflowInputs(context, args);
+                case RUN_ESTIMATE -> readTools.runEstimate(context, args);
                 default -> error("unknown-tool", "There is no tool with that name.");
             };
         } catch (RuntimeException e) {
@@ -189,6 +181,8 @@ public class ChatTools {
         card.put("input", input);
         card.set("productVideo", productVideo);
         card.put("estimatedCredits", workflow.estimatedCredits());
+        estimateOf(context, workflow).ifPresent(estimate -> card.set("estimate", CardEstimate.node(json, estimate)));
+        card.put("expiresAt", clock.instant().plus(CardEstimate.LIFETIME).toString());
         card.put("state", "pending");
         card.putNull("runId");
         Optional<StoredMessage> stored = cards.append(context.ownerId(), context.conversationId(), "card",
@@ -203,6 +197,19 @@ public class ChatTools {
         result.put("message", "A confirmation card is now shown to the member. The run has NOT started; it starts "
                 + "only when the member confirms.");
         return new ToolResult(result.toString(), true);
+    }
+
+    /** The price to put on the card; empty while credits are off, or when the estimate cannot be read right now. */
+    private Optional<WorkflowEstimateView> estimateOf(ToolContext context, ChatWorkflowView workflow) {
+        if (workflow.estimatedCredits() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(estimates.estimateOf(context.ownerId(), workflow.id()));
+        } catch (RuntimeException e) {
+            LOG.warn("chat.card outcome=estimate_unavailable error={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
     }
 
     private void announce(UUID conversationId, UUID messageId) {

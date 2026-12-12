@@ -19,13 +19,13 @@ import { invalidateBalance } from '../credits/useBalance';
 import { SimilarWorkflows } from '../marketplace/SimilarWorkflows';
 import { sampleInputFrom } from '../onboarding/sampleHandoff';
 import './WorkflowPages.css';
-import './ProductVideoStudio.css';
+import './product-video/ProductVideoStudio.css';
 import { WorkflowAfterStart } from './detailSlots/WorkflowAfterStart';
 import { WorkflowHeaderActions } from './detailSlots/WorkflowHeaderActions';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
-import { ProductVideoStartForm } from './ProductVideoStartForm';
-import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
+import { ProductVideoStartForm } from './product-video/ProductVideoStartForm';
+import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './product-video/productVideoSchemas';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {

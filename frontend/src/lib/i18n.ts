@@ -1,4 +1,5 @@
 import { createAppI18n } from '@flow-cortex/i18n';
+import enAssets from '../locales/en/assets.json';
 import enAuth from '../locales/en/auth.json';
 import enBilling from '../locales/en/billing.json';
 import enChat from '../locales/en/chat.json';
@@ -8,6 +9,7 @@ import enDashboard from '../locales/en/dashboard.json';
 import enDrive from '../locales/en/drive.json';
 import enDriveItems from '../locales/en/driveItems.json';
 import enDriveMemory from '../locales/en/driveMemory.json';
+import enEntities from '../locales/en/entities.json';
 import enIntegrations from '../locales/en/integrations.json';
 import enLegal from '../locales/en/legal.json';
 import enOnboarding from '../locales/en/onboarding.json';
@@ -22,6 +24,7 @@ import enSchedules from '../locales/en/schedules.json';
 import enBatches from '../locales/en/batches.json';
 import enRunResume from '../locales/en/runResume.json';
 import enWorkflowActions from '../locales/en/workflowActions.json';
+import viAssets from '../locales/vi/assets.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
 import viChat from '../locales/vi/chat.json';
@@ -32,6 +35,7 @@ import viDashboard from '../locales/vi/dashboard.json';
 import viDrive from '../locales/vi/drive.json';
 import viDriveItems from '../locales/vi/driveItems.json';
 import viDriveMemory from '../locales/vi/driveMemory.json';
+import viEntities from '../locales/vi/entities.json';
 import viIntegrations from '../locales/vi/integrations.json';
 import viLegal from '../locales/vi/legal.json';
 import viOnboarding from '../locales/vi/onboarding.json';
@@ -73,6 +77,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     batches: viBatches,
     runResume: viRunResume,
     workflowActions: viWorkflowActions,
+    assets: viAssets,
+    entities: viEntities,
   },
   en: {
     common: enCommon,
@@ -98,6 +104,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     batches: enBatches,
     runResume: enRunResume,
     workflowActions: enWorkflowActions,
+    assets: enAssets,
+    entities: enEntities,
   },
 });
 

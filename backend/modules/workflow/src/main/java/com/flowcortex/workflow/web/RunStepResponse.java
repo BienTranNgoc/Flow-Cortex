@@ -16,7 +16,7 @@ import java.util.UUID;
  * step with no {@code pickedUpAt} is still waiting to start. {@code failure} is {@code null} unless
  * the step is in {@code error}.
  */
-record RunStepResponse(
+public record RunStepResponse(
         UUID id, int stepOrder, String type, String status, String input, String output, String errorMessage,
         Instant startedAt, Instant finishedAt, Integer progressPercent,
         @Schema(requiredMode = RequiredMode.REQUIRED) int attempt, String errorCode,

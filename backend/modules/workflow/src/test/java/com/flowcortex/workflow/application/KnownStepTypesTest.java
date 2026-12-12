@@ -18,7 +18,7 @@ class KnownStepTypesTest {
     private List<String> violationsOf(NewWorkflowStep... steps) {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
                 new KnownStepTypes.Definition(List.of(steps), Set.of("echo"), Set.of(), Set.of(), Set.of(), Set.of(),
-                        Map.of()));
+                        Map.of(), Map.of()));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
@@ -78,7 +78,17 @@ class KnownStepTypesTest {
                         Set.of("probe", "extract_audio", "flip"),
                         Set.of("probe", "extract_audio", "fetch_video", "flip"),
                         Set.of("ingest_video"), Set.of(),
-                        Map.of("fetch_video", Set.of("audio", "video"), "flip", Set.of("flip.mp4"))));
+                        Map.of("fetch_video", Set.of("audio", "video"), "flip", Set.of("flip.mp4")), Map.of()));
+        return violations.stream()
+                .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                .sorted()
+                .toList();
+    }
+
+    private List<String> violationsWithSwitchedOff(Map<String, String> switchedOff, NewWorkflowStep... steps) {
+        Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
+                new KnownStepTypes.Definition(List.of(steps), Set.of("echo", "fail", "iterate"), Set.of(), Set.of(),
+                        Set.of(), Set.of("echo", "fail"), Map.of(), switchedOff));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
@@ -122,5 +132,38 @@ class KnownStepTypesTest {
     void aProbeAfterExtractAudioStillReadsTheRunUpload() {
         assertThat(mediaViolationsOf(step("extract_audio", null), step("probe", null))).isEmpty();
         assertThat(mediaViolationsOf(step("probe", null))).isEmpty();
+    }
+
+    @Test
+    void aStepOfASwitchedOffTypeIsRefusedAtStepsTypeWithTheGivenText() {
+        assertThat(violationsWithSwitchedOff(Map.of("fail", "fail is off"),
+                new NewWorkflowStep("a", "echo", null), new NewWorkflowStep("b", "fail", null)))
+                .containsExactly("steps[1].type fail is off");
+    }
+
+    @Test
+    void anIterateStepWhoseChildTypeIsSwitchedOffIsRefusedAtThatStep() {
+        NewWorkflowStep iterate = new NewWorkflowStep("each", "iterate", null,
+                "{\"child\":{\"type\":\"fail\"},\"maxItems\":3}");
+
+        assertThat(violationsWithSwitchedOff(Map.of("fail", "fail is off"), new NewWorkflowStep("a", "echo", null),
+                iterate)).containsExactly("steps[1].type fail is off");
+    }
+
+    @Test
+    void anEmptySwitchedOffMapAcceptsTheSameList() {
+        NewWorkflowStep iterate = new NewWorkflowStep("each", "iterate", null,
+                "{\"child\":{\"type\":\"fail\"},\"maxItems\":3}");
+
+        assertThat(violationsWithSwitchedOff(Map.of(), new NewWorkflowStep("a", "echo", null),
+                new NewWorkflowStep("b", "fail", null), iterate)).isEmpty();
+    }
+
+    @Test
+    void aTextHoldingBracesAndDollarComesOutVerbatim() {
+        String text = "off {type} ${user.name} {0} \\ $";
+
+        assertThat(violationsWithSwitchedOff(Map.of("echo", text), new NewWorkflowStep("a", "echo", null)))
+                .containsExactly("steps[0].type " + text);
     }
 }

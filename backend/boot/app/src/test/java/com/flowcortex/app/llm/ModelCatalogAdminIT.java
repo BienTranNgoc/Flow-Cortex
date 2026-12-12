@@ -28,6 +28,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -140,6 +141,11 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
     @BeforeEach
     void emptyModelRows() {
         jdbc.update("DELETE FROM model_catalog");
+    }
+
+    @AfterEach
+    void switchEveryCapabilityBackOn() {
+        jdbc.update("UPDATE capability_catalog SET enabled = true");
     }
 
     private static String uniqueEmail(String prefix) {
@@ -506,6 +512,303 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat((Map<String, Object>) response.getBody().get("errors")).containsKey("modelKey");
+    }
+
+    private String storedTier(String capability, String modelKey) {
+        return jdbc.queryForObject("SELECT tier FROM model_catalog WHERE capability = ? AND model_key = ?",
+                String.class, capability, modelKey);
+    }
+
+    private ResponseEntity<Map> postWithLanguage(String path, String token, Object body, String language) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.set(HttpHeaders.ACCEPT_LANGUAGE, language);
+        return restTemplate.exchange(path, HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
+    }
+
+    @Test
+    void createWithATierRoundTrips() {
+        String token = adminToken("tier-create");
+        String key = uniqueModel();
+        Map<String, Object> body = row(key, "video");
+        body.put("tier", "standard");
+
+        ResponseEntity<Map> created = call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, body,
+                Map.class);
+        ResponseEntity<Map> read = call(HttpMethod.GET, modelPath("generate_video", key), token, null, Map.class);
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody()).containsEntry("tier", "standard");
+        assertThat(read.getBody()).containsEntry("tier", "standard");
+        assertThat(storedTier("generate_video", key)).isEqualTo("standard");
+    }
+
+    @Test
+    void replaceWithoutATierClears() {
+        String token = adminToken("tier-clear");
+        String key = uniqueModel();
+        Map<String, Object> create = row(key, "video");
+        create.put("tier", "premium");
+        call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, create, Map.class);
+        Map<String, Object> replace = row(key, "video");
+        replace.remove("modelKey");
+
+        ResponseEntity<Map> replaced = call(HttpMethod.PUT, modelPath("generate_video", key), token, replace,
+                Map.class);
+
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(replaced.getBody().get("tier")).isNull();
+        assertThat(storedTier("generate_video", key)).isNull();
+    }
+
+    @Test
+    void anUnknownTierIsRefusedOnTierForATextAndAVideoRow() {
+        String token = adminToken("tier-bad");
+        Map<String, Object> video = row(uniqueModel(), "video");
+        video.put("tier", "gold");
+        Map<String, Object> text = row("gemini-3.8-flash", "text");
+        text.put("providerKey", "gemini");
+        text.put("tier", "gold");
+
+        for (String language : List.of("vi", "en")) {
+            String expected = "vi".equals(language)
+                    ? "phải khớp định dạng \"^(cheap|standard|premium|vn_native)$\""
+                    : "must match \"^(cheap|standard|premium|vn_native)$\"";
+            for (Map.Entry<String, Map<String, Object>> attempt : Map.of("/generate_video/models", video,
+                    "/generate_script/models", text).entrySet()) {
+                ResponseEntity<Map> response = postWithLanguage(CAPABILITIES + attempt.getKey(), token,
+                        attempt.getValue(), language);
+
+                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat((Map<String, Object>) response.getBody().get("errors")).containsEntry("tier", expected);
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM model_catalog", Integer.class)).isZero();
+    }
+
+    @Test
+    void aDisabledRowKeepsItsTierOnReplace() {
+        String token = adminToken("tier-disabled");
+        String key = uniqueModel();
+        Map<String, Object> create = row(key, "video");
+        create.put("tier", "cheap");
+        call(HttpMethod.POST, CAPABILITIES + "/generate_video/models", token, create, Map.class);
+        Map<String, Object> replace = row(key, "video");
+        replace.remove("modelKey");
+        replace.put("tier", "cheap");
+        replace.put("enabled", false);
+
+        ResponseEntity<Map> replaced = call(HttpMethod.PUT, modelPath("generate_video", key), token, replace,
+                Map.class);
+
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(replaced.getBody()).containsEntry("enabled", false).containsEntry("tier", "cheap");
+        assertThat(storedTier("generate_video", key)).isEqualTo("cheap");
+    }
+
+    @Test
+    void theDatabaseRefusesAnUnknownTier() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO model_catalog (capability, model_key, provider_key, mode,"
+                + " tier) VALUES ('generate_video', 'fal-ai/gold', 'fal', 'video', 'gold')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aRowInsertedWithoutTierReadsNull() {
+        String token = adminToken("tier-null");
+        insertRow("generate_video", "fal-ai/untiered", "fal", "video");
+
+        ResponseEntity<Map> read = call(HttpMethod.GET, modelPath("generate_video", "fal-ai/untiered"), token, null,
+                Map.class);
+
+        assertThat(read.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(read.getBody()).containsKey("tier");
+        assertThat(read.getBody().get("tier")).isNull();
+        assertThat(storedTier("generate_video", "fal-ai/untiered")).isNull();
+    }
+
+    @Test
+    void listAndGetCarryTheTier() {
+        String token = adminToken("tier-list");
+        jdbc.update("INSERT INTO model_catalog (capability, model_key, provider_key, mode, tier) VALUES"
+                + " ('generate_video', 'fal-ai/a', 'fal', 'video', 'vn_native'),"
+                + " ('generate_video', 'fal-ai/b', 'fal', 'video', NULL)");
+
+        ResponseEntity<Map> page = call(HttpMethod.GET, CAPABILITIES + "/generate_video/models", token, null,
+                Map.class);
+        ResponseEntity<Map> one = call(HttpMethod.GET, modelPath("generate_video", "fal-ai/a"), token, null,
+                Map.class);
+
+        List<Map<String, Object>> items = (List<Map<String, Object>>) page.getBody().get("items");
+        assertThat(items).extracting(item -> item.get("tier")).containsExactly("vn_native", null);
+        assertThat(one.getBody()).containsEntry("tier", "vn_native");
+    }
+
+    private static String enabledPath(String capability) {
+        return CAPABILITIES + "/" + capability + "/enabled";
+    }
+
+    private boolean storedEnabled(String capability) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT enabled FROM capability_catalog WHERE capability = ?",
+                Boolean.class, capability));
+    }
+
+    private Instant storedUpdatedAt(String capability) {
+        return jdbc.queryForObject("SELECT updated_at FROM capability_catalog WHERE capability = ?",
+                java.sql.Timestamp.class, capability).toInstant();
+    }
+
+    private int switchAuditCount(UserView actor, String capability) {
+        return jdbc.queryForObject("SELECT count(*) FROM admin_audit_event WHERE actor_user_id = ?"
+                + " AND action = 'capability_catalog.switch' AND resource_id = ?", Integer.class, actor.id(),
+                capability);
+    }
+
+    private Map<String, Object> capabilityOf(String token, String capability) {
+        return call(HttpMethod.GET, CAPABILITIES + "/" + capability, token, null, Map.class).getBody();
+    }
+
+    @Test
+    void switchingACapabilityOffAnswersTheViewReadsOffAndIsAudited() {
+        UserView admin = seedAdmin("switch-off");
+        String token = loginAs(admin);
+
+        ResponseEntity<Map> response = call(HttpMethod.PUT, enabledPath("generate_video"), token,
+                Map.of("enabled", false), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("enabled", false);
+        assertThat(storedEnabled("generate_video")).isFalse();
+        assertThat(capabilityOf(token, "generate_video")).containsEntry("enabled", false);
+        assertThat(switchAuditCount(admin, "generate_video")).isEqualTo(1);
+    }
+
+    @Test
+    void aViewOnlyCallerCannotSwitchAndAnAnonymousCallerIsNotAuthenticated() {
+        String token = staffToken("support-switch", "CUSTOMER_SUPPORT");
+        jdbc.update("INSERT INTO role_permission (role_code, permission_key) VALUES ('CUSTOMER_SUPPORT', ?)"
+                + " ON CONFLICT DO NOTHING", Permission.AI_MODEL_VIEW.key());
+        try {
+            ResponseEntity<String> viewOnly = call(HttpMethod.PUT, enabledPath("generate_video"), token,
+                    Map.of("enabled", false), String.class);
+            ResponseEntity<String> anonymous = restTemplate.exchange(enabledPath("generate_video"), HttpMethod.PUT,
+                    new HttpEntity<>(Map.of("enabled", false)), String.class);
+
+            assertThat(viewOnly.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(storedEnabled("generate_video")).isTrue();
+        } finally {
+            jdbc.update("DELETE FROM role_permission WHERE role_code = 'CUSTOMER_SUPPORT' AND permission_key = ?",
+                    Permission.AI_MODEL_VIEW.key());
+        }
+    }
+
+    @Test
+    void aMissingOrNonBooleanValueIsBadRequestOnEnabledAndNothingChanges() {
+        String token = adminToken("switch-invalid");
+
+        ResponseEntity<Map> missing = call(HttpMethod.PUT, enabledPath("generate_video"), token, Map.of(),
+                Map.class);
+        ResponseEntity<Map> text = call(HttpMethod.PUT, enabledPath("generate_video"), token,
+                Map.of("enabled", "no"), Map.class);
+
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, Object>) missing.getBody().get("errors")).containsKey("enabled");
+        assertThat(text.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, Object>) text.getBody().get("errors")).containsKey("enabled");
+        assertThat(storedEnabled("generate_video")).isTrue();
+    }
+
+    @Test
+    void switchingAnUnknownCapabilityIsNotFound() {
+        String token = adminToken("switch-unknown");
+
+        ResponseEntity<Map> response = call(HttpMethod.PUT, enabledPath("nope"), token, Map.of("enabled", false),
+                Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).containsEntry("code", "capability-not-found");
+    }
+
+    @Test
+    void switchingToTheValueTheRowHoldsKeepsUpdatedAtAndIsStillAudited() {
+        UserView admin = seedAdmin("switch-same");
+        String token = loginAs(admin);
+        Instant before = storedUpdatedAt("generate_video");
+
+        ResponseEntity<Map> response = call(HttpMethod.PUT, enabledPath("generate_video"), token,
+                Map.of("enabled", true), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("enabled", true);
+        assertThat(storedUpdatedAt("generate_video")).isEqualTo(before);
+        assertThat(switchAuditCount(admin, "generate_video")).isEqualTo(1);
+    }
+
+    @Test
+    void aCapabilityWithoutModelRowsTakesNoModel() {
+        String token = adminToken("model-less");
+
+        Map<String, Object> echo = capabilityOf(token, "echo");
+
+        assertThat((Map<String, Object>) echo.get("resolution")).containsEntry("status", "MODEL_LESS");
+        assertThat(echo).containsEntry("modelRouted", false).containsEntry("enabled", true);
+    }
+
+    @Test
+    void aRowOfAnUnregisteredProviderIsNotRegisteredAndLeavesNoModel() {
+        String token = adminToken("unregistered");
+        insertRow("generate_video", "seedance-1-pro", "byteplus", "video");
+
+        ResponseEntity<Map> models = call(HttpMethod.GET, CAPABILITIES + "/generate_video/models", token, null,
+                Map.class);
+
+        assertThat((List<Map<String, Object>>) models.getBody().get("items")).singleElement()
+                .satisfies(item -> assertThat(item).containsEntry("adapterStatus", "PROVIDER_NOT_REGISTERED"));
+        assertThat((Map<String, Object>) capabilityOf(token, "generate_video").get("resolution"))
+                .containsEntry("status", "NO_MODEL");
+    }
+
+    @Test
+    void oneRunnableModelResolvesAndTwoAreAmbiguous() {
+        String token = adminToken("runnable");
+        insertRow("translate", "gemini-3.8-flash", "gemini", "text");
+
+        Map<String, Object> one = (Map<String, Object>) capabilityOf(token, "translate").get("resolution");
+        insertRow("translate", "gemini-3.8-pro", "gemini", "text");
+        Map<String, Object> two = (Map<String, Object>) capabilityOf(token, "translate").get("resolution");
+
+        assertThat(one).containsEntry("status", "RESOLVED").containsEntry("modelKey", "gemini-3.8-flash");
+        assertThat(two).containsEntry("status", "AMBIGUOUS")
+                .containsEntry("runnableModelKeys", List.of("gemini-3.8-flash", "gemini-3.8-pro"));
+    }
+
+    @Test
+    void anImageRowOfAProviderWithoutItsKeyIsNotConfiguredAndTheAnswerNamesNoSetting() {
+        String token = adminToken("unconfigured");
+        insertRow("generate_keyframe", "nano-banana", "fal", "image");
+
+        ResponseEntity<Map> models = call(HttpMethod.GET, CAPABILITIES + "/generate_keyframe/models", token, null,
+                Map.class);
+
+        assertThat((List<Map<String, Object>>) models.getBody().get("items")).singleElement()
+                .satisfies(item -> assertThat(item).containsEntry("adapterStatus", "PROVIDER_NOT_CONFIGURED"));
+        assertThat(models.getBody().toString()).doesNotContainIgnoringCase("FAL_KEY").doesNotContain("api-key");
+        assertThat((Map<String, Object>) capabilityOf(token, "generate_keyframe").get("resolution"))
+                .containsEntry("status", "NO_MODEL");
+    }
+
+    @Test
+    void aSwitchedOffCapabilityIsDisabledWhateverItsRowsHold() {
+        String token = adminToken("disabled");
+        insertRow("translate", "gemini-3.8-flash", "gemini", "text");
+        call(HttpMethod.PUT, enabledPath("translate"), token, Map.of("enabled", false), Map.class);
+
+        Map<String, Object> translate = capabilityOf(token, "translate");
+
+        assertThat((Map<String, Object>) translate.get("resolution")).containsEntry("status", "CAPABILITY_DISABLED")
+                .containsEntry("runnableModelKeys", List.of());
+        assertThat(translate).containsEntry("enabled", false);
     }
 
     @Test

@@ -120,7 +120,8 @@ final class StepFailureTaxonomy {
         add(rows, Category.CONFIGURATION, Source.SYSTEM, "workflow_call_cycle", "workflow_call_too_deep",
                 "workflow_call_not_found", "workflow_call_unsupported", "workflow_call_child_empty",
                 "workflow_call_needs_upload", "workflow_call_has_checkpoint", "workflow_call_invalid_config",
-                "workflow_call_child_incomplete", "workflow_call_child_connector_not_owner", "load_template_not_found",
+                "workflow_call_child_incomplete", "workflow_call_child_connector_not_owner", "workflow_call_child_capability_off",
+                "load_template_not_found",
                 "load_template_invalid_template", "connector_url_outside_base_url", "connector_invalid_request",
                 "iterate_config_invalid");
         add(rows, Category.REVIEW_REJECTED, Source.USER, "APPROVAL_REJECTED");
@@ -134,7 +135,7 @@ final class StepFailureTaxonomy {
                 "connector_upstream_error", "connector_upstream_unavailable", "connector_refused");
         add(rows, Category.QUOTA_EXCEEDED, Source.PROVIDER, "provider_quota_exceeded", "connector_rate_limited");
         add(rows, Category.UNAVAILABLE, Source.SYSTEM, "media_disabled", "dub_disabled", "provider_busy",
-                "workflow_call_unavailable", "connector_member_suspended", "connector_turned_off",
+                "workflow_call_unavailable", "workflow_call_child_model_unresolved", "connector_member_suspended", "connector_turned_off",
                 "connector_not_connected", "connector_usage_disabled", "connector_reconnect_needed",
                 "drive_folder_no_access", "drive_reconnect_needed", "drive_scope_missing");
         add(rows, Category.PROCESSING, Source.SYSTEM, "audio_extraction_failed", "audio_alignment_failed",

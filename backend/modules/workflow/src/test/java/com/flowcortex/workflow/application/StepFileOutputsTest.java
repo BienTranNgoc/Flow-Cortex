@@ -54,7 +54,8 @@ class StepFileOutputsTest {
                 new NewWorkflowStep("captions", "caption_burn", null, captionConfig));
         return validator.validate(new KnownStepTypes.Definition(steps,
                         Set.of("fetch_video", "flip", "caption_burn"), Set.of("flip", "caption_burn"),
-                        Set.of("fetch_video", "flip", "caption_burn"), Set.of(), Set.of(), StepFileOutputs.all()))
+                        Set.of("fetch_video", "flip", "caption_burn"), Set.of(), Set.of(), StepFileOutputs.all(),
+                        Map.of()))
                 .stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .toList();

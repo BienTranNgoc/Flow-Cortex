@@ -192,7 +192,23 @@ describe('scheduleProblem', () => {
   it('maps a 503 of a read by the route, not by the server text', () => {
     const t = i18n.getFixedT('en');
 
-    expect(scheduleProblem(refused(503, { detail: 'reworded' }), 'fires', t).effect).toBe('turnedOff');
+    expect(scheduleProblem(refused(503, { detail: 'reworded' }), 'fires', t).effect).toBe(
+      'turnedOff',
+    );
     expect(scheduleProblem(refused(503, { detail: 'reworded' }), 'resume', t).effect).toBe('retry');
+  });
+
+  it('shows the server detail of a 422 CAPABILITY_SWITCHED_OFF with no follow-up action', () => {
+    for (const route of ['save', 'resume', 'runNow'] as const) {
+      const shown = scheduleProblem(
+        refused(422, { code: 'CAPABILITY_SWITCHED_OFF' }),
+        route,
+        i18n.getFixedT('en'),
+      );
+
+      expect(shown.message).toBe('server text');
+      expect(shown.effect).toBe('none');
+      expect(shown.fields).toEqual({});
+    }
   });
 });

@@ -72,6 +72,9 @@ class CatalogModel {
     @Column(name = "not_implemented", nullable = false)
     private boolean notImplemented;
 
+    @Column(name = "tier")
+    private String tier;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -113,6 +116,10 @@ class CatalogModel {
         return notImplemented;
     }
 
+    String tier() {
+        return tier;
+    }
+
     Instant createdAt() {
         return createdAt;
     }
@@ -123,13 +130,14 @@ class CatalogModel {
 
     /** Replaces every field but the two keys and the creation time. */
     void replace(String newProviderKey, String newVendorLabel, String newMakerLabel, String newMode,
-            boolean newEnabled, boolean newNotImplemented, Instant now) {
+            boolean newEnabled, boolean newNotImplemented, String newTier, Instant now) {
         this.providerKey = newProviderKey;
         this.vendorLabel = newVendorLabel;
         this.makerLabel = newMakerLabel;
         this.mode = newMode;
         this.enabled = newEnabled;
         this.notImplemented = newNotImplemented;
+        this.tier = newTier;
         this.updatedAt = now;
     }
 }

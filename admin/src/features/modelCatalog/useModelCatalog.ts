@@ -8,6 +8,7 @@ import {
   listAdminAiModelDescriptors,
   replaceAdminAiCapability,
   replaceAdminAiCatalogModel,
+  switchAdminAiCatalogCapability,
   unwrap,
   type CatalogCapabilityRequest,
   type CatalogModelCreateRequest,
@@ -81,6 +82,16 @@ export function useReplaceCapabilityMutation(capability: string) {
   return useMutation({
     mutationFn: (body: CatalogCapabilityRequest) =>
       unwrapSuccess(replaceAdminAiCapability(capability, body, authHeaders())),
+    onSuccess: refresh,
+  });
+}
+
+/** Switches a capability on or off; the list and the detail refresh because both show the state. */
+export function useSwitchCapabilityMutation(capability: string) {
+  const refresh = useRefreshCapabilities();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      unwrapSuccess(switchAdminAiCatalogCapability(capability, { enabled }, authHeaders())),
     onSuccess: refresh,
   });
 }

@@ -16,8 +16,16 @@ import com.flowcortex.chat.config.ChatProperties;
 import com.flowcortex.chat.memory.MemoryDue;
 import com.flowcortex.chat.personal.MemberContext;
 import com.flowcortex.chat.quota.ChatQuota;
+import com.flowcortex.chat.tools.ChatSurface;
 import com.flowcortex.chat.tools.ChatTools;
+import com.flowcortex.chat.tools.SurfaceProfile;
+import com.flowcortex.chat.tools.SurfaceProfiles;
+import com.flowcortex.chat.tools.ToolDescriptor;
+import com.flowcortex.chat.tools.ToolDecider;
+import com.flowcortex.chat.tools.ToolPermission;
+import com.flowcortex.chat.tools.ToolRegistry;
 import com.flowcortex.chat.tools.ToolResult;
+import com.flowcortex.chat.tools.ToolRisk;
 import com.flowcortex.chat.turn.TurnStore.Turn;
 import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmChatOutcome;
@@ -34,6 +42,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.MessageSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class TurnRunnerTest {
@@ -50,6 +59,7 @@ class TurnRunnerTest {
     private final ChatTools tools = mock(ChatTools.class);
     private final MemberContext memberContext = mock(MemberContext.class);
     private final MemoryDue memoryDue = mock(MemoryDue.class);
+    private final MessageSource messages = mock(MessageSource.class);
     private TurnRunner runner;
 
     private static LlmChatOutcome finished() {
@@ -57,10 +67,19 @@ class TurnRunnerTest {
     }
 
     private TurnRunner runner(int threads, int queue) {
+        return runner(threads, queue, 6);
+    }
+
+    private TurnRunner runner(int threads, int queue, int profileRounds) {
         ChatProperties properties = new ChatProperties(true, "model", new ChatProperties.Quota(100, 5000, 10),
                 Duration.ofSeconds(90), Duration.ofSeconds(30), 4, threads, queue, 8192, 1024);
+        ToolRegistry registry = new ToolRegistry(List.of(
+                new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, ToolPermission.MODEL)));
+        SurfaceProfiles profiles = new SurfaceProfiles(registry, List.of(
+                new SurfaceProfile(ChatSurface.MEMBER_CHAT, List.of("find_workflows"), profileRounds)));
         runner = new TurnRunner(store, events, llm, quota, telemetry, properties, Clock.fixed(NOW, ZoneOffset.UTC),
-                tools, JsonMapper.builder().build(), memberContext, memoryDue);
+                tools, profiles, new ToolDecider(registry, profiles), JsonMapper.builder().build(), memberContext,
+                memoryDue, messages);
         return runner;
     }
 
@@ -299,6 +318,73 @@ class TurnRunnerTest {
 
         verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "One\n\nTwo", null);
         verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 3, "\n\nTwo");
+    }
+
+    private void cardOnlyTurn() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", true));
+        when(llm.stream(any(), any())).thenReturn(new LlmChatOutcome.Finished("m", 1, 1,
+                List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null))));
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+    }
+
+    @Test
+    void aTurnThatEndsOnACardWithoutTextGetsTheFallbackLineInTheMembersLanguage() {
+        cardOnlyTurn();
+        when(messages.getMessage(eq("chat.turn.cardFallback"), any(), any(),
+                eq(java.util.Locale.forLanguageTag("vi")))).thenReturn("Hay xem the");
+        TurnJob job = new TurnJob(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 1, "vi", DAY,
+                NOW.plusSeconds(60));
+
+        runner(1, 1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Hay xem the", null);
+        verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 0, "Hay xem the");
+    }
+
+    @Test
+    void aCardTurnWithTheModelsOwnTextKeepsItAndGetsNoFallbackLine() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", true));
+        when(llm.stream(any(), any())).thenAnswer(call -> {
+            call.<com.flowcortex.llm.api.LlmChatListener>getArgument(1).onText("Here you go");
+            return new LlmChatOutcome.Finished("m", 1, 1,
+                    List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null)));
+        }).thenReturn(finished());
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+        when(messages.getMessage(eq("chat.turn.cardFallback"), any(), any(), any())).thenReturn("fallback");
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Here you go", null);
+    }
+
+    private void turnThatAlwaysCallsATool() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", false));
+        when(llm.stream(any(), any())).thenAnswer(call -> {
+            call.<com.flowcortex.llm.api.LlmChatListener>getArgument(1).onText("x");
+            return new LlmChatOutcome.Finished("m", 1, 1,
+                    List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null)));
+        });
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+    }
+
+    @Test
+    void theToolRoundCapIsTheLowerOfTheProfileAndTheConfiguration() {
+        turnThatAlwaysCallsATool();
+        TurnJob lowerProfile = job(NOW.plusSeconds(60));
+        runner(1, 1, 2).start(lowerProfile);
+        verify(store, timeout(WAIT_MS)).finish(eq(lowerProfile.assistantId()), anyString(), any(), any());
+        verify(llm, org.mockito.Mockito.times(3)).stream(any(), any());
+
+        org.mockito.Mockito.clearInvocations(llm);
+        TurnJob lowerConfig = job(NOW.plusSeconds(60));
+        runner.shutdown();
+        runner(1, 1, 6).start(lowerConfig);
+        verify(store, timeout(WAIT_MS)).finish(eq(lowerConfig.assistantId()), anyString(), any(), any());
+        verify(llm, org.mockito.Mockito.times(5)).stream(any(), any());
     }
 
     @Test

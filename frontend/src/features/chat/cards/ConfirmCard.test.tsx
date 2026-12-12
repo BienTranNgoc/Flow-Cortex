@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute, settled, stubApi } from '../../../test/fakeApi';
 import type { CardModel } from './cardModel';
@@ -11,6 +11,8 @@ const IMAGE_CARD: CardModel = {
   state: 'pending',
   workflowName: 'Photo polish',
   estimatedCredits: 12,
+  estimate: null,
+  expiresAt: null,
   uploads: [{ uploadId: 'u1', fileName: 'cup.png' }],
   input: '',
   product: { productName: '', description: '', cta: '', price: '', promotion: '' },
@@ -23,6 +25,20 @@ const VIDEO_CARD: CardModel = {
   workflowName: 'Product Video',
   product: { productName: 'Phin coffee', description: '', cta: '', price: '45k', promotion: 'Buy 2 get 1' },
 };
+
+const PRICED_CARD: CardModel = {
+  ...IMAGE_CARD,
+  estimate: {
+    totalCredits: 12,
+    steps: [
+      { order: 1, type: 'generate_storyboard', credits: 4 },
+      { order: 2, type: 'render_video', credits: 8 },
+    ],
+  },
+  expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+};
+
+const LAPSED_CARD: CardModel = { ...PRICED_CARD, expiresAt: new Date(Date.now() - 60_000).toISOString() };
 
 function renderCard(card: CardModel) {
   return renderRoute('/chat/:id', '/chat/c1', <ConfirmCard conversationId="c1" messageId="m1" card={card} />);
@@ -107,6 +123,109 @@ describe('ConfirmCard', () => {
         promotion: 'Buy 2 get 1',
       },
     });
+  });
+
+  it('shows the total and what each step costs for a priced card', async () => {
+    stubApi({});
+    const { queryClient } = renderCard(PRICED_CARD);
+    await settled(queryClient);
+
+    expect(screen.getByText('Estimated cost: 12 credits')).toBeInTheDocument();
+    const steps = screen.getByRole('list', { name: 'Cost per step' });
+    expect(steps).toHaveTextContent('Final render');
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(steps).getByText('8')).toHaveClass('chat-card__credits');
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
+  it('shows no price for a card proposed while credits are off', async () => {
+    stubApi({});
+    const { queryClient } = renderCard({ ...IMAGE_CARD, estimatedCredits: null });
+    await settled(queryClient);
+
+    expect(screen.queryByText(/Estimated cost/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
+  it('shows when a pending card stops being valid, and hides it once the card is past its expiry', async () => {
+    const pending = renderCard(PRICED_CARD);
+    await settled(pending.queryClient);
+
+    expect(screen.getByText(/^Valid until \d{1,2}:\d{2}/)).toBeInTheDocument();
+    pending.unmount();
+
+    const lapsed = renderCard(LAPSED_CARD);
+    await settled(lapsed.queryClient);
+
+    expect(screen.queryByText(/Valid until/)).not.toBeInTheDocument();
+  });
+
+  it('replaces Run with an expired notice and Ask again for a card past its expiry', async () => {
+    const calls = stubApi({
+      'POST /api/v1/chat/conversations/c1/messages': { status: 202, body: {} },
+      'GET /api/v1/chat/conversations/c1/messages': { status: 200, body: [] },
+    });
+    const { queryClient } = renderCard(LAPSED_CARD);
+    await settled(queryClient);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This card expired. Ask again to get a fresh one.');
+    expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'POST')).toBe(true));
+    const sent = calls.find((call) => call.method === 'POST');
+    expect(sent?.path).toBe('/api/v1/chat/conversations/c1/messages');
+    expect(sent?.body).toEqual({
+      text: 'Please prepare “Photo polish” again.',
+      attachments: [{ uploadId: 'u1', fileName: 'cup.png' }],
+    });
+    expect(calls.filter((call) => call.path.endsWith('/confirm'))).toHaveLength(0);
+  });
+
+  it('turns into the expired state when the server refuses the confirm as expired', async () => {
+    stubApi({
+      [CONFIRM]: { status: 409, body: { status: 409, code: 'chat-card-expired', detail: 'expired' } },
+    });
+    const { queryClient } = renderCard(PRICED_CARD);
+    await settled(queryClient);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    expect(await screen.findByRole('button', { name: 'Ask again' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
+  });
+
+  it('shows the new price when the estimate changed and runs only on a fresh Run', async () => {
+    let answers = 0;
+    const calls = stubApi({
+      [CONFIRM]: () =>
+        answers++ === 0
+          ? {
+              status: 409,
+              body: {
+                status: 409,
+                code: 'chat-card-estimate-changed',
+                estimate: { totalCredits: 15, steps: [{ order: 1, type: 'render_video', credits: 15 }] },
+              },
+            }
+          : { status: 200, body: { runId: 'r1' } },
+      'GET /api/v1/chat/conversations/c1/messages': { status: 200, body: [] },
+    });
+    const { queryClient } = renderCard(PRICED_CARD);
+    await settled(queryClient);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The price changed to 15 credits. Review it, then run again.');
+    expect(screen.getByText('Estimated cost: 15 credits')).toBeInTheDocument();
+    expect(screen.queryByText('Run started')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.path.endsWith('/confirm'))).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run' }));
+
+    expect(await screen.findByText('Run started')).toBeInTheDocument();
+    expect(calls.filter((call) => call.path.endsWith('/confirm'))).toHaveLength(2);
   });
 
   it('asks for new images when the stored ones expired and keeps Run off until one is ready', async () => {
