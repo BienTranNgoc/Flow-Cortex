@@ -47,6 +47,10 @@ HANDLER_MODULES: dict[str, str] = {
     "compose_dub": "flowcortex_worker.handlers.compose_dub",
     "concat_video": "flowcortex_worker.handlers.concat_video",
     "track_roles": "flowcortex_worker.handlers.track_roles",
+    "proxy_video": "flowcortex_worker.handlers.proxy_video",
+    "segment_splice": "flowcortex_worker.handlers.segment_splice",
+    "region_mask": "flowcortex_worker.handlers.region_mask",
+    "bot_compose": "flowcortex_worker.handlers.bot_compose",
 }
 
 
