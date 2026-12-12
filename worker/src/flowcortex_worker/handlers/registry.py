@@ -51,6 +51,7 @@ HANDLER_MODULES: dict[str, str] = {
     "segment_splice": "flowcortex_worker.handlers.segment_splice",
     "region_mask": "flowcortex_worker.handlers.region_mask",
     "bot_compose": "flowcortex_worker.handlers.bot_compose",
+    "clay_render": "flowcortex_worker.handlers.clay_render",
 }
 
 
