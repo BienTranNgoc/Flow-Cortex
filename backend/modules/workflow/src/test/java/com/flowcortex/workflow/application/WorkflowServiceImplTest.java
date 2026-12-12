@@ -59,7 +59,8 @@ class WorkflowServiceImplTest {
             new StepExecutorRegistry(mediaJobs, Clock.systemUTC());
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
     private final WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+            CatalogFixtures.messages());
     private final WorkflowBookmarkRepository bookmarkRepository = mock(WorkflowBookmarkRepository.class);
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry, writeAccess,
@@ -474,7 +475,8 @@ class WorkflowServiceImplTest {
                 new StepExecutorRegistry(List.of(new EchoStepExecutor(), connectorCall, driveRead));
         return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, connectorRegistry,
                 new WorkflowWriteAccess(workflowRepository, connectorRegistry,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
                 mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
@@ -699,7 +701,8 @@ class WorkflowServiceImplTest {
         WorkflowServiceImpl lenient = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
                 withUndeclaredType,
                 new WorkflowWriteAccess(workflowRepository, withUndeclaredType,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
                 mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
@@ -1470,7 +1473,8 @@ class WorkflowServiceImplTest {
     private final WorkflowServiceImpl pinning = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator(), models),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages(), models),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository),
             mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
@@ -1572,7 +1576,8 @@ class WorkflowServiceImplTest {
         WorkflowServiceImpl iterateService = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
                 iterating,
                 new WorkflowWriteAccess(workflowRepository, iterating,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
                 mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);

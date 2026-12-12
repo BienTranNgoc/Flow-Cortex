@@ -32,23 +32,47 @@ class ChatToolsConfig {
     static final String STATUS_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"runId\":{\"type\":\"STRING\","
             + "\"description\":\"The id of a run the member started.\"}},\"required\":[\"runId\"]}";
 
+    static final String MY_RUNS_DESCRIPTION = "Lists the member's most recent runs, newest first: id, workflow name, "
+            + "status and start time. At most 20.";
+    static final String MY_RUNS_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"status\":{\"type\":\"STRING\","
+            + "\"description\":\"Only runs in this status; leave out for every status.\",\"enum\":[\"running\","
+            + "\"waiting_approval\",\"completed\",\"error\",\"cancelling\",\"cancelled\"]}}}";
+    static final String INPUTS_DESCRIPTION = "Lists what a workflow needs from the member before it can run: each "
+            + "input's name, type, whether it is required and what it is for.";
+    static final String INPUTS_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":{\"type\":\"STRING\","
+            + "\"description\":\"The id of a workflow from find_workflows.\"}},\"required\":[\"workflowId\"]}";
+    static final String ESTIMATE_DESCRIPTION = "Reads how many credits one run of a workflow costs, in total and "
+            + "per step.";
+    static final String ESTIMATE_SCHEMA = INPUTS_SCHEMA;
+
     /** Most rounds of tool calls a member chat turn may use; the configured cap can only lower it. */
     static final int MEMBER_CHAT_MAX_ROUNDS = 6;
 
-    /** {@code propose_run} is WRITE: it stores a pending card but spends nothing until the member confirms. */
+    /**
+     * {@code propose_run} is WRITE and needs approval: it stores a pending card and the turn pauses on it; nothing
+     * is spent until the member confirms. The three tools before it are what the model has always been offered
+     * and stay first and unchanged.
+     */
     static List<ToolDescriptor> builtIn() {
         return List.of(
                 new ToolDescriptor(ChatTools.FIND_WORKFLOWS, FIND_DESCRIPTION, FIND_SCHEMA, ToolRisk.READ, false,
-                        true),
+                        ToolPermission.MODEL),
                 new ToolDescriptor(ChatTools.PROPOSE_RUN, PROPOSE_DESCRIPTION, PROPOSE_SCHEMA, ToolRisk.WRITE,
-                        false, true),
+                        true, ToolPermission.MODEL),
                 new ToolDescriptor(ChatTools.RUN_STATUS, STATUS_DESCRIPTION, STATUS_SCHEMA, ToolRisk.READ, false,
-                        true));
+                        ToolPermission.MODEL),
+                new ToolDescriptor(ChatTools.LIST_MY_RUNS, MY_RUNS_DESCRIPTION, MY_RUNS_SCHEMA, ToolRisk.READ,
+                        false, ToolPermission.MODEL),
+                new ToolDescriptor(ChatTools.GET_WORKFLOW_INPUTS, INPUTS_DESCRIPTION, INPUTS_SCHEMA,
+                        ToolRisk.READ, false, ToolPermission.MODEL),
+                new ToolDescriptor(ChatTools.RUN_ESTIMATE, ESTIMATE_DESCRIPTION, ESTIMATE_SCHEMA, ToolRisk.READ,
+                        false, ToolPermission.MODEL));
     }
 
     static List<SurfaceProfile> builtInProfiles() {
         return List.of(new SurfaceProfile(ChatSurface.MEMBER_CHAT,
-                List.of(ChatTools.FIND_WORKFLOWS, ChatTools.PROPOSE_RUN, ChatTools.RUN_STATUS),
+                List.of(ChatTools.FIND_WORKFLOWS, ChatTools.PROPOSE_RUN, ChatTools.RUN_STATUS,
+                        ChatTools.LIST_MY_RUNS, ChatTools.GET_WORKFLOW_INPUTS, ChatTools.RUN_ESTIMATE),
                 MEMBER_CHAT_MAX_ROUNDS));
     }
 
@@ -63,7 +87,7 @@ class ChatToolsConfig {
     }
 
     @Bean
-    ToolPolicy toolPolicy(ToolRegistry registry, SurfaceProfiles profiles) {
-        return new ToolPolicy(registry, profiles);
+    ToolDecider toolDecider(ToolRegistry registry, SurfaceProfiles profiles) {
+        return new ToolDecider(registry, profiles);
     }
 }

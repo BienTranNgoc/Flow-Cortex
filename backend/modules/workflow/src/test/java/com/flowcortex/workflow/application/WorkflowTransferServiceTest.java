@@ -69,7 +69,8 @@ class WorkflowTransferServiceTest {
     private final WorkflowTransferService service = new WorkflowTransferService(workflowRepository, stepRepository,
             reviewRepository, dataEntryRepository, dataStore,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new WorkflowReadinessGuard(), registry, jdbc, Clock.fixed(NOW, ZoneOffset.UTC),
             Map.of("echo", List.of("url")));
 
@@ -99,7 +100,8 @@ class WorkflowTransferServiceTest {
     private final WorkflowTransferService serviceWithCall = new WorkflowTransferService(workflowRepository,
             stepRepository, reviewRepository, dataEntryRepository, dataStore,
             new WorkflowWriteAccess(workflowRepository, registryWithCall,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new WorkflowReadinessGuard(), registryWithCall, jdbc, Clock.fixed(NOW, ZoneOffset.UTC), Map.of());
 
     {
@@ -236,7 +238,8 @@ class WorkflowTransferServiceTest {
         return new WorkflowTransferService(workflowRepository, stepRepository, reviewRepository, dataEntryRepository,
                 dataStore,
                 new WorkflowWriteAccess(workflowRepository, registry,
-                        Validation.buildDefaultValidatorFactory().getValidator(), models),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages(), models),
                 new WorkflowReadinessGuard(), registry, jdbc, Clock.fixed(NOW, ZoneOffset.UTC),
                 Map.of("echo", List.of("url")));
     }
@@ -475,7 +478,8 @@ class WorkflowTransferServiceTest {
         WorkflowTransferService production = new WorkflowTransferService(workflowRepository, stepRepository,
                 reviewRepository, dataEntryRepository, dataStore,
                 new WorkflowWriteAccess(workflowRepository, withConnector,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
                 new WorkflowReadinessGuard(), withConnector, jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
         byte[] body = artifactBytes("CRM export", step(1, "connector.call",
                 "{\"connector\":\"crm\",\"method\":\"POST\",\"url\":\"https://api.crm.example/v1/export\","

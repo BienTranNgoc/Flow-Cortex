@@ -159,6 +159,14 @@ class WorkflowCallStepExecutor implements StepExecutor {
                 throw new StepFailedException("workflow_call_child_connector_not_owner",
                         "The called workflow calls a connected service, so only its owner can run it", e);
             }
+            if (CatalogRunStartGuard.CODE_SWITCHED_OFF.equals(e.getCode())) {
+                throw new StepFailedException("workflow_call_child_capability_off",
+                        "The called workflow has a step whose capability is switched off", e);
+            }
+            if (CatalogRunStartGuard.CODE_MODEL_UNRESOLVED.equals(e.getCode())) {
+                throw new StepFailedException("workflow_call_child_model_unresolved",
+                        "The called workflow has a step with no model that can run it", e);
+            }
             throw e;
         }
     }

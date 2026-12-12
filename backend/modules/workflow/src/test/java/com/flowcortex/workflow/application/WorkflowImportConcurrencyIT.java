@@ -70,6 +70,11 @@ class WorkflowImportConcurrencyIT {
     static class Beans {
 
         @Bean
+        com.flowcortex.llm.api.ModelCatalog modelCatalog() {
+            return CatalogFixtures.UNPRIMED;
+        }
+
+        @Bean
         StepExecutorRegistry stepExecutorRegistry() {
             return new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
         }

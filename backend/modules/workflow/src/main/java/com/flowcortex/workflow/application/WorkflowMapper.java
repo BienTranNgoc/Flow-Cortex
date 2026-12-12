@@ -30,7 +30,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /** Entity -> {@code api} view mapping, mirroring {@code AppUserMapper}'s role in {@code :modules:user}. */
-final class WorkflowMapper {
+public final class WorkflowMapper {
 
     /** Reads each stored output; the run view shows only name, mime and bytes of it. */
     private static final ObjectMapper OUTPUTS_READER = new ObjectMapper()
@@ -114,7 +114,7 @@ final class WorkflowMapper {
      * (from {@link RunViewFactsFactory#of} over the same {@code steps}) say which steps are editable and at which
      * revision, and whether an insight is pending.
      */
-    static RunView toRunView(WorkflowRun run, List<RunStep> steps, List<RunStep> children,
+    public static RunView toRunView(WorkflowRun run, List<RunStep> steps, List<RunStep> children,
             Predicate<String> isRemoteType, Predicate<String> isDownloadable, RunViewFacts facts) {
         Map<UUID, List<RunStep>> itemsByParent = children.stream()
                 .collect(Collectors.groupingBy(RunStep::getParentStepId, LinkedHashMap::new, Collectors.toList()));

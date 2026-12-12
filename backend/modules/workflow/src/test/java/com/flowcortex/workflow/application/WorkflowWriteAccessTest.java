@@ -10,10 +10,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.llm.api.CapabilityModels;
+import com.flowcortex.llm.api.CapabilityState;
+import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -22,24 +25,30 @@ import jakarta.validation.Validation;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 
 /** {@link WorkflowWriteAccess#requireOwned}. */
 class WorkflowWriteAccessTest {
 
     private final WorkflowRepository workflowRepository = mock(WorkflowRepository.class);
+    private final ModelCatalog modelCatalog = mock(ModelCatalog.class);
+    private final MessageSource messages = CatalogFixtures.messages();
     private final WorkflowWriteAccess access = new WorkflowWriteAccess(workflowRepository,
             new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC()),
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(), modelCatalog, messages);
     private final CapabilityModels models = mock(CapabilityModels.class);
     private final WorkflowWriteAccess pinning = new WorkflowWriteAccess(workflowRepository,
             new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC()),
-            Validation.buildDefaultValidatorFactory().getValidator(), models);
+            Validation.buildDefaultValidatorFactory().getValidator(), modelCatalog, messages, models);
 
     @Test
     void theOwnerGetsTheWorkflow() {
@@ -171,5 +180,52 @@ class WorkflowWriteAccessTest {
                     assertThat(faults).containsEntry("steps[1].config", "model: MODEL_NOT_RUNNABLE (a)")
                             .containsEntry("steps[4].config", "tier: NO_RUNNABLE_MODELS");
                 });
+    }
+
+    private static final List<NewWorkflowStep> WITH_VIDEO = List.of(new NewWorkflowStep("say", "echo", null),
+            new NewWorkflowStep("clip", "generate_video", null));
+
+    @AfterEach
+    void resetLocale() {
+        LocaleContextHolder.resetLocaleContext();
+    }
+
+    @Test
+    void aSwitchedOffSecondStepGivesTheVietnameseTextAtItsTypeUnderAVietnameseRequest() {
+        when(modelCatalog.capabilityState("generate_video")).thenReturn(CapabilityState.OFF);
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("vi"));
+
+        assertThatThrownBy(() -> access.validateDefinition(WITH_VIDEO))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> {
+                    assertThat(e.getConstraintViolations()).hasSize(1);
+                    var violation = e.getConstraintViolations().iterator().next();
+                    assertThat(violation.getPropertyPath().toString()).isEqualTo("steps[1].type");
+                    assertThat(violation.getMessage()).isEqualTo(messages.getMessage(
+                            "workflow.catalog.switchedOff.save", new Object[] {"generate_video"},
+                            Locale.forLanguageTag("vi"))).contains("generate_video").contains("Loại bước");
+                });
+    }
+
+    @Test
+    void theSameRefusalReadsInEnglishUnderAnEnglishRequest() {
+        when(modelCatalog.capabilityState("generate_video")).thenReturn(CapabilityState.OFF);
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+
+        assertThatThrownBy(() -> access.validateDefinition(WITH_VIDEO))
+                .isInstanceOfSatisfying(ConstraintViolationException.class,
+                        e -> assertThat(e.getConstraintViolations().iterator().next().getMessage())
+                                .startsWith("The step type generate_video is switched off"));
+    }
+
+    @Test
+    void anUnprimedOrUnknownStateRefusesNothing() {
+        when(modelCatalog.capabilityState("generate_video")).thenReturn(CapabilityState.UNPRIMED);
+        access.validateDefinition(WITH_VIDEO);
+
+        when(modelCatalog.capabilityState("generate_video")).thenReturn(CapabilityState.UNKNOWN);
+        access.validateDefinition(WITH_VIDEO);
+
+        when(modelCatalog.capabilityState("generate_video")).thenReturn(CapabilityState.ON);
+        access.validateDefinition(WITH_VIDEO);
     }
 }

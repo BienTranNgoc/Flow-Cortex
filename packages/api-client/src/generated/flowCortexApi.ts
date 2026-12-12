@@ -1184,15 +1184,25 @@ export interface CatalogCapabilityRequest {
   uiIcon?: string;
 }
 
+export interface CatalogResolution {
+  status: string;
+  /** @nullable */
+  modelKey?: string | null;
+  runnableModelKeys: string[];
+}
+
 export interface CatalogCapability {
   capability: string;
   category: string;
   uiGroup: string;
   /** @nullable */
   uiIcon?: string | null;
+  enabled: boolean;
   registered: boolean;
+  modelRouted: boolean;
   modelCount: number;
   enabledModelCount: number;
+  resolution: CatalogResolution;
   createdAt: string;
   updatedAt: string;
 }
@@ -1223,6 +1233,16 @@ export interface CatalogModelReplaceRequest {
   /** @pattern ^(cheap|standard|premium|vn_native)$ */
   tier?: string;
 }
+
+export type CatalogModelAdapterStatus =
+  (typeof CatalogModelAdapterStatus)[keyof typeof CatalogModelAdapterStatus];
+
+export const CatalogModelAdapterStatus = {
+  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
+  READY: 'READY',
+} as const;
 
 export type ModelDescriptorInputModalitiesItem =
   (typeof ModelDescriptorInputModalitiesItem)[keyof typeof ModelDescriptorInputModalitiesItem];
@@ -1305,10 +1325,15 @@ export interface CatalogModel {
   notImplemented: boolean;
   /** @nullable */
   tier?: string | null;
+  adapterStatus: CatalogModelAdapterStatus;
   /** @nullable */
   descriptor?: ModelDescriptor;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CatalogCapabilitySwitchRequest {
+  enabled: boolean;
 }
 
 export interface DeletionBlockConditionUpdate {
@@ -4605,80 +4630,6 @@ export interface WorkflowExampleResponse {
   estimatedCredits?: number;
 }
 
-export interface ParamField {
-  key: string;
-  kind: string;
-  required: boolean;
-  /** @nullable */
-  choices: string[] | null;
-  /** @nullable */
-  min: number | null;
-  /** @nullable */
-  max: number | null;
-  /** @nullable */
-  maxLength: number | null;
-  /** @nullable */
-  maxItems: number | null;
-  /** A JSON scalar, or null when none */
-  default: unknown;
-  /** @nullable */
-  closed: boolean | null;
-  fields: ParamField[];
-}
-
-export interface StepModelOption {
-  modelKey: string;
-  providerKey: string;
-  /** @nullable */
-  vendorLabel: string | null;
-  /** @nullable */
-  makerLabel: string | null;
-  /** @nullable */
-  tier: string | null;
-}
-
-export interface StepParamSchema {
-  declared: boolean;
-  closed: boolean;
-  fields: ParamField[];
-}
-
-export interface StepPin {
-  models: StepModelOption[];
-  tiers: string[];
-}
-
-/**
- * @nullable
- */
-export type StepPriceRowDimensions = { [key: string]: unknown } | null;
-
-export interface StepPriceRow {
-  unit: string;
-  providerKey: string;
-  /** @nullable */
-  modelKey: string | null;
-  /** @nullable */
-  dimensions: StepPriceRowDimensions;
-  creditsPerUnit: number;
-  charged: boolean;
-}
-
-export interface StepPriceTable {
-  estimatorKind: string;
-  /** @nullable */
-  creditsPerRun: number | null;
-  rows: StepPriceRow[];
-}
-
-export interface StepType {
-  type: string;
-  schema: StepParamSchema;
-  pin: StepPin;
-  /** @nullable */
-  prices: StepPriceTable;
-}
-
 export interface PageViewUserResponse {
   items: UserResponse[];
   page: number;
@@ -4877,6 +4828,80 @@ export interface SupportAssistantHistoryMessage {
 export interface SupportAssistantConversation {
   conversationId: string;
   messages: SupportAssistantHistoryMessage[];
+}
+
+export interface ParamField {
+  key: string;
+  kind: string;
+  required: boolean;
+  /** @nullable */
+  choices: string[] | null;
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+  /** @nullable */
+  maxLength: number | null;
+  /** @nullable */
+  maxItems: number | null;
+  /** A JSON scalar, or null when none */
+  default: unknown;
+  /** @nullable */
+  closed: boolean | null;
+  fields: ParamField[];
+}
+
+export interface StepModelOption {
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel: string | null;
+  /** @nullable */
+  makerLabel: string | null;
+  /** @nullable */
+  tier: string | null;
+}
+
+export interface StepParamSchema {
+  declared: boolean;
+  closed: boolean;
+  fields: ParamField[];
+}
+
+export interface StepPin {
+  models: StepModelOption[];
+  tiers: string[];
+}
+
+/**
+ * @nullable
+ */
+export type StepPriceRowDimensions = { [key: string]: unknown } | null;
+
+export interface StepPriceRow {
+  unit: string;
+  providerKey: string;
+  /** @nullable */
+  modelKey: string | null;
+  /** @nullable */
+  dimensions: StepPriceRowDimensions;
+  creditsPerUnit: number;
+  charged: boolean;
+}
+
+export interface StepPriceTable {
+  estimatorKind: string;
+  /** @nullable */
+  creditsPerRun: number | null;
+  rows: StepPriceRow[];
+}
+
+export interface StepType {
+  type: string;
+  schema: StepParamSchema;
+  pin: StepPin;
+  /** @nullable */
+  prices: StepPriceTable;
 }
 
 export type ScheduleListItemFrequency =
@@ -11806,6 +11831,73 @@ export const deleteAdminAiCatalogModel = async (
     {
       ...options,
       method: 'DELETE',
+    },
+  );
+};
+
+export type switchAdminAiCatalogCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type switchAdminAiCatalogCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type switchAdminAiCatalogCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type switchAdminAiCatalogCapabilityResponseSuccess =
+  switchAdminAiCatalogCapabilityResponse200 & {
+    headers: Headers;
+  };
+export type switchAdminAiCatalogCapabilityResponseError = (
+  switchAdminAiCatalogCapabilityResponse400 | switchAdminAiCatalogCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type switchAdminAiCatalogCapabilityResponse =
+  switchAdminAiCatalogCapabilityResponseSuccess | switchAdminAiCatalogCapabilityResponseError;
+
+export const getSwitchAdminAiCatalogCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/enabled`;
+};
+
+export const switchAdminAiCatalogCapability = async (
+  capability: string,
+  catalogCapabilitySwitchRequest: CatalogCapabilitySwitchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<switchAdminAiCatalogCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<switchAdminAiCatalogCapabilityResponse>(
+    getSwitchAdminAiCatalogCapabilityUrl(capability),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogCapabilitySwitchRequest),
     },
   );
 };
@@ -25016,38 +25108,6 @@ export const listWorkflowExamples = async (
   });
 };
 
-export type getStepTypesResponse200 = {
-  data: StepType[];
-  status: 200;
-};
-
-export type getStepTypesResponse401 = {
-  data: ProblemDetail;
-  status: 401;
-};
-
-export type getStepTypesResponseSuccess = getStepTypesResponse200 & {
-  headers: Headers;
-};
-export type getStepTypesResponseError = getStepTypesResponse401 & {
-  headers: Headers;
-};
-
-export type getStepTypesResponse = getStepTypesResponseSuccess | getStepTypesResponseError;
-
-export const getGetStepTypesUrl = () => {
-  return `/api/v1/step-types`;
-};
-
-export const getStepTypes = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getStepTypesResponse> => {
-  return customFetch<getStepTypesResponse>(getGetStepTypesUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
 export type revealUserIdentityResponse200 = {
   data: IdentityResponse;
   status: 200;
@@ -25588,6 +25648,38 @@ export const getSupportAssistantLatestConversation = async (
       method: 'GET',
     },
   );
+};
+
+export type getStepTypesResponse200 = {
+  data: StepType[];
+  status: 200;
+};
+
+export type getStepTypesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getStepTypesResponseSuccess = getStepTypesResponse200 & {
+  headers: Headers;
+};
+export type getStepTypesResponseError = getStepTypesResponse401 & {
+  headers: Headers;
+};
+
+export type getStepTypesResponse = getStepTypesResponseSuccess | getStepTypesResponseError;
+
+export const getGetStepTypesUrl = () => {
+  return `/api/v1/step-types`;
+};
+
+export const getStepTypes = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getStepTypesResponse> => {
+  return customFetch<getStepTypesResponse>(getGetStepTypesUrl(), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listSchedulesResponse200 = {

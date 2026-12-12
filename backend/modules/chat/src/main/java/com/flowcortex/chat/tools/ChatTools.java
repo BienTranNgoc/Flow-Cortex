@@ -1,6 +1,7 @@
 package com.flowcortex.chat.tools;
 
 import com.flowcortex.chat.cards.Attachment;
+import com.flowcortex.chat.cards.CardEstimate;
 import com.flowcortex.chat.cards.CardFields;
 import com.flowcortex.chat.cards.CardStore;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
@@ -8,10 +9,14 @@ import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.ProductVideoDraft;
+import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +43,9 @@ public class ChatTools {
     static final String FIND_WORKFLOWS = "find_workflows";
     static final String PROPOSE_RUN = "propose_run";
     static final String RUN_STATUS = "run_status";
+    static final String LIST_MY_RUNS = "list_my_runs";
+    static final String GET_WORKFLOW_INPUTS = "get_workflow_inputs";
+    static final String RUN_ESTIMATE = "run_estimate";
 
     static final int MAX_FOUND = 20;
     static final int MAX_IMAGES = 10;
@@ -49,17 +57,23 @@ public class ChatTools {
 
     private final WorkflowService workflows;
     private final WorkflowRunService runs;
+    private final WorkflowEstimates estimates;
     private final CardStore cards;
     private final ChatEvents events;
     private final JsonMapper json;
+    private final Clock clock;
+    private final ReadTools readTools;
 
-    ChatTools(WorkflowService workflows, WorkflowRunService runs, CardStore cards, ChatEvents events,
-            JsonMapper json) {
+    ChatTools(WorkflowService workflows, WorkflowRunService runs, WorkflowEstimates estimates,
+            RunHistoryService history, CardStore cards, ChatEvents events, JsonMapper json, Clock clock) {
         this.workflows = workflows;
         this.runs = runs;
+        this.estimates = estimates;
         this.cards = cards;
         this.events = events;
         this.json = json;
+        this.clock = clock;
+        this.readTools = new ReadTools(workflows, estimates, history, json);
     }
 
     /** Runs one call; every refusal and failure comes back as a JSON {@code error}, never as an exception. */
@@ -75,6 +89,9 @@ public class ChatTools {
                 case FIND_WORKFLOWS -> findWorkflows(context, args);
                 case PROPOSE_RUN -> proposeRun(context, args);
                 case RUN_STATUS -> runStatus(context, args);
+                case LIST_MY_RUNS -> readTools.listMyRuns(context, args);
+                case GET_WORKFLOW_INPUTS -> readTools.workflowInputs(context, args);
+                case RUN_ESTIMATE -> readTools.runEstimate(context, args);
                 default -> error("unknown-tool", "There is no tool with that name.");
             };
         } catch (RuntimeException e) {
@@ -164,6 +181,8 @@ public class ChatTools {
         card.put("input", input);
         card.set("productVideo", productVideo);
         card.put("estimatedCredits", workflow.estimatedCredits());
+        estimateOf(context, workflow).ifPresent(estimate -> card.set("estimate", CardEstimate.node(json, estimate)));
+        card.put("expiresAt", clock.instant().plus(CardEstimate.LIFETIME).toString());
         card.put("state", "pending");
         card.putNull("runId");
         Optional<StoredMessage> stored = cards.append(context.ownerId(), context.conversationId(), "card",
@@ -178,6 +197,19 @@ public class ChatTools {
         result.put("message", "A confirmation card is now shown to the member. The run has NOT started; it starts "
                 + "only when the member confirms.");
         return new ToolResult(result.toString(), true);
+    }
+
+    /** The price to put on the card; empty while credits are off, or when the estimate cannot be read right now. */
+    private Optional<WorkflowEstimateView> estimateOf(ToolContext context, ChatWorkflowView workflow) {
+        if (workflow.estimatedCredits() == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(estimates.estimateOf(context.ownerId(), workflow.id()));
+        } catch (RuntimeException e) {
+            LOG.warn("chat.card outcome=estimate_unavailable error={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
     }
 
     private void announce(UUID conversationId, UUID messageId) {

@@ -18,10 +18,27 @@ interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogMode
     @Query("SELECT m FROM CatalogModel m WHERE m.capability IN :capabilities ORDER BY m.capability, m.modelKey")
     List<CatalogModel> findByCapabilityIn(@Param("capabilities") Collection<String> capabilities);
 
-    /** Model counts of every capability that has rows, in one query; a capability without rows is absent. */
-    @Query("SELECT m.capability AS capability, COUNT(m) AS total, COUNT(CASE WHEN m.enabled = true THEN 1 END) AS enabled "
-            + "FROM CatalogModel m GROUP BY m.capability")
-    List<ModelCount> countByCapability();
+    /** Every model row's resolver fields, for the in-memory snapshot. */
+    List<ModelFields> findAllByOrderByCapabilityAscModelKeyAsc();
+
+    /** One capability's resolver fields, ordered by model key. */
+    List<ModelFields> findFieldsByCapabilityOrderByModelKeyAsc(String capability);
+
+    /** The columns of a model row the resolver reads. */
+    interface ModelFields {
+
+        String getCapability();
+
+        String getModelKey();
+
+        String getProviderKey();
+
+        String getMode();
+
+        Boolean getEnabled();
+
+        Boolean getNotImplemented();
+    }
 
     /**
      * Creates the row only if no row holds the (capability, model key) pair: {@code 1} when created, {@code 0}
@@ -39,14 +56,4 @@ interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogMode
             @Param("makerLabel") String makerLabel, @Param("mode") String mode,
             @Param("enabled") boolean enabled, @Param("notImplemented") boolean notImplemented,
             @Param("tier") String tier, @Param("now") Instant now);
-
-    /** One capability's row counts. */
-    interface ModelCount {
-
-        String getCapability();
-
-        long getTotal();
-
-        long getEnabled();
-    }
 }

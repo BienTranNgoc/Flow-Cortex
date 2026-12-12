@@ -23,8 +23,14 @@
       "capability": "Capability",
       "category": "Category",
       "group": "Group",
+      "state": "State",
+      "resolution": "Resolution",
       "models": "Models",
       "engine": "Engine"
+    },
+    "state": {
+      "on": "On",
+      "off": "Off"
     },
     "modelsValue": "{{total}} ({{enabled}} enabled)",
     "registered": "Registered",
@@ -43,6 +49,21 @@
       "thinking": "Thinking"
     },
     "limitsValue": "{{window}} context · {{output}} output"
+  },
+  "resolution": {
+    "MODEL_LESS": "Takes no model",
+    "RESOLVED": "One runnable model",
+    "CATALOG_UNAVAILABLE": "Catalog not loaded",
+    "UNKNOWN_CAPABILITY": "Not in the catalog",
+    "CAPABILITY_DISABLED": "Switched off",
+    "NO_MODEL": "No runnable model",
+    "AMBIGUOUS": "Several runnable models"
+  },
+  "adapter": {
+    "READY": "Ready",
+    "PROVIDER_NOT_REGISTERED": "Provider not registered",
+    "PROVIDER_NOT_CONFIGURED": "Provider not configured",
+    "MODEL_NOT_ACCEPTED": "Model not accepted by the provider"
   },
   "categories": {
     "ingest": "Ingest",
@@ -101,6 +122,19 @@
     "back": "All capabilities",
     "notFound": "This capability is not in the catalog.",
     "routingNote": "Model rows are a catalog only for now: they do not yet change which model a run uses.",
+    "routed": "Runs of this capability pick their model from the catalog.",
+    "stateLabel": "State",
+    "resolutionLabel": "Resolution",
+    "runnableModels": "Runnable models: {{models}}",
+    "switch": {
+      "label": "Capability is on",
+      "confirmTitle": "Switch off {{capability}}?",
+      "confirmBody": "Saving and starting a workflow with this step is refused until it is switched on again, and so is a workflow that calls one holding it. A run that already started goes on.",
+      "confirm": "Switch off",
+      "cancel": "Cancel",
+      "pending": "Saving…",
+      "error": "Could not change the state of this capability."
+    },
     "notRegistered": "The engine does not run a step type with this name.",
     "displayFields": "Display fields",
     "category": "Category",

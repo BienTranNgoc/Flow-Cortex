@@ -21,7 +21,8 @@ import com.flowcortex.chat.tools.ChatTools;
 import com.flowcortex.chat.tools.SurfaceProfile;
 import com.flowcortex.chat.tools.SurfaceProfiles;
 import com.flowcortex.chat.tools.ToolDescriptor;
-import com.flowcortex.chat.tools.ToolPolicy;
+import com.flowcortex.chat.tools.ToolDecider;
+import com.flowcortex.chat.tools.ToolPermission;
 import com.flowcortex.chat.tools.ToolRegistry;
 import com.flowcortex.chat.tools.ToolResult;
 import com.flowcortex.chat.tools.ToolRisk;
@@ -41,6 +42,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.MessageSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class TurnRunnerTest {
@@ -57,6 +59,7 @@ class TurnRunnerTest {
     private final ChatTools tools = mock(ChatTools.class);
     private final MemberContext memberContext = mock(MemberContext.class);
     private final MemoryDue memoryDue = mock(MemoryDue.class);
+    private final MessageSource messages = mock(MessageSource.class);
     private TurnRunner runner;
 
     private static LlmChatOutcome finished() {
@@ -71,12 +74,12 @@ class TurnRunnerTest {
         ChatProperties properties = new ChatProperties(true, "model", new ChatProperties.Quota(100, 5000, 10),
                 Duration.ofSeconds(90), Duration.ofSeconds(30), 4, threads, queue, 8192, 1024);
         ToolRegistry registry = new ToolRegistry(List.of(
-                new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, true)));
+                new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, ToolPermission.MODEL)));
         SurfaceProfiles profiles = new SurfaceProfiles(registry, List.of(
                 new SurfaceProfile(ChatSurface.MEMBER_CHAT, List.of("find_workflows"), profileRounds)));
         runner = new TurnRunner(store, events, llm, quota, telemetry, properties, Clock.fixed(NOW, ZoneOffset.UTC),
-                tools, profiles, new ToolPolicy(registry, profiles), JsonMapper.builder().build(), memberContext,
-                memoryDue);
+                tools, profiles, new ToolDecider(registry, profiles), JsonMapper.builder().build(), memberContext,
+                memoryDue, messages);
         return runner;
     }
 
@@ -315,6 +318,46 @@ class TurnRunnerTest {
 
         verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "One\n\nTwo", null);
         verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 3, "\n\nTwo");
+    }
+
+    private void cardOnlyTurn() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", true));
+        when(llm.stream(any(), any())).thenReturn(new LlmChatOutcome.Finished("m", 1, 1,
+                List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null))));
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+    }
+
+    @Test
+    void aTurnThatEndsOnACardWithoutTextGetsTheFallbackLineInTheMembersLanguage() {
+        cardOnlyTurn();
+        when(messages.getMessage(eq("chat.turn.cardFallback"), any(), any(),
+                eq(java.util.Locale.forLanguageTag("vi")))).thenReturn("Hay xem the");
+        TurnJob job = new TurnJob(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 1, "vi", DAY,
+                NOW.plusSeconds(60));
+
+        runner(1, 1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Hay xem the", null);
+        verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 0, "Hay xem the");
+    }
+
+    @Test
+    void aCardTurnWithTheModelsOwnTextKeepsItAndGetsNoFallbackLine() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", true));
+        when(llm.stream(any(), any())).thenAnswer(call -> {
+            call.<com.flowcortex.llm.api.LlmChatListener>getArgument(1).onText("Here you go");
+            return new LlmChatOutcome.Finished("m", 1, 1,
+                    List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null)));
+        }).thenReturn(finished());
+        when(store.finish(any(), anyString(), any(), any())).thenReturn(1);
+        when(messages.getMessage(eq("chat.turn.cardFallback"), any(), any(), any())).thenReturn("fallback");
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1, 1).start(job);
+
+        verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "Here you go", null);
     }
 
     private void turnThatAlwaysCallsATool() {

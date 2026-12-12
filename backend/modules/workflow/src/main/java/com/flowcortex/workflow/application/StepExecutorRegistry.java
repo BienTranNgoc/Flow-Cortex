@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * download step, and one remote executor per other media capability. Workflow creation rejects any other type.
  */
 @Component
-class StepExecutorRegistry {
+public class StepExecutorRegistry {
 
     private final Map<String, StepExecutor> byType = new LinkedHashMap<>();
 
@@ -36,7 +36,7 @@ class StepExecutorRegistry {
                 tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate));
     }
 
-    StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
+    public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
         this(executors(mediaJobs, clock, null, null));
     }
 
@@ -114,7 +114,7 @@ class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    boolean isRemote(String type) {
+    public boolean isRemote(String type) {
         return find(type).map(executor -> executor.mode() == StepExecutor.Mode.REMOTE).orElse(false);
     }
 
@@ -129,7 +129,7 @@ class StepExecutorRegistry {
     }
 
     /** Whether a Product Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
-    boolean snapshotsRunInputs(String type) {
+    public boolean snapshotsRunInputs(String type) {
         return find(type).map(StepExecutor::bindsRunInputs).orElse(false);
     }
 
@@ -161,6 +161,12 @@ class StepExecutorRegistry {
     /** The step types that copy an uploaded file into their own output. */
     Set<String> ingestTypes() {
         return byType.values().stream().filter(IngestStepExecutor.class::isInstance).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    Set<String> modelRoutedTypes() {
+        return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
