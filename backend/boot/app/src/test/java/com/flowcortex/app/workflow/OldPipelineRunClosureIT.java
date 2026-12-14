@@ -30,11 +30,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class OldPipelineRunClosureIT extends AbstractPostgresBootTest {
 
     private static final String MIGRATION =
-            "db/migration/V2026.10.17.004__ad_video_close_runs_on_the_old_pipeline.sql";
+            "db/migration/V2026.10.17.004__product_video_close_runs_on_the_old_pipeline.sql";
     private static final UUID AD_VIDEO = UUID.fromString("9aa35334-b672-4b6c-93e8-1a4c2cc14301");
     private static final UUID DOUYIN = UUID.fromString("f2c8d6ef-9d9c-4c8a-91b3-7c6a7d2fb101");
     private static final String MESSAGE =
-            "Ad Video moved to a new pipeline while this run was in progress. Start a new run.";
+            "Product Video moved to a new pipeline while this run was in progress. Start a new run.";
 
     @Autowired
     private JdbcTemplate jdbc;
