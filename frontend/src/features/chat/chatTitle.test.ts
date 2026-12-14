@@ -2,7 +2,7 @@ import { MAX_TITLE_LENGTH, validateTitle } from './chatTitle';
 
 describe('validateTitle', () => {
   it('trims and accepts 1 to 80 characters', () => {
-    expect(validateTitle('  Ad video  ')).toEqual({ ok: true, title: 'Ad video', length: 13 });
+    expect(validateTitle('  Ad video  ')).toEqual({ ok: true, title: 'Ad video', length: 8 });
     expect(validateTitle('a'.repeat(MAX_TITLE_LENGTH))).toMatchObject({ ok: true });
   });
 
