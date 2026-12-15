@@ -4,7 +4,7 @@ import { useEffect, useReducer, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { ApprovalPanel } from './ApprovalPanel';
-import { parseStoryboardOutput } from './productVideoSchemas';
+import { parseStoryboardOutput } from './product-video/productVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
@@ -24,7 +24,7 @@ import { StepOutcome } from './StepOutcome';
 import { StepOutput } from './StepOutput';
 import './StepResult.css';
 import { StoredOutputDownload } from './StoredOutputDownload';
-import { StoryboardOutputView } from './StoryboardOutputView';
+import { StoryboardOutputView } from './product-video/StoryboardOutputView';
 import { useReopenProductVideoScriptMutation } from './useWorkflows';
 
 interface ResultHeaderProps {

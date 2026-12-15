@@ -7,7 +7,7 @@ import { PageHeading } from '../../app/PageHeading';
 import { can } from '../../app/permissions';
 import { usePageTitle } from '../../app/usePageTitle';
 import { useMeQuery } from '../auth/useAuth';
-import { PaymentSettingRow } from './PaymentSettingRow';
+import { PaymentSettingRow } from './PaymentSettingRow.tsx';
 import { PaymentSettingsHistory } from './PaymentSettingsHistory';
 import { usePaymentSettingsList } from './usePaymentSettings';
 import { VatRatesTab } from './VatRatesTab';

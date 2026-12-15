@@ -675,6 +675,48 @@ textarea.chat-card__input {
   color: var(--ink-3);
 }
 
+.chat-card__estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chat-card__estimate > * {
+  margin: 0;
+}
+
+.chat-card__cost,
+.chat-card__credits {
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-card__estimate-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.chat-card__estimate-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.chat-card__expired {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chat-card__expired > * {
+  margin: 0;
+}
+
 .chat-card .chat-button--primary {
   align-self: flex-start;
 }

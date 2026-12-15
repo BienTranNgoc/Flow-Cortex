@@ -4,9 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { formatCredits } from '../../credits/formatCredits';
+import { formatDateTime } from '../../../lib/format';
+import { stepTypeLabelKey } from '../../marketplace/stepTypeLabels';
+import { newUuidV4 } from '../../support/uuid';
+import { chatProblem } from '../chatProblem';
 import { AttachmentPicker } from '../stream/AttachmentPicker';
 import { useAttachments } from '../stream/useAttachments';
-import { PRODUCT_FIELD_NAMES, type CardImage, type CardModel, type ProductFields } from './cardModel';
+import { useSendMessage } from '../useConversations';
+import {
+  expiryOf,
+  PRODUCT_FIELD_NAMES,
+  type CardEstimate,
+  type CardImage,
+  type CardModel,
+  type ProductFields,
+} from './cardModel';
 import { cardProblem } from './cardProblem';
 import { useConfirmCard } from './useConfirmCard';
 
@@ -18,6 +30,7 @@ const FIELD_MAX: Record<keyof ProductFields, number> = {
   price: 200,
   promotion: 500,
 };
+const EXPIRY_TIME_FORMAT: Intl.DateTimeFormatOptions = { timeStyle: 'short' };
 const MULTILINE = new Set<keyof ProductFields>(['description']);
 
 interface ConfirmCardProps {
@@ -87,9 +100,75 @@ function ProductForm({
   );
 }
 
+/** The total price and what each step of the run costs. */
+function EstimateBreakdown({ estimate }: Readonly<{ estimate: CardEstimate }>) {
+  const { t } = useTranslation();
+  const locale = activeLocale();
+  return (
+    <div className="chat-card__estimate">
+      <p className="chat-card__cost">
+        {t('credits.estimatedCost', { amount: formatCredits(estimate.totalCredits, locale) })}
+      </p>
+      {estimate.steps.length > 0 && (
+        <ul className="chat-card__estimate-steps" aria-label={t('chat.card.estimateSteps')}>
+          {estimate.steps.map((step) => {
+            const key = stepTypeLabelKey(step.type);
+            return (
+              <li key={`${step.order}-${step.type}`} className="chat-card__estimate-step">
+                <span>{key === null ? step.type : t(key)}</span>
+                <span className="chat-card__credits">{formatCredits(step.credits, locale)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** What the member can do about a card that expired: ask the assistant for a fresh one. */
+function ExpiredNotice({
+  conversationId,
+  card,
+}: Readonly<{ conversationId: string; card: CardModel }>) {
+  const { t } = useTranslation();
+  const ask = useSendMessage(conversationId);
+  const key = useRef(newUuidV4());
+  const problem = ask.isError ? chatProblem(ask.error, t) : null;
+  return (
+    <div className="chat-card__expired">
+      <p role="alert" className="form-error">
+        {t('chat.card.expired')}
+      </p>
+      <button
+        type="button"
+        className="chat-button chat-button--primary"
+        disabled={ask.isPending || ask.isSuccess}
+        aria-busy={ask.isPending}
+        onClick={() =>
+          ask.mutate({
+            text: t('chat.card.askAgainText', { name: card.workflowName }),
+            key: key.current,
+            ...(card.uploads.length > 0 ? { attachments: card.uploads } : {}),
+          })
+        }
+      >
+        {t('chat.card.askAgain')}
+      </button>
+      {problem && (
+        <p role="alert" className="form-error">
+          {problem.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * The card the assistant proposes: what will run, with which inputs and what it should cost. The
- * run starts only on "Run"; the server makes a repeated confirm return the same run.
+ * run starts only on "Run"; the server makes a repeated confirm return the same run. A card past
+ * its expiry cannot run: the member asks again. A card whose price changed shows the new price and
+ * waits for a fresh "Run".
  */
 export function ConfirmCard({ conversationId, messageId, card }: Readonly<ConfirmCardProps>) {
   const { t } = useTranslation();
@@ -102,9 +181,15 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
 
   const started = card.state === 'started' || confirm.isSuccess;
   const expired = card.state === 'images-expired' && attachments.ready.length === 0;
-  const imageCount = attachments.ready.length || (card.state === 'images-expired' ? 0 : card.uploads.length);
+  const imageCount =
+    attachments.ready.length || (card.state === 'images-expired' ? 0 : card.uploads.length);
   const edited = PRODUCT_FIELD_NAMES.some((name) => draft[name] !== card.product[name]);
   const problem = confirm.isError ? cardProblem(confirm.error, t, activeLocale()) : null;
+  const expiry = expiryOf(card);
+  const cardExpired =
+    !started && (problem?.kind === 'card-expired' || (expiry !== null && expiry <= Date.now()));
+  const repriced = problem?.kind === 'repriced' ? problem : null;
+  const estimate = repriced?.estimate ?? card.estimate;
   const fieldErrors = problem?.kind === 'invalid' ? problem.fields : {};
   const fieldLess =
     problem?.kind === 'invalid' &&
@@ -140,7 +225,7 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
   let shownImages: readonly CardImage[] = card.uploads;
   if (attachments.ready.length > 0) shownImages = attachments.ready;
   else if (card.state === 'images-expired') shownImages = [];
-  const editable = !started;
+  const editable = !started && !cardExpired;
 
   return (
     <section className="chat-card" aria-label={t('chat.card.label', { name: card.workflowName })}>
@@ -188,13 +273,39 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
         <AttachmentPicker
           attachments={attachments}
           max={isVideo ? 3 : MAX_IMAGES}
-          label={card.state === 'images-expired' ? t('chat.card.attachAgain') : t('chat.card.changeImages')}
+          label={
+            card.state === 'images-expired'
+              ? t('chat.card.attachAgain')
+              : t('chat.card.changeImages')
+          }
           disabled={confirm.isPending}
         />
       )}
-      {card.estimatedCredits !== null && (
-        <p className="chat-card__cost">
-          {t('credits.estimatedCost', { amount: formatCredits(card.estimatedCredits, activeLocale()) })}
+      {estimate !== null ? (
+        <EstimateBreakdown estimate={estimate} />
+      ) : (
+        card.estimatedCredits !== null && (
+          <p className="chat-card__cost">
+            {t('credits.estimatedCost', {
+              amount: formatCredits(card.estimatedCredits, activeLocale()),
+            })}
+          </p>
+        )
+      )}
+      {expiry !== null && !started && !cardExpired && (
+        <p className="chat-card__expiry">
+          {t('chat.card.validUntil', {
+            time: formatDateTime(new Date(expiry), activeLocale(), EXPIRY_TIME_FORMAT),
+          })}
+        </p>
+      )}
+      {repriced && (
+        <p role="alert" className="form-error">
+          {repriced.estimate === null
+            ? t('chat.card.repricedGeneric')
+            : t('chat.card.repriced', {
+                amount: formatCredits(repriced.estimate.totalCredits, activeLocale()),
+              })}
         </p>
       )}
       {problem?.kind === 'credits' && (
@@ -209,11 +320,13 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
           {alertMessage}
         </p>
       )}
-      {started ? (
+      {started && (
         <p className="chat-card__started" role="status">
           {t('chat.card.started')}
         </p>
-      ) : (
+      )}
+      {cardExpired && <ExpiredNotice conversationId={conversationId} card={card} />}
+      {!started && !cardExpired && (
         <button
           type="button"
           className="chat-button chat-button--primary"

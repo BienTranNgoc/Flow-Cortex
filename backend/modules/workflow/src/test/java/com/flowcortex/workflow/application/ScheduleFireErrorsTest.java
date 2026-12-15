@@ -61,6 +61,16 @@ class ScheduleFireErrorsTest {
     }
 
     @Test
+    void aSwitchedOffCapabilityIsItsCodeWithItsKeySoTheHistoryReadsInTheReadersLanguage() {
+        Described described = ScheduleFireErrors.describe(new UnprocessableEntityException(
+                new LocalizedMessage("workflow.catalog.switchedOff", 2, "generate_video"),
+                "CAPABILITY_SWITCHED_OFF"));
+
+        assertThat(described).isEqualTo(new Described("CAPABILITY_SWITCHED_OFF", "workflow.catalog.switchedOff",
+                List.of(2, "generate_video")));
+    }
+
+    @Test
     void notFoundIsWorkflowNotFound() {
         UUID workflowId = UUID.randomUUID();
 

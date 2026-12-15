@@ -32,6 +32,14 @@ public interface CreditAccounts {
     Map<String, Long> stepPrices(Collection<String> stepTypes);
 
     /**
+     * What each distinct capability costs, read in one statement: every row of its ref active now with markup
+     * applied, the row a run is charged by marked, and the run's price. Reads whatever the switch says, so
+     * callers check {@link #enabled()}. Never throws for an unmapped capability (kind {@code none}); empty
+     * input answers empty without a read.
+     */
+    Map<String, PriceTable> priceTables(Collection<String> capabilities);
+
+    /**
      * Prices one rate-card ref at {@code quantity}. The ref must have exactly one key active now (one provider
      * and unit, no model, no dimensions); a ref with several, such as one priced by many providers, throws as
      * ambiguous and is priced through {@link #estimateLines} with the full key of each line.

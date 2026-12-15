@@ -27,6 +27,9 @@ class CatalogCapability {
     @Column(name = "ui_icon")
     private String uiIcon;
 
+    @Column(name = "enabled", nullable = false)
+    private boolean enabled;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -52,6 +55,10 @@ class CatalogCapability {
         return uiIcon;
     }
 
+    boolean enabled() {
+        return enabled;
+    }
+
     Instant createdAt() {
         return createdAt;
     }
@@ -66,5 +73,13 @@ class CatalogCapability {
         this.uiGroup = newUiGroup;
         this.uiIcon = newUiIcon;
         this.updatedAt = now;
+    }
+
+    /** Sets the switch; the update time moves only when the value changes. */
+    void switchTo(boolean on, Instant now) {
+        if (this.enabled != on) {
+            this.enabled = on;
+            this.updatedAt = now;
+        }
     }
 }

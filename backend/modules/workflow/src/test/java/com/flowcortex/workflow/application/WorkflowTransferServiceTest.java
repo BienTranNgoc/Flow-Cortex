@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.llm.api.CapabilityModels;
+import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
@@ -67,7 +69,8 @@ class WorkflowTransferServiceTest {
     private final WorkflowTransferService service = new WorkflowTransferService(workflowRepository, stepRepository,
             reviewRepository, dataEntryRepository, dataStore,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new WorkflowReadinessGuard(), registry, jdbc, Clock.fixed(NOW, ZoneOffset.UTC),
             Map.of("echo", List.of("url")));
 
@@ -97,7 +100,8 @@ class WorkflowTransferServiceTest {
     private final WorkflowTransferService serviceWithCall = new WorkflowTransferService(workflowRepository,
             stepRepository, reviewRepository, dataEntryRepository, dataStore,
             new WorkflowWriteAccess(workflowRepository, registryWithCall,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new WorkflowReadinessGuard(), registryWithCall, jdbc, Clock.fixed(NOW, ZoneOffset.UTC), Map.of());
 
     {
@@ -225,6 +229,45 @@ class WorkflowTransferServiceTest {
             assertThat(issue.stepOrder()).isEqualTo(2);
             assertThat(issue.field()).isEqualTo("type");
         });
+    }
+
+    private WorkflowTransferService servicePinning(String... runnableEchoModels) {
+        CapabilityModels models = mock(CapabilityModels.class);
+        when(models.runnable(any())).thenReturn(Map.of("echo", java.util.Arrays.stream(runnableEchoModels)
+                .map(key -> new ModelOption(key, "fal", null, null, null)).toList()));
+        return new WorkflowTransferService(workflowRepository, stepRepository, reviewRepository, dataEntryRepository,
+                dataStore,
+                new WorkflowWriteAccess(workflowRepository, registry,
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages(), models),
+                new WorkflowReadinessGuard(), registry, jdbc, Clock.fixed(NOW, ZoneOffset.UTC),
+                Map.of("echo", List.of("url")));
+    }
+
+    @Test
+    void importGradingListsAPinFaultAtItsStep() {
+        byte[] body = artifactBytes("Daily recap", step(1, "echo", null, null),
+                step(2, "echo", "{\"model\":\"veo-3\"}", null));
+
+        ReviewView view = servicePinning("seedance-1-pro").review(ADMIN, body);
+
+        assertThat(view.blocked()).isTrue();
+        assertThat(view.issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.code()).isEqualTo("step_config_invalid");
+            assertThat(issue.severity()).isEqualTo("blocking");
+            assertThat(issue.stepOrder()).isEqualTo(2);
+            assertThat(issue.field()).isEqualTo("config");
+        });
+    }
+
+    @Test
+    void importGradingAcceptsARunnablePin() {
+        byte[] body = artifactBytes("Daily recap", step(1, "echo", "{\"model\":\"seedance-1-pro\"}", null));
+
+        ReviewView view = servicePinning("seedance-1-pro").review(ADMIN, body);
+
+        assertThat(view.blocked()).isFalse();
+        assertThat(view.issues()).isEmpty();
     }
 
     @Test
@@ -435,7 +478,8 @@ class WorkflowTransferServiceTest {
         WorkflowTransferService production = new WorkflowTransferService(workflowRepository, stepRepository,
                 reviewRepository, dataEntryRepository, dataStore,
                 new WorkflowWriteAccess(workflowRepository, withConnector,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
                 new WorkflowReadinessGuard(), withConnector, jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
         byte[] body = artifactBytes("CRM export", step(1, "connector.call",
                 "{\"connector\":\"crm\",\"method\":\"POST\",\"url\":\"https://api.crm.example/v1/export\","

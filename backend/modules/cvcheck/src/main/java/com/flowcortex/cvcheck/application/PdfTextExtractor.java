@@ -121,6 +121,7 @@ public final class PdfTextExtractor {
             this.stopAt = stopAt;
             setEndPage(CvValidityGate.MAX_PAGES);
             setLineSeparator("\n");
+            setPageEnd("\n");
         }
 
         private boolean pastDeadline() {

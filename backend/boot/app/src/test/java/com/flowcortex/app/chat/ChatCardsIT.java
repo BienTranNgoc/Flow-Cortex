@@ -1,6 +1,5 @@
 package com.flowcortex.app.chat;
 
-import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.finished;
 import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.text;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -12,9 +11,11 @@ import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowView;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,9 @@ class ChatCardsIT extends ChatItSupport {
     @Autowired
     private CardStore cardStore;
 
+    @Autowired
+    private WorkflowEstimates workflowEstimates;
+
     @BeforeEach
     void priceProbeForTheScenarios() {
         setSeededPrice("probe", 40);
@@ -85,6 +89,9 @@ class ChatCardsIT extends ChatItSupport {
 
     record Refusal(int status, String code, Map<String, String> errors, Long balance, Long required,
             Long shortfall) {
+    }
+
+    record Repriced(int status, String code, Map<String, Object> estimate) {
     }
 
     record UploadRequest(String fileName, long size) {
@@ -238,6 +245,95 @@ class ChatCardsIT extends ChatItSupport {
 
         assertThat(second.runId()).isEqualTo(first.runId());
         assertThat(second.card().payload()).containsEntry("state", "started");
+        assertThat(runsOf(owner)).isEqualTo(1);
+        assertThat(runMessages(conversation)).isEqualTo(1);
+    }
+
+    private Map<String, Object> pricedCard(UUID workflowId, String name, long total, Instant expiresAt) {
+        Map<String, Object> payload = runCard(workflowId, name, List.of(), "say hi");
+        payload.put("estimate", Map.of("totalCredits", total, "steps", List.of(
+                Map.of("order", 1, "type", "probe", "credits", total))));
+        payload.put("expiresAt", expiresAt.toString());
+        return payload;
+    }
+
+    @Test
+    void aCardPastItsExpiryAnswers409ExpiredAndStartsNothing() {
+        workflows();
+        UserView owner = fundedMember("card-lapsed", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID card = card(conversation, pricedCard(textWorkflow.id(), textWorkflow.name(), 40,
+                Instant.now().minusSeconds(60)));
+
+        ResponseEntity<Refusal> lapsed = confirm(token, conversation, card, null, Refusal.class);
+
+        assertThat(lapsed.getStatusCode().value()).isEqualTo(409);
+        assertThat(lapsed.getBody().code()).isEqualTo("chat-card-expired");
+        assertThat(cardState(card)).isEqualTo("pending");
+        assertThat(runsOf(owner)).isZero();
+        assertThat(runMessages(conversation)).isZero();
+    }
+
+    @Test
+    void aRepricedCardAnswers409WithTheNewEstimateStoresItAndRunsOnTheNextConfirm() {
+        workflows();
+        UserView owner = fundedMember("card-repriced", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        long now = workflowEstimates.estimateOf(owner.id(), textWorkflow.id()).totalCredits();
+        UUID card = card(conversation, pricedCard(textWorkflow.id(), textWorkflow.name(), now + 5,
+                Instant.now().plusSeconds(600)));
+
+        ResponseEntity<Repriced> changed = confirm(token, conversation, card, null, Repriced.class);
+
+        assertThat(changed.getStatusCode().value()).isEqualTo(409);
+        assertThat(changed.getBody().code()).isEqualTo("chat-card-estimate-changed");
+        assertThat(((Number) changed.getBody().estimate().get("totalCredits")).longValue()).isEqualTo(now);
+        assertThat(runsOf(owner)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT (payload->'estimate'->>'totalCredits')::bigint FROM "
+                + "chat_message WHERE id = ?", Long.class, card)).isEqualTo(now);
+
+        Confirmed started = confirmOk(token, conversation, card, null).getBody();
+
+        assertThat(started.runId()).isNotNull();
+        assertThat(runsOf(owner)).isEqualTo(1);
+    }
+
+    @Test
+    void aPricedCardAtItsCurrentPriceAndAnOlderCardWithoutEstimateOrExpiryBothConfirm() {
+        workflows();
+        UserView owner = fundedMember("card-current", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        long now = workflowEstimates.estimateOf(owner.id(), textWorkflow.id()).totalCredits();
+        UUID priced = card(conversation, pricedCard(textWorkflow.id(), textWorkflow.name(), now,
+                Instant.now().plusSeconds(600)));
+        UUID legacy = card(conversation, runCard(textWorkflow.id(), textWorkflow.name(), List.of(), "say hi"));
+
+        Confirmed first = confirmOk(token, conversation, priced, null).getBody();
+        Confirmed second = confirmOk(token, conversation, legacy, null).getBody();
+
+        assertThat(first.runId()).isNotEqualTo(second.runId());
+        assertThat(runsOf(owner)).isEqualTo(2);
+    }
+
+    @Test
+    void aRepeatedConfirmOfAStartedCardReturnsItsRunEvenAfterTheCardExpired() {
+        workflows();
+        UserView owner = fundedMember("card-repeat-lapsed", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        long now = workflowEstimates.estimateOf(owner.id(), textWorkflow.id()).totalCredits();
+        UUID card = card(conversation, pricedCard(textWorkflow.id(), textWorkflow.name(), now,
+                Instant.now().plusSeconds(600)));
+        Confirmed first = confirmOk(token, conversation, card, null).getBody();
+        jdbcTemplate.update("UPDATE chat_message SET payload = payload || jsonb_build_object('expiresAt', ?::text) "
+                + "WHERE id = ?", Instant.now().minusSeconds(3600).toString(), card);
+
+        Confirmed again = confirmOk(token, conversation, card, null).getBody();
+
+        assertThat(again.runId()).isEqualTo(first.runId());
         assertThat(runsOf(owner)).isEqualTo(1);
         assertThat(runMessages(conversation)).isEqualTo(1);
     }
@@ -504,7 +600,6 @@ class ChatCardsIT extends ChatItSupport {
         Att cup = new Att(UUID.randomUUID(), "cup.png");
         stub.script(new LlmChatOutcome.Finished("stub", 4, 2, List.of(new LlmChatOutcome.ToolCall("propose_run",
                 "{\"workflowId\":\"" + imageWorkflow.id() + "\"}", "sig-1"))), text("Let me set that up."));
-        stub.script(finished(), text("Check the card."));
 
         ResponseEntity<Sent> sent = restTemplate.exchange(BASE + "/" + conversation + "/messages", HttpMethod.POST,
                 new HttpEntity<>(new SendRequest("make a clip", List.of(cup)),
@@ -514,7 +609,7 @@ class ChatCardsIT extends ChatItSupport {
         await().atMost(WAIT).until(runner::idle);
 
         assertThat(jdbcTemplate.queryForObject("SELECT body FROM chat_message WHERE id = ?", String.class, answer))
-                .isEqualTo("Let me set that up.\n\nCheck the card.");
+                .isEqualTo("Let me set that up.");
         Map<String, Object> cardRow = jdbcTemplate.queryForMap("SELECT id, seq, role, status, payload::text AS p "
                 + "FROM chat_message WHERE conversation_id = ? AND kind = 'card'", conversation);
         assertThat(cardRow.get("seq")).isEqualTo(3);
@@ -522,11 +617,8 @@ class ChatCardsIT extends ChatItSupport {
         assertThat(cardRow.get("p").toString()).contains("\"state\": \"pending\"", "cup.png",
                 imageWorkflow.id().toString()).contains(cup.uploadId().toString());
         assertThat(events.updatesOf((UUID) cardRow.get("id"))).isEqualTo(1);
-        assertThat(stub.requests).hasSize(2);
-        assertThat(stub.requests.get(1).turns()).anySatisfy(turn -> assertThat(turn)
-                .isEqualTo(new LlmTurn.FunctionCall("propose_run",
-                        "{\"workflowId\":\"" + imageWorkflow.id() + "\"}", "sig-1")));
-        assertThat(stub.requests.get(1).turns()).anyMatch(LlmTurn.FunctionResult.class::isInstance);
+        // an approval-gated proposal pauses tool calling: the model is not called again this turn
+        assertThat(stub.requests).hasSize(1);
         assertThat(runsOf(owner)).isZero();
         assertThat(((LlmTurn.User) stub.requests.get(0).turns().getLast()).text()).contains("cup.png");
     }

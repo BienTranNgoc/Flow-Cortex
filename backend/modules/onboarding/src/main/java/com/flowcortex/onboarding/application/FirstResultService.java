@@ -3,8 +3,8 @@ package com.flowcortex.onboarding.application;
 import com.flowcortex.onboarding.domain.FirstResultState;
 import com.flowcortex.onboarding.infrastructure.FirstResultRepository;
 import com.flowcortex.onboarding.infrastructure.FirstResultRepository.Reported;
-import com.flowcortex.workflow.api.RunHistory;
-import com.flowcortex.workflow.api.RunHistory.CompletedRunRef;
+import com.flowcortex.workflow.api.CompletedRuns;
+import com.flowcortex.workflow.api.CompletedRuns.CompletedRunRef;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -21,10 +21,10 @@ public class FirstResultService {
     private static final Logger LOG = LoggerFactory.getLogger(FirstResultService.class);
 
     private final FirstResultRepository reports;
-    private final RunHistory runHistory;
+    private final CompletedRuns runHistory;
     private final Clock clock;
 
-    FirstResultService(FirstResultRepository reports, RunHistory runHistory, Clock clock) {
+    FirstResultService(FirstResultRepository reports, CompletedRuns runHistory, Clock clock) {
         this.reports = reports;
         this.runHistory = runHistory;
         this.clock = clock;

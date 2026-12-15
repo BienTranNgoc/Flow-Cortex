@@ -19,7 +19,8 @@ export function useConfirmCard(conversationId: string, messageId: string) {
       void invalidateBalance(queryClient);
     },
     onError: (error) => {
-      if (chatProblemCode(error) === 'chat-card-images-expired') void reloadThread();
+      const code = chatProblemCode(error);
+      if (code === 'chat-card-images-expired' || code === 'chat-card-estimate-changed') void reloadThread();
     },
   });
 }

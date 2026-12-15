@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+start
+:Nhận PATCH sửa bước;
+:Khóa workflow, tải bước đã lưu;
+if (Bước tồn tại?) then (Không)
+  :404;
+  stop
+endif
+if (Người gọi được sửa bước này?) then (Không)
+  :Từ chối, không lộ loại của bước;
+  stop
+endif
+if (type gửi lên khác loại đã lưu\nhoặc đổi child.type của iterate?) then (Có)
+  :422 CAPABILITY_LOCKED\n(errors.type hoặc errors.config);
+  stop
+endif
+if (config không phải đối tượng?) then (Có)
+  :422 errors.config;
+  stop
+endif
+:Quy tắc riêng của loại bước;
+if (Vi phạm?) then (Có)
+  :400 steps[i].config;
+  stop
+endif
+:ParamContract theo lược đồ khai báo;
+if (Vi phạm? UNKNOWN_KEY, REQUIRED, WRONG_TYPE,\nNOT_IN_LIST, OUT_OF_RANGE, TOO_LONG, TOO_MANY) then (Có)
+  :400 steps[i].config;
+  stop
+endif
+if (Ghim model hoặc tier có đổi so với bản đã lưu?) then (Không)
+  :Không đọc dòng model;
+else (Có)
+  :Đọc các dòng model chạy được;
+  if (MODEL_NOT_RUNNABLE, NO_RUNNABLE_MODELS,\nTIER_NOT_OFFERED, BOTH_PINS, NOT_TEXT?) then (Có)
+    :400 steps[i].config;
+    stop
+  endif
+endif
+:Kiểm tra tham chiếu và lưu bước;
+:200;
+stop
+@enduml

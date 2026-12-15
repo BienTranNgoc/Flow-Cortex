@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import i18n from './i18n';
 
-const NAMESPACES = ['workflowBuilder', 'versions', 'schedules', 'batches', 'runResume'];
+const NAMESPACES = [
+  'workflowBuilder',
+  'versions',
+  'schedules',
+  'batches',
+  'runResume',
+  'entities',
+];
 
 describe('i18n namespaces', () => {
   it.each(['en', 'vi'])('registers the workflow-feature namespaces for %s', (locale) => {

@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -298,15 +299,24 @@ public class WorkflowTransferService {
         List<NewWorkflowStep> definition = steps.stream()
                 .map(step -> new NewWorkflowStep(step.name(), step.type(), step.inputRef(), step.config()))
                 .toList();
+        List<StepPins.PinnedWrite> pins = new ArrayList<>();
+        for (int i = 0; i < definition.size(); i++) {
+            pins.add(new StepPins.PinnedWrite(i, definition.get(i).type(), null, definition.get(i).config()));
+        }
+        Map<String, String> faults = new LinkedHashMap<>();
+        collectFaults(faults, () -> writeAccess.validateDefinition(definition));
+        collectFaults(faults, () -> writeAccess.requirePins(pins));
+        return faults;
+    }
+
+    /** Adds the violations {@code check} throws to {@code faults}; a path already faulted keeps its first message. */
+    private static void collectFaults(Map<String, String> faults, Runnable check) {
         try {
-            writeAccess.validateDefinition(definition);
-            return Map.of();
+            check.run();
         } catch (ConstraintViolationException e) {
-            Map<String, String> faults = new LinkedHashMap<>();
             for (ConstraintViolation<?> violation : e.getConstraintViolations()) {
-                faults.put(definitionPath(violation.getPropertyPath().toString()), violation.getMessage());
+                faults.putIfAbsent(definitionPath(violation.getPropertyPath().toString()), violation.getMessage());
             }
-            return faults;
         }
     }
 

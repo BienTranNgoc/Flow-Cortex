@@ -13,6 +13,7 @@ import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.SimpleTransactionStatus;
@@ -315,6 +317,37 @@ class WorkflowCallStepExecutorTest {
                 ConnectorStepOwnerGuard.CODE)).when(guards).check(any(), any(), any(), any());
 
         assertFails(contextFor(childWorkflowId), "workflow_call_child_connector_not_owner");
+    }
+
+    @Test
+    void aChildWithASwitchedOffCapabilityFailsChildCapabilityOffAndCreatesNothing() {
+        parentAtDepth(0, null);
+        givenValidChild();
+        doThrow(new UnprocessableEntityException(new LocalizedMessage("workflow.catalog.switchedOff", 2, "echo"),
+                CatalogRunStartGuard.CODE_SWITCHED_OFF)).when(guards).check(any(), any(), any(), any());
+
+        assertFails(contextFor(childWorkflowId), "workflow_call_child_capability_off");
+    }
+
+    @Test
+    void aChildWhoseModelDoesNotResolveFailsChildModelUnresolvedAndCreatesNothing() {
+        parentAtDepth(0, null);
+        givenValidChild();
+        doThrow(new UnprocessableEntityException(
+                new LocalizedMessage("workflow.catalog.modelUnresolved", 2, "NO_MODEL", "echo"),
+                CatalogRunStartGuard.CODE_MODEL_UNRESOLVED)).when(guards).check(any(), any(), any(), any());
+
+        assertFails(contextFor(childWorkflowId), "workflow_call_child_model_unresolved");
+    }
+
+    @Test
+    void aCatalogThatIsNotLoadedWhenTheChildStartsFailsUnavailable() {
+        parentAtDepth(0, null);
+        givenValidChild();
+        doThrow(new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                new LocalizedMessage("catalog.unavailable"))).when(guards).check(any(), any(), any(), any());
+
+        assertFails(contextFor(childWorkflowId), "workflow_call_unavailable");
     }
 
     @Test

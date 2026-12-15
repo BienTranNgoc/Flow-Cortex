@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * for (same caveat as {@code AuthService#updateOwnProfile}).
  */
 @Component
-class CurrentUserResolver {
+public class CurrentUserResolver {
 
     private final UserDirectory userDirectory;
 
@@ -22,7 +22,7 @@ class CurrentUserResolver {
         this.userDirectory = userDirectory;
     }
 
-    UUID require(Jwt jwt) {
+    public UUID require(Jwt jwt) {
         return current(jwt).id();
     }
 

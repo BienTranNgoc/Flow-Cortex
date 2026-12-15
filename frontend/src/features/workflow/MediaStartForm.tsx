@@ -8,7 +8,7 @@ import { activeLocale } from '../../lib/i18n';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { invalidateBalance } from '../credits/useBalance';
 import { startProblem, type IncompleteWorkflow } from './startProblem';
-import { EMPTY_IMAGE_LIST, imageFileProblem } from './productVideoUpload';
+import { EMPTY_IMAGE_LIST, imageFileProblem } from './product-video/productVideoUpload';
 import { IMAGE, mediaFileProblem, NO_FILE, type FileProblem } from './startRunSchema';
 import { createStartWithUpload, StartStageError, type StartPhase } from './startWithUpload';
 import { uploadFile } from './uploadFile';

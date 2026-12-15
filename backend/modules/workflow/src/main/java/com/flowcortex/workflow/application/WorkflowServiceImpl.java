@@ -139,6 +139,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     @Transactional
     public WorkflowView createWorkflow(UUID ownerId, String name, boolean shared, List<NewWorkflowStep> steps) {
         writeAccess.validateDefinition(steps);
+        writeAccess.requirePins(newPins(steps));
         return saveWithSteps(new Workflow(UUID.randomUUID(), ownerId, name, shared), steps);
     }
 
@@ -146,6 +147,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     @Transactional
     public WorkflowView createDraft(UUID ownerId, String name, List<NewWorkflowStep> steps) {
         writeAccess.validateDefinition(steps);
+        writeAccess.requirePins(newPins(steps));
         return saveWithSteps(Workflow.draft(UUID.randomUUID(), ownerId, name), steps);
     }
 
@@ -246,6 +248,8 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         List<NewWorkflowStep> definition = new ArrayList<>(WorkflowWriteAccess.definitionOf(stepsOf(workflow)));
         definition.add(new NewWorkflowStep(step.name(), step.type(), step.inputRef(), step.config()));
         writeAccess.validateDefinition(definition);
+        writeAccess.requirePins(List.of(
+                new StepPins.PinnedWrite(definition.size() - 1, step.type(), null, step.config())));
         UUID newId = UUID.randomUUID();
         List<StepReferences.Step> before = referenceStepsOf(stepsOf(workflow));
         List<StepReferences.Step> after = new ArrayList<>(before);
@@ -266,18 +270,23 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.definitionStep.notFound",
                         stepId)));
         requireMayAuthor(caller, workflow, step.getType());
+        requireCapabilityKept(step, edit);
         requireObjectConfig(edit.config());
         String name = edit.name() == null ? step.getName() : emptyToNull(edit.name());
         String inputRef = edit.inputRef() == null ? step.getInputRef() : emptyToNull(edit.inputRef());
         String config = edit.config() == null ? step.getConfig() : edit.config();
 
-        List<NewWorkflowStep> definition = stepsOf(workflow).stream()
+        List<WorkflowStep> stored = stepsOf(workflow);
+        List<NewWorkflowStep> definition = stored.stream()
                 .map(other -> other.getId().equals(stepId)
                         ? new NewWorkflowStep(name, step.getType(), inputRef, config)
                         : new NewWorkflowStep(other.getName(), other.getType(), other.getInputRef(),
                                 other.getConfig()))
                 .toList();
         writeAccess.validateDefinition(definition);
+        writeAccess.requirePins(List.of(new StepPins.PinnedWrite(
+                stored.stream().map(WorkflowStep::getId).toList().indexOf(stepId), step.getType(), step.getConfig(),
+                config)));
         List<StepReferences.Step> before = referenceStepsOf(stepsOf(workflow));
         List<StepReferences.Step> after = before.stream()
                 .map(other -> other.id().equals(stepId)
@@ -461,6 +470,34 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
             case AMBIGUOUS_NAME -> new LocalizedMessage("workflow.reference.ambiguousName", problem.detail());
             case NOT_EARLIER -> new LocalizedMessage("workflow.reference.notEarlier", problem.detail());
         };
+    }
+
+    /**
+     * A stored step keeps its type, and an iterate step its child type: the edit is refused before any other check
+     * on its body, so a refused body changes nothing.
+     */
+    private static void requireCapabilityKept(WorkflowStep step, StepEdit edit) {
+        CapabilityLock.Kind lock =
+                CapabilityLock.violation(step.getType(), edit.type(), step.getConfig(), edit.config());
+        if (lock == null) {
+            return;
+        }
+        String label = step.getName() == null || step.getName().isBlank() ? "#" + step.getStepOrder()
+                : step.getName();
+        LocalizedMessage reason = lock == CapabilityLock.Kind.TYPE
+                ? new LocalizedMessage("workflow.capabilityLocked", label, step.getType(), edit.type())
+                : new LocalizedMessage("workflow.capabilityLocked.child", label,
+                        CapabilityLock.childType(step.getConfig()), CapabilityLock.childType(edit.config()));
+        throw new UnprocessableEntityException(reason, "CAPABILITY_LOCKED",
+                Map.of(lock == CapabilityLock.Kind.TYPE ? "type" : "config", reason));
+    }
+
+    private static List<StepPins.PinnedWrite> newPins(List<NewWorkflowStep> steps) {
+        List<StepPins.PinnedWrite> writes = new ArrayList<>();
+        for (int i = 0; i < steps.size(); i++) {
+            writes.add(new StepPins.PinnedWrite(i, steps.get(i).type(), null, steps.get(i).config()));
+        }
+        return writes;
     }
 
     /** Runs before the step-list validation, so a config that is not an object is always a 422 on {@code config}. */

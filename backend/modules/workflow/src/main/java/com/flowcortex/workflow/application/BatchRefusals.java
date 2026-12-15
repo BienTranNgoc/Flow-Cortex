@@ -55,7 +55,7 @@ final class BatchRefusals {
             new Rule(error -> error instanceof LocalizedStatusException status
                     && status.getStatusCode().isSameCodeAs(HttpStatus.SERVICE_UNAVAILABLE),
                     error -> pause(BatchStatus.PAUSE_UNAVAILABLE)),
-            new Rule(error -> error instanceof NotFoundException || isIncompleteWorkflow(error),
+            new Rule(error -> error instanceof NotFoundException || isWorkflowWideRefusal(error),
                     error -> new Outcome(Action.CANCEL_BATCH, BatchStatus.CANCEL_WORKFLOW_UNAVAILABLE, null, null)),
             new Rule(BatchRefusals::isClientRefusal, BatchRefusals::failRow));
 
@@ -81,9 +81,15 @@ final class BatchRefusals {
         return new Outcome(Action.PAUSE, reason, null, null);
     }
 
-    private static boolean isIncompleteWorkflow(Throwable error) {
+    /**
+     * A 422 that holds for every row of the batch, because every row runs the same workflow: it is incomplete, one
+     * of its capabilities is switched off, or a model-routed step has no model that resolves.
+     */
+    private static boolean isWorkflowWideRefusal(Throwable error) {
         return error instanceof UnprocessableEntityException refused
-                && WorkflowReadinessGuard.CODE.equals(refused.getCode());
+                && (WorkflowReadinessGuard.CODE.equals(refused.getCode())
+                        || CatalogRunStartGuard.CODE_SWITCHED_OFF.equals(refused.getCode())
+                        || CatalogRunStartGuard.CODE_MODEL_UNRESOLVED.equals(refused.getCode()));
     }
 
     private static boolean isClientRefusal(Throwable error) {

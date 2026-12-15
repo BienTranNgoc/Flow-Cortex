@@ -439,6 +439,17 @@ services:
       FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:-10m}
       FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:-20m}
       FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:-2m}
       FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:-5m}
@@ -590,7 +601,7 @@ services:
       WORKER_ID: ${WORKER_ID:-flow-worker-1}
       OTEL_SERVICE_NAME: flow-worker
 
-  # Render pool: consumes media.render.jobs (render_video, compose_dub), so an encode never waits
+  # Render pool: consumes media.render.jobs (the seven whole-clip encodes), so an encode never waits
   # behind probe or audio jobs and the pool is sized on its own. One job per
   # container: the broker connection is not thread-safe, so the pool size is the
   # replica count. A capability added to the backend's render lane is added to
@@ -601,10 +612,29 @@ services:
     environment:
       <<: *media-worker-env
       MEDIA_QUEUE: media.render.jobs
-      WORKER_CAPABILITIES: render_video,compose_dub
+      WORKER_CAPABILITIES: render_video,compose_dub,still,flip,grade_match,concat_video,caption_burn
       OTEL_SERVICE_NAME: render-worker
     deploy:
       replicas: ${MEDIA_RENDER_WORKERS:-1}
+
+  # Overlay pool: consumes media.overlay.jobs (clean_overlay, derive, reframe) on the
+  # overlay-runtime image (OpenCV, the vision child, EasyOCR, LaMa and YuNet baked in, large),
+  # so the render pool and the other media services never pull it. One job per container; the
+  # pool size is the replica count. On `internal` only: the models are baked in and no job
+  # needs the internet. No WORKER_ID: each replica reports its own container hostname.
+  overlay-worker:
+    <<: *media-worker
+    build:
+      context: ./worker
+      target: overlay-runtime
+    image: flow-cortex-overlay-worker:local
+    environment:
+      <<: *media-worker-env
+      MEDIA_QUEUE: media.overlay.jobs
+      WORKER_CAPABILITIES: clean_overlay,derive,reframe
+      OTEL_SERVICE_NAME: overlay-worker
+    deploy:
+      replicas: ${MEDIA_OVERLAY_WORKERS:-1}
 
   # Fetch worker: consumes media.fetch.jobs (fetch_video) and is the only service on the
   # `fetch` network, so it alone can download a member's link, through egress-fetch. It

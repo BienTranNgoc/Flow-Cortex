@@ -8,7 +8,7 @@ import { ResultTable } from './ResultTable';
 import { codePointLength, fileCounts, stepOutcome, type FileCounts } from './runResultModel';
 import './StepResult.css';
 import { StepOutput } from './StepOutput';
-import { StoryboardOutputView } from './StoryboardOutputView';
+import { StoryboardOutputView } from './product-video/StoryboardOutputView';
 
 const COPIED_MS = 2000;
 const FILE_KINDS = ['video', 'audio', 'image', 'file'] as const;

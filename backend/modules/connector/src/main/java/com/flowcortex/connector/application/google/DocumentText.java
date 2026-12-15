@@ -335,6 +335,7 @@ public class DocumentText {
             this.deadline = deadline;
             setEndPage(MAX_PDF_PAGES);
             setLineSeparator("\n");
+            setPageEnd("\n");
         }
 
         /** Whether a page was cut at the glyph limit, so its text is incomplete. */

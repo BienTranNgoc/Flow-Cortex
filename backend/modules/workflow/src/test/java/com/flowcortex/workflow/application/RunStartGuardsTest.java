@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.RunStartGuard;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
@@ -68,6 +69,51 @@ class RunStartGuardsTest {
             calls.add("readiness " + ownerId.equals(OWNER) + " " + workflowId.equals(WORKFLOW) + " " + steps + " "
                     + context.acknowledgeCost());
         }
+    }
+
+    /** The real catalog guard's order, with its check recorded. */
+    private final class Catalog extends CatalogRunStartGuard {
+        Catalog() {
+            super(mock(ModelCatalog.class), new StepExecutorRegistry(List.of()));
+        }
+
+        @Override
+        public void check(UUID ownerId, UUID workflowId, List<StepDef> steps, StartContext context) {
+            calls.add("catalog " + steps.size());
+        }
+    }
+
+    @Order(0)
+    private final class Zero implements RunStartGuard {
+        @Override
+        public void check(UUID ownerId, UUID workflowId, List<StepDef> steps, StartContext context) {
+            calls.add("zero");
+        }
+    }
+
+    @Test
+    void theCatalogGuardRunsBeforeOrders0And1And2() {
+        RunStartGuards guards = new RunStartGuards(List.of(new Second(), new First(false), new Zero(), new Catalog()));
+
+        guards.check(OWNER, WORKFLOW, STEPS, new StartContext(false));
+
+        assertThat(CatalogRunStartGuard.class.getAnnotation(Order.class).value()).isEqualTo(-1);
+        assertThat(calls).hasSize(4);
+        assertThat(calls.get(0)).isEqualTo("catalog 2");
+        assertThat(calls.get(1)).isEqualTo("zero");
+        assertThat(calls.get(2)).startsWith("first");
+        assertThat(calls.get(3)).isEqualTo("second");
+    }
+
+    @Test
+    void aSubsetCheckHandsTheCatalogGuardOnlyTheSubsetWhileReadinessGetsAllSteps() {
+        RunStartGuards guards = new RunStartGuards(List.of(new Readiness(), new Catalog()));
+
+        guards.checkSubset(OWNER, WORKFLOW, STEPS, List.of(STEPS.get(1)), new StartContext(false));
+
+        assertThat(calls).hasSize(2);
+        assertThat(calls.get(0)).isEqualTo("catalog 1");
+        assertThat(calls.get(1)).startsWith("readiness").contains("order=1").contains("order=2");
     }
 
     @Test

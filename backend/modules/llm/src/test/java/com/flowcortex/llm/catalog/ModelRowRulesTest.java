@@ -34,7 +34,7 @@ class ModelRowRulesTest {
             descriptor("foreign-1", "other", Status.STABLE)));
 
     private static ModelRowDraft row(String modelKey, String providerKey, String mode, boolean enabled) {
-        return new ModelRowDraft(modelKey, providerKey, null, null, mode, enabled, false);
+        return new ModelRowDraft(modelKey, providerKey, null, null, mode, enabled, false, null);
     }
 
     private static Map<String, LocalizedMessage> create(ModelRowDraft draft) {

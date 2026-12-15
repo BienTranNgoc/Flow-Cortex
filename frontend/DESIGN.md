@@ -250,6 +250,14 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Outcome line (Google result): a `role="status"` bar, `green` on `green-soft` for success, `red` on `red-soft` for a failure, `paper-2` for cancelled.
 - Dialogs: native modal on `paper-3`, `line` edge, `md` radius, `shadow`, `min(34rem, 100vw − 2rem)` wide, title and Close in the head. Disconnect and replace ask inline in a `red`-edged `paper-2` panel naming the integration and account; secrets are `type="password"` fields that empty after every send.
 
+### Entities
+
+- Page: as wide as `--content-max` and centred. Kind filter tabs sit in a wrapping pill row over a `card-edge` rule (`primary` edge on `primary-soft` when pressed) with `tabular-nums` counts; below them a `paper-2` toolbar with a `card-edge` edge and `md` radius holds the search input, tag and category selects, and Clear filters action.
+- Cards: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius in a grid of `repeat(auto-fill, minmax(min(100%, 280px), 1fr))`. Titles clamp to two lines with safe wrapping (`overflow-wrap: anywhere`), kind badges pair `--tone-blue-*` (Brand), `--tone-cyan-*` (Product), `--tone-violet-*` (Character) and `--tone-amber-*` (Voice), tags cap at four chips with a `+n` chip, and Open, Edit and Trash actions sit at the foot.
+- Detail and tabs: Overview, Versions and Runs sit in a `role="tablist"` with roving focus (Left/Right/Home/End) and a 2px `primary` underline on the active tab. Overview uses a 2:1 grid (stacking below 1024px) for details and signed-URL part previews beside metadata and tags; failed or expired previews retry once, then show a dashed `line-2` fallback on `paper-3` with Retry and no broken media element.
+- Forms and dialogs: grouped `paper-2` sections with `card-edge` edges, `input-bg` fields on `input-border` (`red-strong` when invalid), and kind-locked editing after creation. Native modal `<dialog>` (`paper-3`, `line` edge, `md` radius, `shadow`) handles Asset Picker, Trash (showing linked run counts on `warning-soft`), Restore, Kind Switch and Unsaved Changes; focus starts on the safe action, Escape cancels unless busy, and controls hold `control-h` (`hit-min` below 1024px or on coarse pointers).
+- States: loading uses `BusyRegion` and `Skeleton`; failures use `StatusBlock` with Retry; first-visit empty leads to `/entities/new` with no placeholder cards, and filtered empty announces via `aria-live="polite"` with one-click Clear filters.
+
 ## Do's and Don'ts
 
 - Do take every colour from a token; no literal colour outside `tokens.css`.

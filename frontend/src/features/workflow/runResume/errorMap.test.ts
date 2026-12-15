@@ -212,4 +212,18 @@ describe('resumeProblem', () => {
       ).credits,
     ).toEqual({ canAcknowledge: false });
   });
+
+  it.each(['CAPABILITY_SWITCHED_OFF', 'MODEL_UNRESOLVED'])(
+    'shows the server detail of a 422 %s with no follow-up action',
+    (code) => {
+      for (const route of ['retry', 'reset', 'execute', 'retryRun'] as const) {
+        const shown = resumeProblem(refused(422, { code }), route, i18n.getFixedT('en'));
+
+        expect(shown.message).toBe('server text');
+        expect(shown.effect).toBe('none');
+        expect(shown.credits).toBeUndefined();
+        expect(shown.field).toBeUndefined();
+      }
+    },
+  );
 });

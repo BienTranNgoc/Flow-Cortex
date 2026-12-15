@@ -1,0 +1,372 @@
+{
+  "common": {
+    "handle": "@{{handle}}"
+  },
+  "page": {
+    "title": "Entities",
+    "lede": "Reusable brands, products, characters and voices for your workflows.",
+    "listLabel": "Entities",
+    "loading": "Loading entities",
+    "retry": "Retry",
+    "failed": "Could not load entities. Try again.",
+    "createAction": "New entity",
+    "total_one": "{{count}} entity",
+    "total_other": "{{count}} entities"
+  },
+  "kind": {
+    "all": "All",
+    "brand": "Brand",
+    "product": "Product",
+    "character": "Character",
+    "voice": "Voice",
+    "description": {
+      "brand": "Tone, audience, brand colors, do/don't rules and logos.",
+      "product": "Product details, highlights, sales link and product photos.",
+      "character": "Visual appearance, voice label, portraits and style refs.",
+      "voice": "Voice label and audio sample references."
+    }
+  },
+  "filters": {
+    "label": "Filters",
+    "kindLabel": "Kind",
+    "kindOption": "{{kind}} ({{count}})",
+    "searchLabel": "Search",
+    "searchPlaceholder": "Search by name, handle or tag",
+    "tagLabel": "Tag",
+    "tagAll": "All tags",
+    "categoryLabel": "Category",
+    "categoryAll": "All categories",
+    "clear": "Clear filters"
+  },
+  "list": {
+    "emptyTitle": "No entities yet. Create a brand, product, character or voice to reuse across runs.",
+    "emptyAction": "Create your first entity",
+    "noMatch": "No entities match these filters.",
+    "noMatchAction": "Clear filters",
+    "prevPage": "Previous",
+    "nextPage": "Next",
+    "pageInfo": "Page {{page}} of {{total}}",
+    "versionBadge": "v{{version}}",
+    "partsCount_one": "{{count}} part",
+    "partsCount_other": "{{count}} parts",
+    "tagsMore": "+{{count}}",
+    "openEntity": "Open {{name}}",
+    "openAction": "Open",
+    "paginationLabel": "Pagination",
+    "pageNumber": "Page {{page}}"
+  },
+  "fields": {
+    "brand": {
+      "voice": {
+        "label": "Brand voice",
+        "placeholder": "Warm, direct, confident",
+        "hint": "How the brand speaks across scripts and copy."
+      },
+      "companyBio": {
+        "label": "Company bio",
+        "placeholder": "Short background about the brand",
+        "hint": "Key story, positioning or mission."
+      },
+      "audience": {
+        "label": "Target audience",
+        "placeholder": "Urban professionals aged 25-35",
+        "hint": "Who the brand speaks to."
+      },
+      "colors": {
+        "label": "Brand colors",
+        "placeholder": "#1A2B3C",
+        "hint": "Hex colors (#RGB, #RRGGBB or #RRGGBBAA)."
+      },
+      "do": {
+        "label": "Do",
+        "placeholder": "Highlight craftsmanship and real results",
+        "hint": "Guidelines to follow."
+      },
+      "dont": {
+        "label": "Don't",
+        "placeholder": "Avoid exaggerated claims or slang",
+        "hint": "Things to avoid."
+      }
+    },
+    "product": {
+      "fullName": {
+        "label": "Full product name",
+        "placeholder": "Official SKU or full title",
+        "hint": "Complete name as shown to buyers."
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "What the product is and how it works",
+        "hint": "Core product overview."
+      },
+      "price": {
+        "label": "Price",
+        "placeholder": "$49.00",
+        "hint": "Display price or price range."
+      },
+      "highlights": {
+        "label": "Highlights",
+        "placeholder": "Key selling points and benefits",
+        "hint": "Main features to emphasize."
+      },
+      "salesUrl": {
+        "label": "Sales URL",
+        "placeholder": "https://example.com/product",
+        "hint": "Landing or checkout page link."
+      }
+    },
+    "character": {
+      "description": {
+        "label": "Appearance & persona",
+        "placeholder": "Age, wardrobe, demeanor, visual traits",
+        "hint": "Consistent visual and personality cues."
+      },
+      "voiceLabel": {
+        "label": "Voice note",
+        "placeholder": "Calm, slightly raspy narrator",
+        "hint": "Reference note for how this character sounds."
+      }
+    },
+    "voice": {
+      "label": {
+        "label": "Voice description",
+        "placeholder": "Bright studio voice, medium pace",
+        "hint": "Tone, accent, pacing or usage notes."
+      }
+    },
+    "addItem": "Add item",
+    "removeItem": "Remove item",
+    "addColor": "Add color",
+    "emptyList": "No items added yet.",
+    "itemInputLabel": "{{field}} entry"
+  },
+  "roles": {
+    "logo": "Logo",
+    "product_photo": "Product photo",
+    "detail": "Detail shot",
+    "back": "Back view",
+    "worn": "Worn / in use",
+    "portrait": "Portrait",
+    "style": "Style reference",
+    "voice_sample": "Voice sample"
+  },
+  "form": {
+    "createTitle": "New entity",
+    "editTitle": "Edit {{name}}",
+    "backToList": "Back to entities",
+    "backToDetail": "Back to entity",
+    "kindLabel": "Kind",
+    "kindHint": "Choose the type of entity. Kind cannot be changed after creation.",
+    "kindImmutableHint": "Kind cannot be changed after creation.",
+    "nameLabel": "Name",
+    "namePlaceholder": "Enter a name",
+    "handleLabel": "Handle",
+    "handlePlaceholder": "my-brand",
+    "handleHint": "Optional on create. 2-48 lowercase letters, numbers or hyphens.",
+    "categoryLabel": "Category",
+    "categoryPlaceholder": "e.g. Skincare, Host",
+    "categoryHint": "Optional group label for filtering.",
+    "categoryClear": "Clear category",
+    "suggestionsLabel": "Suggestions",
+    "tagsLabel": "Tags",
+    "tagsPlaceholder": "Add a tag",
+    "tagsAdd": "Add tag",
+    "tagsRemove": "Remove tag {{tag}}",
+    "tagsHint": "Up to {{max}} tags.",
+    "tagsEmpty": "No tags yet.",
+    "tagsLimit": "At most {{max}} tags are allowed.",
+    "fieldsSection": "Details",
+    "partsSection": "Reference parts",
+    "partsAdd": "Add part",
+    "partsCount": "{{count}} / {{max}}",
+    "partSelectAsset": "Choose asset",
+    "partsEmpty": "No reference assets attached yet.",
+    "partsLimit": "At most {{max}} parts are allowed.",
+    "partRoleLabel": "Role",
+    "partLabelLabel": "Label",
+    "partLabelPlaceholder": "Optional note (e.g. Front pack)",
+    "partMoveUp": "Move part up",
+    "partMoveDown": "Move part down",
+    "partRemove": "Remove part",
+    "partChangeAsset": "Change asset",
+    "saveCreate": "Create entity",
+    "saveEdit": "Save changes",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "conflictBanner": "This entity was updated elsewhere while you were editing.",
+    "conflictReload": "Reload latest"
+  },
+  "validation": {
+    "nameRequired": "Enter a name.",
+    "nameTooLong": "Name can have at most {{max}} characters.",
+    "handleRequired": "Enter a handle.",
+    "handleInvalid": "Handle must be 2-48 lowercase letters, numbers or hyphens.",
+    "categoryTooLong": "Category can have at most {{max}} characters.",
+    "tagsTooMany": "An entity can have at most {{max}} tags.",
+    "tagEmpty": "Enter a tag.",
+    "tagTooLong": "A tag can have at most {{max}} characters.",
+    "tagDuplicate": "Duplicate tag.",
+    "fieldTooLong": "Value can have at most {{max}} characters.",
+    "fieldListTooMany": "At most {{max}} entries are allowed.",
+    "fieldsTooLarge": "Total field data exceeds the {{max}}-byte limit.",
+    "colorInvalid": "Use a valid hex color (#RGB, #RRGGBB or #RRGGBBAA).",
+    "partsTooMany": "An entity can have at most {{max}} parts.",
+    "partRoleInvalid": "This role is not allowed for the selected kind.",
+    "partAssetKindMismatch": "Selected asset type does not match this part role.",
+    "partLabelTooLong": "Part label can have at most {{max}} characters.",
+    "refusedContent": "This value contains unsupported content."
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "unsaved": {
+      "title": "Discard unsaved changes?",
+      "message": "Your edits have not been saved yet. If you leave now, they will be lost.",
+      "stay": "Stay",
+      "discard": "Discard changes"
+    },
+    "kindSwitch": {
+      "title": "Switch entity kind?",
+      "message": "Changing the kind clears kind-specific fields and attached parts.",
+      "stay": "Keep current kind",
+      "confirm": "Switch kind"
+    },
+    "assetPicker": {
+      "title": "Choose an asset",
+      "searchLabel": "Search assets",
+      "searchPlaceholder": "Search assets",
+      "loading": "Loading assets",
+      "empty": "No matching assets found.",
+      "uploadAction": "Go to Assets",
+      "failed": "Could not load assets.",
+      "retry": "Retry",
+      "select": "Select",
+      "selected": "Selected",
+      "imageFilterHint": "Showing image assets.",
+      "audioFilterHint": "Showing audio assets.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading more…",
+      "close": "Close"
+    },
+    "delete": {
+      "title": "Move entity to Trash?",
+      "message": "\"{{name}}\" moves to the Trash and can be restored from there before expiry.",
+      "usedInRunsWarning_one": "Used in {{count}} run. Moving this entity to Trash keeps past runs intact.",
+      "usedInRunsWarning_other": "Used in {{count}} runs. Moving this entity to Trash keeps past runs intact.",
+      "confirm": "Move to Trash",
+      "busy": "Moving…"
+    },
+    "restore": {
+      "title": "Restore version v{{version}}?",
+      "message": "Restoring v{{version}} creates a new current version with that snapshot's content.",
+      "messageWithLive": "Replaces current live version v{{live}} and creates a new version from v{{version}}.",
+      "confirm": "Restore version",
+      "busy": "Restoring…"
+    }
+  },
+  "detail": {
+    "back": "Back to entities",
+    "loading": "Loading entity",
+    "retry": "Retry",
+    "failed": "Could not load this entity.",
+    "notFoundTitle": "Entity not found",
+    "notFound": "This entity does not exist or you cannot open it.",
+    "notFoundAction": "Back to entities",
+    "edit": "Edit",
+    "delete": "Move to Trash",
+    "copyHandle": "Copy handle @{{handle}}",
+    "handleCopied": "Handle copied.",
+    "tabs": {
+      "label": "Entity sections",
+      "overview": "Overview",
+      "versions": "Versions",
+      "runs": "Runs"
+    },
+    "overview": {
+      "fieldsTitle": "Details",
+      "noFields": "No details added yet.",
+      "partsTitle": "Reference parts",
+      "noParts": "No reference parts attached.",
+      "tagsTitle": "Tags",
+      "noTags": "No tags",
+      "metaTitle": "Information",
+      "kind": "Kind",
+      "handle": "Handle",
+      "category": "Category",
+      "noCategory": "Uncategorized",
+      "version": "Version",
+      "created": "Created",
+      "updated": "Updated"
+    },
+    "versions": {
+      "loading": "Loading version history",
+      "failed": "Could not load version history.",
+      "retry": "Retry",
+      "empty": "No versions recorded yet.",
+      "currentBadge": "Current",
+      "versionLabel": "v{{version}}",
+      "usedInRuns_one": "Used in {{count}} run",
+      "usedInRuns_other": "Used in {{count}} runs",
+      "viewSnapshot": "View snapshot",
+      "restore": "Restore",
+      "viewingBanner": "Viewing read-only snapshot v{{version}}.",
+      "backToCurrent": "Back to current",
+      "restoreThis": "Restore this version",
+      "snapshotLoading": "Loading snapshot",
+      "snapshotFailed": "Could not load this version snapshot.",
+      "droppedPartItem": "{{role}} — {{label}}",
+      "changes": {
+        "created": "Created",
+        "renamed": "Renamed",
+        "handleChanged": "Handle changed",
+        "fieldsChanged": "Details updated",
+        "partsChanged": "Reference parts updated",
+        "tagsChanged": "Tags updated",
+        "categoryChanged": "Category updated",
+        "restored": "Restored from v{{from}}",
+        "added": "Added: {{items}}",
+        "removed": "Removed: {{items}}"
+      },
+      "droppedParts": {
+        "title": "Some assets were skipped during restore",
+        "message_one": "{{count}} referenced asset is no longer available and was dropped from the restored version.",
+        "message_other": "{{count}} referenced assets are no longer available and were dropped from the restored version.",
+        "dismiss": "Dismiss"
+      }
+    },
+    "runs": {
+      "loading": "Loading runs",
+      "failed": "Could not load runs for this entity.",
+      "retry": "Retry",
+      "empty": "No completed runs have used this entity yet.",
+      "workflowUntitled": "Untitled workflow",
+      "versionUsed": "v{{version}}",
+      "completedAt": "Completed",
+      "openRun": "Open run",
+      "workflowColumn": "Workflow",
+      "versionColumn": "Version",
+      "actionsColumn": "Actions",
+      "tableLabel": "Completed runs using this entity"
+    }
+  },
+  "media": {
+    "loading": "Loading preview",
+    "missingTitle": "Asset unavailable",
+    "missing": "This asset could not be loaded.",
+    "retry": "Retry",
+    "openAsset": "Open asset {{title}}"
+  },
+  "errors": {
+    "createFailed": "Could not create the entity. Try again.",
+    "updateFailed": "Could not save changes. Try again.",
+    "deleteFailed": "Could not move the entity to Trash. Try again.",
+    "restoreFailed": "Could not restore this version. Try again.",
+    "conflict": "This entity changed in another session. Reload to get the latest version.",
+    "handleTaken": "That handle is already in use. Choose another handle."
+  },
+  "status": {
+    "created": "Created \"{{name}}\".",
+    "updated": "Saved changes to \"{{name}}\".",
+    "deleted": "\"{{name}}\" moved to the Trash.",
+    "restored": "Restored v{{version}}."
+  }
+}

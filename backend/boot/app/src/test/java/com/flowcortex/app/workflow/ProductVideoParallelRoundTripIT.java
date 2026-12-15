@@ -1,10 +1,8 @@
 package com.flowcortex.app.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doReturn;
 
 import com.flowcortex.app.media.ImageFixtures;
-import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaControlResponse;
 import com.flowcortex.user.api.UserView;
 import com.rabbitmq.client.AMQP;
@@ -29,8 +27,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.util.AopTestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import tools.jackson.databind.JsonNode;
@@ -58,12 +54,8 @@ class ProductVideoParallelRoundTripIT extends AbstractWorkflowHttpIT {
     @Autowired
     private AmqpAdmin amqpAdmin;
 
-    @MockitoSpyBean
-    private MediaJobs mediaJobs;
-
     @BeforeEach
-    void enableMediaAndDrainQueues() {
-        doReturn(true).when(AopTestUtils.<MediaJobs>getUltimateTargetObject(mediaJobs)).isEnabled();
+    void drainQueues() {
         amqpAdmin.purgeQueue("provider.jobs", false);
         amqpAdmin.purgeQueue("provider.video.jobs", false);
         amqpAdmin.purgeQueue("media.render.jobs", false);

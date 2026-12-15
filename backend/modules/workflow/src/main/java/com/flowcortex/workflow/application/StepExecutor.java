@@ -100,5 +100,13 @@ interface StepExecutor {
         return false;
     }
 
+    /**
+     * Whether this type runs on the model the catalog resolves for its capability; a run that starts with such a
+     * step is refused when no model resolves. False for every executor that picks its own model.
+     */
+    default boolean routesModel() {
+        return false;
+    }
+
     String execute(StepContext context);
 }

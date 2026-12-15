@@ -8,5 +8,5 @@ import java.util.UUID;
  * it up via a Spring Modulith {@code @ApplicationModuleListener} — the async after-commit
  * execution entry point.
  */
-record WorkflowRunStartedEvent(UUID runId) {
+public record WorkflowRunStartedEvent(UUID runId) {
 }

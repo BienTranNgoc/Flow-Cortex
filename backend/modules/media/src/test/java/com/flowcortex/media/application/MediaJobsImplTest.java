@@ -44,6 +44,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -108,6 +109,17 @@ class MediaJobsImplTest {
         "flowcortex.media.max-runtime.separate_audio=15m",
         "flowcortex.media.max-runtime.fetch_video=10m",
         "flowcortex.media.max-runtime.compose_dub=15m",
+        "flowcortex.media.max-runtime.inspect=10m",
+        "flowcortex.media.max-runtime.contact_sheet=10m",
+        "flowcortex.media.max-runtime.detect_shots=10m",
+        "flowcortex.media.max-runtime.still=15m",
+        "flowcortex.media.max-runtime.flip=15m",
+        "flowcortex.media.max-runtime.reframe=15m",
+        "flowcortex.media.max-runtime.derive=15m",
+        "flowcortex.media.max-runtime.grade_match=15m",
+        "flowcortex.media.max-runtime.concat_video=15m",
+        "flowcortex.media.max-runtime.caption_burn=15m",
+        "flowcortex.media.max-runtime.clean_overlay=10m",
         "flowcortex.media.consumer-timeout=20m",
         "flowcortex.media.provider-max-runtime=2m",
         "flowcortex.media.provider-queue-timeout=5m",
@@ -132,6 +144,21 @@ class MediaJobsImplTest {
         "flowcortex.media.s3.api-call-timeout=5s",
         "flowcortex.media.s3.api-call-attempt-timeout=2s",
         "flowcortex.media.s3.copy-timeout=2m",
+    };
+
+    /** The eleven video-ops keys at 5 m, for startup cases that pin every run limit to 5 m. */
+    private static final String[] VIDEO_OPS_AT_5M = {
+        "flowcortex.media.max-runtime.inspect=5m",
+        "flowcortex.media.max-runtime.contact_sheet=5m",
+        "flowcortex.media.max-runtime.detect_shots=5m",
+        "flowcortex.media.max-runtime.still=5m",
+        "flowcortex.media.max-runtime.flip=5m",
+        "flowcortex.media.max-runtime.reframe=5m",
+        "flowcortex.media.max-runtime.derive=5m",
+        "flowcortex.media.max-runtime.grade_match=5m",
+        "flowcortex.media.max-runtime.concat_video=5m",
+        "flowcortex.media.max-runtime.caption_burn=5m",
+        "flowcortex.media.max-runtime.clean_overlay=5m",
     };
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -1709,7 +1736,7 @@ class MediaJobsImplTest {
 
     @Test
     void aConsumerTimeoutShorterThanTheProviderCeilingFailsStartup() {
-        runner.withPropertyValues(
+        runner.withPropertyValues(VIDEO_OPS_AT_5M).withPropertyValues(
                 "flowcortex.media.max-runtime.probe=5m",
                 "flowcortex.media.max-runtime.extract_audio=5m",
                 "flowcortex.media.max-runtime.align_audio=5m",
@@ -1772,7 +1799,7 @@ class MediaJobsImplTest {
 
     @Test
     void aConsumerTimeoutThatDoesNotOutlastTheLongestRunPlusBackoffAndMarginFailsStartup() {
-        runner.withPropertyValues(
+        runner.withPropertyValues(VIDEO_OPS_AT_5M).withPropertyValues(
                 "flowcortex.media.max-runtime.probe=5m",
                 "flowcortex.media.max-runtime.extract_audio=5m",
                 "flowcortex.media.max-runtime.align_audio=5m",
@@ -1788,7 +1815,7 @@ class MediaJobsImplTest {
                     .hasMessageContaining("consumer-timeout");
         });
 
-        runner.withPropertyValues(
+        runner.withPropertyValues(VIDEO_OPS_AT_5M).withPropertyValues(
                 "flowcortex.media.max-runtime.probe=5m",
                 "flowcortex.media.max-runtime.extract_audio=5m",
                 "flowcortex.media.max-runtime.align_audio=5m",
@@ -1799,6 +1826,25 @@ class MediaJobsImplTest {
                 "flowcortex.media.provider-video-max-runtime=5m",
                 "flowcortex.media.consumer-timeout=421s")
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void aMissingVideoOpsMaxRuntimeKeyFailsStartupNamingTheKey() {
+        for (MediaCapability capability : EnumSet.range(MediaCapability.INSPECT, MediaCapability.CLEAN_OVERLAY)) {
+            String key = "flowcortex.media.max-runtime." + capability.value();
+            withoutProperty(key).run(context -> {
+                assertThat(context).hasFailed();
+                assertThat(context.getStartupFailure()).rootCause().hasMessageContaining(key + " is not set");
+            });
+        }
+    }
+
+    @Test
+    void aNineteenMinuteVideoOpsMaxRuntimeFailsTheConsumerTimeoutRule() {
+        runner.withPropertyValues("flowcortex.media.max-runtime.flip=19m").run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("consumer-timeout");
+        });
     }
 
     @Test

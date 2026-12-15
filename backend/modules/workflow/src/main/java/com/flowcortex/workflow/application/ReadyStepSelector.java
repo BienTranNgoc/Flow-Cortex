@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.workflow.application.productvideo.ProductVideoClipPair;
+
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.RunStepStatus;

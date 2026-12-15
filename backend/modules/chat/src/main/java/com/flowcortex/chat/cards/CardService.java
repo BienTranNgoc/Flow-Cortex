@@ -8,12 +8,17 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.ProductVideoDraft;
 import com.flowcortex.workflow.api.ProductVideoRuns;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,17 +47,22 @@ public class CardService {
     private final CardStore cards;
     private final WorkflowRunService runs;
     private final ProductVideoRuns productVideoRuns;
+    private final WorkflowEstimates estimates;
     private final ChatEvents events;
     private final JsonMapper json;
+    private final Clock clock;
     private final TransactionTemplate transactions;
 
-    CardService(CardStore cards, WorkflowRunService runs, ProductVideoRuns productVideoRuns, ChatEvents events,
-            JsonMapper json, PlatformTransactionManager transactionManager) {
+    CardService(CardStore cards, WorkflowRunService runs, ProductVideoRuns productVideoRuns,
+            WorkflowEstimates estimates, ChatEvents events, JsonMapper json, Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.cards = cards;
         this.runs = runs;
         this.productVideoRuns = productVideoRuns;
+        this.estimates = estimates;
         this.events = events;
         this.json = json;
+        this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -70,7 +80,8 @@ public class CardService {
     /**
      * @throws ChatProblemException 404 for a conversation or card that is not the member's, 400
      *         {@code chat-card-invalid} for refused edits, 409 {@code chat-card-images-expired} when an upload is
-     *         gone or is not the member's
+     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry, 409
+     *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
         if (!cards.conversationOwned(ownerId, conversationId)) {
@@ -82,6 +93,7 @@ public class CardService {
         if (CardStore.STARTED.equals(card.path("state").asString())) {
             return started(stored, card);
         }
+        refuseExpiredOrRepriced(ownerId, conversationId, messageId, card);
 
         boolean video = "product_video".equals(card.path("type").asString());
         List<Attachment> uploads = Attachments.fromNode(card.path("uploads"));
@@ -135,6 +147,54 @@ public class CardService {
                     draft.description(), draft.cta(), draft.price(), draft.promotion())));
         }
         return recorded(ownerId, conversationId, messageId, run.id(), startedWith.toString());
+    }
+
+    /**
+     * A card past its expiry, or priced at something the workflow no longer costs, starts nothing. The re-priced
+     * card is stored at its new price first, so the member's next confirm is checked against what they were shown.
+     * A card without an expiry or an estimate (an older card, or one proposed while credits were off) skips the
+     * check that needs it; an estimate that cannot be read now does not block the confirm, the credit check at the
+     * start of the run still guards the balance.
+     */
+    private void refuseExpiredOrRepriced(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card) {
+        Optional<Instant> expiresAt = CardEstimate.expiresAt(card);
+        if (expiresAt.isPresent() && !clock.instant().isBefore(expiresAt.get())) {
+            throw ChatProblemException.cardExpired();
+        }
+        OptionalLong priced = CardEstimate.totalOf(card);
+        if (priced.isEmpty()) {
+            return;
+        }
+        WorkflowEstimateView now;
+        try {
+            now = estimates.estimateOf(ownerId, UUID.fromString(card.path("workflowId").asString()));
+        } catch (RuntimeException e) {
+            LOG.warn("chat.card outcome=estimate_unavailable error={}", e.getClass().getSimpleName());
+            return;
+        }
+        if (now.totalCredits() == priced.getAsLong()) {
+            return;
+        }
+        ObjectNode repriced = json.createObjectNode();
+        repriced.set("estimate", CardEstimate.node(json, now));
+        repriced.put("estimatedCredits", now.totalCredits());
+        if (cards.amendOpen(messageId, repriced.toString()) == 1) {
+            announce(conversationId, messageId);
+        }
+        throw ChatProblemException.cardEstimateChanged(estimateBody(now));
+    }
+
+    private static Map<String, Object> estimateBody(WorkflowEstimateView estimate) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("totalCredits", estimate.totalCredits());
+        body.put("steps", estimate.steps().stream().map(line -> {
+            Map<String, Object> step = new LinkedHashMap<>();
+            step.put("order", line.stepOrder());
+            step.put("type", line.type());
+            step.put("credits", line.credits());
+            return step;
+        }).toList());
+        return body;
     }
 
     private RunView start(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card, ProductVideoDraft draft,

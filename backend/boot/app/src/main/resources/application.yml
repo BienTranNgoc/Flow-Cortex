@@ -706,6 +706,10 @@ flowcortex:
       api-key: ${IDEOGRAM_API_KEY:}
     image:
       deadline: 600s
+    # The in-memory capability and model snapshot reloads after each admin write on the same instance
+    # and every refresh-interval, so another instance reads a write within one interval.
+    catalog:
+      refresh-interval: ${FLOWCORTEX_LLM_CATALOG_REFRESH_INTERVAL:PT10S}
     # BytePlus ModelArk for slot calls. Off while the key is empty: a slot that lists an Ark model
     # (ids starting seed, dola, deepseek or glm) runs on its other models; no shipped slot lists one.
     ark:
@@ -902,6 +906,17 @@ flowcortex:
       separate_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:15m}
       fetch_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:10m}
       compose_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:15m}
+      inspect: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:10m}
+      contact_sheet: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:10m}
+      detect_shots: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:10m}
+      still: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:15m}
+      flip: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:15m}
+      reframe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:15m}
+      derive: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:15m}
+      grade_match: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:15m}
+      concat_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:15m}
+      caption_burn: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:15m}
+      clean_overlay: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:10m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

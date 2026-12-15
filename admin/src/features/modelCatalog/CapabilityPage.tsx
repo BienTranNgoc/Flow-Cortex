@@ -12,6 +12,7 @@ import { usePageTitle } from '../../app/usePageTitle';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useMeQuery } from '../auth/useAuth';
+import { AdapterPill, CapabilityStatePill, ResolutionPill } from './CatalogPills';
 import { CATEGORIES, ICON_PATTERN, UI_GROUPS, descriptorTone, labelPair } from './catalogOptions';
 import { ModelRowDialog } from './ModelRowDialog';
 import {
@@ -20,6 +21,7 @@ import {
   useDeleteCatalogModelMutation,
   useReplaceCapabilityMutation,
   useReplaceCatalogModelMutation,
+  useSwitchCapabilityMutation,
 } from './useModelCatalog';
 import './modelCatalog.css';
 
@@ -202,6 +204,119 @@ function DisplayFieldsForm({
   );
 }
 
+function SwitchOffDialog({
+  capability,
+  onClose,
+}: Readonly<{ capability: string; onClose: () => void }>) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const sw = useSwitchCapabilityMutation(capability);
+  const problem = sw.error instanceof ApiError ? sw.error.problem : undefined;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="cortex-admin-account-dialog model-catalog-dialog"
+      aria-labelledby={titleId}
+      onClose={onClose}
+    >
+      <div className="model-catalog-dialog__body">
+        <h2 id={titleId}>{t('modelCatalog.capability.switch.confirmTitle', { capability })}</h2>
+        <p>{t('modelCatalog.capability.switch.confirmBody')}</p>
+        {sw.isError && (
+          <p className="cortex-admin-form-error" role="alert">
+            {problem?.detail ?? t('modelCatalog.capability.switch.error')}
+          </p>
+        )}
+        <div className="model-catalog-dialog__actions">
+          <button
+            type="button"
+            className="cortex-admin-btn"
+            onClick={() => dialogRef.current?.close()}
+          >
+            {t('modelCatalog.capability.switch.cancel')}
+          </button>
+          <button
+            type="button"
+            className="cortex-admin-btn cortex-admin-btn--danger"
+            disabled={sw.isPending}
+            onClick={() => sw.mutate(false, { onSuccess: () => dialogRef.current?.close() })}
+          >
+            {sw.isPending
+              ? t('modelCatalog.capability.switch.pending')
+              : t('modelCatalog.capability.switch.confirm')}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** On/off state and resolution of the capability; the switch shows only to a caller who may update. */
+function StateSection({
+  capability,
+  row,
+  canUpdate,
+}: Readonly<{ capability: string; row: CatalogCapability; canUpdate: boolean }>) {
+  const { t } = useTranslation();
+  const [confirming, setConfirming] = useState(false);
+  const switchOn = useSwitchCapabilityMutation(capability);
+  const { status, modelKey, runnableModelKeys } = row.resolution;
+  const switchOnProblem = switchOn.error instanceof ApiError ? switchOn.error.problem : undefined;
+
+  return (
+    <section aria-label={t('modelCatalog.capability.stateLabel')}>
+      <dl className="model-catalog-facts">
+        <div>
+          <dt>{t('modelCatalog.capability.stateLabel')}</dt>
+          <dd className="model-catalog-descriptor">
+            {canUpdate && (
+              <label className="model-catalog-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={row.enabled}
+                  disabled={switchOn.isPending}
+                  aria-label={t('modelCatalog.capability.switch.label')}
+                  onChange={() => (row.enabled ? setConfirming(true) : switchOn.mutate(true))}
+                />
+              </label>
+            )}
+            <CapabilityStatePill enabled={row.enabled} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t('modelCatalog.capability.resolutionLabel')}</dt>
+          <dd>
+            <ResolutionPill status={status} modelKey={modelKey} />
+            {status !== 'RESOLVED' && runnableModelKeys.length > 0 && (
+              <span className="model-catalog-sub">
+                {t('modelCatalog.capability.runnableModels', {
+                  models: runnableModelKeys.join(', '),
+                })}
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
+      {switchOn.isError && (
+        <p className="cortex-admin-form-error" role="alert">
+          {switchOnProblem?.detail ?? t('modelCatalog.capability.switch.error')}
+        </p>
+      )}
+      {confirming && (
+        <SwitchOffDialog capability={capability} onClose={() => setConfirming(false)} />
+      )}
+    </section>
+  );
+}
+
 function DeleteDialog({
   capability,
   entry,
@@ -301,6 +416,8 @@ function ModelRow({
           notImplemented: entry.notImplemented,
           ...(entry.vendorLabel ? { vendorLabel: entry.vendorLabel } : {}),
           ...(entry.makerLabel ? { makerLabel: entry.makerLabel } : {}),
+          // The switch is a full replace, so the stored tier must ride along or it would be cleared.
+          ...(entry.tier ? { tier: entry.tier } : {}),
         },
       },
       {
@@ -317,6 +434,7 @@ function ModelRow({
         {entry.notImplemented && (
           <StatusPill tone="warning" label={t('modelCatalog.models.notImplemented')} />
         )}
+        <AdapterPill status={entry.adapterStatus} />
       </td>
       <td data-label={columns.provider} className="model-catalog-col-extra">
         {entry.providerKey}
@@ -324,6 +442,9 @@ function ModelRow({
       </td>
       <td data-label={columns.mode} className="model-catalog-col-extra">
         {t(`modelCatalog.modes.${entry.mode}`, { defaultValue: entry.mode })}
+      </td>
+      <td data-label={columns.tier} className="model-catalog-col-extra">
+        {entry.tier ? t(`modelCatalog.tiers.${entry.tier}`, { defaultValue: entry.tier }) : '—'}
       </td>
       <td data-label={columns.descriptor} className="model-catalog-col-extra">
         {entry.mode !== 'text' ? (
@@ -410,6 +531,7 @@ function ModelsSection({
     modelKey: t('modelCatalog.models.columns.modelKey'),
     provider: t('modelCatalog.models.columns.provider'),
     mode: t('modelCatalog.models.columns.mode'),
+    tier: t('modelCatalog.models.columns.tier'),
     descriptor: t('modelCatalog.models.columns.descriptor'),
     enabled: t('modelCatalog.models.columns.enabled'),
     actions: t('modelCatalog.models.columns.actions'),
@@ -487,6 +609,9 @@ function ModelsSection({
                 </th>
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.mode}
+                </th>
+                <th scope="col" className="model-catalog-col-extra">
+                  {columns.tier}
                 </th>
                 <th scope="col" className="model-catalog-col-extra">
                   {columns.descriptor}
@@ -600,7 +725,19 @@ export function CapabilityPage() {
       )}
       {row && (
         <>
-          <p className="model-catalog-note">{t('modelCatalog.capability.routingNote')}</p>
+          <p className="model-catalog-note">
+            {t(
+              row.modelRouted
+                ? 'modelCatalog.capability.routed'
+                : 'modelCatalog.capability.routingNote',
+            )}
+          </p>
+          <StateSection
+            key={`state-${row.capability}`}
+            capability={capability}
+            row={row}
+            canUpdate={canUpdate}
+          />
           {!row.registered && (
             <p className="cortex-admin-disabled-banner" role="status">
               {t('modelCatalog.capability.notRegistered')}

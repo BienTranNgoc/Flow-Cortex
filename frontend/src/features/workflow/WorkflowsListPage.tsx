@@ -13,7 +13,7 @@ import { useMeQuery } from '../auth/useAuth';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
-import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
+import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './product-video/productVideoSchemas';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
