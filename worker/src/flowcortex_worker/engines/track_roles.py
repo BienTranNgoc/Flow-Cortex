@@ -1,9 +1,9 @@
 """SAM 2.1 tracker child: `python -m flowcortex_worker.engines.track_roles`.
 
 Reads the plan the handler wrote, tracks every marked (role, scene, instance) alone through its
-scene on CPU, and writes `masks.npz` (all roles, short gaps filled) and a report of where each
-object was found. The model loads once for all objects, from a local directory, never from the
-network.
+scene (on the device `FLOWCORTEX_TORCH_DEVICE` picks, CPU by default), and writes `masks.npz`
+(all roles, short gaps filled) and a report of where each object was found. The model loads once
+for all objects, from a local directory, never from the network.
 
 The module level imports the standard library and worker standard-library modules only: a worker
 image without numpy or torch must still reach `main` and answer with `EXIT_UNLOADABLE`, so the
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..trend_studio.tracking import PlanMark, TrackPlan, Window, frame_name, plan_windows
 from . import EXIT_UNLOADABLE
+from .device import DeviceUnavailable, torch_device
 from .role_suggest import MODEL_ROOT, confine
 
 if TYPE_CHECKING:
@@ -229,8 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not checkpoint.is_file():
             raise FileNotFoundError(f"no checkpoint {CHECKPOINT} in {model_dir}")
-        predictor = build_sam2_video_predictor(CONFIG, str(checkpoint), device="cpu")
-    except (ImportError, OSError, HydraException) as failed:
+        predictor = build_sam2_video_predictor(
+            CONFIG, str(checkpoint), device=torch_device(torch)
+        )
+    except (ImportError, OSError, HydraException, DeviceUnavailable) as failed:
         print(f"SAM 2 cannot be loaded: {failed!r}", file=sys.stderr)
         return EXIT_UNLOADABLE
     print(
