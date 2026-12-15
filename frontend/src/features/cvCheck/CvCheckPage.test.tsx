@@ -232,4 +232,38 @@ describe('CvCheckPage', () => {
 
     expect(await screen.findByText(/số dư credit không đủ|credit balance is too low/i)).toBeInTheDocument();
   });
+
+  it('submits optional Job Description and renders JD Fit verdict card', async () => {
+    const jdReport: CvCheckReport = {
+      ...MOCK_REPORT,
+      mode: 'jd',
+      jdFit: {
+        level: 'STRONG_FIT',
+        summary: 'Strong alignment with Java Backend requirements.',
+        matchedRequirements: ['Java & Spring Boot', 'PostgreSQL optimization'],
+        missingRequirements: ['Apache Kafka experience'],
+      },
+    };
+    const calls = stubApi({
+      'POST /api/v1/cv-check': { status: 200, body: jdReport },
+      'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
+    });
+    const user = userEvent.setup();
+    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    await settled(queryClient);
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4 cv'], 'cv.pdf', { type: 'application/pdf' }));
+
+    const jdBox = screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i });
+    await user.type(jdBox, 'Need Senior Java Spring Boot Developer with Kafka');
+
+    await user.click(screen.getByRole('button', { name: /Evaluate CV vs JD|Đánh giá độ phù hợp CV & JD/i }));
+    await settled(queryClient);
+
+    expect(calls.length).toBe(2);
+    expect(await screen.findByText('Strong alignment with Java Backend requirements.')).toBeInTheDocument();
+    expect(screen.getByText('Java & Spring Boot')).toBeInTheDocument();
+    expect(screen.getByText('Apache Kafka experience')).toBeInTheDocument();
+  });
 });

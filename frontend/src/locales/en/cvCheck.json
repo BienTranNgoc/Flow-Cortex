@@ -31,7 +31,9 @@
     "changePdf": "Change PDF",
     "removePdf": "Remove PDF file",
     "analyze": "Analyze CV",
-    "analyzing": "Analyzing CV..."
+    "analyzeWithJd": "Evaluate CV vs JD",
+    "analyzing": "Analyzing CV...",
+    "clearJd": "Clear JD"
   },
   "progress": {
     "readPdf": "Reading PDF",
@@ -48,9 +50,20 @@
     "dropzoneAria": "PDF CV upload frame",
     "pdfPreviewTitle": "PDF CV Preview",
     "jdTitle": "Job Description (JD)",
-    "jdPlaceholder": "Paste target job description here (technical requirements, responsibilities, benefits)...",
+    "jdOptional": "Optional",
+    "jdHint": "Paste a target JD to check role fit directly, or leave blank for a standalone CV review.",
+    "jdPlaceholder": "Paste the target job description here (required skills, responsibilities, experience)...",
     "maxChars": "Max 20,000 characters",
-    "maxCharsJd": "Max 10,000 characters"
+    "maxCharsJd": "{{count}} / 10,000 characters"
+  },
+  "jdFit": {
+    "modeBadge": "Evaluated against target JD",
+    "title": "Job Description Fit Verdict",
+    "strong": "Strong Fit for this JD",
+    "moderate": "Partial Fit for this JD",
+    "weak": "Weak Fit for this JD",
+    "matchedTitle": "Matched JD Requirements",
+    "missingTitle": "Missing / Weak JD Requirements"
   },
   "results": {
     "title": "Analysis Results",

@@ -31,7 +31,9 @@
     "changePdf": "Đổi PDF khác",
     "removePdf": "Xóa file PDF",
     "analyze": "Đánh giá CV",
-    "analyzing": "Đang phân tích CV..."
+    "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
+    "analyzing": "Đang phân tích CV...",
+    "clearJd": "Xóa JD"
   },
   "progress": {
     "readPdf": "Đọc file PDF",
@@ -48,9 +50,20 @@
     "dropzoneAria": "Khung tải lên file CV PDF",
     "pdfPreviewTitle": "Xem trước CV PDF",
     "jdTitle": "Bản mô tả công việc (JD)",
-    "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, quyền lợi)...",
+    "jdOptional": "Không bắt buộc",
+    "jdHint": "Dán JD mục tiêu để đánh giá mức độ phù hợp cụ thể, hoặc để trống để chấm điểm CV độc lập.",
+    "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, kinh nghiệm)...",
     "maxChars": "Tối đa 20.000 ký tự",
-    "maxCharsJd": "Tối đa 10.000 ký tự"
+    "maxCharsJd": "{{count}} / 10.000 ký tự"
+  },
+  "jdFit": {
+    "modeBadge": "Đối chiếu theo JD mục tiêu",
+    "title": "Đánh giá mức độ phù hợp với JD",
+    "strong": "Phù hợp cao với JD",
+    "moderate": "Phù hợp một phần với JD",
+    "weak": "Chưa phù hợp với JD",
+    "matchedTitle": "Yêu cầu JD đã đáp ứng",
+    "missingTitle": "Yêu cầu JD còn thiếu / cần bổ sung"
   },
   "results": {
     "title": "Kết quả phân tích",

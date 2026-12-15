@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../../app/PageHeading';
 import {
   type CvCheckReport,
+  type CvJdFit,
   type JobRecommendationsResponse,
 } from './cvCheckTypes';
 import { CvCheckError, useCvCheckMutation, useRecommendJobsMutation } from './useCvCheck';
@@ -28,6 +29,7 @@ type ProgressMode = 'idle' | 'stepper' | 'loading';
 type StepState = 'done' | 'active' | 'pending';
 
 const MAX_STEPPER_MS = 10_000;
+const MAX_JD_CHARS = 10_000;
 const DEFAULT_RUBRIC_NAME = 'Google XYZ · Harvard OCS · SHRM ATS';
 
 function formatSyncDate(iso: string, lang: 'en' | 'vi'): string {
@@ -250,6 +252,11 @@ function CvOverviewCard({ report, t }: Readonly<{ report: CvCheckReport; t: TFun
             {t('cvCheck.results.overallScoreOf100', 'Điểm chuẩn quốc tế / 100')}
           </span>
           <span className="cv-check-score-verdict">{verdict.label}</span>
+          {report.mode === 'jd' && (
+            <span className="cv-check-mode-pill">
+              {t('cvCheck.jdFit.modeBadge', 'Đối chiếu theo JD mục tiêu')}
+            </span>
+          )}
           <span className="cv-check-rubric-tag">
             {report.rubric?.name ?? DEFAULT_RUBRIC_NAME}
           </span>
@@ -654,16 +661,135 @@ function CvDetailedTabs({
   );
 }
 
+function jdFitMeta(level: CvJdFit['level'], t: TFunction): { cls: string; label: string } {
+  if (level === 'STRONG_FIT') {
+    return {
+      cls: 'cv-check-jd-fit-pill--strong',
+      label: t('cvCheck.jdFit.strong', 'Phù hợp cao với JD'),
+    };
+  }
+  if (level === 'MODERATE_FIT') {
+    return {
+      cls: 'cv-check-jd-fit-pill--moderate',
+      label: t('cvCheck.jdFit.moderate', 'Phù hợp một phần với JD'),
+    };
+  }
+  return {
+    cls: 'cv-check-jd-fit-pill--weak',
+    label: t('cvCheck.jdFit.weak', 'Chưa phù hợp với JD'),
+  };
+}
+
+function CvJdFitCard({ jdFit, t }: Readonly<{ jdFit: CvJdFit; t: TFunction }>) {
+  const meta = jdFitMeta(jdFit.level, t);
+  return (
+    <div className="cv-check-jd-fit-card">
+      <div className="cv-check-jd-fit-head">
+        <h3 className="cv-check-jd-fit-title">
+          <Briefcase size={18} weight="fill" aria-hidden="true" />
+          {t('cvCheck.jdFit.title', 'Đánh giá mức độ phù hợp với JD')}
+        </h3>
+        <span className={`cv-check-jd-fit-pill ${meta.cls}`}>{meta.label}</span>
+      </div>
+      {jdFit.summary && <p className="cv-check-jd-fit-summary">{jdFit.summary}</p>}
+      {(jdFit.matchedRequirements.length > 0 || jdFit.missingRequirements.length > 0) && (
+        <div className="cv-check-jd-fit-grid">
+          <div className="cv-check-jd-fit-col cv-check-jd-fit-col--matched">
+            <h4>
+              <CheckCircle size={15} weight="fill" aria-hidden="true" />
+              {t('cvCheck.jdFit.matchedTitle', 'Yêu cầu JD đã đáp ứng')}
+            </h4>
+            <ul>
+              {jdFit.matchedRequirements.map((req) => (
+                <li key={req}>{req}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="cv-check-jd-fit-col cv-check-jd-fit-col--missing">
+            <h4>
+              <WarningCircle size={15} weight="fill" aria-hidden="true" />
+              {t('cvCheck.jdFit.missingTitle', 'Yêu cầu JD còn thiếu / cần bổ sung')}
+            </h4>
+            <ul>
+              {jdFit.missingRequirements.map((req) => (
+                <li key={req}>{req}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CvJdPanel({
+  jdId,
+  value,
+  onChange,
+  t,
+}: Readonly<{
+  jdId: string;
+  value: string;
+  onChange: (next: string) => void;
+  t: TFunction;
+}>) {
+  return (
+    <section className="cv-check-panel cv-check-jd-panel" aria-labelledby={`${jdId}-label`}>
+      <header className="cv-check-panel__head">
+        <label id={`${jdId}-label`} htmlFor={jdId} className="cv-check-panel__title">
+          <Briefcase size={16} aria-hidden="true" />
+          {t('cvCheck.form.jdTitle', 'Bản mô tả công việc (JD)')}
+        </label>
+        <span className="cv-check-jd-badge">{t('cvCheck.form.jdOptional', 'Không bắt buộc')}</span>
+      </header>
+      <div className="cv-check-panel__body">
+        <p className="cv-check-jd-hint">
+          {t(
+            'cvCheck.form.jdHint',
+            'Dán JD mục tiêu để đánh giá mức độ phù hợp cụ thể, hoặc để trống để chấm điểm CV độc lập.',
+          )}
+        </p>
+        <textarea
+          id={jdId}
+          className="cv-check-jd-textarea"
+          value={value}
+          maxLength={MAX_JD_CHARS}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t(
+            'cvCheck.form.jdPlaceholder',
+            'Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, kinh nghiệm)...',
+          )}
+        />
+        <div className="cv-check-jd-foot">
+          <span>{t('cvCheck.form.maxCharsJd', { count: value.length })}</span>
+          {value.length > 0 && (
+            <button
+              type="button"
+              className="cv-check-tool-btn"
+              onClick={() => onChange('')}
+            >
+              <Trash size={12} aria-hidden="true" />
+              {t('cvCheck.actions.clearJd', 'Xóa JD')}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function CvCheckPage() {
   const { t, i18n } = useTranslation();
   const activeLang = (i18n.resolvedLanguage ?? i18n.language)?.toLowerCase().startsWith('en')
     ? 'en'
     : 'vi';
   const fileUploadId = useId();
+  const jdInputId = useId();
 
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [cvPdfUrl, setCvPdfUrl] = useState<string | null>(null);
   const [cvText, setCvText] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
   const [report, setReport] = useState<CvCheckReport | null>(null);
   const [reportLang, setReportLang] = useState<'en' | 'vi' | null>(null);
   const [jobRecs, setJobRecs] = useState<JobRecommendationsResponse | null>(null);
@@ -713,6 +839,7 @@ export function CvCheckPage() {
     setProgressStep(0);
     setPdfFile(null);
     setCvText('');
+    setJobDescription('');
     setReport(null);
     setReportLang(null);
     setJobRecs(null);
@@ -782,7 +909,13 @@ export function CvCheckPage() {
     );
 
     try {
-      const result = await checkMutation.mutateAsync({ cvFile, cvText: cvText.trim(), lang });
+      const trimmedJd = jobDescription.trim();
+      const result = await checkMutation.mutateAsync({
+        cvFile,
+        cvText: cvText.trim(),
+        ...(trimmedJd ? { jobDescription: trimmedJd } : {}),
+        lang,
+      });
       setReport(result);
       setReportLang(lang);
       setActiveTab('evaluation');
@@ -813,7 +946,11 @@ export function CvCheckPage() {
     relocalizeRef.current(activeLang);
   }, [activeLang]);
 
-  const hasContent = Boolean(cvFile || cvText || report);
+  const hasContent = Boolean(cvFile || cvText || jobDescription.trim() || report);
+  const hasJd = jobDescription.trim().length > 0;
+  const analyzeLabel = hasJd
+    ? t('cvCheck.actions.analyzeWithJd', 'Đánh giá độ phù hợp CV & JD')
+    : t('cvCheck.actions.analyze', 'Đánh giá CV');
 
   return (
     <div className="cv-check-layout">
@@ -927,6 +1064,12 @@ export function CvCheckPage() {
         </section>
 
         <aside className="cv-check-side-actions">
+          <CvJdPanel
+            jdId={jdInputId}
+            value={jobDescription}
+            onChange={setJobDescription}
+            t={t}
+          />
           <button
             type="button"
             className="cortex-btn cortex-btn--primary cv-check-submit-btn"
@@ -941,7 +1084,7 @@ export function CvCheckPage() {
             ) : (
               <>
                 <Sparkle size={18} weight="fill" aria-hidden="true" />
-                {t('cvCheck.actions.analyze', 'Analyze CV')}
+                {analyzeLabel}
               </>
             )}
           </button>
@@ -960,6 +1103,7 @@ export function CvCheckPage() {
           className="cv-check-results"
           aria-label={t('cvCheck.results.title', 'Kết quả phân tích')}
         >
+          {report.jdFit && <CvJdFitCard jdFit={report.jdFit} t={t} />}
           <CvOverviewCard report={report} t={t} />
           <CvDetailedTabs
             report={report}
