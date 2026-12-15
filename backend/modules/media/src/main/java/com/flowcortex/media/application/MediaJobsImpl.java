@@ -942,6 +942,31 @@ class MediaJobsImpl implements MediaJobs {
     }
 
     @Override
+    public MediaOutput putStepOutput(UUID runId, int stepOrder, int attempt, String name, String mime,
+            byte[] bytes) {
+        if (!PLAIN_FILE_NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("Not a plain file name: " + name.replaceAll("\\p{Cntrl}", "?"));
+        }
+        if (attempt < 1) {
+            throw new IllegalArgumentException("A step attempt starts at 1, not " + attempt);
+        }
+        if (bytes.length == 0) {
+            throw new IllegalArgumentException("A step output has at least one byte");
+        }
+        String bucket = properties.s3().bucket();
+        String key = MediaJob.outputPrefix(runId, stepOrder, attempt) + name;
+        try {
+            store.put(bucket, key, mime, bytes);
+        } catch (SdkException e) {
+            // The message may reach a step's error message; where the object was going stays in the log.
+            LOG.warn("Step output not stored: bucket={} key={} bytes={}", bucket, key, bytes.length, e);
+            throw new MediaStoreUnavailableException("The object store did not take the step's file", e);
+        }
+        LOG.info("Step output stored: bucket={} key={} bytes={}", bucket, key, bytes.length);
+        return new MediaOutput(name, bucket, key, mime, (long) bytes.length, null);
+    }
+
+    @Override
     public MediaOutput copyRunObject(UUID runId, int stepOrder, MediaJobInput source, String name) {
         if (!PLAIN_FILE_NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("Not a plain file name: " + name.replaceAll("\\p{Cntrl}", "?"));
@@ -951,8 +976,8 @@ class MediaJobsImpl implements MediaJobs {
             throw new IllegalArgumentException("Only an object of the run in the media bucket can be copied: "
                     + source.key());
         }
-        // The backend's store policy lets it write a step's first attempt only, and holds no tagging grant
-        // there; the untagged copy matches no lifecycle rule, so it lives as long as a worker output.
+        // The backend's store policy holds no tagging grant under a step's attempts; the untagged copy
+        // matches no lifecycle rule, so it lives as long as a worker output.
         String key = MediaJob.outputPrefix(runId, stepOrder, 1) + name;
         Optional<S3MediaStore.StoredObject> copy;
         try {

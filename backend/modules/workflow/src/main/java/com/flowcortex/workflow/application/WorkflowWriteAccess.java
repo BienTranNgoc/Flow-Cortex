@@ -116,7 +116,8 @@ class WorkflowWriteAccess {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations =
                 validator.validate(new KnownStepTypes.Definition(steps, registry.knownTypes(),
                         registry.storedInputTypes(), registry.remoteTypes(), registry.ingestTypes(),
-                        registry.iterateChildTypes(), StepFileOutputs.all(), switchedOff(steps)));
+                        registry.iterateChildTypes(), StepFileOutputs.all(), registry.outputInputTypes(),
+                        switchedOff(steps)));
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }

@@ -16,9 +16,13 @@ class KnownStepTypesTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     private List<String> violationsOf(NewWorkflowStep... steps) {
+        return violationsOf(Set.of(), steps);
+    }
+
+    private List<String> violationsOf(Set<String> outputInputTypes, NewWorkflowStep... steps) {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
-                new KnownStepTypes.Definition(List.of(steps), Set.of("echo"), Set.of(), Set.of(), Set.of(), Set.of(),
-                        Map.of(), Map.of()));
+                new KnownStepTypes.Definition(List.of(steps), Set.of("echo", "reader"), Set.of(), Set.of(), Set.of(),
+                        Set.of(), Map.of(), outputInputTypes, Map.of()));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
@@ -60,6 +64,27 @@ class KnownStepTypesTest {
     }
 
     @Test
+    void anInlineTypeThatReadsOutputInputsAcceptsTheDeclarationWhileOtherInlineTypesStillRefuseIt() {
+        String config = "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"a.png\",\"inputKey\":\"a\"}]}";
+        NewWorkflowStep first = new NewWorkflowStep("first", "echo", null);
+
+        assertThat(violationsOf(Set.of("reader"), first, new NewWorkflowStep("read", "reader", null, config)))
+                .isEmpty();
+        assertThat(violationsOf(Set.of(), first, new NewWorkflowStep("read", "reader", null, config)))
+                .containsExactly("steps[1].config only a remote step reads outputInputs; 'reader' runs inline");
+        assertThat(violationsOf(Set.of("reader"), first, new NewWorkflowStep("again", "echo", null, config)))
+                .containsExactly("steps[1].config only a remote step reads outputInputs; 'echo' runs inline");
+    }
+
+    @Test
+    void anInlineTypeThatReadsOutputInputsStillHasItsDeclarationChecked() {
+        String config = "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"a.png\",\"inputKey\":\"a\"}]}";
+
+        assertThat(violationsOf(Set.of("reader"), new NewWorkflowStep("first", "echo", null),
+                new NewWorkflowStep("read", "reader", null, config))).isNotEmpty();
+    }
+
+    @Test
     void qaReviewWithAConfigThatIsNotAJsonObjectIsRefused() {
         assertThat(violationsOf(review("[1]"))).containsExactly("steps[0].config config is not a JSON object");
         assertThat(violationsOf(review("{not json"))).containsExactly("steps[0].config config is not JSON");
@@ -78,7 +103,8 @@ class KnownStepTypesTest {
                         Set.of("probe", "extract_audio", "flip"),
                         Set.of("probe", "extract_audio", "fetch_video", "flip"),
                         Set.of("ingest_video"), Set.of(),
-                        Map.of("fetch_video", Set.of("audio", "video"), "flip", Set.of("flip.mp4")), Map.of()));
+                        Map.of("fetch_video", Set.of("audio", "video"), "flip", Set.of("flip.mp4")), Set.of(),
+                        Map.of()));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
@@ -88,7 +114,7 @@ class KnownStepTypesTest {
     private List<String> violationsWithSwitchedOff(Map<String, String> switchedOff, NewWorkflowStep... steps) {
         Set<ConstraintViolation<KnownStepTypes.Definition>> violations = validator.validate(
                 new KnownStepTypes.Definition(List.of(steps), Set.of("echo", "fail", "iterate"), Set.of(), Set.of(),
-                        Set.of(), Set.of("echo", "fail"), Map.of(), switchedOff));
+                        Set.of(), Set.of("echo", "fail"), Map.of(), Set.of(), switchedOff));
         return violations.stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .sorted()
