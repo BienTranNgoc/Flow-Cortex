@@ -52,21 +52,27 @@ describe('WorkflowDetailPage slots', () => {
     ['pv', false],
     ['w1', true],
   ])(
-    'mounts the header and after-start slots (capabilities name %s: adVideo=%s)',
+    'mounts the expected slots (capabilities name %s: adVideo=%s)',
     async (capabilityId, adVideo) => {
       await renderPage(capabilityId);
 
-      const header = await screen.findByTestId('header-slot');
-      const heading = screen.getByRole('heading', { level: 1 }).closest('.page-heading');
+      const heading = (await screen.findByRole('heading', { level: 1 })).closest('.page-heading');
       expect(heading).not.toBeNull();
-      expect(within(heading as HTMLElement).getByTestId('header-slot')).toBe(header);
-      expect(header).toHaveTextContent(`w1|${adVideo}`);
+      if (adVideo) {
+        expect(screen.queryByTestId('header-slot')).not.toBeInTheDocument();
+      } else {
+        const header = screen.getByTestId('header-slot');
+        expect(within(heading as HTMLElement).getByTestId('header-slot')).toBe(header);
+        expect(header).toHaveTextContent(`w1|${adVideo}`);
+      }
 
       const afterStart = screen.getByTestId('after-start-slot');
       expect(afterStart).toHaveTextContent(`w1|${adVideo}`);
-      const startForm = screen.getByRole('form');
+      const startRegion = adVideo
+        ? screen.getByRole('region', { name: 'Choose an ad video format' })
+        : screen.getByRole('form');
       expect(
-        startForm.compareDocumentPosition(afterStart) & Node.DOCUMENT_POSITION_FOLLOWING,
+        startRegion.compareDocumentPosition(afterStart) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     },
   );
