@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 class ChatToolsConfig {
 
     static final String FIND_DESCRIPTION = "Looks up the workflows the member can run: id, name, step types and "
-            + "what input each takes (text, image or product_video).";
+            + "what input each takes (text, image or ad_video).";
     static final String FIND_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":\"STRING\","
             + "\"description\":\"Words describing what the member wants to make; empty lists every workflow.\"}}}";
     static final String PROPOSE_DESCRIPTION = "Shows the member a confirmation card for a workflow. The run starts "
@@ -23,8 +23,8 @@ class ChatToolsConfig {
             + "\"workflowId\":{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},"
             + "\"inputText\":{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose "
             + "inputKind is text.\"},"
-            + "\"productVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
-            + "inputKind is product_video.\",\"properties\":{"
+            + "\"adVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
+            + "inputKind is ad_video.\",\"properties\":{"
             + "\"productName\":{\"type\":\"STRING\"},\"description\":{\"type\":\"STRING\"},"
             + "\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},\"promotion\":{\"type\":\"STRING\"}}}},"
             + "\"required\":[\"workflowId\"]}";

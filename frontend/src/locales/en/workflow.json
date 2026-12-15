@@ -430,8 +430,8 @@
     "uploadUnfinished": "The upload didn't finish. Try again.",
     "retry": "Retry"
   },
-  "productVideo": {
-    "formLabel": "Start a product video run",
+  "adVideo": {
+    "formLabel": "Start an ad video run",
     "preparing": "Preparing…",
     "uploading": "Uploading {{index}} / {{total}}…",
     "field": {

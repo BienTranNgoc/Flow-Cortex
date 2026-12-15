@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.workflow.web.productvideo.ProductVideoRunRequest;
+import com.flowcortex.workflow.web.advideo.AdVideoRunRequest;
 
 import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,10 +52,10 @@ class RunRequestConstraintMessagesTest {
     }
 
     @Test
-    void aProductVideoRunRequestKeepsTodaysCustomSentences() {
+    void aAdVideoRunRequestKeepsTodaysCustomSentences() {
         UUID upload = UUID.randomUUID();
-        ProductVideoRunRequest request = new ProductVideoRunRequest("Lamp", "A desk lamp", "Buy now", " ", null,
-                List.of(upload, upload), new ProductVideoRunRequest.VideoConfig("9:16"), null);
+        AdVideoRunRequest request = new AdVideoRunRequest("Lamp", "A desk lamp", "Buy now", " ", null,
+                List.of(upload, upload), new AdVideoRunRequest.VideoConfig("9:16"), null);
 
         assertThat(englishErrors(request))
                 .containsEntry("distinctUploads", "uploadIds must not contain duplicates")
@@ -64,8 +64,8 @@ class RunRequestConstraintMessagesTest {
 
     @Test
     void aBlankCtaAloneBreaksTheOptionalClaimsRule() {
-        ProductVideoRunRequest request = new ProductVideoRunRequest("Lamp", "A desk lamp", " ", "199000", null,
-                List.of(UUID.randomUUID()), new ProductVideoRunRequest.VideoConfig("9:16"), null);
+        AdVideoRunRequest request = new AdVideoRunRequest("Lamp", "A desk lamp", " ", "199000", null,
+                List.of(UUID.randomUUID()), new AdVideoRunRequest.VideoConfig("9:16"), null);
 
         assertThat(englishErrors(request))
                 .containsOnly(Map.entry("noBlankOptionalClaims",
@@ -73,13 +73,13 @@ class RunRequestConstraintMessagesTest {
     }
 
     @Test
-    void aProductVideoRunRequestTakesOneToThreeImages() {
-        ProductVideoRunRequest request = new ProductVideoRunRequest("Lamp", "A desk lamp", null, null, null,
+    void aAdVideoRunRequestTakesOneToThreeImages() {
+        AdVideoRunRequest request = new AdVideoRunRequest("Lamp", "A desk lamp", null, null, null,
                 List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()),
-                new ProductVideoRunRequest.VideoConfig("9:16"), null);
+                new AdVideoRunRequest.VideoConfig("9:16"), null);
 
         assertThat(englishErrors(request))
-                .containsOnly(Map.entry("uploadIds", "Product Video takes 1 to 3 product images"));
+                .containsOnly(Map.entry("uploadIds", "Ad Video takes 1 to 3 product images"));
     }
 
     /** Binds under the object name Spring MVC gives a {@code @RequestBody} of the same type. */

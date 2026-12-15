@@ -3,7 +3,7 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.user.api.UserView;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -137,12 +137,12 @@ class AdminWorkflowEndpointsIT extends AbstractWorkflowHttpIT {
                             .containsEntry("to_visibility", "private");
                 });
 
-        ResponseEntity<Map> productVideo = exchange(HttpMethod.PATCH,
-                "/api/v1/admin/workflows/" + ProductVideoWorkflow.ID + "/visibility", adminToken,
+        ResponseEntity<Map> adVideo = exchange(HttpMethod.PATCH,
+                "/api/v1/admin/workflows/" + AdVideoWorkflow.ID + "/visibility", adminToken,
                 Map.of("visibility", "private"));
-        assertThat(productVideo.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(adVideo.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(jdbc.queryForObject("SELECT visibility FROM workflow WHERE id = ?", String.class,
-                ProductVideoWorkflow.ID)).isEqualTo("public");
+                AdVideoWorkflow.ID)).isEqualTo("public");
     }
 
     @Test
@@ -177,10 +177,10 @@ class AdminWorkflowEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void everyAdminWriteToTheProductVideoWorkflowIsAConflict() {
+    void everyAdminWriteToTheAdVideoWorkflowIsAConflict() {
         UserView admin = newUser("admin-wf-system");
         String token = loginAs(admin);
-        UUID workflowId = ProductVideoWorkflow.ID;
+        UUID workflowId = AdVideoWorkflow.ID;
         UUID stepId = jdbc.queryForObject(
                 "SELECT id FROM workflow_step WHERE workflow_id = ? ORDER BY step_order LIMIT 1", UUID.class,
                 workflowId);

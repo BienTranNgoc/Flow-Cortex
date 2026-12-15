@@ -33,7 +33,7 @@ function runningSentence(
   }
 }
 
-/** Minimalist activity panel shown while a Product Video step is actively running or queued. */
+/** Minimalist activity panel shown while a Ad Video step is actively running or queued. */
 export function StepActivityCard({
   step,
   stepTitle,

@@ -14,7 +14,7 @@ public interface BatchRunService {
      * @throws BatchRequestException (400) for input that breaks a size limit or does not parse
      * @throws com.flowcortex.shared.web.NotFoundException if the workflow is unknown or not visible to the caller
      * @throws com.flowcortex.shared.web.LocalizedStatusException 503 when a run start would be refused as
-     *         unavailable, 400 for the Product Video workflow
+     *         unavailable, 400 for the Ad Video workflow
      * @throws com.flowcortex.shared.web.UnprocessableEntityException when the workflow is incomplete or its first
      *         step takes an upload
      * @throws com.flowcortex.shared.web.ConflictException when the caller already has five unfinished batches

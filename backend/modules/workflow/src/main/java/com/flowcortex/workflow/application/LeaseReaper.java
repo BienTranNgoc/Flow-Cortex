@@ -57,7 +57,7 @@ class LeaseReaper implements ClusterJob {
     LeaseReaper(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             RunStepTransactions transactions, StepExecutorRegistry registry, RunAdvancer advancer,
             MeterRegistry meters, @Value("${flowcortex.workflow.reaper-interval-ms:30000}") long intervalMs,
-            @Value("${flowcortex.product-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled) {
+            @Value("${flowcortex.ad-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled) {
         this(runStepRepository, workflowRunRepository, transactions, registry, advancer, meters, Clock.systemUTC(),
                 intervalMs, parallelClipsEnabled);
     }

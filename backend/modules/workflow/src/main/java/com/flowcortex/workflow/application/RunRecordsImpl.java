@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Reads a run for other modules. A Product Video run's {@code input} is a JSON object, so its
+ * Reads a run for other modules. A Ad Video run's {@code input} is a JSON object, so its
  * title comes from the product name and it has no file name; any other run whose first step is
  * remote stored a file name as its input; the rest carry text.
  */

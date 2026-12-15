@@ -52,7 +52,7 @@ public class WorkflowForkService {
      * @throws UnprocessableEntityException the caller owns the workflow ({@code CANNOT_FORK_OWN})
      * @throws UnprocessableEntityException also {@code FORK_REFERENCE_UNRESOLVED}: a call step names a workflow the
      *         caller cannot read
-     * @throws ConflictException the workflow is the fixed Product Video workflow
+     * @throws ConflictException the workflow is the fixed Ad Video workflow
      * @throws LocalizedStatusException 403: the owner has not allowed forking
      * @throws UnprocessableEntityException the served steps hold a step that reads a member connector
      *         ({@code CANNOT_FORK_CONNECTOR_STEP})

@@ -16,8 +16,8 @@ import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import jakarta.validation.ConstraintViolationException;
@@ -98,12 +98,12 @@ class WorkflowWriteAccessTest {
     }
 
     @Test
-    void theProductVideoWorkflowCanBeReadByItsOwner() {
+    void theAdVideoWorkflowCanBeReadByItsOwner() {
         UUID ownerId = UUID.randomUUID();
-        Workflow productVideo = new Workflow(ProductVideoWorkflow.ID, ownerId, "Product Video", true);
-        when(workflowRepository.findVisibleTo(ProductVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(productVideo));
+        Workflow adVideo = new Workflow(AdVideoWorkflow.ID, ownerId, "Ad Video", true);
+        when(workflowRepository.findVisibleTo(AdVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(adVideo));
 
-        assertThat(access.requireOwned(Caller.member(ownerId), ProductVideoWorkflow.ID)).isSameAs(productVideo);
+        assertThat(access.requireOwned(Caller.member(ownerId), AdVideoWorkflow.ID)).isSameAs(adVideo);
     }
 
     private static ModelOption row(String key) {

@@ -430,8 +430,8 @@
     "uploadUnfinished": "Tải lên chưa hoàn tất. Hãy thử lại.",
     "retry": "Thử lại"
   },
-  "productVideo": {
-    "formLabel": "Bắt đầu lượt chạy video sản phẩm",
+  "adVideo": {
+    "formLabel": "Bắt đầu lượt chạy video quảng cáo",
     "preparing": "Đang chuẩn bị…",
     "uploading": "Đang tải lên {{index}} / {{total}}…",
     "field": {

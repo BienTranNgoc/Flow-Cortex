@@ -16,13 +16,13 @@ import {
   getWorkflow,
   listWorkflowExamples,
   listWorkflows,
-  redoProductVideoSteps,
+  redoAdVideoSteps,
   regenerateKeyframe,
   rejectTask,
   requestUpload,
   saveRevision,
   sessionFetch,
-  startProductVideoRun,
+  startAdVideoRun,
   startRun,
   unwrap,
   useWorkflowExample as createDraftFromExample,
@@ -30,8 +30,8 @@ import {
 import type {
   ApproveReviewTaskRequest,
   GetRunLogLevel,
-  ProductVideoRunRequest,
-  RedoProductVideoRequest,
+  AdVideoRunRequest,
+  RedoAdVideoRequest,
   RegenerateKeyframeRequest,
   RunInputResponse,
   StartRunRequest,
@@ -117,13 +117,13 @@ export function useStartRunMutation(workflowId: string) {
   });
 }
 
-/** Product Video has its own endpoint: typed request (product input + ordered upload ids) and a
+/** Ad Video has its own endpoint: typed request (product input + ordered upload ids) and a
  * fixed 9:16 video config. The same call goes through the orchestration layer used by the demo
  * workflows, so the run-progress page and approval checkpoint pick it up unchanged. */
-export function useStartProductVideoRunMutation() {
+export function useStartAdVideoRunMutation() {
   return useMutation({
-    mutationFn: (body: ProductVideoRunRequest) =>
-      unwrap(startProductVideoRun(body, authHeaders())),
+    mutationFn: (body: AdVideoRunRequest) =>
+      unwrap(startAdVideoRun(body, authHeaders())),
   });
 }
 
@@ -253,11 +253,11 @@ export function useRegenerateKeyframeMutation(runId: string) {
   });
 }
 
-export function useRedoProductVideoMutation(runId: string) {
+export function useRedoAdVideoMutation(runId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: RedoProductVideoRequest) =>
-      unwrap(redoProductVideoSteps(runId, body, authHeaders())),
+    mutationFn: (body: RedoAdVideoRequest) =>
+      unwrap(redoAdVideoSteps(runId, body, authHeaders())),
     onSuccess: (created) => {
       if (created.id) {
         queryClient.setQueryData(['runs', created.id], created);
@@ -266,11 +266,11 @@ export function useRedoProductVideoMutation(runId: string) {
   });
 }
 
-export function useReopenProductVideoScriptMutation(runId: string) {
+export function useReopenAdVideoScriptMutation(runId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const response = await sessionFetch(`/api/v1/product-videos/runs/${runId}/script/reopen`, {
+      const response = await sessionFetch(`/api/v1/ad-videos/runs/${runId}/script/reopen`, {
         method: 'POST',
         ...authHeaders(),
       });

@@ -15,7 +15,7 @@ import com.flowcortex.media.api.provider.ProviderSpeechData;
 import com.flowcortex.media.api.provider.ProviderStoryboardData;
 import com.flowcortex.media.api.provider.ProviderVideoData;
 import com.flowcortex.workflow.api.IterateStepConfig;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.application.provider.ProviderStepPool;
@@ -128,7 +128,7 @@ class RunAdvancer {
             @Value("${flowcortex.workflow.lease-seconds}") long leaseSeconds,
             ReviewCheckpointTransactions checkpointTransactions, MediaJobs mediaJobs, Validator validator,
             VendorJobLedger vendorLedger,
-            @Value("${flowcortex.product-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled,
+            @Value("${flowcortex.ad-video.parallel-clips-enabled:false}") boolean parallelClipsEnabled,
             @Value("${flowcortex.workflow.iterate.provider-concurrency}") int iterateProviderConcurrency,
             DubProperties dub) {
         this(workflowRunRepository, runStepRepository, transactions, inputResolver, registry,
@@ -926,7 +926,7 @@ class RunAdvancer {
 
     /** Returns the rejection of a completed provider step's {@code data} payload, or {@code null}
      * when the step may complete. A payload that does not match its JSON Schema is a
-     * {@code contract_violation}; speech longer than the Product Video would be cut off by the
+     * {@code contract_violation}; speech longer than the Ad Video would be cut off by the
      * renderer, so it is {@code speech_too_long}. */
     private Rejection rejectProviderData(String capability, String jobInput, Map<String, Object> data) {
         String validationError = validateProviderData(capability, jobInput, data);
@@ -935,12 +935,12 @@ class RunAdvancer {
         }
         if ("generate_speech".equals(capability)) {
             int durationMs = objectMapper.convertValue(data, ProviderSpeechData.class).durationMs();
-            if (durationMs > ProductVideoWorkflow.VIDEO_DURATION_SECONDS * 1000) {
+            if (durationMs > AdVideoWorkflow.VIDEO_DURATION_SECONDS * 1000) {
                 // Rounded up so a speech just over the limit never reads as exactly the video length.
                 return new Rejection("speech_too_long", String.format(Locale.ROOT,
                         "The approved script reads for %.1f s, longer than the %d s video. "
                                 + "Start a new run with a shorter script.",
-                        Math.ceil(durationMs / 100.0) / 10, ProductVideoWorkflow.VIDEO_DURATION_SECONDS));
+                        Math.ceil(durationMs / 100.0) / 10, AdVideoWorkflow.VIDEO_DURATION_SECONDS));
             }
         }
         return null;

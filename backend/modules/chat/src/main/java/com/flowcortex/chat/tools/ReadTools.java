@@ -69,8 +69,8 @@ final class ReadTools {
         switch (workflow.get().inputKind()) {
             case "image" -> input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_IMAGES
                     + " images the member attaches to their message; they are used automatically.");
-            case "product_video" -> {
-                input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_PRODUCT_VIDEO_IMAGES
+            case "ad_video" -> {
+                input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_AD_VIDEO_IMAGES
                         + " product images the member attaches to their message; they are used automatically.");
                 input(inputs, "productName", "text", true, "The product name, up to " + MAX_PRODUCT_NAME_CHARS
                         + " characters.");

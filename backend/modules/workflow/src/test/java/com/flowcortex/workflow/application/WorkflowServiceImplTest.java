@@ -21,7 +21,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.StepEdit;
 import com.flowcortex.workflow.api.UpdateWorkflow;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -429,26 +429,26 @@ class WorkflowServiceImplTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsReadOnlyEvenForAnAdmin() {
+    void theAdVideoWorkflowIsReadOnlyEvenForAnAdmin() {
         Caller admin = Caller.admin(CLEO);
-        Workflow productVideo = stored(new Workflow(ProductVideoWorkflow.ID, NIL_OWNER, "Product Video", true));
-        List<WorkflowStep> pvSteps = withSteps(productVideo, "echo");
+        Workflow adVideo = stored(new Workflow(AdVideoWorkflow.ID, NIL_OWNER, "Ad Video", true));
+        List<WorkflowStep> pvSteps = withSteps(adVideo, "echo");
         UUID pvStepId = pvSteps.get(0).getId();
         Workflow other = stored(published(NIL_OWNER, true));
         List<WorkflowStep> otherSteps = withSteps(other, "echo");
 
-        assertThatThrownBy(() -> service.updateWorkflow(admin, productVideo.getId(),
+        assertThatThrownBy(() -> service.updateWorkflow(admin, adVideo.getId(),
                 new UpdateWorkflow("x", "draft"))).isInstanceOf(ConflictException.class)
                 .satisfies(e -> assertThat(((ConflictException) e).getDetail().code())
                         .isEqualTo("workflow.system.readOnly"));
-        assertThatThrownBy(() -> service.deleteWorkflow(admin, productVideo.getId()))
+        assertThatThrownBy(() -> service.deleteWorkflow(admin, adVideo.getId()))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.addStep(admin, productVideo.getId(), new NewStep(null, "echo", null, null)))
+        assertThatThrownBy(() -> service.addStep(admin, adVideo.getId(), new NewStep(null, "echo", null, null)))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.updateStep(admin, productVideo.getId(), pvStepId,
+        assertThatThrownBy(() -> service.updateStep(admin, adVideo.getId(), pvStepId,
                 new StepEdit("x", null, null))).isInstanceOf(ConflictException.class);
-        assertThat(productVideo.getDeletedAt()).isNull();
-        assertThat(productVideo.getName()).isEqualTo("Product Video");
+        assertThat(adVideo.getDeletedAt()).isNull();
+        assertThat(adVideo.getName()).isEqualTo("Ad Video");
         verify(workflowStepRepository, never()).save(any());
 
         service.updateWorkflow(admin, other.getId(), new UpdateWorkflow("renamed", null));

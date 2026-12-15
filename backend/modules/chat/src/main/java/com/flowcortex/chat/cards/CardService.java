@@ -5,8 +5,8 @@ import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
-import com.flowcortex.workflow.api.ProductVideoDraft;
-import com.flowcortex.workflow.api.ProductVideoRuns;
+import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -46,19 +46,19 @@ public class CardService {
 
     private final CardStore cards;
     private final WorkflowRunService runs;
-    private final ProductVideoRuns productVideoRuns;
+    private final AdVideoRuns adVideoRuns;
     private final WorkflowEstimates estimates;
     private final ChatEvents events;
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transactions;
 
-    CardService(CardStore cards, WorkflowRunService runs, ProductVideoRuns productVideoRuns,
+    CardService(CardStore cards, WorkflowRunService runs, AdVideoRuns adVideoRuns,
             WorkflowEstimates estimates, ChatEvents events, JsonMapper json, Clock clock,
             PlatformTransactionManager transactionManager) {
         this.cards = cards;
         this.runs = runs;
-        this.productVideoRuns = productVideoRuns;
+        this.adVideoRuns = adVideoRuns;
         this.estimates = estimates;
         this.events = events;
         this.json = json;
@@ -67,10 +67,10 @@ public class CardService {
     }
 
     /**
-     * What the member changed before confirming. {@code productVideo} replaces all five product fields when
+     * What the member changed before confirming. {@code adVideo} replaces all five product fields when
      * present; {@code attachments} replaces the card's images when present (a text card ignores them).
      */
-    public record Edits(boolean acknowledgeCost, ProductFields productVideo, List<Attachment> attachments) {
+    public record Edits(boolean acknowledgeCost, ProductFields adVideo, List<Attachment> attachments) {
     }
 
     /** The run the card started and the card as stored now. */
@@ -95,7 +95,7 @@ public class CardService {
         }
         refuseExpiredOrRepriced(ownerId, conversationId, messageId, card);
 
-        boolean video = "product_video".equals(card.path("type").asString());
+        boolean video = "ad_video".equals(card.path("type").asString());
         List<Attachment> uploads = Attachments.fromNode(card.path("uploads"));
         boolean imageCard = video || !uploads.isEmpty();
         Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
@@ -111,15 +111,15 @@ public class CardService {
                 errors.put(CardFields.ATTACHMENTS, attachmentsInvalid(video));
             }
         }
-        ProductVideoDraft draft = null;
+        AdVideoDraft draft = null;
         if (video) {
-            ProductFields fields = edits.productVideo() != null ? edits.productVideo()
-                    : fieldsOf(card.path("productVideo"));
+            ProductFields fields = edits.adVideo() != null ? edits.adVideo()
+                    : fieldsOf(card.path("adVideo"));
             try {
-                draft = ProductVideoDraft.of(fields.productName(), fields.description(), fields.cta(),
+                draft = AdVideoDraft.of(fields.productName(), fields.description(), fields.cta(),
                         fields.price(), fields.promotion(), ASPECT_RATIO);
-                if (edits.productVideo() != null) {
-                    patch.set("productVideo", json.valueToTree(new ProductFields(draft.productName(),
+                if (edits.adVideo() != null) {
+                    patch.set("adVideo", json.valueToTree(new ProductFields(draft.productName(),
                             draft.description(), draft.cta(), draft.price(), draft.promotion())));
                 }
             } catch (ConstraintViolationException e) {
@@ -143,7 +143,7 @@ public class CardService {
             startedWith.set("uploads", json.valueToTree(uploads));
         }
         if (draft != null) {
-            startedWith.set("productVideo", json.valueToTree(new ProductFields(draft.productName(),
+            startedWith.set("adVideo", json.valueToTree(new ProductFields(draft.productName(),
                     draft.description(), draft.cta(), draft.price(), draft.promotion())));
         }
         return recorded(ownerId, conversationId, messageId, run.id(), startedWith.toString());
@@ -197,13 +197,13 @@ public class CardService {
         return body;
     }
 
-    private RunView start(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card, ProductVideoDraft draft,
+    private RunView start(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card, AdVideoDraft draft,
             List<Attachment> uploads, boolean acknowledgeCost) {
         String key = KEY_PREFIX + messageId;
         List<UUID> uploadIds = uploads.stream().map(Attachment::uploadId).toList();
         try {
             if (draft != null) {
-                return productVideoRuns.start(ownerId, draft, uploadIds, acknowledgeCost, key);
+                return adVideoRuns.start(ownerId, draft, uploadIds, acknowledgeCost, key);
             }
             UUID workflowId = UUID.fromString(card.path("workflowId").asString());
             if (uploads.isEmpty()) {
@@ -218,7 +218,7 @@ public class CardService {
             }
             throw ChatProblemException.cardImagesExpired();
         } catch (ConstraintViolationException e) {
-            throw ChatProblemException.cardInvalid(fieldErrors(e, fieldsOf(card.path("productVideo")),
+            throw ChatProblemException.cardInvalid(fieldErrors(e, fieldsOf(card.path("adVideo")),
                     draft != null));
         }
     }

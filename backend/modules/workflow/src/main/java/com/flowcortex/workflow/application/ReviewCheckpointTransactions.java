@@ -3,7 +3,7 @@ package com.flowcortex.workflow.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.domain.RunStep;
@@ -97,7 +97,7 @@ class ReviewCheckpointTransactions {
     }
 
     private boolean isScriptReviewCheckpoint(WorkflowRun run, RunStep step) {
-        return ProductVideoWorkflow.isProductVideo(run.getWorkflowId()) && !isKeyframeReview(step);
+        return AdVideoWorkflow.isAdVideo(run.getWorkflowId()) && !isKeyframeReview(step);
     }
 
     private boolean isKeyframeReview(RunStep step) {
@@ -120,7 +120,7 @@ class ReviewCheckpointTransactions {
             }
             return script.textValue();
         } catch (Exception exception) {
-            throw new IllegalArgumentException("Product Video script result is invalid", exception);
+            throw new IllegalArgumentException("Ad Video script result is invalid", exception);
         }
     }
 
@@ -151,7 +151,7 @@ class ReviewCheckpointTransactions {
     }
 
     /**
-     * The approved Product Video script is handed to {@code generate_speech}, whose step reads
+     * The approved Ad Video script is handed to {@code generate_speech}, whose step reads
      * the whole checkpoint output so speech provenance remains tied to the exact approved revision.
      * Every other checkpoint keeps the payload as reviewed.
      */
@@ -160,12 +160,12 @@ class ReviewCheckpointTransactions {
             return payload;
         }
         if (revisionId == null) {
-            throw new IllegalArgumentException("Approved Product Video script has no revision ID");
+            throw new IllegalArgumentException("Approved Ad Video script has no revision ID");
         }
         try {
             return json.writeValueAsString(Map.of("script", payload, "sourceRevisionId", revisionId));
         } catch (JsonProcessingException e) {
-            throw new IllegalArgumentException("Approved Product Video script is not serializable", e);
+            throw new IllegalArgumentException("Approved Ad Video script is not serializable", e);
         }
     }
 }

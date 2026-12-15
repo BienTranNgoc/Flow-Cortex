@@ -22,8 +22,8 @@ import './versions.css';
 
 interface VersionsPanelProps {
   readonly workflow: WorkflowResponse;
-  /** The caller knows which workflow is Product Video (capabilities id or the fixed id). */
-  readonly productVideo: boolean;
+  /** The caller knows which workflow is Ad Video (capabilities id or the fixed id). */
+  readonly adVideo: boolean;
 }
 
 interface RowProps {
@@ -93,7 +93,7 @@ function VersionRow({ version, owned, pinned, pinHidden, reports }: Readonly<Row
  * owns the follow-ups a refusal asks for (design D-6): refetch the workflow or the list, drop the
  * Pin control, or remove the panel for a built-in workflow.
  */
-export function VersionsPanel({ workflow, productVideo }: Readonly<VersionsPanelProps>) {
+export function VersionsPanel({ workflow, adVideo }: Readonly<VersionsPanelProps>) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const workflowId = workflow.id ?? '';
@@ -107,7 +107,7 @@ export function VersionsPanel({ workflow, productVideo }: Readonly<VersionsPanel
   const versions = useVersionsQuery(workflowId, open && workflowId !== '');
   const pin = usePinQuery(workflowId, !owned && workflowId !== '');
 
-  if (!workflowId || productVideo) return null;
+  if (!workflowId || adVideo) return null;
 
   function applyEffect(problem: VersionProblem) {
     switch (problem.effect) {

@@ -6,14 +6,14 @@ import type { WorkflowSlotProps } from './slotProps';
 /**
  * Mount point right after the start form (and the similar workflows) on the workflow detail
  * page, in this fixed order: SchedulePanel, BatchSlot, VersionsPanel (member-ui). Each panel
- * decides for itself whether it shows (start input, feature flag, Product Video).
+ * decides for itself whether it shows (start input, feature flag, Ad Video).
  */
-export function WorkflowAfterStart({ workflow, productVideo }: Readonly<WorkflowSlotProps>) {
+export function WorkflowAfterStart({ workflow, adVideo }: Readonly<WorkflowSlotProps>) {
   return (
     <>
-      <SchedulePanel workflow={workflow} productVideo={productVideo} />
-      <BatchSlot workflow={workflow} productVideo={productVideo} />
-      <VersionsPanel workflow={workflow} productVideo={productVideo} />
+      <SchedulePanel workflow={workflow} adVideo={adVideo} />
+      <BatchSlot workflow={workflow} adVideo={adVideo} />
+      <VersionsPanel workflow={workflow} adVideo={adVideo} />
     </>
   );
 }

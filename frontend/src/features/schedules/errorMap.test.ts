@@ -45,8 +45,8 @@ const ROWS: readonly Row[] = [
     id: 'S3-2',
     route: 'save',
     error: refused(400),
-    en: 'Start Product Video from its own page.',
-    vi: 'Hãy bắt đầu Product Video từ trang riêng của nó.',
+    en: 'Start Ad Video from its own page.',
+    vi: 'Hãy bắt đầu Ad Video từ trang riêng của nó.',
     effect: 'hidePanel',
   },
   {

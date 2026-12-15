@@ -2,7 +2,7 @@ package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.application.ForkEligibility.Refusal;
 import com.flowcortex.workflow.domain.Workflow;
 import java.util.UUID;
@@ -20,8 +20,8 @@ class ForkEligibilityTest {
     }
 
     @Test
-    void productVideoIsRefusedAsFixed() {
-        assertThat(ForkEligibility.refusal(ProductVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, true, false, CALLER))
+    void adVideoIsRefusedAsFixed() {
+        assertThat(ForkEligibility.refusal(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, true, false, CALLER))
                 .contains(Refusal.FIXED);
     }
 

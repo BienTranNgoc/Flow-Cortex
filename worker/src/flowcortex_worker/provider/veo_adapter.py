@@ -27,7 +27,7 @@ from .adapter import (
     VideoIdentity,
     VideoRequest,
 )
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 from .vendor_jobs import (
     RESULT_GONE_STATUSES,
     VendorJobEnded,
@@ -59,7 +59,7 @@ class VeoAdapter:
     config: VeoConfig
 
     def generate_script(
-        self, payload: ProductAdPayload, reference_image: bytes | None = None
+        self, payload: AdVideoPayload, reference_image: bytes | None = None
     ) -> str:
         raise PermanentError(
             "provider_capability_unavailable", "Veo script generation is not implemented"

@@ -75,7 +75,7 @@ public record MediaProperties(
 
     /**
      * Upload limits. {@code extensions} covers audio/video (worker render); {@code productImageExtensions}
-     * covers images (product-video feature). Each entry maps to one canonical MIME type, whose prefix
+     * covers images (ad-video feature). Each entry maps to one canonical MIME type, whose prefix
      * names the kind ({@code video}, {@code audio}, {@code image}) that picks the size cap.
      */
     public record Upload(
@@ -140,7 +140,7 @@ public record MediaProperties(
             return List.copyOf(extensions);
         }
 
-        /** Only the product-image extensions, in configuration order, for the product-video allowlist. */
+        /** Only the product-image extensions, in configuration order, for the ad-video allowlist. */
         public List<String> productImageExtensions() {
             return List.copyOf(productImageExtensions);
         }

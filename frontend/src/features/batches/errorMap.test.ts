@@ -91,8 +91,8 @@ const ROWS: readonly Row[] = [
   ),
   row(
     'S4-3',
-    'Start Product Video from its own page.',
-    'Hãy bắt đầu Product Video từ trang riêng của nó.',
+    'Start Ad Video from its own page.',
+    'Hãy bắt đầu Ad Video từ trang riêng của nó.',
     mapped(refused(400), 'create'),
     expected({ effect: 'hideEntry' }),
   ),

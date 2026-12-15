@@ -439,7 +439,7 @@ describe('formatTime', () => {
   });
 });
 
-describe('product video step labels', () => {
+describe('ad video step labels', () => {
   const en = i18n.getFixedT('en');
   const viT = i18n.getFixedT('vi');
 

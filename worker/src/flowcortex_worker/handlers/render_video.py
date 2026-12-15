@@ -42,9 +42,9 @@ def handle(
     if profile in PROJECT_PROFILES:
         return render_project(job, inputs, processes)
     if profile == PROFILE:
-        return _render_product_video(job, inputs, processes)
+        return _render_ad_video(job, inputs, processes)
     if profile == PROFILE_V2:
-        return _render_product_video_v2(job, inputs, processes)
+        return _render_ad_video_v2(job, inputs, processes)
     allowed = ", ".join(repr(name) for name in (PROFILE, PROFILE_V2, *PROJECT_PROFILES))
     raise PermanentError("contract_violation", f"render_video requires profile {allowed}")
 
@@ -261,7 +261,7 @@ def _require_non_empty_file(path: Path, message: str) -> None:
         raise PermanentError("contract_violation", message)
 
 
-def _render_product_video(
+def _render_ad_video(
     job: MediaJob,
     inputs: Mapping[str, Path],
     processes: ProcessRunner,
@@ -340,7 +340,7 @@ def _validate_inputs(
     )
 
 
-def _render_product_video_v2(
+def _render_ad_video_v2(
     job: MediaJob,
     inputs: Mapping[str, Path],
     processes: ProcessRunner,

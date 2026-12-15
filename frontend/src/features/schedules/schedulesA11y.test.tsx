@@ -30,7 +30,7 @@ describe('schedules accessibility and layout', () => {
       [`GET ${SCHEDULE_URL}`]: { status: 404, body: { status: 404, detail: 'none' } },
       [`GET ${FIRES_URL}`]: firesPage([fire(1)]),
     });
-    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} adVideo={false} />);
 
     const link = await screen.findByRole('link', { name: 'Open the run' });
 
@@ -43,7 +43,7 @@ describe('schedules accessibility and layout', () => {
       [`GET ${SCHEDULE_URL}`]: { status: 200, body: pausedByTheSystem('textInputOnly') },
       [`GET ${FIRES_URL}`]: firesPage([]),
     });
-    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} adVideo={false} />);
 
     const reason = await screen.findByText(/Paused: the workflow now starts from an uploaded file/);
 
@@ -62,7 +62,7 @@ describe('schedules accessibility and layout', () => {
       [`GET ${SCHEDULE_URL}`]: { status: 404, body: { status: 404, detail: 'none' } },
       [`GET ${FIRES_URL}`]: firesPage([]),
     });
-    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+    renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} adVideo={false} />);
     const user = userEvent.setup();
 
     await user.selectOptions(await screen.findByLabelText('Repeat'), 'weekly');

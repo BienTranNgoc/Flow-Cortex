@@ -141,7 +141,7 @@ describe('stepErrorSentence', () => {
     );
   });
 
-  it('uses AI-step context copy instead of file/media-engine copy for AI and Product Video steps', () => {
+  it('uses AI-step context copy instead of file/media-engine copy for AI and Ad Video steps', () => {
     const aiSteps = [
       'generate_script',
       'generate_storyboard',

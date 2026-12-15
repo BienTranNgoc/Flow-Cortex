@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.application.WorkflowSnapshots;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -78,7 +78,7 @@ class WorkflowVersionSchemaIT extends AbstractWorkflowModuleIT {
 
     @Test
     void theSystemSeedsHaveNoVersionAndNoPointer() {
-        for (UUID seed : List.of(DOUYIN_ID, ProductVideoWorkflow.ID)) {
+        for (UUID seed : List.of(DOUYIN_ID, AdVideoWorkflow.ID)) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM workflow_version WHERE workflow_id = ?",
                     Integer.class, seed)).isZero();
             assertThat(jdbc.queryForObject("SELECT published_version_id FROM workflow WHERE id = ?", UUID.class, seed))

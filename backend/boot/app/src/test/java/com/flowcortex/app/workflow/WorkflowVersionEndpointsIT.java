@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.WorkflowView;
 import java.util.List;
 import java.util.Map;
@@ -185,11 +185,11 @@ class WorkflowVersionEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void theOwnerOfTheProductVideoWorkflowIsRefusedEveryVersionWriteWith409() {
+    void theOwnerOfTheAdVideoWorkflowIsRefusedEveryVersionWriteWith409() {
         UserView owner = newUser("http-version-system");
         String token = loginAs(owner);
-        String base = "/api/v1/workflows/" + ProductVideoWorkflow.ID;
-        jdbc.update("UPDATE workflow SET owner_id = ? WHERE id = ?", owner.id(), ProductVideoWorkflow.ID);
+        String base = "/api/v1/workflows/" + AdVideoWorkflow.ID;
+        jdbc.update("UPDATE workflow SET owner_id = ? WHERE id = ?", owner.id(), AdVideoWorkflow.ID);
         try {
             List<ResponseEntity<Map>> refused = List.of(
                     call(HttpMethod.PATCH, base + "/versions/1", token, Map.of("changelog", "x"), null),
@@ -204,7 +204,7 @@ class WorkflowVersionEndpointsIT extends AbstractWorkflowHttpIT {
                         "This is a built-in workflow and cannot be changed").doesNotContainKey("code");
             });
         } finally {
-            jdbc.update("UPDATE workflow SET owner_id = ? WHERE id = ?", SYSTEM_OWNER, ProductVideoWorkflow.ID);
+            jdbc.update("UPDATE workflow SET owner_id = ? WHERE id = ?", SYSTEM_OWNER, AdVideoWorkflow.ID);
         }
     }
 

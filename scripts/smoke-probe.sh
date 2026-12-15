@@ -16,8 +16,8 @@
 #     video-details.json;
 #   - the admin Runs list shows that run;
 #   - a text file uploaded as .mp4 ends with the step error `probe_failed`;
-#   - only with FLOWCORTEX_PRODUCT_VIDEO_ENABLED=true (set it for the stack too):
-#     two PNGs generated in the worker image start a Product Video run, the script
+#   - only with FLOWCORTEX_AD_VIDEO_ENABLED=true (set it for the stack too):
+#     two PNGs generated in the worker image start an Ad Video run, the script
 #     the provider worker writes is approved like a reviewer would, the media worker
 #     renders, the run ends `completed` and its video.mp4 downloads as 480x854 h264
 #     with an audio track.
@@ -27,7 +27,7 @@
 # so the PUT and the download run here, not inside a container.
 # `docker compose` honours COMPOSE_FILE, COMPOSE_ENV_FILES and COMPOSE_PROJECT_NAME
 # as usual. Env: API_URL (default http://localhost:8080), POLL_SECONDS (default 120),
-# FLOWCORTEX_PRODUCT_VIDEO_ENABLED (default false), ADMIN_TOTP_SECRET (the base32 secret
+# FLOWCORTEX_AD_VIDEO_ENABLED (default false), ADMIN_TOTP_SECRET (the base32 secret
 # the dev profile gives admin1, default JBSWY3DPEHPK3PXP). Needs bash, curl, jq, python3
 # and docker.
 
@@ -35,9 +35,9 @@ set -euo pipefail
 
 API_URL="${API_URL:-http://localhost:8080}"
 POLL_SECONDS="${POLL_SECONDS:-120}"
-PRODUCT_VIDEO="${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}"
+AD_VIDEO="${FLOWCORTEX_AD_VIDEO_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}}"
 ADMIN_TOTP_SECRET="${ADMIN_TOTP_SECRET:-JBSWY3DPEHPK3PXP}"
-PRODUCT_VIDEO_MC="${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}"
+AD_VIDEO_MC="${FLOWCORTEX_AD_VIDEO_MC_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}}"
 WORKFLOW_NAME="Check a video file"
 HTTP_CODE_FMT='%{http_code}'
 
@@ -214,8 +214,8 @@ reason="$(jq -r '.errors.uploadId // empty' "$work/start-body")"
   || fail "starting a run on a text file renamed .mp4 answered $code: $(cat "$work/start-body")"
 pass "text file renamed .mp4 refused at run start (400)"
 
-if [[ "$PRODUCT_VIDEO" != true ]]; then
-  echo "SKIP  Product Video (FLOWCORTEX_PRODUCT_VIDEO_ENABLED is not true)"
+if [[ "$AD_VIDEO" != true ]]; then
+  echo "SKIP  Ad Video (disabled by configuration)"
   echo "smoke-probe: all checks passed"
   exit 0
 fi
@@ -230,14 +230,14 @@ code="$(put "$work/product.png" "$(jq -er .url <<<"$g")" image/png)"
 upload="$(jq -er .uploadId <<<"$g")"
 pass "product image generated in the worker image and uploaded"
 
-run="$(api "$member" /api/v1/product-videos/runs "$(jq -n --arg upload "$upload" '{
+run="$(api "$member" /api/v1/ad-videos/runs "$(jq -n --arg upload "$upload" '{
     productName: "Smoke bottle", description: "Keeps drinks cold all day.", cta: "Order today",
     uploadIds: [$upload], video: {aspectRatio: "9:16"}}')" \
-  | jq -er .id)" || fail "start a Product Video run"
+  | jq -er .id)" || fail "start a Ad Video run"
 body="$(await_run "$run")"
 [[ "$(jq -r .status <<<"$body")" == waiting_approval ]] \
-  || fail "Product Video run $run did not stop for script review: $(jq -c '{status, errorMessage, steps: [.steps[] | {status, errorCode}]}' <<<"$body")"
-pass "Product Video run $run: the provider worker wrote a script, waiting for review"
+  || fail "Ad Video run $run did not stop for script review: $(jq -c '{status, errorMessage, steps: [.steps[] | {status, errorCode}]}' <<<"$body")"
+pass "Ad Video run $run: the provider worker wrote a script, waiting for review"
 
 review="$(api "$member" "/api/v1/runs/$run/review-tasks" | jq -ec '.[0]')" || fail "review task of run $run"
 api "$member" "/api/v1/review-tasks/$(jq -r .id <<<"$review")/approve" \
@@ -247,13 +247,13 @@ api "$member" "/api/v1/review-tasks/$(jq -r .id <<<"$review")/approve" \
 # waiting_approval for a moment.
 body="$(await_run "$run" running waiting_approval)"
 [[ "$(jq -r .status <<<"$body")" == completed ]] \
-  || fail "Product Video run $run did not complete: $(jq -c '{status, errorMessage, steps: [.steps[] | {status, errorCode}]}' <<<"$body")"
+  || fail "Ad Video run $run did not complete: $(jq -c '{status, errorMessage, steps: [.steps[] | {status, errorCode}]}' <<<"$body")"
 jq -e 'all(.steps[]; .status == "completed")' <<<"$body" >/dev/null \
-  || fail "Product Video run $run completed with a step not completed: $(jq -c '[.steps[] | .status]' <<<"$body")"
-pass "Product Video run $run approved, spoken and rendered: completed"
+  || fail "Ad Video run $run completed with a step not completed: $(jq -c '[.steps[] | .status]' <<<"$body")"
+pass "Ad Video run $run approved, spoken and rendered: completed"
 
 render_step="$(jq -er '.steps[] | select(.type == "render_video") | .stepOrder' <<<"$body")" \
-  || fail "find render_video stepOrder in Product Video run $run"
+  || fail "find render_video stepOrder in Ad Video run $run"
 url="$(api "$member" "/api/v1/runs/$run/steps/$render_step/outputs/video.mp4/url" | jq -er .url)" \
   || fail "download URL for video.mp4"
 code="$(curl -sS -o "$work/video.mp4" -w "$HTTP_CODE_FMT" "$url")"
@@ -264,32 +264,32 @@ video="$(docker compose exec -T worker ffprobe -v error \
 jq -e 'any(.streams[]; .codec_type == "video" and .codec_name == "h264" and .width == 480 and .height == 854)
   and any(.streams[]; .codec_type == "audio")' <<<"$video" >/dev/null \
   || fail "video.mp4 is not a 480x854 h264 video with audio: $(jq -c . <<<"$video")"
-pass "Product Video video.mp4 downloaded and verified"
+pass "Ad Video video.mp4 downloaded and verified"
 
-if [[ "$PRODUCT_VIDEO_MC" != true ]]; then
-  echo "SKIP  Product Video MC (FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED is not true)"
+if [[ "$AD_VIDEO_MC" != true ]]; then
+  echo "SKIP  Ad Video MC (disabled by configuration)"
   echo "smoke-probe: all checks passed"
   exit 0
 fi
 
-templates="$(api "$member" /api/v1/product-videos/templates)" || fail "GET /api/v1/product-videos/templates"
+templates="$(api "$member" /api/v1/ad-videos/templates)" || fail "GET /api/v1/ad-videos/templates"
 jq -e 'any(.templates[]; .id == "mc-v1" and .available == true)
   and (.mcPresets | length >= 3)
   and (.backgroundPresets | length >= 4)' <<<"$templates" >/dev/null \
   || fail "templates catalog missing available mc-v1 or presets: $templates"
-pass "Product Video templates catalog lists mc-v1 (available) and presets"
+pass "Ad Video templates catalog lists mc-v1 (available) and presets"
 
-for preset_path in /api/v1/product-videos/presets/mc/mc-nu-tre /api/v1/product-videos/presets/backgrounds/bg-studio-minimal; do
+for preset_path in /api/v1/ad-videos/presets/mc/mc-nu-tre /api/v1/ad-videos/presets/backgrounds/bg-studio-minimal; do
   code="$(curl -sS -o "$work/preset.jpg" -w "$HTTP_CODE_FMT" -H "Authorization: Bearer $member" "$API_URL$preset_path")"
   [[ "$code" == 200 && -s "$work/preset.jpg" ]] || fail "GET $preset_path answered $code"
 done
 pass "Built-in MC & background preset images served (200)"
 
-mc_run="$(api "$member" /api/v1/product-videos/runs "$(jq -n --arg upload "$upload" '{
+mc_run="$(api "$member" /api/v1/ad-videos/runs "$(jq -n --arg upload "$upload" '{
     productName: "Smoke MC watch", description: "Minimalist steel watch with sapphire glass.",
     cta: "Order now", uploadIds: [$upload], templateId: "mc-v1", voiceGender: "female",
     mcPresetId: "mc-nu-tre", backgroundPresetId: "bg-studio-minimal", video: {aspectRatio: "9:16"}}')" \
-  | jq -er .id)" || fail "start an MC Product Video run"
+  | jq -er .id)" || fail "start an MC Ad Video run"
 body="$(await_run "$mc_run")"
 [[ "$(jq -r .status <<<"$body")" == waiting_approval ]] \
   || fail "MC run $mc_run did not pause at Checkpoint 1: $(jq -c '{status, errorMessage}' <<<"$body")"
@@ -330,7 +330,7 @@ jq -e '(.steps | length == 10) and all(.steps[]; .status == "completed")' <<<"$m
   || fail "MC run $mc_run did not complete all 10 steps"
 pass "MC run $mc_run completed all 10 steps"
 
-redo_run="$(api "$member" "/api/v1/product-videos/runs/$mc_run/redo" \
+redo_run="$(api "$member" "/api/v1/ad-videos/runs/$mc_run/redo" \
   '{"redoSteps":[8],"sceneNote":"Slow macro pan","acknowledgeCost":true}' | jq -er .id)" \
   || fail "selective redo on MC run $mc_run"
 redo_body="$(await_run "$redo_run")"

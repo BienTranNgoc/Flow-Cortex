@@ -8,7 +8,7 @@ import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
-import com.flowcortex.workflow.api.ProductVideoDraft;
+import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
@@ -49,7 +49,7 @@ public class ChatTools {
 
     static final int MAX_FOUND = 20;
     static final int MAX_IMAGES = 10;
-    static final int MAX_PRODUCT_VIDEO_IMAGES = 3;
+    static final int MAX_AD_VIDEO_IMAGES = 3;
     static final int MAX_TEXT_INPUT_CHARS = 10_000;
     static final String ASPECT_RATIO = "9:16";
 
@@ -133,7 +133,7 @@ public class ChatTools {
         }
         ChatWorkflowView workflow = chosen.get();
         List<Attachment> uploads = List.of();
-        ObjectNode productVideo = null;
+        ObjectNode adVideo = null;
         String input = null;
         if ("image".equals(workflow.inputKind())) {
             if (context.attachments().isEmpty() || context.attachments().size() > MAX_IMAGES) {
@@ -141,25 +141,25 @@ public class ChatTools {
                         + " attached images; ask the member to attach them to their message.", List.of());
             }
             uploads = context.attachments();
-        } else if ("product_video".equals(workflow.inputKind())) {
-            if (context.attachments().isEmpty() || context.attachments().size() > MAX_PRODUCT_VIDEO_IMAGES) {
-                return refused("attachments", "Product Video needs 1 to " + MAX_PRODUCT_VIDEO_IMAGES
+        } else if ("ad_video".equals(workflow.inputKind())) {
+            if (context.attachments().isEmpty() || context.attachments().size() > MAX_AD_VIDEO_IMAGES) {
+                return refused("attachments", "Ad Video needs 1 to " + MAX_AD_VIDEO_IMAGES
                         + " attached product images; ask the member to attach them to their message.", List.of());
             }
             uploads = context.attachments();
-            JsonNode raw = args.path("productVideo");
+            JsonNode raw = args.path("adVideo");
             String cta = text(raw, "cta").orElse(null);
             String price = text(raw, "price").orElse(null);
             String promotion = text(raw, "promotion").orElse(null);
             try {
-                ProductVideoDraft draft = ProductVideoDraft.of(text(raw, "productName").orElse(null),
+                AdVideoDraft draft = AdVideoDraft.of(text(raw, "productName").orElse(null),
                         text(raw, "description").orElse(null), cta, price, promotion, ASPECT_RATIO);
-                productVideo = json.createObjectNode();
-                productVideo.put("productName", draft.productName());
-                productVideo.put("description", draft.description());
-                productVideo.put("cta", draft.cta());
-                productVideo.put("price", draft.price());
-                productVideo.put("promotion", draft.promotion());
+                adVideo = json.createObjectNode();
+                adVideo.put("productName", draft.productName());
+                adVideo.put("description", draft.description());
+                adVideo.put("cta", draft.cta());
+                adVideo.put("price", draft.price());
+                adVideo.put("promotion", draft.promotion());
             } catch (ConstraintViolationException e) {
                 return refused("fields", "The product details are not valid: a name (up to 200 characters) and a "
                         + "description (up to 4000) are required; cta, price and promotion are optional.",
@@ -174,12 +174,12 @@ public class ChatTools {
         }
 
         ObjectNode card = json.createObjectNode();
-        card.put("type", productVideo == null ? "run" : "product_video");
+        card.put("type", adVideo == null ? "run" : "ad_video");
         card.put("workflowId", workflow.id().toString());
         card.put("workflowName", workflow.name());
         card.set("uploads", json.valueToTree(uploads));
         card.put("input", input);
-        card.set("productVideo", productVideo);
+        card.set("adVideo", adVideo);
         card.put("estimatedCredits", workflow.estimatedCredits());
         estimateOf(context, workflow).ifPresent(estimate -> card.set("estimate", CardEstimate.node(json, estimate)));
         card.put("expiresAt", clock.instant().plus(CardEstimate.LIFETIME).toString());

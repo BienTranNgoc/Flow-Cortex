@@ -10,7 +10,7 @@ import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmTurn;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowView;
@@ -78,7 +78,7 @@ class ChatCardsIT extends ChatItSupport {
     record Pv(String productName, String description, String cta, String price, String promotion) {
     }
 
-    record Confirm(Boolean acknowledgeCost, Pv productVideo, List<Att> attachments) {
+    record Confirm(Boolean acknowledgeCost, Pv adVideo, List<Att> attachments) {
     }
 
     record CardView(UUID id, int seq, String role, String kind, Map<String, Object> payload, String status) {
@@ -157,7 +157,7 @@ class ChatCardsIT extends ChatItSupport {
         payload.put("workflowName", name);
         payload.put("uploads", uploads);
         payload.put("input", input);
-        payload.put("productVideo", null);
+        payload.put("adVideo", null);
         payload.put("estimatedCredits", 40);
         payload.put("state", "pending");
         payload.put("runId", null);
@@ -165,9 +165,9 @@ class ChatCardsIT extends ChatItSupport {
     }
 
     private Map<String, Object> videoCard(List<Att> uploads, Pv pv) {
-        Map<String, Object> payload = runCard(ProductVideoWorkflow.ID, "Product Video", uploads, null);
-        payload.put("type", "product_video");
-        payload.put("productVideo", pv);
+        Map<String, Object> payload = runCard(AdVideoWorkflow.ID, "Ad Video", uploads, null);
+        payload.put("type", "ad_video");
+        payload.put("adVideo", pv);
         return payload;
     }
 
@@ -514,7 +514,7 @@ class ChatCardsIT extends ChatItSupport {
     }
 
     @Test
-    void aProductVideoCardWithEditedFieldsStartsThroughProductVideoRuns() {
+    void aAdVideoCardWithEditedFieldsStartsThroughAdVideoRuns() {
         workflows();
         UserView owner = fundedMember("card-video", 100_000);
         String token = login(owner.email());
@@ -527,16 +527,16 @@ class ChatCardsIT extends ChatItSupport {
                 new Pv("Bình giữ nhiệt", "Giữ đồ uống nóng 12 giờ", "Mua ngay", "199.000đ", null), null)).getBody();
 
         assertThat(jdbcTemplate.queryForObject("SELECT workflow_id FROM workflow_run WHERE id = ?", UUID.class,
-                started.runId())).isEqualTo(ProductVideoWorkflow.ID);
+                started.runId())).isEqualTo(AdVideoWorkflow.ID);
         assertThat(jdbcTemplate.queryForMap("SELECT product_name, description, cta, price, promotion, aspect_ratio "
-                + "FROM product_video_input WHERE run_id = ?", started.runId()))
+                + "FROM ad_video_input WHERE run_id = ?", started.runId()))
                 .containsEntry("product_name", "Bình giữ nhiệt")
                 .containsEntry("description", "Giữ đồ uống nóng 12 giờ").containsEntry("cta", "Mua ngay")
                 .containsEntry("price", "199.000đ").containsEntry("promotion", null)
                 .containsEntry("aspect_ratio", "9:16");
         assertThat(jdbcTemplate.queryForObject("SELECT request_key FROM workflow_run WHERE id = ?", String.class,
                 started.runId())).isEqualTo("chat-card:" + card);
-        assertThat(jdbcTemplate.queryForObject("SELECT payload->'productVideo'->>'productName' FROM chat_message "
+        assertThat(jdbcTemplate.queryForObject("SELECT payload->'adVideo'->>'productName' FROM chat_message "
                 + "WHERE id = ?", String.class, card)).isEqualTo("Bình giữ nhiệt");
         assertThat(runMessages(conversation)).isEqualTo(1);
     }
@@ -561,7 +561,7 @@ class ChatCardsIT extends ChatItSupport {
         assertThat(refused.getBody().errors().values()).noneMatch(message -> message.contains("must not"));
         assertThat(runsOf(owner)).isZero();
         assertThat(cardState(card)).isEqualTo("pending");
-        assertThat(jdbcTemplate.queryForObject("SELECT payload->'productVideo'->>'productName' FROM chat_message "
+        assertThat(jdbcTemplate.queryForObject("SELECT payload->'adVideo'->>'productName' FROM chat_message "
                 + "WHERE id = ?", String.class, card)).isEqualTo("Binh");
     }
 

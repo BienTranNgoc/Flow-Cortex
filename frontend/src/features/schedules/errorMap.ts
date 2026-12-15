@@ -22,7 +22,7 @@ export type ScheduleEffect =
   | 'gone'
   /** The cached schedule is stale: read it again. */
   | 'refetch'
-  /** Product Video starts from its own page: remove the panel. */
+  /** Ad Video starts from its own page: remove the panel. */
   | 'hidePanel'
   /** The workflow starts from an uploaded file: hide the form. */
   | 'hideForm'
@@ -98,7 +98,7 @@ function badRequest(error: ApiError, route: ScheduleRoute, t: TFunction): Schedu
   if (route !== 'save' && route !== 'read') return undefined;
   const errors = error.problem?.errors ?? {};
   const named = SCHEDULE_FIELDS.filter((field) => field in errors);
-  if (named.length === 0) return problem(t, 'productVideo', 'hidePanel');
+  if (named.length === 0) return problem(t, 'adVideo', 'hidePanel');
   const fields = Object.fromEntries(
     named.map((field) => [field, errors[field]?.trim() || t(`schedules.errors.field.${field}`)]),
   ) as Partial<Record<ScheduleField, string>>;

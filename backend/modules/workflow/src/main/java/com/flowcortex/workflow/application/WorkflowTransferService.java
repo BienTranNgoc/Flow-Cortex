@@ -10,7 +10,7 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.application.ImportGrading.Issue;
@@ -129,12 +129,12 @@ public class WorkflowTransferService {
         this.outboundTable = outboundTable;
     }
 
-    /** The artifact of the live definition of any workflow but Product Video; the caller has verified the ADMIN role. */
+    /** The artifact of the live definition of any workflow but Ad Video; the caller has verified the ADMIN role. */
     @Transactional(readOnly = true)
     public Exported export(UUID adminId, UUID workflowId) {
         Workflow workflow = workflowRepository.findActiveById(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
-        if (ProductVideoWorkflow.isProductVideo(workflow.getId())) {
+        if (AdVideoWorkflow.isAdVideo(workflow.getId())) {
             throw new ConflictException(new LocalizedMessage("workflow.copy.fixedWorkflow"));
         }
         List<StepDefinition> steps = WorkflowCarry.of(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflowId));

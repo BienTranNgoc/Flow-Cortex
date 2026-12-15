@@ -13,7 +13,7 @@ import { useMeQuery } from '../auth/useAuth';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
-import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './product-video/productVideoSchemas';
+import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
@@ -77,9 +77,9 @@ export function WorkflowsListPage() {
     if (capabilitiesQuery.isPending) return undefined;
     return (workflowsQuery.data ?? []).filter(
       (workflow) =>
-        workflow.id !== PRODUCT_VIDEO_MC_WORKFLOW_ID &&
-        (capabilities?.productVideoEnabled !== false ||
-          workflow.id !== capabilities.productVideoWorkflowId),
+        workflow.id !== AD_VIDEO_MC_WORKFLOW_ID &&
+        (capabilities?.adVideoEnabled !== false ||
+          workflow.id !== capabilities.adVideoWorkflowId),
     );
   }, [capabilitiesQuery.isPending, workflowsQuery.data, capabilities]);
 

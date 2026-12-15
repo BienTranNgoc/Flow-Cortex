@@ -7,7 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Names the card fields a Product Video validation refused, in the order the card shows them. */
+/** Names the card fields a Ad Video validation refused, in the order the card shows them. */
 public final class CardFields {
 
     public static final String PRODUCT_NAME = "productName";

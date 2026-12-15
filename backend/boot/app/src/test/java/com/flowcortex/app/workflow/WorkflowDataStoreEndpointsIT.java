@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.WorkflowView;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -289,10 +289,10 @@ class WorkflowDataStoreEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void writingTheProductVideoWorkflowsStoreIsAConflict() {
-        UserView ana = newUser("ds-product-video");
+    void writingTheAdVideoWorkflowsStoreIsAConflict() {
+        UserView ana = newUser("ds-ad-video");
         String token = loginAs(ana);
-        String base = "/api/v1/workflows/" + ProductVideoWorkflow.ID + "/data/k";
+        String base = "/api/v1/workflows/" + AdVideoWorkflow.ID + "/data/k";
 
         assertThat(put(base, token, Map.of("value", 1)).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(delete(base, token).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);

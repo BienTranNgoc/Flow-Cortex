@@ -13,7 +13,7 @@ import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.StepEdit;
 import com.flowcortex.workflow.api.UpdateWorkflow;
 import com.flowcortex.workflow.api.WorkflowService;
@@ -105,8 +105,8 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     }
 
     private static String inputKind(WorkflowView view) {
-        if (ProductVideoWorkflow.isProductVideo(view.id())) {
-            return "product_video";
+        if (AdVideoWorkflow.isAdVideo(view.id())) {
+            return "ad_video";
         }
         boolean imageFirst = !view.steps().isEmpty() && "remote".equals(view.steps().getFirst().mode());
         return imageFirst ? "image" : "text";
