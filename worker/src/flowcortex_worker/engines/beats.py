@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from . import EXIT_UNLOADABLE
+from .device import torch_device
 
 CHECKPOINT = Path("/app/models/beat_this/final0.ckpt")
 RMS_FRAME = 2048
@@ -27,11 +28,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         import librosa
         import soundfile
+        import torch
         from beat_this.inference import Audio2Beats
 
+        device = torch_device(torch)
         if not args.checkpoint.is_file():
             raise FileNotFoundError(f"checkpoint {args.checkpoint} is missing")
-        tracker = Audio2Beats(checkpoint_path=str(args.checkpoint), device="cpu", dbn=False)
+        tracker = Audio2Beats(checkpoint_path=str(args.checkpoint), device=device, dbn=False)
     except Exception as failed:
         print(f"beat_this cannot be loaded: {failed!r}", file=sys.stderr)
         return EXIT_UNLOADABLE

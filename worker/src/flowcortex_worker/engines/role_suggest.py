@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import EXIT_UNLOADABLE
+from .device import DeviceUnavailable, torch_device
 
 MODEL_ROOT = Path("/app/models")
 MODEL_DIR = MODEL_ROOT / "trend" / "rtdetr_r50vd"
@@ -65,9 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
 
         processor = RTDetrImageProcessor.from_pretrained(model_dir, local_files_only=True)
+        device = torch_device(torch)
         model = RTDetrForObjectDetection.from_pretrained(model_dir, local_files_only=True)
-        model.eval()
-    except (ImportError, OSError) as failed:
+        model = model.to(device).eval()
+    except (ImportError, OSError, DeviceUnavailable) as failed:
         print(f"RT-DETR cannot be loaded: {failed!r}", file=sys.stderr)
         return EXIT_UNLOADABLE
 
@@ -85,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         with Image.open(path) as opened:
             image = opened.convert("RGB")
         width, height = image.size
-        inputs = processor(images=image, return_tensors="pt")
+        inputs = processor(images=image, return_tensors="pt").to(device)
         with torch.no_grad():
             outputs = model(**inputs)
         found = processor.post_process_object_detection(

@@ -734,6 +734,203 @@ erDiagram
 Chưa có quan hệ nào: bảng mẫu và khóa ngoại đến danh mục sẽ được thêm cùng thay đổi về mẫu. Migration khởi tạo
 bốn danh mục (`nguoi`, `san-pham`, `thu-cung`, `nhay-chuyen-canh`) và hai khóa quyền `content.trend_template.*`.
 
+## Tạm giữ credit cho tác tử (`V2026.12.12.100`)
+
+```mermaid
+erDiagram
+  credit_wallet ||--o{ credit_ledger : "user_id (no FK)"
+  credit_wallet ||--o{ credit_reservation : "user_id (no FK)"
+
+  credit_ledger {
+    uuid id PK
+    uuid user_id "no FK"
+    uuid run_id "NULL cho các debit không thuộc workflow run"
+    uuid run_step_id "NULL cho các debit không thuộc workflow step"
+    smallint attempt "DEFAULT 1, CHECK >= 1"
+    varchar kind "grant | debit | refund"
+    bigint amount "CHECK > 0"
+    varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
+    uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
+    uuid scope_id "phạm vi phụ tùy chọn (vd bot_id), no FK"
+    timestamptz created_at
+  }
+  credit_reservation {
+    uuid id PK
+    uuid user_id "no FK"
+    varchar source_kind "vd teammate_turn; partial INDEX khi status = reserved"
+    uuid source_id "no FK"
+    uuid scope_id "tùy chọn (vd bot_id), no FK"
+    bigint reserved_amount "CHECK > 0; trừ nguyên tử khỏi credit_wallet khi tạo"
+    bigint settled_amount "NULL cho tới khi settle; CHECK >= 0 AND <= reserved_amount"
+    varchar status "reserved | settled | released"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+Đặt giữ credit (`reserve`) trừ trực tiếp `reserved_amount` khỏi `credit_wallet` và chèn một hàng `credit_reservation`
+ở trạng thái `reserved` trong một câu SQL CTE nguyên tử. Khi `settle`, phần dư `reserved_amount - actual` được hoàn
+về ví và chỉ ghi một dòng `debit` vào `credit_ledger` khi `actual > 0`. Khi `release`, toàn bộ `reserved_amount` được
+hoàn về ví và không ghi dòng sổ cái nào.
+
+## Teammate core (`V2026.12.12.200`)
+
+```mermaid
+erDiagram
+  teammate_bot ||--o{ teammate_thread : "bot_id, ON DELETE SET NULL"
+  teammate_thread ||--o{ teammate_thread_member : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_thread_member : "bot_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_message : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_message : "bot_id, ON DELETE SET NULL"
+  teammate_thread ||--o{ teammate_turn : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_turn : "bot_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_turn : "parent_turn_id / root_turn_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_tool_call : "turn_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_artifact : "thread_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_artifact : "turn_id, ON DELETE SET NULL"
+  teammate_bot ||--o{ teammate_lesson : "bot_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_lesson : "source_turn_id, ON DELETE SET NULL"
+  teammate_bot ||--o{ teammate_routine : "bot_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_routine : "thread_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_deliverable_comment : "thread_id, ON DELETE CASCADE"
+  teammate_message ||--o{ teammate_message_reaction : "message_id, ON DELETE CASCADE"
+
+  teammate_bot {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    varchar kind "preset | custom"
+    varchar name "non-blank"
+    varchar role_key
+    varchar tone_hue
+    varchar intelligence_tier "fast | standard | pro"
+    text instructions
+    bigint daily_credit_cap "CHECK > 0"
+    boolean is_archived "DEFAULT false"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  teammate_thread {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    uuid bot_id FK
+    varchar kind "dm | group | routine"
+    varchar title
+    varchar visibility "private | space"
+    bigint next_seq "DEFAULT 1, CHECK >= 1"
+    bigint last_read_seq "DEFAULT 0, CHECK >= 0"
+    timestamptz deleted_at
+    timestamptz created_at
+    timestamptz last_activity_at
+  }
+  teammate_thread_member {
+    uuid thread_id PK,FK
+    uuid bot_id PK,FK
+  }
+  teammate_message {
+    uuid id PK
+    uuid thread_id FK "UNIQUE (thread_id, seq)"
+    bigint seq "CHECK >= 1"
+    varchar author_kind "user | bot | system"
+    uuid bot_id FK
+    varchar kind "DEFAULT text"
+    text body
+    jsonb payload
+    uuid turn_id
+    varchar status "streaming | final | stopped | failed"
+    timestamptz created_at
+  }
+  teammate_turn {
+    uuid id PK
+    uuid thread_id FK "partial UNIQUE khi parent_turn_id IS NULL và status đang chạy"
+    uuid bot_id FK
+    uuid owner_id "no FK"
+    uuid parent_turn_id FK
+    uuid root_turn_id FK
+    uuid routine_id
+    varchar status "queued | running | waiting_input | completed | stopped | failed"
+    timestamptz deadline_at
+    boolean stop_requested "DEFAULT false"
+    jsonb turn_facts "DEFAULT []"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  teammate_tool_call {
+    uuid id PK
+    uuid turn_id FK "UNIQUE (turn_id, step_seq)"
+    integer step_seq "CHECK >= 1"
+    varchar tool_name
+    varchar capability
+    jsonb params_json
+    uuid text_ref_id
+    varchar status "queued | running | completed | failed | cancelled"
+    bigint cost_credits "DEFAULT 0, CHECK >= 0"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  teammate_artifact {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid thread_id FK
+    uuid turn_id FK
+    varchar kind
+    varchar title
+    varchar mime_type
+    text content_text
+    jsonb metadata
+    uuid asset_id "media_asset, no FK"
+    timestamptz created_at
+  }
+  teammate_lesson {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    uuid bot_id FK
+    varchar scope "global | space | bot"
+    varchar lesson_key "UNIQUE cùng owner_id, scope, COALESCE(space_id), COALESCE(bot_id)"
+    varchar label
+    text value
+    varchar status "pending | accepted | rejected | superseded"
+    uuid source_turn_id FK
+    timestamptz decided_at
+    timestamptz updated_at
+  }
+  teammate_routine {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid bot_id FK
+    uuid thread_id FK
+    varchar cron_expr
+    varchar timezone "DEFAULT UTC"
+    text prompt
+    bigint per_run_cap "CHECK > 0"
+    boolean enabled "DEFAULT true"
+    timestamptz next_run_at "partial INDEX khi enabled = true"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  teammate_deliverable_comment {
+    uuid id PK
+    uuid thread_id FK
+    uuid asset_id "media_asset, no FK"
+    uuid author_id "app_user, no FK"
+    text body "non-blank"
+    timestamptz created_at
+  }
+  teammate_message_reaction {
+    uuid id PK
+    uuid message_id FK "UNIQUE (message_id, user_id, emoji)"
+    uuid user_id "app_user, no FK"
+    varchar emoji "non-blank"
+    timestamptz created_at
+  }
+```
+
+Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asset`. Partial unique index
+`uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
+`waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |
