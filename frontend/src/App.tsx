@@ -7,9 +7,7 @@ import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
 import { DocsPage } from './app/DocsPage';
-import { demoPagesEnabled } from './app/featureFlags';
 import { HomePage } from './app/HomePage';
-import { IntegrationsPage } from './app/IntegrationsPage';
 import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
@@ -23,8 +21,10 @@ import { EmailUnsubscribePage } from './features/auth/EmailUnsubscribePage';
 import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
 import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
+import { MemoryPage } from './features/chat/memory/MemoryPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
+import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ExplorePage } from './features/marketplace/ExplorePage';
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
@@ -49,6 +49,11 @@ import { LegalVersionPage } from './features/legal/LegalVersionPage';
 import { RunHistoryPage } from './features/runHistory/RunHistoryPage';
 import { BatchDetailPage } from './features/batches/BatchDetailPage';
 import { BatchesPage } from './features/batches/BatchesPage';
+import { AssetDetailPage } from './features/assets/AssetDetailPage';
+import { AssetsPage } from './features/assets/AssetsPage';
+import { EntitiesPage } from './features/entities/EntitiesPage';
+import { EntityDetailPage } from './features/entities/EntityDetailPage';
+import { EntityFormPage } from './features/entities/EntityFormPage';
 import { SchedulesFeatureGate } from './features/schedules/SchedulesFeatureGate';
 import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
@@ -122,6 +127,12 @@ const chatPage = (
 const historyPage = (
   <ChatFeatureGate>
     <HistoryPage />
+  </ChatFeatureGate>
+);
+
+const memoryPage = (
+  <ChatFeatureGate>
+    <MemoryPage />
   </ChatFeatureGate>
 );
 
@@ -215,9 +226,19 @@ export function App() {
               <Route path="runs/batches" element={<BatchesPage />} />
               <Route path="runs/batches/:batchId" element={<BatchDetailPage />} />
               <Route path="runs/:runId" element={<RunProgressPage />} />
-              {demoPagesEnabled() && <Route path="integrations" element={<IntegrationsPage />} />}
+              <Route path="assets" element={<AssetsPage />} />
+              <Route path="assets/:assetId" element={<AssetDetailPage />} />
+              <Route path="entities" element={<EntitiesPage />} />
+              <Route path="entities/new" element={<EntityFormPage key="create" mode="create" />} />
+              <Route path="entities/:entityId" element={<EntityDetailPage />} />
+              <Route
+                path="entities/:entityId/edit"
+                element={<EntityFormPage key="edit" mode="edit" />}
+              />
+              <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
+              <Route path="chat/memory" element={memoryPage} />
               <Route path="chat/:conversationId" element={chatPage} />
               <Route
                 path="drive"

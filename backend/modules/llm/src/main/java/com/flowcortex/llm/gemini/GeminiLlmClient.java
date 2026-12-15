@@ -3,6 +3,7 @@ package com.flowcortex.llm.gemini;
 import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmJsonRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
+import com.flowcortex.llm.gateway.SlotTelemetry;
 import com.flowcortex.llm.gemini.GeminiAttempts.Attempt;
 import com.flowcortex.llm.gemini.GeminiAttempts.Interpreted;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,7 +26,7 @@ final class GeminiLlmClient implements LlmClient {
 
     private final RestClient restClient;
 
-    private final GeminiTelemetry telemetry;
+    private final SlotTelemetry telemetry;
 
     private final String endpoint;
 
@@ -37,7 +38,7 @@ final class GeminiLlmClient implements LlmClient {
             ObservationRegistry observations) {
         this.properties = properties;
         this.restClient = restClient;
-        this.telemetry = new GeminiTelemetry(meters, observations);
+        this.telemetry = new SlotTelemetry(meters, observations);
         this.endpoint = properties.endpoint() + "/models/{model}:generateContent";
     }
 

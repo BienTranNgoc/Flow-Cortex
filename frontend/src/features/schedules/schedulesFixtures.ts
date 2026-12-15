@@ -34,6 +34,10 @@ export function paused(): ScheduleResponse {
   return schedule({ status: 'paused', nextRunAt: null, nextRunLocal: null, pausedAt: '2026-11-02T00:00:00Z' });
 }
 
+export function pausedByTheSystem(reason: ScheduleResponse['pauseReason'] = 'textInputOnly'): ScheduleResponse {
+  return { ...paused(), pauseReason: reason };
+}
+
 export function fire(n: number, overrides: Partial<ScheduleFireResponse> = {}): ScheduleFireResponse {
   return {
     id: `f${n}`,

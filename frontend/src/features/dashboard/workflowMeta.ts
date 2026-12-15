@@ -26,7 +26,7 @@ const ETA_BY_NAME: Array<[RegExp, number]> = [
   [/tiktok|douyin|short|repurpose/i, 90],
   [/echo/i, 30],
   [/fail|deliberate/i, 45],
-  [/product\s*video|product-video|cart/i, 180],
+  [/product\s*video|ad\s*video|ad-video|cart/i, 180],
   [/video|render|extract|probe/i, 75],
   [/audio|sound|tts|speech/i, 60],
 ];
@@ -34,7 +34,7 @@ const ETA_BY_NAME: Array<[RegExp, number]> = [
 const CATEGORY_BY_NAME: Array<[RegExp, WorkflowMeta['category']]> = [
   [/audio|sound|tts|speech/i, 'audio'],
   [/echo|fail|deliberate|demo/i, 'demo'],
-  [/product|cart|render|advert/i, 'production'],
+  [/product|ad\s*video|ad-video|cart|render|advert/i, 'production'],
   [/video|douyin|tiktok|short/i, 'video'],
 ];
 
@@ -43,7 +43,7 @@ const DESCRIPTION_BY_NAME: Array<[RegExp, string]> = [
   [/echo/i, 'dashboard.description.echo'],
   [/fail|deliberate/i, 'dashboard.description.failure'],
   [/douyin|tiktok|repurpose|short/i, 'dashboard.description.repurpose'],
-  [/product\s*video|product-video|cart|render/i, 'dashboard.description.productVideo'],
+  [/product\s*video|ad\s*video|ad-video|cart|render/i, 'dashboard.description.adVideo'],
   [/probe|inspect|check a video/i, 'dashboard.description.probe'],
   [/extract|audio/i, 'dashboard.description.extractAudio'],
 ];

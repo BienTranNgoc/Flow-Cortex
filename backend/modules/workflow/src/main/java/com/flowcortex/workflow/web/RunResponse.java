@@ -16,12 +16,12 @@ import java.util.UUID;
  * and {@code insight} are null until the owner gave a verdict and until an insight was written;
  * {@code insightPending} is true while one may still be on its way.
  */
-record RunResponse(
+public record RunResponse(
         UUID id, UUID workflowId, String status, String input, String errorMessage, Instant startedAt,
         Instant finishedAt, List<RunStepResponse> steps, Long chargedCredits, RunFeedbackResponse feedback,
         RunInsightResponse insight, @Schema(requiredMode = RequiredMode.REQUIRED) boolean insightPending) {
 
-    static RunResponse from(RunView view, CreditAccounts credits) {
+    public static RunResponse from(RunView view, CreditAccounts credits) {
         return new RunResponse(view.id(), view.workflowId(), view.status(), view.input(), view.errorMessage(),
                 view.startedAt(), view.finishedAt(), view.steps().stream().map(RunStepResponse::from).toList(),
                 credits.enabled() ? credits.chargedForRun(view.id()) : null,

@@ -3,6 +3,7 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.flowcortex.app.ThreadStatementCounter;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.domain.BatchRun;
@@ -10,7 +11,6 @@ import com.flowcortex.workflow.domain.BatchRunRow;
 import com.flowcortex.workflow.infrastructure.BatchRowCounts;
 import com.flowcortex.workflow.infrastructure.BatchRunRepository;
 import com.flowcortex.workflow.infrastructure.BatchRunRowRepository;
-import jakarta.persistence.EntityManagerFactory;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,8 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The database is shared with every other class of the run, so a test counts only the rows it seeded; the cluster
  * cap is passed as the live rows already present plus the room the test wants.
  */
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest
 class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
 
     private static final Duration LEASE = Duration.ofMinutes(2);
@@ -52,9 +50,6 @@ class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
 
     @Autowired
     private TransactionTemplate transactions;
-
-    @Autowired
-    private EntityManagerFactory entityManagerFactory;
 
     @Test
     void leaseIsTakenByOneCallerUntilItExpires() {
@@ -472,12 +467,11 @@ class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
         seedRow(second, 1, BatchRunRow.FAILED, null, null);
         seedRow(second, 2, BatchRunRow.CANCELLED, null, null);
         seedRow(third, 0, BatchRunRow.COMPLETED, null, null);
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
+        ThreadStatementCounter.reset();
 
         List<BatchRowCounts> counts = rows.countsFor(List.of(first, second, third));
 
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(ThreadStatementCounter.count()).isEqualTo(1);
         assertThat(counts).containsExactlyInAnyOrder(
                 new BatchRowCounts(first, 2, 1, 0, 0, 0),
                 new BatchRowCounts(second, 0, 0, 1, 1, 1),
@@ -562,13 +556,12 @@ class BatchRunRepositoryIT extends AbstractWorkflowModuleIT {
                         + "FROM generate_series(1, 5000) AS n",
                 owner.id(), wanted, unwanted);
         jdbc.execute("ANALYZE batch_run");
-        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
+        ThreadStatementCounter.reset();
 
         Page<BatchRunRepository.BatchWithWorkflowName> page = transactions.execute(status ->
                 batches.findPageByOwner(owner.id(), wanted, "running", PageRequest.of(0, 20)));
 
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        assertThat(ThreadStatementCounter.count()).isEqualTo(2);
         assertThat(page.getContent()).hasSize(20);
         assertThat(page.getTotalElements()).isEqualTo(500);
         String plan = jdbc.queryForObject("EXPLAIN (FORMAT JSON) SELECT b.id FROM batch_run b "

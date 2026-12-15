@@ -7,7 +7,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** An immutable version of the script presented at a Product Video approval checkpoint. */
+/** An immutable version of the script presented at a Ad Video approval checkpoint. */
 @Entity
 @Table(name = "script_revision")
 public class ScriptRevision {

@@ -28,7 +28,7 @@ const ME = {
 } as const;
 const CAPABILITIES: FakeReply = {
   status: 200,
-  body: { mediaEnabled: true, productVideoEnabled: true, productVideoWorkflowId: 'pv' },
+  body: { mediaEnabled: true, adVideoEnabled: true, adVideoWorkflowId: 'pv' },
 };
 
 function routes(list: () => WorkflowResponse[], extra: Record<string, () => FakeReply> = {}) {

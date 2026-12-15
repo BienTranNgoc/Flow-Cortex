@@ -4,7 +4,7 @@ name: compose-smoke
 # origin (scripts/check-admin-csp.sh), starts the whole compose stack and runs
 # scripts/smoke-probe.sh: upload a clip, check it on the worker, download the
 # report, see the run in the admin list, fail a text file with probe_failed, and
-# carry a Product Video run through the fixture provider worker, a script
+# carry an Ad Video run through the fixture provider worker, a script
 # approval and the media worker's render to a downloadable video.
 on:
   workflow_call:
@@ -16,11 +16,12 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The overlay-runtime image (OpenCV, EasyOCR, LaMa, YuNet baked in) is built here too.
+    timeout-minutes: 40
     # Read by `docker compose` over the .env value (off by default) and by the probe,
-    # which runs its Product Video section only when this is true.
+    # which runs its Ad Video section only when this is true.
     env:
-      FLOWCORTEX_PRODUCT_VIDEO_ENABLED: "true"
+      FLOWCORTEX_AD_VIDEO_ENABLED: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -69,6 +70,8 @@ jobs:
             backend.cache-to=type=gha,scope=backend,mode=max
             worker.cache-from=type=gha,scope=worker
             worker.cache-to=type=gha,scope=worker,mode=max
+            overlay-worker.cache-from=type=gha,scope=worker-overlay
+            overlay-worker.cache-to=type=gha,scope=worker-overlay,mode=max
             frontend.cache-from=type=gha,scope=frontend
             frontend.cache-to=type=gha,scope=frontend,mode=max
             admin.cache-from=type=gha,scope=admin
@@ -78,6 +81,8 @@ jobs:
         run: scripts/check-admin-csp.sh
 
       - name: Start the stack
+        # --wait covers every service with a healthcheck, overlay-worker included (it inherits the
+        # media worker's); the timeout leaves room for its large image to start.
         run: SPRING_PROFILES_ACTIVE=dev docker compose up -d --no-build --wait --wait-timeout 300
 
       - name: Admin CSP names the store origin the backend signs for

@@ -92,6 +92,10 @@ module = [
     "tokenizers.*",
     "safetensors.*",
     "huggingface_hub.*",
+    "sam2.*",
+    "hydra.*",
+    "omegaconf.*",
+    "iopath.*",
 ]
 ignore_missing_imports = true
 

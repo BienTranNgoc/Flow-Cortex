@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * {@code {step:HEAD.PATH}}, HEAD a step order (digits) or an exact step name, PATH dotted fields
  * with optional {@code [n]} indexes. Pure: no I/O, no persistence shape.
  */
-final class StepReferences {
+public final class StepReferences {
 
     /** Length of {@code input_ref}'s column; longer text can never have been stored. */
     private static final int MAX_LENGTH = 255;
@@ -29,16 +29,16 @@ final class StepReferences {
 
     private StepReferences() {}
 
-    sealed interface Head permits Order, Name {}
+    public sealed interface Head permits Order, Name {}
 
     /** A positional head; {@code text} is the digits as written, kept for over-long values. */
-    record Order(int value, String text) implements Head {
+    public record Order(int value, String text) implements Head {
         static Order of(int value) {
             return new Order(value, Integer.toString(value));
         }
     }
 
-    record Name(String value) implements Head {}
+    public record Name(String value) implements Head {}
 
     sealed interface Segment permits Field, Index {}
 
@@ -46,7 +46,7 @@ final class StepReferences {
 
     record Index(int position) implements Segment {}
 
-    record Reference(Head head, List<Segment> path) {}
+    public record Reference(Head head, List<Segment> path) {}
 
     record Step(UUID id, int order, String name, String inputRef) {}
 
@@ -60,7 +60,7 @@ final class StepReferences {
     /** {@code detail} is the head as written (order digits or name), or the whole text when malformed. */
     record Problem(Kind kind, String detail) {}
 
-    static Optional<Reference> parse(String inputRef) {
+    public static Optional<Reference> parse(String inputRef) {
         if (inputRef == null || inputRef.length() > MAX_LENGTH) {
             return Optional.empty();
         }

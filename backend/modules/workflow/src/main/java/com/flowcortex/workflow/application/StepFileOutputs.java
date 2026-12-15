@@ -80,19 +80,41 @@ final class StepFileOutputs {
         types.put(HumanSteps.QA_REVIEW, Set.of());
         types.put("align_audio", Set.of("aligned-speech.wav", "alignment-manifest.json"));
         types.put("caption_burn", Set.of("preview.png", "video.mp4"));
+        types.put("clean_overlay", Set.of("clean.png"));
+        types.put("concat_video", Set.of("video.mp4"));
+        types.put("contact_sheet", Set.of("sheet.jpg"));
+        types.put("derive", Set.of("derive.mp4"));
+        types.put("detect_shots", Set.of());
         types.put("echo", Set.of());
         types.put("extract_audio", Set.of("source-audio.wav"));
         types.put("fail", Set.of());
         types.put("fetch_video", Set.of("audio", "video"));
+        types.put("flip", Set.of("flip.mp4"));
         types.put("generate_script", Set.of());
         types.put("generate_speech", Set.of("manifest.json", "speech.wav"));
         types.put("generate_storyboard", Set.of());
         types.put("generate_video", Set.of("clip.mp4", "manifest.json"));
+        types.put("grade_match", Set.of("graded.mp4", "ungraded.mp4"));
+        types.put(ImageGenStepExecutor.TYPE, imageGenNames());
+        types.put("inspect", Set.of());
         types.put("probe", Set.of("video-details.json"));
+        types.put("reframe", Set.of("reframe.mp4"));
         types.put("render_video", Set.of("manifest.json", "video.mp4"));
+        types.put("still", Set.of("still.mp4"));
         types.put("translate", Set.of());
         types.put("tts", Set.of("voice-manifest.json", "voice.wav"));
         types.replaceAll((type, names) -> Collections.unmodifiableSet(new TreeSet<>(names)));
         return Collections.unmodifiableMap(types);
+    }
+
+    /** The name set cannot be variable, so every image-1..4 name in each of the three sniffed formats is declared. */
+    private static Set<String> imageGenNames() {
+        Set<String> names = new TreeSet<>();
+        for (int n = 1; n <= 4; n++) {
+            for (String ext : new String[] {"jpg", "png", "webp"}) {
+                names.add("image-" + n + "." + ext);
+            }
+        }
+        return names;
     }
 }

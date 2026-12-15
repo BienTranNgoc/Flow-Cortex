@@ -18,7 +18,7 @@ class PatRoutePolicyTest {
             "GET,/api/v1/runs",
             "GET,/api/v1/review-tasks/{taskId}/revisions",
             "POST,/api/v1/uploads",
-            "GET,/api/v1/product-videos/{id}",
+            "GET,/api/v1/ad-videos/{id}",
             "GET,/api/v1/credits/balance",
             "GET,/api/v1/auth/me"})
     void allowsTheTableRows(HttpMethod method, String pattern) {

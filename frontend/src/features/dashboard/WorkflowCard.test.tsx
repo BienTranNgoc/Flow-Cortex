@@ -16,9 +16,9 @@ function render(ui: ReactElement) {
   return renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
 }
 
-const PRODUCT_VIDEO: WorkflowResponse = {
+const AD_VIDEO: WorkflowResponse = {
   id: 'wf-pv',
-  name: 'Product Video',
+  name: 'Ad Video',
   visibility: 'public',
   available: true,
   allowFork: false,
@@ -36,7 +36,7 @@ const PRODUCT_VIDEO: WorkflowResponse = {
 
 describe('WorkflowCard in English', () => {
   it('says "step" for one step and "steps" for several', () => {
-    const single = { ...PRODUCT_VIDEO, steps: (PRODUCT_VIDEO.steps ?? []).slice(0, 1) };
+    const single = { ...AD_VIDEO, steps: (AD_VIDEO.steps ?? []).slice(0, 1) };
     const { unmount } = render(
       <MemoryRouter>
         <WorkflowCard workflow={single} />
@@ -47,7 +47,7 @@ describe('WorkflowCard in English', () => {
 
     render(
       <MemoryRouter>
-        <WorkflowCard workflow={PRODUCT_VIDEO} />
+        <WorkflowCard workflow={AD_VIDEO} />
       </MemoryRouter>,
     );
     expect(screen.getByText('3 steps')).toBeInTheDocument();
@@ -67,18 +67,18 @@ describe('WorkflowCard in Vietnamese', () => {
   it('renders the status, description, ETA, step count and fallback step name from vi keys', () => {
     render(
       <MemoryRouter>
-        <WorkflowCard workflow={PRODUCT_VIDEO} />
+        <WorkflowCard workflow={AD_VIDEO} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('link', { name: 'Mở Product Video' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mở Ad Video' })).toHaveAttribute(
       'href',
       '/workflows/wf-pv',
     );
     expect(screen.getByText('Được chia sẻ với mọi thành viên')).toBeInTheDocument();
     expect(screen.getByText('Cần duyệt')).toBeInTheDocument();
     expect(
-      screen.getByText('Tạo video sản phẩm trọn gói: kịch bản, giọng đọc và bản kết xuất cuối.'),
+      screen.getByText('Tạo video quảng cáo trọn gói: kịch bản, giọng đọc và bản kết xuất cuối.'),
     ).toBeInTheDocument();
     expect(screen.getByText('~3 phút')).toBeInTheDocument();
     expect(screen.getByText('3 bước')).toBeInTheDocument();
@@ -95,16 +95,16 @@ describe('WorkflowCard anatomy', () => {
   it('puts the media tile first, then title, description and chips', () => {
     const { container } = render(
       <MemoryRouter>
-        <WorkflowCard workflow={PRODUCT_VIDEO} />
+        <WorkflowCard workflow={AD_VIDEO} />
       </MemoryRouter>,
     );
 
-    const link = screen.getByRole('link', { name: 'Open Product Video' });
+    const link = screen.getByRole('link', { name: 'Open Ad Video' });
     const media = link.firstElementChild;
     expect(media).toHaveClass('workflow-card__media');
     expect(media).toContainElement(screen.getByText('script'));
-    const title = screen.getByRole('heading', { name: 'Product Video' });
-    const description = screen.getByText(/Generate a product video end-to-end/);
+    const title = screen.getByRole('heading', { name: 'Ad Video' });
+    const description = screen.getByText(/Generate an ad video end-to-end/);
     const chips = container.querySelector('.workflow-card__chips');
     expect(chips).not.toBeNull();
     expect(follows(media as Node, title)).toBe(true);
@@ -118,13 +118,13 @@ describe('WorkflowCard anatomy', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
-          <Route path="/" element={<WorkflowCard workflow={PRODUCT_VIDEO} />} />
+          <Route path="/" element={<WorkflowCard workflow={AD_VIDEO} />} />
           <Route path="/workflows/:id" element={<p>Detail wf-pv</p>} />
         </Routes>
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('link', { name: 'Open Product Video' }));
+    await user.click(screen.getByRole('link', { name: 'Open Ad Video' }));
 
     expect(screen.getByText('Detail wf-pv')).toBeInTheDocument();
   });
@@ -148,14 +148,14 @@ describe('WorkflowCard save toggle', () => {
     const user = userEvent.setup();
     let answer: (reply: FakeReply) => void = () => {};
     const calls = stubApi({ [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)) });
-    renderCard(PRODUCT_VIDEO);
+    renderCard(AD_VIDEO);
 
-    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    const toggle = screen.getByRole('button', { name: 'Save Ad Video' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await user.click(toggle);
 
     // Pressed before the answer arrives.
-    expect(screen.getByRole('button', { name: 'Remove Product Video from saved' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Remove Ad Video from saved' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -169,11 +169,11 @@ describe('WorkflowCard save toggle', () => {
     const user = userEvent.setup();
     let answer: (reply: FakeReply) => void = () => {};
     const calls = stubApi({ [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)) });
-    renderCard({ ...PRODUCT_VIDEO, bookmarked: true });
+    renderCard({ ...AD_VIDEO, bookmarked: true });
 
-    await user.click(screen.getByRole('button', { name: 'Remove Product Video from saved' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Ad Video from saved' }));
 
-    expect(screen.getByRole('button', { name: 'Save Product Video' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Save Ad Video' })).toHaveAttribute('aria-pressed', 'false');
     await waitFor(() => expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ bookmarked: false }));
     answer({ status: 200, body: { bookmarked: false } });
   });
@@ -184,11 +184,11 @@ describe('WorkflowCard save toggle', () => {
     const calls = stubApi({
       [PUT]: () => new Promise<FakeReply>((resolve) => (answer = resolve)),
     });
-    renderCard(PRODUCT_VIDEO);
+    renderCard(AD_VIDEO);
 
-    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    const toggle = screen.getByRole('button', { name: 'Save Ad Video' });
     await user.click(toggle);
-    const busy = screen.getByRole('button', { name: 'Remove Product Video from saved' });
+    const busy = screen.getByRole('button', { name: 'Remove Ad Video from saved' });
     expect(busy).toHaveAttribute('aria-busy', 'true');
     await user.click(busy);
 
@@ -198,16 +198,16 @@ describe('WorkflowCard save toggle', () => {
   });
 
   it('still renders the toggle for a workflow the member owns', () => {
-    renderCard({ ...PRODUCT_VIDEO, owned: true });
+    renderCard({ ...AD_VIDEO, owned: true });
 
-    expect(screen.getByRole('button', { name: 'Save Product Video' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Ad Video' })).toBeInTheDocument();
   });
 
   it('keeps the toggle outside the link to the workflow', () => {
-    renderCard(PRODUCT_VIDEO);
+    renderCard(AD_VIDEO);
 
-    const link = screen.getByRole('link', { name: 'Open Product Video' });
-    const toggle = screen.getByRole('button', { name: 'Save Product Video' });
+    const link = screen.getByRole('link', { name: 'Open Ad Video' });
+    const toggle = screen.getByRole('button', { name: 'Save Ad Video' });
     expect(link.contains(toggle)).toBe(false);
     expect(link.closest('article')).toContainElement(toggle);
   });

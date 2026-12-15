@@ -5,7 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaControlResponse;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
@@ -54,7 +54,7 @@ class WorkflowJobControlTest {
 
     @Test
     void returnsContinueWhenStepIsRunningAndSiblingHasNotFailed() {
-        WorkflowRun run = new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "{}", NOW);
+        WorkflowRun run = new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "{}", NOW);
         List<RunStep> steps = parallelStepsInFlight();
         when(runs.findById(runId)).thenReturn(Optional.of(run));
         when(runSteps.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(steps);
@@ -65,7 +65,7 @@ class WorkflowJobControlTest {
 
     @Test
     void returnsCancelWhenSiblingClipFailedEvenIfRunIsCancelling() {
-        WorkflowRun run = new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "{}", NOW);
+        WorkflowRun run = new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "{}", NOW);
         List<RunStep> steps = parallelStepsInFlight();
         steps.get(4).markError(null, "provider_request_failed", "boom", NOW);
         run.markError("boom", NOW);
@@ -80,7 +80,7 @@ class WorkflowJobControlTest {
 
     @Test
     void returnsDiscardStaleForUnknownJobWrongAttemptOrClosedStep() {
-        WorkflowRun run = new WorkflowRun(runId, ProductVideoWorkflow.ID, ownerId, "{}", NOW);
+        WorkflowRun run = new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "{}", NOW);
         List<RunStep> steps = parallelStepsInFlight();
         steps.get(5).markCompleted(null, "{}", NOW);
         when(runs.findById(runId)).thenReturn(Optional.of(run));

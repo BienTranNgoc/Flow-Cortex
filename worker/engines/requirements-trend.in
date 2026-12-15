@@ -1,7 +1,17 @@
-# Direct pins of the trend (role suggestion) engine; compiled into requirements-trend.txt (see its header).
-# Versions are the set Xood runs RT-DETR with, on the repo's single torch 2.4.0+cpu / numpy 1.26.4 base.
--c requirements-torch-cpu.txt
+# Direct pins of the trend engines (role suggestion and role tracking); compiled into
+# requirements-trend.txt (see its header). The image has its own torch 2.5.1 set because SAM 2
+# declares torch>=2.5.1; the shared base (requirements-torch-cpu.txt, 2.4.0) stays with the audio
+# image. torchaudio is left out: nothing in the trend image uses it.
+# Versions are the set Xood runs RT-DETR and SAM 2 with (requirements-gpu-trend.txt).
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
 transformers==4.46.3
 tokenizers==0.20.3
 safetensors==0.4.5
 huggingface-hub==0.26.5
+hydra-core==1.3.2
+omegaconf==2.3.0
+antlr4-python3-runtime==4.9.3
+iopath==0.1.10
+portalocker
+numpy==1.26.4

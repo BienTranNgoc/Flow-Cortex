@@ -57,6 +57,10 @@ public class WorkflowSchedule {
     @Column(name = "next_run_at", insertable = false, updatable = false)
     private Instant nextRunAt;
 
+    /** Why the system paused the schedule; {@code null} while active and for a member's own pause. */
+    @Column(name = "pause_reason", insertable = false, updatable = false)
+    private String pauseReason;
+
     @Column(name = "input", insertable = false, updatable = false)
     private String input;
 
@@ -119,6 +123,10 @@ public class WorkflowSchedule {
 
     public Instant getNextRunAt() {
         return nextRunAt;
+    }
+
+    public String getPauseReason() {
+        return pauseReason;
     }
 
     public String getInput() {

@@ -40,7 +40,7 @@ class RunRecordsImplTest {
     }
 
     @Test
-    void aProductVideoRunIsTitledByItsProductNameAndHasNoFileName() {
+    void aAdVideoRunIsTitledByItsProductNameAndHasNoFileName() {
         when(queries.findRun(runId)).thenReturn(Optional.of(row("{\"productName\":\"Shoe\"}", "Shoe")));
         when(queries.findSteps(runId)).thenReturn(steps("probe"));
         when(registry.isRemote("probe")).thenReturn(true);

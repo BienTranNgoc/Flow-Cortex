@@ -67,8 +67,6 @@ public final class FalClient {
 
     private static final int UNPROCESSABLE = 422;
 
-    private static final Duration SMALLEST_CALL = Duration.ofMillis(1);
-
     private final VendorHttp http;
 
     private final String authorization;
@@ -132,7 +130,8 @@ public final class FalClient {
 
     /**
      * Waits {@code interval} then reads the status, until {@code COMPLETED} (the job), {@code FAILED} or
-     * {@code ERROR} (rejected), or {@code deadline} has passed (timeout). {@code attempts} applies to each status read.
+     * {@code ERROR} (rejected), or {@code deadline} has passed (timeout; no status is read once it has).
+     * {@code attempts} applies to each status read.
      */
     public VendorResult<Job> poll(Job job, Duration interval, Duration deadline, int attempts) {
         Instant limit = clock.instant().plus(deadline);
@@ -144,8 +143,12 @@ public final class FalClient {
                 return VendorResult.failed(Reason.VENDOR_UNAVAILABLE, "interrupted while polling");
             }
             Duration remaining = Duration.between(clock.instant(), limit);
+            if (remaining.isZero() || remaining.isNegative()) {
+                // The deadline passed while waiting: a read with no time left could only time out for real.
+                return timedOut(job, deadline);
+            }
             Duration callDeadline = remaining.compareTo(settings.queueCallDeadline()) < 0
-                    ? remaining.compareTo(SMALLEST_CALL) < 0 ? SMALLEST_CALL : remaining
+                    ? remaining
                     : settings.queueCallDeadline();
             VendorResult<JobState> state = status(job, attempts, callDeadline);
             if (state instanceof VendorResult.Failed<JobState> failed) {
@@ -155,10 +158,14 @@ public final class FalClient {
                 return new VendorResult.Ok<>(job);
             }
             if (!clock.instant().isBefore(limit)) {
-                return VendorResult.failed(Reason.TIMEOUT, "job " + job.requestId() + " still running after "
-                        + deadline.toSeconds() + " s");
+                return timedOut(job, deadline);
             }
         }
+    }
+
+    private static VendorResult<Job> timedOut(Job job, Duration deadline) {
+        return VendorResult.failed(Reason.TIMEOUT, "job " + job.requestId() + " still running after "
+                + deadline.toSeconds() + " s");
     }
 
     public VendorResult<FalResult> result(Job job) {

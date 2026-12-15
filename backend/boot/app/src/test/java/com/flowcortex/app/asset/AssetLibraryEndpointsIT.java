@@ -466,22 +466,22 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
     void groupsByWorkflowWithUploadsApartAndOrderedByNewest() {
         Member member = member("groups-workflow");
         Instant base = Instant.now().minus(Duration.ofDays(1));
-        UUID productVideo = UUID.randomUUID();
+        UUID adVideo = UUID.randomUUID();
         UUID dub = UUID.randomUUID();
         UUID runOne = UUID.randomUUID();
         UUID runTwo = UUID.randomUUID();
         member.assetOfRun("image", "input a", "upload", null, null, runOne, base);
         member.assetOfRun("image", "input b", "upload", null, null, runOne, base.plusSeconds(1));
-        member.assetOfRun("video", "pv 1", "run", productVideo, "Product video", runOne, base.plusSeconds(10));
-        member.assetOfRun("video", "pv 2", "run", productVideo, "Product video", runOne, base.plusSeconds(11));
-        member.assetOfRun("video", "pv 3", "run", productVideo, "Product video", runTwo, base.plusSeconds(20));
-        member.assetOfRun("video", "pv 4", "run", productVideo, "Product video", runTwo, base.plusSeconds(21));
+        member.assetOfRun("video", "pv 1", "run", adVideo, "Product video", runOne, base.plusSeconds(10));
+        member.assetOfRun("video", "pv 2", "run", adVideo, "Product video", runOne, base.plusSeconds(11));
+        member.assetOfRun("video", "pv 3", "run", adVideo, "Product video", runTwo, base.plusSeconds(20));
+        member.assetOfRun("video", "pv 4", "run", adVideo, "Product video", runTwo, base.plusSeconds(21));
         member.assetOfRun("video", "dub", "run", dub, "Dub", UUID.randomUUID(), base.plusSeconds(30));
 
         GroupPageView page = member.groups("");
 
         assertThat(page.groups()).extracting(GroupView::key)
-                .containsExactly("workflow:" + dub, "workflow:" + productVideo, "upload");
+                .containsExactly("workflow:" + dub, "workflow:" + adVideo, "upload");
         assertThat(page.groups()).extracting(GroupView::title).containsExactly("Dub", "Product video", null);
         assertThat(page.groups()).extracting(GroupView::count).containsExactly(1L, 4L, 2L);
         assertThat(page.groups()).extracting(GroupView::runCount).containsExactly(1L, 2L, 1L);
@@ -534,19 +534,19 @@ class AssetLibraryEndpointsIT extends AbstractWorkflowHttpIT {
     void groupDrillDownTotalEqualsGroupCount() {
         Member member = member("groups-drill");
         Instant base = Instant.now().minus(Duration.ofDays(1));
-        UUID productVideo = UUID.randomUUID();
+        UUID adVideo = UUID.randomUUID();
         for (int i = 0; i < 4; i++) {
-            member.assetOfRun("video", "pv " + i, "run", productVideo, "Product video", UUID.randomUUID(),
+            member.assetOfRun("video", "pv " + i, "run", adVideo, "Product video", UUID.randomUUID(),
                     base.plusSeconds(i));
         }
         member.image("upload", base);
 
         GroupPageView groups = member.groups("");
-        GroupView group = groups.groups().stream().filter(g -> g.key().equals("workflow:" + productVideo))
+        GroupView group = groups.groups().stream().filter(g -> g.key().equals("workflow:" + adVideo))
                 .findFirst().orElseThrow();
-        member.assetOfRun("video", "pv arrived", "run", productVideo, "Product video", UUID.randomUUID(),
+        member.assetOfRun("video", "pv arrived", "run", adVideo, "Product video", UUID.randomUUID(),
                 groups.meta().mark().plusMillis(5));
-        PageView drill = member.page("group=workflow:" + productVideo + "&mark=" + groups.meta().mark());
+        PageView drill = member.page("group=workflow:" + adVideo + "&mark=" + groups.meta().mark());
 
         assertThat(group.count()).isEqualTo(4);
         assertThat(drill.meta().total()).isEqualTo(group.count());

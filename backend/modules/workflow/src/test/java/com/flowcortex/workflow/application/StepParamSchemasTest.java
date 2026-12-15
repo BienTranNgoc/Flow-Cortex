@@ -1,0 +1,303 @@
+package com.flowcortex.workflow.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.workflow.api.IterateStepConfig;
+import com.flowcortex.workflow.api.ParamField;
+import com.flowcortex.workflow.api.StepParamSchema;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** The six declared schemas agree with the rules that check the same configs today. */
+class StepParamSchemasTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String SMILEY = "😀";
+    private static final String UUID_TEXT = UUID.randomUUID().toString();
+    private static final String CONNECTOR = "\"connector\":\"notion-main\"";
+    private static final String CONNECTOR_URL = "https://api.notion.com/v1/users";
+    private static final Set<String> DECLARED = Set.of("workflow.call", "connector.call", "drive.read", "iterate",
+            "fetch_video", "qa.review");
+
+    private static boolean ruleAccepts(String type, String config) {
+        String fault = HumanSteps.QA_REVIEW.equals(type)
+                ? KnownStepTypes.Validator.qaReviewFault(config)
+                : StepConfigRules.fault(type, config);
+        return fault == null;
+    }
+
+    private static boolean schemaAccepts(String type, String config) {
+        try {
+            return ParamContract.violations(StepParamSchemas.schemaOf(type),
+                    config == null ? null : JSON.readTree(config)).isEmpty();
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    /** The rule and the schema give the same verdict on {@code config}. */
+    private static void assertAlike(String type, String config, boolean accepted) {
+        assertThat(ruleAccepts(type, config)).as("rule on %s %s", type, config).isEqualTo(accepted);
+        assertThat(schemaAccepts(type, config)).as("schema on %s %s", type, config).isEqualTo(accepted);
+    }
+
+    private static ParamField field(String type, String key) {
+        return StepParamSchemas.schemaOf(type).fields().stream().filter(f -> f.key().equals(key)).findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void everyConfigTheRulesAcceptPassesTheSchema() {
+        List<String[]> fixtures = List.of(
+                new String[] {"workflow.call", "{\"workflowId\":\"" + UUID_TEXT + "\"}"},
+                new String[] {"connector.call", "{" + CONNECTOR + ",\"url\":\"" + CONNECTOR_URL + "\"}"},
+                new String[] {"connector.call", "{" + CONNECTOR + ",\"method\":\"POST\",\"url\":\"" + CONNECTOR_URL
+                        + "\",\"headers\":{\"X-Trace\":\"a\"},\"body\":{\"a\":1}}"},
+                new String[] {"connector.call", "{" + CONNECTOR + ",\"method\":\"PUT\",\"url\":\"" + CONNECTOR_URL
+                        + "\",\"bodyFromInput\":true}"},
+                new String[] {"drive.read", "{\"folderFromInput\":true}"},
+                new String[] {"drive.read", "{\"folderId\":\"1AbCdEfGhIjK\"}"},
+                new String[] {"drive.read", "{\"folderId\":\"1AbCdEfGhIjK\",\"folderFromInput\":false,\"maxFiles\":50}"},
+                new String[] {"iterate", "{\"child\":{\"type\":\"echo\"}}"},
+                new String[] {"iterate", "{\"child\":{\"type\":\"translate\",\"config\":{\"to\":\"vi\"}},"
+                        + "\"maxItems\":1,\"concurrency\":10,\"onItemError\":\"fail\"}"},
+                new String[] {"fetch_video", null},
+                new String[] {"fetch_video", "{}"},
+                new String[] {"fetch_video", "{\"url\":\"https://youtu.be/abc\",\"quality\":\"720p\",\"extractAudio\":false}"},
+                new String[] {"qa.review", null},
+                new String[] {"qa.review", "{}"},
+                new String[] {"qa.review", "{\"instruction\":\"Ask about tone and audience\"}"});
+
+        for (String[] fixture : fixtures) {
+            assertAlike(fixture[0], fixture[1], true);
+        }
+    }
+
+    @Test
+    void workflowCallIsClosedWithOneRequiredWorkflowIdOfAtMost36() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("workflow.call");
+
+        assertThat(schema.declared()).isTrue();
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).hasSize(1);
+        assertThat(field("workflow.call", "workflowId").kind()).isEqualTo(ParamField.Kind.TEXT);
+        assertThat(field("workflow.call", "workflowId").required()).isTrue();
+        assertThat(field("workflow.call", "workflowId").maxLength()).isEqualTo(36);
+        assertAlike("workflow.call", "{}", false);
+        assertAlike("workflow.call", "{\"workflowId\":5}", false);
+        assertAlike("workflow.call", "{\"workflowId\":\"" + UUID_TEXT + "0\"}", false);
+        assertAlike("workflow.call", "{\"workflowId\":\"" + UUID_TEXT + "\",\"x\":1}", false);
+    }
+
+    @Test
+    void connectorCallDeclaresItsSixKeysWithTheRulesLimits() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("connector.call");
+
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key)
+                .containsExactly("connector", "method", "url", "headers", "body", "bodyFromInput");
+        assertThat(field("connector.call", "connector").required()).isTrue();
+        assertThat(field("connector.call", "url").required()).isTrue();
+        assertThat(field("connector.call", "url").maxLength()).isEqualTo(2048);
+        assertThat(field("connector.call", "method").choices())
+                .containsExactly("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD");
+        assertThat(field("connector.call", "headers").kind()).isEqualTo(ParamField.Kind.MAP);
+        assertThat(field("connector.call", "headers").maxItems()).isEqualTo(10);
+        assertThat(field("connector.call", "body").kind()).isEqualTo(ParamField.Kind.JSON);
+        assertThat(field("connector.call", "bodyFromInput").kind()).isEqualTo(ParamField.Kind.BOOLEAN);
+    }
+
+    @Test
+    void connectorCallBoundsAreAcceptedOrRefusedAlike() {
+        for (String method : List.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD")) {
+            assertAlike("connector.call", "{" + CONNECTOR + ",\"method\":\"" + method + "\",\"url\":\"" + CONNECTOR_URL
+                    + "\"}", true);
+        }
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"method\":\"TRACE\",\"url\":\"" + CONNECTOR_URL + "\"}", false);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + url(2048) + "\"}", true);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + url(2049) + "\"}", false);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + CONNECTOR_URL + "\",\"headers\":"
+                + headers(10) + "}", true);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + CONNECTOR_URL + "\",\"headers\":"
+                + headers(11) + "}", false);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + CONNECTOR_URL + "\",\"bodyFromInput\":\"yes\"}", false);
+        assertAlike("connector.call", "{\"url\":\"" + CONNECTOR_URL + "\"}", false);
+        assertAlike("connector.call", "{" + CONNECTOR + "}", false);
+        assertAlike("connector.call", "{" + CONNECTOR + ",\"url\":\"" + CONNECTOR_URL + "\",\"extra\":1}", false);
+    }
+
+    @Test
+    void driveReadDeclaresNoRequiredFieldAndAcceptsBothSources() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("drive.read");
+
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key).containsExactly("folderId", "folderFromInput", "maxFiles");
+        assertThat(schema.fields()).noneMatch(ParamField::required);
+        assertThat(field("drive.read", "maxFiles").min()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(field("drive.read", "maxFiles").max()).isEqualByComparingTo(BigDecimal.valueOf(50));
+        assertThat(field("drive.read", "maxFiles").defaultValue()).isEqualTo(20);
+        assertAlike("drive.read", "{\"folderFromInput\":true}", true);
+        assertAlike("drive.read", "{\"folderId\":\"1AbCdEfGhIjK\"}", true);
+    }
+
+    @Test
+    void driveReadMaxFilesBoundsAreAcceptedOrRefusedAlike() {
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":0}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":1}", true);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":50}", true);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":51}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":\"3\"}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":2.5}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":\"yes\"}", false);
+        assertAlike("drive.read", "{\"folderFromInput\":true,\"extra\":1}", false);
+    }
+
+    @Test
+    void iterateDeclaresItsKeysDefaultsAndBounds() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("iterate");
+
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key)
+                .containsExactly("child", "maxItems", "concurrency", "onItemError");
+        ParamField child = field("iterate", "child");
+        assertThat(child.kind()).isEqualTo(ParamField.Kind.OBJECT);
+        assertThat(child.required()).isTrue();
+        assertThat(child.closed()).isTrue();
+        assertThat(child.fields()).extracting(ParamField::key).containsExactly("type", "config");
+        assertThat(child.fields().get(0).required()).isTrue();
+        assertThat(child.fields().get(1).kind()).isEqualTo(ParamField.Kind.OBJECT);
+        assertThat(child.fields().get(1).closed()).isFalse();
+        assertThat(field("iterate", "maxItems").defaultValue()).isEqualTo(50);
+        assertThat(field("iterate", "concurrency").defaultValue()).isEqualTo(3);
+        assertThat(field("iterate", "onItemError").defaultValue()).isEqualTo("continue");
+        assertThat(field("iterate", "onItemError").choices()).containsExactly("continue", "fail");
+    }
+
+    @Test
+    void theStaticIterateChildTypeChoicesAreTheClosedChildTypeList() {
+        ParamField type = field("iterate", "child").fields().get(0);
+
+        assertThat(type.kind()).isEqualTo(ParamField.Kind.CHOICE);
+        assertThat(new HashSet<>(type.choices())).isEqualTo(IterateStepConfig.CHILD_TYPES);
+        assertThat(type.choices()).hasSameSizeAs(IterateStepConfig.CHILD_TYPES);
+    }
+
+    @Test
+    void iterateBoundsAndChoicesAreAcceptedOrRefusedAlike() {
+        String child = "{\"type\":\"echo\"}";
+        for (int maxItems : new int[] {0, 1, 50, 51}) {
+            assertAlike("iterate", "{\"child\":" + child + ",\"maxItems\":" + maxItems + "}", maxItems >= 1 && maxItems <= 50);
+        }
+        for (int concurrency : new int[] {0, 1, 10, 11}) {
+            assertAlike("iterate", "{\"child\":" + child + ",\"concurrency\":" + concurrency + "}",
+                    concurrency >= 1 && concurrency <= 10);
+        }
+        assertAlike("iterate", "{\"child\":" + child + ",\"onItemError\":\"continue\"}", true);
+        assertAlike("iterate", "{\"child\":" + child + ",\"onItemError\":\"fail\"}", true);
+        assertAlike("iterate", "{\"child\":" + child + ",\"onItemError\":\"skip\"}", false);
+        for (String type : IterateStepConfig.CHILD_TYPES) {
+            assertAlike("iterate", "{\"child\":{\"type\":\"" + type + "\"}}", true);
+        }
+        assertAlike("iterate", "{\"child\":{\"type\":\"\"}}", false);
+        assertAlike("iterate", "{}", false);
+        assertAlike("iterate", "{\"child\":{\"type\":\"echo\",\"extra\":1}}", false);
+        assertAlike("iterate", "{\"child\":{\"type\":\"echo\",\"config\":[]}}", false);
+        assertAlike("iterate", "{\"child\":" + child + ",\"extra\":1}", false);
+    }
+
+    @Test
+    void fetchVideoDeclaresItsKeysWithTheRulesDefaultsAndChoices() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("fetch_video");
+
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key).containsExactly("url", "quality", "extractAudio");
+        assertThat(schema.fields()).noneMatch(ParamField::required);
+        assertThat(field("fetch_video", "quality").defaultValue()).isEqualTo("best");
+        assertThat(field("fetch_video", "extractAudio").defaultValue()).isEqualTo(true);
+        assertThat(new HashSet<>(field("fetch_video", "quality").choices())).isEqualTo(FetchVideoConfig.QUALITIES);
+        assertThat(field("fetch_video", "quality").choices()).hasSameSizeAs(FetchVideoConfig.QUALITIES);
+        assertThat(field("fetch_video", "url").maxLength()).isEqualTo(com.flowcortex.media.api.MediaJob.MAX_FETCH_URL_LENGTH);
+    }
+
+    @Test
+    void fetchVideoChoicesAndBoundsAreAcceptedOrRefusedAlike() {
+        for (String quality : FetchVideoConfig.QUALITIES) {
+            assertAlike("fetch_video", "{\"quality\":\"" + quality + "\"}", true);
+        }
+        assertAlike("fetch_video", "{\"quality\":\"4k\"}", false);
+        assertAlike("fetch_video", "{\"extractAudio\":true}", true);
+        assertAlike("fetch_video", "{\"extractAudio\":\"yes\"}", false);
+        assertAlike("fetch_video", "{\"url\":\"https://" + "a".repeat(2040) + "\"}", true);
+        assertAlike("fetch_video", "{\"url\":\"https://" + "a".repeat(2041) + "\"}", false);
+        assertAlike("fetch_video", "{\"url\":5}", false);
+        assertAlike("fetch_video", "{\"other\":1}", false);
+    }
+
+    @Test
+    void qaReviewInstructionCountsCodePointsLikeTheRule() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("qa.review");
+
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key).containsExactly("instruction");
+        assertThat(field("qa.review", "instruction").maxLength()).isEqualTo(2000);
+        assertAlike("qa.review", "{\"instruction\":\"" + SMILEY.repeat(2000) + "\"}", true);
+        assertAlike("qa.review", "{\"instruction\":\"" + SMILEY.repeat(2001) + "\"}", false);
+        assertAlike("qa.review", "{\"instruction\":\"" + "a".repeat(2000) + "\"}", true);
+        assertAlike("qa.review", "{\"instruction\":\"" + "a".repeat(2001) + "\"}", false);
+        assertAlike("qa.review", "{\"instruction\":7}", false);
+        assertAlike("qa.review", "{\"other\":1}", false);
+    }
+
+    @Test
+    void everyOtherTypeReadsUndeclared() {
+        for (String type : List.of("echo", "translate", "generate_video", "lipsync_video", "APPROVAL_CHECKPOINT", "nope")) {
+            assertThat(StepParamSchemas.schemaOf(type)).isSameAs(StepParamSchema.undeclared());
+        }
+        assertThat(StepParamSchemas.schemaOf(null)).isSameAs(StepParamSchema.undeclared());
+    }
+
+    @Test
+    void everyHoldableTypeHasExactlyOneSchemaAndOnlyTheSixAreDeclared() {
+        Set<String> holdable = new HashSet<>(new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC())
+                .knownTypes());
+        holdable.addAll(HumanSteps.TYPES);
+        holdable.addAll(List.of("workflow.call", "connector.call", "drive.read", "iterate", "translate", "tts"));
+        List<String> declared = new ArrayList<>();
+
+        for (String type : holdable) {
+            StepParamSchema schema = StepParamSchemas.schemaOf(type);
+            assertThat(schema).as(type).isNotNull();
+            if (schema.declared()) {
+                declared.add(type);
+            }
+        }
+
+        assertThat(declared).containsExactlyInAnyOrderElementsOf(DECLARED);
+        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(DECLARED);
+        assertThat(holdable).containsAll(StepParamSchemas.declaredTypes());
+    }
+
+    private static String url(int length) {
+        String prefix = "https://example.com/";
+        return prefix + "a".repeat(length - prefix.length());
+    }
+
+    private static String headers(int count) {
+        StringBuilder out = new StringBuilder("{");
+        for (int i = 0; i < count; i++) {
+            out.append(i == 0 ? "" : ",").append("\"X-Part-").append(i).append("\":\"v\"");
+        }
+        return out.append('}').toString();
+    }
+}

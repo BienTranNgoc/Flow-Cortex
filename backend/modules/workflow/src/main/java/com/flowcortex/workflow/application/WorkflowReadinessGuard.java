@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(1)
-class WorkflowReadinessGuard implements RunStartGuard {
+public class WorkflowReadinessGuard implements RunStartGuard {
 
     static final String CODE = "WORKFLOW_INCOMPLETE";
 

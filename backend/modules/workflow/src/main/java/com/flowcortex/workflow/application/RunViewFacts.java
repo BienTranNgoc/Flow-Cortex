@@ -14,7 +14,7 @@ import java.util.UUID;
  * of a run view takes it from {@link RunViewFactsFactory#of} and hands it to {@link WorkflowMapper#toRunView}, so no
  * route can answer a step's edit state or the run's {@code insightPending} with a default.
  */
-record RunViewFacts(Map<UUID, StepEdit> steps, boolean insightPending) {
+public record RunViewFacts(Map<UUID, StepEdit> steps, boolean insightPending) {
 
     /** One step's edit state; {@code fields} is empty unless {@code editable}. */
     record StepEdit(boolean editable, List<EditableFieldView> fields, int revision) {

@@ -50,16 +50,19 @@ class TelegramConnectorController {
         this.member = member;
     }
 
+    @Operation(operationId = "readTelegramConnection")
     @GetMapping
     TelegramConnection read(@AuthenticationPrincipal Jwt jwt) {
         return telegram.read(member.id(jwt));
     }
 
+    @Operation(operationId = "connectTelegram")
     @PostMapping("/connect")
     TelegramConnection connect(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody TelegramConnectRequest request) {
         return telegram.connect(member.id(jwt), request.botToken());
     }
 
+    @Operation(operationId = "refreshTelegramChats")
     @PostMapping("/refresh-chats")
     TelegramChatList refreshChats(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody(required = false) TelegramRefreshChatsRequest request) {
@@ -67,6 +70,7 @@ class TelegramConnectorController {
         return telegram.refreshChats(member.id(jwt), body.chatId(), body.title(), body.type());
     }
 
+    @Operation(operationId = "setTelegramDefaultChat")
     @PatchMapping("/default-chat")
     TelegramDefaultChat setDefaultChat(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody TelegramDefaultChatRequest request) {

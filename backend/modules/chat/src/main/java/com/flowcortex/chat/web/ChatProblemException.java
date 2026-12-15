@@ -32,6 +32,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.conversation.notFound"));
     }
 
+    /** 404 {@code chat-memory-fact-not-found}: the fact is missing or belongs to another member, the same either way. */
+    public static ChatProblemException memoryFactNotFound() {
+        return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-memory-fact-not-found",
+                new LocalizedMessage("chat.memory.factNotFound"));
+    }
+
     public static ChatProblemException folderNotFound() {
         return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-folder-not-found",
                 new LocalizedMessage("chat.folder.notFound"));
@@ -84,6 +90,21 @@ public class ChatProblemException extends RuntimeException {
     public static ChatProblemException cardImagesExpired() {
         return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-images-expired",
                 new LocalizedMessage("chat.card.imagesExpired"));
+    }
+
+    /** 409 {@code chat-card-expired}: the card was proposed too long ago to confirm; the member asks again. */
+    public static ChatProblemException cardExpired() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-expired",
+                new LocalizedMessage("chat.card.expired"));
+    }
+
+    /**
+     * 409 {@code chat-card-estimate-changed}: the run costs something else than the card said; {@code estimate}
+     * is the price now ({@code totalCredits} and {@code steps}), and no run was started.
+     */
+    public static ChatProblemException cardEstimateChanged(Map<String, Object> estimate) {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-card-estimate-changed",
+                new LocalizedMessage("chat.card.estimateChanged")).with("estimate", estimate);
     }
 
     /** 429 {@code chat-quota} for a day limit; {@code resumeAt} is the next 00:00 Asia/Ho_Chi_Minh. */

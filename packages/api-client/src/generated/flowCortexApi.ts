@@ -111,6 +111,20 @@ export const ScheduleResponseStatus = {
   paused: 'paused',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleResponsePauseReason =
+  (typeof ScheduleResponsePauseReason)[keyof typeof ScheduleResponsePauseReason] | null;
+
+export const ScheduleResponsePauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
 export interface ScheduleResponse {
   id: string;
   workflowId: string;
@@ -124,6 +138,8 @@ export interface ScheduleResponse {
   status: ScheduleResponseStatus;
   /** @nullable */
   pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleResponsePauseReason;
   /** @nullable */
   nextRunAt?: string | null;
   /** @nullable */
@@ -1168,15 +1184,25 @@ export interface CatalogCapabilityRequest {
   uiIcon?: string;
 }
 
+export interface CatalogResolution {
+  status: string;
+  /** @nullable */
+  modelKey?: string | null;
+  runnableModelKeys: string[];
+}
+
 export interface CatalogCapability {
   capability: string;
   category: string;
   uiGroup: string;
   /** @nullable */
   uiIcon?: string | null;
+  enabled: boolean;
   registered: boolean;
+  modelRouted: boolean;
   modelCount: number;
   enabledModelCount: number;
+  resolution: CatalogResolution;
   createdAt: string;
   updatedAt: string;
 }
@@ -1204,7 +1230,19 @@ export interface CatalogModelReplaceRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
+
+export type CatalogModelAdapterStatus =
+  (typeof CatalogModelAdapterStatus)[keyof typeof CatalogModelAdapterStatus];
+
+export const CatalogModelAdapterStatus = {
+  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
+  READY: 'READY',
+} as const;
 
 export type ModelDescriptorInputModalitiesItem =
   (typeof ModelDescriptorInputModalitiesItem)[keyof typeof ModelDescriptorInputModalitiesItem];
@@ -1286,9 +1324,16 @@ export interface CatalogModel {
   enabled: boolean;
   notImplemented: boolean;
   /** @nullable */
+  tier?: string | null;
+  adapterStatus: CatalogModelAdapterStatus;
+  /** @nullable */
   descriptor?: ModelDescriptor;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CatalogCapabilitySwitchRequest {
+  enabled: boolean;
 }
 
 export interface DeletionBlockConditionUpdate {
@@ -2146,98 +2191,6 @@ export interface AnswerReviewTaskRequest {
   answers: AnswerReviewTaskRequestAnswers;
 }
 
-export interface VideoConfig {
-  /** @pattern 9:16 */
-  aspectRatio: string;
-}
-
-export interface ProductVideoRunRequest {
-  /**
-   * @minLength 0
-   * @maxLength 200
-   */
-  productName: string;
-  /**
-   * @minLength 0
-   * @maxLength 4000
-   */
-  description: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  cta?: string;
-  /**
-   * @minLength 0
-   * @maxLength 200
-   */
-  price?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  promotion?: string;
-  /**
-   * @minItems 1
-   * @maxItems 3
-   */
-  uploadIds: string[];
-  video: VideoConfig;
-  acknowledgeCost?: boolean;
-  /** @pattern showroom-v1|mc-v1 */
-  templateId?: string;
-  /** @pattern male|female */
-  voiceGender?: string;
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  mcPresetId?: string;
-  mcUploadId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  backgroundPresetId?: string;
-  backgroundUploadId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  /** @pattern voice_bgm|music_only */
-  audioMode?: string;
-}
-
-export interface RedoProductVideoRequest {
-  /**
-   * @minItems 0
-   * @maxItems 3
-   * @items.exclusiveMinimum 0
-   */
-  redoSteps: number[];
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  acknowledgeCost?: boolean;
-}
-
-export interface RegenerateKeyframeRequest {
-  /**
-   * @minLength 0
-   * @maxLength 64
-   */
-  backgroundPresetId?: string;
-  /**
-   * @minLength 0
-   * @maxLength 500
-   */
-  sceneNote?: string;
-  acknowledgeCost?: boolean;
-}
-
 export interface OnboardingResetResponse {
   completed: boolean;
 }
@@ -3039,7 +2992,7 @@ export interface ChatMessageSent {
   assistantMessageId?: string;
 }
 
-export interface ChatCardProductVideo {
+export interface ChatCardAdVideo {
   productName?: string;
   description?: string;
   cta?: string;
@@ -3049,7 +3002,7 @@ export interface ChatCardProductVideo {
 
 export interface ChatCardConfirm {
   acknowledgeCost?: boolean;
-  productVideo?: ChatCardProductVideo;
+  adVideo?: ChatCardAdVideo;
   /** @maxItems 10 */
   attachments?: Attachment[];
 }
@@ -3907,6 +3860,8 @@ export interface CatalogModelCreateRequest {
   mode: string;
   enabled?: boolean;
   notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
 }
 
 export interface AdminAccountResponse {
@@ -3919,6 +3874,98 @@ export interface AdminAccountResponse {
   adminDisabled: boolean;
   adminDisabledAt?: string;
   createdAt: string;
+}
+
+export interface VideoConfig {
+  /** @pattern 9:16 */
+  aspectRatio: string;
+}
+
+export interface AdVideoRunRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @minLength 0
+   * @maxLength 4000
+   */
+  description: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  cta?: string;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  price?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  promotion?: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  uploadIds: string[];
+  video: VideoConfig;
+  acknowledgeCost?: boolean;
+  /** @pattern showroom-v1|mc-v1 */
+  templateId?: string;
+  /** @pattern male|female */
+  voiceGender?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  mcPresetId?: string;
+  mcUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  backgroundUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  /** @pattern voice_bgm|music_only */
+  audioMode?: string;
+}
+
+export interface RedoAdVideoRequest {
+  /**
+   * @minItems 0
+   * @maxItems 3
+   * @items.exclusiveMinimum 0
+   */
+  redoSteps: number[];
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
+}
+
+export interface RegenerateKeyframeRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
 }
 
 /**
@@ -3984,6 +4031,11 @@ export interface UpdateStepRequest {
    */
   inputRef?: string;
   config?: JsonNode;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  type?: string;
 }
 
 export interface PublishedVersionRequest {
@@ -4065,6 +4117,20 @@ export interface UpdateDriveItemRequest {
   name?: string;
   semanticRole?: string;
   textValue?: string;
+}
+
+export interface UsageRequest {
+  usageEnabled: boolean;
+}
+
+export interface ConnectorListItem {
+  provider?: string;
+  kind?: string;
+  state?: string;
+  account?: string;
+  usageEnabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface TelegramDefaultChatRequest {
@@ -4786,6 +4852,80 @@ export interface SupportAssistantConversation {
   messages: SupportAssistantHistoryMessage[];
 }
 
+export interface ParamField {
+  key: string;
+  kind: string;
+  required: boolean;
+  /** @nullable */
+  choices: string[] | null;
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+  /** @nullable */
+  maxLength: number | null;
+  /** @nullable */
+  maxItems: number | null;
+  /** A JSON scalar, or null when none */
+  default: unknown;
+  /** @nullable */
+  closed: boolean | null;
+  fields: ParamField[];
+}
+
+export interface StepModelOption {
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel: string | null;
+  /** @nullable */
+  makerLabel: string | null;
+  /** @nullable */
+  tier: string | null;
+}
+
+export interface StepParamSchema {
+  declared: boolean;
+  closed: boolean;
+  fields: ParamField[];
+}
+
+export interface StepPin {
+  models: StepModelOption[];
+  tiers: string[];
+}
+
+/**
+ * @nullable
+ */
+export type StepPriceRowDimensions = { [key: string]: unknown } | null;
+
+export interface StepPriceRow {
+  unit: string;
+  providerKey: string;
+  /** @nullable */
+  modelKey: string | null;
+  /** @nullable */
+  dimensions: StepPriceRowDimensions;
+  creditsPerUnit: number;
+  charged: boolean;
+}
+
+export interface StepPriceTable {
+  estimatorKind: string;
+  /** @nullable */
+  creditsPerRun: number | null;
+  rows: StepPriceRow[];
+}
+
+export interface StepType {
+  type: string;
+  schema: StepParamSchema;
+  pin: StepPin;
+  /** @nullable */
+  prices: StepPriceTable;
+}
+
 export type ScheduleListItemFrequency =
   (typeof ScheduleListItemFrequency)[keyof typeof ScheduleListItemFrequency];
 
@@ -4819,6 +4959,20 @@ export const ScheduleListItemStatus = {
   paused: 'paused',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ScheduleListItemPauseReason =
+  (typeof ScheduleListItemPauseReason)[keyof typeof ScheduleListItemPauseReason] | null;
+
+export const ScheduleListItemPauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
 export interface ScheduleListItem {
   id: string;
   workflowId: string;
@@ -4833,6 +4987,8 @@ export interface ScheduleListItem {
   status: ScheduleListItemStatus;
   /** @nullable */
   pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleListItemPauseReason;
   /** @nullable */
   nextRunAt?: string | null;
   /** @nullable */
@@ -4964,35 +5120,6 @@ export interface RunTrayResponse {
 export interface CurrentImages {
   avatar?: ProfileImageView;
   cover?: ProfileImageView;
-}
-
-export interface BackgroundPreset {
-  id?: string;
-  imageUrl?: string;
-  resourcePath?: string;
-}
-
-export interface McPreset {
-  id?: string;
-  voiceGender?: string;
-  imageUrl?: string;
-  resourcePath?: string;
-}
-
-export interface TemplateSpec {
-  id?: string;
-  version?: number;
-  estimatedCredits?: number;
-  maxProductImages?: number;
-  requiredRoles?: string[];
-  optionalRoles?: string[];
-  available?: boolean;
-}
-
-export interface TemplatesResponse {
-  templates?: TemplateSpec[];
-  mcPresets?: McPreset[];
-  backgroundPresets?: BackgroundPreset[];
 }
 
 export interface OnboardingSampleWorkflow {
@@ -5624,6 +5751,43 @@ export interface GoogleHealth {
   reason?: string;
 }
 
+export interface ConnectorDirectoryEntry {
+  key?: string;
+  label?: string;
+  auth?: string;
+  state?: string;
+}
+
+/**
+ * neutral when the stage could not be read
+ */
+export type ChatOpeningStage = (typeof ChatOpeningStage)[keyof typeof ChatOpeningStage];
+
+export const ChatOpeningStage = {
+  new: 'new',
+  activating: 'activating',
+  returning: 'returning',
+  neutral: 'neutral',
+} as const;
+
+export interface ChatOpening {
+  /** neutral when the stage could not be read */
+  stage?: ChatOpeningStage;
+}
+
+export interface ChatMemoryFact {
+  id?: string;
+  label?: string;
+  value?: string;
+  updatedAt?: string;
+}
+
+export interface ChatMemoryList {
+  items?: ChatMemoryFact[];
+  /** Whether the assistant is learning new facts; the list shows and deletes either way */
+  enabled?: boolean;
+}
+
 export interface ChatFolderList {
   items?: ChatFolder[];
 }
@@ -5665,8 +5829,8 @@ export interface ChatConversationCounts {
 
 export interface CapabilitiesResponse {
   mediaEnabled?: boolean;
-  productVideoEnabled?: boolean;
-  productVideoWorkflowId?: string;
+  adVideoEnabled?: boolean;
+  adVideoWorkflowId?: string;
 }
 
 export interface BuilderSummaryResponse {
@@ -6837,6 +7001,35 @@ export interface PageViewAdminAccountResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface BackgroundPreset {
+  id?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface McPreset {
+  id?: string;
+  voiceGender?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface TemplateSpec {
+  id?: string;
+  version?: number;
+  estimatedCredits?: number;
+  maxProductImages?: number;
+  requiredRoles?: string[];
+  optionalRoles?: string[];
+  available?: boolean;
+}
+
+export interface TemplatesResponse {
+  templates?: TemplateSpec[];
+  mcPresets?: McPreset[];
+  backgroundPresets?: BackgroundPreset[];
 }
 
 export interface Metadata {
@@ -11664,6 +11857,73 @@ export const deleteAdminAiCatalogModel = async (
   );
 };
 
+export type switchAdminAiCatalogCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type switchAdminAiCatalogCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type switchAdminAiCatalogCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type switchAdminAiCatalogCapabilityResponseSuccess =
+  switchAdminAiCatalogCapabilityResponse200 & {
+    headers: Headers;
+  };
+export type switchAdminAiCatalogCapabilityResponseError = (
+  switchAdminAiCatalogCapabilityResponse400 | switchAdminAiCatalogCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type switchAdminAiCatalogCapabilityResponse =
+  switchAdminAiCatalogCapabilityResponseSuccess | switchAdminAiCatalogCapabilityResponseError;
+
+export const getSwitchAdminAiCatalogCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/enabled`;
+};
+
+export const switchAdminAiCatalogCapability = async (
+  capability: string,
+  catalogCapabilitySwitchRequest: CatalogCapabilitySwitchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<switchAdminAiCatalogCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<switchAdminAiCatalogCapabilityResponse>(
+    getSwitchAdminAiCatalogCapabilityUrl(capability),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogCapabilitySwitchRequest),
+    },
+  );
+};
+
 export type updateAdminDeletionBlockConditionResponse200 = {
   data: DeletionBlockConditionView;
   status: 200;
@@ -15110,287 +15370,6 @@ export const requestProfileImageUpload = async (
   });
 };
 
-export type startProductVideoRunResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type startProductVideoRunResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type startProductVideoRunResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type startProductVideoRunResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type startProductVideoRunResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type startProductVideoRunResponseSuccess = startProductVideoRunResponse200 & {
-  headers: Headers;
-};
-export type startProductVideoRunResponseError = (
-  | startProductVideoRunResponse400
-  | startProductVideoRunResponse409
-  | startProductVideoRunResponse422
-  | startProductVideoRunResponse429
-) & {
-  headers: Headers;
-};
-
-export type startProductVideoRunResponse =
-  startProductVideoRunResponseSuccess | startProductVideoRunResponseError;
-
-export const getStartProductVideoRunUrl = () => {
-  return `/api/v1/product-videos/runs`;
-};
-
-export const startProductVideoRun = async (
-  productVideoRunRequest: ProductVideoRunRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<startProductVideoRunResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<startProductVideoRunResponse>(getStartProductVideoRunUrl(), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(productVideoRunRequest),
-  });
-};
-
-export type reopenProductVideoScriptResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type reopenProductVideoScriptResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type reopenProductVideoScriptResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type reopenProductVideoScriptResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type reopenProductVideoScriptResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type reopenProductVideoScriptResponseSuccess = reopenProductVideoScriptResponse200 & {
-  headers: Headers;
-};
-export type reopenProductVideoScriptResponseError = (
-  | reopenProductVideoScriptResponse400
-  | reopenProductVideoScriptResponse409
-  | reopenProductVideoScriptResponse422
-  | reopenProductVideoScriptResponse429
-) & {
-  headers: Headers;
-};
-
-export type reopenProductVideoScriptResponse =
-  reopenProductVideoScriptResponseSuccess | reopenProductVideoScriptResponseError;
-
-export const getReopenProductVideoScriptUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/script/reopen`;
-};
-
-export const reopenProductVideoScript = async (
-  runId: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<reopenProductVideoScriptResponse> => {
-  return customFetch<reopenProductVideoScriptResponse>(getReopenProductVideoScriptUrl(runId), {
-    ...options,
-    method: 'POST',
-  });
-};
-
-export type redoProductVideoStepsResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type redoProductVideoStepsResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type redoProductVideoStepsResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type redoProductVideoStepsResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type redoProductVideoStepsResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type redoProductVideoStepsResponseSuccess = redoProductVideoStepsResponse200 & {
-  headers: Headers;
-};
-export type redoProductVideoStepsResponseError = (
-  | redoProductVideoStepsResponse400
-  | redoProductVideoStepsResponse409
-  | redoProductVideoStepsResponse422
-  | redoProductVideoStepsResponse429
-) & {
-  headers: Headers;
-};
-
-export type redoProductVideoStepsResponse =
-  redoProductVideoStepsResponseSuccess | redoProductVideoStepsResponseError;
-
-export const getRedoProductVideoStepsUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/redo`;
-};
-
-export const redoProductVideoSteps = async (
-  runId: string,
-  redoProductVideoRequest: RedoProductVideoRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<redoProductVideoStepsResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<redoProductVideoStepsResponse>(getRedoProductVideoStepsUrl(runId), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(redoProductVideoRequest),
-  });
-};
-
-export type regenerateKeyframeResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type regenerateKeyframeResponse400 = {
-  data: IdempotencyKeyInvalidResponse;
-  status: 400;
-};
-
-export type regenerateKeyframeResponse409 = {
-  data: IdempotencyInProgressResponse;
-  status: 409;
-};
-
-export type regenerateKeyframeResponse422 = {
-  data: IdempotencyKeyReusedResponse;
-  status: 422;
-};
-
-export type regenerateKeyframeResponse429 = {
-  data: ApiTokenDailyLimitResponse;
-  status: 429;
-};
-
-export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
-  headers: Headers;
-};
-export type regenerateKeyframeResponseError = (
-  | regenerateKeyframeResponse400
-  | regenerateKeyframeResponse409
-  | regenerateKeyframeResponse422
-  | regenerateKeyframeResponse429
-) & {
-  headers: Headers;
-};
-
-export type regenerateKeyframeResponse =
-  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
-
-export const getRegenerateKeyframeUrl = (runId: string) => {
-  return `/api/v1/product-videos/runs/${runId}/keyframes/regenerate`;
-};
-
-export const regenerateKeyframe = async (
-  runId: string,
-  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<regenerateKeyframeResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(regenerateKeyframeRequest),
-  });
-};
-
 export type resetOnboardingResponse200 = {
   data: OnboardingResetResponse;
   status: 200;
@@ -17323,24 +17302,24 @@ export const recommendJobsForCv = async (
   });
 };
 
-export type refreshChatsResponse200 = {
+export type refreshTelegramChatsResponse200 = {
   data: TelegramChatList;
   status: 200;
 };
 
-export type refreshChatsResponseSuccess = refreshChatsResponse200 & {
+export type refreshTelegramChatsResponseSuccess = refreshTelegramChatsResponse200 & {
   headers: Headers;
 };
-export type refreshChatsResponse = refreshChatsResponseSuccess;
+export type refreshTelegramChatsResponse = refreshTelegramChatsResponseSuccess;
 
-export const getRefreshChatsUrl = () => {
+export const getRefreshTelegramChatsUrl = () => {
   return `/api/v1/connectors/telegram/refresh-chats`;
 };
 
-export const refreshChats = async (
+export const refreshTelegramChats = async (
   telegramRefreshChatsRequest?: TelegramRefreshChatsRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<refreshChatsResponse> => {
+): Promise<refreshTelegramChatsResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17360,7 +17339,7 @@ export const refreshChats = async (
     }
     return headers;
   };
-  return customFetch<refreshChatsResponse>(getRefreshChatsUrl(), {
+  return customFetch<refreshTelegramChatsResponse>(getRefreshTelegramChatsUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17368,24 +17347,24 @@ export const refreshChats = async (
   });
 };
 
-export type connectResponse200 = {
+export type connectTelegramResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type connectResponseSuccess = connectResponse200 & {
+export type connectTelegramResponseSuccess = connectTelegramResponse200 & {
   headers: Headers;
 };
-export type connectResponse = connectResponseSuccess;
+export type connectTelegramResponse = connectTelegramResponseSuccess;
 
-export const getConnectUrl = () => {
+export const getConnectTelegramUrl = () => {
   return `/api/v1/connectors/telegram/connect`;
 };
 
-export const connect = async (
+export const connectTelegram = async (
   telegramConnectRequest: TelegramConnectRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<connectResponse> => {
+): Promise<connectTelegramResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17405,7 +17384,7 @@ export const connect = async (
     }
     return headers;
   };
-  return customFetch<connectResponse>(getConnectUrl(), {
+  return customFetch<connectTelegramResponse>(getConnectTelegramUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -17436,24 +17415,24 @@ export const listHttpConnectors = async (
   });
 };
 
-export type saveResponse200 = {
+export type saveHttpConnectorResponse200 = {
   data: Saved;
   status: 200;
 };
 
-export type saveResponseSuccess = saveResponse200 & {
+export type saveHttpConnectorResponseSuccess = saveHttpConnectorResponse200 & {
   headers: Headers;
 };
-export type saveResponse = saveResponseSuccess;
+export type saveHttpConnectorResponse = saveHttpConnectorResponseSuccess;
 
-export const getSaveUrl = () => {
+export const getSaveHttpConnectorUrl = () => {
   return `/api/v1/connectors/http`;
 };
 
-export const save = async (
+export const saveHttpConnector = async (
   saveRequest: SaveRequest,
   options?: Parameters<typeof customFetch>[1],
-): Promise<saveResponse> => {
+): Promise<saveHttpConnectorResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -17473,7 +17452,7 @@ export const save = async (
     }
     return headers;
   };
-  return customFetch<saveResponse>(getSaveUrl(), {
+  return customFetch<saveHttpConnectorResponse>(getSaveHttpConnectorUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -21682,6 +21661,286 @@ export const activateAdminAccount = async (
   });
 };
 
+export type startAdVideoRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type startAdVideoRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type startAdVideoRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type startAdVideoRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type startAdVideoRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type startAdVideoRunResponseSuccess = startAdVideoRunResponse200 & {
+  headers: Headers;
+};
+export type startAdVideoRunResponseError = (
+  | startAdVideoRunResponse400
+  | startAdVideoRunResponse409
+  | startAdVideoRunResponse422
+  | startAdVideoRunResponse429
+) & {
+  headers: Headers;
+};
+
+export type startAdVideoRunResponse = startAdVideoRunResponseSuccess | startAdVideoRunResponseError;
+
+export const getStartAdVideoRunUrl = () => {
+  return `/api/v1/ad-videos/runs`;
+};
+
+export const startAdVideoRun = async (
+  adVideoRunRequest: AdVideoRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startAdVideoRunResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<startAdVideoRunResponse>(getStartAdVideoRunUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adVideoRunRequest),
+  });
+};
+
+export type reopenAdVideoScriptResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type reopenAdVideoScriptResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reopenAdVideoScriptResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reopenAdVideoScriptResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type reopenAdVideoScriptResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reopenAdVideoScriptResponseSuccess = reopenAdVideoScriptResponse200 & {
+  headers: Headers;
+};
+export type reopenAdVideoScriptResponseError = (
+  | reopenAdVideoScriptResponse400
+  | reopenAdVideoScriptResponse409
+  | reopenAdVideoScriptResponse422
+  | reopenAdVideoScriptResponse429
+) & {
+  headers: Headers;
+};
+
+export type reopenAdVideoScriptResponse =
+  reopenAdVideoScriptResponseSuccess | reopenAdVideoScriptResponseError;
+
+export const getReopenAdVideoScriptUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/script/reopen`;
+};
+
+export const reopenAdVideoScript = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reopenAdVideoScriptResponse> => {
+  return customFetch<reopenAdVideoScriptResponse>(getReopenAdVideoScriptUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type redoAdVideoStepsResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type redoAdVideoStepsResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type redoAdVideoStepsResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type redoAdVideoStepsResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type redoAdVideoStepsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type redoAdVideoStepsResponseSuccess = redoAdVideoStepsResponse200 & {
+  headers: Headers;
+};
+export type redoAdVideoStepsResponseError = (
+  | redoAdVideoStepsResponse400
+  | redoAdVideoStepsResponse409
+  | redoAdVideoStepsResponse422
+  | redoAdVideoStepsResponse429
+) & {
+  headers: Headers;
+};
+
+export type redoAdVideoStepsResponse =
+  redoAdVideoStepsResponseSuccess | redoAdVideoStepsResponseError;
+
+export const getRedoAdVideoStepsUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/redo`;
+};
+
+export const redoAdVideoSteps = async (
+  runId: string,
+  redoAdVideoRequest: RedoAdVideoRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<redoAdVideoStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<redoAdVideoStepsResponse>(getRedoAdVideoStepsUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(redoAdVideoRequest),
+  });
+};
+
+export type regenerateKeyframeResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type regenerateKeyframeResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateKeyframeResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type regenerateKeyframeResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateKeyframeResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
+  headers: Headers;
+};
+export type regenerateKeyframeResponseError = (
+  | regenerateKeyframeResponse400
+  | regenerateKeyframeResponse409
+  | regenerateKeyframeResponse422
+  | regenerateKeyframeResponse429
+) & {
+  headers: Headers;
+};
+
+export type regenerateKeyframeResponse =
+  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
+
+export const getRegenerateKeyframeUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/keyframes/regenerate`;
+};
+
+export const regenerateKeyframe = async (
+  runId: string,
+  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateKeyframeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(regenerateKeyframeRequest),
+  });
+};
+
 export type getWorkflowResponse200 = {
   data: WorkflowResponse;
   status: 200;
@@ -22856,24 +23115,79 @@ export const updateDriveItem = async (
   });
 };
 
-export type setDefaultChatResponse200 = {
-  data: TelegramDefaultChat;
+export type disconnectConnectorResponse200 = {
+  data: void;
   status: 200;
 };
 
-export type setDefaultChatResponseSuccess = setDefaultChatResponse200 & {
+export type disconnectConnectorResponseSuccess = disconnectConnectorResponse200 & {
   headers: Headers;
 };
-export type setDefaultChatResponse = setDefaultChatResponseSuccess;
+export type disconnectConnectorResponse = disconnectConnectorResponseSuccess;
 
-export const getSetDefaultChatUrl = () => {
-  return `/api/v1/connectors/telegram/default-chat`;
+export const getDisconnectConnectorUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
 };
 
-export const setDefaultChat = async (
-  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+export const disconnectConnector = async (
+  provider: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<setDefaultChatResponse> => {
+): Promise<disconnectConnectorResponse> => {
+  return customFetch<disconnectConnectorResponse>(getDisconnectConnectorUrl(provider), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setConnectorUsageResponse200 = {
+  data: ConnectorListItem;
+  status: 200;
+};
+
+export type setConnectorUsageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setConnectorUsageResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setConnectorUsageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setConnectorUsageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type setConnectorUsageResponseSuccess = setConnectorUsageResponse200 & {
+  headers: Headers;
+};
+export type setConnectorUsageResponseError = (
+  | setConnectorUsageResponse400
+  | setConnectorUsageResponse403
+  | setConnectorUsageResponse404
+  | setConnectorUsageResponse503
+) & {
+  headers: Headers;
+};
+
+export type setConnectorUsageResponse =
+  setConnectorUsageResponseSuccess | setConnectorUsageResponseError;
+
+export const getSetConnectorUsageUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
+};
+
+export const setConnectorUsage = async (
+  provider: string,
+  usageRequest: UsageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setConnectorUsageResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -22893,7 +23207,52 @@ export const setDefaultChat = async (
     }
     return headers;
   };
-  return customFetch<setDefaultChatResponse>(getSetDefaultChatUrl(), {
+  return customFetch<setConnectorUsageResponse>(getSetConnectorUsageUrl(provider), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usageRequest),
+  });
+};
+
+export type setTelegramDefaultChatResponse200 = {
+  data: TelegramDefaultChat;
+  status: 200;
+};
+
+export type setTelegramDefaultChatResponseSuccess = setTelegramDefaultChatResponse200 & {
+  headers: Headers;
+};
+export type setTelegramDefaultChatResponse = setTelegramDefaultChatResponseSuccess;
+
+export const getSetTelegramDefaultChatUrl = () => {
+  return `/api/v1/connectors/telegram/default-chat`;
+};
+
+export const setTelegramDefaultChat = async (
+  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setTelegramDefaultChatResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setTelegramDefaultChatResponse>(getSetTelegramDefaultChatUrl(), {
     ...options,
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
@@ -25360,6 +25719,38 @@ export const getSupportAssistantLatestConversation = async (
   );
 };
 
+export type getStepTypesResponse200 = {
+  data: StepType[];
+  status: 200;
+};
+
+export type getStepTypesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getStepTypesResponseSuccess = getStepTypesResponse200 & {
+  headers: Headers;
+};
+export type getStepTypesResponseError = getStepTypesResponse401 & {
+  headers: Headers;
+};
+
+export type getStepTypesResponse = getStepTypesResponseSuccess | getStepTypesResponseError;
+
+export const getGetStepTypesUrl = () => {
+  return `/api/v1/step-types`;
+};
+
+export const getStepTypes = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getStepTypesResponse> => {
+  return customFetch<getStepTypesResponse>(getGetStepTypesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type listSchedulesResponse200 = {
   data: PageViewScheduleListItem;
   status: 200;
@@ -25783,54 +26174,6 @@ export const getCurrentProfileImages = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getCurrentProfileImagesResponse> => {
   return customFetch<getCurrentProfileImagesResponse>(getGetCurrentProfileImagesUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type listTemplatesResponse200 = {
-  data: TemplatesResponse;
-  status: 200;
-};
-
-export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
-  headers: Headers;
-};
-export type listTemplatesResponse = listTemplatesResponseSuccess;
-
-export const getListTemplatesUrl = () => {
-  return `/api/v1/product-videos/templates`;
-};
-
-export const listTemplates = async (
-  options?: Parameters<typeof customFetch>[1],
-): Promise<listTemplatesResponse> => {
-  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
-    ...options,
-    method: 'GET',
-  });
-};
-
-export type getPresetImageResponse200 = {
-  data: Blob;
-  status: 200;
-};
-
-export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
-  headers: Headers;
-};
-export type getPresetImageResponse = getPresetImageResponseSuccess;
-
-export const getGetPresetImageUrl = (category: string, id: string) => {
-  return `/api/v1/product-videos/presets/${category}/${id}`;
-};
-
-export const getPresetImage = async (
-  category: string,
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<getPresetImageResponse> => {
-  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
     ...options,
     method: 'GET',
   });
@@ -26890,22 +27233,56 @@ export const getContentDocumentPublication = async (
   );
 };
 
-export type readResponse200 = {
+export type listConnectorsResponse200 = {
+  data: ConnectorListItem[];
+  status: 200;
+};
+
+export type listConnectorsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorsResponseSuccess = listConnectorsResponse200 & {
+  headers: Headers;
+};
+export type listConnectorsResponseError = listConnectorsResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorsResponse = listConnectorsResponseSuccess | listConnectorsResponseError;
+
+export const getListConnectorsUrl = () => {
+  return `/api/v1/connectors`;
+};
+
+export const listConnectors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorsResponse> => {
+  return customFetch<listConnectorsResponse>(getListConnectorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type readTelegramConnectionResponse200 = {
   data: TelegramConnection;
   status: 200;
 };
 
-export type readResponseSuccess = readResponse200 & {
+export type readTelegramConnectionResponseSuccess = readTelegramConnectionResponse200 & {
   headers: Headers;
 };
-export type readResponse = readResponseSuccess;
+export type readTelegramConnectionResponse = readTelegramConnectionResponseSuccess;
 
-export const getReadUrl = () => {
+export const getReadTelegramConnectionUrl = () => {
   return `/api/v1/connectors/telegram`;
 };
 
-export const read = async (options?: Parameters<typeof customFetch>[1]): Promise<readResponse> => {
-  return customFetch<readResponse>(getReadUrl(), {
+export const readTelegramConnection = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readTelegramConnectionResponse> => {
+  return customFetch<readTelegramConnectionResponse>(getReadTelegramConnectionUrl(), {
     ...options,
     method: 'GET',
   });
@@ -27311,6 +27688,111 @@ export const googleCallback = async (
   return customFetch<googleCallbackResponse>(getGoogleCallbackUrl(params), {
     ...options,
     method: 'GET',
+  });
+};
+
+export type listConnectorDirectoryResponse200 = {
+  data: ConnectorDirectoryEntry[];
+  status: 200;
+};
+
+export type listConnectorDirectoryResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorDirectoryResponseSuccess = listConnectorDirectoryResponse200 & {
+  headers: Headers;
+};
+export type listConnectorDirectoryResponseError = listConnectorDirectoryResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorDirectoryResponse =
+  listConnectorDirectoryResponseSuccess | listConnectorDirectoryResponseError;
+
+export const getListConnectorDirectoryUrl = () => {
+  return `/api/v1/connectors/directory`;
+};
+
+export const listConnectorDirectory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorDirectoryResponse> => {
+  return customFetch<listConnectorDirectoryResponse>(getListConnectorDirectoryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getChatOpeningResponse200 = {
+  data: ChatOpening;
+  status: 200;
+};
+
+export type getChatOpeningResponseSuccess = getChatOpeningResponse200 & {
+  headers: Headers;
+};
+export type getChatOpeningResponse = getChatOpeningResponseSuccess;
+
+export const getGetChatOpeningUrl = () => {
+  return `/api/v1/chat/opening`;
+};
+
+export const getChatOpening = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatOpeningResponse> => {
+  return customFetch<getChatOpeningResponse>(getGetChatOpeningUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listChatMemoryResponse200 = {
+  data: ChatMemoryList;
+  status: 200;
+};
+
+export type listChatMemoryResponseSuccess = listChatMemoryResponse200 & {
+  headers: Headers;
+};
+export type listChatMemoryResponse = listChatMemoryResponseSuccess;
+
+export const getListChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+export const listChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatMemoryResponse> => {
+  return customFetch<listChatMemoryResponse>(getListChatMemoryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteAllChatMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAllChatMemoryResponseSuccess = deleteAllChatMemoryResponse204 & {
+  headers: Headers;
+};
+export type deleteAllChatMemoryResponse = deleteAllChatMemoryResponseSuccess;
+
+export const getDeleteAllChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+/**
+ * Answers 204 also when nothing was stored. Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteAllChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAllChatMemoryResponse> => {
+  return customFetch<deleteAllChatMemoryResponse>(getDeleteAllChatMemoryUrl(), {
+    ...options,
+    method: 'DELETE',
   });
 };
 
@@ -29724,6 +30206,54 @@ export const listAdminDeletionBlockConditions = async (
   );
 };
 
+export type listTemplatesResponse200 = {
+  data: TemplatesResponse;
+  status: 200;
+};
+
+export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
+  headers: Headers;
+};
+export type listTemplatesResponse = listTemplatesResponseSuccess;
+
+export const getListTemplatesUrl = () => {
+  return `/api/v1/ad-videos/templates`;
+};
+
+export const listTemplates = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTemplatesResponse> => {
+  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPresetImageResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
+  headers: Headers;
+};
+export type getPresetImageResponse = getPresetImageResponseSuccess;
+
+export const getGetPresetImageUrl = (category: string, id: string) => {
+  return `/api/v1/ad-videos/presets/${category}/${id}`;
+};
+
+export const getPresetImage = async (
+  category: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPresetImageResponse> => {
+  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type oauthMetadataResponse200 = {
   data: Metadata;
   status: 200;
@@ -29854,25 +30384,38 @@ export const revoke = async (
   });
 };
 
-export type disconnectResponse200 = {
+export type deleteChatMemoryFactResponse204 = {
   data: void;
-  status: 200;
+  status: 204;
 };
 
-export type disconnectResponseSuccess = disconnectResponse200 & {
+export type deleteChatMemoryFactResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatMemoryFactResponseSuccess = deleteChatMemoryFactResponse204 & {
   headers: Headers;
 };
-export type disconnectResponse = disconnectResponseSuccess;
-
-export const getDisconnectUrl = (provider: string) => {
-  return `/api/v1/connectors/${provider}`;
+export type deleteChatMemoryFactResponseError = deleteChatMemoryFactResponse404 & {
+  headers: Headers;
 };
 
-export const disconnect = async (
-  provider: string,
+export type deleteChatMemoryFactResponse =
+  deleteChatMemoryFactResponseSuccess | deleteChatMemoryFactResponseError;
+
+export const getDeleteChatMemoryFactUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}`;
+};
+
+/**
+ * Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteChatMemoryFact = async (
+  id: string,
   options?: Parameters<typeof customFetch>[1],
-): Promise<disconnectResponse> => {
-  return customFetch<disconnectResponse>(getDisconnectUrl(provider), {
+): Promise<deleteChatMemoryFactResponse> => {
+  return customFetch<deleteChatMemoryFactResponse>(getDeleteChatMemoryFactUrl(id), {
     ...options,
     method: 'DELETE',
   });

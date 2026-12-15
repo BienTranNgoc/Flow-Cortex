@@ -188,12 +188,12 @@ class AssetRegistryIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void aProductVideoRunIsTitledByItsProductNameAndItsImageByWorkflowNameAndKey() {
+    void aAdVideoRunIsTitledByItsProductNameAndItsImageByWorkflowNameAndKey() {
         UUID owner = newOwner();
         UUID workflow = workflow(owner, "Product video");
         UUID run = run(owner, workflow, "completed",
                 "{\"productName\":\"Áo thun cotton trắng\",\"description\":\"d\"}");
-        jdbc.update("INSERT INTO product_video_input (run_id, product_name, description, cta, aspect_ratio, "
+        jdbc.update("INSERT INTO ad_video_input (run_id, product_name, description, cta, aspect_ratio, "
                 + "created_at) VALUES (?, 'Áo thun cotton trắng', 'd', 'c', '9:16', now())", run);
         UUID step = step(run, 1, "render");
         output(owner, step, "video/mp4", "runs/" + run + "/steps/1/out.mp4");

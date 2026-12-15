@@ -9,9 +9,10 @@
  * realtime module only through its {@code api} port (to publish run updates and authorize the
  * run topic), on the jobs module only through its {@code api} port (the lease reaper runs on the
  * cluster runner), on the llm module only through its {@code api} port (to ask the model by
- * purpose for the dub steps), on the connector module only through its {@code api} port (to call a
+ * purpose for the dub steps) and through its {@code image} port (the {@code image.gen} step), on the connector module only through its {@code api} port (to call a
  * member's saved HTTP connector), on the settings module only through its {@code api} port (the run
- * cancellation switch), plus the shared libraries.
+ * cancellation switch), on the notification module only through its {@code api} port (the bell for a
+ * paused or unstarted scheduled run), plus the shared libraries.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Workflow",
@@ -22,8 +23,10 @@
                 "realtime :: api",
                 "jobs :: api",
                 "llm :: api",
+                "llm :: image",
                 "connector :: api",
                 "settings :: api",
+                "notification :: api",
                 "shared :: web",
                 "shared :: security",
                 "shared :: ratelimit"

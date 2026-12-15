@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * same answer from one place.
  */
 @Component
-class RunViewFactsFactory {
+public class RunViewFactsFactory {
 
     private final WorkflowRepository workflowRepository;
     private final Clock clock;
@@ -29,7 +29,7 @@ class RunViewFactsFactory {
     }
 
     /** {@code steps} are the run's top-level steps. */
-    RunViewFacts of(WorkflowRun run, List<RunStep> steps) {
+    public RunViewFacts of(WorkflowRun run, List<RunStep> steps) {
         boolean insightPending = RunInsightRules.pending(insightEnabled, run, steps, clock.instant(),
                 () -> workflowRepository.findById(run.getWorkflowId()).map(Workflow::isGenerateInsight).orElse(false));
         return RunViewFacts.of(steps, insightPending);

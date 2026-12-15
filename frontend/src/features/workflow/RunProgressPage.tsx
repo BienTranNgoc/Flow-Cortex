@@ -19,17 +19,17 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { useFeatures } from '../../app/useFeatures';
 import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultClaim';
 import './WorkflowPages.css';
-import './ProductVideoStudio.css';
+import './ad-video/AdVideoStudio.css';
 import { Pipeline } from './Pipeline';
-import { ProductBriefBanner } from './ProductBriefBanner';
-import { ProductVideoRunHeader } from './ProductVideoRunHeader';
-import { ProductVideoShowcaseCard } from './ProductVideoShowcaseCard';
+import { ProductBriefBanner } from './ad-video/ProductBriefBanner';
+import { AdVideoRunHeader } from './ad-video/AdVideoRunHeader';
+import { AdVideoShowcaseCard } from './ad-video/AdVideoShowcaseCard';
 import {
   findFinalVideoArtifact,
-  isMcProductVideoRun,
-  isProductVideoRun,
+  isMcAdVideoRun,
+  isAdVideoRun,
   parseProductBrief,
-} from './productVideoSchemas';
+} from './ad-video/adVideoSchemas';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
@@ -183,23 +183,23 @@ function prefersReducedMotion(): boolean {
 interface RunHeaderProps {
   run: RunResponse;
   steps: readonly RunStepResponse[];
-  isProductVideo: boolean;
+  isAdVideo: boolean;
   headingRef: RefObject<HTMLHeadingElement>;
   stopButton: ReactNode;
 }
 
-/** The run's heading (the product-video run gets its own header with the status pill) and the stop control. */
+/** The run's heading (the ad-video run gets its own header with the status pill) and the stop control. */
 function RunHeader({
   run,
   steps,
-  isProductVideo,
+  isAdVideo,
   headingRef,
   stopButton,
 }: Readonly<RunHeaderProps>) {
   const { t } = useTranslation();
-  if (isProductVideo) {
+  if (isAdVideo) {
     return (
-      <ProductVideoRunHeader
+      <AdVideoRunHeader
         title={runHeading(run.status, t)}
         headingRef={headingRef}
         status={run.status}
@@ -237,13 +237,13 @@ function findMcKeyframeStep(
   );
 }
 
-function isSingleShotProductVideo(
+function isSingleShotAdVideo(
   steps: NonNullable<RunResponse['steps']>,
-  isProductVideo: boolean,
+  isAdVideo: boolean,
   isMcTemplate: boolean,
 ): boolean {
   return (
-    isProductVideo && !isMcTemplate && steps.filter((s) => s.type === 'generate_video').length === 1
+    isAdVideo && !isMcTemplate && steps.filter((s) => s.type === 'generate_video').length === 1
   );
 }
 
@@ -288,18 +288,18 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   }, [stopped]);
 
   const capabilitiesQuery = useCapabilitiesQuery();
-  const isProductVideo = isProductVideoRun(run, capabilitiesQuery.data?.productVideoWorkflowId);
-  const isMcTemplate = isMcProductVideoRun(run);
+  const isAdVideo = isAdVideoRun(run, capabilitiesQuery.data?.adVideoWorkflowId);
+  const isMcTemplate = isMcAdVideoRun(run);
   const waitingStep = needsYouStep(steps, run.status);
   const keyframeStep = findMcKeyframeStep(steps, isMcTemplate, waitingStep);
   const selectedState = selected ? stepState(selected, steps, run.status) : undefined;
-  // The run input is shown only where the canvas is, and never on a Product Video run.
-  const inputShown = wide && !isProductVideo && inputPicked(steps, run.status, choice);
+  // The run input is shown only where the canvas is, and never on a Ad Video run.
+  const inputShown = wide && !isAdVideo && inputPicked(steps, run.status, choice);
   let announcement = '';
   if (inputShown) {
     announcement = t('workflow.inputPanel.title');
   } else if (selected && selectedState) {
-    announcement = `${stepLabel(selected, t, steps, isProductVideo)}, ${stateWord(selectedState, t)}`;
+    announcement = `${stepLabel(selected, t, steps, isAdVideo)}, ${stateWord(selectedState, t)}`;
   }
 
   const shownKey = inputShown ? RUN_INPUT_KEY : selected && stepKey(selected);
@@ -317,7 +317,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
   const finalVideo =
-    isProductVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
+    isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
 
   // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
   // the render the pick causes.
@@ -345,7 +345,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const pipelineSteps = steps.map((step) => ({
     id: stepKey(step),
-    name: stepLabel(step, t, steps, isProductVideo),
+    name: stepLabel(step, t, steps, isAdVideo),
     run: step,
   }));
   // The step details stay mounted behind the input panel, so an unsaved approval edit survives a look
@@ -365,17 +365,17 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           needsYou={selectedState === 'needs-you'}
           state={stepState(selected, steps, run.status)}
           position={stepPosition(steps, selected)}
-          name={stepLabel(selected, t, steps, isProductVideo)}
+          name={stepLabel(selected, t, steps, isAdVideo)}
           runStatus={run.status}
           runStartedAt={run.startedAt}
           steps={steps}
           workflowId={backTo}
           fileName={fileName}
-          isProductVideo={isProductVideo}
+          isAdVideo={isAdVideo}
           isMcTemplate={isMcTemplate}
-          isSingleShot={isSingleShotProductVideo(steps, isProductVideo, isMcTemplate)}
+          isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
           keyframeStep={keyframeStep}
-          stepTitle={stepLabel(selected, t, steps, isProductVideo)}
+          stepTitle={stepLabel(selected, t, steps, isAdVideo)}
           productName={brief?.productName}
           onReopenScript={() => {
             const cp1 = steps.find((s) => s.stepOrder === 2 && s.type === 'APPROVAL_CHECKPOINT');
@@ -394,16 +394,16 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       chargedCredits={run.chargedCredits}
       onStopped={() => setStopped(true)}
     />
-  ) : !isProductVideo && FINISHED.has(run.status ?? '') ? (
+  ) : !isAdVideo && FINISHED.has(run.status ?? '') ? (
     <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />
   ) : null;
 
   return (
-    <div className={isProductVideo ? 'pv-run-shell' : undefined}>
+    <div className={isAdVideo ? 'pv-run-shell' : undefined}>
       <RunHeader
         run={run}
         steps={steps}
-        isProductVideo={isProductVideo}
+        isAdVideo={isAdVideo}
         headingRef={headingRef}
         stopButton={stopButton}
       />
@@ -427,7 +427,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         <RunInputs runId={runId} />
       )}
       {finalVideo && (
-        <ProductVideoShowcaseCard
+        <AdVideoShowcaseCard
           runId={runId}
           workflowId={backTo}
           renderStep={finalVideo.step}
@@ -448,7 +448,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
               selectedId={shownKey}
               onSelect={onSelect}
               panelId={panelId}
-              inputSelectable={!isProductVideo}
+              inputSelectable={!isAdVideo}
             />
           </div>
           <RunSplitHandle binding={split.handle} />

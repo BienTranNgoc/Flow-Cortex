@@ -3,7 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
@@ -120,7 +120,7 @@ class WorkflowCallStepExecutor implements StepExecutor {
         List<String> types = steps.stream().map(WorkflowStep::getType).toList();
         refuseIf(WorkflowCallRules.refusal(new WorkflowCallRules.CallFacts(namedId, parent.getWorkflowId(),
                 ancestors, parentDepth, found.isPresent(),
-                ProductVideoWorkflow.isProductVideo(namedId) ? namedId : null, types,
+                AdVideoWorkflow.isAdVideo(namedId) ? namedId : null, types,
                 !types.isEmpty() && executors.snapshotsRunInputs(types.getFirst()),
                 types.stream().anyMatch(executors::isRemote),
                 steps.stream().anyMatch(step -> !executors.isAvailable(step.getType(), step.getConfig())),
@@ -158,6 +158,14 @@ class WorkflowCallStepExecutor implements StepExecutor {
             if (ConnectorStepOwnerGuard.CODE.equals(e.getCode())) {
                 throw new StepFailedException("workflow_call_child_connector_not_owner",
                         "The called workflow calls a connected service, so only its owner can run it", e);
+            }
+            if (CatalogRunStartGuard.CODE_SWITCHED_OFF.equals(e.getCode())) {
+                throw new StepFailedException("workflow_call_child_capability_off",
+                        "The called workflow has a step whose capability is switched off", e);
+            }
+            if (CatalogRunStartGuard.CODE_MODEL_UNRESOLVED.equals(e.getCode())) {
+                throw new StepFailedException("workflow_call_child_model_unresolved",
+                        "The called workflow has a step with no model that can run it", e);
             }
             throw e;
         }

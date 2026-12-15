@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.flowcortex.AbstractPostgresBootTest;
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.api.PricingUnit;
+import com.flowcortex.credit.api.RateLine;
+import com.flowcortex.credit.api.RateQuantity;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +102,58 @@ class RateCardPricingIT extends AbstractPostgresBootTest {
     void composeDubIsPricedPerRequest() {
         assertThat(creditAccounts.estimate(List.of("separate_audio", "compose_dub"))).isEqualTo(100);
         assertThatCode(() -> creditAccounts.requirePriced(List.of("compose_dub"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void imageGenIsPricedPerModelAndImage() {
+        Map<String, Long> perImage = new LinkedHashMap<>();
+        perImage.put("nano-banana", 40L);
+        perImage.put("imagen-4", 20L);
+        perImage.put("nano-banana-pro", 140L);
+        perImage.put("nano-banana-2", 70L);
+        perImage.put("nano-banana-2-lite", 40L);
+        perImage.put("ideogram-v3-turbo", 30L);
+        perImage.put("ideogram-v3-default", 60L);
+        perImage.put("ideogram-v3-quality", 90L);
+        Map<String, String> providers = Map.of("nano-banana", "fal", "imagen-4", "fal",
+                "nano-banana-pro", "gemini-image", "nano-banana-2", "gemini-image",
+                "nano-banana-2-lite", "gemini-image", "ideogram-v3-turbo", "ideogram",
+                "ideogram-v3-default", "ideogram", "ideogram-v3-quality", "ideogram");
+
+        perImage.forEach((model, credits) -> {
+            assertThat(creditAccounts.estimateLines(List.of(imageLine(providers.get(model), model, 1)))).as(model)
+                    .isEqualTo(credits);
+            assertThat(creditAccounts.estimateLines(List.of(imageLine(providers.get(model), model, 3)))).as(model)
+                    .isEqualTo(credits * 3);
+        });
+        assertThat(creditAccounts.estimate(List.of("image.gen"))).isEqualTo(40);
+        assertThatCode(() -> creditAccounts.requirePriced(List.of("image.gen"))).doesNotThrowAnyException();
+    }
+
+    private static RateLine imageLine(String provider, String model, long images) {
+        return new RateLine("image.gen", PricingUnit.PER_IMAGE, provider, model, null,
+                new RateQuantity(null, images, null, null, null, null, null, null, null));
+    }
+
+    @Test
+    void videoOpsArePricedPerRequest() {
+        List<String> eleven = List.of("inspect", "contact_sheet", "detect_shots", "still", "flip", "reframe",
+                "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay");
+
+        assertThat(creditAccounts.estimate(List.of("inspect", "contact_sheet", "detect_shots"))).isEqualTo(30);
+        assertThat(creditAccounts.estimate(List.of("concat_video"))).isEqualTo(50);
+        assertThat(creditAccounts.estimate(eleven)).isEqualTo(430);
+        assertThatCode(() -> creditAccounts.requirePriced(eleven)).doesNotThrowAnyException();
+
+        UUID runId = UUID.randomUUID();
+        jdbc.update("INSERT INTO credit_wallet (user_id, balance) VALUES (?, 60)", userId);
+
+        assertThat(creditAccounts.debitForStep(userId, runId, UUID.randomUUID(), (short) 1, "flip")).isTrue();
+
+        assertThat(jdbc.queryForList("SELECT amount FROM credit_ledger WHERE run_id = ? AND kind = 'debit'",
+                Long.class, runId)).containsExactly(50L);
+        assertThat(jdbc.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class, userId))
+                .isEqualTo(10);
     }
 
     @Test

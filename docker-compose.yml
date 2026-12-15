@@ -310,9 +310,9 @@ services:
       # backend to refuse new runs (503) without a rebuild:
       #   FLOWCORTEX_WORKFLOW_ENABLED=false docker compose up -d backend
       FLOWCORTEX_WORKFLOW_ENABLED: ${FLOWCORTEX_WORKFLOW_ENABLED:-true}
-      FLOWCORTEX_PRODUCT_VIDEO_ENABLED: ${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}
-      FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED: ${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}
-      PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED: ${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}
+      FLOWCORTEX_AD_VIDEO_ENABLED: ${FLOWCORTEX_AD_VIDEO_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}}
+      FLOWCORTEX_AD_VIDEO_MC_ENABLED: ${FLOWCORTEX_AD_VIDEO_MC_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}}
+      AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}
@@ -344,6 +344,11 @@ services:
       FAL_KEY: ${FAL_KEY:-}
       IDEOGRAM_API_KEY: ${IDEOGRAM_API_KEY:-}
       GEMINI_SAFETY_THRESHOLD: ${GEMINI_SAFETY_THRESHOLD:-BLOCK_MEDIUM_AND_ABOVE}
+      # BytePlus ModelArk for slot calls: off while the key is empty. The base URL falls back to the public endpoint.
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
+      ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
+      LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
       # false forces role and permission edits off; empty lets the super admin decide.
@@ -414,6 +419,13 @@ services:
       FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS: ${FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS:-8192}
       FLOWCORTEX_CHAT_THINKING_BUDGET: ${FLOWCORTEX_CHAT_THINKING_BUDGET:-1024}
       FLOWCORTEX_CHAT_MAX_FOLDERS: ${FLOWCORTEX_CHAT_MAX_FOLDERS:-100}
+      FLOWCORTEX_CHAT_MEMORY_ENABLED: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:-false}
+      FLOWCORTEX_CHAT_MEMORY_DEBOUNCE: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:-5m}
+      FLOWCORTEX_CHAT_MEMORY_LEASE: ${FLOWCORTEX_CHAT_MEMORY_LEASE:-5m}
+      FLOWCORTEX_CHAT_MEMORY_POLL: ${FLOWCORTEX_CHAT_MEMORY_POLL:-30s}
+      FLOWCORTEX_CHAT_MEMORY_WORKERS: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:-2}
+      FLOWCORTEX_CHAT_MEMORY_MAX_FACTS: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:-100}
+      FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:-50}
       FLOWCORTEX_MAIL_FROM: ${FLOWCORTEX_MAIL_FROM:-no-reply@flow-cortex.dev}
       FLOWCORTEX_MAIL_FROM_NAME: ${FLOWCORTEX_MAIL_FROM_NAME:-Nodi}
       FLOWCORTEX_MAIL_LINK_SECRET: ${FLOWCORTEX_MAIL_LINK_SECRET:-}
@@ -427,6 +439,17 @@ services:
       FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:-10m}
       FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:-20m}
       FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:-2m}
       FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:-5m}
@@ -578,7 +601,7 @@ services:
       WORKER_ID: ${WORKER_ID:-flow-worker-1}
       OTEL_SERVICE_NAME: flow-worker
 
-  # Render pool: consumes media.render.jobs (render_video, compose_dub), so an encode never waits
+  # Render pool: consumes media.render.jobs (the seven whole-clip encodes), so an encode never waits
   # behind probe or audio jobs and the pool is sized on its own. One job per
   # container: the broker connection is not thread-safe, so the pool size is the
   # replica count. A capability added to the backend's render lane is added to
@@ -589,10 +612,29 @@ services:
     environment:
       <<: *media-worker-env
       MEDIA_QUEUE: media.render.jobs
-      WORKER_CAPABILITIES: render_video,compose_dub
+      WORKER_CAPABILITIES: render_video,compose_dub,still,flip,grade_match,concat_video,caption_burn
       OTEL_SERVICE_NAME: render-worker
     deploy:
       replicas: ${MEDIA_RENDER_WORKERS:-1}
+
+  # Overlay pool: consumes media.overlay.jobs (clean_overlay, derive, reframe) on the
+  # overlay-runtime image (OpenCV, the vision child, EasyOCR, LaMa and YuNet baked in, large),
+  # so the render pool and the other media services never pull it. One job per container; the
+  # pool size is the replica count. On `internal` only: the models are baked in and no job
+  # needs the internet. No WORKER_ID: each replica reports its own container hostname.
+  overlay-worker:
+    <<: *media-worker
+    build:
+      context: ./worker
+      target: overlay-runtime
+    image: flow-cortex-overlay-worker:local
+    environment:
+      <<: *media-worker-env
+      MEDIA_QUEUE: media.overlay.jobs
+      WORKER_CAPABILITIES: clean_overlay,derive,reframe
+      OTEL_SERVICE_NAME: overlay-worker
+    deploy:
+      replicas: ${MEDIA_OVERLAY_WORKERS:-1}
 
   # Fetch worker: consumes media.fetch.jobs (fetch_video) and is the only service on the
   # `fetch` network, so it alone can download a member's link, through egress-fetch. It
@@ -710,7 +752,7 @@ services:
       <<: *provider-worker-env
       PROVIDER_QUEUE: provider.video.jobs
       OTEL_SERVICE_NAME: provider-video-worker
-      PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED: ${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}
+      AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
       VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
       VIDEO_PROVIDER_API_KEY: ${VIDEO_PROVIDER_API_KEY:-}
       VIDEO_PROVIDER_BASE_URL: ${VIDEO_PROVIDER_BASE_URL:-}

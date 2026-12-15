@@ -22,7 +22,7 @@ from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.provider import edge_adapter
 from flowcortex_worker.provider.adapter import FixtureProviderAdapter, SpeechRequest
 from flowcortex_worker.provider.capabilities import ExecutionContext, execute
-from flowcortex_worker.provider.contracts.provider_job import ProductAdPayload, ProviderJob
+from flowcortex_worker.provider.contracts.provider_job import AdVideoPayload, ProviderJob
 from flowcortex_worker.runtime import ProcessKilled, ProcessRunner
 from flowcortex_worker.storage import TEMP_PREFIX
 
@@ -430,7 +430,7 @@ def test_invalid_audio_is_permanent(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_edge_does_not_generate_scripts() -> None:
-    payload = ProductAdPayload(productName="Bình", description="Giữ nhiệt", cta="Mua ngay")
+    payload = AdVideoPayload(productName="Bình", description="Giữ nhiệt", cta="Mua ngay")
 
     with pytest.raises(PermanentError) as raised:
         edge_adapter.EdgeSpeechAdapter(edge_adapter.EdgeConfig()).generate_script(payload)

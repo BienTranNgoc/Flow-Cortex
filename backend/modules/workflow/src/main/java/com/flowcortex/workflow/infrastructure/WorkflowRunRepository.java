@@ -141,7 +141,7 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
     List<UUID> findStalledRunIds(Pageable page);
 
     /**
-     * Running runs with no step in flight, plus Product Video runs whose clip pair (steps 5–6)
+     * Running runs with no step in flight, plus Ad Video runs whose clip pair (steps 5–6)
      * was interrupted mid-dispatch so one clip is running while the sibling remains pending.
      */
     @Query(value = "SELECT r.id FROM workflow_run r WHERE r.status = 'running' AND ("

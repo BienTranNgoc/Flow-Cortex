@@ -1951,6 +1951,42 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/capabilities/{capability}/enabled:
+    put:
+      tags:
+      - admin-ai-catalog-controller
+      operationId: switchAdminAiCatalogCapability
+      parameters:
+      - name: capability
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CatalogCapabilitySwitchRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogCapability"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: capability-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/account-deletion/block-conditions/{key}:
     put:
       tags:
@@ -4251,141 +4287,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UploadResponse"
-  /api/v1/product-videos/runs:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: startProductVideoRun
-      parameters:
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProductVideoRunRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/script/reopen:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: reopenProductVideoScript
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/redo:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: redoProductVideoSteps
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RedoProductVideoRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/keyframes/regenerate:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: regenerateKeyframe
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegenerateKeyframeRequest"
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/onboarding/reset:
     post:
       tags:
@@ -5503,7 +5404,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: refreshChats
+      operationId: refreshTelegramChats
       requestBody:
         content:
           application/json:
@@ -5520,7 +5421,7 @@ paths:
     post:
       tags:
       - telegram-connector-controller
-      operationId: connect
+      operationId: connectTelegram
       requestBody:
         content:
           application/json:
@@ -5551,7 +5452,7 @@ paths:
     post:
       tags:
       - http-connector-controller
-      operationId: save
+      operationId: saveHttpConnector
       requestBody:
         content:
           application/json:
@@ -5980,7 +5881,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: chat-card-images-expired
+          description: "chat-card-images-expired, chat-card-expired or chat-card-estimate-changed\
+            \ (the new price is in the estimate member); no run is started"
           content:
             application/problem+json:
               schema:
@@ -8130,6 +8032,141 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminAccountResponse"
+  /api/v1/ad-videos/runs:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: startAdVideoRun
+      parameters:
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdVideoRunRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/script/reopen:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: reopenAdVideoScript
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/redo:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: redoAdVideoSteps
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedoAdVideoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/keyframes/regenerate:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: regenerateKeyframe
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateKeyframeRequest"
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}:
     get:
       tags:
@@ -8892,11 +8929,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DriveItemResponse"
+  /api/v1/connectors/{provider}:
+    delete:
+      tags:
+      - connector-controller
+      operationId: disconnectConnector
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+    patch:
+      tags:
+      - connector-controller
+      operationId: setConnectorUsage
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsageRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConnectorListItem"
+        "400":
+          description: usageEnabled missing or not a boolean
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No active connection of a known kind (NOT_CONNECTED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Connector switched off (TURNED_OFF)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram/default-chat:
     patch:
       tags:
       - telegram-connector-controller
-      operationId: setDefaultChat
+      operationId: setTelegramDefaultChat
       requestBody:
         content:
           application/json:
@@ -10658,6 +10756,26 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/step-types:
+    get:
+      tags:
+      - step-types-controller
+      operationId: getStepTypes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StepType"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/schedules:
     get:
       tags:
@@ -11084,42 +11202,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentImages"
-  /api/v1/product-videos/templates:
-    get:
-      tags:
-      - product-videos-controller
-      operationId: listTemplates
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TemplatesResponse"
-  /api/v1/product-videos/presets/{category}/{id}:
-    get:
-      tags:
-      - product-videos-controller
-      operationId: getPresetImage
-      parameters:
-      - name: category
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: byte
   /api/v1/onboarding/status:
     get:
       tags:
@@ -11967,11 +12049,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/connectors:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectors
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorListItem"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/connectors/telegram:
     get:
       tags:
       - telegram-connector-controller
-      operationId: read
+      operationId: readTelegramConnection
       responses:
         "200":
           description: OK
@@ -12303,6 +12405,59 @@ paths:
               schema:
                 type: string
       security: []
+  /api/v1/connectors/directory:
+    get:
+      tags:
+      - connector-controller
+      operationId: listConnectorDirectory
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectorDirectoryEntry"
+        "403":
+          description: Member is suspended (SUSPENDED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/opening:
+    get:
+      tags:
+      - opening-controller
+      operationId: getChatOpening
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatOpening"
+  /api/v1/chat/memory:
+    get:
+      tags:
+      - memory-controller
+      operationId: listChatMemory
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryList"
+    delete:
+      tags:
+      - memory-controller
+      description: Answers 204 also when nothing was stored. Also stops the member's
+        conversations from teaching the assistant anything they said before now.
+      operationId: deleteAllChatMemory
+      responses:
+        "204":
+          description: No Content
   /api/v1/chat/conversations/{id}/messages:
     get:
       tags:
@@ -14453,6 +14608,42 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DeletionBlockConditionView"
+  /api/v1/ad-videos/templates:
+    get:
+      tags:
+      - ad-videos-controller
+      operationId: listTemplates
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesResponse"
+  /api/v1/ad-videos/presets/{category}/{id}:
+    get:
+      tags:
+      - ad-videos-controller
+      operationId: getPresetImage
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
   /.well-known/oauth-authorization-server:
     get:
       tags:
@@ -14550,20 +14741,29 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/connectors/{provider}:
+  /api/v1/chat/memory/{id}:
     delete:
       tags:
-      - connector-controller
-      operationId: disconnect
+      - memory-controller
+      description: Also stops the member's conversations from teaching the assistant
+        anything they said before now.
+      operationId: deleteChatMemoryFact
       parameters:
-      - name: provider
+      - name: id
         in: path
         required: true
         schema:
           type: string
+          format: uuid
       responses:
-        "200":
-          description: OK
+        "204":
+          description: No Content
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
 components:
   schemas:
     ReorderStepsRequest:
@@ -14692,6 +14892,16 @@ components:
           - string
           - "null"
           format: date-time
+        pauseReason:
+          type:
+          - string
+          - "null"
+          enum:
+          - workflowUnavailable
+          - workflowIncomplete
+          - textInputOnly
+          - connectorNotOwned
+          - ruleInvalid
         nextRunAt:
           type:
           - string
@@ -16331,7 +16541,11 @@ components:
           type:
           - string
           - "null"
+        enabled:
+          type: boolean
         registered:
+          type: boolean
+        modelRouted:
           type: boolean
         modelCount:
           type: integer
@@ -16339,6 +16553,8 @@ components:
         enabledModelCount:
           type: integer
           format: int64
+        resolution:
+          $ref: "#/components/schemas/CatalogResolution"
         createdAt:
           type: string
           format: date-time
@@ -16349,11 +16565,30 @@ components:
       - capability
       - category
       - createdAt
+      - enabled
       - enabledModelCount
       - modelCount
+      - modelRouted
       - registered
+      - resolution
       - uiGroup
       - updatedAt
+    CatalogResolution:
+      type: object
+      properties:
+        status:
+          type: string
+        modelKey:
+          type:
+          - string
+          - "null"
+        runnableModelKeys:
+          type: array
+          items:
+            type: string
+      required:
+      - runnableModelKeys
+      - status
     CatalogModelReplaceRequest:
       type: object
       properties:
@@ -16377,6 +16612,9 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type: string
+          pattern: ^(cheap|standard|premium|vn_native)$
       required:
       - mode
       - providerKey
@@ -16403,6 +16641,17 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type:
+          - string
+          - "null"
+        adapterStatus:
+          type: string
+          enum:
+          - PROVIDER_NOT_REGISTERED
+          - PROVIDER_NOT_CONFIGURED
+          - MODEL_NOT_ACCEPTED
+          - READY
         descriptor:
           type: "null"
           $ref: "#/components/schemas/ModelDescriptor"
@@ -16413,6 +16662,7 @@ components:
           type: string
           format: date-time
       required:
+      - adapterStatus
       - capability
       - createdAt
       - enabled
@@ -16515,6 +16765,13 @@ components:
       required:
       - knob
       - values
+    CatalogCapabilitySwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     DeletionBlockConditionUpdate:
       type: object
       properties:
@@ -17824,112 +18081,6 @@ components:
           additionalProperties: {}
       required:
       - answers
-    ProductVideoRunRequest:
-      type: object
-      properties:
-        productName:
-          type: string
-          maxLength: 200
-          minLength: 0
-        description:
-          type: string
-          maxLength: 4000
-          minLength: 0
-        cta:
-          type: string
-          maxLength: 500
-          minLength: 0
-        price:
-          type: string
-          maxLength: 200
-          minLength: 0
-        promotion:
-          type: string
-          maxLength: 500
-          minLength: 0
-        uploadIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 3
-          minItems: 1
-        video:
-          $ref: "#/components/schemas/VideoConfig"
-        acknowledgeCost:
-          type: boolean
-        templateId:
-          type: string
-          pattern: showroom-v1|mc-v1
-        voiceGender:
-          type: string
-          pattern: male|female
-        mcPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        mcUploadId:
-          type: string
-          format: uuid
-        backgroundPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        backgroundUploadId:
-          type: string
-          format: uuid
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        audioMode:
-          type: string
-          pattern: voice_bgm|music_only
-      required:
-      - description
-      - productName
-      - uploadIds
-      - video
-    VideoConfig:
-      type: object
-      properties:
-        aspectRatio:
-          type: string
-          pattern: 9:16
-      required:
-      - aspectRatio
-    RedoProductVideoRequest:
-      type: object
-      properties:
-        redoSteps:
-          type: array
-          items:
-            type: integer
-            format: int32
-            exclusiveMinimum: 0
-          maxItems: 3
-          minItems: 0
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        acknowledgeCost:
-          type: boolean
-      required:
-      - redoSteps
-    RegenerateKeyframeRequest:
-      type: object
-      properties:
-        backgroundPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        acknowledgeCost:
-          type: boolean
     OnboardingResetResponse:
       type: object
       properties:
@@ -19092,19 +19243,7 @@ components:
         assistantMessageId:
           type: string
           format: uuid
-    ChatCardConfirm:
-      type: object
-      properties:
-        acknowledgeCost:
-          type: boolean
-        productVideo:
-          $ref: "#/components/schemas/ChatCardProductVideo"
-        attachments:
-          type: array
-          items:
-            $ref: "#/components/schemas/Attachment"
-          maxItems: 10
-    ChatCardProductVideo:
+    ChatCardAdVideo:
       type: object
       properties:
         productName:
@@ -19117,6 +19256,18 @@ components:
           type: string
         promotion:
           type: string
+    ChatCardConfirm:
+      type: object
+      properties:
+        acknowledgeCost:
+          type: boolean
+        adVideo:
+          $ref: "#/components/schemas/ChatCardAdVideo"
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attachment"
+          maxItems: 10
     ChatCardConfirmed:
       type: object
       properties:
@@ -20385,6 +20536,9 @@ components:
           type: boolean
         notImplemented:
           type: boolean
+        tier:
+          type: string
+          pattern: ^(cheap|standard|premium|vn_native)$
       required:
       - mode
       - modelKey
@@ -20422,6 +20576,112 @@ components:
       - role
       - roleName
       - status
+    AdVideoRunRequest:
+      type: object
+      properties:
+        productName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 4000
+          minLength: 0
+        cta:
+          type: string
+          maxLength: 500
+          minLength: 0
+        price:
+          type: string
+          maxLength: 200
+          minLength: 0
+        promotion:
+          type: string
+          maxLength: 500
+          minLength: 0
+        uploadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 3
+          minItems: 1
+        video:
+          $ref: "#/components/schemas/VideoConfig"
+        acknowledgeCost:
+          type: boolean
+        templateId:
+          type: string
+          pattern: showroom-v1|mc-v1
+        voiceGender:
+          type: string
+          pattern: male|female
+        mcPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        mcUploadId:
+          type: string
+          format: uuid
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        backgroundUploadId:
+          type: string
+          format: uuid
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        audioMode:
+          type: string
+          pattern: voice_bgm|music_only
+      required:
+      - description
+      - productName
+      - uploadIds
+      - video
+    VideoConfig:
+      type: object
+      properties:
+        aspectRatio:
+          type: string
+          pattern: 9:16
+      required:
+      - aspectRatio
+    RedoAdVideoRequest:
+      type: object
+      properties:
+        redoSteps:
+          type: array
+          items:
+            type: integer
+            format: int32
+            exclusiveMinimum: 0
+          maxItems: 3
+          minItems: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
+      required:
+      - redoSteps
+    RegenerateKeyframeRequest:
+      type: object
+      properties:
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
     UpdateWorkflowRequest:
       type: object
       properties:
@@ -20479,6 +20739,10 @@ components:
           minLength: 0
         config:
           $ref: "#/components/schemas/JsonNode"
+        type:
+          type: string
+          maxLength: 64
+          minLength: 0
     PublishedVersionRequest:
       type: object
       properties:
@@ -20619,6 +20883,32 @@ components:
           type: string
         textValue:
           type: string
+    UsageRequest:
+      type: object
+      properties:
+        usageEnabled:
+          type: boolean
+      required:
+      - usageEnabled
+    ConnectorListItem:
+      type: object
+      properties:
+        provider:
+          type: string
+        kind:
+          type: string
+        state:
+          type: string
+        account:
+          type: string
+        usageEnabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     TelegramDefaultChatRequest:
       type: object
       properties:
@@ -21788,6 +22078,177 @@ components:
       - role
       - sources
       - text
+    ParamField:
+      type: object
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        required:
+          type: boolean
+        choices:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        min:
+          type:
+          - number
+          - "null"
+        max:
+          type:
+          - number
+          - "null"
+        maxLength:
+          type:
+          - integer
+          - "null"
+          format: int32
+        maxItems:
+          type:
+          - integer
+          - "null"
+          format: int32
+        default:
+          description: "A JSON scalar, or null when none"
+        closed:
+          type:
+          - boolean
+          - "null"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParamField"
+      required:
+      - choices
+      - closed
+      - default
+      - fields
+      - key
+      - kind
+      - max
+      - maxItems
+      - maxLength
+      - min
+      - required
+    StepModelOption:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        vendorLabel:
+          type:
+          - string
+          - "null"
+        makerLabel:
+          type:
+          - string
+          - "null"
+        tier:
+          type:
+          - string
+          - "null"
+      required:
+      - makerLabel
+      - modelKey
+      - providerKey
+      - tier
+      - vendorLabel
+    StepParamSchema:
+      type: object
+      properties:
+        declared:
+          type: boolean
+        closed:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParamField"
+      required:
+      - closed
+      - declared
+      - fields
+    StepPin:
+      type: object
+      properties:
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepModelOption"
+        tiers:
+          type: array
+          items:
+            type: string
+      required:
+      - models
+      - tiers
+    StepPriceRow:
+      type: object
+      properties:
+        unit:
+          type: string
+        providerKey:
+          type: string
+        modelKey:
+          type:
+          - string
+          - "null"
+        dimensions:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
+        creditsPerUnit:
+          type: number
+        charged:
+          type: boolean
+      required:
+      - charged
+      - creditsPerUnit
+      - dimensions
+      - modelKey
+      - providerKey
+      - unit
+    StepPriceTable:
+      type: object
+      properties:
+        estimatorKind:
+          type: string
+        creditsPerRun:
+          type:
+          - integer
+          - "null"
+          format: int64
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepPriceRow"
+      required:
+      - creditsPerRun
+      - estimatorKind
+      - rows
+    StepType:
+      type: object
+      properties:
+        type:
+          type: string
+        schema:
+          $ref: "#/components/schemas/StepParamSchema"
+        pin:
+          $ref: "#/components/schemas/StepPin"
+        prices:
+          type: "null"
+          $ref: "#/components/schemas/StepPriceTable"
+      required:
+      - pin
+      - prices
+      - schema
+      - type
     PageViewScheduleListItem:
       type: object
       properties:
@@ -21858,6 +22319,16 @@ components:
           - string
           - "null"
           format: date-time
+        pauseReason:
+          type:
+          - string
+          - "null"
+          enum:
+          - workflowUnavailable
+          - workflowIncomplete
+          - textInputOnly
+          - connectorNotOwned
+          - ruleInvalid
         nextRunAt:
           type:
           - string
@@ -22165,65 +22636,6 @@ components:
           $ref: "#/components/schemas/ProfileImageView"
         cover:
           $ref: "#/components/schemas/ProfileImageView"
-    BackgroundPreset:
-      type: object
-      properties:
-        id:
-          type: string
-        imageUrl:
-          type: string
-        resourcePath:
-          type: string
-    McPreset:
-      type: object
-      properties:
-        id:
-          type: string
-        voiceGender:
-          type: string
-        imageUrl:
-          type: string
-        resourcePath:
-          type: string
-    TemplateSpec:
-      type: object
-      properties:
-        id:
-          type: string
-        version:
-          type: integer
-          format: int32
-        estimatedCredits:
-          type: integer
-          format: int64
-        maxProductImages:
-          type: integer
-          format: int32
-        requiredRoles:
-          type: array
-          items:
-            type: string
-        optionalRoles:
-          type: array
-          items:
-            type: string
-        available:
-          type: boolean
-    TemplatesResponse:
-      type: object
-      properties:
-        templates:
-          type: array
-          items:
-            $ref: "#/components/schemas/TemplateSpec"
-        mcPresets:
-          type: array
-          items:
-            $ref: "#/components/schemas/McPreset"
-        backgroundPresets:
-          type: array
-          items:
-            $ref: "#/components/schemas/BackgroundPreset"
     OnboardingSampleWorkflow:
       type: object
       properties:
@@ -23353,6 +23765,52 @@ components:
           type: string
         reason:
           type: string
+    ConnectorDirectoryEntry:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        auth:
+          type: string
+        state:
+          type: string
+    ChatOpening:
+      type: object
+      properties:
+        stage:
+          type: string
+          description: neutral when the stage could not be read
+          enum:
+          - new
+          - activating
+          - returning
+          - neutral
+    ChatMemoryFact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        value:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ChatMemoryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryFact"
+        enabled:
+          type: boolean
+          description: Whether the assistant is learning new facts; the list shows
+            and deletes either way
     ChatFolderList:
       type: object
       properties:
@@ -23426,9 +23884,9 @@ components:
       properties:
         mediaEnabled:
           type: boolean
-        productVideoEnabled:
+        adVideoEnabled:
           type: boolean
-        productVideoWorkflowId:
+        adVideoWorkflowId:
           type: string
           format: uuid
     BuilderSummaryResponse:
@@ -25653,6 +26111,65 @@ components:
       - page
       - size
       - total
+    BackgroundPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    McPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        voiceGender:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    TemplateSpec:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        estimatedCredits:
+          type: integer
+          format: int64
+        maxProductImages:
+          type: integer
+          format: int32
+        requiredRoles:
+          type: array
+          items:
+            type: string
+        optionalRoles:
+          type: array
+          items:
+            type: string
+        available:
+          type: boolean
+    TemplatesResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateSpec"
+        mcPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/McPreset"
+        backgroundPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundPreset"
     Metadata:
       type: object
       properties:

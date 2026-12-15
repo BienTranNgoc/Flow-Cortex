@@ -49,7 +49,52 @@ class StepExecutorRegistryTest {
                 .containsExactlyInAnyOrder("echo", "fail", "generate_script", "generate_storyboard",
                         "generate_speech", "generate_keyframe", "generate_video", "lipsync_video", "probe",
                         "extract_audio", "align_audio", "render_video", "separate_audio", "fetch_video",
-                        "compose_dub", "ingest_video", "ingest_image");
+                        "compose_dub", "ingest_video", "ingest_image", "inspect", "contact_sheet",
+                        "detect_shots", "still", "flip", "reframe", "derive", "grade_match", "concat_video",
+                        "caption_burn", "clean_overlay");
+    }
+
+    @Test
+    void theNewHooksDefaultToNoOutputInputsNoRateLinesAndNoStoredOutputsAndNoRegisteredTypeAnswersYes() {
+        StepExecutor echo = registry.find("echo").orElseThrow();
+
+        assertThat(echo.readsOutputInputs()).isFalse();
+        assertThat(echo.rateLines("{}")).isEmpty();
+        assertThat(echo.registersStoredOutputs()).isFalse();
+        assertThat(registry.outputInputTypes()).isEmpty();
+    }
+
+    @Test
+    void aTypeThatReadsOutputInputsIsListedAsOneAndTheListFollowsTheHook() {
+        StepExecutorRegistry withReader = new StepExecutorRegistry(List.of(inline("echo", true),
+                new StepExecutor() {
+                    @Override
+                    public String type() {
+                        return "reader";
+                    }
+
+                    @Override
+                    public Mode mode() {
+                        return Mode.INLINE;
+                    }
+
+                    @Override
+                    public Duration maxRuntime() {
+                        return Duration.ofSeconds(60);
+                    }
+
+                    @Override
+                    public boolean readsOutputInputs() {
+                        return true;
+                    }
+
+                    @Override
+                    public String execute(StepContext context) {
+                        return context.input();
+                    }
+                }));
+
+        assertThat(withReader.outputInputTypes()).containsExactly("reader");
     }
 
     @Test
@@ -218,7 +263,8 @@ class StepExecutorRegistryTest {
                 "{\"child\":{\"type\":\"inline.extra\"}}");
         var definition = new KnownStepTypes.Definition(List.of(iterate),
                 Stream.concat(withExtra.knownTypes().stream(), Stream.of("iterate")).collect(Collectors.toSet()),
-                Set.of(), Set.of(), withExtra.ingestTypes(), withExtra.iterateChildTypes(), Map.of());
+                Set.of(), Set.of(), withExtra.ingestTypes(), withExtra.iterateChildTypes(), Map.of(),
+                withExtra.outputInputTypes(), Map.of());
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Set<ConstraintViolation<KnownStepTypes.Definition>> violations = factory.getValidator().validate(definition);
 

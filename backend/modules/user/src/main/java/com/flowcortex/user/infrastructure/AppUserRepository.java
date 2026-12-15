@@ -99,6 +99,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     Optional<AppUser> findByOwnerIdAndId(UUID ownerId, UUID id);
 
+    /**
+     * Of {@code ids}, the accounts that are active and have no deletion request (the column is set by a request and
+     * cleared only by a cancel); an id with no row is absent.
+     */
+    @Query("""
+            SELECT u.id FROM AppUser u
+            WHERE u.id IN :ids
+              AND u.status = com.flowcortex.user.domain.UserStatus.ACTIVE
+              AND u.deletionRequestedAt IS NULL""")
+    List<UUID> findActiveWithoutDeletionRequest(@Param("ids") Collection<UUID> ids);
+
     /** Ids and emails only, whatever the status: the rest of the row, the password hash included, stays unread. */
     @Query("SELECT new com.flowcortex.user.infrastructure.UserEmail(u.id, u.email) FROM AppUser u WHERE u.id IN :ids")
     List<UserEmail> findEmailsByIdIn(@Param("ids") Collection<UUID> ids);

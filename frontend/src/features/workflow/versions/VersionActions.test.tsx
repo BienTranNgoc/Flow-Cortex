@@ -15,7 +15,7 @@ const page = (...numbers: number[]): FakeReply => ({
 });
 
 async function openOwnerPanel() {
-  renderRoute('/', '/', <VersionsPanel workflow={workflow(true)} productVideo={false} />);
+  renderRoute('/', '/', <VersionsPanel workflow={workflow(true)} adVideo={false} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Versions' }));
   return user;

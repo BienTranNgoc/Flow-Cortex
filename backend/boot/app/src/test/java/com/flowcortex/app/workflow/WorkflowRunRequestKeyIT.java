@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -13,8 +12,8 @@ import com.flowcortex.app.media.ImageFixtures;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoDraft;
-import com.flowcortex.workflow.api.ProductVideoRuns;
+import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowView;
 import jakarta.validation.ConstraintViolationException;
@@ -29,13 +28,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.util.AopTestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -44,7 +41,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
 
     @Autowired
-    private ProductVideoRuns productVideoRuns;
+    private AdVideoRuns adVideoRuns;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -61,11 +58,6 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
         return user;
     }
 
-    @BeforeEach
-    void enableMedia() {
-        doReturn(true).when(AopTestUtils.<MediaJobs>getUltimateTargetObject(mediaJobs)).isEnabled();
-    }
-
     @Test
     void theSameKeyOnAGenericWorkflowReturnsTheSameRunOnce() {
         UserView owner = newUser("key-generic");
@@ -80,13 +72,13 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void theSameKeyOnProductVideoReturnsTheFirstRunAndCopiesNothingTheSecondTime() {
+    void theSameKeyOnAdVideoReturnsTheFirstRunAndCopiesNothingTheSecondTime() {
         UserView owner = newUser("key-sequential");
         List<UUID> uploads = List.of(uploadImage(owner));
         String key = "card-" + UUID.randomUUID();
 
-        RunView first = productVideoRuns.start(owner.id(), draft(), uploads, false, key);
-        RunView second = productVideoRuns.start(owner.id(), draft(), uploads, false, key);
+        RunView first = adVideoRuns.start(owner.id(), draft(), uploads, false, key);
+        RunView second = adVideoRuns.start(owner.id(), draft(), uploads, false, key);
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(rowsFor(owner.id(), key)).isEqualTo(1);
@@ -94,10 +86,10 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void aProductVideoStartAnswersTheEditStateAFreshReadGives() {
+    void aAdVideoStartAnswersTheEditStateAFreshReadGives() {
         UserView owner = newUser("key-edit-state");
 
-        RunView started = productVideoRuns.start(owner.id(), draft(), List.of(uploadImage(owner)), false,
+        RunView started = adVideoRuns.start(owner.id(), draft(), List.of(uploadImage(owner)), false,
                 "card-" + UUID.randomUUID());
 
         RunView fresh = workflowRunService.getRun(owner.id(), started.id());
@@ -119,7 +111,7 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
         CountDownLatch go = new CountDownLatch(1);
         Callable<RunView> start = () -> {
             go.await();
-            return productVideoRuns.start(owner.id(), draft(), uploads, false, key);
+            return adVideoRuns.start(owner.id(), draft(), uploads, false, key);
         };
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -165,8 +157,8 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
         UserView second = newUser("key-owner-b");
         String key = "card-" + UUID.randomUUID();
 
-        RunView firstRun = productVideoRuns.start(first.id(), draft(), List.of(uploadImage(first)), false, key);
-        RunView secondRun = productVideoRuns.start(second.id(), draft(), List.of(uploadImage(second)), false, key);
+        RunView firstRun = adVideoRuns.start(first.id(), draft(), List.of(uploadImage(first)), false, key);
+        RunView secondRun = adVideoRuns.start(second.id(), draft(), List.of(uploadImage(second)), false, key);
 
         assertThat(secondRun.id()).isNotEqualTo(firstRun.id());
         assertThat(rowsFor(first.id(), key)).isEqualTo(1);
@@ -186,27 +178,27 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
 
     @Test
     void theDraftFactoryRefusesBlankOverLongAndNonVerticalValues() {
-        assertThatThrownBy(() -> ProductVideoDraft.of(" ", "desc", null, null, null, "9:16"))
+        assertThatThrownBy(() -> AdVideoDraft.of(" ", "desc", null, null, null, "9:16"))
                 .isInstanceOf(ConstraintViolationException.class)
                 .satisfies(error -> assertThat(fieldsOf(error)).containsExactly("productName"));
-        assertThatThrownBy(() -> ProductVideoDraft.of("Lamp", "d".repeat(4001), null, null, null, "9:16"))
+        assertThatThrownBy(() -> AdVideoDraft.of("Lamp", "d".repeat(4001), null, null, null, "9:16"))
                 .satisfies(error -> assertThat(fieldsOf(error)).containsExactly("description"));
-        assertThatThrownBy(() -> ProductVideoDraft.of("Lamp", "desc", " ", "9".repeat(201), null, "16:9"))
+        assertThatThrownBy(() -> AdVideoDraft.of("Lamp", "desc", " ", "9".repeat(201), null, "16:9"))
                 .satisfies(error -> assertThat(fieldsOf(error))
                         .containsExactlyInAnyOrder("price", "aspectRatio", "noBlankOptionalClaims"));
     }
 
     @Test
-    void productVideoRunsRefusesAnUnvalidatedDraftAndAnUploadSelectionOfTheWrongShape() {
+    void adVideoRunsRefusesAnUnvalidatedDraftAndAnUploadSelectionOfTheWrongShape() {
         UserView owner = newUser("key-refuse");
         UUID upload = uploadImage(owner);
-        ProductVideoDraft blank = new ProductVideoDraft("", "desc", null, null, null, "9:16");
+        AdVideoDraft blank = new AdVideoDraft("", "desc", null, null, null, "9:16");
 
-        assertThatThrownBy(() -> productVideoRuns.start(owner.id(), blank, List.of(upload), false, "k1"))
+        assertThatThrownBy(() -> adVideoRuns.start(owner.id(), blank, List.of(upload), false, "k1"))
                 .isInstanceOf(ConstraintViolationException.class);
-        assertThatThrownBy(() -> productVideoRuns.start(owner.id(), draft(), List.of(upload, upload), false, "k2"))
+        assertThatThrownBy(() -> adVideoRuns.start(owner.id(), draft(), List.of(upload, upload), false, "k2"))
                 .isInstanceOf(ConstraintViolationException.class);
-        assertThatThrownBy(() -> productVideoRuns.start(owner.id(), draft(), List.of(UUID.randomUUID(),
+        assertThatThrownBy(() -> adVideoRuns.start(owner.id(), draft(), List.of(UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()), false, "k3"))
                 .isInstanceOf(ConstraintViolationException.class);
         assertThat(rowsFor(owner.id(), "k1") + rowsFor(owner.id(), "k2") + rowsFor(owner.id(), "k3")).isZero();
@@ -222,7 +214,7 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
                 body("", "desc", "9:16", uploads),
                 body("Lamp", "d".repeat(4001), "9:16", uploads),
                 body("Lamp", "desc", "16:9", uploads))) {
-            ResponseEntity<String> response = post("/api/v1/product-videos/runs", token, invalid, String.class);
+            ResponseEntity<String> response = post("/api/v1/ad-videos/runs", token, invalid, String.class);
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         }
     }
@@ -244,8 +236,8 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
                 Integer.class, ownerId, key);
     }
 
-    private static ProductVideoDraft draft() {
-        return ProductVideoDraft.of("Bình giữ nhiệt", "Giữ đồ uống tiện lợi", "Mua ngay", null, null, "9:16");
+    private static AdVideoDraft draft() {
+        return AdVideoDraft.of("Bình giữ nhiệt", "Giữ đồ uống tiện lợi", "Mua ngay", null, null, "9:16");
     }
 
     private UUID uploadImage(UserView owner) {

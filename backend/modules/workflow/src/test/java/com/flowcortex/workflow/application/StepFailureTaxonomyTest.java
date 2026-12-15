@@ -28,6 +28,9 @@ class StepFailureTaxonomyTest {
     private static final Set<String> KEPT_CHARGE_CODES =
             Set.of("INSUFFICIENT_CREDITS", "APPROVAL_REJECTED", "input_rejected", "probe_failed");
 
+    /** A vendor's content verdict is a validation failure whose source is the provider, so the charge is refunded. */
+    private static final Set<String> PROVIDER_VERDICT_CODES = Set.of("image_refused");
+
     private static final Pattern FAILURE_CONSTRUCTOR = Pattern.compile(
             "\\bnew\\s+(?:StepFailedException|Rejection|Refusal|Fail|Failure|Failed)\\s*\\(\\s*"
                     + "(?:\"([^\"\\\\]*)\"|([A-Z][A-Z0-9_]*))\\s*[,)]");
@@ -130,6 +133,7 @@ class StepFailureTaxonomyTest {
                     ? StepFailureTaxonomy.Source.USER
                     : row.category() == StepFailureTaxonomy.Category.PROVIDER_ERROR
                             || row.category() == StepFailureTaxonomy.Category.QUOTA_EXCEEDED
+                            || PROVIDER_VERDICT_CODES.contains(code)
                             ? StepFailureTaxonomy.Source.PROVIDER
                             : StepFailureTaxonomy.Source.SYSTEM;
             assertThat(row.source()).as("source of " + code).isEqualTo(expected);
@@ -156,6 +160,16 @@ class StepFailureTaxonomyTest {
         assertCategory("unavailable", "media_disabled", "dub_disabled", "provider_busy");
         assertCategory("processing", "audio_extraction_failed", "audio_alignment_failed");
         assertCategory("internal", "store_unavailable", "unsupported_step_type");
+    }
+
+    @Test
+    void theErrorPathsOfAVideoOperationAreAttributedByCode() {
+        assertThat(StepFailureTaxonomy.recordFor("contract_violation").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("input_rejected").source()).isEqualTo("user");
+        assertThat(StepFailureTaxonomy.recordFor("provider_capability_unavailable").source()).isEqualTo("provider");
+        assertThat(StepFailureTaxonomy.recordFor("media_disabled").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("queue_timeout").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("run_timeout").source()).isEqualTo("system");
     }
 
     @Test
@@ -189,11 +203,13 @@ class StepFailureTaxonomyTest {
         assertCategory("configuration", "workflow_call_cycle", "workflow_call_too_deep", "workflow_call_not_found",
                 "workflow_call_unsupported", "workflow_call_child_empty", "workflow_call_needs_upload",
                 "workflow_call_has_checkpoint", "workflow_call_invalid_config", "workflow_call_child_incomplete",
-                "workflow_call_child_connector_not_owner", "load_template_not_found", "load_template_invalid_template",
-                "connector_url_outside_base_url", "connector_invalid_request");
+                "workflow_call_child_connector_not_owner", "workflow_call_child_capability_off",
+                "load_template_not_found", "load_template_invalid_template", "connector_url_outside_base_url",
+                "connector_invalid_request");
         assertCategory("validation", "load_template_invalid_input", "load_template_missing_input",
                 "no_beats_detected");
-        assertCategory("unavailable", "workflow_call_unavailable", "connector_member_suspended",
+        assertCategory("unavailable", "workflow_call_unavailable", "workflow_call_child_model_unresolved",
+                "connector_member_suspended",
                 "connector_turned_off", "connector_not_connected", "connector_usage_disabled",
                 "connector_reconnect_needed");
         assertCategory("processing", "workflow_call_child_failed", "workflow_call_child_cancelled",
@@ -202,6 +218,13 @@ class StepFailureTaxonomyTest {
                 "connector_refused");
         assertCategory("quota_exceeded", "connector_rate_limited");
         assertCategory("timeout", "provider_timeout");
+    }
+
+    @Test
+    void theTwoCatalogChildCodesAreSystemFaults() {
+        assertThat(StepFailureTaxonomy.recordFor("workflow_call_child_capability_off").source()).isEqualTo("system");
+        assertThat(StepFailureTaxonomy.recordFor("workflow_call_child_model_unresolved").source())
+                .isEqualTo("system");
     }
 
     @Test

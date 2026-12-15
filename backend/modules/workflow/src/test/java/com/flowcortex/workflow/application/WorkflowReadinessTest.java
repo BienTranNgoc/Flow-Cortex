@@ -30,7 +30,8 @@ class WorkflowReadinessTest {
     private WorkflowReadiness read(List<StepExecutor> executors, WorkflowStep... steps) {
         StepExecutorRegistry registry = new StepExecutorRegistry(executors);
         WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
-                Validation.buildDefaultValidatorFactory().getValidator());
+                Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                CatalogFixtures.messages());
         when(workflowRepository.findVisibleTo(workflow.getId(), ANA)).thenReturn(Optional.of(workflow));
         when(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(List.of(steps));
         return new WorkflowReadinessReaderImpl(writeAccess, stepRepository, registry, new WorkflowReadinessGuard())

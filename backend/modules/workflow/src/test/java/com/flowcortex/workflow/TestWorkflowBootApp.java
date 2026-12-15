@@ -1,6 +1,8 @@
 package com.flowcortex.workflow;
 
+import com.flowcortex.workflow.domain.Workflow;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 
 /**
  * Test-only bootstrap so {@code @DataJpaTest} has a {@code
@@ -12,5 +14,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * cannot interfere with the real {@code ModularityTests}.
  */
 @SpringBootApplication
+@EntityScan(basePackageClasses = Workflow.class)
 class TestWorkflowBootApp {
 }

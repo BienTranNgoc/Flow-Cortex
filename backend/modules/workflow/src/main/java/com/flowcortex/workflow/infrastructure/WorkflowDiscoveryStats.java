@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.infrastructure;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -62,13 +62,13 @@ public class WorkflowDiscoveryStats {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate transaction;
-    private final boolean productVideoOn;
+    private final boolean adVideoOn;
 
     public WorkflowDiscoveryStats(NamedParameterJdbcTemplate jdbc, PlatformTransactionManager transactionManager,
-            @Value("${flowcortex.product-video.enabled:false}") boolean productVideoOn) {
+            @Value("${flowcortex.ad-video.enabled:false}") boolean adVideoOn) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
-        this.productVideoOn = productVideoOn;
+        this.adVideoOn = adVideoOn;
     }
 
     /** The counts of every catalogue workflow at {@code now}; a workflow with no activity counts zero. */
@@ -104,7 +104,7 @@ public class WorkflowDiscoveryStats {
 
     private MapSqlParameterSource catalogue() {
         return new MapSqlParameterSource()
-                .addValue("productVideoOn", productVideoOn)
-                .addValue("productVideoId", ProductVideoWorkflow.ID);
+                .addValue("adVideoOn", adVideoOn)
+                .addValue("adVideoId", AdVideoWorkflow.ID);
     }
 }

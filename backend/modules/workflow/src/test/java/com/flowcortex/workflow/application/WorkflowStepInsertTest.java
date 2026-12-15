@@ -39,7 +39,8 @@ class WorkflowStepInsertTest {
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
     private final StepExecutorRegistry registry = new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
     private final WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+            CatalogFixtures.messages());
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, stepRepository, registry,
             writeAccess, new VersionWriter(versionRepository, workflowRepository, stepRepository),
             new ServedDefinitions(stepRepository, versionRepository),

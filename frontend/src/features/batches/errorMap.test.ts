@@ -91,8 +91,8 @@ const ROWS: readonly Row[] = [
   ),
   row(
     'S4-3',
-    'Start Product Video from its own page.',
-    'Hãy bắt đầu Product Video từ trang riêng của nó.',
+    'Start Ad Video from its own page.',
+    'Hãy bắt đầu Ad Video từ trang riêng của nó.',
     mapped(refused(400), 'create'),
     expected({ effect: 'hideEntry' }),
   ),
@@ -258,4 +258,18 @@ describe('batchProblem', () => {
     expect(batchProblem(new TypeError('Failed to fetch'), 'create', t).message).toBe(FAILED[0]);
     expect(batchProblem(refused(429), 'create', t).message).toBe('server text');
   });
+
+  it.each(['CAPABILITY_SWITCHED_OFF', 'MODEL_UNRESOLVED'])(
+    'shows the server detail of a 422 %s with no follow-up action',
+    (code) => {
+      for (const route of ['create', 'retry'] as const) {
+        const shown = batchProblem(refused(422, { code }), route, i18n.getFixedT('en'));
+
+        expect(shown.message).toBe('server text');
+        expect(shown.effect).toBe('none');
+        expect(shown.fields).toEqual({});
+        expect(shown.detail).toBeUndefined();
+      }
+    },
+  );
 });

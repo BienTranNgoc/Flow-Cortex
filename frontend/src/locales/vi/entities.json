@@ -1,0 +1,372 @@
+{
+  "common": {
+    "handle": "@{{handle}}"
+  },
+  "page": {
+    "title": "Thực thể",
+    "lede": "Thương hiệu, sản phẩm, nhân vật và giọng nói dùng lại được cho các quy trình của bạn.",
+    "listLabel": "Danh sách thực thể",
+    "loading": "Đang tải danh sách thực thể",
+    "retry": "Thử lại",
+    "failed": "Không tải được danh sách thực thể. Hãy thử lại.",
+    "createAction": "Tạo thực thể",
+    "total_one": "{{count}} thực thể",
+    "total_other": "{{count}} thực thể"
+  },
+  "kind": {
+    "all": "Tất cả",
+    "brand": "Thương hiệu",
+    "product": "Sản phẩm",
+    "character": "Nhân vật",
+    "voice": "Giọng nói",
+    "description": {
+      "brand": "Giọng điệu, khách hàng mục tiêu, bảng màu, quy tắc nên/tránh và logo.",
+      "product": "Thông tin sản phẩm, điểm nổi bật, liên kết bán hàng và ảnh sản phẩm.",
+      "character": "Ngoại hình, ghi chú giọng nói, ảnh chân dung và ảnh phong cách.",
+      "voice": "Mô tả giọng nói và tệp âm thanh mẫu."
+    }
+  },
+  "filters": {
+    "label": "Bộ lọc",
+    "kindLabel": "Loại",
+    "kindOption": "{{kind}} ({{count}})",
+    "searchLabel": "Tìm kiếm",
+    "searchPlaceholder": "Tìm theo tên, định danh hoặc thẻ",
+    "tagLabel": "Thẻ",
+    "tagAll": "Mọi thẻ",
+    "categoryLabel": "Danh mục",
+    "categoryAll": "Mọi danh mục",
+    "clear": "Xóa bộ lọc"
+  },
+  "list": {
+    "emptyTitle": "Chưa có thực thể nào. Tạo thương hiệu, sản phẩm, nhân vật hoặc giọng nói để dùng lại trong các lượt chạy.",
+    "emptyAction": "Tạo thực thể đầu tiên",
+    "noMatch": "Không có thực thể nào khớp bộ lọc.",
+    "noMatchAction": "Xóa bộ lọc",
+    "prevPage": "Trang trước",
+    "nextPage": "Trang sau",
+    "pageInfo": "Trang {{page}} / {{total}}",
+    "versionBadge": "v{{version}}",
+    "partsCount_one": "{{count}} tài nguyên",
+    "partsCount_other": "{{count}} tài nguyên",
+    "tagsMore": "+{{count}}",
+    "openEntity": "Mở {{name}}",
+    "openAction": "Mở",
+    "paginationLabel": "Phân trang",
+    "pageNumber": "Trang {{page}}"
+  },
+  "fields": {
+    "brand": {
+      "voice": {
+        "label": "Giọng điệu thương hiệu",
+        "placeholder": "Ấm áp, trực diện, tự tin",
+        "hint": "Cách thương hiệu giao tiếp trong kịch bản và nội dung."
+      },
+      "companyBio": {
+        "label": "Giới thiệu thương hiệu",
+        "placeholder": "Mô tả ngắn về thương hiệu",
+        "hint": "Câu chuyện, định vị hoặc sứ mệnh chính."
+      },
+      "audience": {
+        "label": "Khách hàng mục tiêu",
+        "placeholder": "Nhân viên văn phòng 25-35 tuổi",
+        "hint": "Nhóm đối tượng thương hiệu hướng tới."
+      },
+      "colors": {
+        "label": "Màu thương hiệu",
+        "placeholder": "#1A2B3C",
+        "hint": "Mã màu hex (#RGB, #RRGGBB hoặc #RRGGBBAA)."
+      },
+      "do": {
+        "label": "Nên làm",
+        "placeholder": "Nhấn mạnh chất lượng hoàn thiện và kết quả thực tế",
+        "hint": "Các nguyên tắc cần tuân theo."
+      },
+      "dont": {
+        "label": "Tránh làm",
+        "placeholder": "Tránh phóng đại công dụng hoặc dùng tiếng lóng",
+        "hint": "Những điều cần tránh."
+      }
+    },
+    "product": {
+      "fullName": {
+        "label": "Tên đầy đủ sản phẩm",
+        "placeholder": "Tên chính thức hoặc mã SKU",
+        "hint": "Tên đầy đủ hiển thị tới người mua."
+      },
+      "description": {
+        "label": "Mô tả",
+        "placeholder": "Sản phẩm là gì và hoạt động ra sao",
+        "hint": "Tổng quan cốt lõi về sản phẩm."
+      },
+      "price": {
+        "label": "Giá bán",
+        "placeholder": "490.000đ",
+        "hint": "Giá hiển thị hoặc khoảng giá."
+      },
+      "highlights": {
+        "label": "Điểm nổi bật",
+        "placeholder": "Các lợi ích và tính năng chính",
+        "hint": "Những điểm quan trọng cần nhấn mạnh."
+      },
+      "salesUrl": {
+        "label": "Liên kết bán hàng",
+        "placeholder": "https://example.com/san-pham",
+        "hint": "Trang đích hoặc trang đặt hàng."
+      }
+    },
+    "character": {
+      "description": {
+        "label": "Ngoại hình & tính cách",
+        "placeholder": "Độ tuổi, trang phục, thần thái, đặc điểm nhận diện",
+        "hint": "Mô tả nhất quán về ngoại hình và tính cách."
+      },
+      "voiceLabel": {
+        "label": "Ghi chú giọng nói",
+        "placeholder": "Điềm tĩnh, hơi trầm ấm",
+        "hint": "Ghi chú tham khảo cho giọng của nhân vật."
+      }
+    },
+    "voice": {
+      "label": {
+        "label": "Mô tả giọng nói",
+        "placeholder": "Giọng phòng thu sáng rõ, nhịp độ vừa phải",
+        "hint": "Âm sắc, vùng miền, nhịp điệu hoặc lưu ý sử dụng."
+      }
+    },
+    "addItem": "Thêm mục",
+    "removeItem": "Xóa mục",
+    "addColor": "Thêm màu",
+    "emptyList": "Chưa có mục nào.",
+    "itemInputLabel": "Mục {{field}}"
+  },
+  "roles": {
+    "logo": "Logo",
+    "product_photo": "Ảnh sản phẩm",
+    "detail": "Ảnh chi tiết",
+    "back": "Mặt sau",
+    "worn": "Khi sử dụng / mặc",
+    "portrait": "Chân dung",
+    "style": "Ảnh tham khảo phong cách",
+    "voice_sample": "Mẫu giọng nói"
+  },
+  "form": {
+    "createTitle": "Tạo thực thể mới",
+    "editTitle": "Chỉnh sửa {{name}}",
+    "backToList": "Về danh sách thực thể",
+    "backToDetail": "Về trang thực thể",
+    "kindLabel": "Loại",
+    "kindHint": "Chọn loại thực thể. Không thể đổi loại sau khi tạo.",
+    "kindImmutableHint": "Không thể đổi loại sau khi tạo.",
+    "nameLabel": "Tên",
+    "namePlaceholder": "Nhập tên",
+    "handleLabel": "Định danh",
+    "handlePlaceholder": "thuong-hieu-cua-toi",
+    "handleHint": "Không bắt buộc khi tạo. 2-48 ký tự chữ thường, số hoặc dấu gạch ngang.",
+    "categoryLabel": "Danh mục",
+    "categoryPlaceholder": "VD: Mỹ phẩm, MC",
+    "categoryHint": "Nhãn nhóm tùy chọn để lọc nhanh.",
+    "categoryClear": "Xóa danh mục",
+    "suggestionsLabel": "Gợi ý",
+    "tagsLabel": "Thẻ",
+    "tagsPlaceholder": "Thêm thẻ",
+    "tagsAdd": "Thêm thẻ",
+    "tagsRemove": "Xóa thẻ {{tag}}",
+    "tagsHint": "Tối đa {{max}} thẻ.",
+    "tagsEmpty": "Chưa có thẻ.",
+    "tagsLimit": "Chỉ được gắn tối đa {{max}} thẻ.",
+    "fieldsSection": "Thông tin chi tiết",
+    "partsSection": "Tài nguyên đính kèm",
+    "partsAdd": "Thêm tài nguyên",
+    "partsCount": "{{count}} / {{max}}",
+    "partSelectAsset": "Chọn tài nguyên",
+    "partsEmpty": "Chưa đính kèm tài nguyên tham khảo nào.",
+    "partsLimit": "Chỉ được đính kèm tối đa {{max}} tài nguyên.",
+    "partRoleLabel": "Vai trò",
+    "partLabelLabel": "Nhãn",
+    "partLabelPlaceholder": "Ghi chú tùy chọn (VD: Mặt trước)",
+    "partMoveUp": "Di chuyển lên",
+    "partMoveDown": "Di chuyển xuống",
+    "partRemove": "Gỡ tài nguyên",
+    "partChangeAsset": "Đổi tệp",
+    "saveCreate": "Tạo thực thể",
+    "saveEdit": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "cancel": "Hủy",
+    "conflictBanner": "Thực thể này đã được cập nhật ở nơi khác trong lúc bạn đang sửa.",
+    "conflictReload": "Tải bản mới nhất"
+  },
+  "validation": {
+    "nameRequired": "Hãy nhập tên.",
+    "nameTooLong": "Tên dài tối đa {{max}} ký tự.",
+    "handleRequired": "Hãy nhập định danh.",
+    "handleInvalid": "Định danh phải gồm 2-48 ký tự chữ thường, số hoặc dấu gạch ngang.",
+    "categoryTooLong": "Danh mục dài tối đa {{max}} ký tự.",
+    "tagsTooMany": "Một thực thể có tối đa {{max}} thẻ.",
+    "tagEmpty": "Hãy nhập thẻ.",
+    "tagTooLong": "Thẻ dài tối đa {{max}} ký tự.",
+    "tagDuplicate": "Thẻ bị trùng.",
+    "fieldTooLong": "Giá trị dài tối đa {{max}} ký tự.",
+    "fieldListTooMany": "Chỉ cho phép tối đa {{max}} mục.",
+    "fieldsTooLarge": "Tổng dung lượng dữ liệu chi tiết vượt giới hạn {{max}} byte.",
+    "colorInvalid": "Hãy dùng mã màu hex hợp lệ (#RGB, #RRGGBB hoặc #RRGGBBAA).",
+    "partsTooMany": "Một thực thể có tối đa {{max}} tài nguyên.",
+    "partRoleInvalid": "Vai trò này không hợp lệ với loại đã chọn.",
+    "partAssetKindMismatch": "Loại tệp đã chọn không khớp với vai trò này.",
+    "partLabelTooLong": "Nhãn tài nguyên dài tối đa {{max}} ký tự.",
+    "refusedContent": "Giá trị này chứa nội dung không được hỗ trợ."
+  },
+  "dialog": {
+    "cancel": "Hủy",
+    "unsaved": {
+      "title": "Hủy các thay đổi chưa lưu?",
+      "message": "Các chỉnh sửa của bạn chưa được lưu. Nếu rời khỏi bây giờ, chúng sẽ bị mất.",
+      "stay": "Ở lại",
+      "discard": "Hủy thay đổi"
+    },
+    "kindSwitch": {
+      "title": "Đổi loại thực thể?",
+      "message": "Đổi loại sẽ xóa các trường riêng theo loại và tài nguyên đã đính kèm.",
+      "stay": "Giữ loại hiện tại",
+      "confirm": "Đổi loại"
+    },
+    "assetPicker": {
+      "title": "Chọn tài nguyên",
+      "searchLabel": "Tìm tài nguyên",
+      "searchPlaceholder": "Tìm tài nguyên",
+      "loading": "Đang tải tài nguyên",
+      "empty": "Không tìm thấy tài nguyên phù hợp.",
+      "uploadAction": "Mở thư viện tài nguyên",
+      "failed": "Không tải được tài nguyên.",
+      "retry": "Thử lại",
+      "select": "Chọn",
+      "selected": "Đã chọn",
+      "imageFilterHint": "Đang hiển thị tệp hình ảnh.",
+      "audioFilterHint": "Đang hiển thị tệp âm thanh.",
+      "loadMore": "Tải thêm",
+      "loadingMore": "Đang tải thêm…",
+      "close": "Đóng"
+    },
+    "delete": {
+      "title": "Chuyển thực thể vào Thùng rác?",
+      "message": "\"{{name}}\" sẽ được chuyển vào Thùng rác và có thể khôi phục trước khi hết hạn.",
+      "usedInRunsWarning_one": "Đã dùng trong {{count}} lượt chạy. Chuyển thực thể vào Thùng rác vẫn giữ nguyên các lượt chạy trước đó.",
+      "usedInRunsWarning_other": "Đã dùng trong {{count}} lượt chạy. Chuyển thực thể vào Thùng rác vẫn giữ nguyên các lượt chạy trước đó.",
+      "confirm": "Chuyển vào Thùng rác",
+      "busy": "Đang chuyển…"
+    },
+    "restore": {
+      "title": "Khôi phục phiên bản v{{version}}?",
+      "message": "Khôi phục v{{version}} sẽ tạo một phiên bản hiện tại mới với nội dung của bản lưu đó.",
+      "messageWithLive": "Sẽ thay thế phiên bản hiện tại v{{live}} và tạo phiên bản mới từ v{{version}}.",
+      "confirm": "Khôi phục phiên bản",
+      "busy": "Đang khôi phục…"
+    }
+  },
+  "detail": {
+    "back": "Về danh sách thực thể",
+    "loading": "Đang tải thực thể",
+    "retry": "Thử lại",
+    "failed": "Không tải được thực thể này.",
+    "notFoundTitle": "Không tìm thấy thực thể",
+    "notFound": "Thực thể này không tồn tại hoặc bạn không có quyền mở.",
+    "notFoundAction": "Về danh sách thực thể",
+    "edit": "Chỉnh sửa",
+    "delete": "Chuyển vào Thùng rác",
+    "copyHandle": "Sao chép định danh @{{handle}}",
+    "handleCopied": "Đã sao chép định danh.",
+    "tabs": {
+      "label": "Các mục của thực thể",
+      "overview": "Tổng quan",
+      "versions": "Phiên bản",
+      "runs": "Lượt chạy"
+    },
+    "overview": {
+      "fieldsTitle": "Thông tin chi tiết",
+      "noFields": "Chưa có thông tin chi tiết.",
+      "partsTitle": "Tài nguyên đính kèm",
+      "noParts": "Chưa đính kèm tài nguyên nào.",
+      "tagsTitle": "Thẻ",
+      "noTags": "Chưa có thẻ",
+      "metaTitle": "Thông tin chung",
+      "kind": "Loại",
+      "handle": "Định danh",
+      "category": "Danh mục",
+      "noCategory": "Chưa phân loại",
+      "version": "Phiên bản",
+      "created": "Ngày tạo",
+      "updated": "Cập nhật lần cuối"
+    },
+    "versions": {
+      "loading": "Đang tải lịch sử phiên bản",
+      "failed": "Không tải được lịch sử phiên bản.",
+      "retry": "Thử lại",
+      "empty": "Chưa có phiên bản nào được ghi nhận.",
+      "currentBadge": "Hiện tại",
+      "versionLabel": "v{{version}}",
+      "usedInRuns_one": "Dùng trong {{count}} lượt chạy",
+      "usedInRuns_other": "Dùng trong {{count}} lượt chạy",
+      "viewSnapshot": "Xem bản lưu",
+      "restore": "Khôi phục",
+      "viewingBanner": "Đang xem bản lưu chỉ đọc v{{version}}.",
+      "backToCurrent": "Về bản hiện tại",
+      "restoreThis": "Khôi phục bản này",
+      "snapshotLoading": "Đang tải bản lưu",
+      "snapshotFailed": "Không tải được bản lưu phiên bản này.",
+      "droppedPartItem": "{{role}} — {{label}}",
+      "changes": {
+        "created": "Tạo mới",
+        "renamed": "Đổi tên",
+        "handleChanged": "Đổi định danh",
+        "fieldsChanged": "Cập nhật thông tin chi tiết",
+        "partsChanged": "Cập nhật tài nguyên đính kèm",
+        "tagsChanged": "Cập nhật thẻ",
+        "categoryChanged": "Cập nhật danh mục",
+        "restored": "Khôi phục từ v{{from}}",
+        "added": "Thêm: {{items}}",
+        "removed": "Gỡ: {{items}}"
+      },
+      "droppedParts": {
+        "title": "Một số tài nguyên đã bị bỏ qua khi khôi phục",
+        "message_one": "{{count}} tài nguyên tham chiếu không còn khả dụng nên đã được bỏ khỏi phiên bản khôi phục.",
+        "message_other": "{{count}} tài nguyên tham chiếu không còn khả dụng nên đã được bỏ khỏi phiên bản khôi phục.",
+        "dismiss": "Đóng"
+      }
+    },
+    "runs": {
+      "loading": "Đang tải lượt chạy",
+      "failed": "Không tải được các lượt chạy của thực thể này.",
+      "retry": "Thử lại",
+      "empty": "Chưa có lượt chạy hoàn tất nào dùng thực thể này.",
+      "workflowUntitled": "Quy trình chưa đặt tên",
+      "versionUsed": "v{{version}}",
+      "completedAt": "Hoàn tất",
+      "openRun": "Mở lượt chạy",
+      "workflowColumn": "Quy trình",
+      "versionColumn": "Phiên bản",
+      "actionsColumn": "Thao tác",
+      "tableLabel": "Các lượt chạy hoàn tất dùng thực thể này"
+    }
+  },
+  "media": {
+    "loading": "Đang tải bản xem trước",
+    "missingTitle": "Tài nguyên không khả dụng",
+    "missing": "Không thể tải tài nguyên này.",
+    "retry": "Thử lại",
+    "openAsset": "Mở tài nguyên {{title}}"
+  },
+  "errors": {
+    "createFailed": "Không tạo được thực thể. Hãy thử lại.",
+    "updateFailed": "Không lưu được thay đổi. Hãy thử lại.",
+    "deleteFailed": "Không chuyển được thực thể vào Thùng rác. Hãy thử lại.",
+    "restoreFailed": "Không khôi phục được phiên bản này. Hãy thử lại.",
+    "conflict": "Thực thể này đã thay đổi ở phiên khác. Hãy tải lại bản mới nhất.",
+    "handleTaken": "Định danh này đã được sử dụng. Hãy chọn định danh khác."
+  },
+  "status": {
+    "created": "Đã tạo \"{{name}}\".",
+    "updated": "Đã lưu thay đổi cho \"{{name}}\".",
+    "deleted": "Đã chuyển \"{{name}}\" vào Thùng rác.",
+    "restored": "Đã khôi phục v{{version}}."
+  }
+}

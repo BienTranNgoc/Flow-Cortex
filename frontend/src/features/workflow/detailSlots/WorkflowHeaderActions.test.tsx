@@ -10,7 +10,7 @@ const show = (owned: boolean) =>
       <MemoryRouter>
         <WorkflowHeaderActions
           workflow={{ id: 'w1', owned } as unknown as WorkflowResponse}
-          productVideo={false}
+          adVideo={false}
         />
       </MemoryRouter>
     </QueryClientProvider>,

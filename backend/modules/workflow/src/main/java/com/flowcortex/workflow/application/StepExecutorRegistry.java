@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * download step, and one remote executor per other media capability. Workflow creation rejects any other type.
  */
 @Component
-class StepExecutorRegistry {
+public class StepExecutorRegistry {
 
     private final Map<String, StepExecutor> byType = new LinkedHashMap<>();
 
@@ -31,12 +31,12 @@ class StepExecutorRegistry {
     StepExecutorRegistry(MediaJobs mediaJobs, TranslateStepExecutor translate, TtsStepExecutor tts,
             VendorJobLedger vendorLedger, VendorJobsProperties vendorJobs, WorkflowCallStepExecutor workflowCall,
             LoadTemplateStepExecutor loadTemplate, ConnectorCallStepExecutor connectorCall,
-            DriveReadStepExecutor driveRead, IterateStepExecutor iterate) {
+            DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen) {
         this(withNestedSteps(withDubSteps(executors(mediaJobs, Clock.systemUTC(), vendorLedger, vendorJobs), translate,
-                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate));
+                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen));
     }
 
-    StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
+    public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
         this(executors(mediaJobs, clock, null, null));
     }
 
@@ -80,11 +80,12 @@ class StepExecutorRegistry {
     }
 
     private static List<StepExecutor> withNestedSteps(List<StepExecutor> executors, StepExecutor workflowCall,
-            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate) {
+            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen) {
         executors.add(workflowCall);
         executors.add(connectorCall);
         executors.add(driveRead);
         executors.add(iterate);
+        executors.add(imageGen);
         return executors;
     }
 
@@ -114,7 +115,7 @@ class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    boolean isRemote(String type) {
+    public boolean isRemote(String type) {
         return find(type).map(executor -> executor.mode() == StepExecutor.Mode.REMOTE).orElse(false);
     }
 
@@ -128,8 +129,8 @@ class StepExecutorRegistry {
         return find(type).map(executor -> executor.inputPolicy() != StepExecutor.InputPolicy.RESOLVED).orElse(false);
     }
 
-    /** Whether a Product Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
-    boolean snapshotsRunInputs(String type) {
+    /** Whether a Ad Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
+    public boolean snapshotsRunInputs(String type) {
         return find(type).map(StepExecutor::bindsRunInputs).orElse(false);
     }
 
@@ -167,6 +168,18 @@ class StepExecutorRegistry {
     /** The step types that copy an uploaded file into their own output. */
     Set<String> ingestTypes() {
         return byType.values().stream().filter(IngestStepExecutor.class::isInstance).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The inline step types that read earlier steps' files through {@code outputInputs}. */
+    Set<String> outputInputTypes() {
+        return byType.values().stream().filter(StepExecutor::readsOutputInputs).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    Set<String> modelRoutedTypes() {
+        return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
                 .collect(Collectors.toUnmodifiableSet());
     }
 

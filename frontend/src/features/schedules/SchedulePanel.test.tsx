@@ -1,3 +1,4 @@
+import type { ScheduleResponse } from '@flow-cortex/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
@@ -13,6 +14,7 @@ import {
   fire,
   firesPage,
   paused,
+  pausedByTheSystem,
   requestedUrls,
   schedule,
 } from './schedulesFixtures';
@@ -28,11 +30,11 @@ function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
   };
 }
 
-function renderPanel(overrides = {}, productVideo = false) {
+function renderPanel(overrides = {}, adVideo = false) {
   return renderRoute(
     '/',
     '/',
-    <SchedulePanel workflow={workflow(true, overrides)} productVideo={productVideo} />,
+    <SchedulePanel workflow={workflow(true, overrides)} adVideo={adVideo} />,
     <Route path="/workflows/:id/runs/:runId" element={<p>run page</p>} />,
   );
 }
@@ -49,7 +51,7 @@ describe('SchedulePanel', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows only for a text workflow with the flag on, never for another start input, Product Video or the flag off', async () => {
+  it('shows only for a text workflow with the flag on, never for another start input, Ad Video or the flag off', async () => {
     stubApi(routes());
     const text = renderPanel();
     expect(await screen.findByRole('heading', { name: TITLE })).toBeInTheDocument();
@@ -64,10 +66,10 @@ describe('SchedulePanel', () => {
     }
 
     stubApi(routes());
-    const productVideo = renderPanel({}, true);
-    await settled(productVideo.queryClient);
+    const adVideo = renderPanel({}, true);
+    await settled(adVideo.queryClient);
     expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
-    productVideo.unmount();
+    adVideo.unmount();
 
     stubApi(routes({ [`GET ${FEATURES_URL}`]: { status: 200, body: { schedules: false } } }));
     const off = renderPanel();
@@ -148,6 +150,38 @@ describe('SchedulePanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Resume' }));
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
+
+  it('shows the reason line for a schedule the system paused', async () => {
+    stubApi(routes({ [`GET ${SCHEDULE_URL}`]: { status: 200, body: pausedByTheSystem('textInputOnly') } }));
+    renderPanel();
+
+    expect(
+      await screen.findByText('Paused: the workflow now starts from an uploaded file, which a schedule cannot give.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No next run while paused.')).toBeInTheDocument();
+  });
+
+  it('shows no reason line for a member pause', async () => {
+    stubApi(routes({ [`GET ${SCHEDULE_URL}`]: { status: 200, body: paused() } }));
+    renderPanel();
+
+    expect(await screen.findByText('No next run while paused.')).toBeInTheDocument();
+    expect(document.querySelector('.sched-pause-reason')).toBeNull();
+  });
+
+  it('shows the generic line for a reason it does not know', async () => {
+    stubApi(
+      routes({
+        [`GET ${SCHEDULE_URL}`]: {
+          status: 200,
+          body: pausedByTheSystem('somethingNew' as unknown as ScheduleResponse['pauseReason']),
+        },
+      }),
+    );
+    renderPanel();
+
+    expect(await screen.findByText('This schedule was paused by the system.')).toBeInTheDocument();
   });
 
   it('disables Pause with aria-busy while the request is pending and renders no Resume', async () => {

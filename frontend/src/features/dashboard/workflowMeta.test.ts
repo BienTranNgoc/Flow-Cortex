@@ -24,14 +24,14 @@ const workflow = (name: string, types: readonly string[]): WorkflowResponse => (
 });
 
 describe('metaFor status', () => {
-  it('flags a Product Video workflow with an approval checkpoint as review required', () => {
-    const meta = metaFor(workflow('Product Video', ['script', 'APPROVAL_CHECKPOINT', 'render']));
+  it('flags a Ad Video workflow with an approval checkpoint as review required', () => {
+    const meta = metaFor(workflow('Ad Video', ['script', 'APPROVAL_CHECKPOINT', 'render']));
     expect(meta.statusLabel).toBe('Review required');
     expect(meta.statusTone).toBe('experimental');
   });
 
   it('flags a workflow with a QA review step as review required', () => {
-    const meta = metaFor(workflow('Product Video', ['script', 'qa.review', 'render']));
+    const meta = metaFor(workflow('Ad Video', ['script', 'qa.review', 'render']));
     expect(meta.statusLabel).toBe('Review required');
     expect(meta.statusTone).toBe('experimental');
   });

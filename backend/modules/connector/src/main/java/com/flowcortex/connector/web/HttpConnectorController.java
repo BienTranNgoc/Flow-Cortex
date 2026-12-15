@@ -52,6 +52,7 @@ class HttpConnectorController {
         this.member = member;
     }
 
+    @Operation(operationId = "saveHttpConnector")
     @PostMapping
     Saved save(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SaveRequest request) {
         return service.save(member.id(jwt), new SaveCommand(request.key(), request.label(), request.authType(),

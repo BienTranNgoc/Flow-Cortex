@@ -35,6 +35,8 @@ final class ScheduleResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) String timezone,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"active", "paused"}) String status,
             @Schema(nullable = true) Instant pausedAt,
+            @Schema(nullable = true, allowableValues = {"workflowUnavailable", "workflowIncomplete", "textInputOnly",
+                    "connectorNotOwned", "ruleInvalid"}) String pauseReason,
             @Schema(nullable = true) Instant nextRunAt,
             @Schema(nullable = true, format = "date-time", example = "2026-11-17T08:00:00+07:00") String nextRunLocal,
             @Schema(nullable = true) String input,
@@ -46,7 +48,7 @@ final class ScheduleResponses {
             return new ScheduleResponse(view.id(), view.workflowId(), view.frequency().wire(),
                     view.dayOfWeek() == null ? null : view.dayOfWeek().name().toLowerCase(Locale.ROOT),
                     view.dayOfMonth(), TIME.format(view.time()), view.timezone(), view.status(), view.pausedAt(),
-                    view.nextRunAt(),
+                    view.pauseReason(), view.nextRunAt(),
                     view.nextRunLocal() == null ? null
                             : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(view.nextRunLocal()),
                     view.input(), view.acknowledgeCost(), view.createdAt(), view.updatedAt());
@@ -67,6 +69,8 @@ final class ScheduleResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) String timezone,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"active", "paused"}) String status,
             @Schema(nullable = true) Instant pausedAt,
+            @Schema(nullable = true, allowableValues = {"workflowUnavailable", "workflowIncomplete", "textInputOnly",
+                    "connectorNotOwned", "ruleInvalid"}) String pauseReason,
             @Schema(nullable = true) Instant nextRunAt,
             @Schema(nullable = true, format = "date-time", example = "2026-11-17T08:00:00+07:00") String nextRunLocal,
             @Schema(nullable = true) String input,
@@ -77,7 +81,7 @@ final class ScheduleResponses {
         static ScheduleListItem from(ScheduleListItemView item) {
             ScheduleResponse s = ScheduleResponse.from(item.schedule());
             return new ScheduleListItem(s.id(), s.workflowId(), item.workflowName(), s.frequency(), s.dayOfWeek(),
-                    s.dayOfMonth(), s.time(), s.timezone(), s.status(), s.pausedAt(), s.nextRunAt(),
+                    s.dayOfMonth(), s.time(), s.timezone(), s.status(), s.pausedAt(), s.pauseReason(), s.nextRunAt(),
                     s.nextRunLocal(), s.input(), s.acknowledgeCost(), s.createdAt(), s.updatedAt());
         }
     }

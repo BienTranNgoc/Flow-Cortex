@@ -6,12 +6,21 @@ interface DeleteDialogProps {
   title: string | null;
   deleting: boolean;
   failed: boolean;
+  /** Replaces the conversation copy (heading, body, failure line) for other confirmations. */
+  copy?: { title: string; text: string; failed: string };
   onKeep: () => void;
   onDelete: () => void;
 }
 
 /** Native modal: focus starts on "Keep", Escape keeps, and focus returns to what opened it. */
-export function DeleteDialog({ title, deleting, failed, onKeep, onDelete }: Readonly<DeleteDialogProps>) {
+export function DeleteDialog({
+  title,
+  deleting,
+  failed,
+  copy,
+  onKeep,
+  onDelete,
+}: Readonly<DeleteDialogProps>) {
   const { t } = useTranslation();
   const titleId = useId();
   const textId = useId();
@@ -49,11 +58,11 @@ export function DeleteDialog({ title, deleting, failed, onKeep, onDelete }: Read
         if (!deleting) onKeep();
       }}
     >
-      <h2 id={titleId}>{t('chat.delete.title')}</h2>
-      <p id={textId}>{t('chat.delete.text', { title: title ?? '' })}</p>
+      <h2 id={titleId}>{copy?.title ?? t('chat.delete.title')}</h2>
+      <p id={textId}>{copy?.text ?? t('chat.delete.text', { title: title ?? '' })}</p>
       {failed && (
         <p role="alert" className="form-error">
-          {t('chat.delete.failed')}
+          {copy?.failed ?? t('chat.delete.failed')}
         </p>
       )}
       <div className="chat-dialog__actions">

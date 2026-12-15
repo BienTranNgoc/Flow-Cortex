@@ -7,11 +7,14 @@
 @org.springframework.modulith.ApplicationModule(
         displayName = "Chat",
         allowedDependencies = {
+                "jobs :: api",
                 "user :: api",
                 "llm :: api",
                 "workflow :: api",
+                "workflow :: runhistory",
                 "media :: api",
                 "realtime :: api",
+                "onboarding :: api",
                 "shared :: web",
                 "shared :: security",
                 "shared :: ratelimit"

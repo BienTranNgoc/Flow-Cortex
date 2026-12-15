@@ -35,7 +35,7 @@ describe('WorkflowDetailPage slot children', () => {
       'GET /api/v1/workflows/w1': { status: 200, body: OTHERS },
       'GET /api/v1/capabilities': {
         status: 200,
-        body: { mediaEnabled: true, productVideoEnabled: false },
+        body: { mediaEnabled: true, adVideoEnabled: false },
       },
       'GET /api/v1/features': { status: 200, body: { schedules: true } },
     });
@@ -66,7 +66,7 @@ describe('WorkflowDetailPage slot children', () => {
       'GET /api/v1/workflows/w1': { status: 200, body: { ...OTHERS, owned: true } },
       'GET /api/v1/capabilities': {
         status: 200,
-        body: { mediaEnabled: true, productVideoEnabled: false },
+        body: { mediaEnabled: true, adVideoEnabled: false },
       },
       'GET /api/v1/features': { status: 200, body: { schedules: true } },
     });

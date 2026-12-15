@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code /api/v1/admin/workflows} — the same authoring writes as {@code /api/v1/workflows} for a caller holding
- * {@code workflow.workflow.manage}, who may change any owner's workflow. The built-in Product Video workflow stays read-only for everyone.
+ * {@code workflow.workflow.manage}, who may change any owner's workflow. The built-in Ad Video workflow stays read-only for everyone.
  */
 @RestController
 @RequestMapping("/api/v1/admin/workflows")

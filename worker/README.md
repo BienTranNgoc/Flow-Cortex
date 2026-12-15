@@ -2,9 +2,12 @@
 
 One Python codebase serves two isolated runtimes:
 
-- the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default) or
-  `media.render.jobs` (`render_video`, `compose_dub`, compose service `render-worker`) or `media.audio.jobs`
-  (`separate_audio`, compose service `audio-worker`) — reads assets, runs FFmpeg/FFprobe
+- the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default),
+  `media.render.jobs` (`render_video`, `compose_dub`, `still`, `flip`, `grade_match`,
+  `concat_video`, `caption_burn`; compose service `render-worker`), `media.audio.jobs`
+  (`separate_audio`, compose service `audio-worker`), `media.fetch.jobs` (`fetch_video`, compose
+  service `fetch-worker`) or `media.overlay.jobs` (`clean_overlay`, `derive`, `reframe`, compose
+  service `overlay-worker`) — reads assets, runs FFmpeg/FFprobe
   capabilities and publishes through exchange `media`. It runs the capabilities
   `WORKER_CAPABILITIES` lists, comma-separated (empty = every capability except the opt-in
   `preview_video` and `clean_overlay`, which need a dedicated image and run only when named). An
@@ -27,6 +30,21 @@ handler, so an out-of-memory kill or crash fails one job, not the worker. Licenc
 bundled models and libraries are under `/app/licenses` (`worker/docker/AUDIO-LICENSES.md`,
 `speakers-NOTICE.txt`). Pool size: `MEDIA_AUDIO_WORKERS`; longest run:
 `FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`.
+
+**Render lane** — `render-worker` runs the `media-runtime` image on `media.render.jobs` and accepts
+`render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn`:
+the whole-clip encodes, so none waits behind a probe or an audio job. Pool size:
+`MEDIA_RENDER_WORKERS`. A capability added to the backend's render lane is added to the service's
+`WORKER_CAPABILITIES` in the same change.
+
+**Overlay lane** — `overlay-worker` builds the `overlay-runtime` Dockerfile target (OpenCV, the
+vision child, EasyOCR, LaMa and YuNet baked in) on `media.overlay.jobs` and runs `clean_overlay`,
+`derive` and `reframe`, on the `internal` network only. The image's own defaults are that queue and
+those three capabilities (`MEDIA_QUEUE`, `WORKER_CAPABILITIES`), so a bare container never takes
+`media.jobs`. Pool size: `MEDIA_OVERLAY_WORKERS`; longest runs:
+`FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY`, `_DERIVE` and `_REFRAME`. The overlay host's free
+memory against the 4.70 GiB peak below is checked after merge (see the figures at the end of the
+image clean overlay section).
 
 **Run** — `docker compose up worker provider-worker provider-video-worker` from the repo root (env in `.env`, see
 `.env.example`). Local entrypoints are `uv run python -m flowcortex_worker` and
@@ -58,10 +76,11 @@ the recognised text can be returned as layers.
   `contract_violation`. Result: `clean.png` (BGRA when a PNG/WebP input had transparency) and the
   pipeline's result keys, among them `regionsRemoved` and `textLayers`.
 - It runs only on the `overlay-runtime` image (`docker build --target overlay-runtime worker/`);
-  there is no compose service until the owner of the capability enum adds the lane. The default
+  compose service `overlay-worker` runs it on `media.overlay.jobs`. The default
   `media-runtime` and `provider-runtime` images are unchanged and never import numpy, OpenCV or
   torch. The handler is registered under `clean_overlay` through `HANDLER_MODULES` and is opt-in:
-  the image sets `WORKER_CAPABILITIES=clean_overlay`, and a worker without that name never loads it.
+  the image sets `MEDIA_QUEUE=media.overlay.jobs` and
+  `WORKER_CAPABILITIES=clean_overlay,derive,reframe`, and a worker without the name never loads it.
 - Models live in `/opt/flowcortex/models` (`FLOWCORTEX_OVERLAY_MODELS`), sha256-checked at build
   time and again in the final stage; nothing is downloaded at run time. Licences and source URLs:
   `models/MODEL-LICENSES.md`.
@@ -83,8 +102,8 @@ the recognised text can be returned as layers.
   3840×2160 peaked at 6.11 GiB (over the 6 GiB budget) and 5000² was killed by signal 9 (OOM).
   Hence the 2048² cap. The production worker host's figures are still to be added there.
 - Promotion rule (ADR-0011): the measured P95 is compared with
-  `flowcortex.media.max-runtime.clean_overlay` once the enum owner adds the capability; the
-  max-runtime must sit above it with headroom.
+  `flowcortex.media.max-runtime.clean_overlay` (10 minutes); the max-runtime must sit above it
+  with headroom. The production P95 of `clean_overlay` is recorded here after merge.
 
 ## Preview video (`preview_video`)
 
@@ -189,20 +208,71 @@ the lane, the routing and the max-runtime.
   imports torch or transformers. One child loads the model once per job and detects every scene;
   nothing is kept warm between jobs.
 
-**Image `trend-runtime`** — the torch (CPU) base shared with the audio image
-(`engines/requirements-torch-cpu.txt`), then `engines/requirements-trend.txt` (transformers,
-tokenizers, safetensors, huggingface-hub, hash-pinned wheels; the header documents how it is
-compiled against `uv.lock`). The three model files are downloaded at a pinned revision and checked
-against sha256 digests in `worker/Dockerfile`, and the child loads them with `HF_HUB_OFFLINE=1`, so
-nothing is fetched at run time. Licences and sources: `docker/TREND-LICENSES.md`
-(`/app/licenses`). The stage presets `WORKER_CAPABILITIES=role_suggest` and
-`MEDIA_QUEUE=media.trend.jobs`; the role check refuses that queue until the lane owner adds it, so
-a container started early exits 2 instead of consuming `media.jobs`. SAM 2.1 and Depth Anything
-are not installed here (SAM needs a newer torch than the shared base).
+**Image `trend-runtime`** — its own hash-pinned torch 2.5.1 (CPU) set in
+`engines/requirements-trend.txt` (torch, torchvision, transformers, tokenizers, safetensors,
+huggingface-hub, hydra-core, omegaconf, iopath and the rest; the header documents how it is
+compiled against `uv.lock`); the audio image keeps torch 2.4.0 from
+`engines/requirements-torch-cpu.txt`. SAM 2 is installed from a checkout of
+`facebookresearch/sam2` whose commit id the build verifies. The model files are downloaded at
+pinned revisions and checked against sha256 digests in `worker/Dockerfile`, and the children load
+them with `HF_HUB_OFFLINE=1`, so nothing is fetched at run time. Licences and sources:
+`docker/TREND-LICENSES.md` (`/app/licenses`). The stage presets
+`WORKER_CAPABILITIES=role_suggest,track_roles` and `MEDIA_QUEUE=media.trend.jobs`; the role check
+refuses that queue until the lane owner adds it, so a container started early exits 2 instead of
+consuming `media.jobs`. SAM 2.1 tiny is baked on the image's own torch 2.5.1 set; Depth Anything is
+still not installed here.
 
-**Engine tests** — `tests/engines/test_trend_engine.py` runs the real model and needs the image:
-the `trend-engines` CI job builds `trend-runtime`, runs it with `--network none` and fails if any
-test is skipped.
+**Engine tests** — `tests/engines/test_trend_engine.py` and `tests/engines/test_track_engine.py`
+run the real models and need the image: the `trend-engines` and `trend-track-engines` CI jobs
+build `trend-runtime`, run it with `--network none` and fail if any test is skipped.
+
+## Role tracking (`track_roles`)
+
+Follows each operator-marked object through its scene of a normalised clip with SAM 2.1 tiny
+(Apache-2.0) on CPU and returns the bit-packed masks. Registered under `track_roles` in
+`HANDLER_MODULES`, outside the opt-in set, like `role_suggest`: no job can reach it until the
+`MediaCapability` value arrives with the lane.
+
+| Capability | Image | Preset queue | Lane owner |
+|---|---|---|---|
+| `track_roles` | `trend-runtime` (shared with `role_suggest`) | `media.trend.jobs` | the change that adds the `MediaCapability` value, its queue and a compose service |
+
+- **Input** — `video` only: the normalised 24 fps clip of at most 60 s in one of the standard
+  sizes.
+- **Params** — `scenes` (as `role_suggest`); `roles`: 1 to 30 `{key, kind?}` with distinct keys of
+  1 to 64 characters and `kind` absent, null, `subject` or `product` (other keys ignored);
+  `marks`: `{roleKey, scene, frame?, instance?, points | box, negative?}` with coordinates as
+  fractions of the frame, `frame` defaulting to the scene's middle frame and `instance` 0..7
+  (above 0 only for a product role); every role needs a mark.
+- **Result** — data `{"trackGaps": [{roleKey, scene, fromFrame, toFrame, instance?}]}`, the runs
+  of more than 6 absent frames (shorter runs are filled); one output file `masks.npz`
+  (`application/octet-stream`) holding `size` (`[frames, height, width]`), and per role `i` in
+  request order `role_<i>`, a uint8 `[frame, height, ceil(width / 8)]` stack bit-packed along the
+  width (the union of the role's objects), and `seeds_<i>`, the int32 marked frames.
+- **Failures** — a refused input set, scene list, role list or mark (the message names the role
+  key, scene, frame or position), a clip that is not 24/1 fps or not a standard size, or a mark
+  past the decoded clip is `contract_violation`; a clip over 60 s, or a job needing more than
+  5082 frame passes (`MAX_PASS_FRAMES`, 60 minutes at 17 s per clip second per pass), is
+  `duration_exceeded`; an unreadable file or a failed decode is `probe_failed`; the tracker child
+  exiting 3 (no model or no sam2 in the image) is `provider_capability_unavailable`; any other
+  tracker failure is `provider_request_failed`; a report or archive that does not match the plan
+  is `provider_response_invalid`. A tracker ended by a foreign signal (an out-of-memory kill) is a
+  `TransientError`.
+- **Process** — one `python -m flowcortex_worker.engines.track_roles` child per job loads the
+  model once and tracks every object in windows of 6 s seeded from the marks; the default worker
+  never imports torch, numpy or sam2.
+
+### Role tracking cost
+
+Measured by the `trend-track-engines` CI job (`scripts/track_roles_bench.py`, `docker run
+--cpus=4 --network none`): three 480×854 clips with one box-marked role (24, 144 and 288 frames),
+three runs each, then one memory run of 60 scenes × 24 frames with 30 roles. Per frame·pass seconds
+are the job time minus the child's model load, divided by the job's frame·passes. The full run is
+too slow for a pull request on a hosted CPU, so it is manual: dispatch `worker-ci` with
+`full_track_bench` on (the trend lane only) and copy the figures from its job log here. A pull
+request runs `track_roles_bench.py --quick` (the 24-frame clip twice, no memory run, 20-minute
+step timeout), a smoke and cost check whose figures are not recorded. Until the full run is
+recorded the worst case is unmeasured, and `flowcortex.media.max-runtime.track_roles` is not set.
 
 ### Role suggestion cost
 

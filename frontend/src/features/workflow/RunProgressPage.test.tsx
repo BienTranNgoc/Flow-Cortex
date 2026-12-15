@@ -64,16 +64,16 @@ function push(event = 'run.updated') {
   act(() => stream.options.onEvent({ id: null, event, data: '{"runId":"r1"}' }));
 }
 
-/** The workflow the capabilities name as Product Video; a suite of Product Video runs sets it. */
-let productVideoWorkflowId: string | undefined;
+/** The workflow the capabilities name as Ad Video; a suite of Ad Video runs sets it. */
+let adVideoWorkflowId: string | undefined;
 
 /** Every run here has no uploaded files unless a test says otherwise. */
 function stubApi(routes: Record<string, Handler>) {
   return stubApiWithoutInputs({
     'GET /api/v1/runs/r1/inputs': { status: 200, body: [] },
     'GET /api/v1/runs/R1/inputs': { status: 200, body: [] },
-    ...(productVideoWorkflowId && {
-      'GET /api/v1/capabilities': { status: 200, body: { productVideoWorkflowId } },
+    ...(adVideoWorkflowId && {
+      'GET /api/v1/capabilities': { status: 200, body: { adVideoWorkflowId } },
     }),
     ...routes,
   });
@@ -209,7 +209,7 @@ describe('RunProgressPage', () => {
     Object.assign(Element.prototype, { scrollIntoView });
   });
   afterEach(() => {
-    productVideoWorkflowId = undefined;
+    adVideoWorkflowId = undefined;
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
     setToken(null);
     vi.unstubAllGlobals();
@@ -996,7 +996,7 @@ describe('RunProgressPage', () => {
     });
   });
 
-  describe('a product video script checkpoint', () => {
+  describe('a ad video script checkpoint', () => {
     const REVISIONS = '/api/v1/review-tasks/t1/revisions';
     const APPROVE = 'POST /api/v1/review-tasks/t1/approve';
     const SCRIPT_TASK = {
@@ -2166,12 +2166,12 @@ describe('RunProgressPage', () => {
     });
   });
 
-  describe('Product Video studio run progress & showcase', () => {
+  describe('Ad Video studio run progress & showcase', () => {
     beforeEach(() => {
-      productVideoWorkflowId = 'w1';
+      adVideoWorkflowId = 'w1';
     });
 
-    function productVideoSteps(completedAll = true): RunStepResponse[] {
+    function adVideoSteps(completedAll = true): RunStepResponse[] {
       return [
         step({
           id: 's1',
@@ -2268,7 +2268,7 @@ describe('RunProgressPage', () => {
       const user = userEvent.setup();
       vi.mocked(openInCurrentTab).mockReset();
 
-      const pvRun = run(productVideoSteps(true), {
+      const pvRun = run(adVideoSteps(true), {
         status: 'completed',
         input: JSON.stringify({
           productName: 'Smart Bottle',
@@ -2450,7 +2450,7 @@ describe('RunProgressPage', () => {
         return <pre data-testid="draft-state">{JSON.stringify(state)}</pre>;
       }
 
-      const failedRun = run(productVideoSteps(false), {
+      const failedRun = run(adVideoSteps(false), {
         status: 'error',
         input: JSON.stringify({
           productName: 'Smart Bottle',
@@ -2554,7 +2554,7 @@ describe('RunProgressPage', () => {
       ['cancelled', 'Run cancelled', 'Stopped', 'stopped'],
       ['cancelling', 'Stopping…', 'Stopping…', 'running'],
     ])(
-      'labels a %s product video run as "%s" instead of Error',
+      'labels a %s ad video run as "%s" instead of Error',
       async (status, heading, badgeLabel, badgeState) => {
         stubApi({
           'GET /api/v1/features': { status: 200, body: { runCancellation: true } },
@@ -2586,7 +2586,7 @@ describe('RunProgressPage', () => {
         );
 
         expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-        // The Product Video view needs the capabilities, which arrive after the run.
+        // The Ad Video view needs the capabilities, which arrive after the run.
         const badge = await waitFor(() => {
           const found = document.querySelector('.pv-run-badge');
           expect(found).not.toBeNull();
@@ -2598,7 +2598,7 @@ describe('RunProgressPage', () => {
       },
     );
 
-    it('announces the numbered clip the reviewer picked in a product video run', async () => {
+    it('announces the numbered clip the reviewer picked in a ad video run', async () => {
       const user = userEvent.setup();
       const clip = (order: 5 | 6) =>
         step({
@@ -2715,7 +2715,7 @@ describe('RunProgressPage', () => {
     });
   });
 
-  describe('a custom workflow that uses Product Video step types', () => {
+  describe('a custom workflow that uses Ad Video step types', () => {
     const customRun = run(
       [
         step({
@@ -2744,13 +2744,13 @@ describe('RunProgressPage', () => {
     }
 
     it('keeps downloads and the raw output when the capabilities name another workflow', async () => {
-      productVideoWorkflowId = 'the-product-video-workflow';
+      adVideoWorkflowId = 'the-ad-video-workflow';
       renderRun(customRun);
 
       await expectGenericView();
     });
 
-    it('shows the generic view while the Product Video workflow id is unknown', async () => {
+    it('shows the generic view while the Ad Video workflow id is unknown', async () => {
       renderRun(customRun);
 
       await expectGenericView();
@@ -2772,8 +2772,8 @@ describe('RunProgressPage', () => {
       expect(within(panel).getByText('Completed')).toBeInTheDocument();
     });
 
-    it('shows no result header on a Product Video run', async () => {
-      productVideoWorkflowId = 'w1';
+    it('shows no result header on a Ad Video run', async () => {
+      adVideoWorkflowId = 'w1';
       renderRun(
         run([step({ type: 'generate_video', pickedUpAt: ago(1000) })], {
           input: JSON.stringify({ productName: 'Cup', description: 'Nice cup' }),
@@ -2930,8 +2930,8 @@ describe('RunProgressPage', () => {
       expect(screen.queryByRole('group', { name: 'Run details' })).not.toBeInTheDocument();
     });
 
-    it('shows no meta row on a Product Video run', async () => {
-      productVideoWorkflowId = 'w1';
+    it('shows no meta row on a Ad Video run', async () => {
+      adVideoWorkflowId = 'w1';
       renderRun(
         run([step({ type: 'generate_video', pickedUpAt: ago(1000) })], {
           startedAt: ago(5000),
@@ -3225,8 +3225,8 @@ describe('RunProgressPage', () => {
       expect(inputPanel()).not.toHaveTextContent('objectKey');
     });
 
-    it('leaves the Input node a plain node on a Product Video run', async () => {
-      productVideoWorkflowId = 'w1';
+    it('leaves the Input node a plain node on a Ad Video run', async () => {
+      adVideoWorkflowId = 'w1';
       renderWide(
         run([step({ id: 's1', type: 'generate_video', mode: 'remote', status: 'completed' })], {
           status: 'completed',

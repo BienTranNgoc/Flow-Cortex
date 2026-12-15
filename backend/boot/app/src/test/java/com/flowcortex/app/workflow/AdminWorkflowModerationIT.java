@@ -6,7 +6,7 @@ import static org.mockito.Mockito.doThrow;
 
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.infrastructure.WorkflowModerationActionRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -176,13 +176,13 @@ class AdminWorkflowModerationIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void productVideoIs409() {
-        ResponseEntity<Problem> response = post(DIRECT + ProductVideoWorkflow.ID + "/hide", managerToken,
+    void adVideoIs409() {
+        ResponseEntity<Problem> response = post(DIRECT + AdVideoWorkflow.ID + "/hide", managerToken,
                 Map.of("reason", "Nope"), Problem.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(moderationStatus(ProductVideoWorkflow.ID)).isEqualTo("visible");
-        assertThat(historyRows(ProductVideoWorkflow.ID)).isZero();
+        assertThat(moderationStatus(AdVideoWorkflow.ID)).isEqualTo("visible");
+        assertThat(historyRows(AdVideoWorkflow.ID)).isZero();
     }
 
     @Test

@@ -47,7 +47,8 @@ latest=$(printf '%s\n' "$base_files" | grep -oE "/${VERSION_RE}__[^/]+\.sql$" | 
 bad=0
 
 # No two migrations in HEAD may share a version, added by this change or not.
-dups=$(printf '%s\n' "$head_files" | grep -oE "[^/]+$" | grep -oE "^${VERSION_RE}__" | sed 's/__$//' | sort | uniq -d || true)
+# Only .sql files carry a version: a Flyway script config (<script>.sql.conf) sits beside its script.
+dups=$(printf '%s\n' "$head_files" | grep -E '/[^/]+\.sql$' | grep -oE "[^/]+$" | grep -oE "^${VERSION_RE}__" | sed 's/__$//' | sort | uniq -d || true)
 for d in $dups; do
   echo "✗ check-migration-version: version $d is used by more than one migration:" >&2
   printf '%s\n' "$head_files" | grep -F "/${d}__" | sed 's/^/    /' >&2 || true

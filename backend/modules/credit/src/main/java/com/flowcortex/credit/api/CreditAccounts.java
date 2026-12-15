@@ -32,6 +32,14 @@ public interface CreditAccounts {
     Map<String, Long> stepPrices(Collection<String> stepTypes);
 
     /**
+     * What each distinct capability costs, read in one statement: every row of its ref active now with markup
+     * applied, the row a run is charged by marked, and the run's price. Reads whatever the switch says, so
+     * callers check {@link #enabled()}. Never throws for an unmapped capability (kind {@code none}); empty
+     * input answers empty without a read.
+     */
+    Map<String, PriceTable> priceTables(Collection<String> capabilities);
+
+    /**
      * Prices one rate-card ref at {@code quantity}. The ref must have exactly one key active now (one provider
      * and unit, no model, no dimensions); a ref with several, such as one priced by many providers, throws as
      * ambiguous and is priced through {@link #estimateLines} with the full key of each line.
@@ -59,6 +67,17 @@ public interface CreditAccounts {
      * costs nothing is never recorded.
      */
     boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType);
+
+    /**
+     * Charges one attempt of the step what {@code lines} cost ({@link #estimateLines}), for a step whose price
+     * is not its type's fixed price: the same ledger insert, rules and one-charge-per-step-attempt guarantee as
+     * {@link #debitForStep(UUID, UUID, UUID, short, String)}; {@code stepType} only labels the log. Empty
+     * {@code lines} cost nothing and write nothing; with credits off the lines are not read. A refund through
+     * {@link #refundStep} gives back the recorded amount.
+     * @throws IllegalStateException naming the line if no active rate prices one of the lines
+     */
+    boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType,
+            List<RateLine> lines);
 
     /**
      * Returns one attempt's charge of the step to its member in the caller's transaction, unless

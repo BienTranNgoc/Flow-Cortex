@@ -104,8 +104,8 @@ describe('step list and palette', () => {
     expect(within(dialog).getByRole('button', { name: 'Echo' })).toBeInTheDocument();
   });
 
-  it('lists all 26 types while only product video is off', async () => {
-    stubBuilderApi({ productVideo: false, steps: [{ id: 'a' }] });
+  it('lists all 26 types while only ad video is off', async () => {
+    stubBuilderApi({ adVideo: false, steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
 

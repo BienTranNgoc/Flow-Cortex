@@ -5,15 +5,20 @@ import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
-import com.flowcortex.workflow.api.ProductVideoDraft;
-import com.flowcortex.workflow.api.ProductVideoRuns;
+import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowEstimateView;
+import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,26 +46,31 @@ public class CardService {
 
     private final CardStore cards;
     private final WorkflowRunService runs;
-    private final ProductVideoRuns productVideoRuns;
+    private final AdVideoRuns adVideoRuns;
+    private final WorkflowEstimates estimates;
     private final ChatEvents events;
     private final JsonMapper json;
+    private final Clock clock;
     private final TransactionTemplate transactions;
 
-    CardService(CardStore cards, WorkflowRunService runs, ProductVideoRuns productVideoRuns, ChatEvents events,
-            JsonMapper json, PlatformTransactionManager transactionManager) {
+    CardService(CardStore cards, WorkflowRunService runs, AdVideoRuns adVideoRuns,
+            WorkflowEstimates estimates, ChatEvents events, JsonMapper json, Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.cards = cards;
         this.runs = runs;
-        this.productVideoRuns = productVideoRuns;
+        this.adVideoRuns = adVideoRuns;
+        this.estimates = estimates;
         this.events = events;
         this.json = json;
+        this.clock = clock;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /**
-     * What the member changed before confirming. {@code productVideo} replaces all five product fields when
+     * What the member changed before confirming. {@code adVideo} replaces all five product fields when
      * present; {@code attachments} replaces the card's images when present (a text card ignores them).
      */
-    public record Edits(boolean acknowledgeCost, ProductFields productVideo, List<Attachment> attachments) {
+    public record Edits(boolean acknowledgeCost, ProductFields adVideo, List<Attachment> attachments) {
     }
 
     /** The run the card started and the card as stored now. */
@@ -70,7 +80,8 @@ public class CardService {
     /**
      * @throws ChatProblemException 404 for a conversation or card that is not the member's, 400
      *         {@code chat-card-invalid} for refused edits, 409 {@code chat-card-images-expired} when an upload is
-     *         gone or is not the member's
+     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry, 409
+     *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
         if (!cards.conversationOwned(ownerId, conversationId)) {
@@ -82,8 +93,9 @@ public class CardService {
         if (CardStore.STARTED.equals(card.path("state").asString())) {
             return started(stored, card);
         }
+        refuseExpiredOrRepriced(ownerId, conversationId, messageId, card);
 
-        boolean video = "product_video".equals(card.path("type").asString());
+        boolean video = "ad_video".equals(card.path("type").asString());
         List<Attachment> uploads = Attachments.fromNode(card.path("uploads"));
         boolean imageCard = video || !uploads.isEmpty();
         Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
@@ -99,15 +111,15 @@ public class CardService {
                 errors.put(CardFields.ATTACHMENTS, attachmentsInvalid(video));
             }
         }
-        ProductVideoDraft draft = null;
+        AdVideoDraft draft = null;
         if (video) {
-            ProductFields fields = edits.productVideo() != null ? edits.productVideo()
-                    : fieldsOf(card.path("productVideo"));
+            ProductFields fields = edits.adVideo() != null ? edits.adVideo()
+                    : fieldsOf(card.path("adVideo"));
             try {
-                draft = ProductVideoDraft.of(fields.productName(), fields.description(), fields.cta(),
+                draft = AdVideoDraft.of(fields.productName(), fields.description(), fields.cta(),
                         fields.price(), fields.promotion(), ASPECT_RATIO);
-                if (edits.productVideo() != null) {
-                    patch.set("productVideo", json.valueToTree(new ProductFields(draft.productName(),
+                if (edits.adVideo() != null) {
+                    patch.set("adVideo", json.valueToTree(new ProductFields(draft.productName(),
                             draft.description(), draft.cta(), draft.price(), draft.promotion())));
                 }
             } catch (ConstraintViolationException e) {
@@ -131,19 +143,67 @@ public class CardService {
             startedWith.set("uploads", json.valueToTree(uploads));
         }
         if (draft != null) {
-            startedWith.set("productVideo", json.valueToTree(new ProductFields(draft.productName(),
+            startedWith.set("adVideo", json.valueToTree(new ProductFields(draft.productName(),
                     draft.description(), draft.cta(), draft.price(), draft.promotion())));
         }
         return recorded(ownerId, conversationId, messageId, run.id(), startedWith.toString());
     }
 
-    private RunView start(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card, ProductVideoDraft draft,
+    /**
+     * A card past its expiry, or priced at something the workflow no longer costs, starts nothing. The re-priced
+     * card is stored at its new price first, so the member's next confirm is checked against what they were shown.
+     * A card without an expiry or an estimate (an older card, or one proposed while credits were off) skips the
+     * check that needs it; an estimate that cannot be read now does not block the confirm, the credit check at the
+     * start of the run still guards the balance.
+     */
+    private void refuseExpiredOrRepriced(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card) {
+        Optional<Instant> expiresAt = CardEstimate.expiresAt(card);
+        if (expiresAt.isPresent() && !clock.instant().isBefore(expiresAt.get())) {
+            throw ChatProblemException.cardExpired();
+        }
+        OptionalLong priced = CardEstimate.totalOf(card);
+        if (priced.isEmpty()) {
+            return;
+        }
+        WorkflowEstimateView now;
+        try {
+            now = estimates.estimateOf(ownerId, UUID.fromString(card.path("workflowId").asString()));
+        } catch (RuntimeException e) {
+            LOG.warn("chat.card outcome=estimate_unavailable error={}", e.getClass().getSimpleName());
+            return;
+        }
+        if (now.totalCredits() == priced.getAsLong()) {
+            return;
+        }
+        ObjectNode repriced = json.createObjectNode();
+        repriced.set("estimate", CardEstimate.node(json, now));
+        repriced.put("estimatedCredits", now.totalCredits());
+        if (cards.amendOpen(messageId, repriced.toString()) == 1) {
+            announce(conversationId, messageId);
+        }
+        throw ChatProblemException.cardEstimateChanged(estimateBody(now));
+    }
+
+    private static Map<String, Object> estimateBody(WorkflowEstimateView estimate) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("totalCredits", estimate.totalCredits());
+        body.put("steps", estimate.steps().stream().map(line -> {
+            Map<String, Object> step = new LinkedHashMap<>();
+            step.put("order", line.stepOrder());
+            step.put("type", line.type());
+            step.put("credits", line.credits());
+            return step;
+        }).toList());
+        return body;
+    }
+
+    private RunView start(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card, AdVideoDraft draft,
             List<Attachment> uploads, boolean acknowledgeCost) {
         String key = KEY_PREFIX + messageId;
         List<UUID> uploadIds = uploads.stream().map(Attachment::uploadId).toList();
         try {
             if (draft != null) {
-                return productVideoRuns.start(ownerId, draft, uploadIds, acknowledgeCost, key);
+                return adVideoRuns.start(ownerId, draft, uploadIds, acknowledgeCost, key);
             }
             UUID workflowId = UUID.fromString(card.path("workflowId").asString());
             if (uploads.isEmpty()) {
@@ -158,7 +218,7 @@ public class CardService {
             }
             throw ChatProblemException.cardImagesExpired();
         } catch (ConstraintViolationException e) {
-            throw ChatProblemException.cardInvalid(fieldErrors(e, fieldsOf(card.path("productVideo")),
+            throw ChatProblemException.cardInvalid(fieldErrors(e, fieldsOf(card.path("adVideo")),
                     draft != null));
         }
     }

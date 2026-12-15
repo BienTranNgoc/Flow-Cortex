@@ -22,7 +22,7 @@ export interface BuilderApiOptions {
   name?: string;
   owned?: boolean;
   media?: boolean;
-  productVideo?: boolean;
+  adVideo?: boolean;
   steps?: StepSeed[];
   /** What the graph read reports as broken; a test clears it to model a fixed reference. */
   problems?: Problem[];
@@ -165,7 +165,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
         status: 200,
         body: {
           mediaEnabled: options.media ?? true,
-          productVideoEnabled: options.productVideo ?? true,
+          adVideoEnabled: options.adVideo ?? true,
         },
       };
     }

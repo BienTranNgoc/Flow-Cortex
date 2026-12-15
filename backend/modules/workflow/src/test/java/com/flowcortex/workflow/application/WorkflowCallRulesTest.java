@@ -14,7 +14,7 @@ class WorkflowCallRulesTest {
     private static final UUID PARENT = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     private static final UUID GRAND = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
     private static final UUID NAMED = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
-    private static final UUID PRODUCT_VIDEO = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final UUID AD_VIDEO = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
 
     private static Facts valid() {
         return new Facts();
@@ -88,7 +88,7 @@ class WorkflowCallRulesTest {
         }
 
         WorkflowCallRules.CallFacts build() {
-            return new WorkflowCallRules.CallFacts(named, PARENT, ancestors, depth, visible, PRODUCT_VIDEO, types,
+            return new WorkflowCallRules.CallFacts(named, PARENT, ancestors, depth, visible, AD_VIDEO, types,
                     firstNeedsUpload, anyRemote, typeUnavailable, workflowsEnabled, mediaEnabled);
         }
     }
@@ -130,8 +130,8 @@ class WorkflowCallRulesTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsUnsupported() {
-        assertThat(code(valid().withNamed(PRODUCT_VIDEO))).isEqualTo("workflow_call_unsupported");
+    void theAdVideoWorkflowIsUnsupported() {
+        assertThat(code(valid().withNamed(AD_VIDEO))).isEqualTo("workflow_call_unsupported");
     }
 
     @Test

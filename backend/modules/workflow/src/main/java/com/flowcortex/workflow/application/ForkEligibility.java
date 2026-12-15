@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.application;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +26,7 @@ final class ForkEligibility {
 
     private static final List<Rule> RULES = List.of(
             new Rule(subject -> subject.sourceOwnerId().equals(subject.callerId()), Refusal.OWN),
-            new Rule(subject -> ProductVideoWorkflow.isProductVideo(subject.sourceId()), Refusal.FIXED),
+            new Rule(subject -> AdVideoWorkflow.isAdVideo(subject.sourceId()), Refusal.FIXED),
             new Rule(subject -> !subject.allowFork(), Refusal.NOT_ALLOWED),
             new Rule(Subject::holdsConnectorCall, Refusal.CONNECTOR_STEP));
 

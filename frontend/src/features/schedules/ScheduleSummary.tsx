@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModalDialog } from '../../lib/useModalDialog';
 import { scheduleProblem, type ScheduleProblem, type ScheduleRoute } from './errorMap';
+import { PauseReasonLine } from './PauseReasonLine';
 import { formatNextRun } from './schedulePanelRules';
 import {
   useDeleteSchedule,
@@ -93,6 +94,7 @@ export function ScheduleSummary({
           ? t('schedules.summary.noNextRun')
           : t('schedules.summary.nextRun', { when: next, timezone: schedule.timezone })}
       </p>
+      <PauseReasonLine status={schedule.status} reason={schedule.pauseReason} className="sched-pause-reason" />
       <div className="sched-actions">
         {paused ? (
           <button

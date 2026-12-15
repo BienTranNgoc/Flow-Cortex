@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.ChatWorkflowView;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -31,7 +31,8 @@ class ChatCatalogTest {
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry,
             new WorkflowWriteAccess(workflowRepository, registry,
-                    Validation.buildDefaultValidatorFactory().getValidator()),
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages()),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository), credits,
             mock(com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository.class));
@@ -60,11 +61,11 @@ class ChatCatalogTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsItsOwnKindWhateverItsFirstStep() {
-        visible(ProductVideoWorkflow.ID, "Product Video", "generate_script", "render_video");
+    void theAdVideoWorkflowIsItsOwnKindWhateverItsFirstStep() {
+        visible(AdVideoWorkflow.ID, "Ad Video", "generate_script", "render_video");
 
         assertThat(service.listChatCatalog(memberId)).singleElement()
-                .satisfies(entry -> assertThat(entry.inputKind()).isEqualTo("product_video"));
+                .satisfies(entry -> assertThat(entry.inputKind()).isEqualTo("ad_video"));
     }
 
     @Test

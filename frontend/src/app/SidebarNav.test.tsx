@@ -28,25 +28,43 @@ describe('SidebarNav', () => {
     features.drive = false;
   });
 
-  it('lists Chat after Runs while the chat switch is on', () => {
+  it('lists Chat after Entities while the chat switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Chat']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Chat',
+      'Integrations',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
   });
 
-  it('lists Drive after Runs while the drive switch is on', () => {
+  it('lists Drive after Entities while the drive switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.drive = true;
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Drive']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Drive',
+      'Integrations',
+    ]);
     expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
   });
 
@@ -58,16 +76,36 @@ describe('SidebarNav', () => {
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Chat', 'Drive']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Chat',
+      'Drive',
+      'Integrations',
+    ]);
   });
 
-  it('lists Home, Explore, Workflows, Runs and the Docs group while the demo pages flag is off', () => {
+  it('lists Home, Explore, Workflows, Runs, Assets, Entities, Integrations and the Docs group while the demo pages flag is off', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
 
     renderNav('/');
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs']);
+    expect(names(nav)).toEqual([
+      'Home',
+      'Explore',
+      'Workflows',
+      'Runs',
+      'Assets',
+      'Entities',
+      'Integrations',
+    ]);
+    expect(within(nav).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', '/assets');
+    expect(within(nav).getByRole('link', { name: 'Entities' })).toHaveAttribute('href', '/entities');
     expect(within(nav).getByRole('button', { name: 'Docs' })).toHaveAttribute(
       'aria-expanded',
       'false',
@@ -86,20 +124,6 @@ describe('SidebarNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(within(nav).getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('adds Integrations after Runs when the flag is on, with Integrations current on /integrations', () => {
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
-
-    renderNav('/integrations');
-
-    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
-    expect(names(nav)).toEqual(['Home', 'Explore', 'Workflows', 'Runs', 'Integrations']);
-    expect(within(nav).getByRole('link', { name: 'Integrations' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(within(nav).getByRole('link', { name: 'Runs' })).not.toHaveAttribute('aria-current');
   });
 
   it('opens the Docs group on a docs sub-page and marks only that entry current', () => {

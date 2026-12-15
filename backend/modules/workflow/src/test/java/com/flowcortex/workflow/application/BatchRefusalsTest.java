@@ -56,13 +56,39 @@ class BatchRefusalsTest {
     }
 
     @Test
+    void aCatalogRefusalCancelsTheBatchAsWorkflowUnavailable() {
+        Throwable[] refusals = {
+                new UnprocessableEntityException(new LocalizedMessage("workflow.catalog.switchedOff", 2, "echo"),
+                        CatalogRunStartGuard.CODE_SWITCHED_OFF),
+                new UnprocessableEntityException(
+                        new LocalizedMessage("workflow.catalog.modelUnresolved", 1, "NO_MODEL", "echo"),
+                        CatalogRunStartGuard.CODE_MODEL_UNRESOLVED)};
+
+        for (Throwable refusal : refusals) {
+            Outcome outcome = BatchRefusals.classify(refusal, 0);
+
+            assertThat(outcome.action()).as(refusal.getMessage()).isEqualTo(Action.CANCEL_BATCH);
+            assertThat(outcome.reason()).isEqualTo(BatchStatus.CANCEL_WORKFLOW_UNAVAILABLE);
+        }
+    }
+
+    @Test
+    void theCatalogNotBeingLoadedStillPausesAsUnavailable() {
+        Outcome outcome = BatchRefusals.classify(new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                new LocalizedMessage("catalog.unavailable")), 0);
+
+        assertThat(outcome.action()).isEqualTo(Action.PAUSE);
+        assertThat(outcome.reason()).isEqualTo(BatchStatus.PAUSE_UNAVAILABLE);
+    }
+
+    @Test
     void anotherFourHundredFailsOnlyTheRowWithItsCodeAndAThreeHundredCharacterMessage() {
         String longArgument = "x".repeat(500);
         Outcome unprocessable = BatchRefusals.classify(new UnprocessableEntityException(
                 new LocalizedMessage("workflow.run.inputTooLong", longArgument), "INPUT_REFUSED"), 0);
         Outcome conflict = BatchRefusals.classify(new ConflictException(new LocalizedMessage("workflow.conflict")), 0);
         Outcome status = BatchRefusals.classify(new LocalizedStatusException(HttpStatus.BAD_REQUEST,
-                new LocalizedMessage("workflow.productVideo.startElsewhere")), 0);
+                new LocalizedMessage("workflow.adVideo.startElsewhere")), 0);
 
         assertThat(unprocessable.action()).isEqualTo(Action.FAIL_ROW);
         assertThat(unprocessable.errorCode()).isEqualTo("INPUT_REFUSED");
@@ -71,7 +97,7 @@ class BatchRefusalsTest {
         assertThat(conflict.errorCode()).isEqualTo("workflow.conflict");
         assertThat(conflict.errorMessage()).isEqualTo("workflow.conflict");
         assertThat(status.action()).isEqualTo(Action.FAIL_ROW);
-        assertThat(status.errorCode()).isEqualTo("workflow.productVideo.startElsewhere");
+        assertThat(status.errorCode()).isEqualTo("workflow.adVideo.startElsewhere");
         assertThat(status.countsAsStartFailure()).isFalse();
     }
 

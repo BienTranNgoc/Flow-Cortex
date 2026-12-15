@@ -689,11 +689,11 @@ flowcortex:
       pool:
         size: 2
         queue-capacity: 20
-  # Product Video is opt-in outside development. Turning it off blocks only new
-  # Product Video runs; existing runs remain readable and continue advancing.
-  product-video:
-    enabled: ${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:false}
-    parallel-clips-enabled: ${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:false}
+  # Ad Video is opt-in outside development. Turning it off blocks only new
+  # Ad Video runs; existing runs remain readable and continue advancing.
+  ad-video:
+    enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
+    parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
   # Hosted language model (Gemini API). An empty api-key still boots; every model call then fails
   # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
   # answer.
@@ -706,6 +706,26 @@ flowcortex:
       api-key: ${IDEOGRAM_API_KEY:}
     image:
       deadline: 600s
+    # The in-memory capability and model snapshot reloads after each admin write on the same instance
+    # and every refresh-interval, so another instance reads a write within one interval.
+    catalog:
+      refresh-interval: ${FLOWCORTEX_LLM_CATALOG_REFRESH_INTERVAL:PT10S}
+    # BytePlus ModelArk for slot calls. Off while the key is empty: a slot that lists an Ark model
+    # (ids starting seed, dola, deepseek or glm) runs on its other models; no shipped slot lists one.
+    ark:
+      api-key: ${ARK_API_KEY:}
+      base-url: ${ARK_BASE_URL:https://ark.ap-southeast.bytepluses.com/api/v3}
+      # Ark model ids that validate a strict response schema; any other Ark model gets a non-strict one.
+      strict-schema-models: ${ARK_STRICT_SCHEMA_MODELS:}
+    # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
+    # by every instance for duration. One shared store read per call, bounded to store-timeout; any
+    # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.
+    cooldown:
+      enabled: ${LLM_COOLDOWN_ENABLED:true}
+      failure-threshold: 3
+      failure-window: 5s
+      duration: 60s
+      store-timeout: 250ms
     gemini:
       api-key: ${GEMINI_API_KEY:}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
@@ -718,6 +738,8 @@ flowcortex:
       # Model chains by purpose. Per model: attempts, the waits between them and how long one call
       # may take; the models are tried in order, the later one is the fallback. The dub steps' max
       # run times are derived from these. A model switched off in the admin registry is skipped.
+      # A slot may set reask-unparseable: true to ask once more when an answer is not JSON after local
+      # repair; that adds one call-timeout to the slot's worst case, so none of these set it.
       slots:
         dub-translate:
           models: gemini-3.5-flash-lite,gemini-3.8-flash
@@ -767,6 +789,14 @@ flowcortex:
           attempts: 2
           retry-waits: 2s
           call-timeout: 20s
+        # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
+        # floor of flowcortex.chat.memory.lease, which must be at least twice that.
+        chat-memory:
+          models: gemini-3.8-flash,gemini-3.5-flash-lite
+          attempts: 2
+          retry-waits: 5s
+          call-timeout: 20s
+          thinking: "off"
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
   cvcheck:
@@ -849,6 +879,17 @@ flowcortex:
     # Conversation history. max-folders is the most folders one member holds; the sidebar reads them all.
     history:
       max-folders: ${FLOWCORTEX_CHAT_MAX_FOLDERS:100}
+    # What Nodi remembers about a member. Off: nothing is learned and nothing is added to answers. A
+    # conversation is learned from debounce after its first ended turn; lease is how long a claimed pass
+    # holds its conversation and must be at least twice the chat-memory slot's worst case (llm.gemini.slots).
+    memory:
+      enabled: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:false}
+      debounce: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:5m}
+      lease: ${FLOWCORTEX_CHAT_MEMORY_LEASE:5m}
+      poll: ${FLOWCORTEX_CHAT_MEMORY_POLL:30s}
+      workers: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:2}
+      max-facts: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:100}
+      facts-per-turn: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:50}
   # Media engine: the one home of every media timeout and limit (MediaProperties
   # has no code defaults). The kill switch works like the workflow one above —
   # env var + restart. S3_* is provider-neutral, so another S3-compatible store
@@ -865,6 +906,17 @@ flowcortex:
       separate_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:15m}
       fetch_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:10m}
       compose_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:15m}
+      inspect: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:10m}
+      contact_sheet: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:10m}
+      detect_shots: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:10m}
+      still: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:15m}
+      flip: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:15m}
+      reframe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:15m}
+      derive: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:15m}
+      grade_match: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:15m}
+      concat_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:15m}
+      caption_burn: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:15m}
+      clean_overlay: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:10m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

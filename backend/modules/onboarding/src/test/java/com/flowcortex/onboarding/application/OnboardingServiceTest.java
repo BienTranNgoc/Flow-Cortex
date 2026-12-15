@@ -16,7 +16,7 @@ import com.flowcortex.onboarding.infrastructure.OnboardingRecord;
 import com.flowcortex.onboarding.infrastructure.OnboardingRepository;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.RunHistory;
+import com.flowcortex.workflow.api.CompletedRuns;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -35,13 +35,13 @@ class OnboardingServiceTest {
 
     private final UUID userId = UUID.randomUUID();
     private OnboardingRepository repository;
-    private RunHistory runHistory;
+    private CompletedRuns runHistory;
     private FirstResultService firstResults;
 
     @BeforeEach
     void setUp() {
         repository = mock(OnboardingRepository.class);
-        runHistory = mock(RunHistory.class);
+        runHistory = mock(CompletedRuns.class);
         firstResults = mock(FirstResultService.class);
     }
 

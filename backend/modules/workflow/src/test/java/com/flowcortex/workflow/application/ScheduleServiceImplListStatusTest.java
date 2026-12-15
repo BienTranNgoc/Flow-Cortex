@@ -12,7 +12,10 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.shared.web.RequestLocale;
 import com.flowcortex.workflow.api.schedule.ScheduleRequestException;
+import com.flowcortex.workflow.domain.WorkflowSchedule;
 import com.flowcortex.workflow.infrastructure.ScheduleFireRepository;
+import com.flowcortex.workflow.infrastructure.WorkflowScheduleRepository.ScheduleWithWorkflowName;
+import org.springframework.test.util.ReflectionTestUtils;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowScheduleRepository;
 import java.time.Clock;
@@ -64,5 +67,17 @@ class ScheduleServiceImplListStatusTest {
     void aBadStatusIsRefusedBeforeTheSwitchIsLookedAt() {
         assertThatThrownBy(() -> service(false).list(caller, "stopped", 0, 20))
                 .isInstanceOf(ScheduleRequestException.class);
+    }
+
+    @Test
+    void listItemsCarryThePauseReason() {
+        WorkflowSchedule row = ScheduleRows.daily(caller, null);
+        ReflectionTestUtils.setField(row, "status", WorkflowSchedule.PAUSED);
+        ReflectionTestUtils.setField(row, "pauseReason", "textInputOnly");
+        when(schedules.findPageVisible(eq(caller), isNull(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new ScheduleWithWorkflowName(row, "Daily"))));
+
+        assertThat(service(true).list(caller, null, 0, 20).items())
+                .singleElement().satisfies(item -> assertThat(item.schedule().pauseReason()).isEqualTo("textInputOnly"));
     }
 }

@@ -23,8 +23,14 @@
       "capability": "Năng lực",
       "category": "Nhóm chức năng",
       "group": "Nhóm hiển thị",
+      "state": "Trạng thái",
+      "resolution": "Kết quả chọn mô hình",
       "models": "Mô hình",
       "engine": "Công cụ"
+    },
+    "state": {
+      "on": "Bật",
+      "off": "Tắt"
     },
     "modelsValue": "{{total}} ({{enabled}} đang bật)",
     "registered": "Đã đăng ký",
@@ -43,6 +49,21 @@
       "thinking": "Suy luận"
     },
     "limitsValue": "Ngữ cảnh {{window}} · đầu ra {{output}}"
+  },
+  "resolution": {
+    "MODEL_LESS": "Không dùng mô hình",
+    "RESOLVED": "Một mô hình chạy được",
+    "CATALOG_UNAVAILABLE": "Danh mục chưa được nạp",
+    "UNKNOWN_CAPABILITY": "Không có trong danh mục",
+    "CAPABILITY_DISABLED": "Đã tắt",
+    "NO_MODEL": "Không có mô hình chạy được",
+    "AMBIGUOUS": "Nhiều mô hình chạy được"
+  },
+  "adapter": {
+    "READY": "Sẵn sàng",
+    "PROVIDER_NOT_REGISTERED": "Nhà cung cấp chưa đăng ký",
+    "PROVIDER_NOT_CONFIGURED": "Nhà cung cấp chưa cấu hình",
+    "MODEL_NOT_ACCEPTED": "Nhà cung cấp không nhận mô hình này"
   },
   "categories": {
     "ingest": "Tiếp nhận",
@@ -73,6 +94,12 @@
     "ingest": "Tiếp nhận",
     "control": "Điều khiển"
   },
+  "tiers": {
+    "cheap": "Tiết kiệm",
+    "standard": "Tiêu chuẩn",
+    "premium": "Cao cấp",
+    "vn_native": "Thuần Việt"
+  },
   "statuses": {
     "stable": "Ổn định",
     "preview": "Bản xem trước",
@@ -95,6 +122,19 @@
     "back": "Tất cả năng lực",
     "notFound": "Năng lực này không có trong danh mục.",
     "routingNote": "Hiện các dòng mô hình chỉ là danh mục: chúng chưa quyết định mô hình nào được dùng khi chạy.",
+    "routed": "Khi chạy, năng lực này chọn mô hình từ danh mục.",
+    "stateLabel": "Trạng thái",
+    "resolutionLabel": "Kết quả chọn mô hình",
+    "runnableModels": "Mô hình chạy được: {{models}}",
+    "switch": {
+      "label": "Năng lực đang bật",
+      "confirmTitle": "Tắt {{capability}}?",
+      "confirmBody": "Khi tắt, hệ thống từ chối lưu và bắt đầu quy trình có bước này cho đến khi bật lại, kể cả quy trình gọi một quy trình khác chứa nó. Lượt chạy đã bắt đầu vẫn tiếp tục.",
+      "confirm": "Tắt",
+      "cancel": "Hủy",
+      "pending": "Đang lưu…",
+      "error": "Không đổi được trạng thái của năng lực này."
+    },
     "notRegistered": "Công cụ không chạy loại bước nào có tên này.",
     "displayFields": "Thông tin hiển thị",
     "category": "Nhóm chức năng",
@@ -123,6 +163,7 @@
       "modelKey": "Mã mô hình",
       "provider": "Nhà cung cấp",
       "mode": "Chế độ",
+      "tier": "Hạng",
       "descriptor": "Mô tả",
       "enabled": "Đang bật",
       "actions": "Thao tác"
@@ -153,6 +194,9 @@
     "providerFromDescriptor": "Điền theo mô tả của mô hình.",
     "vendorLabel": "Nhãn nhà cung cấp",
     "makerLabel": "Nhãn nhà phát triển",
+    "tier": "Hạng",
+    "tierNone": "Không có",
+    "tierHint": "Nhóm mô hình mà ghim theo hạng của một bước có thể chọn.",
     "enabled": "Đang bật",
     "notImplemented": "Chưa hỗ trợ",
     "cancel": "Hủy",

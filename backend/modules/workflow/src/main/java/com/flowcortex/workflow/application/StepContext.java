@@ -45,4 +45,17 @@ record StepContext(UUID runId, UUID stepId, int stepOrder, String type, short at
         storedOutputs.add(stored);
         return stored;
     }
+
+    /**
+     * Stores {@code bytes} as file {@code name} of this step's attempt in the media bucket, where the owner can
+     * download it, and adds it to {@link #storedOutputs}; a retry writes its own keys and never overwrites an
+     * earlier attempt's file.
+     * @throws IllegalArgumentException if {@code name} is not a plain file name or {@code bytes} is empty
+     * @throws com.flowcortex.media.api.MediaStoreUnavailableException if the store does not take the write
+     */
+    MediaOutput storeAttemptOutput(MediaJobs media, String name, String mime, byte[] bytes) {
+        MediaOutput stored = media.putStepOutput(runId, stepOrder, attempt, name, mime, bytes);
+        storedOutputs.add(stored);
+        return stored;
+    }
 }

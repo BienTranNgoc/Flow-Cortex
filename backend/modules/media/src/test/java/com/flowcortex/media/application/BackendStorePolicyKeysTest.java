@@ -73,13 +73,29 @@ class BackendStorePolicyKeysTest {
     }
 
     @Test
-    void theEvaluatorGrantsAFirstAttemptOutputAndRefusesAStepKeyWithoutAnAttemptDirectory() {
+    void theEvaluatorGrantsAnOutputOfAnyAttemptAndRefusesAStepKeyWithoutAnAttemptDirectory() {
         String run = UUID.randomUUID().toString();
 
         assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/1/video")).isTrue();
-        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/2/video")).isFalse();
+        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/attempts/2/video")).isTrue();
         assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/steps/1/video")).isFalse();
+        assertThat(allows(PUT_OBJECT, MEDIA, "runs/" + run + "/attempts/2/video")).isFalse();
         assertThat(allows(PUT_TAGGING, MEDIA, "runs/" + run + "/steps/1/attempts/1/video")).isFalse();
+    }
+
+    @Test
+    void everyKeyAStepOutputIsWrittenToIsOneTheBackendMayWriteWithoutTagging() {
+        MediaJobsImpl jobs = new MediaJobsImpl(mock(ApplicationEventPublisher.class), mock(Validator.class),
+                properties(), mock(S3MediaStore.class), mock(MediaAssetRepository.class),
+                mock(MediaAssetBindingRepository.class), mock(PersonalSpaces.class));
+        UUID run = UUID.randomUUID();
+
+        for (int attempt : new int[] {1, 2, 9}) {
+            MediaOutput output = jobs.putStepOutput(run, 3, attempt, "image-1.jpg", "image/jpeg", new byte[] {1});
+
+            assertThat(allows(PUT_OBJECT, output.bucket(), output.objectKey())).as("attempt " + attempt).isTrue();
+            assertThat(allows(PUT_TAGGING, output.bucket(), output.objectKey())).isFalse();
+        }
     }
 
     @Test
@@ -102,14 +118,25 @@ class BackendStorePolicyKeysTest {
 
     private static MediaProperties properties() {
         return new MediaProperties(true, Duration.ofMinutes(30),
-                Map.of(
-                        "probe", Duration.ofMinutes(5),
-                        "extract_audio", Duration.ofMinutes(10),
-                        "align_audio", Duration.ofMinutes(10),
-                        "render_video", Duration.ofMinutes(10),
-                        "separate_audio", Duration.ofMinutes(15),
-                        "fetch_video", Duration.ofMinutes(10),
-                        "compose_dub", Duration.ofMinutes(15)),
+                Map.ofEntries(
+                        Map.entry("probe", Duration.ofMinutes(5)),
+                        Map.entry("extract_audio", Duration.ofMinutes(10)),
+                        Map.entry("align_audio", Duration.ofMinutes(10)),
+                        Map.entry("render_video", Duration.ofMinutes(10)),
+                        Map.entry("separate_audio", Duration.ofMinutes(15)),
+                        Map.entry("fetch_video", Duration.ofMinutes(10)),
+                        Map.entry("compose_dub", Duration.ofMinutes(15)),
+                        Map.entry("inspect", Duration.ofMinutes(10)),
+                        Map.entry("contact_sheet", Duration.ofMinutes(10)),
+                        Map.entry("detect_shots", Duration.ofMinutes(10)),
+                        Map.entry("still", Duration.ofMinutes(15)),
+                        Map.entry("flip", Duration.ofMinutes(15)),
+                        Map.entry("reframe", Duration.ofMinutes(15)),
+                        Map.entry("derive", Duration.ofMinutes(15)),
+                        Map.entry("grade_match", Duration.ofMinutes(15)),
+                        Map.entry("concat_video", Duration.ofMinutes(15)),
+                        Map.entry("caption_burn", Duration.ofMinutes(15)),
+                        Map.entry("clean_overlay", Duration.ofMinutes(10))),
                 Duration.ofMinutes(20),
                 Duration.ofMinutes(2), Duration.ofMinutes(5),
                 Duration.ofMinutes(10), Duration.ofMinutes(15),

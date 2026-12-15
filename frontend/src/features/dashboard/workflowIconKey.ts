@@ -16,7 +16,7 @@ export function iconForWorkflow(name: string | undefined): WorkflowIconKey {
   if (/(product|video|render|advert)/.test(lower)) return 'video';
   if (/(echo|terminal|code|script)/.test(lower)) return 'terminal';
   if (/(fail|error|broken|deliberate)/.test(lower)) return 'alert';
-  if (/(cart|shop|product\s*video|product-video)/.test(lower)) return 'cart';
+  if (/(cart|shop|product\s*video|ad-video)/.test(lower)) return 'cart';
   if (/(audio|sound|voice|tts|speech)/.test(lower)) return 'audio';
   if (/(image|photo|thumb)/.test(lower)) return 'image';
   return 'spark';

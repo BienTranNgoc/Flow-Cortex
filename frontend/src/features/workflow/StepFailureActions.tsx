@@ -17,7 +17,7 @@ interface StepFailureActionsProps {
   readonly steps: readonly RunStepResponse[];
   readonly runStatus: string | undefined;
   readonly workflowId: string | undefined;
-  readonly isProductVideo: boolean;
+  readonly isAdVideo: boolean;
 }
 
 function isNextToExecute(step: RunStepResponse, steps: readonly RunStepResponse[]): boolean {
@@ -29,7 +29,7 @@ function isNextToExecute(step: RunStepResponse, steps: readonly RunStepResponse[
 
 /**
  * Retry, Reset and Execute for a failed or reset step of a failed run, in the step detail's
- * failure-actions slot. Nothing renders for a human step or a Product Video run. A refusal for
+ * failure-actions slot. Nothing renders for a human step or a Ad Video run. A refusal for
  * credits shows the shared credits block, and "Run anyway" repeats the same action with the
  * acknowledgement.
  */
@@ -39,7 +39,7 @@ export function StepFailureActions({
   steps,
   runStatus,
   workflowId,
-  isProductVideo,
+  isAdVideo,
 }: Readonly<StepFailureActionsProps>) {
   const { t } = useTranslation();
   const retry = useRetryStep(runId);
@@ -57,7 +57,7 @@ export function StepFailureActions({
   const stepId = step.id;
   const status = step.status ?? 'pending';
   const human = HUMAN_STEP_TYPES.has(step.type ?? '');
-  if (!stepId || human || isProductVideo) return null;
+  if (!stepId || human || isAdVideo) return null;
 
   const failed = status === 'error';
   const retryable = failed && step.failure?.retryable === true;

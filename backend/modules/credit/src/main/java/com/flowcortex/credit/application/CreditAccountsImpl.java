@@ -1,6 +1,8 @@
 package com.flowcortex.credit.application;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.api.PriceRow;
+import com.flowcortex.credit.api.PriceTable;
 import com.flowcortex.credit.api.PricingUnit;
 import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.credit.api.RateQuantity;
@@ -17,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -25,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +89,52 @@ class CreditAccountsImpl implements CreditAccounts {
             prices.put(type, stepPrice(type, book, now));
         }
         return prices;
+    }
+
+    @Override
+    public Map<String, PriceTable> priceTables(Collection<String> capabilities) {
+        if (capabilities.isEmpty()) {
+            return Map.of();
+        }
+        LinkedHashSet<String> distinct = new LinkedHashSet<>(capabilities);
+        PricingRows book = rates.findPricing(distinct);
+        Instant now = Instant.now(clock);
+        Map<String, PriceTable> tables = new LinkedHashMap<>();
+        for (String capability : distinct) {
+            tables.put(capability, priceTable(capability, book, now));
+        }
+        return tables;
+    }
+
+    private static final Comparator<PriceRow> ROW_ORDER = Comparator.comparing(PriceRow::providerKey)
+            .thenComparing(PriceRow::modelKey, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(row -> row.unit().wire())
+            .thenComparing(row -> row.dimensions() == null ? "" : new TreeMap<>(row.dimensions()).toString());
+
+    /** Never throws: the charged price is read through {@link #stepPrice} only once its one active row is known. */
+    private static PriceTable priceTable(String capability, PricingRows book, Instant now) {
+        CapabilityPricing mapping = book.mappings().get(capability);
+        if (mapping == null) {
+            return new PriceTable("none", List.of(), null);
+        }
+        if (mapping.kind() == Kind.FREE) {
+            return new PriceTable(Kind.FREE.wire(), List.of(), 0L);
+        }
+        if (mapping.kind() != Kind.RATE_CARD) {
+            return new PriceTable(mapping.kind().wire(), List.of(), null);
+        }
+        List<RateCard> active = book.cardsByRef().getOrDefault(mapping.ref(), List.of()).stream()
+                .filter(card -> card.activeAt(now)).toList();
+        List<RateCard> chargedRows = active.stream().filter(card -> card.unit() == mapping.unit()
+                && card.provider().equals(mapping.provider()) && card.model() == null && !card.hasDimensions())
+                .toList();
+        RateCard charged = chargedRows.size() == 1 ? chargedRows.get(0) : null;
+        List<PriceRow> rows = active.stream()
+                .map(card -> new PriceRow(card.unit(), card.provider(), card.model(), card.dimensions(),
+                        CreditPrice.perUnit(card), card == charged))
+                .sorted(ROW_ORDER).toList();
+        Long perRun = charged == null ? null : stepPrice(capability, book, now);
+        return new PriceTable(Kind.RATE_CARD.wire(), rows, perRun);
     }
 
     @Override
@@ -194,17 +244,32 @@ class CreditAccountsImpl implements CreditAccounts {
         if (!enabled) {
             return true;
         }
-        long cost = stepPrice(stepType, rates.findPricing(List.of(stepType)), Instant.now(clock));
+        return charge(userId, runId, runStepId, attempt, stepType,
+                stepPrice(stepType, rates.findPricing(List.of(stepType)), Instant.now(clock)));
+    }
+
+    @Override
+    @Transactional
+    public boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType,
+            List<RateLine> lines) {
+        if (!enabled) {
+            return true;
+        }
+        return charge(userId, runId, runStepId, attempt, stepType, estimateLines(lines));
+    }
+
+    /** The one ledger insert both {@code debitForStep} forms share: a zero cost writes nothing. */
+    private boolean charge(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType, long cost) {
         if (cost == 0) {
             return true;
         }
         if (ledger.debit(UUID.randomUUID(), userId, runId, runStepId, attempt, cost, Instant.now(clock)) == 1) {
-            LOG.info("Credits: outcome=debit userId={} runId={} stepId={} attempt={} amount={}", userId, runId,
-                    runStepId, attempt, cost);
+            LOG.info("Credits: outcome=debit userId={} runId={} stepId={} attempt={} type={} amount={}", userId,
+                    runId, runStepId, attempt, stepType, cost);
             return true;
         }
-        LOG.info("Credits: outcome=debit_refused userId={} runId={} stepId={} attempt={} amount={}", userId, runId,
-                runStepId, attempt, cost);
+        LOG.info("Credits: outcome=debit_refused userId={} runId={} stepId={} attempt={} type={} amount={}", userId,
+                runId, runStepId, attempt, stepType, cost);
         return false;
     }
 

@@ -1,10 +1,8 @@
 package com.flowcortex.app.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doReturn;
 
 import com.flowcortex.app.media.ImageFixtures;
-import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.user.api.UserView;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -28,19 +26,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.test.util.AopTestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 
 /**
  * The script revision slice end to end against a real Postgres, broker and object store: this test
- * plays the provider worker so a Product Video run reaches its checkpoint, the script is edited into
+ * plays the provider worker so a Ad Video run reaches its checkpoint, the script is edited into
  * immutable revisions, and approval names the revision it saw. The three gate conditions live here —
  * a stale revision cannot be approved, a concurrent second approval loses, and no speech job is
  * dispatched before an approval lands.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "flowcortex.product-video.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "flowcortex.ad-video.enabled=true")
 @AutoConfigureTestRestTemplate
 class ScriptRevisionApprovalIT extends AbstractWorkflowHttpIT {
 
@@ -57,12 +53,8 @@ class ScriptRevisionApprovalIT extends AbstractWorkflowHttpIT {
     @Autowired
     private AmqpAdmin amqpAdmin;
 
-    @MockitoSpyBean
-    private MediaJobs mediaJobs;
-
     @BeforeEach
-    void enableMediaEngineAndDrainProviderQueues() {
-        doReturn(true).when(AopTestUtils.<MediaJobs>getUltimateTargetObject(mediaJobs)).isEnabled();
+    void drainProviderQueues() {
         amqpAdmin.purgeQueue("provider.jobs", false);
     }
 
@@ -210,15 +202,15 @@ class ScriptRevisionApprovalIT extends AbstractWorkflowHttpIT {
         assertThat(singlePendingTask(run).approvedRevisionId()).isNull();
     }
 
-    /** Starts a Product Video run and plays the script provider until the run pauses. */
+    /** Starts a Ad Video run and plays the script provider until the run pauses. */
     private CheckpointRun startUntilCheckpoint() {
         UserView owner = newUser("script-revision");
         String token = loginAs(owner);
         UUID uploadId = uploadProductImage(owner);
 
-        ResponseEntity<RunResponseView> started = post("/api/v1/product-videos/runs", token,
-                new ProductVideoView("Mực Nét", "Nét chữ đậm, không lem", "Mua ngay hôm nay", List.of(uploadId),
-                        new ProductVideoView.VideoConfigView("9:16")),
+        ResponseEntity<RunResponseView> started = post("/api/v1/ad-videos/runs", token,
+                new AdVideoView("Mực Nét", "Nét chữ đậm, không lem", "Mua ngay hôm nay", List.of(uploadId),
+                        new AdVideoView.VideoConfigView("9:16")),
                 RunResponseView.class);
         assertThat(started.getStatusCode()).isEqualTo(HttpStatus.OK);
         UUID runId = started.getBody().id();
@@ -367,7 +359,7 @@ class ScriptRevisionApprovalIT extends AbstractWorkflowHttpIT {
     record ApproveScriptView(UUID revisionId, Long expectedVersion) {
     }
 
-    record ProductVideoView(String productName, String description, String cta, List<UUID> uploadIds,
+    record AdVideoView(String productName, String description, String cta, List<UUID> uploadIds,
             VideoConfigView video) {
 
         record VideoConfigView(String aspectRatio) {

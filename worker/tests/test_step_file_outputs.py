@@ -18,11 +18,19 @@ from test_provider_capabilities import (
 from flowcortex_worker.handlers import (
     align_audio,
     caption_burn,
+    concat_video,
+    contact_sheet,
+    derive,
     extract_audio,
     fetch_video,
+    flip,
+    grade_match,
     probe,
+    reframe,
     render_video,
+    still,
 )
+from flowcortex_worker.overlay import protocol as overlay_protocol
 from flowcortex_worker.provider import capabilities
 from flowcortex_worker.provider.adapter import FixtureProviderAdapter
 from flowcortex_worker.provider.capabilities import execute
@@ -47,6 +55,14 @@ def _declared(step_type: str) -> set[str]:
         ("extract_audio", {extract_audio.OUTPUT_NAME}),
         ("align_audio", {align_audio.OUTPUT_NAME, align_audio.MANIFEST_NAME}),
         ("render_video", {render_video.VIDEO_NAME, render_video.MANIFEST_NAME}),
+        ("contact_sheet", {contact_sheet.SHEET_NAME}),
+        ("still", {still.OUTPUT_NAME}),
+        ("flip", {flip.OUTPUT_NAME}),
+        ("reframe", {reframe.OUTPUT_NAME}),
+        ("derive", {derive.OUTPUT_NAME}),
+        ("grade_match", {grade_match.GRADED_NAME, grade_match.UNGRADED_NAME}),
+        ("concat_video", {concat_video.OUTPUT_NAME}),
+        ("clean_overlay", {overlay_protocol.CLEAN_FILE}),
     ],
     ids=lambda value: value if isinstance(value, str) else "names",
 )
@@ -54,6 +70,11 @@ def test_a_media_handler_writes_the_files_its_type_declares(
     step_type: str, written: set[str]
 ) -> None:
     assert written == _declared(step_type), f"{step_type} writes different files than declared"
+
+
+@pytest.mark.parametrize("step_type", ["inspect", "detect_shots"])
+def test_an_analysis_handler_records_no_file(step_type: str) -> None:
+    assert _declared(step_type) == set()
 
 
 def _file_names(outcome: capabilities.ProviderOutcome) -> set[str]:

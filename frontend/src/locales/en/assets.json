@@ -1,0 +1,217 @@
+{
+  "page": {
+    "title": "Assets",
+    "lede": "The videos, images and audio your runs and uploads produced.",
+    "listLabel": "Assets",
+    "loading": "Loading your assets",
+    "loadingMore": "Loading more assets",
+    "retry": "Retry",
+    "failed": "Could not load your assets. Try again.",
+    "total_one": "{{count}} asset",
+    "total_other": "{{count}} assets"
+  },
+  "usage": {
+    "label": "Storage",
+    "loading": "Loading storage use",
+    "failed": "Could not load storage use.",
+    "retry": "Retry",
+    "used": "{{size}} used",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "kindLine": "{{kind}}: {{size}}"
+  },
+  "kind": {
+    "all": "All",
+    "video": "Video",
+    "image": "Image",
+    "audio": "Audio"
+  },
+  "filters": {
+    "label": "Filters",
+    "kindLabel": "Kind",
+    "kindOption": "{{kind}} ({{count}})",
+    "sourceLabel": "Source",
+    "sourceAll": "All sources",
+    "sourceRun": "From runs",
+    "sourceUpload": "Uploads",
+    "favorite": "Favorites",
+    "favoriteCount": "Favorites ({{count}})",
+    "tagLabel": "Tag",
+    "tagAll": "All tags",
+    "tagLoading": "Loading tags",
+    "tagNone": "No tags yet",
+    "tagFailed": "Could not load tags.",
+    "tagRetry": "Retry",
+    "timeLabel": "Time",
+    "timeAll": "Any time",
+    "time7d": "Last 7 days",
+    "time30d": "Last 30 days",
+    "searchLabel": "Search",
+    "searchPlaceholder": "Search titles and tags",
+    "sortLabel": "Sort",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "sortSizeDesc": "Largest first",
+    "sortSizeAsc": "Smallest first",
+    "viewLabel": "View",
+    "viewFlat": "Flat",
+    "viewGrouped": "Grouped",
+    "groupByLabel": "Group by",
+    "groupByWorkflow": "Workflow",
+    "groupByDay": "Day",
+    "group": "Group: {{name}}",
+    "groupClear": "Show all groups",
+    "clear": "Clear filters"
+  },
+  "tile": {
+    "select": "Select {{title}}",
+    "favorite": "Add {{title}} to favorites",
+    "unfavorite": "Remove {{title}} from favorites",
+    "actions": "Actions for {{title}}",
+    "missing": "File missing"
+  },
+  "actions": {
+    "rename": "Rename",
+    "tags": "Edit tags",
+    "download": "Download",
+    "trash": "Move to Trash",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites"
+  },
+  "list": {
+    "loadMore": "Load more",
+    "emptyTitle": "No assets yet. Run a workflow or upload a file and the results appear here.",
+    "emptyAction": "Browse workflows",
+    "noMatch": "No assets match these filters.",
+    "noMatchAction": "Clear filters"
+  },
+  "groups": {
+    "uploads": "Uploads",
+    "untitled": "Untitled workflow",
+    "count_one": "{{count}} asset",
+    "count_other": "{{count}} assets",
+    "seeAll": "See all",
+    "seeAllFor": "See all assets of {{title}}",
+    "loadMore": "Load more groups",
+    "listLabel": "Asset groups"
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "rename": {
+      "title": "Rename asset",
+      "label": "Title",
+      "submit": "Save",
+      "saving": "Saving",
+      "empty": "Enter a title.",
+      "tooLong": "The title can have at most {{max}} characters."
+    },
+    "tags": {
+      "title": "Edit tags",
+      "label": "New tag",
+      "add": "Add tag",
+      "remove": "Remove tag {{tag}}",
+      "none": "No tags yet.",
+      "listLabel": "Tags",
+      "limit": "An asset can have at most {{max}} tags.",
+      "empty": "Enter a tag.",
+      "tooLong": "A tag can have at most {{max}} characters.",
+      "submit": "Save tags",
+      "saving": "Saving"
+    },
+    "trash": {
+      "title": "Move to Trash?",
+      "message": "\"{{title}}\" moves to the Trash.",
+      "confirm": "Move to Trash",
+      "busy": "Moving"
+    },
+    "inUse": {
+      "title": "This asset is in use",
+      "message": "\"{{title}}\" is still used by:",
+      "unnamed": "Something that uses this asset.",
+      "confirm": "Move to Trash anyway"
+    }
+  },
+  "bulk": {
+    "label": "Actions for selected assets",
+    "selected_one": "{{count}} asset selected",
+    "selected_other": "{{count}} assets selected",
+    "selectAll": "Select all loaded",
+    "clear": "Clear selection",
+    "tagLabel": "Tag to add or remove",
+    "tagPlaceholder": "Tag name",
+    "tag": "Add tag",
+    "untag": "Remove tag",
+    "favorite": "Favorite",
+    "unfavorite": "Unfavorite",
+    "trash": "Move to Trash",
+    "tagEmpty": "Enter a tag.",
+    "tagTooLong": "A tag can have at most {{max}} characters.",
+    "capped": "You can select at most {{max}} assets at once.",
+    "trashTitle": "Move the selected assets to Trash?",
+    "trashMessage_one": "{{count}} asset moves to the Trash.",
+    "trashMessage_other": "{{count}} assets move to the Trash.",
+    "trashConfirm": "Move to Trash",
+    "reportDone_one": "{{count}} asset updated.",
+    "reportDone_other": "{{count}} assets updated.",
+    "reportSkipped_one": "{{count}} skipped: {{reasons}}.",
+    "reportSkipped_other": "{{count}} skipped: {{reasons}}.",
+    "reason": {
+      "notFound": "no longer available",
+      "tagLimit": "already has 20 tags",
+      "inUse": "still in use"
+    },
+    "failed": "The action failed. Nothing was changed."
+  },
+  "detail": {
+    "back": "Back to assets",
+    "loading": "Loading the asset",
+    "retry": "Retry",
+    "failed": "Could not load this asset.",
+    "notFoundTitle": "Asset not found",
+    "notFound": "This asset does not exist or you cannot open it.",
+    "notFoundAction": "Back to assets",
+    "viewerLabel": "Preview",
+    "viewerLoading": "Loading the preview",
+    "viewerFailed": "Could not load the preview.",
+    "viewerRetry": "Retry",
+    "missingTitle": "The file is missing",
+    "missing": "The file of this asset is missing, so it cannot be shown or downloaded.",
+    "downloadMissing": "Download is not available because the file is missing.",
+    "info": "Details",
+    "fields": {
+      "title": "Title",
+      "kind": "Kind",
+      "mime": "Type",
+      "size": "Size",
+      "created": "Created",
+      "source": "Source",
+      "tags": "Tags",
+      "origin": "Origin"
+    },
+    "source": {
+      "run": "Workflow run",
+      "upload": "Upload"
+    },
+    "noTags": "No tags",
+    "openRun": "Open the run",
+    "openWorkflow": "Open the workflow {{name}}",
+    "openWorkflowPlain": "Open the workflow"
+  },
+  "errors": {
+    "downloadGone": "The file is no longer available.",
+    "downloadUnavailable": "Storage is unavailable, try again.",
+    "downloadFailed": "Could not start the download. Try again.",
+    "favoriteFailed": "Could not update the favorite. It was put back.",
+    "trashFailed": "Could not move the asset to the Trash. It stays in the library.",
+    "renameFailed": "Could not rename the asset. Try again.",
+    "tagsFailed": "Could not save the tags. Try again."
+  },
+  "status": {
+    "trashed": "\"{{title}}\" moved to the Trash.",
+    "renamed": "Renamed to \"{{title}}\".",
+    "tagsSaved": "Tags saved.",
+    "favorited": "\"{{title}}\" added to favorites.",
+    "unfavorited": "\"{{title}}\" removed from favorites.",
+    "downloadStarted": "Download started."
+  }
+}

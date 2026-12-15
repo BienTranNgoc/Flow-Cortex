@@ -31,7 +31,7 @@ public final class ModelRowRules {
 
     /** A row as the console sent it, every optional flag already decided. */
     public record ModelRowDraft(String modelKey, String providerKey, String vendorLabel, String makerLabel,
-            String mode, boolean enabled, boolean notImplemented) {
+            String mode, boolean enabled, boolean notImplemented, String tier) {
     }
 
     /**

@@ -3,7 +3,7 @@ import { keepDefaults, keepRequest } from './keepSuggestion';
 
 const BASE = {
   tooLong: false,
-  workflowName: 'Product video',
+  workflowName: 'Ad video',
   runId: 'run-1',
   at: '2026-11-10T08:00:00Z',
 } as const;

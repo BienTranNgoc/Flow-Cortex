@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.infrastructure;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.application.MarketplaceQuery.Browse;
 import com.flowcortex.workflow.domain.Workflow;
 import java.sql.ResultSet;
@@ -26,9 +26,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MarketplaceQueries {
 
-    /** Which workflows are listed; binds {@code :productVideoOn} and {@code :productVideoId}, alias {@code w}. */
+    /** Which workflows are listed; binds {@code :adVideoOn} and {@code :adVideoId}, alias {@code w}. */
     static final String CATALOGUE = "w.deleted_at IS NULL AND w.status = 'published' AND w.visibility = 'public' "
-            + "AND (:productVideoOn OR w.id <> :productVideoId)";
+            + "AND (:adVideoOn OR w.id <> :adVideoId)";
 
     /** Counts top-level runs only (alias {@code r}), so a child run never counts as its workflow's or its parent's. */
     static final String RUN_SCOPE = " AND r.parent_run_id IS NULL";
@@ -78,14 +78,14 @@ public class MarketplaceQueries {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final boolean productVideoOn;
+    private final boolean adVideoOn;
     private final int similarMinSupport;
 
     public MarketplaceQueries(NamedParameterJdbcTemplate jdbc,
-            @Value("${flowcortex.product-video.enabled:false}") boolean productVideoOn,
+            @Value("${flowcortex.ad-video.enabled:false}") boolean adVideoOn,
             @Value("${flowcortex.workflow.discovery.similar-min-support:3}") int similarMinSupport) {
         this.jdbc = jdbc;
-        this.productVideoOn = productVideoOn;
+        this.adVideoOn = adVideoOn;
         this.similarMinSupport = Math.max(1, similarMinSupport);
     }
 
@@ -248,8 +248,8 @@ public class MarketplaceQueries {
 
     private MapSqlParameterSource base() {
         return new MapSqlParameterSource()
-                .addValue("productVideoOn", productVideoOn)
-                .addValue("productVideoId", ProductVideoWorkflow.ID)
+                .addValue("adVideoOn", adVideoOn)
+                .addValue("adVideoId", AdVideoWorkflow.ID)
                 .addValue("systemOwner", Workflow.SYSTEM_OWNER_ID);
     }
 

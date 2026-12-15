@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
-# Mirrors MediaTopologyConfig.JOBS, RENDER_JOBS, AUDIO_JOBS and FETCH_JOBS in the backend.
-MEDIA_QUEUES = ("media.jobs", "media.render.jobs", "media.audio.jobs", "media.fetch.jobs")
+# Mirrors MediaTopologyConfig.JOBS, RENDER_JOBS, AUDIO_JOBS, FETCH_JOBS and OVERLAY_JOBS in the
+# backend.
+MEDIA_QUEUES = (
+    "media.jobs",
+    "media.render.jobs",
+    "media.audio.jobs",
+    "media.fetch.jobs",
+    "media.overlay.jobs",
+)
 
 
 class RoleError(Exception):

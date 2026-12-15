@@ -1,0 +1,111 @@
+/* What Nodi remembers. Colours come from styles/tokens.css only; buttons, links and dialogs reuse chat.css. */
+
+.chat-memory {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 44rem;
+  margin: 0 auto;
+  color: var(--ink);
+}
+
+.chat-memory__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.chat-memory h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.chat-memory__intro,
+.chat-memory__empty {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.chat-memory__off {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  color: var(--ink);
+}
+
+.chat-memory__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-memory__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line-3);
+}
+
+.chat-memory__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.chat-memory__label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.chat-memory__value {
+  overflow-wrap: anywhere;
+}
+
+.chat-memory__time {
+  font-size: 0.8rem;
+  color: var(--ink-4);
+}
+
+.chat-memory__delete {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.chat-memory__delete:hover:not([aria-disabled='true']) {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.chat-memory__delete:active:not([aria-disabled='true']) {
+  border-color: var(--red);
+}
+
+.chat-memory__delete:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.chat-memory__delete[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

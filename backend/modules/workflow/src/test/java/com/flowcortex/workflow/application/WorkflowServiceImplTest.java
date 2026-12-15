@@ -9,8 +9,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.llm.api.CapabilityModels;
+import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
@@ -18,7 +21,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.StepEdit;
 import com.flowcortex.workflow.api.UpdateWorkflow;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -38,6 +41,7 @@ import jakarta.validation.Validation;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -55,7 +59,8 @@ class WorkflowServiceImplTest {
             new StepExecutorRegistry(mediaJobs, Clock.systemUTC());
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
     private final WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+            CatalogFixtures.messages());
     private final WorkflowBookmarkRepository bookmarkRepository = mock(WorkflowBookmarkRepository.class);
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry, writeAccess,
@@ -424,26 +429,26 @@ class WorkflowServiceImplTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsReadOnlyEvenForAnAdmin() {
+    void theAdVideoWorkflowIsReadOnlyEvenForAnAdmin() {
         Caller admin = Caller.admin(CLEO);
-        Workflow productVideo = stored(new Workflow(ProductVideoWorkflow.ID, NIL_OWNER, "Product Video", true));
-        List<WorkflowStep> pvSteps = withSteps(productVideo, "echo");
+        Workflow adVideo = stored(new Workflow(AdVideoWorkflow.ID, NIL_OWNER, "Ad Video", true));
+        List<WorkflowStep> pvSteps = withSteps(adVideo, "echo");
         UUID pvStepId = pvSteps.get(0).getId();
         Workflow other = stored(published(NIL_OWNER, true));
         List<WorkflowStep> otherSteps = withSteps(other, "echo");
 
-        assertThatThrownBy(() -> service.updateWorkflow(admin, productVideo.getId(),
+        assertThatThrownBy(() -> service.updateWorkflow(admin, adVideo.getId(),
                 new UpdateWorkflow("x", "draft"))).isInstanceOf(ConflictException.class)
                 .satisfies(e -> assertThat(((ConflictException) e).getDetail().code())
                         .isEqualTo("workflow.system.readOnly"));
-        assertThatThrownBy(() -> service.deleteWorkflow(admin, productVideo.getId()))
+        assertThatThrownBy(() -> service.deleteWorkflow(admin, adVideo.getId()))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.addStep(admin, productVideo.getId(), new NewStep(null, "echo", null, null)))
+        assertThatThrownBy(() -> service.addStep(admin, adVideo.getId(), new NewStep(null, "echo", null, null)))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.updateStep(admin, productVideo.getId(), pvStepId,
+        assertThatThrownBy(() -> service.updateStep(admin, adVideo.getId(), pvStepId,
                 new StepEdit("x", null, null))).isInstanceOf(ConflictException.class);
-        assertThat(productVideo.getDeletedAt()).isNull();
-        assertThat(productVideo.getName()).isEqualTo("Product Video");
+        assertThat(adVideo.getDeletedAt()).isNull();
+        assertThat(adVideo.getName()).isEqualTo("Ad Video");
         verify(workflowStepRepository, never()).save(any());
 
         service.updateWorkflow(admin, other.getId(), new UpdateWorkflow("renamed", null));
@@ -470,7 +475,8 @@ class WorkflowServiceImplTest {
                 new StepExecutorRegistry(List.of(new EchoStepExecutor(), connectorCall, driveRead));
         return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, connectorRegistry,
                 new WorkflowWriteAccess(workflowRepository, connectorRegistry,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
                 mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
@@ -695,7 +701,8 @@ class WorkflowServiceImplTest {
         WorkflowServiceImpl lenient = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
                 withUndeclaredType,
                 new WorkflowWriteAccess(workflowRepository, withUndeclaredType,
-                        Validation.buildDefaultValidatorFactory().getValidator()),
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
                 mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
@@ -874,16 +881,19 @@ class WorkflowServiceImplTest {
                         .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                         .containsExactlyInAnyOrder(
                                 "steps[1].type unknown capability 'transcode'; allowed: APPROVAL_CHECKPOINT, align_audio, "
-                                        + "compose_dub, echo, extract_audio, fail, fetch_video, generate_keyframe, "
-                                        + "generate_script, "
-                                        + "generate_speech, generate_storyboard, generate_video, ingest_image, "
-                                        + "ingest_video, lipsync_video, probe, qa.review, render_video, separate_audio",
+                                        + "caption_burn, clean_overlay, compose_dub, concat_video, contact_sheet, "
+                                        + "derive, detect_shots, echo, extract_audio, fail, fetch_video, flip, "
+                                        + "generate_keyframe, generate_script, "
+                                        + "generate_speech, generate_storyboard, generate_video, grade_match, "
+                                        + "ingest_image, ingest_video, inspect, lipsync_video, probe, qa.review, "
+                                        + "reframe, render_video, separate_audio, still",
                                 "steps[3].type unknown capability 'demucs-typo'; allowed: APPROVAL_CHECKPOINT, "
-                                        + "align_audio, compose_dub, echo, extract_audio, fail, fetch_video, "
-                                        + "generate_keyframe, "
+                                        + "align_audio, caption_burn, clean_overlay, compose_dub, concat_video, "
+                                        + "contact_sheet, derive, detect_shots, echo, extract_audio, fail, "
+                                        + "fetch_video, flip, generate_keyframe, "
                                         + "generate_script, generate_speech, generate_storyboard, generate_video, "
-                                        + "ingest_image, ingest_video, lipsync_video, probe, qa.review, render_video, "
-                                        + "separate_audio"));
+                                        + "grade_match, ingest_image, ingest_video, inspect, lipsync_video, probe, "
+                                        + "qa.review, reframe, render_video, separate_audio, still"));
 
         verify(workflowRepository, never()).save(any());
         verify(workflowStepRepository, never()).saveAll(any());
@@ -1059,6 +1069,104 @@ class WorkflowServiceImplTest {
                                         + "runs inline"));
 
         verify(workflowRepository, never()).save(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private WorkflowServiceImpl serviceKnowingImageGen() {
+        org.springframework.beans.factory.ObjectProvider<StepExecutor> others =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        MediaJobs media = mock(MediaJobs.class);
+        ImageGenStepExecutor imageGen = new ImageGenStepExecutor(
+                mock(com.flowcortex.llm.api.image.ImageGeneration.class), media, new ImageGenProperties(41943040L),
+                DubFixtures.dub(), others);
+        StepExecutorRegistry imageRegistry = new StepExecutorRegistry(List.of(new EchoStepExecutor(),
+                new IngestStepExecutor("ingest_image", "image/", "image", media), imageGen));
+        CapabilityModels imageModels = types -> Map.of("image.gen", List.of(
+                new ModelOption("imagen-4", "fal", null, null, null),
+                new ModelOption("nano-banana", "fal", null, null, null)));
+        when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, imageRegistry,
+                new WorkflowWriteAccess(workflowRepository, imageRegistry,
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages(), imageModels),
+                new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
+                new ServedDefinitions(workflowStepRepository, versionRepository),
+                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+    }
+
+    private static final String IMAGE_FROM_STEP_1 = "{\"model\":\"nano-banana\",\"aspectRatio\":\"auto\","
+            + "\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"image\",\"inputKey\":\"ref\"}]}";
+
+    @Test
+    void createWorkflowAcceptsAnImageGenStepAloneAndAfterAnIngestStepReadingItsImage() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+
+        WorkflowView alone = imageService.createWorkflow(UUID.randomUUID(), "Draw", false, List.of(
+                new NewWorkflowStep("draw", "image.gen", null, "{\"model\":\"imagen-4\",\"prompt\":\"a fox\"}")));
+        WorkflowView remix = imageService.createWorkflow(UUID.randomUUID(), "Remix", false, List.of(
+                new NewWorkflowStep("upload", "ingest_image", null),
+                new NewWorkflowStep("remix", "image.gen", null, IMAGE_FROM_STEP_1)));
+
+        assertThat(alone.steps()).extracting(step -> step.type()).containsExactly("image.gen");
+        assertThat(remix.steps()).extracting(step -> step.type()).containsExactly("ingest_image", "image.gen");
+    }
+
+    @Test
+    void createWorkflowRefusesABadImageGenConfigAtThatStepsConfigWithTheRuleMessage() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("a", "image.gen", null, "{}"),
+                new NewWorkflowStep("b", "image.gen", null, "{\"model\":\"imagen-4\",\"seed\":5}"),
+                new NewWorkflowStep("c", "image.gen", null, "{\"model\":\"dall-e\"}"),
+                new NewWorkflowStep("d", "image.gen", null, "{\"model\":\"nano-banana\",\"numImages\":5}"),
+                new NewWorkflowStep("e", "image.gen", null, "{\"model\":\"nano-banana\",\"tier\":\"cheap\"}"));
+
+        assertThatThrownBy(() -> imageService.createWorkflow(UUID.randomUUID(), "Bad", false, steps))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .satisfiesExactlyInAnyOrder(
+                                message -> assertThat(message).isEqualTo("steps[0].config model: REQUIRED"),
+                                message -> assertThat(message).startsWith("steps[1].config seed: NOT_TAKEN"),
+                                message -> assertThat(message).startsWith("steps[2].config model: NOT_IN_LIST (")
+                                        .doesNotContain("dall-e"),
+                                message -> assertThat(message)
+                                        .isEqualTo("steps[3].config numImages: OUT_OF_RANGE 1 to 4"),
+                                message -> assertThat(message).startsWith("steps[4].config tier: NOT_TAKEN")));
+
+        verify(workflowRepository, never()).save(any());
+    }
+
+    @Test
+    void appendingAnImageGenStepWithABadConfigIsRefusedAtStepsConfig() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        Workflow workflow = stored(draft(ANA, false));
+        withSteps(workflow, "echo");
+
+        assertThatThrownBy(() -> imageService.addStep(ANA, workflow.getId(),
+                new NewStep(null, "image.gen", null, "{\"model\":\"nano-banana-pro\",\"numImages\":2}")))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .satisfiesExactly(message -> assertThat(message)
+                                .startsWith("steps[1].config numImages: NOT_TAKEN")));
+        verify(workflowStepRepository, never()).save(any());
+    }
+
+    @Test
+    void anInlineTypeThatIsNotImageGenStillRefusesOutputInputsAndTheAllowedListNamesImageGen() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        String config = "{\"outputInputs\":[" + entry("1", "\"image\"", "\"a\"") + "]}";
+
+        assertThatThrownBy(() -> imageService.createWorkflow(UUID.randomUUID(), "Mixed", false, List.of(
+                new NewWorkflowStep("upload", "ingest_image", null),
+                new NewWorkflowStep("say", "echo", null, config),
+                new NewWorkflowStep("odd", "image-gen", null))))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .containsExactlyInAnyOrder(
+                                "steps[1].config only a remote step reads outputInputs; 'echo' runs inline",
+                                "steps[2].type unknown capability 'image-gen'; allowed: APPROVAL_CHECKPOINT, echo, "
+                                        + "image.gen, ingest_image, qa.review"));
     }
 
     private static final String PROBE_FROM_STEP_1 =
@@ -1460,6 +1568,211 @@ class WorkflowServiceImplTest {
 
         assertThat(service.getVisibleWorkflow(ANA, workflow.getId()).bookmarked()).isTrue();
         verify(bookmarkRepository, never()).findBookmarkedIds(any());
+    }
+
+    private final CapabilityModels models = mock(CapabilityModels.class);
+    private final WorkflowServiceImpl pinning = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+            registry,
+            new WorkflowWriteAccess(workflowRepository, registry,
+                    Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                    CatalogFixtures.messages(), models),
+            new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
+            new ServedDefinitions(workflowStepRepository, versionRepository),
+            mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+
+    private void echoOffers(String... modelKeys) {
+        when(models.runnable(any())).thenReturn(Map.of("echo", java.util.Arrays.stream(modelKeys)
+                .map(key -> new ModelOption(key, "fal", null, null, null)).toList()));
+    }
+
+    private static void assertLocked(Throwable e, String code, String field, Object... args) {
+        assertThat(e).isInstanceOfSatisfying(UnprocessableEntityException.class, refused -> {
+            assertThat(refused.getCode()).isEqualTo("CAPABILITY_LOCKED");
+            assertThat(refused.getErrors()).containsOnlyKeys(field);
+            assertThat(refused.getDetail().code()).isEqualTo(code);
+            assertThat(refused.getDetail().args()).containsExactly(args);
+        });
+    }
+
+    @Test
+    void updateStepRefusesAnotherTypeAndSavesNothing() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo", "echo");
+
+        assertThatThrownBy(() -> service.updateStep(ANA, workflow.getId(), steps.get(1).getId(),
+                new StepEdit("renamed", "{\"x\":1}", null, "fail")))
+                .satisfies(e -> assertLocked(e, "workflow.capabilityLocked", "type", "s2", "echo", "fail"));
+
+        verify(workflowStepRepository, never()).save(any());
+        assertThat(steps.get(1).getName()).isEqualTo("s2");
+        assertThat(steps.get(1).getType()).isEqualTo("echo");
+    }
+
+    @Test
+    void updateStepNamesAnUnnamedStepByItsOrder() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo", "echo");
+        steps.get(1).edit(null, null, null);
+
+        assertThatThrownBy(() -> service.updateStep(ANA, workflow.getId(), steps.get(1).getId(),
+                new StepEdit(null, null, null, "fail")))
+                .satisfies(e -> assertLocked(e, "workflow.capabilityLocked", "type", "#2", "echo", "fail"));
+    }
+
+    @Test
+    void updateStepAcceptsTheStoredTypeSentAgain() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo", "echo");
+
+        WorkflowStepView view = service.updateStep(ANA, workflow.getId(), steps.get(1).getId(),
+                new StepEdit("Hello", null, null, "echo"));
+
+        assertThat(view.name()).isEqualTo("Hello");
+        assertThat(view.type()).isEqualTo("echo");
+    }
+
+    @Test
+    void updateStepLockRunsAfterTheAuthorCheck() {
+        WorkflowServiceImpl driveService = serviceKnowingConnectorCalls();
+        Workflow workflow = stored(published(ANA, true));
+        List<WorkflowStep> steps = withEchoThenDriveReadStep(workflow);
+
+        assertThatThrownBy(() -> driveService.updateStep(Caller.admin(CLEO), workflow.getId(), steps.get(1).getId(),
+                new StepEdit(null, null, null, "echo")))
+                .satisfies(e -> assertStatus(e, HttpStatus.FORBIDDEN))
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getDetailMessageCode())
+                        .isEqualTo("workflow.notOwner"));
+        verify(workflowStepRepository, never()).save(any());
+    }
+
+    private static final String TRANSLATE_CHILD = "{\"child\":{\"type\":\"translate\"},\"concurrency\":3}";
+
+    private List<WorkflowStep> withIterateStep(Workflow workflow) {
+        List<WorkflowStep> steps = List.of(new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Loop",
+                "iterate", null, TRANSLATE_CHILD));
+        when(workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(steps);
+        when(workflowStepRepository.findMaxStepOrder(workflow.getId())).thenReturn(1);
+        when(workflowStepRepository.findById(steps.get(0).getId())).thenReturn(Optional.of(steps.get(0)));
+        return steps;
+    }
+
+    @Test
+    void updateStepRefusesAnotherIterateChild() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withIterateStep(workflow);
+
+        assertThatThrownBy(() -> service.updateStep(ANA, workflow.getId(), steps.get(0).getId(),
+                new StepEdit(null, "{\"child\":{\"type\":\"tts\"}}", null)))
+                .satisfies(e -> assertLocked(e, "workflow.capabilityLocked.child", "config", "Loop", "translate",
+                        "tts"));
+
+        verify(workflowStepRepository, never()).save(any());
+        assertThat(steps.get(0).getConfig()).isEqualTo(TRANSLATE_CHILD);
+    }
+
+    @Test
+    void updateStepKeepsAnIterateChildWhenOnlyOtherSettingsChange() {
+        StepExecutorRegistry iterating = new StepExecutorRegistry(List.of(new EchoStepExecutor(),
+                new IterateStepExecutor(mock(com.flowcortex.workflow.infrastructure.RunStepRepository.class))));
+        WorkflowServiceImpl iterateService = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+                iterating,
+                new WorkflowWriteAccess(workflowRepository, iterating,
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages()),
+                new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
+                new ServedDefinitions(workflowStepRepository, versionRepository),
+                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = List.of(new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Loop",
+                "iterate", null, "{\"child\":{\"type\":\"echo\"},\"concurrency\":3}"));
+        when(workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(steps);
+        when(workflowStepRepository.findById(steps.get(0).getId())).thenReturn(Optional.of(steps.get(0)));
+
+        iterateService.updateStep(ANA, workflow.getId(), steps.get(0).getId(),
+                new StepEdit(null, "{\"child\":{\"type\":\"echo\"},\"concurrency\":5}", null));
+
+        assertThat(steps.get(0).getConfig()).contains("\"concurrency\":5");
+    }
+
+    @Test
+    void updateStepKeepsAStalePinWhenTheConfigIsUnchanged() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo");
+        steps.get(0).edit("s1", "{\"model\":\"veo-3\"}", null);
+
+        pinning.updateStep(ANA, workflow.getId(), steps.get(0).getId(), new StepEdit("renamed", null, null));
+        pinning.updateStep(ANA, workflow.getId(), steps.get(0).getId(),
+                new StepEdit(null, "{\"model\":\"veo-3\"}", null));
+
+        assertThat(steps.get(0).getName()).isEqualTo("renamed");
+        verifyNoInteractions(models);
+    }
+
+    @Test
+    void updateStepJudgesAChangedPin() {
+        Workflow workflow = stored(draft(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo", "echo");
+        steps.get(1).edit("s2", "{\"model\":\"seedance-1-pro\"}", null);
+        echoOffers("seedance-1-pro");
+
+        assertThatThrownBy(() -> pinning.updateStep(ANA, workflow.getId(), steps.get(1).getId(),
+                new StepEdit(null, "{\"model\":\"veo-3\"}", null)))
+                .isInstanceOfSatisfying(ConstraintViolationException.class,
+                        e -> assertThat(e.getConstraintViolations())
+                                .extracting(v -> v.getPropertyPath() + " " + v.getMessage())
+                                .containsExactly("steps[1].config model: MODEL_NOT_RUNNABLE (seedance-1-pro)"));
+
+        verify(workflowStepRepository, never()).save(any());
+        assertThat(steps.get(1).getConfig()).isEqualTo("{\"model\":\"seedance-1-pro\"}");
+    }
+
+    @Test
+    void addStepJudgesAPin() {
+        Workflow workflow = stored(draft(ANA, false));
+        withSteps(workflow, "echo");
+        echoOffers("seedance-1-pro");
+
+        pinning.addStep(ANA, workflow.getId(), new NewStep("ok", "echo", null, "{\"model\":\"seedance-1-pro\"}"));
+        assertThatThrownBy(() -> pinning.addStep(ANA, workflow.getId(),
+                new NewStep("bad", "echo", null, "{\"model\":\"nope\"}")))
+                .isInstanceOfSatisfying(ConstraintViolationException.class,
+                        e -> assertThat(e.getConstraintViolations())
+                                .extracting(v -> v.getPropertyPath().toString()).containsExactly("steps[1].config"));
+
+        verify(workflowStepRepository, org.mockito.Mockito.times(1)).save(any());
+    }
+
+    @Test
+    void createWorkflowJudgesPins() {
+        echoOffers("seedance-1-pro");
+
+        assertThatThrownBy(() -> pinning.createWorkflow(UUID.randomUUID(), "W", false,
+                List.of(new NewWorkflowStep("a", "echo", null, "{\"model\":\"seedance-1-pro\"}"),
+                        new NewWorkflowStep("b", "echo", null, "{\"tier\":\"standard\"}"))))
+                .isInstanceOfSatisfying(ConstraintViolationException.class,
+                        e -> assertThat(e.getConstraintViolations())
+                                .extracting(v -> v.getPropertyPath() + " " + v.getMessage())
+                                .containsExactly("steps[1].config tier: TIER_NOT_OFFERED (none)"));
+        assertThatThrownBy(() -> pinning.createDraft(UUID.randomUUID(), "W",
+                List.of(new NewWorkflowStep("a", "echo", null, "{\"model\":\"nope\"}"))))
+                .isInstanceOf(ConstraintViolationException.class);
+
+        verify(workflowRepository, never()).save(any());
+    }
+
+    @Test
+    void reorderAndDeleteDoNotJudgePins() {
+        Workflow workflow = stored(published(ANA, false));
+        List<WorkflowStep> steps = withSteps(workflow, "echo", "echo", "echo");
+        steps.get(0).edit("s1", "{\"model\":\"veo-3\"}", null);
+        UUID a = steps.get(0).getId();
+        UUID b = steps.get(1).getId();
+        UUID c = steps.get(2).getId();
+
+        pinning.reorderSteps(ANA, workflow.getId(), List.of(a, c, b));
+        pinning.deleteStep(ANA, workflow.getId(), c);
+
+        verifyNoInteractions(models);
     }
 
     private static NewWorkflowStep remote(String name, String outputInputs) {

@@ -4,7 +4,7 @@ import { useEffect, useReducer, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { ApprovalPanel } from './ApprovalPanel';
-import { parseStoryboardOutput } from './productVideoSchemas';
+import { parseStoryboardOutput } from './ad-video/adVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
@@ -24,8 +24,8 @@ import { StepOutcome } from './StepOutcome';
 import { StepOutput } from './StepOutput';
 import './StepResult.css';
 import { StoredOutputDownload } from './StoredOutputDownload';
-import { StoryboardOutputView } from './StoryboardOutputView';
-import { useReopenProductVideoScriptMutation } from './useWorkflows';
+import { StoryboardOutputView } from './ad-video/StoryboardOutputView';
+import { useReopenAdVideoScriptMutation } from './useWorkflows';
 
 interface ResultHeaderProps {
   step: RunStepResponse;
@@ -159,7 +159,7 @@ interface StepDetailProps {
   steps?: readonly RunStepResponse[] | undefined;
   workflowId?: string | undefined;
   fileName: string | undefined;
-  isProductVideo?: boolean | undefined;
+  isAdVideo?: boolean | undefined;
   isMcTemplate?: boolean | undefined;
   isSingleShot?: boolean | undefined;
   keyframeStep?: RunStepResponse | undefined;
@@ -168,7 +168,7 @@ interface StepDetailProps {
   onReopenScript?: (() => void) | undefined;
 }
 
-function visibleProductVideoArtifacts(
+function visibleAdVideoArtifacts(
   stepType: string | undefined,
   artifacts: readonly NonNullable<RunStepResponse['outputs']>[number][],
 ) {
@@ -208,7 +208,7 @@ export function StepDetail({
   steps = [],
   workflowId,
   fileName,
-  isProductVideo = false,
+  isAdVideo = false,
   isMcTemplate = false,
   isSingleShot = false,
   keyframeStep,
@@ -218,21 +218,21 @@ export function StepDetail({
 }: Readonly<StepDetailProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const reopenScript = useReopenProductVideoScriptMutation(runId);
+  const reopenScript = useReopenAdVideoScriptMutation(runId);
   const status = step.status ?? 'pending';
   const advice = recoveryKey(step.failure?.recovery);
   const outputs = step.outputs ?? [];
   const details = outputs.find((output) => output.mime === 'application/json');
   const artifacts = outputs.filter((output) => output.mime !== 'application/json');
-  const displayedArtifacts = isProductVideo
-    ? visibleProductVideoArtifacts(step.type, artifacts)
+  const displayedArtifacts = isAdVideo
+    ? visibleAdVideoArtifacts(step.type, artifacts)
     : artifacts;
   const shownOutput = step.editedOutput ?? step.output;
   const storyboard =
-    isProductVideo && step.type === 'generate_storyboard'
+    isAdVideo && step.type === 'generate_storyboard'
       ? parseStoryboardOutput(shownOutput)
       : null;
-  const allowDownloadForStep = !isProductVideo || step.type === 'render_video';
+  const allowDownloadForStep = !isAdVideo || step.type === 'render_video';
   const stepOrder = step.stepOrder;
   const duration = stepDuration(step, t, locale);
   const started = formatTime(step.startedAt, locale);
@@ -245,7 +245,7 @@ export function StepDetail({
       className="step-detail"
       aria-labelledby={stepNameId(stepKey(step))}
     >
-      {!isProductVideo && (
+      {!isAdVideo && (
         <ResultHeader step={step} position={position} name={name} state={state} />
       )}
       {(duration || started || finished) && (
@@ -278,13 +278,13 @@ export function StepDetail({
         </div>
       )}
       <div key={stepKey(step)} className="step-detail-body">
-        {isProductVideo && !needsYou && (status === 'running' || status === 'pending') ? (
+        {isAdVideo && !needsYou && (status === 'running' || status === 'pending') ? (
           <StepActivityCard
             step={step}
             stepTitle={stepTitle ?? t('workflow.step.fallback', { order: step.stepOrder })}
             productName={productName}
           />
-        ) : isProductVideo ? (
+        ) : isAdVideo ? (
           <StepProgress step={step} />
         ) : (
           status === 'running' && (
@@ -296,7 +296,7 @@ export function StepDetail({
             />
           )
         )}
-        {!isProductVideo && status === 'pending' && !needsYou && (
+        {!isAdVideo && status === 'pending' && !needsYou && (
           <p className="step-result-pending">{t('workflow.result.noResultYet')}</p>
         )}
         {status === 'pending' && !needsYou && (
@@ -306,24 +306,24 @@ export function StepDetail({
             steps={steps}
             runStatus={runStatus}
             workflowId={workflowId}
-            isProductVideo={isProductVideo}
+            isAdVideo={isAdVideo}
           />
         )}
-        {!isProductVideo && status === 'skipped' && (
+        {!isAdVideo && status === 'skipped' && (
           <p className="step-result-pending">{t('workflow.result.skipped')}</p>
         )}
-        {status === 'completed' && !isProductVideo && (
+        {status === 'completed' && !isAdVideo && (
           <StepOutcome step={step} text={shownOutput} />
         )}
-        {status === 'completed' && isProductVideo && storyboard ? (
+        {status === 'completed' && isAdVideo && storyboard ? (
           <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
         ) : (
           status === 'completed' &&
-          isProductVideo &&
+          isAdVideo &&
           shownOutput && <StepOutput output={shownOutput} hideRaw />
         )}
         <StepEditPanel runId={runId} step={step} />
-        {status === 'completed' && !isProductVideo && details && stepOrder !== undefined && (
+        {status === 'completed' && !isAdVideo && details && stepOrder !== undefined && (
           <StepDownloads
             runId={runId}
             stepOrder={stepOrder}
@@ -342,7 +342,7 @@ export function StepDetail({
               output={artifact}
               allowDownload={allowDownloadForStep}
               downloadLabel={
-                isProductVideo && step.type === 'render_video'
+                isAdVideo && step.type === 'render_video'
                   ? t('workflow.download.downloadFinalStepVideo', { name: artifact.name })
                   : undefined
               }
@@ -373,9 +373,9 @@ export function StepDetail({
               steps={steps}
               runStatus={runStatus}
               workflowId={workflowId}
-              isProductVideo={isProductVideo}
+              isAdVideo={isAdVideo}
             />
-            {isProductVideo &&
+            {isAdVideo &&
               step.type === 'generate_speech' &&
               (step.errorCode === 'speech_too_long' ||
                 step.errorCode === 'provider_request_failed') && (

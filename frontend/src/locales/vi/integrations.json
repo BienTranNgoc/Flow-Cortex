@@ -1,0 +1,168 @@
+{
+  "title": "Tích hợp",
+  "subtitle": "Kết nối các tài khoản mà quy trình của bạn đọc và gửi tới. Thông tin bí mật được giữ trên máy chủ và không bao giờ hiển thị lại.",
+  "search": {
+    "label": "Tìm tích hợp",
+    "placeholder": "Tìm tích hợp"
+  },
+  "filters": {
+    "label": "Lọc tích hợp",
+    "all": "Tất cả",
+    "connected": "Đã kết nối",
+    "notConnected": "Chưa kết nối"
+  },
+  "state": {
+    "connected": "Đã kết nối",
+    "needsReconnect": "Cần kết nối lại",
+    "notConnected": "Chưa kết nối",
+    "turnedOff": "Đang tắt",
+    "comingSoon": "Sắp ra mắt"
+  },
+  "cards": {
+    "google": {
+      "description": "Đọc và ghi tệp Google Drive và Google Sheets từ quy trình của bạn."
+    },
+    "telegram": {
+      "description": "Gửi tin nhắn tới các cuộc trò chuyện Telegram qua bot của riêng bạn."
+    },
+    "http": {
+      "description": "Gọi mọi API HTTPS bằng bearer token, header hoặc khóa trên query."
+    },
+    "gmail": {
+      "description": "Đọc và gửi email từ quy trình của bạn."
+    },
+    "zalo": {
+      "description": "Gửi tin nhắn Zalo từ quy trình của bạn."
+    },
+    "facebook": {
+      "description": "Đăng lên các trang Facebook của bạn."
+    },
+    "tiktok": {
+      "description": "Đăng video lên tài khoản TikTok của bạn."
+    },
+    "youtube": {
+      "description": "Tải video lên kênh YouTube của bạn."
+    }
+  },
+  "count_one": "{{count}} kết nối",
+  "count_other": "{{count}} kết nối",
+  "actions": {
+    "connect": "Kết nối",
+    "reconnect": "Kết nối lại",
+    "connecting": "Đang kết nối…",
+    "manage": "Quản lý",
+    "details": "Chi tiết",
+    "disconnect": "Ngắt kết nối"
+  },
+  "landing": {
+    "connected": "Đã kết nối Google.",
+    "cancelled": "Đã hủy kết nối Google. Không có gì thay đổi.",
+    "scopeMissing": "Quyền Drive và Sheets chưa được cấp. Hãy kết nối lại và tích cả hai ô.",
+    "turnedOff": "Google đang tắt. Hãy thử lại sau.",
+    "failed": "Chưa kết nối được Google. Hãy thử lại."
+  },
+  "connectFailed": "Chưa bắt đầu được kết nối. Hãy thử lại.",
+  "load": {
+    "directoryError": "Chưa tải được danh sách tích hợp.",
+    "connectionsError": "Chưa tải được các kết nối của bạn.",
+    "retry": "Thử lại"
+  },
+  "empty": {
+    "catalogue": "Chưa có tích hợp nào."
+  },
+  "noMatch": {
+    "message": "Không có tích hợp nào khớp “{{query}}”.",
+    "clear": "Xóa tìm kiếm"
+  },
+  "filterEmpty": {
+    "message": "Không có mục nào với bộ lọc này.",
+    "seeAll": "Xem tất cả"
+  },
+  "usage": {
+    "label": "Dùng {{provider}} trong các lần chạy",
+    "hint": "Tắt sẽ tạm dừng mọi bước chạy dùng kết nối này.",
+    "failed": "Chưa đổi được công tắc. Hãy thử lại."
+  },
+  "dialog": {
+    "close": "Đóng"
+  },
+  "disconnect": {
+    "confirm": "Ngắt kết nối {{provider}} {{account}}? Các lần chạy dùng kết nối này sẽ dừng cho tới khi bạn kết nối lại.",
+    "confirmNoAccount": "Ngắt kết nối {{provider}}? Các lần chạy dùng kết nối này sẽ dừng cho tới khi bạn kết nối lại.",
+    "keep": "Giữ kết nối",
+    "yes": "Ngắt kết nối",
+    "busy": "Đang ngắt kết nối…",
+    "failed": "Chưa gỡ được kết nối. Hãy thử lại.",
+    "done": "Đã ngắt kết nối {{provider}}."
+  },
+  "google": {
+    "title": "Google",
+    "account": "Tài khoản"
+  },
+  "telegram": {
+    "title": "Telegram",
+    "account": "Bot",
+    "tokenLabel": "Token của bot",
+    "tokenHint": "Tạo bot với @BotFather rồi dán token vào đây. Token được lưu mã hóa và không hiển thị lại.",
+    "connect": "Kết nối bot",
+    "connecting": "Đang kết nối…",
+    "connectFailed": "Chưa kết nối được bot. Hãy kiểm tra token và thử lại.",
+    "connected": "Đã kết nối Telegram.",
+    "loading": "Đang tải các cuộc trò chuyện…",
+    "readFailed": "Chưa tải được thông tin bot.",
+    "chats": "Cuộc trò chuyện",
+    "noChats": "Chưa thấy cuộc trò chuyện nào. Hãy nhắn cho bot rồi làm mới, hoặc thêm cuộc trò chuyện bằng mã.",
+    "refresh": "Làm mới danh sách",
+    "refreshing": "Đang làm mới…",
+    "refreshFailed": "Chưa làm mới được danh sách. Hãy thử lại.",
+    "needsUsage": "Hãy bật công tắc để làm mới hoặc thêm cuộc trò chuyện.",
+    "chatId": "Mã cuộc trò chuyện",
+    "chatTitle": "Tên cuộc trò chuyện",
+    "chatIdInvalid": "Nhập mã cuộc trò chuyện là số nguyên, ví dụ -100123.",
+    "addChat": "Thêm cuộc trò chuyện",
+    "adding": "Đang thêm…",
+    "addFailed": "Chưa thêm được cuộc trò chuyện. Hãy thử lại.",
+    "defaultChat": "Cuộc trò chuyện mặc định",
+    "defaultChatNone": "Chọn một cuộc trò chuyện",
+    "defaultChatHint": "Hãy chọn cuộc trò chuyện mặc định để tin nhắn biết gửi đi đâu.",
+    "defaultFailed": "Chưa đặt được cuộc trò chuyện mặc định. Hãy thử lại."
+  },
+  "http": {
+    "title": "API tùy chỉnh",
+    "listLoading": "Đang tải các kết nối…",
+    "listFailed": "Chưa tải được các kết nối API tùy chỉnh của bạn.",
+    "empty": "Chưa có kết nối API tùy chỉnh nào.",
+    "listLabel": "Các kết nối đã lưu",
+    "authType": {
+      "bearer": "Bearer token",
+      "header": "Header",
+      "query": "Tham số query"
+    },
+    "formTitle": "Thêm kết nối",
+    "key": "Khóa",
+    "keyHint": "Tên ngắn mà các bước dùng, ví dụ notion-main.",
+    "label": "Nhãn",
+    "baseUrl": "URL gốc",
+    "baseUrlHint": "Chỉ https, ví dụ https://api.example.com/v1.",
+    "auth": "Xác thực",
+    "headerName": "Tên header",
+    "paramName": "Tên tham số",
+    "token": "Token",
+    "save": "Lưu kết nối",
+    "saving": "Đang lưu…",
+    "saveFailed": "Chưa lưu được kết nối. Hãy kiểm tra các trường và thử lại.",
+    "saved": "Đã lưu {{key}}.",
+    "replaceTitle": "Thay thế {{key}}?",
+    "replace": "{{key}} đã tồn tại. Lưu sẽ thay URL và token của nó.",
+    "replaceHeaders": "{{key}} còn giữ các header bổ sung {{headers}}. Chúng sẽ bị xóa.",
+    "replaceKeep": "Giữ bản hiện có",
+    "replaceYes": "Thay thế",
+    "delete": "Xóa",
+    "deleteConfirm": "Xóa {{key}}? Các lần chạy dùng kết nối này sẽ dừng.",
+    "deleteKeep": "Giữ lại",
+    "deleteYes": "Xóa kết nối",
+    "deleting": "Đang xóa…",
+    "deleteFailed": "Chưa xóa được kết nối. Hãy thử lại.",
+    "deleted": "Đã xóa {{key}}."
+  }
+}

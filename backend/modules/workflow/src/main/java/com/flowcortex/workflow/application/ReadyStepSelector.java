@@ -1,5 +1,7 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.workflow.application.advideo.AdVideoClipPair;
+
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.RunStepStatus;
@@ -11,7 +13,7 @@ import java.util.function.Predicate;
 
 /**
  * Pure step-selection arbiter evaluated in rule order:
- * (1) block non-running runs -> (2) Product Video parallel clips -> (3) sequential default.
+ * (1) block non-running runs -> (2) Ad Video parallel clips -> (3) sequential default.
  */
 final class ReadyStepSelector {
 
@@ -39,7 +41,7 @@ final class ReadyStepSelector {
             UUID workflowId,
             RunStatus runStatus,
             List<RunStep> steps,
-            ProductVideoClipPair.Pair clipPair) {
+            AdVideoClipPair.Pair clipPair) {
     }
 
     private record Rule(String name, Predicate<Context> when, Function<Context, Decision> decide) {
@@ -49,7 +51,7 @@ final class ReadyStepSelector {
             new Rule("block-stopped-run",
                     ctx -> ctx.runStatus() != RunStatus.RUNNING,
                     ctx -> new Decision.Halt()),
-            new Rule("product-video-parallel-clips",
+            new Rule("ad-video-parallel-clips",
                     ReadyStepSelector::inParallelClipWindow,
                     ReadyStepSelector::decideParallelClips),
             new Rule("sequential-default",
@@ -60,8 +62,8 @@ final class ReadyStepSelector {
     }
 
     static Decision select(boolean parallelClipsEnabled, UUID workflowId, RunStatus runStatus, List<RunStep> steps) {
-        ProductVideoClipPair.Pair clipPair = parallelClipsEnabled
-                ? ProductVideoClipPair.match(workflowId, steps).orElse(null)
+        AdVideoClipPair.Pair clipPair = parallelClipsEnabled
+                ? AdVideoClipPair.match(workflowId, steps).orElse(null)
                 : null;
         Context ctx = new Context(parallelClipsEnabled, workflowId, runStatus, steps, clipPair);
         for (Rule rule : ARBITER) {
@@ -73,7 +75,7 @@ final class ReadyStepSelector {
     }
 
     private static boolean inParallelClipWindow(Context ctx) {
-        ProductVideoClipPair.Pair pair = ctx.clipPair();
+        AdVideoClipPair.Pair pair = ctx.clipPair();
         if (!ctx.parallelClipsEnabled() || pair == null || !pair.prerequisitesCompleted()) {
             return false;
         }
@@ -82,7 +84,7 @@ final class ReadyStepSelector {
     }
 
     private static Decision decideParallelClips(Context ctx) {
-        ProductVideoClipPair.Pair pair = ctx.clipPair();
+        AdVideoClipPair.Pair pair = ctx.clipPair();
         RunStep first = pair.firstClip();
         RunStep second = pair.secondClip();
         if (isStoppedOrFailed(first) || isStoppedOrFailed(second)) {

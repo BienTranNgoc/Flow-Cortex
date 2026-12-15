@@ -100,15 +100,18 @@ class BackendStorePolicyIT {
     }
 
     @Test
-    void theBackendCannotWriteALaterAttemptOfAStep() {
-        UUID from = UUID.randomUUID();
-        String sourceKey = "runs/" + from + "/steps/2/attempts/1/video.mp4";
-        root.putObject(request -> request.bucket(MEDIA).key(sourceKey), RequestBody.fromBytes(new byte[] {1}));
+    void theBackendWritesAStepOutputOfEveryAttemptAndLeavesAnEarlierAttemptUntouched() {
+        UUID run = UUID.randomUUID();
 
-        assertThatThrownBy(() -> backendStore.copyWithoutTags(MEDIA, sourceKey, MEDIA,
-                "runs/" + UUID.randomUUID() + "/steps/2/attempts/2/video.mp4"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("backend store policy");
+        MediaOutput first = jobs.putStepOutput(run, 2, 1, "image-1.png", "image/png", new byte[] {1});
+        MediaOutput second = jobs.putStepOutput(run, 2, 2, "image-1.png", "image/png", new byte[] {2, 2});
+
+        assertThat(first.objectKey()).isEqualTo("runs/" + run + "/steps/2/attempts/1/image-1.png");
+        assertThat(second.objectKey()).isEqualTo("runs/" + run + "/steps/2/attempts/2/image-1.png");
+        assertThat(root.getObjectAsBytes(request -> request.bucket(MEDIA).key(first.objectKey())).asByteArray())
+                .containsExactly(1);
+        assertThat(root.getObjectAsBytes(request -> request.bucket(MEDIA).key(second.objectKey())).asByteArray())
+                .containsExactly(2, 2);
     }
 
     @Test
@@ -157,14 +160,25 @@ class BackendStorePolicyIT {
 
     private static MediaProperties properties(String endpoint) {
         return new MediaProperties(true, Duration.ofMinutes(30),
-                Map.of(
-                        "probe", Duration.ofMinutes(5),
-                        "extract_audio", Duration.ofMinutes(10),
-                        "align_audio", Duration.ofMinutes(10),
-                        "render_video", Duration.ofMinutes(10),
-                        "separate_audio", Duration.ofMinutes(15),
-                        "fetch_video", Duration.ofMinutes(10),
-                        "compose_dub", Duration.ofMinutes(15)),
+                Map.ofEntries(
+                        Map.entry("probe", Duration.ofMinutes(5)),
+                        Map.entry("extract_audio", Duration.ofMinutes(10)),
+                        Map.entry("align_audio", Duration.ofMinutes(10)),
+                        Map.entry("render_video", Duration.ofMinutes(10)),
+                        Map.entry("separate_audio", Duration.ofMinutes(15)),
+                        Map.entry("fetch_video", Duration.ofMinutes(10)),
+                        Map.entry("compose_dub", Duration.ofMinutes(15)),
+                        Map.entry("inspect", Duration.ofMinutes(10)),
+                        Map.entry("contact_sheet", Duration.ofMinutes(10)),
+                        Map.entry("detect_shots", Duration.ofMinutes(10)),
+                        Map.entry("still", Duration.ofMinutes(15)),
+                        Map.entry("flip", Duration.ofMinutes(15)),
+                        Map.entry("reframe", Duration.ofMinutes(15)),
+                        Map.entry("derive", Duration.ofMinutes(15)),
+                        Map.entry("grade_match", Duration.ofMinutes(15)),
+                        Map.entry("concat_video", Duration.ofMinutes(15)),
+                        Map.entry("caption_burn", Duration.ofMinutes(15)),
+                        Map.entry("clean_overlay", Duration.ofMinutes(10))),
                 Duration.ofMinutes(20),
                 Duration.ofMinutes(2), Duration.ofMinutes(5),
                 Duration.ofMinutes(10), Duration.ofMinutes(15),

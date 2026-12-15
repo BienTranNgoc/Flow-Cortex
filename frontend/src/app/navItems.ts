@@ -5,13 +5,14 @@ import {
   FlowArrow,
   HardDrives,
   House,
+  IdentificationCard,
+  Images,
   PlugsConnected,
   Play,
   type Icon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
 import i18n from '../lib/i18n';
-import { demoPagesEnabled } from './featureFlags';
 
 /** Primary navigation items rendered in the member app sidebar. */
 export interface PrimaryNavItem {
@@ -36,6 +37,8 @@ const CORE_NAV_ITEMS: readonly NavEntry[] = [
   { to: '/explore', labelKey: 'common.nav.explore', icon: Compass },
   { to: '/workflows', labelKey: 'common.nav.workflows', icon: FlowArrow },
   { to: '/runs', labelKey: 'common.nav.runs', icon: Play },
+  { to: '/assets', labelKey: 'common.nav.assets', icon: Images },
+  { to: '/entities', labelKey: 'common.nav.entities', icon: IdentificationCard },
 ];
 
 const CHAT_NAV_ITEMS: readonly NavEntry[] = [
@@ -46,12 +49,12 @@ const DRIVE_NAV_ITEMS: readonly NavEntry[] = [
   { to: '/drive', labelKey: 'common.nav.drive', icon: HardDrives },
 ];
 
-const DEMO_NAV_ITEMS: readonly NavEntry[] = [
+const INTEGRATIONS_NAV_ITEMS: readonly NavEntry[] = [
   { to: '/integrations', labelKey: 'common.nav.integrations', icon: PlugsConnected },
 ];
 
 /**
- * Sidebar items; the demo pages join only while their flag is on, read on every call like the flag itself.
+ * Sidebar items: Chat and Drive join while their switches are on, Integrations closes the list.
  * Components pass their own `t` so labels follow a language switch.
  */
 export function primaryNavItems(
@@ -62,7 +65,7 @@ export function primaryNavItems(
     ...CORE_NAV_ITEMS,
     ...(options.chat ? CHAT_NAV_ITEMS : []),
     ...(options.drive ? DRIVE_NAV_ITEMS : []),
-    ...(demoPagesEnabled() ? DEMO_NAV_ITEMS : []),
+    ...INTEGRATIONS_NAV_ITEMS,
   ];
   return entries.map(({ labelKey, ...rest }) => ({ ...rest, label: t(labelKey) }));
 }

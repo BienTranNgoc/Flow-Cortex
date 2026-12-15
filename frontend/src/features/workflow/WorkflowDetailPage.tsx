@@ -19,13 +19,13 @@ import { invalidateBalance } from '../credits/useBalance';
 import { SimilarWorkflows } from '../marketplace/SimilarWorkflows';
 import { sampleInputFrom } from '../onboarding/sampleHandoff';
 import './WorkflowPages.css';
-import './ProductVideoStudio.css';
+import './ad-video/AdVideoStudio.css';
 import { WorkflowAfterStart } from './detailSlots/WorkflowAfterStart';
 import { WorkflowHeaderActions } from './detailSlots/WorkflowHeaderActions';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
-import { ProductVideoStartForm } from './ProductVideoStartForm';
-import { PRODUCT_VIDEO_MC_WORKFLOW_ID } from './productVideoSchemas';
+import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
+import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
@@ -160,7 +160,7 @@ function InlineStartForm({
  * run-progress view so watching it progress is the very next turn. The form follows the
  * workflow's `startInput`: a link, one image, an uploaded file, or optional text.
  *
- * The Product Video form renders as soon as the capabilities identify it, even while the workflow
+ * The Ad Video form renders as soon as the capabilities identify it, even while the workflow
  * fetch is in flight or has errored, disabled until the definition arrives. Any other form waits
  * for the workflow and for the capabilities to settle; a capabilities error does not block it.
  */
@@ -194,17 +194,17 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   const [incomplete, setIncomplete] = useState<IncompleteWorkflow | null>(null);
   // Until the capabilities settle, no form renders: guessing would briefly show the generic form
   // (4 steps + plain input) before switching to the 5-field product form. If they fail, the
-  // generic form is safe — the server refuses a Product Video start through the generic route.
-  const productVideoWorkflowId = capabilitiesQuery.data?.productVideoWorkflowId;
-  const isMcWorkflow = workflowId === PRODUCT_VIDEO_MC_WORKFLOW_ID;
-  const isProductVideo =
-    (productVideoWorkflowId !== undefined && workflowId === productVideoWorkflowId) || isMcWorkflow;
+  // generic form is safe — the server refuses a Ad Video start through the generic route.
+  const adVideoWorkflowId = capabilitiesQuery.data?.adVideoWorkflowId;
+  const isMcWorkflow = workflowId === AD_VIDEO_MC_WORKFLOW_ID;
+  const isAdVideo =
+    (adVideoWorkflowId !== undefined && workflowId === adVideoWorkflowId) || isMcWorkflow;
   // A start against a definition that is loading or failed to load would 404.
   const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
   let startForm: ReactNode = null;
-  if (isProductVideo) {
+  if (isAdVideo) {
     startForm = (
-      <ProductVideoStartForm
+      <AdVideoStartForm
         disabled={startDisabled}
         onIncomplete={setIncomplete}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
@@ -235,20 +235,20 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       <PageHeading
         title={workflow?.name ?? t('workflow.detail.heading')}
         actions={
-          workflow && <WorkflowHeaderActions workflow={workflow} productVideo={isProductVideo} />
+          workflow && <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
         }
       />
       {workflow?.visibility === 'public' && <p>{t('workflow.detail.shared')}</p>}
-      {isProductVideo && (
+      {isAdVideo && (
         <div className="pv-studio-pills">
           <span className="pv-pill pv-pill--accent">
-            {t('workflow.productVideo.aspectRatioBadge')}
+            {t('workflow.adVideo.aspectRatioBadge')}
           </span>
-          <span className="pv-pill">{t('workflow.productVideo.durationBadge')}</span>
-          <span className="pv-pill">{t('workflow.productVideo.voiceBadge')}</span>
+          <span className="pv-pill">{t('workflow.adVideo.durationBadge')}</span>
+          <span className="pv-pill">{t('workflow.adVideo.voiceBadge')}</span>
           {typeof workflow?.estimatedCredits === 'number' && (
             <span className="pv-pill">
-              {t('workflow.productVideo.creditsBadge', {
+              {t('workflow.adVideo.creditsBadge', {
                 amount: formatCredits(workflow.estimatedCredits, activeLocale()),
               })}
             </span>
@@ -275,7 +275,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           <Skeleton shape="row" count={3} />
         </BusyRegion>
       )}
-      {workflow?.steps && workflow.steps.length > 0 && (!isProductVideo || incomplete) && (
+      {workflow?.steps && workflow.steps.length > 0 && (!isAdVideo || incomplete) && (
         <Pipeline
           steps={workflow.steps.map((step) => ({
             id: stepKey(step),
@@ -306,7 +306,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         </p>
       )}
       {workflow && <SimilarWorkflows workflowId={workflowId} />}
-      {workflow && <WorkflowAfterStart workflow={workflow} productVideo={isProductVideo} />}
+      {workflow && <WorkflowAfterStart workflow={workflow} adVideo={isAdVideo} />}
     </div>
   );
 }
