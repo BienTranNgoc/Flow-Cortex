@@ -30,6 +30,7 @@ from ..trend_studio.clay_plan import (
 )
 from ..video_analysis.scenes import FPS
 from . import EXIT_UNLOADABLE
+from .device import DeviceUnavailable, torch_device
 from .role_suggest import MODEL_ROOT, confine
 
 if TYPE_CHECKING:
@@ -135,7 +136,7 @@ class LocalClayEngines:
             from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
             _configure_threads(torch)
-            self._device = "cuda" if torch.cuda.is_available() else "cpu"
+            self._device = torch_device(torch)
             processor = AutoImageProcessor.from_pretrained(
                 self._depth_dir, local_files_only=True
             )
@@ -146,7 +147,7 @@ class LocalClayEngines:
                 .to(self._device)
                 .eval()
             )
-        except (ImportError, OSError) as failed:
+        except (ImportError, OSError, DeviceUnavailable) as failed:
             raise UnloadableError(f"depth model cannot be loaded: {failed!r}") from failed
         self._depth_processor = processor
         self._depth_model = model
@@ -168,7 +169,7 @@ class LocalClayEngines:
             from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
 
             _configure_threads(torch)
-            self._device = "cuda" if torch.cuda.is_available() else "cpu"
+            self._device = torch_device(torch)
             processor = RTDetrImageProcessor.from_pretrained(
                 self._detector_dir, local_files_only=True
             )
@@ -192,7 +193,7 @@ class LocalClayEngines:
             predictor = SAM2ImagePredictor(sam2_model)
         except UnloadableError:
             raise
-        except (ImportError, OSError, HydraException) as failed:
+        except (ImportError, OSError, HydraException, DeviceUnavailable) as failed:
             raise UnloadableError(
                 f"person segmentation models cannot be loaded: {failed!r}"
             ) from failed

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import EXIT_UNLOADABLE
+from .device import torch_device
 
 MODEL = "htdemucs"
 RATE = 44100
@@ -35,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         from demucs.pretrained import get_model
 
         torch.set_num_threads(len(os.sched_getaffinity(0)))
+        device = torch_device(torch)
         model = get_model(MODEL)
         model.eval()
         vocals_index = model.sources.index("vocals")
@@ -80,8 +82,8 @@ def main(argv: list[str] | None = None) -> int:
                 mix = torch.from_numpy(audio.T.copy())
                 with torch.no_grad():
                     separated = apply_model(
-                        model, ((mix - mean) / std)[None], device="cpu", progress=False
-                    )[0]
+                        model, ((mix - mean) / std)[None], device=device, progress=False
+                    )[0].cpu()
                 separated = separated * std + mean
                 parts = {
                     "vocals": separated[vocals_index],
