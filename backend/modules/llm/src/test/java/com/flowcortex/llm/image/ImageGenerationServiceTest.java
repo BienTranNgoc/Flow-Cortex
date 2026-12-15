@@ -13,6 +13,7 @@ import com.flowcortex.llm.api.image.ImageOutcome.Reason;
 import com.flowcortex.llm.api.image.ImageRequest;
 import com.flowcortex.llm.registry.ProbeResult;
 import com.flowcortex.llm.registry.RegisteredProvider;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -128,8 +129,40 @@ class ImageGenerationServiceTest {
         assertThat(ideogram.calls.get(0).facts()).isEqualTo(ImageModelFacts.forModel("ideogram-v3-turbo").orElseThrow());
     }
 
+    @Test
+    void theProviderOfAModelIsTheKeyOfTheAdapterThatOwnsIt() {
+        ImageGenerationService service = service(
+                List.of(new FakeAdapter("fal", "nano-banana", "imagen-4"),
+                        new FakeAdapter("gemini-image", "nano-banana-pro"),
+                        new FakeAdapter("ideogram", "ideogram-v3-turbo")),
+                List.of(new FakeProvider("fal", true), new FakeProvider("gemini-image", true),
+                        new FakeProvider("ideogram", true)));
+
+        assertThat(service.providerOf("nano-banana")).contains("fal");
+        assertThat(service.providerOf("imagen-4")).contains("fal");
+        assertThat(service.providerOf("nano-banana-pro")).contains("gemini-image");
+        assertThat(service.providerOf("ideogram-v3-turbo")).contains("ideogram");
+    }
+
+    @Test
+    void anUnknownOrMissingModelHasNoProviderEvenWhenItsProviderIsNotConfigured() {
+        ImageGenerationService service = service(List.of(new FakeAdapter("fal", "nano-banana")),
+                List.of(new FakeProvider("fal", false)));
+
+        assertThat(service.providerOf("flux2-klein")).isEmpty();
+        assertThat(service.providerOf(null)).isEmpty();
+        assertThat(service.providerOf("nano-banana")).contains("fal");
+    }
+
+    @Test
+    void theWorstCaseIsTheConfiguredDeadline() {
+        ImageGenerationService service = new ImageGenerationService(List.of(), List.of(), Duration.ofSeconds(90));
+
+        assertThat(service.worstCase()).isEqualTo(Duration.ofSeconds(90));
+    }
+
     private static ImageGenerationService service(List<ImageModelAdapter> adapters, List<RegisteredProvider> providers) {
-        return new ImageGenerationService(adapters, providers);
+        return new ImageGenerationService(adapters, providers, Duration.ofSeconds(600));
     }
 
     private record Call(String modelKey, ImageRequest request, ImageModelFacts facts) {

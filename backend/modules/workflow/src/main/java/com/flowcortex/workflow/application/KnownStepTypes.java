@@ -43,13 +43,14 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
      * The steps being created, with the types the registry knows, those of them that take the
      * assets stored at run start, those of them that run remotely, those that copy an upload
      * into their own output, those an iterate step may run per item, and the files each type
-     * declares it records ({@link StepFileOutputs}), and the capability types the catalog has switched off, each
-     * with the refusal text already resolved at the request's locale.
+     * declares it records ({@link StepFileOutputs}), the inline types that read earlier steps' files
+     * through {@code outputInputs} ({@link StepExecutor#readsOutputInputs()}), and the capability types the catalog
+     * has switched off, each with the refusal text already resolved at the request's locale.
      */
     @KnownStepTypes
     record Definition(List<NewWorkflowStep> steps, Set<String> knownTypes, Set<String> storedInputTypes,
             Set<String> remoteTypes, Set<String> ingestTypes, Set<String> iterateChildTypes,
-            Map<String, Set<String>> declaredOutputs, Map<String, String> switchedOff) {
+            Map<String, Set<String>> declaredOutputs, Set<String> outputInputTypes, Map<String, String> switchedOff) {
     }
 
     final class Validator implements ConstraintValidator<KnownStepTypes, Definition> {
@@ -170,7 +171,8 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
                 Definition definition) {
             NewWorkflowStep step = steps.get(index);
             String fault = StoredWithOutputsResolver.declarationFault(step.config(), index + 1);
-            if (fault == null && runsInline && StoredWithOutputsResolver.declaresOutputInputs(step.config())) {
+            if (fault == null && runsInline && !definition.outputInputTypes().contains(step.type())
+                    && StoredWithOutputsResolver.declaresOutputInputs(step.config())) {
                 return "only a remote step reads outputInputs; '" + step.type() + "' runs inline";
             }
             if (fault == null) {

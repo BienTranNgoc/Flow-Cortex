@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /**
  * What one image model accepts: the parameters, their values and defaults, and the reference-image cap. The
@@ -65,6 +67,14 @@ public record ImageModelFacts(String modelKey, Optional<Choice> aspectRatio, int
     /** Every model this table covers, by model key. */
     public static Map<String, ImageModelFacts> all() {
         return TABLE;
+    }
+
+    /** The eight model keys a caller may name, sorted: every contract key but the bare {@code ideogram}, plus its tiers. */
+    public static SortedSet<String> modelKeys() {
+        SortedSet<String> keys = new TreeSet<>(TABLE.keySet());
+        keys.remove(IDEOGRAM_CONTRACT);
+        keys.addAll(IDEOGRAM_TIERS);
+        return keys;
     }
 
     /**
