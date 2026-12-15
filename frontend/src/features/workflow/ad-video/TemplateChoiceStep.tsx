@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { Skeleton } from '../../../app/Skeleton';
@@ -48,6 +49,7 @@ export function TemplateChoiceStep({
   onChoose,
 }: Readonly<TemplateChoiceStepProps>) {
   const { t } = useTranslation();
+  const [hoveredId, setHoveredId] = useState<AdVideoTemplateId | null>(null);
   const list = templates.length > 0 ? templates : FALLBACK_TEMPLATES;
 
   return (
@@ -82,12 +84,17 @@ export function TemplateChoiceStep({
                   type="button"
                   className="pv-choice-card"
                   disabled={disabled || unavailable}
+                  onMouseEnter={() => setHoveredId(tpl.id)}
+                  onMouseLeave={() => setHoveredId((current) => (current === tpl.id ? null : current))}
+                  onFocus={() => setHoveredId(tpl.id)}
+                  onBlur={() => setHoveredId((current) => (current === tpl.id ? null : current))}
                   onClick={() => onChoose(tpl.id)}
                 >
                   <TemplateSampleVideo
                     templateId={tpl.id}
                     posterUrl={posterByTemplate[tpl.id]}
                     alt={title}
+                    active={!disabled && !unavailable && hoveredId === tpl.id}
                   />
                   <span className="pv-choice-overlay">
                     <span className="pv-choice-title">{title}</span>

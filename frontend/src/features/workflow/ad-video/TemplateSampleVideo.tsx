@@ -2,17 +2,22 @@ import { FilmStrip, User } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import type { AdVideoTemplateId } from './adVideoPresets';
 
+const SAMPLE_PLAYBACK_RATE = 0.75;
+const REST_FRAME_SECONDS = 0.6;
+
 interface TemplateSampleVideoProps {
   templateId: AdVideoTemplateId;
   posterUrl?: string | undefined;
   alt: string;
+  active?: boolean;
 }
 
-/** Silent ambient looping 9:16 sample video with automatic poster fallback and zero controls. */
+/** Hover-to-play silent 9:16 sample video: rests on a clear frame until hovered/focused, zero controls. */
 export function TemplateSampleVideo({
   templateId,
   posterUrl,
   alt,
+  active = false,
 }: Readonly<TemplateSampleVideoProps>) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -24,11 +29,23 @@ export function TemplateSampleVideo({
     if (!el || videoFailed) return;
     el.defaultMuted = true;
     el.muted = true;
-    const playPromise = typeof el.play === 'function' ? el.play() : undefined;
-    if (playPromise && typeof playPromise.catch === 'function') {
-      void playPromise.catch(() => undefined);
+    el.playbackRate = SAMPLE_PLAYBACK_RATE;
+
+    if (active) {
+      const playPromise = typeof el.play === 'function' ? el.play() : undefined;
+      if (playPromise && typeof playPromise.catch === 'function') {
+        void playPromise.catch(() => undefined);
+      }
+      return;
     }
-  }, [sampleSrc, videoFailed]);
+
+    if (typeof el.pause === 'function') {
+      el.pause();
+    }
+    if (el.readyState >= 1) {
+      el.currentTime = REST_FRAME_SECONDS;
+    }
+  }, [active, sampleSrc, videoFailed]);
 
   if (!videoFailed) {
     return (
@@ -36,18 +53,18 @@ export function TemplateSampleVideo({
         ref={videoRef}
         className="pv-choice-media"
         src={sampleSrc}
-        autoPlay
         loop
         muted
         playsInline
         preload="auto"
         disablePictureInPicture
         aria-hidden="true"
-        onCanPlay={(event) => {
+        onLoadedMetadata={(event) => {
           const el = event.currentTarget;
           el.muted = true;
-          if (el.paused && typeof el.play === 'function') {
-            void el.play().catch(() => undefined);
+          el.playbackRate = SAMPLE_PLAYBACK_RATE;
+          if (!active) {
+            el.currentTime = REST_FRAME_SECONDS;
           }
         }}
         onError={() => setVideoFailed(true)}
