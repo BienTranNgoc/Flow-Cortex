@@ -1,1 +1,390 @@
-{}
+{
+  "stepTypes": {
+    "echo": "Phản hồi lại",
+    "fail": "Cố tình báo lỗi",
+    "load_template": "Nạp mẫu",
+    "iterate": "Lặp cho từng mục",
+    "workflow": {
+      "call": "Chạy quy trình khác"
+    },
+    "connector": {
+      "call": "Gọi kết nối"
+    },
+    "drive": {
+      "read": "Đọc từ Drive"
+    },
+    "fetch_video": "Tải video từ liên kết",
+    "ingest_video": "Tải lên video",
+    "ingest_image": "Tải lên ảnh",
+    "probe": "Kiểm tra phương tiện",
+    "extract_audio": "Tách âm thanh",
+    "align_audio": "Căn chỉnh âm thanh",
+    "separate_audio": "Tách các kênh âm thanh",
+    "render_video": "Dựng video",
+    "compose_dub": "Ghép video lồng tiếng",
+    "translate": "Dịch",
+    "tts": "Chuyển văn bản thành giọng nói",
+    "generate_script": "Tạo kịch bản",
+    "generate_storyboard": "Tạo storyboard",
+    "generate_speech": "Tạo giọng đọc",
+    "generate_keyframe": "Tạo khung hình chính",
+    "generate_video": "Tạo đoạn video",
+    "lipsync_video": "Khớp khẩu hình cho video",
+    "APPROVAL_CHECKPOINT": "Điểm duyệt",
+    "qa": {
+      "review": "Câu hỏi cho người duyệt"
+    }
+  },
+  "page": {
+    "loading": "Đang tải quy trình",
+    "loadFailed": "Không tải được quy trình này.",
+    "retry": "Thử lại",
+    "toList": "Về danh sách quy trình",
+    "toDetail": "Mở trang quy trình",
+    "stepsHeading": "Các bước"
+  },
+  "editLink": {
+    "label": "Sửa quy trình"
+  },
+  "create": {
+    "button": "Quy trình mới",
+    "title": "Quy trình mới",
+    "defaultName": "Quy trình chưa đặt tên",
+    "nameLabel": "Tên quy trình",
+    "required": "Nhập tên.",
+    "submit": "Tạo",
+    "submitting": "Đang tạo",
+    "cancel": "Hủy"
+  },
+  "settings": {
+    "rename": "Đổi tên",
+    "nameLabel": "Tên quy trình",
+    "save": "Lưu tên",
+    "saving": "Đang lưu",
+    "cancel": "Hủy",
+    "required": "Nhập tên.",
+    "tooLong": "Tên tối đa 255 ký tự.",
+    "delete": "Xóa quy trình",
+    "deleteTitle": "Xóa quy trình này?",
+    "deleteMessage": "\"{{name}}\" sẽ bị xóa. Các lần chạy trước vẫn xem được.",
+    "deleteConfirm": "Xóa",
+    "deleting": "Đang xóa"
+  },
+  "list": {
+    "empty": "Quy trình này chưa có bước nào.",
+    "addStep": "Thêm bước",
+    "remote": "Từ xa",
+    "moveUp": "Chuyển {{name}} lên",
+    "moveDown": "Chuyển {{name}} xuống",
+    "edit": "Sửa {{name}}",
+    "editShort": "Sửa",
+    "delete": "Xóa {{name}}",
+    "duplicate": "Nhân bản {{name}}",
+    "duplicateShort": "Nhân bản",
+    "duplicated": "Đã nhân bản bước {{name}}",
+    "moved": "Bước {{name}} đã chuyển tới vị trí {{position}} trên {{total}}",
+    "removed": "Đã xóa bước {{name}}",
+    "deleteTitle": "Xóa bước này?",
+    "deleteMessage": "Bước \"{{name}}\" sẽ bị xóa.",
+    "deleteConfirm": "Xóa",
+    "deleting": "Đang xóa"
+  },
+  "palette": {
+    "title": "Thêm bước",
+    "search": "Tìm loại bước",
+    "nameLabel": "Tên bước (không bắt buộc)",
+    "count_one": "{{count}} loại bước",
+    "count_other": "{{count}} loại bước",
+    "none": "Không có loại bước phù hợp.",
+    "unavailable": "Máy chủ chưa chạy được loại này lúc này",
+    "close": "Đóng",
+    "groups": {
+      "basic": "Cơ bản",
+      "media": "Phương tiện",
+      "ai": "AI",
+      "review": "Duyệt"
+    }
+  },
+  "panel": {
+    "heading": "Bước {{order}}",
+    "duplicate": "Nhân bản bước",
+    "name": "Tên",
+    "inputRef": "Tham chiếu đầu vào",
+    "config": "Cài đặt (JSON)",
+    "save": "Lưu ngay",
+    "saving": "Đang lưu",
+    "close": "Đóng bảng",
+    "notJson": "Không phải JSON hợp lệ",
+    "notObject": "Cài đặt phải là một đối tượng JSON.",
+    "tooLong": "Cài đặt tối đa 50.000 ký tự."
+  },
+  "visibility": {
+    "legend": "Ai có thể tìm thấy quy trình này",
+    "private": "Riêng tư",
+    "privateEffect": "Chỉ bạn mở được.",
+    "unlisted": "Không công khai",
+    "unlistedEffect": "Ai có đường dẫn đều mở được.",
+    "public": "Công khai",
+    "publicEffect": "Hiển thị cho mọi thành viên.",
+    "expiresLabel": "Đường dẫn hết hạn (không bắt buộc)",
+    "apply": "Áp dụng",
+    "applying": "Đang áp dụng",
+    "saved": "Đã lưu chế độ hiển thị."
+  },
+  "errors": {
+    "ownerOnly": "Chỉ chủ sở hữu mới được sửa quy trình này.",
+    "notFound": "Quy trình này không tồn tại hoặc đã bị xóa.",
+    "stepGone": "Bước này đã bị xóa ở cửa sổ khác.",
+    "nameInvalid": "Nhập tên dài từ 1 đến 255 ký tự.",
+    "stepNameTooLong": "Tên bước tối đa 255 ký tự.",
+    "inputRefTooLong": "Tham chiếu tối đa 255 ký tự.",
+    "typeRefused": "Không thể thêm loại bước này ở vị trí này.",
+    "typeRefusedStart": "Bước sẽ trở thành bước {{order}} không thể mở đầu quy trình này.",
+    "configRefused": "Cài đặt của bước này chưa hợp lệ.",
+    "configNotObject": "Cài đặt phải là một đối tượng JSON dài tối đa 50.000 ký tự.",
+    "positionInvalid": "Chọn vị trí từ 1 đến {{max}}.",
+    "tooManySteps": "Một quy trình chứa tối đa 32.767 bước.",
+    "referenceInvalid": "Tham chiếu này không trỏ tới một bước đứng trước. Hãy chọn bằng @.",
+    "orderInvalid": "Thứ tự này khiến bước {{order}} đọc kết quả của một bước đứng sau nó.",
+    "orderStale": "Quy trình đã thay đổi ở tab hoặc cửa sổ khác. Hãy tải lại các bước rồi thử lại.",
+    "referenced": "Có bước khác đang đọc kết quả của bước này. Hãy sửa các bước đó trước.",
+    "nameReferenced": "Có bước khác đang tham chiếu tên này. Hãy sửa các bước đó trước khi đổi tên.",
+    "concurrentUpdate": "Nội dung vừa được thay đổi cùng lúc ở nơi khác. Hãy tải lại rồi thử lại.",
+    "capabilityLocked": "Bước giữ nguyên loại. Hãy xóa và thêm bước mới để đổi loại.",
+    "expiresAt": "Chọn một thời điểm trong tương lai.",
+    "network": "Không kết nối được máy chủ. Nội dung bạn nhập vẫn được giữ.",
+    "generic": "Không thực hiện được."
+  },
+  "recovery": {
+    "retry": "Thử lại",
+    "reload": "Tải lại",
+    "reloadSteps": "Tải lại các bước"
+  },
+  "readers": {
+    "title": "Có bước khác đang đọc bước này",
+    "listLabel": "Các bước đọc bước này",
+    "row": "Bước {{order}}: {{name}}",
+    "edit": "Sửa bước này",
+    "editLabel": "Sửa bước này: bước {{order}}, {{name}}",
+    "retry": "Thử xóa lại",
+    "retrying": "Đang xóa",
+    "reload": "Tải lại",
+    "close": "Đóng",
+    "readBy": "Được đọc bởi:"
+  },
+  "conflict": {
+    "changed": "Đã đổi ở cửa sổ khác thành:",
+    "keepMine": "Giữ bản của tôi",
+    "useTheirs": "Dùng bản kia",
+    "empty": "(trống)"
+  },
+  "unsaved": {
+    "title": "Nội dung chưa lưu của bạn",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép"
+  },
+  "view": {
+    "label": "Chế độ xem",
+    "list": "Danh sách",
+    "canvas": "Canvas"
+  },
+  "canvas": {
+    "heading": "Canvas quy trình",
+    "hint": "Phím mũi tên di chuyển giữa các bước. Alt cùng mũi tên dời bước. A thêm một bước sau nó. D nhân bản nó. C chọn bước mà nó đọc kết quả. Delete xóa bước. Escape rời khỏi canvas.",
+    "insertHere": "Chèn bước vào đây, sau bước {{order}}",
+    "loading": "Đang tải canvas",
+    "loadFailed": "Không tải được canvas.",
+    "retry": "Thử lại",
+    "listSummary_one": "Các bước dạng danh sách ({{count}} bước)",
+    "listSummary_other": "Các bước dạng danh sách ({{count}} bước)",
+    "controls": "Điều khiển canvas",
+    "problemCount_one": "{{count}} vấn đề",
+    "problemCount_other": "{{count}} vấn đề",
+    "stepCount_one": "{{count}} bước",
+    "stepCount_other": "{{count}} bước",
+    "summary": "{{problems}} ở {{steps}}",
+    "summaryGo": "Đến bước {{order}}",
+    "noProblems": "Không có vấn đề",
+    "backwards": "Một bước chỉ đọc được kết quả của bước đứng trước nó",
+    "connected": "Bước {{target}} giờ đọc kết quả của bước {{source}}",
+    "legendLabel": "Kiểu đường nối",
+    "legend": {
+      "previous": "Bước kế tiếp",
+      "reference": "Đọc",
+      "outputInput": "Đầu ra"
+    },
+    "edge": {
+      "reference": "đọc",
+      "outputInput": "đầu ra"
+    },
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
+    "fit": "Vừa khung",
+    "zoomLevel": "{{percent}}%",
+    "problemKinds": {
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "UNKNOWN_STEP": "Không có bước như vậy",
+      "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
+      "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
+    },
+    "node": {
+      "label": "Bước {{order}} trên {{count}}: {{parts}}",
+      "remote": "từ xa",
+      "readsFrom": "đọc kết quả của bước {{order}}",
+      "readsPrevious": "đọc kết quả của bước trước",
+      "readsRunInput": "đọc đầu vào của lượt chạy",
+      "problems_one": "{{count}} vấn đề: {{kinds}}",
+      "problems_other": "{{count}} vấn đề: {{kinds}}"
+    }
+  },
+  "readsFrom": {
+    "open": "Đọc từ",
+    "title": "Đọc kết quả từ",
+    "intro": "Chọn bước đứng trước mà bước {{order}} đọc kết quả.",
+    "none": "Chưa có bước nào đứng trước để đọc.",
+    "row": "Bước {{order}}: {{name}}",
+    "current": "Đang đọc bước này",
+    "cancel": "Hủy"
+  },
+  "picker": {
+    "label": "Các bước đứng trước",
+    "none": "Chưa có bước nào đứng trước để đọc",
+    "noMatch": "Không có bước nào khớp",
+    "results_one": "{{count}} kết quả",
+    "results_other": "{{count}} kết quả",
+    "option": "Bước {{order}}: {{name}} ({{type}})",
+    "problems": {
+      "MALFORMED": "tham chiếu bị lỗi",
+      "UNKNOWN_STEP": "đọc một bước không tồn tại",
+      "AMBIGUOUS_NAME": "tên không duy nhất",
+      "NOT_EARLIER": "đọc một bước đứng sau"
+    }
+  },
+  "problems": {
+    "region": "Vấn đề của bước này",
+    "stored": " (đang lưu: {{reference}})",
+    "kinds": {
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "UNKNOWN_STEP": "Không có bước như vậy",
+      "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
+      "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
+    },
+    "actions": {
+      "MALFORMED": "Sửa tham chiếu",
+      "UNKNOWN_STEP": "Chọn một bước",
+      "AMBIGUOUS_NAME": "Đến bước trùng đầu tiên",
+      "NOT_EARLIER": "Chọn một bước"
+    }
+  },
+  "history": {
+    "group": "Lịch sử",
+    "undo": "Hoàn tác",
+    "redo": "Làm lại",
+    "undone": "Đã hoàn tác: {{label}}",
+    "redone": "Đã làm lại: {{label}}",
+    "labels": {
+      "add": "thêm một bước",
+      "edit": "sửa một bước",
+      "reorder": "di chuyển một bước",
+      "rename": "đổi tên quy trình",
+      "delete": "xóa một bước",
+      "duplicate": "nhân bản một bước"
+    }
+  },
+  "autosave": {
+    "saved": "Đã lưu mọi thay đổi",
+    "saving": "Đang lưu...",
+    "pending": "Có thay đổi chưa lưu",
+    "invalid": "Chưa lưu: hãy sửa ô được đánh dấu",
+    "failed": "Không lưu được",
+    "retry": "Thử lại"
+  },
+  "shortcuts": {
+    "open": "Phím tắt",
+    "title": "Phím tắt",
+    "close": "Đóng",
+    "actions": {
+      "add": "Thêm bước",
+      "duplicate": "Nhân bản bước đang chọn",
+      "delete": "Xóa bước đang chọn",
+      "moveUp": "Đưa bước đang chọn lên",
+      "moveDown": "Đưa bước đang chọn xuống",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "help": "Hiện danh sách này",
+      "save": "Lưu ngay các thay đổi đang chờ"
+    }
+  },
+  "status": {
+    "draft": "Bản nháp: thành viên khác chưa chạy được",
+    "privatePublished": "Đã xuất bản, riêng tư: chỉ bạn chạy được",
+    "same": "Thành viên đang chạy phiên bản {{n}}, giống bản nháp của bạn",
+    "differs_one": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có {{count}} thay đổi mà họ chưa thấy",
+    "differs_other": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có {{count}} thay đổi mà họ chưa thấy",
+    "noPointer": "Thành viên đang chạy bản nháp trực tiếp của bạn. Hãy lưu một phiên bản.",
+    "noVersion": "Chưa có phiên bản nào được lưu",
+    "loading": "Đang so sánh bản nháp với phiên bản đã lưu",
+    "failed": "Không so sánh được bản nháp với phiên bản đã lưu",
+    "retry": "Thử lại"
+  },
+  "readiness": {
+    "heading": "Sẵn sàng chạy chưa?",
+    "ready": "Sẵn sàng chạy",
+    "fix_one": "{{count}} việc cần sửa",
+    "fix_other": "{{count}} việc cần sửa",
+    "workflow": "Quy trình",
+    "step": "Bước {{order}} {{name}}",
+    "goTo": "Đi tới bước",
+    "addStep": "Thêm bước",
+    "loading": "Đang kiểm tra quy trình có chạy được không",
+    "failed": "Không kiểm tra được quy trình có chạy được không",
+    "retry": "Thử lại"
+  },
+  "publish": {
+    "publish": "Xuất bản",
+    "unpublish": "Hủy xuất bản",
+    "unknown": "Chưa rõ trạng thái sẵn sàng",
+    "faults_one": "{{count}} việc cần sửa trước",
+    "faults_other": "{{count}} việc cần sửa trước",
+    "publishTitle": "Xuất bản quy trình này?",
+    "publishConfirm": "Xuất bản",
+    "visibility": "Chế độ hiển thị: {{visibility}}",
+    "cost_one": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
+    "cost_other": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
+    "unpublishTitle": "Hủy xuất bản quy trình này?",
+    "unpublishMessage": "Thành viên sẽ không chạy được nữa. Các bước vẫn được giữ.",
+    "unpublishConfirm": "Hủy xuất bản",
+    "cancel": "Hủy",
+    "failed": "Không đổi được trạng thái. Hãy thử lại.",
+    "flushFailed": "Chưa lưu được chỉnh sửa mới nhất nên chưa xuất bản.",
+    "runsVersion": "Thành viên sẽ chạy phiên bản {{n}}.",
+    "runsDraft": "Thành viên sẽ chạy bản nháp đúng như hiện tại.",
+    "runsSaved": "Thành viên sẽ chạy phiên bản đã lưu.",
+    "runsLoading": "Đang kiểm tra phiên bản thành viên sẽ chạy…",
+    "unsavedList": "Các chỉnh sửa chưa được lưu",
+    "draftInvalid": "Văn bản cài đặt không hợp lệ nên chưa được gửi. Hãy mở bước để sửa.",
+    "draftUnsent": "Văn bản đã nhập chưa được gửi. Hãy mở bước để lưu.",
+    "showFaults": "Xem việc cần sửa",
+    "asSaved": "Xuất bản phiên bản {{n}} như đã lưu",
+    "saveAndPublish": "Lưu bản nháp hiện tại và xuất bản",
+    "saveFailed": "Không lưu được phiên bản nên chưa xuất bản gì.",
+    "halfDone": "Phiên bản {{n}} đã được lưu nhưng chưa xuất bản.",
+    "publishing": "Đang xuất bản…",
+    "unpublishing": "Đang hủy xuất bản…",
+    "publishedDiffers": "Thành viên đang chạy phiên bản {{n}}. Bản nháp của bạn có thay đổi mà họ chưa thấy.",
+    "retry": "Thử lại"
+  },
+  "saveVersion": {
+    "open": "Lưu phiên bản",
+    "title": "Lưu một phiên bản",
+    "changelog": "Nội dung thay đổi (không bắt buộc)",
+    "count": "{{count}} trên {{max}} ký tự",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "close": "Đóng",
+    "saved": "Đã lưu thành phiên bản {{n}}",
+    "unchanged": "Không có thay đổi kể từ phiên bản {{n}}",
+    "flushFailed": "Chỉnh sửa mới nhất chưa lưu được nên chưa lưu phiên bản.",
+    "failed": "Không lưu được phiên bản. Hãy thử lại."
+  }
+}

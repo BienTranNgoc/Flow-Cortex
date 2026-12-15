@@ -1,0 +1,61 @@
+/* Visibility choice of the publish panel. Theme tokens only. */
+
+.wb-visibility {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 100%;
+}
+
+.wb-visibility fieldset {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.wb-visibility legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.wb-visibility__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: var(--target-min);
+}
+
+.wb-visibility__effect {
+  color: var(--ink-3);
+}
+
+.wb-visibility__expiry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.wb-visibility__expiry input {
+  min-height: var(--target-min);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.wb-visibility__expiry input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.wb-visibility__status {
+  display: block;
+  margin: 0;
+  color: var(--ink-2);
+}
