@@ -1,4 +1,6 @@
-import { FrameCorners, MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react';
+import { FrameCorners } from '@phosphor-icons/react/dist/csr/FrameCorners';
+import { MagnifyingGlassMinus } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
+import { MagnifyingGlassPlus } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EdgeKind } from '@flow-cortex/api-client';

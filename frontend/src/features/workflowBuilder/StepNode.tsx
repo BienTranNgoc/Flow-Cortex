@@ -1,4 +1,6 @@
-import { Copy, Plus, Warning } from '@phosphor-icons/react';
+import { Copy } from '@phosphor-icons/react/dist/csr/Copy';
+import { Plus } from '@phosphor-icons/react/dist/csr/Plus';
+import { Warning } from '@phosphor-icons/react/dist/csr/Warning';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
