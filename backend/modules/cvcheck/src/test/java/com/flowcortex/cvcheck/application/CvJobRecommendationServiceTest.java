@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.cvcheck.application.CvJobRecommendationService.Outcome;
 import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository;
 import com.flowcortex.cvcheck.infrastructure.JobPosting;
+import com.flowcortex.llm.api.LlmEmbeddingClient;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSlots;
@@ -170,5 +171,49 @@ class CvJobRecommendationServiceTest {
         assertThat(payload.path("configured").asBoolean()).isFalse();
         assertThat(payload.path("jobs")).isEmpty();
         assertThat(payload.path("searchLinks")).hasSize(4);
+    }
+
+    @Test
+    void retrievesAcrossDifferentRoleKeysViaHybridRagWithoutCallingExternalFeed() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(syncJob.providerConfigured()).thenReturn(true);
+
+        float[] javaVec = new float[]{0.95f, 0.30f, 0.0f};
+        List<JobPosting> embeddedPool = List.of(
+                new JobPosting("VietnamWorks", "r-1", "Kỹ sư Spring Boot", "VNG", "HCMC",
+                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec),
+                new JobPosting("TopCV", "r-2", "Backend Engineer (Java)", "FPT", "HCMC",
+                        "$1,800", "Onsite", List.of("Java"), "Microservices", "https://ex/2", SYNCED_AT,
+                        new float[]{0.92f, 0.35f, 0.0f}),
+                new JobPosting("ITviec", "r-3", "Software Engineer - JVM", "Momo", "HCMC",
+                        "$2,200", "Hybrid", List.of("Spring"), "Payment API", "https://ex/3", SYNCED_AT,
+                        new float[]{0.90f, 0.40f, 0.0f}));
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(embeddedPool);
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.of(javaVec);
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED), new AtomicInteger()),
+                repo, syncJob, embeddingClient);
+
+        Outcome outcome = service.recommend("Senior Java Developer", "Senior", List.of("Java", "Spring"), "HCMC");
+
+        verify(syncJob, never()).fetchAndStoreForRole(any(), any(), any());
+        JsonNode payload = ((Outcome.Found) outcome).payload();
+        assertThat(payload.path("cached").asBoolean()).isTrue();
+        assertThat(payload.path("jobs")).hasSize(3);
     }
 }

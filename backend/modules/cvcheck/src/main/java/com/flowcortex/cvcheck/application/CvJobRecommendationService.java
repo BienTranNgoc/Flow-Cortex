@@ -1,15 +1,16 @@
 package com.flowcortex.cvcheck.application;
 
 import com.flowcortex.cvcheck.application.CvCheckService.Refusal;
+import com.flowcortex.cvcheck.application.CvRagRetriever.ScoredJob;
 import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository;
 import com.flowcortex.cvcheck.infrastructure.JobPosting;
+import com.flowcortex.llm.api.LlmEmbeddingClient;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmSlots;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -30,8 +32,21 @@ public class CvJobRecommendationService {
 
     private static final int MAX_CACHE_ENTRIES = 200;
     private static final int ROLE_POOL_LIMIT = 30;
+    private static final int RAG_POOL_LIMIT = 500;
     private static final int CANDIDATE_POOL_SIZE = 15;
     private static final int TOP_RESULTS = 6;
+
+    private static final LlmEmbeddingClient NOOP_EMBEDDING = new LlmEmbeddingClient() {
+        @Override
+        public Optional<float[]> embed(String text, String taskType) {
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean configured() {
+            return false;
+        }
+    };
 
     private static final String RANK_PROMPT = """
             You are a technical career advisor in Vietnam. Given a candidate profile and a numbered list of real open
@@ -66,20 +81,32 @@ public class CvJobRecommendationService {
     private final LlmSlots llm;
     private final CvJobPostingRepository repository;
     private final CvJobFeedSyncJob syncJob;
+    private final LlmEmbeddingClient embeddingClient;
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, CachedPool> poolCache = new ConcurrentHashMap<>();
 
     CvJobRecommendationService(LlmSlots llm, CvJobPostingRepository repository, CvJobFeedSyncJob syncJob) {
+        this(llm, repository, syncJob, NOOP_EMBEDDING);
+    }
+
+    @Autowired
+    CvJobRecommendationService(
+            LlmSlots llm,
+            CvJobPostingRepository repository,
+            CvJobFeedSyncJob syncJob,
+            LlmEmbeddingClient embeddingClient) {
         this.llm = llm;
         this.repository = repository;
         this.syncJob = syncJob;
+        this.embeddingClient = embeddingClient;
     }
 
     public Outcome recommend(String primaryRole, String seniority, List<String> topSkills, String location) {
         return recommend(primaryRole, seniority, topSkills, location, "vi");
     }
 
-    public Outcome recommend(String primaryRole, String seniority, List<String> topSkills, String location, String lang) {
+    public Outcome recommend(String primaryRole, String seniority, List<String> topSkills, String location,
+            String lang) {
         boolean en = CvDeterministicAuditor.isEnglish(lang);
         String role = primaryRole.strip();
         String level = (seniority == null || seniority.isBlank()) ? "Middle" : seniority.strip();
@@ -92,6 +119,51 @@ public class CvJobRecommendationService {
 
         String roleKey = normalizeRoleKey(role);
         Instant now = Instant.now();
+        Instant cutoff = now.minus(syncJob.refreshWindow());
+
+        float[] queryVector = embedCandidate(role, level, skills, loc);
+        RetrievalResult retrieval = retrieveCandidates(roleKey, role, level, skills, loc, queryVector, now, cutoff);
+
+        if (retrieval.candidates().isEmpty()) {
+            return new Outcome.Found(
+                    buildBasePayload(role, skills, loc, retrieval.syncedAt(), false, syncJob.providerConfigured()));
+        }
+
+        ObjectNode payload = rankWithLlm(retrieval.candidates(), role, level, skills, loc,
+                retrieval.syncedAt(), retrieval.cached(), en)
+                .orElseGet(() -> fallbackPayload(retrieval.candidates(), role, skills, loc,
+                        retrieval.syncedAt(), retrieval.cached(), en));
+        return new Outcome.Found(payload);
+    }
+
+    private float[] embedCandidate(String role, String level, List<String> skills, String location) {
+        if (!embeddingClient.configured()) {
+            return null;
+        }
+        String queryText = CvRagRetriever.candidateQueryText(
+                CvPiiMasker.mask(role), CvPiiMasker.mask(level), skills, CvPiiMasker.mask(location));
+        return embeddingClient.embed(queryText, CvRagRetriever.TASK_QUERY).orElse(null);
+    }
+
+    private RetrievalResult retrieveCandidates(
+            String roleKey,
+            String role,
+            String level,
+            List<String> skills,
+            String loc,
+            float[] queryVector,
+            Instant now,
+            Instant cutoff) {
+        if (queryVector != null) {
+            List<JobPosting> allFresh = repository.findAllFresh(cutoff, RAG_POOL_LIMIT);
+            if (!allFresh.isEmpty()) {
+                List<ScoredJob> ragRanked = CvRagRetriever.rank(
+                        allFresh, queryVector, role, level, skills, loc, CANDIDATE_POOL_SIZE);
+                if (CvRagRetriever.hasStrongSemanticMatches(ragRanked)) {
+                    return new RetrievalResult(ragRanked, repository.lastSyncedAtAny(), true);
+                }
+            }
+        }
 
         boolean servedFromStore = true;
         List<JobPosting> roleJobs;
@@ -101,7 +173,7 @@ public class CvJobRecommendationService {
             roleJobs = pool.jobs();
             syncedAt = pool.syncedAt();
         } else {
-            roleJobs = repository.findFreshByRoleKey(roleKey, now.minus(syncJob.refreshWindow()), ROLE_POOL_LIMIT);
+            roleJobs = repository.findFreshByRoleKey(roleKey, cutoff, ROLE_POOL_LIMIT);
             syncedAt = repository.lastSyncedAtForRole(roleKey);
             if (roleJobs.isEmpty()) {
                 servedFromStore = false;
@@ -115,15 +187,11 @@ public class CvJobRecommendationService {
         }
 
         if (roleJobs.isEmpty()) {
-            return new Outcome.Found(buildBasePayload(role, skills, loc, syncedAt, false, syncJob.providerConfigured()));
+            return new RetrievalResult(List.of(), syncedAt, false);
         }
-
-        List<ScoredJob> candidates = preRank(roleJobs, role, level, skills, loc);
-        final Optional<Instant> effectiveSynced = syncedAt;
-        final boolean isCached = servedFromStore;
-        ObjectNode payload = rankWithLlm(candidates, role, level, skills, loc, effectiveSynced, isCached, en)
-                .orElseGet(() -> fallbackPayload(candidates, role, skills, loc, effectiveSynced, isCached, en));
-        return new Outcome.Found(payload);
+        List<ScoredJob> candidates = CvRagRetriever.rank(
+                roleJobs, queryVector, role, level, skills, loc, CANDIDATE_POOL_SIZE);
+        return new RetrievalResult(candidates, syncedAt, servedFromStore);
     }
 
     private Optional<ObjectNode> rankWithLlm(
@@ -213,7 +281,9 @@ public class CvJobRecommendationService {
         for (int i = 0; i < Math.min(TOP_RESULTS, candidates.size()); i++) {
             ScoredJob scored = candidates.get(i);
             JobPosting posting = scored.job();
-            int pct = Math.min(92, Math.max(60, 60 + scored.score() * 4));
+            int pct = scored.semanticScore() > 0
+                    ? Math.min(96, Math.max(55, (int) Math.round(scored.hybridScore() * 100)))
+                    : Math.min(92, Math.max(60, 60 + scored.lexicalScore() * 4));
             String defaultSummary = en
                     ? posting.title() + " at " + posting.company() + " (" + posting.location() + ")."
                     : "Vị trí " + posting.title() + " tại " + posting.company() + " (" + posting.location() + ").";
@@ -245,58 +315,9 @@ public class CvJobRecommendationService {
         node.put("applyUrl", posting.applyUrl());
     }
 
-    private List<ScoredJob> preRank(List<JobPosting> postings, String role, String level, List<String> skills,
-            String location) {
-        List<String> roleTokens = tokenize(role);
-        String levelLower = level.toLowerCase(Locale.ROOT);
-        List<String> lowerSkills = skills.stream().map(s -> s.toLowerCase(Locale.ROOT)).toList();
-        List<String> locationTokens = tokenize(location);
-
-        return postings.stream()
-                .map(job -> {
-                    String haystack = (job.title() + " " + String.join(" ", job.tags()) + " " + job.description())
-                            .toLowerCase(Locale.ROOT);
-                    String titleLower = job.title().toLowerCase(Locale.ROOT);
-                    String jobLocLower = job.location().toLowerCase(Locale.ROOT);
-                    int score = 0;
-                    for (String token : roleTokens) {
-                        if (titleLower.contains(token)) {
-                            score += 4;
-                        } else if (haystack.contains(token)) {
-                            score += 1;
-                        }
-                    }
-                    if (!levelLower.isBlank() && titleLower.contains(levelLower)) {
-                        score += 3;
-                    }
-                    for (String locTok : locationTokens) {
-                        if (jobLocLower.contains(locTok)) {
-                            score += 2;
-                        }
-                    }
-                    List<String> matched = new ArrayList<>();
-                    for (int i = 0; i < lowerSkills.size(); i++) {
-                        if (haystack.contains(lowerSkills.get(i))) {
-                            score += 3;
-                            matched.add(skills.get(i));
-                        }
-                    }
-                    return new ScoredJob(job, score, matched);
-                })
-                .sorted(Comparator.comparingInt(ScoredJob::score).reversed())
-                .limit(CANDIDATE_POOL_SIZE)
-                .toList();
-    }
-
     static String normalizeRoleKey(String role) {
         return role.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9+#.\\s]+", " ")
                 .replaceAll("\\s+", " ").strip();
-    }
-
-    private static List<String> tokenize(String text) {
-        return List.of(text.toLowerCase(Locale.ROOT).split("[^a-z0-9+#.]+")).stream()
-                .filter(t -> t.length() >= 2)
-                .toList();
     }
 
     private ObjectNode buildBasePayload(String role, List<String> skills, String location,
@@ -350,7 +371,7 @@ public class CvJobRecommendationService {
         poolCache.put(roleKey, pool);
     }
 
-    private record ScoredJob(JobPosting job, int score, List<String> matchedSkills) {
+    private record RetrievalResult(List<ScoredJob> candidates, Optional<Instant> syncedAt, boolean cached) {
     }
 
     /** The postings of one role, shared by every member; nothing derived from a member's profile is kept here. */

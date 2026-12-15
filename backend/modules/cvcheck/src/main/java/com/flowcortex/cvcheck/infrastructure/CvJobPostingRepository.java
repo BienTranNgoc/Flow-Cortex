@@ -1,5 +1,6 @@
 package com.flowcortex.cvcheck.infrastructure;
 
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,10 +28,11 @@ public class CvJobPostingRepository {
         String sql = """
                 INSERT INTO cv_job_postings
                     (source, external_id, role_key, title, company, location, salary,
-                     work_mode, tags, description, apply_url, published_at, synced_at)
+                     work_mode, tags, description, apply_url, published_at, synced_at, embedding)
                 VALUES
                     (:source, :externalId, :roleKey, :title, :company, :location, :salary,
-                     :workMode, :tags, :description, :applyUrl, :publishedAt, :syncedAt)
+                     :workMode, :tags, :description, :applyUrl, :publishedAt, :syncedAt,
+                     CAST(:embedding AS real[]))
                 ON CONFLICT (source, external_id, role_key) DO UPDATE SET
                     title = EXCLUDED.title,
                     company = EXCLUDED.company,
@@ -41,7 +43,8 @@ public class CvJobPostingRepository {
                     description = EXCLUDED.description,
                     apply_url = EXCLUDED.apply_url,
                     published_at = EXCLUDED.published_at,
-                    synced_at = EXCLUDED.synced_at
+                    synced_at = EXCLUDED.synced_at,
+                    embedding = COALESCE(EXCLUDED.embedding, cv_job_postings.embedding)
                 """;
         Timestamp syncedTs = Timestamp.from(syncedAt);
         MapSqlParameterSource[] batch = postings.stream()
@@ -58,7 +61,8 @@ public class CvJobPostingRepository {
                         .addValue("description", p.description())
                         .addValue("applyUrl", p.applyUrl())
                         .addValue("publishedAt", p.publishedAt() == null ? null : Timestamp.from(p.publishedAt()))
-                        .addValue("syncedAt", syncedTs))
+                        .addValue("syncedAt", syncedTs)
+                        .addValue("embedding", formatRealArray(p.embedding())))
                 .toArray(MapSqlParameterSource[]::new);
         return jdbc.batchUpdate(sql, batch).length;
     }
@@ -70,7 +74,8 @@ public class CvJobPostingRepository {
 
     public List<JobPosting> findFreshByRoleKey(String roleKey, Instant minSyncedAt, int limit) {
         String sql = """
-                SELECT source, external_id, title, company, location, salary, work_mode, tags, description, apply_url, published_at
+                SELECT source, external_id, title, company, location, salary, work_mode,
+                       tags, description, apply_url, published_at, embedding
                 FROM cv_job_postings
                 WHERE role_key = :roleKey AND synced_at >= :minSyncedAt
                 ORDER BY COALESCE(published_at, synced_at) DESC
@@ -79,6 +84,21 @@ public class CvJobPostingRepository {
         return jdbc.query(sql,
                 new MapSqlParameterSource("roleKey", roleKey)
                         .addValue("minSyncedAt", Timestamp.from(minSyncedAt))
+                        .addValue("limit", limit),
+                CvJobPostingRepository::mapRow);
+    }
+
+    public List<JobPosting> findAllFresh(Instant minSyncedAt, int limit) {
+        String sql = """
+                SELECT source, external_id, title, company, location, salary, work_mode,
+                       tags, description, apply_url, published_at, embedding
+                FROM cv_job_postings
+                WHERE synced_at >= :minSyncedAt
+                ORDER BY COALESCE(published_at, synced_at) DESC
+                LIMIT :limit
+                """;
+        return jdbc.query(sql,
+                new MapSqlParameterSource("minSyncedAt", Timestamp.from(minSyncedAt))
                         .addValue("limit", limit),
                 CvJobPostingRepository::mapRow);
     }
@@ -94,11 +114,67 @@ public class CvJobPostingRepository {
         return Optional.of(rows.getFirst().toInstant());
     }
 
+    public Optional<Instant> lastSyncedAtAny() {
+        List<Timestamp> rows = jdbc.query(
+                "SELECT MAX(synced_at) FROM cv_job_postings",
+                new MapSqlParameterSource(),
+                (rs, rowNum) -> rs.getTimestamp(1));
+        if (rows.isEmpty() || rows.getFirst() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(rows.getFirst().toInstant());
+    }
+
     public List<String> findDistinctRoleKeys(int limit) {
         return jdbc.query(
-                "SELECT role_key FROM cv_job_postings WHERE role_key <> '' GROUP BY role_key ORDER BY MAX(synced_at) DESC LIMIT :limit",
+                "SELECT role_key FROM cv_job_postings WHERE role_key <> '' "
+                        + "GROUP BY role_key ORDER BY MAX(synced_at) DESC LIMIT :limit",
                 new MapSqlParameterSource("limit", limit),
                 (rs, rowNum) -> rs.getString(1));
+    }
+
+    static String formatRealArray(float[] vector) {
+        if (vector == null || vector.length == 0) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder(vector.length * 10 + 2);
+        sb.append('{');
+        for (int i = 0; i < vector.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            float v = Float.isFinite(vector[i]) ? vector[i] : 0.0f;
+            sb.append(v);
+        }
+        sb.append('}');
+        return sb.toString();
+    }
+
+    private static float[] readEmbedding(ResultSet rs) throws SQLException {
+        Array sqlArray = rs.getArray("embedding");
+        if (sqlArray == null) {
+            return null;
+        }
+        try {
+            Object raw = sqlArray.getArray();
+            if (raw instanceof Float[] boxed) {
+                float[] out = new float[boxed.length];
+                for (int i = 0; i < boxed.length; i++) {
+                    out[i] = boxed[i] == null ? 0.0f : boxed[i];
+                }
+                return out;
+            }
+            if (raw instanceof Number[] nums) {
+                float[] out = new float[nums.length];
+                for (int i = 0; i < nums.length; i++) {
+                    out[i] = nums[i] == null ? 0.0f : nums[i].floatValue();
+                }
+                return out;
+            }
+            return null;
+        } finally {
+            sqlArray.free();
+        }
     }
 
     private static JobPosting mapRow(ResultSet rs, int rowNum) throws SQLException {
@@ -117,6 +193,7 @@ public class CvJobPostingRepository {
                 tags,
                 rs.getString("description"),
                 rs.getString("apply_url"),
-                pub == null ? null : pub.toInstant());
+                pub == null ? null : pub.toInstant(),
+                readEmbedding(rs));
     }
 }
