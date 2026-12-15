@@ -87,6 +87,41 @@
     "warn": "WARN",
     "fail": "FAIL"
   },
+  "atsChecks": {
+    "page_count": {
+      "plain_text": "Plain text input (no PDF page limit)",
+      "pass_one": "1 page (meets 1–2 page standard)",
+      "pass_multi": "{{count}} pages (meets 1–2 page standard)",
+      "warn": "3 pages (consider trimming to 1–2 pages)",
+      "fail": "{{count}} pages (exceeds 2-page standard)"
+    },
+    "contact_info": {
+      "pass": "Complete Email, Phone, and GitHub/LinkedIn link",
+      "warn": "Email & Phone found; consider adding GitHub/LinkedIn",
+      "fail": "Missing Email or Phone number"
+    },
+    "standard_sections": {
+      "pass": "All 3 core ATS sections present (Experience/Projects, Education, Skills)",
+      "warn": "Found 2/3 core ATS sections",
+      "fail": "Missing standard ATS section headings ({{found}}/3)"
+    },
+    "quantified_metrics": {
+      "pass": "Detected {{count}} quantified metrics (strong)",
+      "warn": "Only {{count}} quantified metric(s) found (aim for ≥ 4)",
+      "fail": "No quantified metrics found (%, scale, performance)"
+    },
+    "word_count": {
+      "pass": "{{count}} words (optimal 250–900 word density)",
+      "warn": "{{count}} words (aim for 250–900 words)",
+      "fail": "{{count}} words (too short or too long for standard length)"
+    },
+    "action_verbs": {
+      "pass": "Strong action verbs used ({{count}} verbs)",
+      "warn_passive": "{{count}} passive phrase(s) detected; use stronger action verbs",
+      "warn_few": "Only {{count}} strong action verb(s) found; add more impact verbs",
+      "fail": "Lacks strong action verbs or relies on passive phrasing"
+    }
+  },
   "tabs": {
     "ariaLabel": "Detailed results",
     "evaluation": "Strengths & Weaknesses",

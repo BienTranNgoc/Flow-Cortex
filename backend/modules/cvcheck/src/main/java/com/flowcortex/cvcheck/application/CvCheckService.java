@@ -63,6 +63,10 @@ public class CvCheckService {
 
             CANDIDATE CV:
             %s
+
+            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in strengths, weaknesses,
+            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            Do NOT reply in English if %s is Vietnamese.
             """;
 
     private static final String JD_PROMPT = """
@@ -114,6 +118,11 @@ public class CvCheckService {
 
             CANDIDATE CV:
             %s
+
+            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in jdFit.summary,
+            jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
+            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            Do NOT reply in English if %s is Vietnamese.
             """;
 
     private static final String SCHEMA = """
@@ -184,15 +193,18 @@ public class CvCheckService {
         if (!CvValidityGate.looksLikeCv(cvText, pageCount)) {
             return new Outcome.Refused(Refusal.NOT_A_CV);
         }
+        String shortLang = CvDeterministicAuditor.isEnglish(lang) ? "English" : "Vietnamese";
         String outputLang = CvDeterministicAuditor.isEnglish(lang)
                 ? "English"
-                : "Vietnamese (Tiếng Việt — even if the CV is written in English, every explanation, "
-                        + "strength, weakness, rewritten bullet, and interview question MUST be in natural Vietnamese)";
+                : "Vietnamese (Tiếng Việt — even if the CV and JD are written in English, every summary, "
+                        + "matched/missing requirement, strength, weakness, rewritten bullet, and interview question "
+                        + "MUST be in natural Vietnamese)";
         String promptCv = CvPiiMasker.mask(cvText);
         boolean hasJd = jobDescription != null && !jobDescription.isBlank();
         String prompt = hasJd
-                ? JD_PROMPT.formatted(outputLang, outputLang, CvPiiMasker.mask(jobDescription), promptCv)
-                : STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv);
+                ? JD_PROMPT.formatted(outputLang, outputLang, CvPiiMasker.mask(jobDescription), promptCv,
+                        shortLang, shortLang)
+                : STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv, shortLang, shortLang);
         String schema = hasJd ? JD_SCHEMA : SCHEMA;
         LlmJsonResult result = llm.generateJson(SLOT, prompt, schema);
         return switch (result) {

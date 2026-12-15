@@ -1,6 +1,7 @@
 import { setToken } from '@flow-cortex/api-client';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from '../../lib/i18n';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
 import { CvCheckPage } from './CvCheckPage';
 import type { CvCheckReport } from './cvCheckTypes';
@@ -265,5 +266,67 @@ describe('CvCheckPage', () => {
     expect(await screen.findByText('Strong alignment with Java Backend requirements.')).toBeInTheDocument();
     expect(screen.getByText('Java & Spring Boot')).toBeInTheDocument();
     expect(screen.getByText('Apache Kafka experience')).toBeInTheDocument();
+  });
+
+  it('localizes ATS checks from code/params and caches reports across language switches', async () => {
+    const reportWithChecks: CvCheckReport = {
+      ...MOCK_REPORT,
+      atsChecks: [
+        {
+          id: 'page_count',
+          status: 'PASS',
+          code: 'page_count.pass_one',
+          params: { count: 1 },
+          detail: '1 page (meets 1–2 page standard)',
+          standard: 'Harvard OCS',
+        },
+        {
+          id: 'quantified_metrics',
+          status: 'PASS',
+          code: 'quantified_metrics.pass',
+          params: { count: 6 },
+          detail: 'Detected 6 quantified metrics (strong)',
+          standard: 'Google XYZ',
+        },
+      ],
+    };
+    const calls = stubApi({
+      'POST /api/v1/cv-check': { status: 200, body: reportWithChecks },
+      'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
+    });
+    const user = userEvent.setup();
+    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    await settled(queryClient);
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4 cv'], 'cv.pdf', { type: 'application/pdf' }));
+    await user.click(screen.getByRole('button', { name: /Analyze CV/i }));
+    await settled(queryClient);
+
+    expect(await screen.findByText('1 page (meets 1–2 page standard)')).toBeInTheDocument();
+    expect(screen.getByText('Detected 6 quantified metrics (strong)')).toBeInTheDocument();
+
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('vi');
+      });
+      await settled(queryClient);
+      expect(await screen.findByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
+      expect(screen.getByText('Phát hiện 6 chỉ số định lượng (tốt)')).toBeInTheDocument();
+
+      const cvCheckCallsBeforeBack = calls.filter((c) => c.path === '/api/v1/cv-check').length;
+      expect(cvCheckCallsBeforeBack).toBe(2);
+
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+      await settled(queryClient);
+      expect(await screen.findByText('1 page (meets 1–2 page standard)')).toBeInTheDocument();
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(2);
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+    }
   });
 });

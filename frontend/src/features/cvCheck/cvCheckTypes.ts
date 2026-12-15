@@ -63,6 +63,8 @@ export interface CvRubricInfo {
 export interface CvAtsCheck {
   readonly id: string;
   readonly status: 'PASS' | 'WARN' | 'FAIL';
+  readonly code?: string;
+  readonly params?: Readonly<Record<string, number>>;
   readonly detail: string;
   readonly standard: string;
 }

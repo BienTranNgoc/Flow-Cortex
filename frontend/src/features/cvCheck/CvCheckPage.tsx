@@ -17,6 +17,7 @@ import { type ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeading } from '../../app/PageHeading';
 import {
+  type CvAtsCheck,
   type CvCheckReport,
   type CvJdFit,
   type JobRecommendationsResponse,
@@ -41,6 +42,14 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatAtsCheckDetail(check: CvAtsCheck, t: TFunction): string {
+  if (!check.code) return check.detail;
+  return t(`cvCheck.atsChecks.${check.code}`, {
+    ...(check.params ?? {}),
+    defaultValue: check.detail,
+  });
 }
 
 function getScoreVerdict(score: number, t: TFunction) {
@@ -300,7 +309,7 @@ function CvOverviewCard({ report, t }: Readonly<{ report: CvCheckReport; t: TFun
                 className={`cv-check-ats-row cv-check-ats-row--${check.status.toLowerCase()}`}
               >
                 <span className="cv-check-ats-badge">{atsStatusLabel(check.status, t)}</span>
-                <span className="cv-check-ats-item__detail">{check.detail}</span>
+                <span className="cv-check-ats-item__detail">{formatAtsCheckDetail(check, t)}</span>
                 <span className="cv-check-ats-standard">{check.standard}</span>
               </li>
             ))}
@@ -798,6 +807,9 @@ export function CvCheckPage() {
   const [progressMode, setProgressMode] = useState<ProgressMode>('idle');
   const [progressStep, setProgressStep] = useState(0);
   const timersRef = useRef<number[]>([]);
+  const activeLangRef = useRef<'en' | 'vi'>(activeLang);
+  activeLangRef.current = activeLang;
+  const reportsByLangRef = useRef<Partial<Record<'en' | 'vi', CvCheckReport>>>({});
 
   const checkMutation = useCvCheckMutation();
   const jobsMutation = useRecommendJobsMutation();
@@ -823,6 +835,7 @@ export function CvCheckPage() {
     if (cvPdfUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(cvPdfUrl);
     }
+    reportsByLangRef.current = {};
     setCvFile(file);
     if (!file) {
       setCvPdfUrl(null);
@@ -833,8 +846,14 @@ export function CvCheckPage() {
     );
   };
 
+  const handleJdChange = (next: string) => {
+    reportsByLangRef.current = {};
+    setJobDescription(next);
+  };
+
   const handleClear = () => {
     clearProgressTimers();
+    reportsByLangRef.current = {};
     setProgressMode('idle');
     setProgressStep(0);
     setPdfFile(null);
@@ -916,6 +935,19 @@ export function CvCheckPage() {
         ...(trimmedJd ? { jobDescription: trimmedJd } : {}),
         lang,
       });
+      reportsByLangRef.current[lang] = result;
+      if (activeLangRef.current !== lang) {
+        const latestLang = activeLangRef.current;
+        const cached = reportsByLangRef.current[latestLang];
+        if (cached) {
+          setReport(cached);
+          setReportLang(latestLang);
+          finishProgress();
+        } else {
+          void runAnalysis(latestLang);
+        }
+        return;
+      }
       setReport(result);
       setReportLang(lang);
       setActiveTab('evaluation');
@@ -933,11 +965,14 @@ export function CvCheckPage() {
 
   const relocalizeRef = useRef<(lang: 'en' | 'vi') => void>(() => {});
   relocalizeRef.current = (lang) => {
-    const needsRelocalize =
-      Boolean(report && reportLang && reportLang !== lang) &&
-      Boolean(cvFile || cvText.trim()) &&
-      !checkMutation.isPending;
-    if (needsRelocalize) {
+    if (!report || !reportLang || reportLang === lang) return;
+    const cached = reportsByLangRef.current[lang];
+    if (cached) {
+      setReport(cached);
+      setReportLang(lang);
+      return;
+    }
+    if ((cvFile || cvText.trim()) && !checkMutation.isPending) {
       void runAnalysis(lang);
     }
   };
@@ -1067,7 +1102,7 @@ export function CvCheckPage() {
           <CvJdPanel
             jdId={jdInputId}
             value={jobDescription}
-            onChange={setJobDescription}
+            onChange={handleJdChange}
             t={t}
           />
           <button

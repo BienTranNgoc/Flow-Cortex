@@ -3,6 +3,7 @@ package com.flowcortex.cvcheck.application;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -12,7 +13,13 @@ public final class CvDeterministicAuditor {
         PASS, WARN, FAIL
     }
 
-    public record AtsCheck(String id, Status status, String detail, String standard) {
+    public record AtsCheck(
+            String id,
+            Status status,
+            String detail,
+            String standard,
+            String code,
+            Map<String, Integer> params) {
     }
 
     public record AuditResult(List<AtsCheck> checks, int metricCount, int wordCount, int pageCount) {
@@ -78,23 +85,25 @@ public final class CvDeterministicAuditor {
         if (pageCount <= 0) {
             return new AtsCheck("page_count", Status.PASS,
                     en ? "Plain text input (no PDF page limit)" : "Văn bản trực tiếp (không giới hạn trang PDF)",
-                    "Harvard OCS");
+                    "Harvard OCS", "page_count.plain_text", Map.of());
         }
         if (pageCount <= 2) {
             return new AtsCheck("page_count", Status.PASS,
                     en ? pageCount + (pageCount == 1 ? " page" : " pages") + " (meets 1–2 page standard)"
                             : pageCount + " trang (đạt chuẩn 1–2 trang)",
-                    "Harvard OCS");
+                    "Harvard OCS",
+                    pageCount == 1 ? "page_count.pass_one" : "page_count.pass_multi",
+                    Map.of("count", pageCount));
         }
         if (pageCount == 3) {
             return new AtsCheck("page_count", Status.WARN,
                     en ? "3 pages (consider trimming to 1–2 pages)" : "3 trang (nên rút gọn còn 1–2 trang)",
-                    "Harvard OCS");
+                    "Harvard OCS", "page_count.warn", Map.of("count", 3));
         }
         return new AtsCheck("page_count", Status.FAIL,
                 en ? pageCount + " pages (exceeds 2-page standard)"
                         : pageCount + " trang (vượt quá giới hạn chuẩn 2 trang)",
-                "Harvard OCS");
+                "Harvard OCS", "page_count.fail", Map.of("count", pageCount));
     }
 
     private static AtsCheck checkContactInfo(String text, boolean en) {
@@ -105,17 +114,17 @@ public final class CvDeterministicAuditor {
             return new AtsCheck("contact_info", Status.PASS,
                     en ? "Complete Email, Phone, and GitHub/LinkedIn link"
                             : "Đầy đủ Email, SĐT và liên kết GitHub/LinkedIn",
-                    "SHRM ATS");
+                    "SHRM ATS", "contact_info.pass", Map.of());
         }
         if (hasEmail && hasPhone) {
             return new AtsCheck("contact_info", Status.WARN,
                     en ? "Email & Phone found; consider adding GitHub/LinkedIn"
                             : "Có Email & SĐT, nên bổ sung GitHub/LinkedIn",
-                    "SHRM ATS");
+                    "SHRM ATS", "contact_info.warn", Map.of());
         }
         return new AtsCheck("contact_info", Status.FAIL,
                 en ? "Missing Email or Phone number" : "Thiếu Email hoặc Số điện thoại liên hệ",
-                "SHRM ATS");
+                "SHRM ATS", "contact_info.fail", Map.of());
     }
 
     private static AtsCheck checkStandardSections(String lower, boolean en) {
@@ -127,17 +136,17 @@ public final class CvDeterministicAuditor {
             return new AtsCheck("standard_sections", Status.PASS,
                     en ? "All 3 core ATS sections present (Experience/Projects, Education, Skills)"
                             : "Đủ 3 mục cốt lõi (Kinh nghiệm/Dự án, Học vấn, Kỹ năng)",
-                    "SHRM ATS");
+                    "SHRM ATS", "standard_sections.pass", Map.of());
         }
         if (found == 2) {
             return new AtsCheck("standard_sections", Status.WARN,
                     en ? "Found 2/3 core ATS sections" : "Tìm thấy 2/3 mục cốt lõi chuẩn ATS",
-                    "SHRM ATS");
+                    "SHRM ATS", "standard_sections.warn", Map.of());
         }
         return new AtsCheck("standard_sections", Status.FAIL,
                 en ? "Missing standard ATS section headings (" + found + "/3)"
                         : "Thiếu các tiêu đề mục chuẩn ATS (" + found + "/3)",
-                "SHRM ATS");
+                "SHRM ATS", "standard_sections.fail", Map.of("found", found));
     }
 
     private static AtsCheck checkQuantifiedMetrics(int metricCount, boolean en) {
@@ -145,18 +154,18 @@ public final class CvDeterministicAuditor {
             return new AtsCheck("quantified_metrics", Status.PASS,
                     en ? "Detected " + metricCount + " quantified metrics (strong)"
                             : "Phát hiện " + metricCount + " chỉ số định lượng (tốt)",
-                    "Google XYZ");
+                    "Google XYZ", "quantified_metrics.pass", Map.of("count", metricCount));
         }
         if (metricCount >= 1) {
             return new AtsCheck("quantified_metrics", Status.WARN,
                     en ? "Only " + metricCount + " quantified metric(s) found (aim for ≥ 4)"
                             : "Mới có " + metricCount + " chỉ số định lượng (nên đạt ≥ 4)",
-                    "Google XYZ");
+                    "Google XYZ", "quantified_metrics.warn", Map.of("count", metricCount));
         }
         return new AtsCheck("quantified_metrics", Status.FAIL,
                 en ? "No quantified metrics found (%, scale, performance)"
                         : "Chưa có số liệu định lượng (%, quy mô, hiệu năng)",
-                "Google XYZ");
+                "Google XYZ", "quantified_metrics.fail", Map.of());
     }
 
     private static AtsCheck checkWordCount(int wordCount, boolean en) {
@@ -164,18 +173,18 @@ public final class CvDeterministicAuditor {
             return new AtsCheck("word_count", Status.PASS,
                     en ? wordCount + " words (optimal 250–900 word density)"
                             : wordCount + " từ (mật độ tối ưu 250–900 từ)",
-                    "Harvard OCS");
+                    "Harvard OCS", "word_count.pass", Map.of("count", wordCount));
         }
         if ((wordCount >= 150 && wordCount < 250) || (wordCount > 900 && wordCount <= 1200)) {
             return new AtsCheck("word_count", Status.WARN,
                     en ? wordCount + " words (aim for 250–900 words)"
                             : wordCount + " từ (nên giữ trong khoảng 250–900 từ)",
-                    "Harvard OCS");
+                    "Harvard OCS", "word_count.warn", Map.of("count", wordCount));
         }
         return new AtsCheck("word_count", Status.FAIL,
                 en ? wordCount + " words (too short or too long for standard length)"
                         : wordCount + " từ (quá ngắn hoặc quá dài so với chuẩn)",
-                "Harvard OCS");
+                "Harvard OCS", "word_count.fail", Map.of("count", wordCount));
     }
 
     private static AtsCheck checkActionVerbs(String text, boolean en) {
@@ -185,24 +194,24 @@ public final class CvDeterministicAuditor {
             return new AtsCheck("action_verbs", Status.PASS,
                     en ? "Strong action verbs used (" + active + " verbs)"
                             : "Sử dụng động từ hành động mạnh (" + active + " từ)",
-                    "Harvard OCS");
+                    "Harvard OCS", "action_verbs.pass", Map.of("count", active));
         }
         if (active >= 1) {
             if (passive > 0) {
                 return new AtsCheck("action_verbs", Status.WARN,
                         en ? passive + " passive phrase(s) detected; use stronger action verbs"
                                 : "Còn " + passive + " cụm từ thụ động, nên dùng động từ mạnh hơn",
-                        "Harvard OCS");
+                        "Harvard OCS", "action_verbs.warn_passive", Map.of("count", passive));
             }
             return new AtsCheck("action_verbs", Status.WARN,
                     en ? "Only " + active + " strong action verb(s) found; add more impact verbs"
                             : "Mới có " + active + " động từ hành động mạnh, nên bổ sung thêm",
-                    "Harvard OCS");
+                    "Harvard OCS", "action_verbs.warn_few", Map.of("count", active));
         }
         return new AtsCheck("action_verbs", Status.FAIL,
                 en ? "Lacks strong action verbs or relies on passive phrasing"
                         : "Thiếu động từ hành động mạnh hoặc quá nhiều câu thụ động",
-                "Harvard OCS");
+                "Harvard OCS", "action_verbs.fail", Map.of());
     }
 
     private static int countMatches(Pattern pattern, String text) {
