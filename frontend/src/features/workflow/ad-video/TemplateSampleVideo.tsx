@@ -25,6 +25,14 @@ export function TemplateSampleVideo({
   const sampleSrc = `/ad-video-samples/${templateId}.mp4`;
 
   useEffect(() => {
+    setVideoFailed(false);
+  }, [sampleSrc]);
+
+  useEffect(() => {
+    setPosterFailed(false);
+  }, [posterUrl]);
+
+  useEffect(() => {
     const el = videoRef.current;
     if (!el || videoFailed) return;
     el.defaultMuted = true;

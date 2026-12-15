@@ -202,7 +202,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // A start against a definition that is loading or failed to load would 404.
   const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
   let startForm: ReactNode = null;
-  if (isAdVideo) {
+  if (isAdVideo && !workflowQuery.isError) {
     startForm = (
       <AdVideoStartForm
         title={workflow?.name ?? t('workflow.detail.heading')}
@@ -212,7 +212,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         defaultEstimatedCredits={workflow?.estimatedCredits}
       />
     );
-  } else if (workflow && !capabilitiesQuery.isPending) {
+  } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
     startForm =
       startInput === 'upload' || startInput === 'image' ? (
@@ -234,15 +234,19 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
 
   return (
     <div>
-      {!isAdVideo && (
+      {(!isAdVideo || workflowQuery.isError) && (
         <>
           <PageHeading
             title={workflow?.name ?? t('workflow.detail.heading')}
             actions={
-              workflow && <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
+              workflow && !isAdVideo && (
+                <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
+              )
             }
           />
-          {workflow?.visibility === 'public' && <p>{t('workflow.detail.shared')}</p>}
+          {!isAdVideo && workflow?.visibility === 'public' && (
+            <p>{t('workflow.detail.shared')}</p>
+          )}
         </>
       )}
       {workflowQuery.isError &&

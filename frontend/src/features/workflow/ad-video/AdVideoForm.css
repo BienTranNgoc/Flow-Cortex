@@ -207,16 +207,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  padding: 1rem;
-  background: color-mix(in srgb, var(--shadow-color) 80%, transparent);
-  color: var(--primary-foreground);
+  padding: 0.875rem 1rem;
+  background: color-mix(in srgb, var(--paper-2) 94%, transparent);
+  border-top: 1px solid var(--card-edge);
+  color: var(--ink);
 }
 
 .pv-choice-title {
-  font-size: 1.0625rem;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--primary-foreground);
+  color: var(--ink);
 }
 
 .pv-choice-cta {

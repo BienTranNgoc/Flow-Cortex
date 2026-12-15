@@ -5,8 +5,9 @@ import { useMeQuery } from '../features/auth/useAuth';
 import { problemDetailOf } from '../lib/problemMessage';
 import { HomePrompt } from '../features/chat/HomePrompt';
 import { useFeatures } from './useFeatures';
+import { useCapabilitiesQuery } from '../features/workflow/useCapabilities';
 import { useWorkflowsQuery } from '../features/workflow/useWorkflows';
-import { AD_VIDEO_MC_WORKFLOW_ID } from '../features/workflow/ad-video/adVideoSchemas';
+import { isHiddenAdVideoWorkflow } from '../features/workflow/ad-video/adVideoSchemas';
 import { CvCheckCard } from '../features/dashboard/CvCheckCard';
 import { matchesCvCheckCard } from '../features/dashboard/cvCheckCardFilter';
 import { FilterBar } from '../features/dashboard/FilterBar';
@@ -47,8 +48,9 @@ export function HomePage() {
   const { chat } = useFeatures();
   const meQuery = useMeQuery();
   const workflowsQuery = useWorkflowsQuery();
+  const capabilitiesQuery = useCapabilitiesQuery();
   const workflows = (workflowsQuery.data ?? []).filter(
-    (workflow) => workflow.id !== AD_VIDEO_MC_WORKFLOW_ID,
+    (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data),
   );
   const dashboard = useDashboardWorkflows(workflows);
   const { filtered, counts, query, setQuery, category, setCategory, reset } = dashboard;

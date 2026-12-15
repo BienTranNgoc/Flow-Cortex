@@ -81,11 +81,14 @@ function visibleMarketplaceItems<T extends { workflow: { id?: string | undefined
   return items.filter((item) => item.workflow.id !== AD_VIDEO_MC_WORKFLOW_ID);
 }
 
-/** The pages as one list without a repeated workflow, and the total the first page reported. */
+/** The pages as one list without a repeated workflow, and the total adjusted for hidden variants. */
 function mergedPages(data: InfiniteData<MarketplacePageResponse, number>) {
+  const raw = mergePages(data.pages);
+  const items = visibleMarketplaceItems(raw);
+  const removed = raw.length - items.length;
   return {
-    items: visibleMarketplaceItems(mergePages(data.pages)),
-    total: data.pages[0]?.meta.total ?? 0,
+    items,
+    total: Math.max(0, (data.pages[0]?.meta.total ?? 0) - removed),
   };
 }
 
@@ -152,10 +155,16 @@ export function useSavedWorkflows(enabled = true) {
       ),
     initialPageParam: 0,
     getNextPageParam: nextSavedPage,
-    select: (data) => ({
-      items: visibleMarketplaceItems(mergePages(data.pages)),
-      total: savedTotal(data.pages[0]?.meta) ?? data.pages[0]?.data.length ?? 0,
-    }),
+    select: (data) => {
+      const raw = mergePages(data.pages);
+      const items = visibleMarketplaceItems(raw);
+      const removed = raw.length - items.length;
+      const rawTotal = savedTotal(data.pages[0]?.meta) ?? data.pages[0]?.data.length ?? 0;
+      return {
+        items,
+        total: Math.max(0, rawTotal - removed),
+      };
+    },
     enabled,
   });
 }

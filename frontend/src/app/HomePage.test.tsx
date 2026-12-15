@@ -98,6 +98,28 @@ describe('HomePage — launchpad cards', () => {
     expect(screen.queryByRole('heading', { name: 'Ad Video MC' })).not.toBeInTheDocument();
   });
 
+  it('hides the Ad Video card on Home when capabilities disables adVideoEnabled', async () => {
+    stubApi({
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/capabilities': {
+        status: 200,
+        body: { mediaEnabled: true, adVideoEnabled: false, adVideoWorkflowId: 'ad-video-main' },
+      },
+      'GET /api/v1/workflows': {
+        status: 200,
+        body: [
+          workflow('ad-video-main', 'Ad Video', DOUYIN_STEPS),
+          workflow('wf-b', 'Echo Demo', DOUYIN_STEPS),
+        ],
+      },
+    });
+
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: 'Echo Demo' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ad Video' })).not.toBeInTheDocument();
+  });
+
   it('links every card to its API workflow by id', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
