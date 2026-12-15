@@ -19,7 +19,7 @@
 --   DELETE FROM capability_pricing WHERE capability = 'image.gen';
 --   DELETE FROM rate_card WHERE rate_card_ref = 'image.gen';
 --   DELETE FROM capability_catalog WHERE capability = 'image.gen';
---   DELETE FROM flyway_schema_history WHERE version = '2026.12.06.800';
+--   DELETE FROM flyway_schema_history WHERE version = '2026.12.15.100';
 --   COMMIT;
 
 INSERT INTO capability_catalog (capability, category, ui_group)
