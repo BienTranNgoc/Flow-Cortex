@@ -50,12 +50,24 @@ export function ProductImageDropzone({
     <div className="pv-field">
       <div className="pv-field-header">
         <label htmlFor="product-images">{t('workflow.adVideo.image')}</label>
-        <span className="pv-char-count">
-          {t('workflow.adVideo.imageCount', {
-            count: files.length,
-            max: MAX_IMAGES,
-          })}
-        </span>
+        <div className="pv-field-header-right">
+          <span className="pv-char-count">
+            {t('workflow.adVideo.imageCount', {
+              count: files.length,
+              max: MAX_IMAGES,
+            })}
+          </span>
+          {files.length > 1 && (
+            <button
+              type="button"
+              className="pv-link-btn"
+              disabled={disabled}
+              onClick={onClearImage}
+            >
+              {t('workflow.adVideo.clearAllImages')}
+            </button>
+          )}
+        </div>
       </div>
       <div
         className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
@@ -90,36 +102,24 @@ export function ProductImageDropzone({
             <span className="pv-dropzone-icon" aria-hidden="true">
               <UploadSimple size={24} />
             </span>
-            <span className="pv-dropzone-title">
-              {t('workflow.adVideo.dropzoneTitle')}
-            </span>
-            <span className="pv-dropzone-hint">
-              {t('workflow.adVideo.dropzoneHint')}
-            </span>
+            <span className="pv-dropzone-title">{t('workflow.adVideo.dropzoneTitle')}</span>
+            <span className="pv-dropzone-hint">{t('workflow.adVideo.dropzoneHint')}</span>
           </button>
         ) : (
-          <div className="pv-image-list-wrap">
-            <ul className="pv-image-list">
-              {files.map((file, index) => (
-                <li className="pv-image-item" key={`${file.name}-${file.size}-${index}`}>
-                  <div className="pv-image-thumb-wrap">
-                    {previewUrls[index] && (
-                      <img
-                        src={previewUrls[index]}
-                        alt={t('workflow.adVideo.imagePreviewAlt')}
-                        className="pv-dropzone-thumb"
-                      />
-                    )}
-                    <span className="pv-image-badge">{index + 1}</span>
-                  </div>
-                  <div className="pv-dropzone-meta">
-                    <p className="pv-dropzone-filename">{file.name}</p>
-                    <p className="pv-dropzone-sub">
-                      {t('workflow.adVideo.fileReady', {
-                        size: formatBytes(file.size),
-                      })}
-                    </p>
-                  </div>
+          <ul className="pv-image-grid">
+            {files.map((file, index) => (
+              <li className="pv-image-tile" key={`${file.name}-${file.size}-${index}`}>
+                <div className="pv-image-tile-media">
+                  {previewUrls[index] && (
+                    <img
+                      src={previewUrls[index]}
+                      alt={t('workflow.adVideo.imagePreviewAlt')}
+                      className="pv-image-tile-img"
+                    />
+                  )}
+                  <span className="pv-image-badge" aria-hidden="true">
+                    {index + 1}
+                  </span>
                   <button
                     type="button"
                     className="pv-image-remove"
@@ -129,36 +129,30 @@ export function ProductImageDropzone({
                       name: file.name,
                     })}
                   >
-                    <X size={16} aria-hidden="true" />
+                    <X size={14} weight="bold" aria-hidden="true" />
                   </button>
-                </li>
-              ))}
-            </ul>
-            <div className="pv-dropzone-actions">
-              {files.length < MAX_IMAGES && (
+                </div>
+                <p className="pv-image-tile-caption" title={file.name}>
+                  <span className="pv-image-tile-name">{file.name}</span>
+                  <span className="pv-image-tile-size">{formatBytes(file.size)}</span>
+                </p>
+              </li>
+            ))}
+            {files.length < MAX_IMAGES && (
+              <li className="pv-image-tile pv-image-tile--add">
                 <button
                   type="button"
-                  className="pv-secondary-btn"
+                  className="pv-image-add-btn"
                   disabled={disabled}
                   aria-describedby={imageProblemId}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Plus size={16} aria-hidden="true" />
-                  {t('workflow.adVideo.addMoreImages')}
+                  <Plus size={20} aria-hidden="true" />
+                  <span>{t('workflow.adVideo.addMoreImages')}</span>
                 </button>
-              )}
-              <button
-                type="button"
-                className="pv-secondary-btn"
-                disabled={disabled}
-                onClick={onClearImage}
-              >
-                {files.length > 1
-                  ? t('workflow.adVideo.clearAllImages')
-                  : t('workflow.adVideo.removeImage')}
-              </button>
-            </div>
-          </div>
+              </li>
+            )}
+          </ul>
         )}
       </div>
       {imageError && (

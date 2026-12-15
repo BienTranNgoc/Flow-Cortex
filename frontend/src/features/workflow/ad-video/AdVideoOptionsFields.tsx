@@ -1,87 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import {
-  templateName,
-  templateSummary,
-  type AdVideoTemplateId,
-  type AdVideoTemplateSpec,
-  type VoiceGender,
-} from './adVideoPresets';
-
-interface AdVideoTemplateFieldProps {
-  templates: AdVideoTemplateSpec[];
-  loading: boolean;
-  failed: boolean;
-  onRetry: () => void;
-  templateId: AdVideoTemplateId;
-  disabled: boolean;
-  onSelectTemplate: (next: AdVideoTemplateId) => void;
-}
-
-export function AdVideoTemplateField({
-  templates,
-  loading,
-  failed,
-  onRetry,
-  templateId,
-  disabled,
-  onSelectTemplate,
-}: Readonly<AdVideoTemplateFieldProps>) {
-  const { t } = useTranslation();
-
-  return (
-    <div className="pv-field">
-      <div className="pv-field-header">
-        <label id="pv-template-label">{t('workflow.adVideo.templateLabel')}</label>
-      </div>
-      {loading && (
-        <p className="pv-template-status" role="status">
-          {t('workflow.adVideo.templatesLoading')}
-        </p>
-      )}
-      {failed && (
-        <div className="field-error" role="alert">
-          <p>{t('workflow.adVideo.templatesError')}</p>
-          <button
-            type="button"
-            className="pv-secondary-btn"
-            onClick={onRetry}
-          >
-            {t('workflow.adVideo.templatesRetry')}
-          </button>
-        </div>
-      )}
-      <div className="pv-template-grid" role="radiogroup" aria-labelledby="pv-template-label">
-        {templates.map((tpl) => {
-          const active = templateId === tpl.id;
-          const unavailable = !tpl.available;
-          return (
-            <button
-              key={tpl.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              disabled={disabled || unavailable}
-              className={active ? 'pv-template-card pv-template-card--active' : 'pv-template-card'}
-              onClick={() => onSelectTemplate(tpl.id)}
-            >
-              <span className="pv-template-title">{templateName(t, tpl.id)}</span>
-              <span className="pv-template-summary">{templateSummary(t, tpl.id)}</span>
-              {(unavailable || tpl.estimatedCredits != null) && (
-                <span className="pv-template-credits">
-                  {unavailable
-                    ? t('workflow.adVideo.templateComingSoon')
-                    : t('workflow.adVideo.templateCredits', {
-                        credits: tpl.estimatedCredits,
-                      })}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+import type { AdVideoTemplateId, VoiceGender } from './adVideoPresets';
 
 interface AdVideoAudioVoiceFieldsProps {
   templateId: AdVideoTemplateId;
@@ -103,14 +21,14 @@ export function AdVideoAudioVoiceFields({
   const { t } = useTranslation();
 
   return (
-    <>
+    <div className="pv-audio-group">
       {templateId === 'showroom-v1' && (
-        <div className="pv-field">
-          <div className="pv-field-header">
-            <label id="pv-audio-mode-label">{t('workflow.adVideo.audioModeLabel')}</label>
-          </div>
+        <div className="pv-inline-row">
+          <span id="pv-audio-mode-label" className="pv-inline-label">
+            {t('workflow.adVideo.audioModeLabel')}
+          </span>
           <div
-            className="pv-voice-toggle"
+            className="pv-segmented"
             role="radiogroup"
             aria-labelledby="pv-audio-mode-label"
           >
@@ -138,11 +56,11 @@ export function AdVideoAudioVoiceFields({
         </div>
       )}
       {(templateId !== 'showroom-v1' || audioMode !== 'music_only') && (
-        <div className="pv-field">
-          <div className="pv-field-header">
-            <label id="pv-voice-label">{t('workflow.adVideo.voiceLabel')}</label>
-          </div>
-          <div className="pv-voice-toggle" role="radiogroup" aria-labelledby="pv-voice-label">
+        <div className="pv-inline-row">
+          <span id="pv-voice-label" className="pv-inline-label">
+            {t('workflow.adVideo.voiceLabel')}
+          </span>
+          <div className="pv-segmented" role="radiogroup" aria-labelledby="pv-voice-label">
             <button
               type="button"
               role="radio"
@@ -166,6 +84,6 @@ export function AdVideoAudioVoiceFields({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

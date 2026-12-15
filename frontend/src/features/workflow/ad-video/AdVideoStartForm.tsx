@@ -1,3 +1,4 @@
+import { ArrowLeft, FilmSlate } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import {
@@ -13,26 +14,27 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import type { AdVideoRunRequest, RunResponse } from '@flow-cortex/api-client';
 import { useTransitionNavigate } from '../../../app/useTransitionNavigate';
+import { PageHeading } from '../../../app/PageHeading';
 import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { invalidateBalance } from '../../credits/useBalance';
 import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartAdVideoRunMutation } from '../useWorkflows';
+import { AdVideoAudioVoiceFields } from './AdVideoOptionsFields';
+import { AdVideoPreviewPanel } from './AdVideoPreviewPanel';
+import { AdVideoStepper, type AdVideoWizardStep } from './AdVideoStepper';
 import { AssetPickerField, type AssetMode } from './AssetPickerField';
 import { ProductImageDropzone, type ImageError } from './ProductImageDropzone';
-import {
-  AdVideoAudioVoiceFields,
-  AdVideoTemplateField,
-} from './AdVideoOptionsFields';
+import { TemplateChoiceStep } from './TemplateChoiceStep';
 import {
   backgroundPresetLabel,
   mcPresetLabel,
+  templateName,
   useAdVideoTemplatesQuery,
   type AdVideoTemplateId,
   type VoiceGender,
 } from './adVideoPresets';
-import { AdVideoPreviewPanel } from './AdVideoPreviewPanel';
 import {
   createMultiUpload,
   firstImageProblem,
@@ -54,6 +56,8 @@ type Failure =
   | { kind: 'alert'; message: string }
   | { kind: 'credits'; message: string; resend: AdVideoRunRequest | null };
 
+const FORM_ID = 'ad-video-start-form';
+
 const asCheck = (problem: ImageProblem | null): ImageError | null =>
   problem ? { kind: 'check', problem } : null;
 
@@ -64,7 +68,11 @@ function startButtonLabel(phase: MultiUploadPhase | null, t: TFunction): string 
   if (phase?.kind === 'uploading') {
     return t('workflow.adVideo.uploading', { index: phase.index + 1, total: phase.total });
   }
-  return t('workflow.start.button');
+  return t('workflow.adVideo.wizard.createVideo');
+}
+
+function hasProductDraftState(state: unknown): boolean {
+  return Boolean(state && typeof state === 'object' && 'productDraft' in state);
 }
 
 function resolveMcPreview(
@@ -91,17 +99,19 @@ function resolveBgPreview(
   return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
 }
 
-/**
- * Ad Video start form: captures product name, description, and 1 product photo alongside a 9:16 preview.
- */
+/** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
 export function AdVideoStartForm({
+  title,
   disabled,
   onIncomplete,
   initialTemplateId = 'showroom-v1',
+  defaultEstimatedCredits,
 }: Readonly<{
+  title?: string | undefined;
   disabled: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
   initialTemplateId?: AdVideoTemplateId | undefined;
+  defaultEstimatedCredits?: number | undefined;
 }>) {
   const { t } = useTranslation();
   const { go } = useTransitionNavigate();
@@ -120,6 +130,9 @@ export function AdVideoStartForm({
     [createUpload.mutateAsync],
   );
 
+  const [step, setStep] = useState<AdVideoWizardStep>(() =>
+    hasProductDraftState(location.state) ? 'setup' : 'choose',
+  );
   const [templateId, setTemplateId] = useState<AdVideoTemplateId>(initialTemplateId);
   const [audioMode, setAudioMode] = useState<'voice_bgm' | 'music_only'>('voice_bgm');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('male');
@@ -157,6 +170,17 @@ export function AdVideoStartForm({
 
   const selectedMcPreset = catalog?.mcPresets.find((p) => p.id === mcPresetId) ?? null;
   const selectedBgPreset = catalog?.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
+  const activeTemplateSpec = catalog?.templates.find((tpl) => tpl.id === templateId) ?? null;
+  const estimatedCredits =
+    activeTemplateSpec?.estimatedCredits ?? defaultEstimatedCredits ?? undefined;
+
+  const posterByTemplate: Partial<Record<AdVideoTemplateId, string | undefined>> = useMemo(
+    () => ({
+      'showroom-v1': catalog?.backgroundPresets[0]?.imageUrl,
+      'mc-v1': catalog?.mcPresets[0]?.imageUrl,
+    }),
+    [catalog],
+  );
 
   const { url: mcPreviewUrl, label: mcLabel } = resolveMcPreview(
     templateId,
@@ -179,11 +203,12 @@ export function AdVideoStartForm({
     },
   );
 
-  const onSelectTemplate = (next: AdVideoTemplateId) => {
+  const onChooseTemplate = (next: AdVideoTemplateId) => {
     setTemplateId(next);
     if (next === 'mc-v1' && mcMode === 'preset' && selectedMcPreset) {
       setVoiceGender(selectedMcPreset.voiceGender);
     }
+    setStep('setup');
   };
 
   const onSelectMcPreset = (id: string) => {
@@ -376,189 +401,246 @@ export function AdVideoStartForm({
 
   const uploadPercent = phase?.kind === 'uploading' ? phase.percent : null;
   const resend = failure?.kind === 'credits' ? failure.resend : null;
+  const submitBusy = phase !== null || startRun.isPending || restoringImages;
 
   return (
-    <div className="pv-studio-grid">
-      <div className="pv-studio-card">
-        <form
-          onSubmit={onSubmit}
-          noValidate
-          aria-label={t('workflow.adVideo.formLabel')}
-          className="pv-form"
-        >
-          <AdVideoTemplateField
-            templates={catalog?.templates ?? []}
-            loading={catalogQuery.isPending}
-            failed={catalogQuery.isError}
-            onRetry={() => void catalogQuery.refetch()}
-            templateId={templateId}
-            disabled={phase !== null}
-            onSelectTemplate={onSelectTemplate}
-          />
-          {TEXT_FIELDS.map((field) => (
-            <div className="pv-field" key={field.id}>
-              <div className="pv-field-header">
-                <label htmlFor={field.id}>
-                  {t(field.labelKey)}
-                  {field.required ? ' *' : ''}
-                </label>
-                <span className="pv-char-count">
-                  {t('workflow.adVideo.charCount', {
-                    count: text[field.name].length,
-                    max: field.maxLength,
-                  })}
-                </span>
-              </div>
-              {'multiline' in field && field.multiline ? (
-                <textarea
-                  id={field.id}
-                  className="pv-textarea"
-                  value={text[field.name]}
-                  maxLength={field.maxLength}
-                  required={field.required}
-                  placeholder={t(field.placeholderKey)}
-                  onChange={(event) => onTextChange(field.name, event.target.value)}
+    <div className="pv-wizard">
+      <div className="pv-wizard-topbar">
+        {title && <PageHeading title={title} />}
+        <AdVideoStepper
+          step={step}
+          onBackToChoose={() => setStep('choose')}
+          disabled={phase !== null}
+        />
+      </div>
+
+      {step === 'choose' ? (
+        <TemplateChoiceStep
+          templates={catalog?.templates ?? []}
+          loading={catalogQuery.isPending}
+          failed={catalogQuery.isError}
+          onRetry={() => void catalogQuery.refetch()}
+          posterByTemplate={posterByTemplate}
+          disabled={disabled}
+          onChoose={onChooseTemplate}
+        />
+      ) : (
+        <div className="pv-setup-step">
+          <div className="pv-setup-header">
+            <div className="pv-setup-header-left">
+              <button
+                type="button"
+                className="pv-back-btn"
+                disabled={phase !== null}
+                onClick={() => setStep('choose')}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>{t('workflow.adVideo.wizard.back')}</span>
+              </button>
+              <span className="pv-setup-divider" aria-hidden="true" />
+              <h2 className="pv-setup-title">{t('workflow.adVideo.wizard.setupHeading')}</h2>
+            </div>
+            <span className="pv-pill pv-pill--accent">
+              <FilmSlate size={14} aria-hidden="true" />
+              <span>
+                {t('workflow.adVideo.wizard.activeTemplatePill', {
+                  name: templateName(t, templateId),
+                })}
+              </span>
+            </span>
+          </div>
+
+          <form
+            id={FORM_ID}
+            onSubmit={onSubmit}
+            noValidate
+            aria-label={t('workflow.adVideo.formLabel')}
+            className="pv-studio-grid"
+          >
+            <div className="pv-studio-card pv-form">
+              <section className="pv-section">
+                <h3 className="pv-section-title">
+                  {t('workflow.adVideo.wizard.productSection')}
+                </h3>
+                {TEXT_FIELDS.map((field) => (
+                  <div className="pv-field" key={field.id}>
+                    <div className="pv-field-header">
+                      <label htmlFor={field.id}>
+                        {t(field.labelKey)}
+                        {field.required ? ' *' : ''}
+                      </label>
+                      <span className="pv-char-count">
+                        {t('workflow.adVideo.charCount', {
+                          count: text[field.name].length,
+                          max: field.maxLength,
+                        })}
+                      </span>
+                    </div>
+                    {'multiline' in field && field.multiline ? (
+                      <textarea
+                        id={field.id}
+                        className="pv-textarea"
+                        value={text[field.name]}
+                        maxLength={field.maxLength}
+                        required={field.required}
+                        placeholder={t(field.placeholderKey)}
+                        onChange={(event) => onTextChange(field.name, event.target.value)}
+                      />
+                    ) : (
+                      <input
+                        id={field.id}
+                        className="pv-input"
+                        type="text"
+                        value={text[field.name]}
+                        maxLength={field.maxLength}
+                        required={field.required}
+                        placeholder={t(field.placeholderKey)}
+                        onChange={(event) => onTextChange(field.name, event.target.value)}
+                      />
+                    )}
+                  </div>
+                ))}
+                {blankFieldKey && (
+                  <div className="field-error" role="alert">
+                    <p>{t('workflow.adVideo.required', { field: t(blankFieldKey) })}</p>
+                  </div>
+                )}
+                <ProductImageDropzone
+                  files={files}
+                  previewUrls={previewUrls}
+                  dragOver={dragOver}
+                  disabled={phase !== null}
+                  imageError={imageError}
+                  restoringImages={restoringImages}
+                  unrestoredImages={unrestoredImages}
+                  fileInputRef={fileInputRef}
+                  onDragOverChange={setDragOver}
+                  onPick={onPick}
+                  onDrop={onDrop}
+                  onRemoveImage={onRemoveImage}
+                  onClearImage={onClearImage}
                 />
-              ) : (
-                <input
-                  id={field.id}
-                  className="pv-input"
-                  type="text"
-                  value={text[field.name]}
-                  maxLength={field.maxLength}
-                  required={field.required}
-                  placeholder={t(field.placeholderKey)}
-                  onChange={(event) => onTextChange(field.name, event.target.value)}
+              </section>
+
+              <hr className="pv-section-rule" />
+
+              <section className="pv-section">
+                <h3 className="pv-section-title">
+                  {templateId === 'mc-v1'
+                    ? t('workflow.adVideo.wizard.mcStyleSection')
+                    : t('workflow.adVideo.wizard.showroomStyleSection')}
+                </h3>
+                {templateId === 'mc-v1' && (
+                  <AssetPickerField
+                    id="pv-mc"
+                    label={t('workflow.adVideo.mcLabel')}
+                    presets={(catalog?.mcPresets ?? []).map((p) => ({
+                      id: p.id,
+                      label: mcPresetLabel(t, p.id),
+                      imageUrl: p.imageUrl,
+                      badge:
+                        p.voiceGender === 'female'
+                          ? t('workflow.adVideo.voiceFemale')
+                          : t('workflow.adVideo.voiceMale'),
+                    }))}
+                    mode={mcMode}
+                    onModeChange={setMcMode}
+                    selectedPresetId={mcPresetId}
+                    onSelectPreset={onSelectMcPreset}
+                    uploadedFile={mcFile}
+                    onUploadFile={setMcFile}
+                    disabled={phase !== null}
+                  />
+                )}
+                <AssetPickerField
+                  id="pv-bg"
+                  label={t('workflow.adVideo.bgLabel')}
+                  presets={(catalog?.backgroundPresets ?? []).map((p) => ({
+                    id: p.id,
+                    label: backgroundPresetLabel(t, p.id),
+                    imageUrl: p.imageUrl,
+                  }))}
+                  mode={bgMode}
+                  onModeChange={setBgMode}
+                  selectedPresetId={bgPresetId}
+                  onSelectPreset={onSelectBgPreset}
+                  uploadedFile={bgFile}
+                  onUploadFile={setBgFile}
+                  allowNote
+                  noteValue={sceneNote}
+                  onNoteChange={setSceneNote}
+                  collapsible
+                  collapsedSummary={bgLabel}
+                  disabled={phase !== null}
+                />
+                <AdVideoAudioVoiceFields
+                  templateId={templateId}
+                  audioMode={audioMode}
+                  voiceGender={voiceGender}
+                  disabled={phase !== null}
+                  onAudioModeChange={setAudioMode}
+                  onVoiceGenderChange={setVoiceGender}
+                />
+              </section>
+
+              {uploadPercent !== null && (
+                <progress
+                  className="upload-progress"
+                  max={100}
+                  value={uploadPercent}
+                  aria-label={t('workflow.adVideo.uploadingImage', {
+                    index: (phase as { index: number }).index + 1,
+                  })}
+                />
+              )}
+              {failure?.kind === 'upload' && (
+                <div role="alert" className="field-error">
+                  <p>{t('workflow.adVideo.uploadsUnfinished')}</p>
+                  <button
+                    type="button"
+                    className="pv-secondary-btn"
+                    onClick={() => void run()}
+                  >
+                    {t('workflow.start.retry')}
+                  </button>
+                </div>
+              )}
+              {failure?.kind === 'alert' && (
+                <div role="alert" className="field-error">
+                  <p>{failure.message}</p>
+                  <p>{t('workflow.start.nextAction')}</p>
+                </div>
+              )}
+              {failure?.kind === 'credits' && (
+                <CreditsRefusal
+                  message={failure.message}
+                  busy={startRun.isPending}
+                  onRunAnyway={resend ? () => runAnyway(resend) : undefined}
                 />
               )}
             </div>
-          ))}
-          {blankFieldKey && (
-            <div className="field-error" role="alert">
-              <p>{t('workflow.adVideo.required', { field: t(blankFieldKey) })}</p>
-            </div>
-          )}
-          <ProductImageDropzone
-            files={files}
-            previewUrls={previewUrls}
-            dragOver={dragOver}
-            disabled={phase !== null}
-            imageError={imageError}
-            restoringImages={restoringImages}
-            unrestoredImages={unrestoredImages}
-            fileInputRef={fileInputRef}
-            onDragOverChange={setDragOver}
-            onPick={onPick}
-            onDrop={onDrop}
-            onRemoveImage={onRemoveImage}
-            onClearImage={onClearImage}
-          />
-          {templateId === 'mc-v1' && (
-            <AssetPickerField
-              id="pv-mc"
-              label={t('workflow.adVideo.mcLabel')}
-              hint={t('workflow.adVideo.mcHint')}
-              presets={(catalog?.mcPresets ?? []).map((p) => ({
-                id: p.id,
-                label: mcPresetLabel(t, p.id),
-                imageUrl: p.imageUrl,
-                badge:
-                  p.voiceGender === 'female'
-                    ? t('workflow.adVideo.voiceFemale')
-                    : t('workflow.adVideo.voiceMale'),
-              }))}
-              mode={mcMode}
-              onModeChange={setMcMode}
-              selectedPresetId={mcPresetId}
-              onSelectPreset={onSelectMcPreset}
-              uploadedFile={mcFile}
-              onUploadFile={setMcFile}
-              disabled={phase !== null}
+
+            <AdVideoPreviewPanel
+              productName={text.productName}
+              description={text.description}
+              previewUrl={previewUrl}
+              templateId={templateId}
+              audioMode={audioMode}
+              voiceGender={voiceGender}
+              mcLabel={mcLabel}
+              mcPreviewUrl={mcPreviewUrl}
+              backgroundLabel={bgLabel}
+              backgroundPreviewUrl={bgPreviewUrl}
+              imageCount={files.length}
+              estimatedCredits={estimatedCredits}
+              formId={FORM_ID}
+              submitLabel={startButtonLabel(phase, t)}
+              submitDisabled={disabled || restoringImages}
+              submitBusy={submitBusy}
             />
-          )}
-          <AssetPickerField
-            id="pv-bg"
-            label={t('workflow.adVideo.bgLabel')}
-            hint={t('workflow.adVideo.bgHint')}
-            presets={(catalog?.backgroundPresets ?? []).map((p) => ({
-              id: p.id,
-              label: backgroundPresetLabel(t, p.id),
-              imageUrl: p.imageUrl,
-            }))}
-            mode={bgMode}
-            onModeChange={setBgMode}
-            selectedPresetId={bgPresetId}
-            onSelectPreset={onSelectBgPreset}
-            uploadedFile={bgFile}
-            onUploadFile={setBgFile}
-            allowNote
-            noteValue={sceneNote}
-            onNoteChange={setSceneNote}
-            disabled={phase !== null}
-          />
-          <AdVideoAudioVoiceFields
-            templateId={templateId}
-            audioMode={audioMode}
-            voiceGender={voiceGender}
-            disabled={phase !== null}
-            onAudioModeChange={setAudioMode}
-            onVoiceGenderChange={setVoiceGender}
-          />
-          {uploadPercent !== null && (
-            <progress
-              className="upload-progress"
-              max={100}
-              value={uploadPercent}
-              aria-label={t('workflow.adVideo.uploadingImage', {
-                index: (phase as { index: number }).index + 1,
-              })}
-            />
-          )}
-          {failure?.kind === 'upload' && (
-            <div role="alert">
-              <p>{t('workflow.adVideo.uploadsUnfinished')}</p>
-              <button type="button" onClick={() => void run()}>
-                {t('workflow.start.retry')}
-              </button>
-            </div>
-          )}
-          {failure?.kind === 'alert' && (
-            <div role="alert">
-              <p>{failure.message}</p>
-              <p>{t('workflow.start.nextAction')}</p>
-            </div>
-          )}
-          {failure?.kind === 'credits' && (
-            <CreditsRefusal
-              message={failure.message}
-              busy={startRun.isPending}
-              onRunAnyway={resend ? () => runAnyway(resend) : undefined}
-            />
-          )}
-          <div className="pv-submit-row">
-            <button
-              type="submit"
-              className="primary-button"
-              aria-busy={phase !== null || startRun.isPending || restoringImages}
-              disabled={disabled || restoringImages}
-            >
-              {startButtonLabel(phase, t)}
-            </button>
-          </div>
-        </form>
-      </div>
-      <AdVideoPreviewPanel
-        productName={text.productName}
-        description={text.description}
-        previewUrl={previewUrl}
-        templateId={templateId}
-        voiceGender={voiceGender}
-        mcLabel={mcLabel}
-        mcPreviewUrl={mcPreviewUrl}
-        backgroundLabel={bgLabel}
-        backgroundPreviewUrl={bgPreviewUrl}
-        imageCount={files.length}
-      />
+          </form>
+        </div>
+      )}
     </div>
   );
 }

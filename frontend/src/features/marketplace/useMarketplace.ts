@@ -26,6 +26,7 @@ import type {
 } from '@flow-cortex/api-client';
 import type { ExploreSort } from './exploreSearchParams';
 import { mergePages } from './mergePages';
+import { AD_VIDEO_MC_WORKFLOW_ID } from '../workflow/ad-video/adVideoSchemas';
 
 export const MARKETPLACE_PAGE_SIZE = 20;
 export const ROW_SIZE = 4;
@@ -74,10 +75,16 @@ function browseParams(filters: BrowseFilters, page: number): ListMarketplaceWork
   };
 }
 
+function visibleMarketplaceItems<T extends { workflow: { id?: string | undefined } }>(
+  items: T[],
+): T[] {
+  return items.filter((item) => item.workflow.id !== AD_VIDEO_MC_WORKFLOW_ID);
+}
+
 /** The pages as one list without a repeated workflow, and the total the first page reported. */
 function mergedPages(data: InfiniteData<MarketplacePageResponse, number>) {
   return {
-    items: mergePages(data.pages),
+    items: visibleMarketplaceItems(mergePages(data.pages)),
     total: data.pages[0]?.meta.total ?? 0,
   };
 }
@@ -101,7 +108,7 @@ export function useRecommended(limit: number, enabled = true) {
   return useQuery({
     queryKey: [...MARKETPLACE_KEY, 'recommended', limit],
     queryFn: () => unwrap(listRecommendedWorkflows({ limit }, authHeaders())),
-    select: (response) => response.data,
+    select: (response) => visibleMarketplaceItems(response.data),
     enabled,
   });
 }
@@ -110,7 +117,7 @@ export function useSimilar(workflowId: string, limit: number = SIMILAR_LIMIT) {
   return useQuery({
     queryKey: [...MARKETPLACE_KEY, 'similar', workflowId, limit],
     queryFn: () => unwrap(listSimilarWorkflows(workflowId, { limit }, authHeaders())),
-    select: (response): MarketplaceItem[] => response.data,
+    select: (response): MarketplaceItem[] => visibleMarketplaceItems(response.data),
     enabled: Boolean(workflowId),
   });
 }
@@ -146,7 +153,7 @@ export function useSavedWorkflows(enabled = true) {
     initialPageParam: 0,
     getNextPageParam: nextSavedPage,
     select: (data) => ({
-      items: mergePages(data.pages),
+      items: visibleMarketplaceItems(mergePages(data.pages)),
       total: savedTotal(data.pages[0]?.meta) ?? data.pages[0]?.data.length ?? 0,
     }),
     enabled,

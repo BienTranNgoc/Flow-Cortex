@@ -3,6 +3,18 @@ import { z } from 'zod';
 
 export const AD_VIDEO_MC_WORKFLOW_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14302';
 
+/** Hides the secondary MC workflow entry so members only see one unified Ad-Video card. */
+export function isHiddenAdVideoWorkflow(
+  workflowId: string | undefined,
+  capabilities?: { adVideoEnabled?: boolean | undefined; adVideoWorkflowId?: string | undefined },
+): boolean {
+  if (!workflowId) return false;
+  if (workflowId === AD_VIDEO_MC_WORKFLOW_ID) return true;
+  return (
+    capabilities?.adVideoEnabled === false && workflowId === capabilities.adVideoWorkflowId
+  );
+}
+
 export const ProductBriefSchema = z.object({
   productName: z.string().trim().min(1),
   description: z.string().trim().min(1),

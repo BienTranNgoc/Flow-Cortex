@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute, stubApi } from '../test/fakeApi';
+import { AD_VIDEO_MC_WORKFLOW_ID } from '../features/workflow/ad-video/adVideoSchemas';
 import { HomePage } from './HomePage';
 
 const ME = { id: 'u1', email: 'member1@flowcortex.dev', name: 'Member One', role: 'MEMBER' };
@@ -77,6 +78,24 @@ describe('HomePage — launchpad cards', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Check a video file' })).toBeInTheDocument();
     expect(screen.queryAllByText('Coming soon')).toHaveLength(0);
+  });
+
+  it('hides the secondary MC ad-video workflow so only one ad-video card appears', async () => {
+    stubApi({
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/workflows': {
+        status: 200,
+        body: [
+          workflow('ad-video-main', 'Ad Video', DOUYIN_STEPS),
+          workflow(AD_VIDEO_MC_WORKFLOW_ID, 'Ad Video MC', DOUYIN_STEPS),
+        ],
+      },
+    });
+
+    renderHome();
+
+    expect(await screen.findByRole('heading', { name: 'Ad Video' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ad Video MC' })).not.toBeInTheDocument();
   });
 
   it('links every card to its API workflow by id', async () => {
