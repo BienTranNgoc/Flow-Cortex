@@ -64,7 +64,8 @@ class StepFileOutputsTest {
     @Test
     void aFlipFeedingCaptionBurnSavesWhenItNamesTheFileFlipRecords() {
         assertThat(violationsOfChain(
-                "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"flip.mp4\",\"inputKey\":\"video\"}]}"))
+                "{\"words\":[{\"start\":0,\"end\":1,\"word\":\"a\"}],"
+                + "\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"flip.mp4\",\"inputKey\":\"video\"}]}"))
                 .isEmpty();
     }
 

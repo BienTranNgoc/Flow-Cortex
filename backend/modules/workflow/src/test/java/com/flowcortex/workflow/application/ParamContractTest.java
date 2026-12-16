@@ -60,8 +60,52 @@ class ParamContractTest {
     void aStringAndFractionsAreWrongTypeForAnInteger() {
         assertThat(check(countSchema(), "{\"count\":\"3\"}")).containsExactly("count: WRONG_TYPE (integer)");
         assertThat(check(countSchema(), "{\"count\":2.5}")).containsExactly("count: WRONG_TYPE (integer)");
-        assertThat(check(countSchema(), "{\"count\":20.0}")).containsExactly("count: WRONG_TYPE (integer)");
-        assertThat(check(countSchema(), "{\"count\":null}")).containsExactly("count: WRONG_TYPE (integer)");
+        assertThat(check(countSchema(), "{\"count\":2.0000001}")).containsExactly("count: WRONG_TYPE (integer)");
+        assertThat(check(countSchema(), "{\"count\":true}")).containsExactly("count: WRONG_TYPE (integer)");
+    }
+
+    @Test
+    void aWholeNumberWrittenWithAFractionPartIsAnInteger() {
+        assertThat(check(countSchema(), "{\"count\":3.0}")).isEmpty();
+        assertThat(check(countSchema(), "{\"count\":5.0}")).isEmpty();
+        assertThat(check(countSchema(), "{\"count\":6.0}")).containsExactly("count: OUT_OF_RANGE (1..5)");
+        assertThat(check(countSchema(), "{\"count\":2.5}")).containsExactly("count: WRONG_TYPE (integer)");
+    }
+
+    @Test
+    void aNullOnAnOptionalFieldIsAbsentAndOnARequiredFieldIsRequired() {
+        StepParamSchema schema = StepParamSchema.closed(ParamField.integer("count").between(1, 5),
+                ParamField.text("name").asRequired(), ParamField.object("box", false,
+                        ParamField.number("w").asRequired(), ParamField.bool("on")),
+                ParamField.list("items", false, ParamField.integer("n").asRequired(), ParamField.text("t")));
+
+        assertThat(check(schema, "{\"name\":\"a\",\"count\":null,\"box\":null,\"items\":null}")).isEmpty();
+        assertThat(check(schema, "{\"name\":\"a\",\"box\":{\"w\":1,\"on\":null}}")).isEmpty();
+        assertThat(check(schema, "{\"name\":\"a\",\"items\":[{\"n\":1,\"t\":null}]}")).isEmpty();
+        assertThat(check(schema, "{\"name\":null}")).containsExactly("name: REQUIRED");
+        assertThat(check(schema, "{\"name\":\"a\",\"box\":{\"w\":null}}")).containsExactly("box.w: REQUIRED");
+        assertThat(check(schema, "{\"name\":\"a\",\"items\":[{\"n\":null}]}")).containsExactly("items[0].n: REQUIRED");
+        assertThat(check(schema, "{\"name\":\"a\",\"items\":[null]}")).containsExactly("items[0]: WRONG_TYPE (object)");
+    }
+
+    @Test
+    void anEmptyStringOnAnOptionalNumberIsAbsentAndOnAnOptionalTextIsText() {
+        StepParamSchema schema = StepParamSchema.closed(ParamField.integer("n").between(1, 5),
+                ParamField.number("x"), ParamField.text("t"), ParamField.integer("r").asRequired());
+
+        assertThat(check(schema, "{\"r\":1,\"n\":\"\",\"x\":\"\",\"t\":\"\"}")).isEmpty();
+        assertThat(check(schema, "{\"r\":\"\"}")).containsExactly("r: WRONG_TYPE (integer)");
+        assertThat(check(schema, "{\"r\":1,\"n\":\"a\"}")).containsExactly("n: WRONG_TYPE (integer)");
+    }
+
+    @Test
+    void anEmptyStringOnAnOptionalChoiceIsAbsentButOnARequiredChoiceIsNotInList() {
+        StepParamSchema schema = StepParamSchema.closed(ParamField.choice("quality", List.of("low", "high")),
+                ParamField.choice("mode", List.of("a", "b")).asRequired());
+
+        assertThat(check(schema, "{\"mode\":\"a\",\"quality\":\"\"}")).isEmpty();
+        assertThat(check(schema, "{\"mode\":\"\"}")).containsExactly("mode: NOT_IN_LIST (a, b)");
+        assertThat(check(schema, "{\"mode\":\"a\",\"quality\":\"x\"}")).containsExactly("quality: NOT_IN_LIST (low, high)");
     }
 
     @Test
@@ -233,6 +277,61 @@ class ParamContractTest {
         assertThatThrownBy(() -> new StepParamSchema(false, false, List.of(ParamField.text("a"))))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(StepParamSchema.undeclared().declared()).isFalse();
+    }
+
+    private static StepParamSchema regionsSchema(boolean closedItems) {
+        return StepParamSchema.open(ParamField.list("regions", closedItems,
+                ParamField.integer("x").asRequired().between(0, 10), ParamField.text("label")).withMaxItems(2));
+    }
+
+    @Test
+    void aListWithItemFieldsRefusesAnItemThatIsNotAnObject() {
+        assertThat(check(regionsSchema(false), "{\"regions\":[\"a\"]}"))
+                .containsExactly("regions[0]: WRONG_TYPE (object)");
+        assertThat(check(regionsSchema(false), "{\"regions\":[{\"x\":1},5]}"))
+                .containsExactly("regions[1]: WRONG_TYPE (object)");
+    }
+
+    @Test
+    void aListItemMissingARequiredKeyNamesTheItemAndTheKey() {
+        assertThat(check(regionsSchema(false), "{\"regions\":[{\"x\":1},{\"label\":\"b\"}]}"))
+                .containsExactly("regions[1].x: REQUIRED");
+    }
+
+    @Test
+    void aListItemValueOutsideItsBoundIsOutOfRangeWithoutEchoingIt() {
+        assertThat(check(regionsSchema(false), "{\"regions\":[{\"x\":11}]}"))
+                .containsExactly("regions[0].x: OUT_OF_RANGE (0..10)");
+    }
+
+    @Test
+    void aClosedListItemRefusesAnUnknownKeyAndAnOpenOneAllowsIt() {
+        assertThat(check(regionsSchema(true), "{\"regions\":[{\"x\":1,\"extra\":2}]}"))
+                .containsExactly("regions[0].extra: UNKNOWN_KEY");
+        assertThat(check(regionsSchema(false), "{\"regions\":[{\"x\":1,\"extra\":2}]}")).isEmpty();
+    }
+
+    @Test
+    void maxItemsIsCheckedBeforeTheItems() {
+        assertThat(check(regionsSchema(false), "{\"regions\":[\"a\",\"b\",\"c\"]}"))
+                .containsExactly("regions: TOO_MANY (max 2)");
+    }
+
+    @Test
+    void aListWithoutItemFieldsStillTakesAnyItems() {
+        StepParamSchema plain = StepParamSchema.open(ParamField.list("tags", false));
+
+        assertThat(check(plain, "{\"tags\":[1,\"a\",{}]}")).isEmpty();
+    }
+
+    @Test
+    void aListFieldRefusesItemFieldsTogetherWithChoicesAndItemFieldsOnOtherKinds() {
+        assertThatThrownBy(() -> new ParamField("l", ParamField.Kind.LIST, false, List.of("a"), null, null, null,
+                null, null, null, List.of(ParamField.text("x")))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'l'");
+        assertThatThrownBy(() -> new ParamField("t", ParamField.Kind.TEXT, false, null, null, null, null, null,
+                null, null, List.of(ParamField.text("x")))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'t'");
     }
 
     @Test

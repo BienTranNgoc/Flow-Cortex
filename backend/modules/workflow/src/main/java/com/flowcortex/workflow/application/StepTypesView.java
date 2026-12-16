@@ -34,11 +34,17 @@ public class StepTypesView {
             .thenComparing(row -> dimensionsText(row.dimensions()));
 
     /**
+     * The types whose config needs a {@code model}. It is a pin key, so no schema can name it: the entry says so
+     * instead, and a client must make the member choose one.
+     */
+    static final Set<String> PIN_REQUIRED_TYPES = Set.of(ImageGenStepExecutor.TYPE);
+
+    /**
      * One step type. {@code prices} is {@code null} while credits are switched off; {@code models} and {@code tiers}
-     * are empty for a type no catalog row runs.
+     * are empty for a type no catalog row runs; {@code pinRequired} is true when the config needs a {@code model}.
      */
     public record Entry(String type, StepParamSchema schema, List<ModelOption> models, List<String> tiers,
-            PriceTable prices) {
+            PriceTable prices, boolean pinRequired) {
     }
 
     private final StepExecutorRegistry registry;
@@ -66,7 +72,8 @@ public class StepTypesView {
             if (IterateStepConfig.TYPE.equals(type)) {
                 schema = withChildTypes(schema, childTypes);
             }
-            entries.add(new Entry(type, schema, options, tiersOf(options), prices == null ? null : sorted(prices.get(type))));
+            entries.add(new Entry(type, schema, options, tiersOf(options),
+                    prices == null ? null : sorted(prices.get(type)), PIN_REQUIRED_TYPES.contains(type)));
         }
         return List.copyOf(entries);
     }
