@@ -19,6 +19,7 @@ import { PageHeading } from '../../../app/PageHeading';
 import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { invalidateBalance } from '../../credits/useBalance';
+import { newUuidV4 } from '../../support/uuid';
 import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartAdVideoRunMutation } from '../useWorkflows';
@@ -128,8 +129,9 @@ export function AdVideoStartForm({
   const { go } = useTransitionNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const [requestKey, setRequestKey] = useState(() => newUuidV4());
   const createUpload = useCreateUploadMutation();
-  const startRun = useStartAdVideoRunMutation();
+  const startRun = useStartAdVideoRunMutation(requestKey);
   const catalogQuery = useAdVideoTemplatesQuery();
   const catalog = catalogQuery.data;
   const uploadAll = useMemo(
@@ -176,6 +178,23 @@ export function AdVideoStartForm({
       mounted.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    setRequestKey(newUuidV4());
+  }, [
+    templateId,
+    audioMode,
+    voiceGender,
+    mcMode,
+    mcPresetId,
+    mcFile,
+    bgMode,
+    bgPresetId,
+    bgFile,
+    sceneNote,
+    text,
+    files,
+  ]);
 
   const previewUrl = previewUrls[0] ?? null;
   const mcUploadPreviewUrl = useObjectUrl(mcFile);
@@ -371,7 +390,7 @@ export function AdVideoStartForm({
       showFailure(error);
       return;
     }
-    const payload: AdVideoRunRequest & { audioMode?: 'voice_bgm' | 'music_only' } = {
+    const payload: AdVideoRunRequest = {
       productName: text.productName.trim(),
       description: text.description.trim(),
       uploadIds,
