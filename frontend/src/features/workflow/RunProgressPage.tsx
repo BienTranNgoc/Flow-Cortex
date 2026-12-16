@@ -421,6 +421,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           runId={runId}
           brief={brief}
           workflowId={backTo}
+          isMcTemplate={isMcTemplate}
           showRetryAction={run.status === 'error' || run.status === 'cancelled'}
         />
       ) : (

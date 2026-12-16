@@ -237,7 +237,7 @@
       "completed": "Lượt chạy đã hoàn tất",
       "error": "Lượt chạy bị lỗi",
       "cancelling": "Đang dừng…",
-      "cancelled": "Lượt chạy đã bị hủy"
+      "cancelled": "Lượt chạy đã dừng"
     },
     "headingOther": "Lượt chạy: {{status}}",
     "stepProgress": "Bước {{current}} / {{total}}",
@@ -674,7 +674,7 @@
     "busy": "Đang tạo…",
     "stepCount_one": "{{n}} bước",
     "stepCount_other": "{{n}} bước",
-    "credits": "Khoảng {{n}} tín dụng",
+    "credits": "Khoảng {{n}} Credit",
     "sampleInput": "Đầu vào mẫu",
     "copy": "Sao chép",
     "copied": "Đã sao chép",
