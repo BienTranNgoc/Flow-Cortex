@@ -2,6 +2,7 @@ package com.flowcortex.workflow.application;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
+import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.IterateStepConfig;
@@ -13,11 +14,14 @@ import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -65,16 +69,40 @@ class RunStepTransactions {
     private final RunUpdates runUpdates;
     private final ApplicationEventPublisher events;
     private final ChildRuns childRuns;
+    private final Supplier<StepExecutorRegistry> registry;
 
     RunStepTransactions(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
             CreditAccounts creditAccounts, RunUpdates runUpdates, ApplicationEventPublisher events,
             ChildRuns childRuns) {
+        this(runStepRepository, workflowRunRepository, creditAccounts, runUpdates, events, childRuns,
+                (StepExecutorRegistry) null);
+    }
+
+    RunStepTransactions(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
+            CreditAccounts creditAccounts, RunUpdates runUpdates, ApplicationEventPublisher events,
+            ChildRuns childRuns, StepExecutorRegistry registry) {
+        this(runStepRepository, workflowRunRepository, creditAccounts, runUpdates, events, childRuns,
+                (Supplier<StepExecutorRegistry>) () -> registry);
+    }
+
+    @Autowired
+    RunStepTransactions(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
+            CreditAccounts creditAccounts, RunUpdates runUpdates, ApplicationEventPublisher events,
+            ChildRuns childRuns, ObjectProvider<StepExecutorRegistry> registry) {
+        this(runStepRepository, workflowRunRepository, creditAccounts, runUpdates, events, childRuns,
+                registry::getIfAvailable);
+    }
+
+    private RunStepTransactions(RunStepRepository runStepRepository, WorkflowRunRepository workflowRunRepository,
+            CreditAccounts creditAccounts, RunUpdates runUpdates, ApplicationEventPublisher events,
+            ChildRuns childRuns, Supplier<StepExecutorRegistry> registry) {
         this.runStepRepository = runStepRepository;
         this.workflowRunRepository = workflowRunRepository;
         this.creditAccounts = creditAccounts;
         this.runUpdates = runUpdates;
         this.events = events;
         this.childRuns = childRuns;
+        this.registry = registry;
     }
 
     /**
@@ -182,14 +210,43 @@ class RunStepTransactions {
     /** {@code running -> completed}; marks the owning run {@code completed} too if this was the last step. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     boolean complete(UUID runId, UUID stepId, short attempt, String output, String outputs, Instant now) {
-        return complete(runId, stepId, attempt, output, outputs, now, () -> { });
+        return complete(runId, stepId, attempt, output, outputs, now, () -> { }, false, List.of());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     boolean complete(UUID runId, UUID stepId, short attempt, String output, String outputs, Instant now,
             Runnable afterAccepted) {
+        return complete(runId, stepId, attempt, output, outputs, now, afterAccepted, false, List.of());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    boolean complete(UUID runId, UUID stepId, short attempt, String output, String outputs, Instant now,
+            Runnable afterAccepted, boolean chargesOnCompletion, List<RateLine> completionRateLines) {
         workflowRunRepository.lockById(runId);
+        boolean chargedOnCompletion = false;
+        if (chargesOnCompletion && creditAccounts.enabled()
+                && completionRateLines != null && !completionRateLines.isEmpty()) {
+            RunStepRepository.StepResult current = runStepRepository.findResultById(stepId).orElse(null);
+            if (current == null || current.getStatus() != RunStepStatus.RUNNING || current.getAttempt() != attempt) {
+                return false;
+            }
+            String type = runStepRepository.findLineageById(stepId)
+                    .map(RunStepRepository.Lineage::getType)
+                    .orElseThrow(() -> new NotFoundException(
+                            new LocalizedMessage("workflow.runStep.notFound", stepId)));
+            boolean paid = creditAccounts.debitForStep(requireRun(runId).getOwnerId(), runId, stepId, attempt,
+                    type, completionRateLines);
+            if (!paid) {
+                failRunning(runId, stepId, attempt, InsufficientCreditsException.CODE, NOT_ENOUGH_CREDITS, now);
+                return false;
+            }
+            chargedOnCompletion = true;
+        }
         if (runStepRepository.completeIfRunning(stepId, runId, attempt, output, outputs, now) != 1) {
+            if (chargedOnCompletion) {
+                throw new IllegalStateException("Step " + stepId + " attempt " + attempt
+                        + " lost completion CAS after completion debit");
+            }
             return false;
         }
         runUpdates.touched(runId);
@@ -361,9 +418,20 @@ class RunStepTransactions {
         if (!creditAccounts.enabled()) {
             return true;
         }
-        String type = runStepRepository.findById(stepId).map(RunStep::getType)
+        RunStep step = runStepRepository.findById(stepId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.runStep.notFound", stepId)));
-        return creditAccounts.debitForStep(requireRun(runId).getOwnerId(), runId, stepId, attempt, type);
+        String type = step.getType();
+        StepExecutorRegistry executors = registry.get();
+        StepExecutor executor = executors == null ? null : executors.find(type).orElse(null);
+        if (executor != null && executor.chargesOnCompletion()) {
+            return true;
+        }
+        List<RateLine> lines = executor == null ? List.of() : executor.rateLines(step.getConfig());
+        UUID ownerId = requireRun(runId).getOwnerId();
+        if (lines != null && !lines.isEmpty()) {
+            return creditAccounts.debitForStep(ownerId, runId, stepId, attempt, type, lines);
+        }
+        return creditAccounts.debitForStep(ownerId, runId, stepId, attempt, type);
     }
 
     private WorkflowRun requireRun(UUID runId) {

@@ -1,5 +1,6 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.workflow.api.RunOptions;
@@ -15,10 +16,12 @@ import java.util.UUID;
  *
  * <p>{@code storedOutputs} are recorded as the step's outputs when it completes; an inline executor
  * fills it by storing each object through {@link #store}. {@code itemIndex} is set for an item of an
- * iterate step and {@code null} for every other step.
+ * iterate step and {@code null} for every other step. {@code completionRateLines} holds actual-usage
+ * rate lines recorded by an executor whose {@link StepExecutor#chargesOnCompletion()} is true.
  */
 record StepContext(UUID runId, UUID stepId, int stepOrder, String type, short attempt, String input, String config,
-        String storedInput, RunOptions options, List<MediaOutput> storedOutputs, Integer itemIndex) {
+        String storedInput, RunOptions options, List<MediaOutput> storedOutputs, Integer itemIndex,
+        List<RateLine> completionRateLines) {
 
     /** A context with the default run options and nothing stored yet. */
     StepContext(UUID runId, UUID stepId, int stepOrder, String type, short attempt, String input, String config,
@@ -30,6 +33,18 @@ record StepContext(UUID runId, UUID stepId, int stepOrder, String type, short at
     StepContext(UUID runId, UUID stepId, int stepOrder, String type, short attempt, String input, String config,
             String storedInput, RunOptions options, List<MediaOutput> storedOutputs) {
         this(runId, stepId, stepOrder, type, attempt, input, config, storedInput, options, storedOutputs, null);
+    }
+
+    StepContext(UUID runId, UUID stepId, int stepOrder, String type, short attempt, String input, String config,
+            String storedInput, RunOptions options, List<MediaOutput> storedOutputs, Integer itemIndex) {
+        this(runId, stepId, stepOrder, type, attempt, input, config, storedInput, options, storedOutputs, itemIndex,
+                new ArrayList<>());
+    }
+
+    void recordCompletionRateLines(List<RateLine> lines) {
+        if (lines != null && !lines.isEmpty()) {
+            completionRateLines.addAll(lines);
+        }
     }
 
     /**

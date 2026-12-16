@@ -27,7 +27,7 @@ class StepParamSchemasTest {
     private static final String CONNECTOR = "\"connector\":\"notion-main\"";
     private static final String CONNECTOR_URL = "https://api.notion.com/v1/users";
     private static final Set<String> DECLARED = Set.of("workflow.call", "connector.call", "drive.read", "iterate",
-            "fetch_video", "qa.review");
+            "fetch_video", "qa.review", "llm.text");
 
     private static boolean ruleAccepts(String type, String config) {
         String fault = HumanSteps.QA_REVIEW.equals(type)
@@ -76,7 +76,13 @@ class StepParamSchemasTest {
                 new String[] {"fetch_video", "{\"url\":\"https://youtu.be/abc\",\"quality\":\"720p\",\"extractAudio\":false}"},
                 new String[] {"qa.review", null},
                 new String[] {"qa.review", "{}"},
-                new String[] {"qa.review", "{\"instruction\":\"Ask about tone and audience\"}"});
+                new String[] {"qa.review", "{\"instruction\":\"Ask about tone and audience\"}"},
+                new String[] {"llm.text", null},
+                new String[] {"llm.text", "{}"},
+                new String[] {"llm.text", "{\"prompt\":\"Hello\",\"systemInstruction\":\"Be concise\","
+                        + "\"outputFormat\":\"text\",\"temperature\":0.7,\"maxOutputTokens\":1024}"},
+                new String[] {"llm.text", "{\"prompt\":\"Extract\",\"outputFormat\":\"json\","
+                        + "\"responseSchema\":{\"type\":\"object\"},\"temperature\":0,\"maxOutputTokens\":1}"});
 
         for (String[] fixture : fixtures) {
             assertAlike(fixture[0], fixture[1], true);
@@ -260,6 +266,59 @@ class StepParamSchemasTest {
     }
 
     @Test
+    void llmTextDeclaresItsSixKeysDefaultsAndBounds() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("llm.text");
+
+        assertThat(schema.declared()).isTrue();
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key).containsExactly(
+                "prompt", "systemInstruction", "outputFormat", "responseSchema", "temperature", "maxOutputTokens");
+        assertThat(schema.fields()).noneMatch(ParamField::required);
+        assertThat(field("llm.text", "prompt").maxLength()).isEqualTo(32000);
+        assertThat(field("llm.text", "systemInstruction").maxLength()).isEqualTo(8000);
+        assertThat(field("llm.text", "outputFormat").choices()).containsExactly("text", "json");
+        assertThat(field("llm.text", "outputFormat").defaultValue()).isEqualTo("text");
+        assertThat(field("llm.text", "responseSchema").kind()).isEqualTo(ParamField.Kind.JSON);
+        assertThat(field("llm.text", "temperature").kind()).isEqualTo(ParamField.Kind.NUMBER);
+        assertThat(field("llm.text", "temperature").min()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(field("llm.text", "temperature").max()).isEqualByComparingTo(BigDecimal.valueOf(2));
+        assertThat(field("llm.text", "temperature").defaultValue()).isEqualTo(0.7);
+        assertThat(field("llm.text", "maxOutputTokens").kind()).isEqualTo(ParamField.Kind.INTEGER);
+        assertThat(field("llm.text", "maxOutputTokens").min()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(field("llm.text", "maxOutputTokens").max()).isEqualByComparingTo(BigDecimal.valueOf(8192));
+        assertThat(field("llm.text", "maxOutputTokens").defaultValue()).isEqualTo(1024);
+    }
+
+    @Test
+    void llmTextBoundsAndCrossFieldRulesAreChecked() {
+        assertAlike("llm.text", "{\"prompt\":\"" + SMILEY.repeat(32000) + "\"}", true);
+        assertAlike("llm.text", "{\"prompt\":\"" + SMILEY.repeat(32001) + "\"}", false);
+        assertAlike("llm.text", "{\"systemInstruction\":\"" + SMILEY.repeat(8000) + "\"}", true);
+        assertAlike("llm.text", "{\"systemInstruction\":\"" + SMILEY.repeat(8001) + "\"}", false);
+        assertAlike("llm.text", "{\"outputFormat\":\"text\"}", true);
+        assertAlike("llm.text", "{\"outputFormat\":\"json\"}", true);
+        assertAlike("llm.text", "{\"outputFormat\":\"yaml\"}", false);
+        assertAlike("llm.text", "{\"temperature\":0}", true);
+        assertAlike("llm.text", "{\"temperature\":2}", true);
+        assertAlike("llm.text", "{\"temperature\":-0.1}", false);
+        assertAlike("llm.text", "{\"temperature\":2.1}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":1}", true);
+        assertAlike("llm.text", "{\"maxOutputTokens\":8192}", true);
+        assertAlike("llm.text", "{\"maxOutputTokens\":0}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":8193}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":10.5}", false);
+        assertAlike("llm.text", "{\"model\":\"gemini-2.5-flash\",\"tier\":\"fast\"}", true);
+        assertAlike("llm.text", "{\"extra\":1}", false);
+
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"text\",\"responseSchema\":{\"type\":\"object\"}}"))
+                .isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":[]}")).isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":null}")).isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":{\"type\":\"object\"}}"))
+                .isTrue();
+    }
+
+    @Test
     void everyOtherTypeReadsUndeclared() {
         for (String type : List.of("echo", "translate", "generate_video", "lipsync_video", "APPROVAL_CHECKPOINT", "nope")) {
             assertThat(StepParamSchemas.schemaOf(type)).isSameAs(StepParamSchema.undeclared());
@@ -272,7 +331,8 @@ class StepParamSchemasTest {
         Set<String> holdable = new HashSet<>(new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC())
                 .knownTypes());
         holdable.addAll(HumanSteps.TYPES);
-        holdable.addAll(List.of("workflow.call", "connector.call", "drive.read", "iterate", "translate", "tts"));
+        holdable.addAll(List.of("workflow.call", "connector.call", "drive.read", "iterate", "translate", "tts",
+                "llm.text"));
         List<String> declared = new ArrayList<>();
 
         for (String type : holdable) {

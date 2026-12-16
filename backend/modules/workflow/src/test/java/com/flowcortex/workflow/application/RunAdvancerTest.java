@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,6 +30,9 @@ import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.api.RateLine;
+import com.flowcortex.credit.api.TextCall;
+import com.flowcortex.credit.api.TextModel;
 import com.flowcortex.workflow.application.provider.ProviderStepPool;
 import com.flowcortex.workflow.application.vendor.VendorJobLedger;
 import com.flowcortex.workflow.domain.RunStep;
@@ -2086,6 +2090,187 @@ class RunAdvancerTest {
                 NOW.plus(LEASE), "b");
         verify(runStepRepository, never()).claimPendingChild(any(), any(), anyShort(),
                 anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void inlineCompletionChargedStepForwardsRecordedRateLinesToCompletion() {
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-flash"), 300, 90);
+        StepExecutor executor = completionChargedExecutor("charged_text", ctx -> {
+            ctx.recordCompletionRateLines(lines);
+            return "generated";
+        });
+        RunAdvancer localAdvancer = advancerWith(executor);
+        RunStep step = pending(1, "charged_text");
+        givenRun(List.of(step));
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(eq(step.getId()), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.findById(step.getId())).thenReturn(Optional.of(step));
+        when(runStepRepository.recordPickup(eq(step.getId()), eq((short) 1), any(), any(), any(), anyShort()))
+                .thenReturn(1);
+        when(runStepRepository.findResultById(step.getId())).thenReturn(Optional.of(runningResult((short) 1)));
+        when(runStepRepository.findLineageById(step.getId()))
+                .thenReturn(Optional.of(topLevelLineage("charged_text")));
+        when(credits.debitForStep(run.getOwnerId(), runId, step.getId(), (short) 1, "charged_text", lines))
+                .thenReturn(true);
+        when(runStepRepository.completeIfRunning(step.getId(), runId, (short) 1, "generated", null, NOW))
+                .thenReturn(1);
+        when(runStepRepository.countTopLevelNotCompleted(runId)).thenReturn(0L);
+
+        localAdvancer.on(new WorkflowRunStartedEvent(runId));
+
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+        verify(credits).debitForStep(run.getOwnerId(), runId, step.getId(), (short) 1, "charged_text", lines);
+        verify(runStepRepository).completeIfRunning(step.getId(), runId, (short) 1, "generated", null, NOW);
+    }
+
+    @Test
+    void inlineCompletionChargedStepDoesNotDebitWhenExecutorThrowsStepFailedException() {
+        StepExecutor executor = completionChargedExecutor("charged_fail", ctx -> {
+            throw new StepFailedException("provider_error", "upstream failed");
+        });
+        RunAdvancer localAdvancer = advancerWith(executor);
+        RunStep step = pending(1, "charged_fail");
+        givenRun(List.of(step));
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(eq(step.getId()), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.findById(step.getId())).thenReturn(Optional.of(step));
+        when(runStepRepository.recordPickup(eq(step.getId()), eq((short) 1), any(), any(), any(), anyShort()))
+                .thenReturn(1);
+        when(runStepRepository.failIfRunning(step.getId(), runId, (short) 1, "provider_error", "upstream failed", NOW))
+                .thenReturn(1);
+
+        localAdvancer.on(new WorkflowRunStartedEvent(runId));
+
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any(), anyList());
+        verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
+        verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "provider_error",
+                "upstream failed", NOW);
+    }
+
+    @Test
+    void inlineCompletionChargedInsufficientCreditsLogsErrorWithoutDiscardLate(CapturedOutput output) {
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-pro"), 900, 400);
+        StepExecutor executor = completionChargedExecutor("charged_short", ctx -> {
+            ctx.recordCompletionRateLines(lines);
+            return "generated";
+        });
+        RunAdvancer localAdvancer = advancerWith(executor);
+        RunStep step = pending(1, "charged_short");
+        RunStep failedSnapshot = new RunStep(step.getId(), runId, (short) 1, "charged_short");
+        failedSnapshot.markRunning(NOW);
+        failedSnapshot.markError("hello", "INSUFFICIENT_CREDITS", RunStepTransactions.NOT_ENOUGH_CREDITS, NOW);
+        givenRun(List.of(step));
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(eq(step.getId()), any(), any(), any())).thenReturn(1);
+        when(runStepRepository.findById(step.getId())).thenReturn(Optional.of(step), Optional.of(failedSnapshot));
+        when(runStepRepository.recordPickup(eq(step.getId()), eq((short) 1), any(), any(), any(), anyShort()))
+                .thenReturn(1);
+        when(runStepRepository.findResultById(step.getId())).thenReturn(Optional.of(runningResult((short) 1)));
+        when(runStepRepository.findLineageById(step.getId()))
+                .thenReturn(Optional.of(topLevelLineage("charged_short")));
+        when(credits.debitForStep(run.getOwnerId(), runId, step.getId(), (short) 1, "charged_short", lines))
+                .thenReturn(false);
+        when(runStepRepository.failIfRunning(step.getId(), runId, (short) 1, "INSUFFICIENT_CREDITS",
+                RunStepTransactions.NOT_ENOUGH_CREDITS, NOW)).thenReturn(1);
+
+        localAdvancer.on(new WorkflowRunStartedEvent(runId));
+
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+        verify(credits).debitForStep(run.getOwnerId(), runId, step.getId(), (short) 1, "charged_short", lines);
+        verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
+        verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "INSUFFICIENT_CREDITS",
+                RunStepTransactions.NOT_ENOUGH_CREDITS, NOW);
+        assertThat(meters.counter("media.late_result_discarded").count()).isZero();
+        assertThat(output).doesNotContain("Late or duplicate");
+    }
+
+    private RunAdvancer advancerWith(StepExecutor executor) {
+        StepExecutorRegistry localRegistry = new StepExecutorRegistry(List.of(executor));
+        RunStepTransactions localTransactions = new RunStepTransactions(runStepRepository, workflowRunRepository,
+                credits, mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class),
+                localRegistry);
+        return new RunAdvancer(workflowRunRepository, runStepRepository, localTransactions, new InputResolver(),
+                localRegistry, Runnable::run, Runnable::run, scheduler, Tracer.NOOP, ObservationRegistry.NOOP,
+                meters, LEASE, clock, checkpoints, validator);
+    }
+
+    private static StepExecutor completionChargedExecutor(String type,
+            java.util.function.Function<StepContext, String> body) {
+        return new StepExecutor() {
+            @Override
+            public String type() {
+                return type;
+            }
+
+            @Override
+            public Mode mode() {
+                return Mode.INLINE;
+            }
+
+            @Override
+            public Duration maxRuntime() {
+                return Duration.ofSeconds(60);
+            }
+
+            @Override
+            public boolean chargesOnCompletion() {
+                return true;
+            }
+
+            @Override
+            public String execute(StepContext context) {
+                return body.apply(context);
+            }
+        };
+    }
+
+    private static RunStepRepository.StepResult runningResult(short attempt) {
+        return new RunStepRepository.StepResult() {
+            @Override
+            public RunStepStatus getStatus() {
+                return RunStepStatus.RUNNING;
+            }
+
+            @Override
+            public short getAttempt() {
+                return attempt;
+            }
+
+            @Override
+            public String getOutput() {
+                return null;
+            }
+
+            @Override
+            public String getOutputs() {
+                return null;
+            }
+        };
+    }
+
+    private static RunStepRepository.Lineage topLevelLineage(String type) {
+        return new RunStepRepository.Lineage() {
+            @Override
+            public String getType() {
+                return type;
+            }
+
+            @Override
+            public UUID getParentStepId() {
+                return null;
+            }
+
+            @Override
+            public Short getParentAttempt() {
+                return null;
+            }
+
+            @Override
+            public Short getItemIndex() {
+                return null;
+            }
+        };
     }
 
     private void assertProviderDataRejected(String capability, Map<String, Object> data, String field) {

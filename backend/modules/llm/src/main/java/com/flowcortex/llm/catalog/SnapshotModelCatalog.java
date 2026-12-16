@@ -3,6 +3,7 @@ package com.flowcortex.llm.catalog;
 import com.flowcortex.llm.api.CapabilityState;
 import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.llm.api.ModelResolution;
+import com.flowcortex.llm.api.ModelResolveRequest;
 import com.flowcortex.llm.registry.ProviderRegistry;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,12 @@ class SnapshotModelCatalog implements ModelCatalog {
     @Override
     public ModelResolution resolve(String capability, String pin) {
         return ModelResolver.resolve(capability, pin, holder.get(),
+                row -> AdapterReadiness.of(row.providerKey(), row.modelKey(), providers::find));
+    }
+
+    @Override
+    public ModelResolution resolve(ModelResolveRequest request) {
+        return ModelResolver.resolve(request, holder.get(),
                 row -> AdapterReadiness.of(row.providerKey(), row.modelKey(), providers::find));
     }
 
