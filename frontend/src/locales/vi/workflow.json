@@ -534,6 +534,8 @@
       "step3": "Tạo video",
       "chooseHeading": "Chọn dạng video quảng cáo",
       "chooseAction": "Chọn mẫu này",
+      "previewSample": "Xem thử mẫu",
+      "stopPreview": "Dừng xem thử",
       "back": "Quay lại",
       "setupHeading": "Nhập thông tin sản phẩm",
       "activeTemplatePill": "Mẫu: {{name}}",

@@ -143,10 +143,15 @@
   gap: 1.5rem;
 }
 
+.pv-choice-card-shell {
+  position: relative;
+  width: min(100%, 15.25rem);
+}
+
 .pv-choice-card {
   position: relative;
   display: block;
-  width: min(100%, 15.25rem);
+  width: 100%;
   aspect-ratio: 9 / 16;
   padding: 0;
   border: 2px solid var(--card-edge);
@@ -248,6 +253,39 @@
   display: flex;
   background: var(--paper-3);
   color: var(--ink-3);
+}
+
+.pv-choice-preview-toggle {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--card-edge);
+  background: color-mix(in srgb, var(--paper-2) 92%, transparent);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pv-choice-preview-toggle[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.pv-choice-preview-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.pv-choice-preview-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 /* Step 2: Setup header & 2-column studio grid */
@@ -393,6 +431,7 @@
 }
 
 .pv-field-header label,
+.pv-field-label,
 .pv-inline-label {
   font-size: 0.875rem;
   font-weight: 600;

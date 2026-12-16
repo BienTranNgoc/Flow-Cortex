@@ -9,6 +9,7 @@ import {
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -72,7 +73,11 @@ function startButtonLabel(phase: MultiUploadPhase | null, t: TFunction): string 
 }
 
 function hasProductDraftState(state: unknown): boolean {
-  return Boolean(state && typeof state === 'object' && 'productDraft' in state);
+  if (!state || typeof state !== 'object' || !('productDraft' in state)) {
+    return false;
+  }
+  const draft = (state as { productDraft?: unknown }).productDraft;
+  return Boolean(draft && typeof draft === 'object');
 }
 
 function resolveMcPreview(
@@ -102,12 +107,14 @@ function resolveBgPreview(
 /** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
 export function AdVideoStartForm({
   title,
+  headerActions,
   disabled,
   onIncomplete,
   initialTemplateId = 'showroom-v1',
   defaultEstimatedCredits,
 }: Readonly<{
   title?: string | undefined;
+  headerActions?: ReactNode;
   disabled: boolean;
   onIncomplete: (problem: IncompleteWorkflow | null) => void;
   initialTemplateId?: AdVideoTemplateId | undefined;
@@ -406,7 +413,7 @@ export function AdVideoStartForm({
   return (
     <div className="pv-wizard">
       <div className="pv-wizard-topbar">
-        {title && <PageHeading title={title} />}
+        {title && <PageHeading title={title} actions={headerActions} />}
         <AdVideoStepper
           step={step}
           onBackToChoose={() => setStep('choose')}

@@ -20,17 +20,11 @@ export function TemplateSampleVideo({
   active = false,
 }: Readonly<TemplateSampleVideoProps>) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [posterFailed, setPosterFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedPosterUrl, setFailedPosterUrl] = useState<string | null>(null);
   const sampleSrc = `/ad-video-samples/${templateId}.mp4`;
-
-  useEffect(() => {
-    setVideoFailed(false);
-  }, [sampleSrc]);
-
-  useEffect(() => {
-    setPosterFailed(false);
-  }, [posterUrl]);
+  const videoFailed = failedSrc === sampleSrc;
+  const posterFailed = failedPosterUrl === (posterUrl ?? null);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -40,6 +34,11 @@ export function TemplateSampleVideo({
     el.playbackRate = SAMPLE_PLAYBACK_RATE;
 
     if (active) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) return;
       const playPromise = typeof el.play === 'function' ? el.play() : undefined;
       if (playPromise && typeof playPromise.catch === 'function') {
         void playPromise.catch(() => undefined);
@@ -64,7 +63,7 @@ export function TemplateSampleVideo({
         loop
         muted
         playsInline
-        preload="auto"
+        preload="metadata"
         disablePictureInPicture
         aria-hidden="true"
         onLoadedMetadata={(event) => {
@@ -75,8 +74,10 @@ export function TemplateSampleVideo({
             el.currentTime = REST_FRAME_SECONDS;
           }
         }}
-        onError={() => setVideoFailed(true)}
-      />
+        onError={() => setFailedSrc(sampleSrc)}
+      >
+        <track kind="captions" />
+      </video>
     );
   }
 
@@ -86,7 +87,7 @@ export function TemplateSampleVideo({
         className="pv-choice-media"
         src={posterUrl}
         alt={alt}
-        onError={() => setPosterFailed(true)}
+        onError={() => setFailedPosterUrl(posterUrl)}
       />
     );
   }

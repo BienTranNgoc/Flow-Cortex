@@ -534,6 +534,8 @@
       "step3": "Generate video",
       "chooseHeading": "Choose an ad video format",
       "chooseAction": "Choose this format",
+      "previewSample": "Preview sample",
+      "stopPreview": "Stop preview",
       "back": "Back",
       "setupHeading": "Product details",
       "activeTemplatePill": "Format: {{name}}",

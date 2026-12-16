@@ -147,7 +147,7 @@ describe('AdVideoStartForm', () => {
     expect(
       await screen.findByRole('region', { name: 'Choose an ad video format' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save / })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save / })).toBeInTheDocument();
     expect(screen.queryByText('Shared with every member.')).not.toBeInTheDocument();
     expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Product name *')).not.toBeInTheDocument();
@@ -851,4 +851,57 @@ describe('AdVideoStartForm', () => {
       expect(screen.getByText('1 / 3 photos')).toBeInTheDocument();
     });
   });
+
+  it('labels AssetPickerField tablist via aria-labelledby without label htmlFor on the div', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await enterShowroom(user);
+
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
+    const tablist = screen.getByRole('tablist', { name: 'Background (optional)' });
+    const labelledBy = tablist.getAttribute('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    const labelEl = document.getElementById(labelledBy!);
+    expect(labelEl?.tagName).toBe('SPAN');
+    expect(document.querySelector(`label[for="${tablist.id}"]`)).toBeNull();
+  });
+
+  it.each([{ productDraft: undefined }, { productDraft: null }])(
+    'stays on Step 1 when location state has empty productDraft (%o)',
+    async (locationState) => {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+      stubApi({
+        ...TEMPLATES_ROUTE,
+        'GET /api/v1/workflows': { status: 200, body: [AD_VIDEO] },
+        'GET /api/v1/capabilities': {
+          status: 200,
+          body: {
+            mediaEnabled: true,
+            adVideoEnabled: true,
+            adVideoWorkflowId: AD_VIDEO_ID,
+          },
+        },
+        [`GET /api/v1/workflows/${AD_VIDEO_ID}`]: { status: 200, body: AD_VIDEO },
+      });
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter
+            initialEntries={[{ pathname: `/workflows/${AD_VIDEO_ID}`, state: locationState }]}
+          >
+            <Routes>
+              <Route path="/workflows/:id" element={<WorkflowDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Choose an ad video format' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText('Product name *')).not.toBeInTheDocument();
+    },
+  );
 });

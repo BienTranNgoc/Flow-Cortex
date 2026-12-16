@@ -206,6 +206,9 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
     startForm = (
       <AdVideoStartForm
         title={workflow?.name ?? t('workflow.detail.heading')}
+        headerActions={
+          workflow ? <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} /> : undefined
+        }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}

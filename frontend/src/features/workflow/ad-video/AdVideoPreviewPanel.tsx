@@ -45,6 +45,14 @@ export function AdVideoPreviewPanel({
   const { t } = useTranslation();
   const isMc = templateId === 'mc-v1';
   const musicOnly = !isMc && audioMode === 'music_only';
+  let audioLabel: string;
+  if (musicOnly) {
+    audioLabel = t('workflow.adVideo.audioMusicOnly');
+  } else if (voiceGender === 'female') {
+    audioLabel = t('workflow.adVideo.voiceFemale');
+  } else {
+    audioLabel = t('workflow.adVideo.voiceMale');
+  }
 
   return (
     <aside className="pv-preview-panel">
@@ -124,13 +132,7 @@ export function AdVideoPreviewPanel({
                 ? t('workflow.adVideo.previewMetaAudio')
                 : t('workflow.adVideo.previewMetaVoice')}
             </dt>
-            <dd>
-              {musicOnly
-                ? t('workflow.adVideo.audioMusicOnly')
-                : voiceGender === 'female'
-                  ? t('workflow.adVideo.voiceFemale')
-                  : t('workflow.adVideo.voiceMale')}
-            </dd>
+            <dd>{audioLabel}</dd>
           </div>
         </dl>
 

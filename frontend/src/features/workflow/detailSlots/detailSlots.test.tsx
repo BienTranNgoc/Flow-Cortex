@@ -52,19 +52,15 @@ describe('WorkflowDetailPage slots', () => {
     ['pv', false],
     ['w1', true],
   ])(
-    'mounts the expected slots (capabilities name %s: adVideo=%s)',
+    'mounts the header and after-start slots (capabilities name %s: adVideo=%s)',
     async (capabilityId, adVideo) => {
       await renderPage(capabilityId);
 
       const heading = (await screen.findByRole('heading', { level: 1 })).closest('.page-heading');
       expect(heading).not.toBeNull();
-      if (adVideo) {
-        expect(screen.queryByTestId('header-slot')).not.toBeInTheDocument();
-      } else {
-        const header = screen.getByTestId('header-slot');
-        expect(within(heading as HTMLElement).getByTestId('header-slot')).toBe(header);
-        expect(header).toHaveTextContent(`w1|${adVideo}`);
-      }
+      const header = screen.getByTestId('header-slot');
+      expect(within(heading as HTMLElement).getByTestId('header-slot')).toBe(header);
+      expect(header).toHaveTextContent(`w1|${adVideo}`);
 
       const afterStart = screen.getByTestId('after-start-slot');
       expect(afterStart).toHaveTextContent(`w1|${adVideo}`);

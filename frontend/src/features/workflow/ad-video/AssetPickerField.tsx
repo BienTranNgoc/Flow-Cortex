@@ -1,6 +1,7 @@
 import { CaretDown, CaretUp, Check, UploadSimple, X } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useObjectUrl } from './useProductDraftImages';
 
 export type AssetMode = 'preset' | 'upload' | 'note';
 
@@ -51,21 +52,9 @@ export function AssetPickerField({
 }: Readonly<AssetPickerFieldProps>) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
+  const uploadPreview = useObjectUrl(uploadedFile);
   const hasSelection = Boolean(selectedPresetId || uploadedFile || noteValue.trim());
   const [expanded, setExpanded] = useState(!collapsible || hasSelection);
-
-  useEffect(() => {
-    if (!uploadedFile || typeof URL.createObjectURL !== 'function') {
-      setUploadPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(uploadedFile);
-    setUploadPreview(url);
-    return () => {
-      if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-    };
-  }, [uploadedFile]);
 
   const handlePick = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
@@ -103,9 +92,16 @@ export function AssetPickerField({
       className={collapsible ? 'pv-field pv-collapsible-open' : 'pv-field'}
     >
       <div className="pv-field-header">
-        <label htmlFor={`${id}-tabs`}>{label}</label>
+        <span id={`${id}-label`} className="pv-field-label">
+          {label}
+        </span>
         <div className="pv-field-header-right">
-          <div id={`${id}-tabs`} className="pv-segmented" role="tablist" aria-label={label}>
+          <div
+            id={`${id}-tabs`}
+            className="pv-segmented"
+            role="tablist"
+            aria-labelledby={`${id}-label`}
+          >
             <button
               type="button"
               role="tab"
