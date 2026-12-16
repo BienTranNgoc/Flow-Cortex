@@ -114,7 +114,7 @@ final class StepFailureTaxonomy {
         add(rows, Category.VALIDATION, Source.SYSTEM, "duration_exceeded", "no_audio_stream", "speech_too_long",
                 "audio_alignment_out_of_range", "load_template_invalid_input", "load_template_missing_input",
                 "no_beats_detected", "drive_folder_missing", "drive_not_a_folder",
-                "too_many_segments_dropped");
+                "too_many_segments_dropped", "EMPTY_PROMPT");
         // The vendor refused the member's words or pictures: not the member's fault for the charge, so the source
         // is the provider and the step is refunded.
         add(rows, Category.VALIDATION, Source.PROVIDER, "image_refused");
@@ -126,7 +126,7 @@ final class StepFailureTaxonomy {
                 "workflow_call_child_incomplete", "workflow_call_child_connector_not_owner", "workflow_call_child_capability_off",
                 "load_template_not_found",
                 "load_template_invalid_template", "connector_url_outside_base_url", "connector_invalid_request",
-                "iterate_config_invalid", "image_config_invalid");
+                "iterate_config_invalid", "image_config_invalid", "llm_config_invalid");
         add(rows, Category.REVIEW_REJECTED, Source.USER, "APPROVAL_REJECTED");
         // Nobody decided: the charge is refunded, so the fault is not the member's.
         add(rows, Category.REVIEW_REJECTED, Source.SYSTEM, ReviewExpirySweep.CODE);
@@ -140,7 +140,7 @@ final class StepFailureTaxonomy {
         add(rows, Category.UNAVAILABLE, Source.SYSTEM, "media_disabled", "dub_disabled", "provider_busy",
                 "workflow_call_unavailable", "workflow_call_child_model_unresolved", "connector_member_suspended", "connector_turned_off",
                 "connector_not_connected", "connector_usage_disabled", "connector_reconnect_needed",
-                "drive_folder_no_access", "drive_reconnect_needed", "drive_scope_missing");
+                "drive_folder_no_access", "drive_reconnect_needed", "drive_scope_missing", "MODEL_UNRESOLVED");
         add(rows, Category.PROCESSING, Source.SYSTEM, "audio_extraction_failed", "audio_alignment_failed",
                 "workflow_call_child_failed", "workflow_call_child_cancelled", "separation_failed",
                 "diarization_failed", "beat_detection_failed", "iterate_item_failed", "sibling_failed",

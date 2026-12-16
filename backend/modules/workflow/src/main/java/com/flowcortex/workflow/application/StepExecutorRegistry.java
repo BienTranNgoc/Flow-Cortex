@@ -31,9 +31,10 @@ public class StepExecutorRegistry {
     StepExecutorRegistry(MediaJobs mediaJobs, TranslateStepExecutor translate, TtsStepExecutor tts,
             VendorJobLedger vendorLedger, VendorJobsProperties vendorJobs, WorkflowCallStepExecutor workflowCall,
             LoadTemplateStepExecutor loadTemplate, ConnectorCallStepExecutor connectorCall,
-            DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen) {
+            DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen,
+            LlmTextStepExecutor llmText) {
         this(withNestedSteps(withDubSteps(executors(mediaJobs, Clock.systemUTC(), vendorLedger, vendorJobs), translate,
-                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen));
+                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen, llmText));
     }
 
     public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
@@ -80,12 +81,14 @@ public class StepExecutorRegistry {
     }
 
     private static List<StepExecutor> withNestedSteps(List<StepExecutor> executors, StepExecutor workflowCall,
-            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen) {
+            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen,
+            StepExecutor llmText) {
         executors.add(workflowCall);
         executors.add(connectorCall);
         executors.add(driveRead);
         executors.add(iterate);
         executors.add(imageGen);
+        executors.add(llmText);
         return executors;
     }
 
@@ -177,7 +180,7 @@ public class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    /** The step types whose executor runs on the model the catalog resolves for them. */
     Set<String> modelRoutedTypes() {
         return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
                 .collect(Collectors.toUnmodifiableSet());

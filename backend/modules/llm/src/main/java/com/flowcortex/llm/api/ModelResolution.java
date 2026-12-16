@@ -36,6 +36,7 @@ public sealed interface ModelResolution {
         UNKNOWN_MODEL,
         NOT_IMPLEMENTED,
         PROVIDER_UNAVAILABLE,
-        DISABLED_MODEL
+        DISABLED_MODEL,
+        NO_MODEL_IN_TIER
     }
 }

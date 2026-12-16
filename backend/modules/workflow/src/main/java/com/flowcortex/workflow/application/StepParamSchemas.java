@@ -49,6 +49,7 @@ final class StepParamSchemas {
         declare(table, IterateStepConfig.TYPE, StepParamSchemas::iterate);
         declare(table, FetchVideoConfig.TYPE, StepParamSchemas::fetchVideo);
         declare(table, HumanSteps.QA_REVIEW, StepParamSchemas::qaReview);
+        declare(table, LlmTextStepExecutor.TYPE, StepParamSchemas::llmText);
         return Collections.unmodifiableMap(table);
     }
 
@@ -113,5 +114,17 @@ final class StepParamSchemas {
     /** The {@code qa.review} rule in {@link KnownStepTypes}: only {@code instruction}, text counted in code points. */
     private static StepParamSchema qaReview() {
         return StepParamSchema.closed(ParamField.text("instruction").withMaxLength(2000));
+    }
+
+    private static StepParamSchema llmText() {
+        return StepParamSchema.closed(
+                ParamField.text("prompt").withMaxLength(LlmTextConfig.MAX_PROMPT_LENGTH),
+                ParamField.text("systemInstruction").withMaxLength(LlmTextConfig.MAX_SYSTEM_INSTRUCTION_LENGTH),
+                ParamField.choice("outputFormat", List.of("text", "json")).withDefault("text"),
+                ParamField.json("responseSchema"),
+                new ParamField("temperature", ParamField.Kind.NUMBER, false, null, null, null, null, null, null,
+                        null, List.of()).between(0, 2).withDefault(LlmTextConfig.DEFAULT_TEMPERATURE),
+                ParamField.integer("maxOutputTokens").between(1, LlmTextConfig.MAX_OUTPUT_TOKENS)
+                        .withDefault(LlmTextConfig.DEFAULT_MAX_OUTPUT_TOKENS));
     }
 }
