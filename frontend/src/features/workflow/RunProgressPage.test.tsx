@@ -2008,7 +2008,7 @@ describe('RunProgressPage', () => {
 
       await user.click(await stopButton());
       expect(await screen.findByRole('dialog', { name: 'Stop this workflow?' })).toHaveTextContent(
-        "The current step will finish, then the run stops. Remaining steps won't run and won't be charged. Results of finished steps are kept.",
+        "The running step will be stopped as soon as possible. Remaining steps won't run and won't be charged. Results of finished steps are kept.",
       );
       expect(screen.getByRole('button', { name: 'Keep running' })).toHaveFocus();
       await user.click(screen.getByRole('button', { name: 'Keep running' }));
@@ -2552,7 +2552,7 @@ describe('RunProgressPage', () => {
 
     it.each([
       ['cancelled', 'Run cancelled', 'Stopped', 'stopped'],
-      ['cancelling', 'Stopping…', 'Stopping…', 'running'],
+      ['cancelling', 'Stopping…', 'Stopping…', 'stopped'],
     ])(
       'labels a %s ad video run as "%s" instead of Error',
       async (status, heading, badgeLabel, badgeState) => {
