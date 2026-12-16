@@ -126,7 +126,7 @@ class LlmTextPinRoutingIT extends AbstractWorkflowHttpIT {
     }
 
     private void replaceSingleStepConfig(UUID workflowId, String configJson) {
-        int updated = jdbcTemplate.update("UPDATE workflow_step SET config = ? WHERE workflow_id = ?",
+        int updated = jdbcTemplate.update("UPDATE workflow_step SET config = CAST(? AS jsonb) WHERE workflow_id = ?",
                 configJson, workflowId);
         assertThat(updated).isEqualTo(1);
     }
