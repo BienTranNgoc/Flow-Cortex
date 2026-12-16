@@ -10,6 +10,8 @@
 
 Trước khi nhập thông tin sản phẩm, thành viên có thể xem thử mẫu bằng cách rê chuột qua thẻ hoặc dùng nút **Xem thử mẫu** trên màn hình cảm ứng. Chạm lại nút để dừng. Chọn thẻ để tiếp tục. [Kiểm tra thao tác xem thử](testing.md#pv-ct-04)
 
+Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh xem trước. Tên vượt quá chiều rộng ô được rút gọn bằng dấu chấm lửng. Rê chuột lên tên để xem tên đầy đủ. [Kiểm tra chú thích ảnh](testing.md#pv-ct-06)
+
 ## Sơ đồ use case
 
 ![Use case tạo video quảng cáo](diagrams/images/use-case.svg)

@@ -14,11 +14,6 @@ import { MAX_IMAGES, type ImageProblem } from './adVideoUpload';
 export type ImageError =
   { kind: 'check'; problem: ImageProblem } | { kind: 'server'; message: string };
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 interface ProductImageDropzoneProps {
   files: File[];
   previewUrls: string[];
@@ -191,7 +186,6 @@ export function ProductImageDropzone({
                 </div>
                 <p className="pv-image-tile-caption" title={file.name}>
                   <span className="pv-image-tile-name">{file.name}</span>
-                  <span className="pv-image-tile-size">{formatBytes(file.size)}</span>
                 </p>
               </li>
             ))}

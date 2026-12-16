@@ -50,6 +50,12 @@ Chạm **Xem thử mẫu** để phát, chạm lần nữa để dừng, rồi c
 
 Sau khi đã thêm ảnh, rê chuột hoặc mở nút **Yêu cầu ảnh sản phẩm** bằng cảm ứng hay bàn phím. Kỳ vọng ghi chú nêu số lượng, định dạng và giới hạn dung lượng mà không mở trình chọn tệp. Nút **Thêm ảnh** vẫn đọc được hướng dẫn và thông báo lỗi khi có lỗi. [Kiểm tra ghi chú tải ảnh](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L195)
 
+### PV-CT-06
+
+Chọn hai ảnh có tên ngắn và dài. Mỗi chú thích chỉ chứa tên tệp và giữ tên đầy đủ trong thuộc tính `title`. [Kiểm tra nội dung chú thích](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L173)
+
+**Chưa tự động hóa.** Kiểm tra trên trình duyệt rằng tên dài rút gọn bằng dấu chấm lửng trên một dòng, các ô ảnh cao bằng nhau và lưới có ba cột từ 520 px.
+
 ## Integration test
 
 ### PV-IT-01

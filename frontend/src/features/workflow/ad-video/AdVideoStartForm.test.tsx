@@ -167,9 +167,11 @@ describe('AdVideoStartForm', () => {
     await enterShowroom(user);
     const picker = screen.getByLabelText(/Product image/);
 
-    await user.upload(picker, [image('front.png'), image('side.png')]);
-    expect(screen.getByText('front.png')).toBeInTheDocument();
-    expect(screen.getByText('side.png')).toBeInTheDocument();
+    const filenames = ['front.png', 'anh-mu-bao-hiem-royal-chinh-hang-goc-nghieng.png'];
+    await user.upload(picker, filenames.map((name) => image(name)));
+    for (const name of filenames) {
+      expect(screen.getByTitle(name).textContent).toBe(name);
+    }
     expect(screen.getByText('2 / 3 photos')).toBeInTheDocument();
 
     await user.upload(picker, [image('back.png')]);
