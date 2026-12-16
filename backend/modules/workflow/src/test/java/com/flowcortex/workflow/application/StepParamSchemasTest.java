@@ -11,7 +11,6 @@ import com.flowcortex.workflow.api.ParamField;
 import com.flowcortex.workflow.api.StepParamSchema;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,8 +25,13 @@ class StepParamSchemasTest {
     private static final String UUID_TEXT = UUID.randomUUID().toString();
     private static final String CONNECTOR = "\"connector\":\"notion-main\"";
     private static final String CONNECTOR_URL = "https://api.notion.com/v1/users";
-    private static final Set<String> DECLARED = Set.of("workflow.call", "connector.call", "drive.read", "iterate",
-            "fetch_video", "qa.review", "llm.text");
+    /** Every type the engine runs or a person decides: the registered ones, the nested ones and the two human ones. */
+    static final Set<String> ALL_TYPES = Set.of("echo", "fail", "generate_script", "generate_storyboard",
+            "generate_speech", "generate_keyframe", "generate_video", "lipsync_video", "fetch_video", "ingest_video",
+            "ingest_image", "probe", "extract_audio", "align_audio", "render_video", "separate_audio", "compose_dub",
+            "inspect", "contact_sheet", "detect_shots", "still", "flip", "reframe", "derive", "grade_match",
+            "concat_video", "caption_burn", "clean_overlay", "translate", "tts", "load_template", "workflow.call",
+            "connector.call", "drive.read", "iterate", "image.gen", "llm.text", "APPROVAL_CHECKPOINT", "qa.review");
 
     private static boolean ruleAccepts(String type, String config) {
         String fault = HumanSteps.QA_REVIEW.equals(type)
@@ -164,7 +168,9 @@ class StepParamSchemasTest {
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":51}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":\"3\"}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":2.5}", false);
-        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}", false);
+        // The rule runs first and keeps refusing a fractional spelling; the schema only reads it as the whole number.
+        assertThat(ruleAccepts("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}")).isFalse();
+        assertThat(schemaAccepts("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}")).isTrue();
         assertAlike("drive.read", "{\"folderFromInput\":\"yes\"}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"extra\":1}", false);
     }
@@ -319,33 +325,23 @@ class StepParamSchemasTest {
     }
 
     @Test
-    void everyOtherTypeReadsUndeclared() {
-        for (String type : List.of("echo", "translate", "generate_video", "lipsync_video", "APPROVAL_CHECKPOINT", "nope")) {
-            assertThat(StepParamSchemas.schemaOf(type)).isSameAs(StepParamSchema.undeclared());
-        }
+    void anUnknownOrNullTypeReadsUndeclared() {
+        assertThat(StepParamSchemas.schemaOf("nope")).isSameAs(StepParamSchema.undeclared());
         assertThat(StepParamSchemas.schemaOf(null)).isSameAs(StepParamSchema.undeclared());
     }
 
     @Test
-    void everyHoldableTypeHasExactlyOneSchemaAndOnlyTheSixAreDeclared() {
+    void everyOneOfThe39TypesIsDeclaredExactlyOnce() {
         Set<String> holdable = new HashSet<>(new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC())
                 .knownTypes());
         holdable.addAll(HumanSteps.TYPES);
-        holdable.addAll(List.of("workflow.call", "connector.call", "drive.read", "iterate", "translate", "tts",
-                "llm.text"));
-        List<String> declared = new ArrayList<>();
 
-        for (String type : holdable) {
-            StepParamSchema schema = StepParamSchemas.schemaOf(type);
-            assertThat(schema).as(type).isNotNull();
-            if (schema.declared()) {
-                declared.add(type);
-            }
+        assertThat(ALL_TYPES).hasSize(39);
+        assertThat(ALL_TYPES).containsAll(holdable);
+        for (String type : ALL_TYPES) {
+            assertThat(StepParamSchemas.schemaOf(type).declared()).as(type).isTrue();
         }
-
-        assertThat(declared).containsExactlyInAnyOrderElementsOf(DECLARED);
-        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(DECLARED);
-        assertThat(holdable).containsAll(StepParamSchemas.declaredTypes());
+        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(ALL_TYPES);
     }
 
     private static String url(int length) {

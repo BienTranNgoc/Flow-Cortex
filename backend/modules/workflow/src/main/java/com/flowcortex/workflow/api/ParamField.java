@@ -19,8 +19,10 @@ import java.util.Set;
  * @param maxLength longest {@link Kind#TEXT}, counted in Unicode code points
  * @param maxItems most items of a {@link Kind#LIST}, or entries of a {@link Kind#MAP}
  * @param defaultValue the value the executor uses when the key is absent, published only: the check never fills it in
- * @param closed whether an {@link Kind#OBJECT} refuses keys it does not declare
- * @param fields the declared keys of an {@link Kind#OBJECT}
+ * @param closed whether an {@link Kind#OBJECT}, or each item of a {@link Kind#LIST} with {@code fields}, refuses keys
+ *        it does not declare
+ * @param fields the declared keys of an {@link Kind#OBJECT}, or of each item of a {@link Kind#LIST} whose items are
+ *        objects
  */
 public record ParamField(String key, Kind kind, boolean required, List<String> choices, BigDecimal min,
         BigDecimal max, Integer maxLength, Integer maxItems, Object defaultValue, Boolean closed,
@@ -48,6 +50,12 @@ public record ParamField(String key, Kind kind, boolean required, List<String> c
         if (kind == Kind.CHOICE && (choices == null || choices.isEmpty())) {
             throw new IllegalArgumentException("param field '" + key + "' is a choice with no choices");
         }
+        if (!fields.isEmpty() && kind != Kind.OBJECT && kind != Kind.LIST) {
+            throw new IllegalArgumentException("param field '" + key + "' lists fields but is not an object or list");
+        }
+        if (kind == Kind.LIST && !fields.isEmpty() && choices != null) {
+            throw new IllegalArgumentException("param field '" + key + "' is a list with both item fields and choices");
+        }
         if (min != null && max != null && min.compareTo(max) > 0) {
             throw new IllegalArgumentException("param field '" + key + "' has min above max");
         }
@@ -61,6 +69,10 @@ public record ParamField(String key, Kind kind, boolean required, List<String> c
 
     public static ParamField integer(String key) {
         return of(key, Kind.INTEGER);
+    }
+
+    public static ParamField number(String key) {
+        return of(key, Kind.NUMBER);
     }
 
     public static ParamField bool(String key) {
@@ -84,6 +96,15 @@ public record ParamField(String key, Kind kind, boolean required, List<String> c
         return new ParamField(key, Kind.OBJECT, false, null, null, null, null, null, null, closed, List.of(fields));
     }
 
+    /**
+     * A list whose items are objects holding {@code fields}; {@code closed} refuses any other key in an item. With no
+     * {@code fields} it is a plain list that takes any items.
+     */
+    public static ParamField list(String key, boolean closed, ParamField... fields) {
+        return new ParamField(key, Kind.LIST, false, null, null, null, null, null, null,
+                fields.length == 0 ? null : closed, List.of(fields));
+    }
+
     public ParamField asRequired() {
         return new ParamField(key, kind, true, choices, min, max, maxLength, maxItems, defaultValue, closed, fields);
     }
@@ -91,6 +112,12 @@ public record ParamField(String key, Kind kind, boolean required, List<String> c
     public ParamField between(long lowest, long highest) {
         return new ParamField(key, kind, required, choices, BigDecimal.valueOf(lowest), BigDecimal.valueOf(highest),
                 maxLength, maxItems, defaultValue, closed, fields);
+    }
+
+    /** A lower bound with no upper one. */
+    public ParamField atLeast(long lowest) {
+        return new ParamField(key, kind, required, choices, BigDecimal.valueOf(lowest), max, maxLength, maxItems,
+                defaultValue, closed, fields);
     }
 
     public ParamField withMaxLength(int limit) {

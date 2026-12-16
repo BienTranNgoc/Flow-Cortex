@@ -4894,6 +4894,7 @@ export interface StepParamSchema {
 export interface StepPin {
   models: StepModelOption[];
   tiers: string[];
+  required: boolean;
 }
 
 /**

@@ -69,5 +69,7 @@ jobs:
             exit 1
           fi
 
+      # test_step_param_schemas.py drives each media handler's param reading with the params
+      # contracts/step-param-schemas.json publishes; the backend test of that file is in backend-ci.
       - name: Contract tests
-        run: uv run --frozen --no-build pytest tests/test_contracts.py
+        run: uv run --frozen --no-build pytest tests/test_contracts.py tests/test_step_param_schemas.py

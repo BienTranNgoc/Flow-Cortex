@@ -35,7 +35,8 @@ record StepTypeResponse(
     /**
      * One setting. {@code kind} is {@code text}, {@code integer}, {@code number}, {@code boolean}, {@code choice},
      * {@code list}, {@code map}, {@code object} or {@code json}. A limit that does not apply to the kind is
-     * {@code null}; {@code default} is a JSON scalar the executor uses when the key is absent.
+     * {@code null}; {@code default} is a JSON scalar the executor uses when the key is absent. {@code fields} holds
+     * the keys of an {@code object}, or of each item of a {@code list} whose items are objects.
      */
     @Schema(name = "ParamField")
     record ParamFieldResponse(
@@ -54,11 +55,15 @@ record StepTypeResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ParamFieldResponse> fields) {
     }
 
-    /** The models and tiers a step of the type may be pinned to. */
+    /**
+     * The models and tiers a step of the type may be pinned to. {@code required} is true when the step's config needs
+     * a {@code model} (a model is a pin key, so it is never a schema field).
+     */
     @Schema(name = "StepPin")
     record StepPinResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ModelOptionResponse> models,
-            @Schema(requiredMode = RequiredMode.REQUIRED) List<String> tiers) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<String> tiers,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean required) {
     }
 
     /** A model the type can run; the labels and the tier are display data an admin sets. */
@@ -99,7 +104,7 @@ record StepTypeResponse(
     static StepTypeResponse from(StepTypesView.Entry entry) {
         return new StepTypeResponse(entry.type(), schemaOf(entry.schema()),
                 new StepPinResponse(entry.models().stream().map(StepTypeResponse::optionOf).toList(),
-                        entry.tiers()),
+                        entry.tiers(), entry.pinRequired()),
                 entry.prices() == null ? null : tableOf(entry.prices()));
     }
 

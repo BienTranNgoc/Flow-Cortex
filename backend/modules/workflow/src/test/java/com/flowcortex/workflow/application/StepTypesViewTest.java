@@ -15,7 +15,6 @@ import com.flowcortex.credit.api.PricingUnit;
 import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.llm.api.ModelOption;
 import com.flowcortex.workflow.api.ParamField;
-import com.flowcortex.workflow.api.StepParamSchema;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -53,6 +52,18 @@ class StepTypesViewTest {
     }
 
     @Test
+    void onlyImageGenRequiresAModelPin() {
+        StepExecutorRegistry withImageGen = new StepExecutorRegistry(List.of(
+                new EchoStepExecutor(), executorOf("image.gen"), executorOf("llm.text")));
+        List<StepTypesView.Entry> entries = new StepTypesView(withImageGen, capabilityModels, credits).list();
+
+        assertThat(entry(entries, "image.gen").pinRequired()).isTrue();
+        assertThat(entries).filteredOn(candidate -> !candidate.type().equals("image.gen"))
+                .isNotEmpty().allSatisfy(candidate -> assertThat(candidate.pinRequired()).as(candidate.type())
+                        .isFalse());
+    }
+
+    @Test
     void listsRegisteredAndHumanTypesInNaturalStringOrder() {
         List<String> types = view.list().stream().map(StepTypesView.Entry::type).toList();
 
@@ -61,12 +72,14 @@ class StepTypesViewTest {
     }
 
     @Test
-    void declaredTypesCarryTheirSchemaAndTheRestAreUndeclared() {
+    void everyListedTypeCarriesItsDeclaredSchema() {
         List<StepTypesView.Entry> entries = view.list();
 
         assertThat(entry(entries, "drive.read").schema()).isEqualTo(StepParamSchemas.schemaOf("drive.read"));
         assertThat(entry(entries, "qa.review").schema()).isEqualTo(StepParamSchemas.schemaOf("qa.review"));
-        assertThat(entry(entries, "echo").schema()).isEqualTo(StepParamSchema.undeclared());
+        assertThat(entry(entries, "echo").schema()).isEqualTo(StepParamSchemas.schemaOf("echo"));
+        assertThat(entry(entries, "echo").schema().declared()).isTrue();
+        assertThat(entries).allSatisfy(entry -> assertThat(entry.schema().declared()).as(entry.type()).isTrue());
     }
 
     @Test

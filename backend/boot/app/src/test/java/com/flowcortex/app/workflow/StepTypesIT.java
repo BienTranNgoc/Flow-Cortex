@@ -71,7 +71,7 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void aDeclaredTypePublishesItsFieldsAndAnUndeclaredOneNone() {
+    void everyTypeIsDeclaredAndAMediaTypePublishesItsChoice() {
         List<Map<String, Object>> entries = read(loginAs(newUser("step-types-schema")));
 
         Map<String, Object> driveRead = entry(entries, "drive.read");
@@ -81,8 +81,24 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
         assertThat(((Number) maxFiles.get("min")).intValue()).isEqualTo(1);
         assertThat(((Number) maxFiles.get("max")).intValue()).isGreaterThanOrEqualTo(20);
         Map<String, Object> echo = entry(entries, "echo");
-        assertThat(map(echo.get("schema"))).containsEntry("declared", false).containsEntry("closed", false)
+        assertThat(map(echo.get("schema"))).containsEntry("declared", true).containsEntry("closed", false)
                 .containsEntry("fields", List.of());
+        assertThat(entries).allSatisfy(entry -> assertThat(map(entry.get("schema"))).containsEntry("declared", true));
+        Map<String, Object> stems = field(entry(entries, "separate_audio"), "stems");
+        assertThat(stems).containsEntry("kind", "choice").containsEntry("default", "no_vocals");
+        assertThat(stems.get("choices")).asList().containsExactly("vocals", "no_vocals", "both");
+    }
+
+    @Test
+    void onlyImageGenRequiresAModelPinAndItsSchemaNamesNoModel() {
+        List<Map<String, Object>> entries = read(loginAs(newUser("step-types-pin-required")));
+
+        assertThat(map(entry(entries, "image.gen").get("pin"))).containsEntry("required", true);
+        assertThat(list(map(entry(entries, "image.gen").get("schema")).get("fields")))
+                .extracting(field -> field.get("key")).doesNotContain("model", "tier");
+        assertThat(map(entry(entries, "llm.text").get("pin"))).containsEntry("required", false);
+        assertThat(entries).filteredOn(entry -> !"image.gen".equals(entry.get("type")))
+                .allSatisfy(entry -> assertThat(map(entry.get("pin"))).containsEntry("required", false));
     }
 
     @Test
@@ -146,7 +162,7 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
         assertThat(maxFiles).containsOnlyKeys(FIELD_KEYS)
                 .containsEntry("choices", null).containsEntry("maxLength", null).containsEntry("maxItems", null)
                 .containsEntry("closed", null).containsEntry("fields", List.of());
-        assertThat(map(entry(entries, "echo").get("pin"))).containsOnlyKeys("models", "tiers");
+        assertThat(map(entry(entries, "echo").get("pin"))).containsOnlyKeys("models", "tiers", "required");
     }
 
     @Test
