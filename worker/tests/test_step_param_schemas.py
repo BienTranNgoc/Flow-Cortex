@@ -16,7 +16,7 @@ import json
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from conftest import job_body
@@ -139,7 +139,7 @@ AFTER_FIRST_TOOL = {"align_audio.targetDurationSeconds"}
 
 
 def _snapshot() -> dict[str, Any]:
-    return json.loads(SNAPSHOT.read_text(encoding="utf-8"))["types"]
+    return cast(dict[str, Any], json.loads(SNAPSHOT.read_text(encoding="utf-8"))["types"])
 
 
 def _walk(fields: list[dict[str, Any]], prefix: str = "") -> list[tuple[str, dict[str, Any]]]:
@@ -159,7 +159,7 @@ def _walk(fields: list[dict[str, Any]], prefix: str = "") -> list[tuple[str, dic
 
 def _with(base: Mapping[str, Any], path: str, value: Any) -> dict[str, Any]:
     """`base` with the value at `path` set; `a.b` nests an object, `a[].b` a one-item list."""
-    out = json.loads(json.dumps(base))
+    out: dict[str, Any] = json.loads(json.dumps(base))
     if "[]." in path:
         key, inner = path.split("[].")
         items = out.get(key) or [{"x": 0.5, "y": 0.5, "w": 0.5, "h": 0.5}]
@@ -175,7 +175,7 @@ def _with(base: Mapping[str, Any], path: str, value: Any) -> dict[str, Any]:
 
 
 def _without(base: Mapping[str, Any], path: str) -> dict[str, Any]:
-    out = json.loads(json.dumps(base))
+    out: dict[str, Any] = json.loads(json.dumps(base))
     node = out
     *parents, last = path.split(".")
     for parent in parents:
@@ -403,7 +403,7 @@ def test_a_missing_required_key_is_refused(
 def _choices(step_type: str, path: str) -> list[str]:
     for candidate, field in _walk(_snapshot()[step_type]["fields"]):
         if candidate == path:
-            return field["choices"]
+            return cast(list[str], field["choices"])
     raise AssertionError(f"{step_type} declares no {path}")
 
 
