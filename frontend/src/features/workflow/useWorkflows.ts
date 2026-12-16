@@ -124,10 +124,7 @@ export function useStartAdVideoRunMutation(idempotencyKey?: string) {
   return useMutation({
     mutationFn: (body: AdVideoRunRequest) =>
       unwrap(
-        startAdVideoRun(
-          body,
-          idempotencyKey ? authHeaders({ 'Idempotency-Key': idempotencyKey }) : authHeaders(),
-        ),
+        startAdVideoRun(body, idempotencyKey ? withKey(idempotencyKey) : authHeaders()),
       ),
   });
 }

@@ -328,6 +328,22 @@ describe('AdVideoStartForm', () => {
     });
   });
 
+  it('sends autoApprove: true when Auto-approve mode is selected', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm();
+    await fillRequired(user);
+
+    await user.click(screen.getByRole('radio', { name: 'Auto-approve' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+
+    expect(await screen.findByText('Ad video run r1')).toBeInTheDocument();
+    const start = sent(calls).find((call) => call.path === '/api/v1/ad-videos/runs')!;
+    expect(start.body).toMatchObject({ autoApprove: true });
+  });
+
   it('disables mc-v1 by default until enabled by catalog', async () => {
     renderForm();
     const mcCard = await screen.findByRole('button', { name: /MC presents the product/ });

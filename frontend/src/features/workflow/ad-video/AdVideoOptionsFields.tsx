@@ -5,18 +5,22 @@ interface AdVideoAudioVoiceFieldsProps {
   templateId: AdVideoTemplateId;
   audioMode: 'voice_bgm' | 'music_only';
   voiceGender: VoiceGender;
+  autoApprove: boolean;
   disabled: boolean;
   onAudioModeChange: (next: 'voice_bgm' | 'music_only') => void;
   onVoiceGenderChange: (next: VoiceGender) => void;
+  onAutoApproveChange: (next: boolean) => void;
 }
 
 export function AdVideoAudioVoiceFields({
   templateId,
   audioMode,
   voiceGender,
+  autoApprove,
   disabled,
   onAudioModeChange,
   onVoiceGenderChange,
+  onAutoApproveChange,
 }: Readonly<AdVideoAudioVoiceFieldsProps>) {
   const { t } = useTranslation();
 
@@ -84,6 +88,38 @@ export function AdVideoAudioVoiceFields({
           </div>
         </div>
       )}
+      <div className="pv-inline-row">
+        <span id="pv-approval-mode-label" className="pv-inline-label">
+          {t('workflow.adVideo.approvalModeLabel')}
+        </span>
+        <div
+          className="pv-segmented"
+          role="radiogroup"
+          aria-labelledby="pv-approval-mode-label"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!autoApprove}
+            disabled={disabled}
+            className={!autoApprove ? 'pv-tab pv-tab--active' : 'pv-tab'}
+            onClick={() => onAutoApproveChange(false)}
+          >
+            {t('workflow.adVideo.approvalManual')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={autoApprove}
+            disabled={disabled}
+            className={autoApprove ? 'pv-tab pv-tab--active' : 'pv-tab'}
+            onClick={() => onAutoApproveChange(true)}
+          >
+            {t('workflow.adVideo.approvalAuto')}
+          </button>
+        </div>
+      </div>
+      {autoApprove && <p className="field-hint">{t('workflow.adVideo.approvalAutoHint')}</p>}
     </div>
   );
 }

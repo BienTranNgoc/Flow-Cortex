@@ -27,12 +27,22 @@ public record AdVideoRunRequest(
         @Size(max = 64) String backgroundPresetId,
         UUID backgroundUploadId,
         @Size(max = 500) String sceneNote,
-        @Pattern(regexp = "voice_bgm|music_only") String audioMode) {
+        @Pattern(regexp = "voice_bgm|music_only") String audioMode,
+        Boolean autoApprove) {
 
     public AdVideoRunRequest(String productName, String description, String cta, String price, String promotion,
             List<UUID> uploadIds, VideoConfig video, Boolean acknowledgeCost) {
         this(productName, description, cta, price, promotion, uploadIds, video, acknowledgeCost,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
+    }
+
+    public AdVideoRunRequest(String productName, String description, String cta, String price, String promotion,
+            List<UUID> uploadIds, VideoConfig video, Boolean acknowledgeCost, String templateId, String voiceGender,
+            String mcPresetId, UUID mcUploadId, String backgroundPresetId, UUID backgroundUploadId,
+            String sceneNote, String audioMode) {
+        this(productName, description, cta, price, promotion, uploadIds, video, acknowledgeCost,
+                templateId, voiceGender, mcPresetId, mcUploadId, backgroundPresetId, backgroundUploadId,
+                sceneNote, audioMode, null);
     }
 
     public record VideoConfig(@NotNull @Pattern(regexp = "9:16") String aspectRatio) {
@@ -83,7 +93,8 @@ public record AdVideoRunRequest(
 
     AdVideoDraft draft() {
         return AdVideoDraft.of(productName, description, cta, price, promotion, video.aspectRatio(),
-                templateId, voiceGender, mcPresetId, backgroundPresetId, sceneNote, audioMode);
+                templateId, voiceGender, mcPresetId, backgroundPresetId, sceneNote, audioMode,
+                Boolean.TRUE.equals(autoApprove));
     }
 
     private static boolean notBlankWhenPresent(String value) {

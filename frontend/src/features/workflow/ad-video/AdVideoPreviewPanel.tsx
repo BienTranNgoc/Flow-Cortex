@@ -11,6 +11,7 @@ interface AdVideoPreviewPanelProps {
   templateId?: AdVideoTemplateId;
   audioMode?: 'voice_bgm' | 'music_only';
   voiceGender?: VoiceGender;
+  autoApprove?: boolean;
   mcLabel?: string | null;
   mcPreviewUrl?: string | null;
   backgroundLabel?: string | null;
@@ -31,6 +32,7 @@ export function AdVideoPreviewPanel({
   templateId = 'showroom-v1',
   audioMode = 'voice_bgm',
   voiceGender = 'male',
+  autoApprove = false,
   mcLabel,
   mcPreviewUrl,
   backgroundLabel,
@@ -133,6 +135,14 @@ export function AdVideoPreviewPanel({
                 : t('workflow.adVideo.previewMetaVoice')}
             </dt>
             <dd>{audioLabel}</dd>
+          </div>
+          <div className="pv-preview-row">
+            <dt>{t('workflow.adVideo.previewMetaApproval')}</dt>
+            <dd>
+              {autoApprove
+                ? t('workflow.adVideo.approvalAuto')
+                : t('workflow.adVideo.approvalManual')}
+            </dd>
           </div>
         </dl>
 

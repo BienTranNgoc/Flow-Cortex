@@ -3937,6 +3937,7 @@ export interface AdVideoRunRequest {
   sceneNote?: string;
   /** @pattern voice_bgm|music_only */
   audioMode?: string;
+  autoApprove?: boolean;
 }
 
 export interface RedoAdVideoRequest {

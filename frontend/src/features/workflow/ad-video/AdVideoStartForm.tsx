@@ -149,6 +149,7 @@ export function AdVideoStartForm({
   const [templateId, setTemplateId] = useState<AdVideoTemplateId>(initialTemplateId);
   const [audioMode, setAudioMode] = useState<'voice_bgm' | 'music_only'>('voice_bgm');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('male');
+  const [autoApprove, setAutoApprove] = useState(false);
   const [mcMode, setMcMode] = useState<AssetMode>('preset');
   const [mcPresetId, setMcPresetId] = useState<string>('mc-nu-tre');
   const [mcFile, setMcFile] = useState<File | null>(null);
@@ -185,6 +186,7 @@ export function AdVideoStartForm({
     templateId,
     audioMode,
     voiceGender,
+    autoApprove,
     mcMode,
     mcPresetId,
     mcFile,
@@ -400,6 +402,9 @@ export function AdVideoStartForm({
     };
     if (templateId === 'showroom-v1' && audioMode === 'music_only') {
       payload.audioMode = 'music_only';
+    }
+    if (autoApprove) {
+      payload.autoApprove = true;
     }
     if (templateId === 'mc-v1') {
       if (mcUploadId) {
@@ -663,9 +668,11 @@ export function AdVideoStartForm({
                   templateId={templateId}
                   audioMode={audioMode}
                   voiceGender={voiceGender}
+                  autoApprove={autoApprove}
                   disabled={phase !== null}
                   onAudioModeChange={setAudioMode}
                   onVoiceGenderChange={setVoiceGender}
+                  onAutoApproveChange={setAutoApprove}
                 />
               </section>
 
@@ -713,6 +720,7 @@ export function AdVideoStartForm({
               templateId={templateId}
               audioMode={audioMode}
               voiceGender={voiceGender}
+              autoApprove={autoApprove}
               mcLabel={mcLabel}
               mcPreviewUrl={mcPreviewUrl}
               backgroundLabel={bgLabel}
