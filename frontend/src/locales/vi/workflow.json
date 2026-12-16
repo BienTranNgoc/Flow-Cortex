@@ -462,6 +462,16 @@
     "removeImage": "Xóa ảnh",
     "removeImageAt": "Xóa {{name}}",
     "imageCount": "{{count}} / {{max}} ảnh",
+    "imageFeedback": {
+      "partialSummary": "Đã thêm {{added}} ảnh. {{skipped}} tệp bị bỏ qua:",
+      "noneAddedSummary": "Không thể thêm {{skipped}} tệp đã chọn:",
+      "dismiss": "Đóng thông báo ảnh",
+      "reasonInvalidType": "sai định dạng (chỉ nhận .jpg, .jpeg, .png, .webp)",
+      "reasonEmpty": "tệp trống (0 byte)",
+      "reasonTooLarge": "vượt quá giới hạn {{max}} MB",
+      "reasonDuplicate": "ảnh đã có trong danh sách",
+      "reasonLimit": "vượt quá giới hạn tối đa {{max}} ảnh"
+    },
     "fileReady": "Sẵn sàng ({{size}})",
     "imagePreviewAlt": "Xem trước ảnh sản phẩm đã chọn",
     "previewHeading": "Xem trước 9:16",

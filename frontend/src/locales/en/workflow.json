@@ -462,6 +462,16 @@
     "removeImage": "Remove",
     "removeImageAt": "Remove {{name}}",
     "imageCount": "{{count}} / {{max}} photos",
+    "imageFeedback": {
+      "partialSummary": "Added {{added}} photo(s). Skipped {{skipped}} file(s):",
+      "noneAddedSummary": "Could not add {{skipped}} selected file(s):",
+      "dismiss": "Dismiss image notice",
+      "reasonInvalidType": "unsupported format (use .jpg, .jpeg, .png, or .webp)",
+      "reasonEmpty": "empty file (0 bytes)",
+      "reasonTooLarge": "exceeds the {{max}} MB size limit",
+      "reasonDuplicate": "already added",
+      "reasonLimit": "exceeds the maximum of {{max}} photo(s)"
+    },
     "fileReady": "Ready ({{size}})",
     "imagePreviewAlt": "Selected product photo preview",
     "previewHeading": "9:16 preview",

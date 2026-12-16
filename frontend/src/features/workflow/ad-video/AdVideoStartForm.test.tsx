@@ -177,10 +177,12 @@ describe('AdVideoStartForm', () => {
     expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
 
     await user.upload(picker, [image('extra.png')]);
-    expect(screen.getByText('At most 3 images per run.')).toBeInTheDocument();
+    expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
+    expect(screen.getByText('extra.png')).toBeInTheDocument();
+    expect(screen.getByText('exceeds the maximum of 3 photo(s)')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove extra.png' }));
-    expect(screen.queryByText('At most 3 images per run.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Dismiss image notice' }));
+    expect(screen.queryByText('extra.png')).not.toBeInTheDocument();
     expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
   });
 
@@ -213,8 +215,8 @@ describe('AdVideoStartForm', () => {
 
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
-    expect(await screen.findByRole('button', { name: 'Add photo' })).toHaveAccessibleDescription(
-      'Use .jpg, .jpeg, .png or .webp.',
+    expect(await screen.findByRole('button', { name: /Drag & drop|Choose photos/i })).toHaveAccessibleDescription(
+      /holiday\.avi.*unsupported format/,
     );
   });
 
@@ -273,7 +275,10 @@ describe('AdVideoStartForm', () => {
 
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
-    expect(screen.getByText('Use .jpg, .jpeg, .png or .webp.')).toBeInTheDocument();
+    expect(screen.getByText('holiday.avi')).toBeInTheDocument();
+    expect(
+      screen.getByText('unsupported format (use .jpg, .jpeg, .png, or .webp)'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });
@@ -287,11 +292,8 @@ describe('AdVideoStartForm', () => {
       image('huge.png', 11 * 1024 * 1024),
     ]);
 
-    expect(
-      screen.getByText(
-        'Files of this type must be at most 10 MB. Accepted: .jpg, .jpeg, .png, .webp.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('huge.png')).toBeInTheDocument();
+    expect(screen.getByText('exceeds the 10 MB size limit')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });

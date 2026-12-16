@@ -1,6 +1,8 @@
 import { CaretDown, CaretUp, Check, UploadSimple, X } from '@phosphor-icons/react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { classifyPickedImages, type PickImagesResult } from './adVideoUpload';
+import { rejectionReasonText } from './ProductImageDropzone';
 import { useObjectUrl } from './useProductDraftImages';
 
 export type AssetMode = 'preset' | 'upload' | 'note';
@@ -55,11 +57,32 @@ export function AssetPickerField({
   const uploadPreview = useObjectUrl(uploadedFile);
   const hasSelection = Boolean(selectedPresetId || uploadedFile || noteValue.trim());
   const [expanded, setExpanded] = useState(!collapsible || hasSelection);
+  const [dragOver, setDragOver] = useState(false);
+  const [pickFeedback, setPickFeedback] = useState<PickImagesResult | null>(null);
+
+  const applyFiles = (fileList: FileList | null) => {
+    if (disabled || !fileList || fileList.length === 0) return;
+    const result = classifyPickedImages([], Array.from(fileList), 1);
+    if (result.accepted[0]) {
+      onUploadFile(result.accepted[0]);
+    }
+    setPickFeedback(result.rejected.length > 0 ? result : null);
+  };
 
   const handlePick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
+    applyFiles(event.target.files);
     event.target.value = '';
-    if (file) onUploadFile(file);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragOver(false);
+    applyFiles(event.dataTransfer.files);
+  };
+
+  const handleModeChange = (next: AssetMode) => {
+    setPickFeedback(null);
+    onModeChange(next);
   };
 
   if (collapsible && !expanded) {
@@ -108,7 +131,7 @@ export function AssetPickerField({
               aria-selected={mode === 'preset'}
               className={mode === 'preset' ? 'pv-tab pv-tab--active' : 'pv-tab'}
               disabled={disabled}
-              onClick={() => onModeChange('preset')}
+              onClick={() => handleModeChange('preset')}
             >
               {t('workflow.adVideo.tabPreset')}
             </button>
@@ -118,7 +141,7 @@ export function AssetPickerField({
               aria-selected={mode === 'upload'}
               className={mode === 'upload' ? 'pv-tab pv-tab--active' : 'pv-tab'}
               disabled={disabled}
-              onClick={() => onModeChange('upload')}
+              onClick={() => handleModeChange('upload')}
             >
               {t('workflow.adVideo.tabUpload')}
             </button>
@@ -129,7 +152,7 @@ export function AssetPickerField({
                 aria-selected={mode === 'note'}
                 className={mode === 'note' ? 'pv-tab pv-tab--active' : 'pv-tab'}
                 disabled={disabled}
-                onClick={() => onModeChange('note')}
+                onClick={() => handleModeChange('note')}
               >
                 {t('workflow.adVideo.tabNote')}
               </button>
@@ -181,50 +204,108 @@ export function AssetPickerField({
       )}
 
       {mode === 'upload' && (
-        <div className="pv-dropzone">
-          <input
-            ref={inputRef}
-            id={`${id}-upload`}
-            className="pv-dropzone-input"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            tabIndex={-1}
-            onChange={handlePick}
-          />
-          {uploadedFile ? (
-            <div className="pv-image-item">
-              <div className="pv-image-thumb-wrap">
-                {uploadPreview && (
-                  <img src={uploadPreview} alt={uploadedFile.name} className="pv-dropzone-thumb" />
-                )}
+        <>
+          <div
+            className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!disabled) setDragOver(true);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDragOver(false);
+              }
+            }}
+            onDrop={handleDrop}
+          >
+            <input
+              ref={inputRef}
+              id={`${id}-upload`}
+              className="pv-dropzone-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              tabIndex={-1}
+              onChange={handlePick}
+            />
+            {uploadedFile ? (
+              <div className="pv-image-item">
+                <div className="pv-image-thumb-wrap">
+                  {uploadPreview && (
+                    <img
+                      src={uploadPreview}
+                      alt={uploadedFile.name}
+                      className="pv-dropzone-thumb"
+                    />
+                  )}
+                </div>
+                <div className="pv-dropzone-meta">
+                  <p className="pv-dropzone-filename">{uploadedFile.name}</p>
+                </div>
+                <button
+                  type="button"
+                  className="pv-image-remove pv-image-remove--inline"
+                  disabled={disabled}
+                  onClick={() => {
+                    onUploadFile(null);
+                    setPickFeedback(null);
+                  }}
+                  aria-label={t('workflow.adVideo.removeImageAt', { name: uploadedFile.name })}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
               </div>
-              <div className="pv-dropzone-meta">
-                <p className="pv-dropzone-filename">{uploadedFile.name}</p>
-              </div>
+            ) : (
               <button
                 type="button"
-                className="pv-image-remove pv-image-remove--inline"
+                className="pv-dropzone-empty"
                 disabled={disabled}
-                onClick={() => onUploadFile(null)}
-                aria-label={t('workflow.adVideo.removeImageAt', { name: uploadedFile.name })}
+                onClick={() => inputRef.current?.click()}
               >
-                <X size={16} aria-hidden="true" />
+                <UploadSimple size={20} aria-hidden="true" />
+                <span className="pv-dropzone-title">
+                  {t('workflow.adVideo.pickImageFromDevice')}
+                </span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="pv-dropzone-empty"
-              disabled={disabled}
-              onClick={() => inputRef.current?.click()}
+            )}
+          </div>
+          {pickFeedback && pickFeedback.rejected.length > 0 && (
+            <div
+              className="pv-image-feedback"
+              role={pickFeedback.addedCount === 0 ? 'alert' : undefined}
+              aria-live={pickFeedback.addedCount === 0 ? undefined : 'polite'}
             >
-              <UploadSimple size={20} aria-hidden="true" />
-              <span className="pv-dropzone-title">
-                {t('workflow.adVideo.pickImageFromDevice')}
-              </span>
-            </button>
+              <div className="pv-image-feedback-head">
+                <p className="pv-image-feedback-summary">
+                  {pickFeedback.addedCount > 0
+                    ? t('workflow.adVideo.imageFeedback.partialSummary', {
+                        added: pickFeedback.addedCount,
+                        skipped: pickFeedback.rejected.length,
+                      })
+                    : t('workflow.adVideo.imageFeedback.noneAddedSummary', {
+                        skipped: pickFeedback.rejected.length,
+                      })}
+                </p>
+                <button
+                  type="button"
+                  className="pv-image-feedback-close"
+                  onClick={() => setPickFeedback(null)}
+                  aria-label={t('workflow.adVideo.imageFeedback.dismiss')}
+                >
+                  <X size={14} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+              <ul className="pv-image-feedback-list">
+                {pickFeedback.rejected.map((item, idx) => (
+                  <li key={`${item.fileName}-${item.reason}-${idx}`}>
+                    <span className="pv-image-feedback-name">{item.fileName}</span>
+                    {' — '}
+                    <span>{rejectionReasonText(item, pickFeedback.maxImages, t)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-        </div>
+        </>
       )}
 
       {mode === 'note' && allowNote && onNoteChange && (

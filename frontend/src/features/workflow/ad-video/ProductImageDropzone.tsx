@@ -1,11 +1,32 @@
 import { Plus, UploadSimple, X } from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
 import type { ChangeEvent, DragEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAX_IMAGES, type ImageProblem } from './adVideoUpload';
+import {
+  MAX_IMAGES,
+  type ImageProblem,
+  type ImageRejection,
+  type PickImagesResult,
+} from './adVideoUpload';
 
 export type ImageError =
   | { kind: 'check'; problem: ImageProblem }
   | { kind: 'server'; message: string };
+
+export function rejectionReasonText(rejection: ImageRejection, maxImages: number, t: TFunction): string {
+  switch (rejection.reason) {
+    case 'invalid_type':
+      return t('workflow.adVideo.imageFeedback.reasonInvalidType');
+    case 'empty_file':
+      return t('workflow.adVideo.imageFeedback.reasonEmpty');
+    case 'too_large':
+      return t('workflow.adVideo.imageFeedback.reasonTooLarge', { max: rejection.maxMb ?? 10 });
+    case 'duplicate':
+      return t('workflow.adVideo.imageFeedback.reasonDuplicate');
+    case 'limit_exceeded':
+      return t('workflow.adVideo.imageFeedback.reasonLimit', { max: maxImages });
+  }
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -18,6 +39,8 @@ interface ProductImageDropzoneProps {
   dragOver: boolean;
   disabled: boolean;
   imageError: ImageError | null;
+  pickFeedback?: PickImagesResult | null;
+  onDismissFeedback?: () => void;
   restoringImages: boolean;
   unrestoredImages: number;
   fileInputRef: RefObject<HTMLInputElement>;
@@ -34,6 +57,8 @@ export function ProductImageDropzone({
   dragOver,
   disabled,
   imageError,
+  pickFeedback = null,
+  onDismissFeedback,
   restoringImages,
   unrestoredImages,
   fileInputRef,
@@ -44,7 +69,13 @@ export function ProductImageDropzone({
   onClearImage,
 }: Readonly<ProductImageDropzoneProps>) {
   const { t } = useTranslation();
-  const imageProblemId = imageError ? 'product-images-problem' : undefined;
+  const hasFeedback = Boolean(pickFeedback && pickFeedback.rejected.length > 0);
+  let imageProblemId: string | undefined;
+  if (imageError) {
+    imageProblemId = 'product-images-problem';
+  } else if (hasFeedback) {
+    imageProblemId = 'product-images-feedback';
+  }
 
   return (
     <div className="pv-field">
@@ -75,7 +106,11 @@ export function ProductImageDropzone({
           event.preventDefault();
           onDragOverChange(true);
         }}
-        onDragLeave={() => onDragOverChange(false)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            onDragOverChange(false);
+          }
+        }}
         onDrop={onDrop}
       >
         <input
@@ -155,6 +190,46 @@ export function ProductImageDropzone({
           </ul>
         )}
       </div>
+      {pickFeedback && pickFeedback.rejected.length > 0 && (
+        <div
+          id="product-images-feedback"
+          className="pv-image-feedback"
+          role={pickFeedback.addedCount === 0 ? 'alert' : undefined}
+          aria-live={pickFeedback.addedCount === 0 ? undefined : 'polite'}
+        >
+          <div className="pv-image-feedback-head">
+            <p className="pv-image-feedback-summary">
+              {pickFeedback.addedCount > 0
+                ? t('workflow.adVideo.imageFeedback.partialSummary', {
+                    added: pickFeedback.addedCount,
+                    skipped: pickFeedback.rejected.length,
+                  })
+                : t('workflow.adVideo.imageFeedback.noneAddedSummary', {
+                    skipped: pickFeedback.rejected.length,
+                  })}
+            </p>
+            {onDismissFeedback && (
+              <button
+                type="button"
+                className="pv-image-feedback-close"
+                onClick={onDismissFeedback}
+                aria-label={t('workflow.adVideo.imageFeedback.dismiss')}
+              >
+                <X size={14} weight="bold" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <ul className="pv-image-feedback-list">
+            {pickFeedback.rejected.map((item, idx) => (
+              <li key={`${item.fileName}-${item.reason}-${idx}`}>
+                <span className="pv-image-feedback-name">{item.fileName}</span>
+                {' — '}
+                <span>{rejectionReasonText(item, pickFeedback.maxImages, t)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {imageError && (
         <div id="product-images-problem" className="field-error" role="alert">
           <p>

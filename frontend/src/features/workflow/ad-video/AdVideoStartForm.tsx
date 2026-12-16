@@ -37,14 +37,16 @@ import {
   type VoiceGender,
 } from './adVideoPresets';
 import {
+  classifyPickedImages,
   createMultiUpload,
   firstImageProblem,
+  MAX_IMAGES,
   MultiUploadError,
   type ImageProblem,
   type MultiUploadPhase,
+  type PickImagesResult,
 } from './adVideoUpload';
 import {
-  mergeUniqueFiles,
   readInitialDraft,
   TEXT_FIELDS,
   useObjectUrl,
@@ -159,6 +161,7 @@ export function AdVideoStartForm({
   const [blankFieldKey, setBlankFieldKey] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [imageError, setImageError] = useState<ImageError | null>(null);
+  const [pickFeedback, setPickFeedback] = useState<PickImagesResult | null>(null);
   const [phase, setPhase] = useState<MultiUploadPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -232,10 +235,11 @@ export function AdVideoStartForm({
 
   const applyPickedFiles = (fileList: FileList | null) => {
     if (phase || !fileList || fileList.length === 0) return;
-    const merged = mergeUniqueFiles(files, Array.from(fileList));
-    setFiles(merged);
+    const result = classifyPickedImages(files, Array.from(fileList), MAX_IMAGES);
+    setFiles(result.accepted);
     setFailure(null);
-    setImageError(asCheck(firstImageProblem(merged)));
+    setPickFeedback(result.rejected.length > 0 ? result : null);
+    setImageError(result.accepted.length > 0 ? asCheck(firstImageProblem(result.accepted)) : null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -256,6 +260,7 @@ export function AdVideoStartForm({
     const next = files.filter((_, i) => i !== index);
     setFiles(next);
     setFailure(null);
+    setPickFeedback(null);
     setImageError(next.length > 0 ? asCheck(firstImageProblem(next)) : null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -266,6 +271,7 @@ export function AdVideoStartForm({
     if (phase) return;
     setFiles([]);
     setImageError(null);
+    setPickFeedback(null);
     setFailure(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -301,6 +307,7 @@ export function AdVideoStartForm({
     setFailure(null);
     setBlankFieldKey(null);
     setImageError(null);
+    setPickFeedback(null);
     onIncomplete(null);
   };
 
@@ -518,6 +525,8 @@ export function AdVideoStartForm({
                   dragOver={dragOver}
                   disabled={phase !== null}
                   imageError={imageError}
+                  pickFeedback={pickFeedback}
+                  onDismissFeedback={() => setPickFeedback(null)}
                   restoringImages={restoringImages}
                   unrestoredImages={unrestoredImages}
                   fileInputRef={fileInputRef}
