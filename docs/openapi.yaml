@@ -22184,8 +22184,11 @@ components:
           type: array
           items:
             type: string
+        required:
+          type: boolean
       required:
       - models
+      - required
       - tiers
     StepPriceRow:
       type: object
