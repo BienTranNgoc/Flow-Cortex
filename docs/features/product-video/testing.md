@@ -42,6 +42,10 @@ Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng 
 
 Điền dữ liệu hợp lệ và mô phỏng tải ảnh thành công. Kỳ vọng tạo upload trước, gửi yêu cầu khởi chạy với mã upload và tỉ lệ 9:16 rồi mở trang lượt chạy. [Khởi chạy](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L277)
 
+### PV-CT-04
+
+Chạm **Xem thử mẫu** để phát, chạm lần nữa để dừng, rồi chạm thẻ để chọn mẫu. Kỳ vọng chỉ thao tác cuối chọn mẫu để tiếp tục, kể cả khi thiết bị bật giảm chuyển động. [Kiểm tra thao tác cảm ứng](../../../frontend/src/features/workflow/ad-video/TemplateSampleVideo.test.tsx#L118)
+
 ## Integration test
 
 ### PV-IT-01

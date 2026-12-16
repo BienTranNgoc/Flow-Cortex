@@ -412,14 +412,16 @@ export function AdVideoStartForm({
 
   return (
     <div className="pv-wizard">
-      <div className="pv-wizard-topbar">
-        {title && <PageHeading title={title} actions={headerActions} />}
-        <AdVideoStepper
-          step={step}
-          onBackToChoose={() => setStep('choose')}
-          disabled={phase !== null}
-        />
-      </div>
+      {title && (
+        <div className="pv-wizard-header">
+          <PageHeading title={title} actions={headerActions} />
+        </div>
+      )}
+      <AdVideoStepper
+        step={step}
+        onBackToChoose={() => setStep('choose')}
+        disabled={phase !== null}
+      />
 
       {step === 'choose' ? (
         <TemplateChoiceStep

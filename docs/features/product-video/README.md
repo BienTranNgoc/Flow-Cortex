@@ -8,6 +8,8 @@
 - **Luồng thay thế** — Thành viên có thể sửa kịch bản trước khi duyệt. Hệ thống lưu bản sửa mới và yêu cầu duyệt đúng bản hiện tại. Nếu thao tác duyệt dùng phiên bản đã cũ, API trả `409`. Nếu một clip lỗi, backend ghi lỗi gốc, yêu cầu hủy nhánh còn lại và bỏ qua kết quả đến muộn.
 - **Kết quả** — Thành viên xem video quảng cáo dài 10 giây khi kết xuất thành công. [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
 
+Trước khi nhập thông tin sản phẩm, thành viên có thể xem thử mẫu bằng cách rê chuột qua thẻ hoặc dùng nút **Xem thử mẫu** trên màn hình cảm ứng. Chạm lại nút để dừng. Chọn thẻ để tiếp tục. [Kiểm tra thao tác xem thử](testing.md#pv-ct-04)
+
 ## Sơ đồ use case
 
 ![Use case tạo video quảng cáo](diagrams/images/use-case.svg)
