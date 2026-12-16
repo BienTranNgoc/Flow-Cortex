@@ -26,10 +26,13 @@ import type {
 } from '@flow-cortex/api-client';
 import type { ExploreSort } from './exploreSearchParams';
 import { mergePages } from './mergePages';
+import { isHiddenAdVideoWorkflow } from '../workflow/ad-video/adVideoSchemas';
+import { useCapabilitiesQuery } from '../workflow/useCapabilities';
 
 export const MARKETPLACE_PAGE_SIZE = 20;
 export const ROW_SIZE = 4;
 export const SIMILAR_LIMIT = 8;
+const HIDDEN_AD_VIDEO_BUFFER = 2;
 
 const MARKETPLACE_KEY = ['marketplace'] as const;
 const COUNTS_KEY = ['workflows', 'counts'] as const;
@@ -74,17 +77,35 @@ function browseParams(filters: BrowseFilters, page: number): ListMarketplaceWork
   };
 }
 
-/** The pages as one list without a repeated workflow, and the total the first page reported. */
-function mergedPages(data: InfiniteData<MarketplacePageResponse, number>) {
+type AdVideoCapabilities = {
+  adVideoEnabled?: boolean | undefined;
+  adVideoWorkflowId?: string | undefined;
+};
+
+function visibleMarketplaceItems<T extends { workflow: { id?: string | undefined } }>(
+  items: T[],
+  capabilities?: AdVideoCapabilities,
+): T[] {
+  return items.filter((item) => !isHiddenAdVideoWorkflow(item.workflow.id, capabilities));
+}
+
+function mergedPages(
+  data: InfiniteData<MarketplacePageResponse, number>,
+  capabilities?: AdVideoCapabilities,
+) {
+  const raw = mergePages(data.pages);
+  const items = visibleMarketplaceItems(raw, capabilities);
+  const removed = raw.length - items.length;
   return {
-    items: mergePages(data.pages),
-    total: data.pages[0]?.meta.total ?? 0,
+    items,
+    total: Math.max(0, (data.pages[0]?.meta.total ?? 0) - removed),
   };
 }
 
 /** The catalogue 20 at a time: `fetchNextPage` while `hasNextPage`. */
 export function useMarketplaceBrowse(filters: BrowseFilters) {
   const { enabled = true, ...key } = filters;
+  const capabilities = useCapabilitiesQuery().data;
   return useInfiniteQuery({
     queryKey: [...MARKETPLACE_KEY, 'browse', key],
     queryFn: ({ pageParam }) =>
@@ -92,25 +113,32 @@ export function useMarketplaceBrowse(filters: BrowseFilters) {
     initialPageParam: 0,
     getNextPageParam: ({ meta }) =>
       (meta.page + 1) * meta.size < meta.total ? meta.page + 1 : undefined,
-    select: mergedPages,
+    select: (data) => mergedPages(data, capabilities),
     enabled,
   });
 }
 
 export function useRecommended(limit: number, enabled = true) {
+  const capabilities = useCapabilitiesQuery().data;
   return useQuery({
     queryKey: [...MARKETPLACE_KEY, 'recommended', limit],
-    queryFn: () => unwrap(listRecommendedWorkflows({ limit }, authHeaders())),
-    select: (response) => response.data,
+    queryFn: () =>
+      unwrap(listRecommendedWorkflows({ limit: limit + HIDDEN_AD_VIDEO_BUFFER }, authHeaders())),
+    select: (response) => visibleMarketplaceItems(response.data, capabilities).slice(0, limit),
     enabled,
   });
 }
 
 export function useSimilar(workflowId: string, limit: number = SIMILAR_LIMIT) {
+  const capabilities = useCapabilitiesQuery().data;
   return useQuery({
     queryKey: [...MARKETPLACE_KEY, 'similar', workflowId, limit],
-    queryFn: () => unwrap(listSimilarWorkflows(workflowId, { limit }, authHeaders())),
-    select: (response): MarketplaceItem[] => response.data,
+    queryFn: () =>
+      unwrap(
+        listSimilarWorkflows(workflowId, { limit: limit + HIDDEN_AD_VIDEO_BUFFER }, authHeaders()),
+      ),
+    select: (response): MarketplaceItem[] =>
+      visibleMarketplaceItems(response.data, capabilities).slice(0, limit),
     enabled: Boolean(workflowId),
   });
 }
@@ -137,6 +165,7 @@ function nextSavedPage(
 
 /** The member's saved workflows, newest saved first, 20 at a time. */
 export function useSavedWorkflows(enabled = true) {
+  const capabilities = useCapabilitiesQuery().data;
   return useInfiniteQuery({
     queryKey: SAVED_KEY,
     queryFn: ({ pageParam }) =>
@@ -145,10 +174,16 @@ export function useSavedWorkflows(enabled = true) {
       ),
     initialPageParam: 0,
     getNextPageParam: nextSavedPage,
-    select: (data) => ({
-      items: mergePages(data.pages),
-      total: savedTotal(data.pages[0]?.meta) ?? data.pages[0]?.data.length ?? 0,
-    }),
+    select: (data) => {
+      const raw = mergePages(data.pages);
+      const items = visibleMarketplaceItems(raw, capabilities);
+      const removed = raw.length - items.length;
+      const rawTotal = savedTotal(data.pages[0]?.meta) ?? data.pages[0]?.data.length ?? 0;
+      return {
+        items,
+        total: Math.max(0, rawTotal - removed),
+      };
+    },
     enabled,
   });
 }
