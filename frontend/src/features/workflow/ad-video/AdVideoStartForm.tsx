@@ -436,19 +436,15 @@ export function AdVideoStartForm({
       ) : (
         <div className="pv-setup-step">
           <div className="pv-setup-header">
-            <div className="pv-setup-header-left">
-              <button
-                type="button"
-                className="pv-back-btn"
-                disabled={phase !== null}
-                onClick={() => setStep('choose')}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span>{t('workflow.adVideo.wizard.back')}</span>
-              </button>
-              <span className="pv-setup-divider" aria-hidden="true" />
-              <h2 className="pv-setup-title">{t('workflow.adVideo.wizard.setupHeading')}</h2>
-            </div>
+            <button
+              type="button"
+              className="pv-back-btn"
+              disabled={phase !== null}
+              onClick={() => setStep('choose')}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t('workflow.adVideo.wizard.back')}</span>
+            </button>
             <span className="pv-pill pv-pill--accent">
               <FilmSlate size={14} aria-hidden="true" />
               <span>
@@ -468,9 +464,9 @@ export function AdVideoStartForm({
           >
             <div className="pv-studio-card pv-form">
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {t('workflow.adVideo.wizard.productSection')}
-                </h3>
+                </h2>
                 {TEXT_FIELDS.map((field) => (
                   <div className="pv-field" key={field.id}>
                     <div className="pv-field-header">
@@ -534,11 +530,11 @@ export function AdVideoStartForm({
               <hr className="pv-section-rule" />
 
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {templateId === 'mc-v1'
                     ? t('workflow.adVideo.wizard.mcStyleSection')
                     : t('workflow.adVideo.wizard.showroomStyleSection')}
-                </h3>
+                </h2>
                 {templateId === 'mc-v1' && (
                   <AssetPickerField
                     id="pv-mc"

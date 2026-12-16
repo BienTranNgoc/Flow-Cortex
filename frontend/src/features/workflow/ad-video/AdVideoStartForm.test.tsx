@@ -192,6 +192,50 @@ describe('AdVideoStartForm', () => {
     expect(screen.getByLabelText(/Product image/)).toHaveAttribute('tabindex', '-1');
   });
 
+  it('shows image upload requirements on hover, touch, and keyboard after adding an image', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await enterShowroom(user);
+
+    const input = screen.getByLabelText('Product image *');
+    await user.upload(input, [image('front.png')]);
+    const openFilePicker = vi.spyOn(input, 'click');
+    const help = screen.getByRole('button', { name: 'Image upload requirements' });
+    const addPhoto = screen.getByRole('button', { name: 'Add photo' });
+    const requirements = 'Supports JPG, PNG, or WebP, up to 10 MB each.';
+    const note = screen.getByText(requirements);
+
+    expect(note).not.toBeVisible();
+    expect(input).toHaveAccessibleDescription(requirements);
+    expect(addPhoto).toHaveAccessibleDescription(requirements);
+
+    await user.hover(help);
+    expect(note).toBeVisible();
+    await user.hover(note);
+    expect(note).toBeVisible();
+    await user.unhover(note);
+    expect(note).not.toBeVisible();
+
+    await user.pointer({ keys: '[TouchA]', target: help });
+    expect(help).toHaveAttribute('aria-expanded', 'true');
+    expect(note).toBeVisible();
+    await user.pointer({ keys: '[TouchA]', target: screen.getByText('1 / 3 photos') });
+    expect(note).not.toBeVisible();
+
+    help.focus();
+    await user.keyboard('{Enter}');
+    expect(note).toBeVisible();
+    await user.keyboard(' ');
+    expect(note).not.toBeVisible();
+    await user.keyboard(' ');
+    expect(note).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(help).toHaveFocus();
+    expect(help).toHaveAttribute('aria-expanded', 'false');
+    expect(note).not.toBeVisible();
+    expect(openFilePicker).not.toHaveBeenCalled();
+  });
+
   it('ties the image error to the visible picker button', async () => {
     const user = userEvent.setup();
     renderForm();
@@ -214,7 +258,7 @@ describe('AdVideoStartForm', () => {
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
     expect(await screen.findByRole('button', { name: 'Add photo' })).toHaveAccessibleDescription(
-      'Use .jpg, .jpeg, .png or .webp.',
+      'Use .jpg, .jpeg, .png or .webp. Supports JPG, PNG, or WebP, up to 10 MB each.',
     );
   });
 
@@ -374,9 +418,7 @@ describe('AdVideoStartForm', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('button', { name: /Product showroom/ })).toBeInTheDocument();
-    expect(
-      calls.filter((call) => call.path === '/api/v1/ad-videos/templates'),
-    ).toHaveLength(2);
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/templates')).toHaveLength(2);
   });
 
   it('preserves product draft when going Back to Step 1 and switching to mc-v1', async () => {
@@ -429,7 +471,7 @@ describe('AdVideoStartForm', () => {
     await fillRequired(user);
 
     await user.click(screen.getByRole('radio', { name: 'Music only' }));
-    const preview = screen.getByRole('region', { name: '9:16 preview' });
+    const preview = screen.getByRole('region', { name: 'Preview' });
     expect(within(preview).getByText('Music only')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Customize' }));
@@ -477,9 +519,7 @@ describe('AdVideoStartForm', () => {
 
     expect(await screen.findByText('Ad video run r1')).toBeInTheDocument();
     expect(sent(calls).filter((call) => call.path === '/api/v1/uploads')).toHaveLength(2);
-    expect(sent(calls).filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(
-      1,
-    );
+    expect(sent(calls).filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(1);
   });
 
   it('shows a 503 from the run start on the form', async () => {
@@ -510,9 +550,7 @@ describe('AdVideoStartForm', () => {
     it('renders minimalist Vietnamese template cards on Step 1', async () => {
       renderForm();
 
-      expect(
-        await screen.findByRole('button', { name: /Showroom sản phẩm/ }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /Showroom sản phẩm/ })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /MC giới thiệu sản phẩm/ })).toBeInTheDocument();
       expect(screen.queryByText(/5s MC/)).not.toBeInTheDocument();
     });
@@ -528,7 +566,7 @@ describe('AdVideoStartForm', () => {
       expect(screen.getByRole('button', { name: 'Quay lại' })).toBeInTheDocument();
       expect(screen.getByLabelText('Tên sản phẩm *')).toBeInTheDocument();
       expect(screen.getByLabelText('Mô tả *')).toBeInTheDocument();
-      const picker = screen.getByLabelText('Ảnh sản phẩm (JPG/PNG/WebP, tối đa 10 MB) *');
+      const picker = screen.getByLabelText('Ảnh sản phẩm *');
 
       await user.upload(picker, [image('front.png')]);
 
@@ -596,12 +634,12 @@ describe('AdVideoStartForm', () => {
     expect(await screen.findByLabelText('Product name *')).toHaveValue('Warm Flask');
     expect(screen.getByLabelText('Description *')).toHaveValue('Keeps coffee hot 12h.');
 
-    const preview = screen.getByRole('region', { name: '9:16 preview' });
+    const preview = screen.getByRole('region', { name: 'Preview' });
     expect(within(preview).getByText('Warm Flask')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '7-step pipeline' })).not.toBeInTheDocument();
     expect(await screen.findByText('~700 credits')).toBeInTheDocument();
 
-    const picker = screen.getByLabelText('Product image (JPG/PNG/WebP, ≤ 10 MB) *');
+    const picker = screen.getByLabelText('Product image *');
     await user.upload(picker, [image('bottle.png')]);
     expect(screen.getByText('bottle.png')).toBeInTheDocument();
 
