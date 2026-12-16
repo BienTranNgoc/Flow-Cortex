@@ -1,0 +1,535 @@
+/* Workflow builder: list of steps and the step panel. Theme tokens only. */
+
+.wb-page {
+  max-width: var(--content-max, 1440px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.wb-page .page-heading {
+  margin-bottom: 0;
+}
+
+/* Phone widths: the panel opens below the list. */
+.wb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .wb-layout:has(.wb-panel) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.wb-list,
+.wb-panel {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+}
+
+.wb-list__head,
+.wb-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.wb-list__title,
+.wb-panel__title {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.wb-panel__type {
+  margin-left: 0.5rem;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.wb-list button,
+.wb-panel button,
+.wb-settings button,
+.wb-dialog button {
+  margin-right: 0;
+}
+
+.wb-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+}
+
+.wb-step[aria-current='true'] {
+  border-color: var(--primary);
+}
+
+.wb-step__order {
+  min-width: 1.5rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-step__name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wb-step__type {
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* The mark carries text, so remote steps are not told apart by colour alone. */
+.wb-step__remote {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.wb-step__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.wb-step__actions button[aria-disabled='true'] {
+  border-color: var(--paper-3);
+  background: var(--paper-3);
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+
+.wb-refusal {
+  margin: 0.5rem 0;
+  color: var(--red);
+}
+
+.wb-refusal__server,
+.wb-refusal__entry {
+  display: block;
+  color: var(--ink-2);
+}
+
+.wb-refusal__entry {
+  color: var(--red);
+}
+
+.wb-refusal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wb-refusal-row .wb-refusal {
+  flex: 1 1 12rem;
+}
+
+.wb-conflict,
+.wb-readers__list,
+.wb-name-readers {
+  margin: 0.5rem 0;
+}
+
+.wb-readers__list,
+.wb-name-readers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-readers__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.wb-conflict__value {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-family: ui-monospace, monospace;
+}
+
+.wb-conflict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wb-unsaved__text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font-family: ui-monospace, monospace;
+}
+
+.wb-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wb-settings__rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wb-settings__rename input {
+  min-height: var(--target-min);
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.wb-settings__rename input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.wb-config__text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.wb-config__text[aria-invalid='true'],
+.wb-page .field input[aria-invalid='true'],
+.wb-dialog .field input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.wb-page .field,
+.wb-dialog .field {
+  max-width: none;
+}
+
+.wb-dialog {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(28rem, calc(100vw - 2rem));
+  max-height: min(80svh, 45rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.wb-dialog--wide {
+  max-width: min(40rem, calc(100vw - 2rem));
+}
+
+.wb-dialog::backdrop {
+  background: color-mix(in srgb, var(--shadow-color) 60%, transparent);
+}
+
+.wb-dialog__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.wb-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.wb-palette__fields {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .wb-palette__fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.wb-palette__count {
+  display: block;
+  margin: 0 0 0.5rem;
+  color: var(--ink-3);
+}
+
+.wb-palette__group {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+
+.wb-palette__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-palette__type[aria-disabled='true'] {
+  border-color: var(--paper-3);
+  background: var(--paper-3);
+  color: var(--ink-4);
+  cursor: progress;
+}
+
+/* List and Canvas switch: the pressed button is marked by its fill and edge as well as by aria-pressed. */
+.wb-view {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin-inline: 0;
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.wb-view button[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.wb-history {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.wb-history button[aria-disabled='true'] {
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+
+.wb-save-status {
+  margin: 0 auto 0 0;
+  font-size: 0.9rem;
+}
+
+.wb-status {
+  display: block;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+/* The warning is told by its words and its edge, never by colour alone. */
+.wb-status--warn {
+  padding-inline-start: 0.5rem;
+  border-inline-start: 3px solid var(--red);
+  color: var(--ink);
+}
+
+.wb-readiness {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.wb-readiness__faults {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.wb-readiness__faults li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wb-publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.wb-publish__reason,
+.wb-palette__off {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.wb-palette__off {
+  display: block;
+}
+
+.wb-shortcuts {
+  margin: 0;
+}
+
+.wb-shortcuts__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.wb-shortcuts__row dt,
+.wb-shortcuts__row dd {
+  margin: 0;
+}
+
+.wb-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 14rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+}
+
+.wb-picker__option {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit-min, 2.75rem);
+  padding: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wb-picker__option:hover {
+  background: var(--primary-soft);
+}
+
+.wb-picker__option[aria-selected='true'] {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--primary-soft);
+}
+
+.wb-picker__empty {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--ink-2);
+}
+
+.wb-problems {
+  margin: 0.5rem 0;
+}
+
+.wb-problems__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-problems__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.wb-problems__ref {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.wb-problems__row button {
+  min-height: var(--hit-min, 2.75rem);
+}
+
+.wb-list__fold {
+  margin-top: 0.75rem;
+}
+
+.wb-list__fold > summary {
+  min-height: var(--target-min);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.wb-list__fold > summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .wb-view button,
+  .wb-history button,
+  .wb-refusal-row button,
+  .wb-conflict__actions button,
+  .wb-readers__row button,
+  .wb-name-readers button,
+  .wb-unsaved button,
+  .wb-step__actions button {
+    min-width: var(--hit-min, 2.75rem);
+    min-height: var(--hit-min, 2.75rem);
+  }
+}

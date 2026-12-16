@@ -12,6 +12,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.flowcortex.llm.api.LlmJsonRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
+import com.flowcortex.llm.api.LlmTextRequest;
+import com.flowcortex.llm.api.LlmTextResult;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -57,6 +59,10 @@ class GeminiLlmClientTest {
 
     private static LlmJsonRequest request() {
         return new LlmJsonRequest(MODEL, "Answer from the articles only.", QUESTION, SCHEMA, 0.2, 512);
+    }
+
+    private static LlmTextRequest textRequest() {
+        return new LlmTextRequest(MODEL, "Write concise prose.", QUESTION, 0.7, 512);
     }
 
     private void geminiAnswers(String body) {
@@ -270,5 +276,177 @@ class GeminiLlmClientTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new LlmJsonRequest(MODEL, "s", "q", SCHEMA, 2.1, 512));
         assertThatIllegalArgumentException().isThrownBy(() -> new LlmJsonRequest(MODEL, "s", "q", SCHEMA, -0.1, 512));
         assertThat(new LlmJsonRequest(MODEL, "s", "q", SCHEMA, 2.0, 8192).maxOutputTokens()).isEqualTo(8192);
+    }
+
+    @Test
+    void generateTextReturnsPlainTextModelVersionAndTokenCountsWithoutLeakingContent(CapturedOutput output) {
+        String answer = "Reset your password from the account settings page.";
+        geminiAnswers("""
+                {"candidates":[{"content":{"role":"model","parts":[
+                    {"text":"hidden reasoning","thought":true},
+                    {"text":"Reset your password "},
+                    {"text":"from the account settings page."}]},
+                  "finishReason":"STOP"}],
+                 "usageMetadata":{"promptTokenCount":85,"candidatesTokenCount":19},
+                 "modelVersion":"gemini-3.5-flash-lite-001"}
+                """);
+
+        LlmTextResult result = client.generateText(textRequest());
+
+        assertThat(result).isEqualTo(new LlmTextResult.Answered(answer, "gemini-3.5-flash-lite-001", 85, 19));
+        assertThat(output).contains("llm.request outcome=answered")
+                .contains("input_tokens=85")
+                .contains("output_tokens=19")
+                .doesNotContain(QUESTION)
+                .doesNotContain(answer)
+                .doesNotContain("hidden reasoning")
+                .doesNotContain(KEY);
+        assertThat(meters.get("llm.requests").tag("outcome", "answered").timer().count()).isEqualTo(1);
+        server.verify();
+    }
+
+    @Test
+    void generateTextOmitsResponseMimeTypeAndSchemaFromRequestBody() {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andExpect(header("x-goog-api-key", KEY))
+                .andExpect(request -> {
+                    assertThat(request.getURI().getRawQuery()).isNull();
+                    assertThat(request.getURI().toString()).doesNotContain(KEY);
+                    JsonNode body = JSON.readTree(((MockClientHttpRequest) request).getBodyAsString());
+                    assertThat(body).isEqualTo(JSON.readTree("""
+                            {"systemInstruction":{"parts":[{"text":"Write concise prose."}]},
+                             "contents":[{"role":"user","parts":[{"text":"How do I reset my password?"}]}],
+                             "generationConfig":{"temperature":0.7,"maxOutputTokens":512}}
+                            """));
+                    assertThat(body.path("generationConfig").has("responseMimeType")).isFalse();
+                    assertThat(body.path("generationConfig").has("responseSchema")).isFalse();
+                })
+                .andRespond(withSuccess("""
+                        {"candidates":[{"content":{"parts":[{"text":"Plain answer."}]},"finishReason":"STOP"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Answered("Plain answer.", MODEL, 0, 0));
+        server.verify();
+    }
+
+    @Test
+    void generateTextOmitsSystemInstructionWhenNull() {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andExpect(request -> {
+                    JsonNode body = JSON.readTree(((MockClientHttpRequest) request).getBodyAsString());
+                    assertThat(body.has("systemInstruction")).isFalse();
+                })
+                .andRespond(withSuccess("""
+                        {"candidates":[{"content":{"parts":[{"text":"Hello"}]},"finishReason":"STOP"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        LlmTextRequest noSystem = new LlmTextRequest(MODEL, null, QUESTION, 0.5, 128);
+        assertThat(client.generateText(noSystem)).isEqualTo(new LlmTextResult.Answered("Hello", MODEL, 0, 0));
+        server.verify();
+    }
+
+    @Test
+    void generateTextMapsSafetyBlockToBlocked() {
+        geminiAnswers("""
+                {"candidates":[{"finishReason":"SAFETY"}],"usageMetadata":{"promptTokenCount":40}}
+                """);
+
+        assertThat(client.generateText(textRequest())).isEqualTo(new LlmTextResult.Blocked("SAFETY"));
+    }
+
+    @Test
+    void generateTextMapsPromptBlockToBlocked() {
+        geminiAnswers("""
+                {"promptFeedback":{"blockReason":"PROHIBITED_CONTENT"},"usageMetadata":{"promptTokenCount":40}}
+                """);
+
+        assertThat(client.generateText(textRequest())).isEqualTo(new LlmTextResult.Blocked("PROHIBITED_CONTENT"));
+    }
+
+    @Test
+    void generateTextMapsProviderFailuresAndDoesNotLogVendorErrorBody(CapturedOutput output) {
+        server.expect(requestTo(ENDPOINT)).andRespond(withServerError());
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.UPSTREAM));
+
+        server.reset();
+        server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED));
+
+        server.reset();
+        server.expect(requestTo(ENDPOINT)).andRespond(withException(new ConnectException("Connection refused")));
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.UNREACHABLE));
+
+        server.reset();
+        server.expect(requestTo(ENDPOINT)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"error\":{\"message\":\"secret vendor detail\"}}"));
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.REJECTED));
+        assertThat(output).doesNotContain("secret vendor detail").doesNotContain(KEY).doesNotContain(QUESTION);
+
+        server.reset();
+        geminiAnswers("<html>not json</html>");
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.UNUSABLE));
+
+        server.reset();
+        geminiAnswers("""
+                {"candidates":[{"content":{"parts":[{"text":"partial"}]},"finishReason":"MAX_TOKENS"}]}
+                """);
+        assertThat(client.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.UNUSABLE));
+    }
+
+    @Test
+    void generateTextWithBlankKeyFailsWithoutCallingGemini(CapturedOutput output) {
+        GeminiLlmClient unconfigured = new GeminiLlmClient(properties(" "), builder.build(), meters);
+
+        assertThat(unconfigured.generateText(textRequest()))
+                .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.REJECTED));
+        assertThat(output).contains("llm.request outcome=config_error");
+        server.verify();
+    }
+
+    @Test
+    void generateTextReadTimeoutReturnsTimeoutFailure() throws IOException {
+        HttpServer silent = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        silent.setExecutor(Executors.newCachedThreadPool());
+        silent.createContext("/", exchange -> {
+            try {
+                Thread.sleep(2_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        silent.start();
+        try {
+            GeminiLlmClient overHttp = new GeminiLlmClient(
+                    new GeminiProperties(KEY,
+                            URI.create("http://127.0.0.1:" + silent.getAddress().getPort() + "/v1beta"),
+                            Duration.ofSeconds(5), Duration.ofMillis(200), Duration.ofSeconds(20)),
+                    GeminiAttempts.restClient(HttpClient.newBuilder().build(), Duration.ofMillis(200)), meters);
+
+            assertThat(overHttp.generateText(textRequest()))
+                    .isEqualTo(new LlmTextResult.Failed(LlmJsonResult.Kind.TIMEOUT));
+        } finally {
+            silent.stop(0);
+        }
+    }
+
+    @Test
+    void textRequestValidatesModelTextTokenBudgetAndTemperature() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(" ", "s", "q", 0.2, 512));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "", 0.2, 512));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "q", 0.2, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "q", 0.2, 8193));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "q", 2.1, 512));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "q", -0.1, 512));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTextRequest(MODEL, "s", "q", Double.NaN, 512));
+        assertThat(new LlmTextRequest(MODEL, null, "q", 2.0, 8192).maxOutputTokens()).isEqualTo(8192);
     }
 }

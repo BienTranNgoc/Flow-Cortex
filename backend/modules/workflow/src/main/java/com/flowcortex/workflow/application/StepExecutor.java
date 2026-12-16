@@ -108,5 +108,10 @@ interface StepExecutor {
         return false;
     }
 
+    /** Whether this step is charged from recorded rate lines at completion rather than at claim. */
+    default boolean chargesOnCompletion() {
+        return false;
+    }
+
     String execute(StepContext context);
 }

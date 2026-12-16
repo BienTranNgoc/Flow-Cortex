@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.media.api.MediaJobCompleted;
 import com.flowcortex.media.api.MediaJobProgressed;
 import com.flowcortex.media.api.MediaJobs;
@@ -790,10 +791,14 @@ class RunAdvancer {
                             context.attempt(), context.storedOutputs())
                     : () -> { };
             if (transactions.complete(context.runId(), context.stepId(), context.attempt(), output, stored, now,
-                    afterAccepted)) {
+                    afterAccepted, executor.chargesOnCompletion(), context.completionRateLines())) {
                 LOG.info("Step finished: runId={} runStepId={} stepOrder={} type={} outcome=completed durationMs={}",
                         context.runId(), context.stepId(), context.stepOrder(), context.type(),
                         Duration.between(pickedUpAt, now).toMillis());
+            } else if (executor.chargesOnCompletion() && failedForCredits(context.stepId(), context.attempt())) {
+                LOG.warn("Step finished: runId={} runStepId={} stepOrder={} type={} outcome=error code={} "
+                        + "durationMs={}", context.runId(), context.stepId(), context.stepOrder(), context.type(),
+                        InsufficientCreditsException.CODE, Duration.between(pickedUpAt, now).toMillis());
             } else {
                 discardLate(context.stepId(), context.attempt(), "completed");
             }
@@ -1057,6 +1062,14 @@ class RunAdvancer {
             LOG.info("Job progress: runId={} jobId={} capability={} attempt={} deliveryCount={} percent={}",
                     progress.runId(), progress.jobId(), step.getType(), attempt, deliveryCount, progress.percent());
         }
+    }
+
+    private boolean failedForCredits(UUID stepId, short attempt) {
+        return runStepRepository.findById(stepId)
+                .map(step -> step.getAttempt() == attempt
+                        && step.getStatus() == RunStepStatus.ERROR
+                        && InsufficientCreditsException.CODE.equals(step.getErrorCode()))
+                .orElse(false);
     }
 
     private void discardLate(UUID stepId, short attempt, String status) {

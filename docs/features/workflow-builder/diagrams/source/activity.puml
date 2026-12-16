@@ -1,0 +1,42 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Bấm "Quy trình mới" trên danh sách quy trình;
+:Nhập tên (mặc định "Untitled workflow") và gửi;
+|Hệ thống|
+if (Tên hợp lệ?) then (Có)
+  :Tạo quy trình và chuyển tới trang soạn;
+else (Không)
+  :Giữ hộp thoại, hiện lý do bên cạnh ô tên;
+  stop
+endif
+|Thành viên|
+while (Còn bước cần thêm hoặc sửa?) is (Có)
+  :Mở bảng chọn và chọn loại bước;
+  |Hệ thống|
+  if (Loại bước được nhận?) then (Có)
+    :Thêm bước vào cuối danh sách;
+  else (Không)
+    :Hiện lý do phía trên bảng chọn, không thêm hàng;
+  endif
+  |Thành viên|
+  :Sửa tên, tham chiếu đầu vào hoặc cài đặt JSON;
+  if (Cài đặt là một đối tượng JSON hợp lệ?) then (Có)
+    :Lưu, chỉ gửi các khóa đã đổi;
+  else (Không)
+    :Chặn nút Lưu và giữ nguyên văn bản đã nhập;
+  endif
+  :Chuyển bước lên hoặc xuống khi cần;
+  |Hệ thống|
+  if (Thứ tự mới hợp lệ?) then (Có)
+    :Lưu thứ tự mới;
+  else (Không)
+    :Trả danh sách về thứ tự cũ và nêu lý do;
+  endif
+  |Thành viên|
+endwhile (Không)
+:Mở trang chi tiết và chạy quy trình;
+stop
+@enduml
