@@ -8,6 +8,7 @@ import {
   type ImageRejection,
   type PickImagesResult,
 } from './adVideoUpload';
+import { ImageFeedbackToast } from './ImageFeedbackToast';
 
 export type ImageError =
   | { kind: 'check'; problem: ImageProblem }
@@ -101,7 +102,13 @@ export function ProductImageDropzone({
         </div>
       </div>
       <div
-        className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
+        className={[
+          'pv-dropzone',
+          dragOver ? 'pv-dropzone--active' : '',
+          imageError ? 'pv-dropzone--invalid' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onDragOver={(event) => {
           event.preventDefault();
           onDragOverChange(true);
@@ -128,6 +135,7 @@ export function ProductImageDropzone({
         />
         {files.length === 0 ? (
           <button
+            id="product-images-trigger"
             type="button"
             className="pv-dropzone-empty"
             disabled={disabled}
@@ -190,46 +198,11 @@ export function ProductImageDropzone({
           </ul>
         )}
       </div>
-      {pickFeedback && pickFeedback.rejected.length > 0 && (
-        <div
-          id="product-images-feedback"
-          className="pv-image-feedback"
-          role={pickFeedback.addedCount === 0 ? 'alert' : undefined}
-          aria-live={pickFeedback.addedCount === 0 ? undefined : 'polite'}
-        >
-          <div className="pv-image-feedback-head">
-            <p className="pv-image-feedback-summary">
-              {pickFeedback.addedCount > 0
-                ? t('workflow.adVideo.imageFeedback.partialSummary', {
-                    added: pickFeedback.addedCount,
-                    skipped: pickFeedback.rejected.length,
-                  })
-                : t('workflow.adVideo.imageFeedback.noneAddedSummary', {
-                    skipped: pickFeedback.rejected.length,
-                  })}
-            </p>
-            {onDismissFeedback && (
-              <button
-                type="button"
-                className="pv-image-feedback-close"
-                onClick={onDismissFeedback}
-                aria-label={t('workflow.adVideo.imageFeedback.dismiss')}
-              >
-                <X size={14} weight="bold" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-          <ul className="pv-image-feedback-list">
-            {pickFeedback.rejected.map((item, idx) => (
-              <li key={`${item.fileName}-${item.reason}-${idx}`}>
-                <span className="pv-image-feedback-name">{item.fileName}</span>
-                {' — '}
-                <span>{rejectionReasonText(item, pickFeedback.maxImages, t)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ImageFeedbackToast
+        id="product-images-feedback"
+        feedback={pickFeedback}
+        onDismiss={onDismissFeedback}
+      />
       {imageError && (
         <div id="product-images-problem" className="field-error" role="alert">
           <p>

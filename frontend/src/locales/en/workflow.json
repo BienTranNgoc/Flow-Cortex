@@ -437,9 +437,14 @@
     "uploading": "Uploading {{index}} / {{total}}…",
     "field": {
       "productName": "Product name",
-      "description": "Description"
+      "description": "Description",
+      "productImage": "Product photo",
+      "mcImage": "Presenter photo"
     },
     "required": "{{field}} is required.",
+    "mcUploadRequired": "Please upload a presenter photo or choose a preset.",
+    "validationToastTitle": "Missing required fields",
+    "validationToastDismiss": "Dismiss missing fields notice",
     "image": "Product image (JPG/PNG/WebP, ≤ 10 MB) *",
     "imageSelected": "1 image selected: {{name}}",
     "uploadingImage": "Uploading image {{index}}",

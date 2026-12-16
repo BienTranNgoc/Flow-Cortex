@@ -253,6 +253,10 @@ describe('AdVideoStartForm', () => {
     await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(await screen.findByText('Product name is required.')).toBeInTheDocument();
+    expect(screen.getByText('Description is required.')).toBeInTheDocument();
+    expect(screen.getByText('Missing required fields')).toBeInTheDocument();
+    expect(screen.getByLabelText('Product name *')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Description *')).toHaveAttribute('aria-invalid', 'true');
 
     await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
     expect(screen.queryByText('Product name is required.')).not.toBeInTheDocument();

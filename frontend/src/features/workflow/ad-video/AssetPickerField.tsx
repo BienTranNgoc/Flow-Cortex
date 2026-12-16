@@ -2,7 +2,7 @@ import { CaretDown, CaretUp, Check, UploadSimple, X } from '@phosphor-icons/reac
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { classifyPickedImages, type PickImagesResult } from './adVideoUpload';
-import { rejectionReasonText } from './ProductImageDropzone';
+import { ImageFeedbackToast } from './ImageFeedbackToast';
 import { useObjectUrl } from './useProductDraftImages';
 
 export type AssetMode = 'preset' | 'upload' | 'note';
@@ -30,6 +30,7 @@ interface AssetPickerFieldProps {
   notePlaceholder?: string;
   collapsible?: boolean;
   collapsedSummary?: string | null;
+  errorMessage?: string | null;
   disabled?: boolean;
 }
 
@@ -50,6 +51,7 @@ export function AssetPickerField({
   notePlaceholder,
   collapsible = false,
   collapsedSummary,
+  errorMessage = null,
   disabled = false,
 }: Readonly<AssetPickerFieldProps>) {
   const { t } = useTranslation();
@@ -206,7 +208,13 @@ export function AssetPickerField({
       {mode === 'upload' && (
         <>
           <div
-            className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
+            className={[
+              'pv-dropzone',
+              dragOver ? 'pv-dropzone--active' : '',
+              errorMessage ? 'pv-dropzone--invalid' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             onDragOver={(event) => {
               event.preventDefault();
               if (!disabled) setDragOver(true);
@@ -256,6 +264,7 @@ export function AssetPickerField({
               </div>
             ) : (
               <button
+                id={`${id}-upload-trigger`}
                 type="button"
                 className="pv-dropzone-empty"
                 disabled={disabled}
@@ -268,41 +277,13 @@ export function AssetPickerField({
               </button>
             )}
           </div>
-          {pickFeedback && pickFeedback.rejected.length > 0 && (
-            <div
-              className="pv-image-feedback"
-              role={pickFeedback.addedCount === 0 ? 'alert' : undefined}
-              aria-live={pickFeedback.addedCount === 0 ? undefined : 'polite'}
-            >
-              <div className="pv-image-feedback-head">
-                <p className="pv-image-feedback-summary">
-                  {pickFeedback.addedCount > 0
-                    ? t('workflow.adVideo.imageFeedback.partialSummary', {
-                        added: pickFeedback.addedCount,
-                        skipped: pickFeedback.rejected.length,
-                      })
-                    : t('workflow.adVideo.imageFeedback.noneAddedSummary', {
-                        skipped: pickFeedback.rejected.length,
-                      })}
-                </p>
-                <button
-                  type="button"
-                  className="pv-image-feedback-close"
-                  onClick={() => setPickFeedback(null)}
-                  aria-label={t('workflow.adVideo.imageFeedback.dismiss')}
-                >
-                  <X size={14} weight="bold" aria-hidden="true" />
-                </button>
-              </div>
-              <ul className="pv-image-feedback-list">
-                {pickFeedback.rejected.map((item, idx) => (
-                  <li key={`${item.fileName}-${item.reason}-${idx}`}>
-                    <span className="pv-image-feedback-name">{item.fileName}</span>
-                    {' — '}
-                    <span>{rejectionReasonText(item, pickFeedback.maxImages, t)}</span>
-                  </li>
-                ))}
-              </ul>
+          <ImageFeedbackToast
+            feedback={pickFeedback}
+            onDismiss={() => setPickFeedback(null)}
+          />
+          {errorMessage && (
+            <div id={`${id}-error`} className="field-error" role="alert">
+              <p>{errorMessage}</p>
             </div>
           )}
         </>

@@ -1156,62 +1156,10 @@
   flex: 1 1 auto;
 }
 
-.pv-image-feedback {
-  margin-top: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--card-edge);
-  background: var(--paper-2);
-  color: var(--ink);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.pv-image-feedback-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.pv-image-feedback-summary {
-  margin: 0;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.pv-image-feedback-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: var(--radius-sm, 0.25rem);
-  background: transparent;
-  color: var(--ink-3);
-  cursor: pointer;
-}
-
-.pv-image-feedback-close:hover {
-  background: var(--paper-3);
-  color: var(--ink);
-}
-
-.pv-image-feedback-list {
-  margin: 0.375rem 0 0;
-  padding-left: 1.125rem;
-  color: var(--ink-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.pv-image-feedback-name {
-  font-weight: 600;
-  color: var(--ink);
-  overflow-wrap: anywhere;
+.pv-input--invalid,
+.pv-textarea--invalid,
+.pv-dropzone--invalid {
+  border-color: var(--red);
 }
 
 @media (prefers-reduced-motion: reduce) {

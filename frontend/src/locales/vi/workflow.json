@@ -437,9 +437,14 @@
     "uploading": "Đang tải lên {{index}} / {{total}}…",
     "field": {
       "productName": "Tên sản phẩm",
-      "description": "Mô tả"
+      "description": "Mô tả",
+      "productImage": "Ảnh sản phẩm",
+      "mcImage": "Ảnh MC"
     },
     "required": "{{field}} là bắt buộc.",
+    "mcUploadRequired": "Vui lòng tải lên ảnh MC hoặc chọn một mẫu có sẵn.",
+    "validationToastTitle": "Thiếu thông tin bắt buộc",
+    "validationToastDismiss": "Đóng thông báo thiếu thông tin",
     "image": "Ảnh sản phẩm (JPG/PNG/WebP, tối đa 10 MB) *",
     "imageSelected": "Đã chọn 1 ảnh: {{name}}",
     "uploadingImage": "Đang tải lên ảnh {{index}}",
