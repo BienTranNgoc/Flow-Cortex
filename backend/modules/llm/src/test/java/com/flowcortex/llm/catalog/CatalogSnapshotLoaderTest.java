@@ -59,7 +59,11 @@ class CatalogSnapshotLoaderTest {
         }
     }
 
-    private record Fields(String capability, String modelKey) implements ModelFields {
+    private record Fields(String capability, String modelKey, String tier) implements ModelFields {
+
+        Fields(String capability, String modelKey) {
+            this(capability, modelKey, "standard");
+        }
 
         @Override
         public String getCapability() {
@@ -90,6 +94,11 @@ class CatalogSnapshotLoaderTest {
         public Boolean getNotImplemented() {
             return false;
         }
+
+        @Override
+        public String getTier() {
+            return tier;
+        }
     }
 
     private void database(boolean translateOn) {
@@ -112,6 +121,7 @@ class CatalogSnapshotLoaderTest {
         assertThat(holder.get().primed()).isTrue();
         assertThat(holder.get().capabilityOn()).containsEntry("translate", true);
         assertThat(holder.get().rows("translate")).extracting(ModelRow::modelKey).containsExactly("gemini-3.8-flash");
+        assertThat(holder.get().rows("translate")).extracting(ModelRow::tier).containsExactly("standard");
         assertThat(count("ok")).isEqualTo(1);
     }
 

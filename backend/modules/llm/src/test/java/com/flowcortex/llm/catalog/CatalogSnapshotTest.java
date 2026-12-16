@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class CatalogSnapshotTest {
 
     private static ModelRow row(String capability, String modelKey) {
-        return new ModelRow(capability, modelKey, "gemini", "text", true, false);
+        return new ModelRow(capability, modelKey, "gemini", "text", true, false, null);
     }
 
     @Test

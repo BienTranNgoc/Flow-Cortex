@@ -6,6 +6,7 @@ import com.flowcortex.llm.api.ModelResolution.Code;
 import com.flowcortex.llm.api.ModelResolution.ModelLess;
 import com.flowcortex.llm.api.ModelResolution.Refused;
 import com.flowcortex.llm.api.ModelResolution.Resolved;
+import com.flowcortex.llm.api.ModelResolveRequest;
 import java.util.List;
 import java.util.function.Function;
 
@@ -57,6 +58,59 @@ final class ModelResolver {
         }
         if (runnable.isEmpty()) {
             return new Refused(Code.NO_MODEL, capability, keys);
+        }
+        return runnable.size() == 1 ? resolved(runnable.get(0)) : new Refused(Code.AMBIGUOUS, capability, keys);
+    }
+
+    static ModelResolution resolve(ModelResolveRequest request, CatalogSnapshot snapshot,
+            Function<ModelRow, AdapterStatus> readiness) {
+        String capability = request.capability();
+        if (!snapshot.primed()) {
+            return refused(Code.CATALOG_UNAVAILABLE, capability);
+        }
+        Boolean on = snapshot.capabilityOn().get(capability);
+        if (on == null) {
+            return refused(Code.UNKNOWN_CAPABILITY, capability);
+        }
+        if (!on) {
+            return refused(Code.CAPABILITY_DISABLED, capability);
+        }
+        List<ModelRow> rows = snapshot.rows(capability);
+        List<ModelRow> runnable = rows.stream().filter(row -> runnable(row, readiness)).toList();
+        List<String> keys = runnable.stream().map(ModelRow::modelKey).toList();
+        if (request.modelPin() != null) {
+            return resolvePinned(capability, request.modelPin(), rows, keys, readiness);
+        }
+        if (request.tierPin() != null) {
+            return runnable.stream()
+                    .filter(row -> request.tierPin().equals(row.tier()))
+                    .findFirst()
+                    .<ModelResolution>map(ModelResolver::resolved)
+                    .orElseGet(() -> new Refused(Code.NO_MODEL_IN_TIER, capability, keys));
+        }
+        if (rows.isEmpty()) {
+            return new ModelLess(capability);
+        }
+        if (runnable.isEmpty()) {
+            return new Refused(Code.NO_MODEL, capability, keys);
+        }
+        if (request.defaultModelKey() != null) {
+            ModelRow preferred = runnable.stream()
+                    .filter(row -> request.defaultModelKey().equals(row.modelKey()))
+                    .findFirst()
+                    .orElse(null);
+            if (preferred != null) {
+                return resolved(preferred);
+            }
+        }
+        if (request.fallbackToStandardTier()) {
+            ModelRow standard = runnable.stream()
+                    .filter(row -> "standard".equals(row.tier()))
+                    .findFirst()
+                    .orElse(null);
+            if (standard != null) {
+                return resolved(standard);
+            }
         }
         return runnable.size() == 1 ? resolved(runnable.get(0)) : new Refused(Code.AMBIGUOUS, capability, keys);
     }

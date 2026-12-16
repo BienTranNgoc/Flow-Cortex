@@ -12,6 +12,14 @@ public interface ModelCatalog {
      */
     ModelResolution resolve(String capability, String pin);
 
+    /**
+     * Picks the model row for {@code request}, honouring explicit model pin, tier pin, or caller-configured
+     * unpinned default policy.
+     */
+    default ModelResolution resolve(ModelResolveRequest request) {
+        return resolve(request.capability(), request.modelPin());
+    }
+
     /** Whether the capability is on, off, not in the catalog, or the catalog has not loaded. */
     CapabilityState capabilityState(String capability);
 }
