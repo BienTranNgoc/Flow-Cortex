@@ -49,7 +49,7 @@ def handle(
     stem_dir.mkdir(exist_ok=True)
     run_engine(
         ENGINE_MODULE,
-        ["--input", str(decoded), "--output-dir", str(stem_dir)],
+        ["--input", str(decoded), "--output-dir", str(stem_dir), "--work-dir", str(work)],
         processes,
         "separation_failed",
         ENGINE_NAME,

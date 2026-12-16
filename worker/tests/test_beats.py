@@ -100,6 +100,17 @@ def test_the_decode_is_mono_22khz_and_bounded(media: dict[str, Path]) -> None:
     assert decode[decode.index("-protocol_whitelist") + 1] == "file"
 
 
+def test_the_engine_is_confined_to_the_job_folder(media: dict[str, Path]) -> None:
+    runner = FakeRunner(happy())
+    beats.handle(make_job(), media, runner)
+
+    (call,) = engine_calls(runner)
+    work = media["media"].parent
+    assert call[call.index("--work-dir") + 1] == str(work)
+    for flag in ("--input", "--output"):
+        assert Path(call[call.index(flag) + 1]).parent == work
+
+
 def test_the_audio_input_wins_over_the_bound_upload(tmp_path: Path) -> None:
     audio, upload = tmp_path / "audio", tmp_path / "media"
     audio.write_bytes(b"a")
