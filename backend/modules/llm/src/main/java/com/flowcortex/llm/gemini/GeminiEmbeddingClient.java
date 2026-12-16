@@ -34,7 +34,7 @@ final class GeminiEmbeddingClient implements LlmEmbeddingClient {
         Attempt sent = GeminiAttempts.send(client, properties.apiKey(), body,
                 properties.endpoint() + "/models/{model}:embedContent", MODEL);
         if (!sent.ok()) {
-            LOG.debug("gemini.embed failed kind={} status={}", sent.kind(), sent.status());
+            LOG.warn("gemini.embed failed kind={} status={}", sent.kind(), sent.status());
             return Optional.empty();
         }
         return parseVector(sent.body());
@@ -62,16 +62,28 @@ final class GeminiEmbeddingClient implements LlmEmbeddingClient {
         }
         try {
             JsonNode values = GeminiAttempts.JSON.readTree(rawBody).path("embedding").path("values");
-            if (!values.isArray() || values.isEmpty()) {
+            if (!values.isArray() || values.size() != DIMENSIONS) {
+                LOG.warn("gemini.embed unexpected dimension actual={} expected={}",
+                        values.isArray() ? values.size() : -1, DIMENSIONS);
                 return Optional.empty();
             }
-            float[] vector = new float[values.size()];
-            for (int i = 0; i < values.size(); i++) {
-                vector[i] = (float) values.get(i).asDouble(0.0);
+            float[] vector = new float[DIMENSIONS];
+            for (int i = 0; i < DIMENSIONS; i++) {
+                JsonNode node = values.get(i);
+                if (!node.isNumber()) {
+                    LOG.warn("gemini.embed non-numeric value at index={}", i);
+                    return Optional.empty();
+                }
+                float value = (float) node.asDouble();
+                if (!Float.isFinite(value)) {
+                    LOG.warn("gemini.embed non-finite value at index={}", i);
+                    return Optional.empty();
+                }
+                vector[i] = value;
             }
             return Optional.of(vector);
         } catch (RuntimeException ex) {
-            LOG.debug("gemini.embed unparseable response");
+            LOG.warn("gemini.embed unparseable response");
             return Optional.empty();
         }
     }

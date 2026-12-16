@@ -1,0 +1,107 @@
+package com.flowcortex.llm.gemini;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+@ExtendWith(OutputCaptureExtension.class)
+class GeminiEmbeddingClientTest {
+
+    private static final String ENDPOINT =
+            "https://llm.test/v1beta/models/" + GeminiEmbeddingClient.MODEL + ":embedContent";
+
+    private final RestClient.Builder builder = RestClient.builder();
+    private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+    private final GeminiEmbeddingClient client = new GeminiEmbeddingClient(
+            new GeminiProperties("test-key", URI.create("https://llm.test/v1beta"),
+                    Duration.ofSeconds(5), Duration.ofSeconds(20), Duration.ofSeconds(20)),
+            builder.build());
+
+    private static String vectorJson(int count, String firstElement) {
+        String rest = IntStream.range(1, count)
+                .mapToObj(i -> "0.25")
+                .collect(Collectors.joining(","));
+        String elements = count <= 1 ? firstElement : firstElement + "," + rest;
+        return "{\"embedding\":{\"values\":[" + elements + "]}}";
+    }
+
+    @Test
+    void parsesValid768DimensionVector() {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "0.5"), MediaType.APPLICATION_JSON));
+
+        Optional<float[]> vector = client.embed("Java developer", "RETRIEVAL_QUERY");
+
+        assertThat(vector).isPresent();
+        assertThat(vector.get()).hasSize(GeminiEmbeddingClient.DIMENSIONS);
+        assertThat(vector.get()[0]).isEqualTo(0.5f);
+        assertThat(vector.get()[1]).isEqualTo(0.25f);
+        server.verify();
+    }
+
+    @Test
+    void rejectsVectorWithWrongDimension(CapturedOutput output) {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"embedding\":{\"values\":[0.1,0.2,0.3]}}", MediaType.APPLICATION_JSON));
+
+        Optional<float[]> vector = client.embed("Java developer", "RETRIEVAL_QUERY");
+
+        assertThat(vector).isEmpty();
+        assertThat(output).contains("gemini.embed");
+        server.verify();
+    }
+
+    @Test
+    void rejectsVectorContainingNonNumericElement(CapturedOutput output) {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "\"oops\""),
+                        MediaType.APPLICATION_JSON));
+
+        Optional<float[]> vector = client.embed("Java developer", "RETRIEVAL_QUERY");
+
+        assertThat(vector).isEmpty();
+        assertThat(output).contains("gemini.embed");
+        server.verify();
+    }
+
+    @Test
+    void rejectsVectorContainingNonFiniteElement(CapturedOutput output) {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "1e40"),
+                        MediaType.APPLICATION_JSON));
+
+        Optional<float[]> vector = client.embed("Java developer", "RETRIEVAL_QUERY");
+
+        assertThat(vector).isEmpty();
+        assertThat(output).contains("gemini.embed");
+        server.verify();
+    }
+
+    @Test
+    void returnsEmptyAndLogsWarningOnHttpFailure(CapturedOutput output) {
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withServerError());
+
+        Optional<float[]> vector = client.embed("Java developer", "RETRIEVAL_QUERY");
+
+        assertThat(vector).isEmpty();
+        assertThat(output).contains("gemini.embed failed");
+        server.verify();
+    }
+}

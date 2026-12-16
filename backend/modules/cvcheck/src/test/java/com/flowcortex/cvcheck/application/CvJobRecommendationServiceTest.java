@@ -216,4 +216,127 @@ class CvJobRecommendationServiceTest {
         assertThat(payload.path("cached").asBoolean()).isTrue();
         assertThat(payload.path("jobs")).hasSize(3);
     }
+
+    @Test
+    void masksPiiInsideSkillsBeforeEmbeddingCandidate() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        List<String> embeddedTexts = new ArrayList<>();
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                embeddedTexts.add(text);
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED), new AtomicInteger()),
+                repo, syncJob, embeddingClient);
+
+        service.recommend("Java Developer", "Middle", List.of("Java", "an@example.com", "0912345678"), "HCMC");
+
+        assertThat(embeddedTexts).singleElement().satisfies(text -> assertThat(text)
+                .contains("[EMAIL_REDACTED]", "[PHONE_REDACTED]")
+                .doesNotContain("an@example.com", "0912345678"));
+    }
+
+    @Test
+    void cachesAllFreshPoolAcrossRepeatedRagCalls() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(syncJob.providerConfigured()).thenReturn(true);
+
+        float[] javaVec = new float[]{0.95f, 0.30f, 0.0f};
+        List<JobPosting> embeddedPool = List.of(
+                new JobPosting("VietnamWorks", "r-1", "Kỹ sư Spring Boot", "VNG", "HCMC",
+                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec),
+                new JobPosting("TopCV", "r-2", "Backend Engineer (Java)", "FPT", "HCMC",
+                        "$1,800", "Onsite", List.of("Java"), "Microservices", "https://ex/2", SYNCED_AT,
+                        new float[]{0.92f, 0.35f, 0.0f}),
+                new JobPosting("ITviec", "r-3", "Software Engineer - JVM", "Momo", "HCMC",
+                        "$2,200", "Hybrid", List.of("Spring"), "Payment API", "https://ex/3", SYNCED_AT,
+                        new float[]{0.90f, 0.40f, 0.0f}));
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(embeddedPool);
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.of(javaVec);
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED), new AtomicInteger()),
+                repo, syncJob, embeddingClient);
+
+        service.recommend("Senior Java Developer", "Senior", List.of("Java"), "HCMC");
+        service.recommend("Java Backend Engineer", "Middle", List.of("Spring"), "HCMC");
+
+        verify(repo, times(1)).findAllFresh(any(), anyInt());
+        verify(repo, times(1)).lastSyncedAtAny();
+    }
+
+    @Test
+    void evictsAllFreshPoolCacheWhenSyncJobFetchesNewPostings() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(syncJob.providerConfigured()).thenReturn(true);
+
+        float[] queryVec = new float[]{1.0f, 0.0f, 0.0f};
+        JobPosting unrelated = new JobPosting("TopCV", "u-1", "Graphic Designer", "Studio", "Hanoi",
+                "", "", List.of("Figma"), "UI", "https://ex/u1", SYNCED_AT, new float[]{0.0f, 1.0f, 0.0f});
+        List<JobPosting> strongPool = List.of(
+                new JobPosting("VietnamWorks", "r-1", "Java Engineer", "VNG", "HCMC",
+                        "", "", List.of("Java"), "Spring", "https://ex/1", SYNCED_AT, queryVec),
+                new JobPosting("TopCV", "r-2", "Backend Java", "FPT", "HCMC",
+                        "", "", List.of("Java"), "API", "https://ex/2", SYNCED_AT, queryVec),
+                new JobPosting("ITviec", "r-3", "JVM Engineer", "Momo", "HCMC",
+                        "", "", List.of("Java"), "Payments", "https://ex/3", SYNCED_AT, queryVec));
+
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(List.of(unrelated), strongPool);
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(List.of());
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.empty());
+        when(syncJob.fetchAndStoreForRole(eq("java developer"), any(), any())).thenReturn(strongPool);
+
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.of(queryVec);
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED), new AtomicInteger()),
+                repo, syncJob, embeddingClient);
+
+        service.recommend("Java Developer", "Senior", List.of("Java"), "HCMC");
+        service.recommend("JVM Engineer", "Senior", List.of("Java"), "HCMC");
+
+        verify(syncJob, times(1)).fetchAndStoreForRole(eq("java developer"), any(), any());
+        verify(repo, times(2)).findAllFresh(any(), anyInt());
+    }
 }

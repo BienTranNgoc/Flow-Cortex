@@ -810,6 +810,8 @@ export function CvCheckPage() {
   const activeLangRef = useRef<'en' | 'vi'>(activeLang);
   activeLangRef.current = activeLang;
   const reportsByLangRef = useRef<Partial<Record<'en' | 'vi', CvCheckReport>>>({});
+  const jobRecsByLangRef = useRef<Partial<Record<'en' | 'vi', JobRecommendationsResponse>>>({});
+  const requestIdRef = useRef(0);
 
   const checkMutation = useCvCheckMutation();
   const jobsMutation = useRecommendJobsMutation();
@@ -835,7 +837,9 @@ export function CvCheckPage() {
     if (cvPdfUrl && typeof URL.revokeObjectURL === 'function') {
       URL.revokeObjectURL(cvPdfUrl);
     }
+    requestIdRef.current += 1;
     reportsByLangRef.current = {};
+    jobRecsByLangRef.current = {};
     setCvFile(file);
     if (!file) {
       setCvPdfUrl(null);
@@ -847,13 +851,17 @@ export function CvCheckPage() {
   };
 
   const handleJdChange = (next: string) => {
+    requestIdRef.current += 1;
     reportsByLangRef.current = {};
+    jobRecsByLangRef.current = {};
     setJobDescription(next);
   };
 
   const handleClear = () => {
+    requestIdRef.current += 1;
     clearProgressTimers();
     reportsByLangRef.current = {};
+    jobRecsByLangRef.current = {};
     setProgressMode('idle');
     setProgressStep(0);
     setPdfFile(null);
@@ -901,18 +909,24 @@ export function CvCheckPage() {
     profile: NonNullable<CvCheckReport['jobProfile']>,
     lang: 'en' | 'vi' = activeLang,
   ) => {
+    const requestId = ++requestIdRef.current;
     try {
       const recs = await jobsMutation.mutateAsync({ ...profile, lang });
+      if (requestId !== requestIdRef.current) return;
+      jobRecsByLangRef.current[lang] = recs;
       setJobRecs(recs);
     } catch {
       // Handled via jobsMutation.isError
     } finally {
-      finishProgress();
+      if (requestId === requestIdRef.current) {
+        finishProgress();
+      }
     }
   };
 
   const runAnalysis = async (lang: 'en' | 'vi') => {
     if (!cvFile && !cvText.trim()) return;
+    const requestId = ++requestIdRef.current;
     clearProgressTimers();
     setJobRecs(null);
     jobsMutation.reset();
@@ -935,6 +949,7 @@ export function CvCheckPage() {
         ...(trimmedJd ? { jobDescription: trimmedJd } : {}),
         lang,
       });
+      if (requestId !== requestIdRef.current) return;
       reportsByLangRef.current[lang] = result;
       if (activeLangRef.current !== lang) {
         const latestLang = activeLangRef.current;
@@ -942,7 +957,18 @@ export function CvCheckPage() {
         if (cached) {
           setReport(cached);
           setReportLang(latestLang);
-          finishProgress();
+          const cachedJobs = jobRecsByLangRef.current[latestLang];
+          if (cachedJobs) {
+            setJobRecs(cachedJobs);
+            finishProgress();
+          } else if (cached.jobProfile?.primaryRole) {
+            setJobRecs(null);
+            setProgressStep(3);
+            void triggerJobSearch(cached.jobProfile, latestLang);
+          } else {
+            setJobRecs(null);
+            finishProgress();
+          }
         } else {
           void runAnalysis(latestLang);
         }
@@ -958,8 +984,10 @@ export function CvCheckPage() {
         finishProgress();
       }
     } catch {
-      clearProgressTimers();
-      setProgressMode('idle');
+      if (requestId === requestIdRef.current) {
+        clearProgressTimers();
+        setProgressMode('idle');
+      }
     }
   };
 
@@ -970,6 +998,20 @@ export function CvCheckPage() {
     if (cached) {
       setReport(cached);
       setReportLang(lang);
+      const cachedJobs = jobRecsByLangRef.current[lang];
+      if (cachedJobs) {
+        requestIdRef.current += 1;
+        jobsMutation.reset();
+        setJobRecs(cachedJobs);
+      } else if (cached.jobProfile?.primaryRole) {
+        jobsMutation.reset();
+        setJobRecs(null);
+        void triggerJobSearch(cached.jobProfile, lang);
+      } else {
+        requestIdRef.current += 1;
+        jobsMutation.reset();
+        setJobRecs(null);
+      }
       return;
     }
     if ((cvFile || cvText.trim()) && !checkMutation.isPending) {

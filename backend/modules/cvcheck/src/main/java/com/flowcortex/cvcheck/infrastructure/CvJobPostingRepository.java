@@ -4,6 +4,7 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -62,7 +63,7 @@ public class CvJobPostingRepository {
                         .addValue("applyUrl", p.applyUrl())
                         .addValue("publishedAt", p.publishedAt() == null ? null : Timestamp.from(p.publishedAt()))
                         .addValue("syncedAt", syncedTs)
-                        .addValue("embedding", formatRealArray(p.embedding())))
+                        .addValue("embedding", formatRealArray(p.embedding()), Types.VARCHAR))
                 .toArray(MapSqlParameterSource[]::new);
         return jdbc.batchUpdate(sql, batch).length;
     }

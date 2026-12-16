@@ -931,6 +931,31 @@ Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asse
 `uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
 `waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
 
+## Kho việc làm cho CV Checker (`V2026.12.03.470` – `V2026.12.03.471`, `V2026.12.16.200`)
+
+```mermaid
+erDiagram
+  cv_job_postings {
+    uuid id PK
+    varchar source "UNIQUE (source, external_id, role_key)"
+    varchar external_id "UNIQUE (source, external_id, role_key)"
+    varchar role_key "DEFAULT '', INDEX (role_key, synced_at DESC)"
+    varchar title
+    varchar company
+    varchar location
+    varchar salary "DEFAULT ''"
+    varchar work_mode "DEFAULT ''"
+    text tags "DEFAULT ''"
+    text description "DEFAULT ''"
+    text apply_url
+    timestamptz published_at "NULL"
+    timestamptz synced_at "DEFAULT now(), INDEX (synced_at DESC)"
+    real_array embedding "REAL[], NULL"
+  }
+```
+
+Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector 768 chiều cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |
