@@ -183,7 +183,9 @@ class JobControlSession:
                 self._attempt,
                 exc,
             )
-            return "stop" if self._closed.wait(timeout=self._client.reconnect_backoff_seconds) else "retry"
+            if self._closed.wait(timeout=self._client.reconnect_backoff_seconds):
+                return "stop"
+            return "retry"
         return "stop" if self._apply_decision(decision) else "continue"
 
     def _poll_loop(self) -> None:

@@ -8038,7 +8038,11 @@ paths:
       - ad-videos-controller
       operationId: startAdVideoRun
       parameters:
-      - $ref: "#/components/parameters/IdempotencyKey"
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -20637,6 +20641,8 @@ components:
         audioMode:
           type: string
           pattern: voice_bgm|music_only
+        autoApprove:
+          type: boolean
       required:
       - description
       - productName

@@ -10,7 +10,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from ...contracts.media_progress import VendorTaskReport
-from ...errors import PermanentError, StaleDelivery
+from ...errors import ErrorCode, PermanentError, StaleDelivery
 from ..adapter import (
     CancelResult,
     SpeechIdentity,
@@ -153,7 +153,7 @@ def _cancel_video_task(
     job: GenerateVideoJob,
     reason: str,
     *,
-    error_code: str,
+    error_code: ErrorCode,
     outcome_name: str,
     attached: VendorCandidate | None = None,
 ) -> Any:
