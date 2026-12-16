@@ -24,6 +24,7 @@
     "provider_unavailable": "Dịch vụ AI hiện tạm thời không phản hồi. Hãy thử chạy lại sau ít phút.",
     "provider_busy": "Hiện có quá nhiều video đang được xử lý. Hãy thử chạy lại sau ít phút.",
     "sibling_failed": "Đã dừng do cảnh quay còn lại gặp lỗi.",
+    "run_cancelled": "Đã dừng theo yêu cầu của bạn.",
     "APPROVAL_REJECTED": "Bạn đã từ chối nội dung này nên lượt chạy đã dừng.",
     "INSUFFICIENT_CREDITS": "Không đủ credit để chạy bước này. Hãy nạp thêm credit rồi thử lại.",
     "dub_disabled": "Tính năng lồng tiếng hiện đang tạm tắt.",
@@ -626,7 +627,7 @@
   "stop": {
     "open": "Dừng quy trình",
     "title": "Dừng quy trình này?",
-    "text": "Bước hiện tại sẽ chạy xong, sau đó lượt chạy dừng lại. Các bước còn lại sẽ không chạy và không bị tính phí. Kết quả của các bước đã xong vẫn được giữ lại.",
+    "text": "Bước đang chạy sẽ được yêu cầu dừng ngay khi có thể. Các bước còn lại sẽ không chạy và không bị tính phí. Kết quả của các bước đã xong vẫn được giữ lại.",
     "keep": "Tiếp tục chạy",
     "confirm": "Dừng",
     "stopping": "Đang dừng…",

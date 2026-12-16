@@ -24,6 +24,7 @@ const SENTENCE_KEYS: Record<string, string> = {
   provider_unavailable: 'workflow.stepError.provider_unavailable',
   provider_busy: 'workflow.stepError.provider_busy',
   sibling_failed: 'workflow.stepError.sibling_failed',
+  run_cancelled: 'workflow.stepError.run_cancelled',
   APPROVAL_REJECTED: 'workflow.stepError.APPROVAL_REJECTED',
   INSUFFICIENT_CREDITS: 'workflow.stepError.INSUFFICIENT_CREDITS',
   dub_disabled: 'workflow.stepError.dub_disabled',

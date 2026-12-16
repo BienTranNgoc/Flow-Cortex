@@ -136,7 +136,7 @@ def main() -> int:
         return ProviderJob.model_validate_json(body).root
 
     control_client: ControlClient | None = None
-    if queue == VIDEO_QUEUE and parallel_clips_enabled:
+    if queue == VIDEO_QUEUE:
         control_client = ControlClient(
             ControlConfig(
                 amqp_url=settings.amqp_url.get_secret_value(),

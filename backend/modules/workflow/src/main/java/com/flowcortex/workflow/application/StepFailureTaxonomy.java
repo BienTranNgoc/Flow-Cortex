@@ -144,7 +144,7 @@ final class StepFailureTaxonomy {
         add(rows, Category.PROCESSING, Source.SYSTEM, "audio_extraction_failed", "audio_alignment_failed",
                 "workflow_call_child_failed", "workflow_call_child_cancelled", "separation_failed",
                 "diarization_failed", "beat_detection_failed", "iterate_item_failed", "sibling_failed",
-                "compose_failed", "audio_mix_failed", "video_concat_failed");
+                "run_cancelled", "compose_failed", "audio_mix_failed", "video_concat_failed");
         add(rows, Category.INTERNAL, Source.SYSTEM, "store_unavailable", "unsupported_step_type");
         return Collections.unmodifiableMap(rows);
     }

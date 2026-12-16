@@ -90,6 +90,7 @@
     "diarization_failed": { "category": "processing", "source": "system" },
     "iterate_item_failed": { "category": "processing", "source": "system" },
     "sibling_failed": { "category": "processing", "source": "system" },
+    "run_cancelled": { "category": "processing", "source": "system" },
     "beat_detection_failed": { "category": "processing", "source": "system" },
     "compose_failed": { "category": "processing", "source": "system" },
     "audio_mix_failed": { "category": "processing", "source": "system" },

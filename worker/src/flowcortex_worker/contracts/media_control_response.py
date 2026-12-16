@@ -20,6 +20,6 @@ class MediaControlResponse(BaseModel):
     jobId: UUID
     attempt: Annotated[StrictInt, Field(ge=1)]
     decision: Annotated[
-        Literal["continue", "cancel_sibling_failed", "discard_stale"],
+        Literal["continue", "cancel_sibling_failed", "cancel_run", "discard_stale"],
         Field(title="MediaControlDecision"),
     ]

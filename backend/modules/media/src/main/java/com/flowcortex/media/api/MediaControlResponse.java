@@ -24,6 +24,7 @@ public record MediaControlResponse(
     public enum Decision {
         CONTINUE("continue"),
         CANCEL_SIBLING_FAILED("cancel_sibling_failed"),
+        CANCEL_RUN("cancel_run"),
         DISCARD_STALE("discard_stale");
 
         private final String value;

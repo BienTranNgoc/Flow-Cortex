@@ -348,62 +348,65 @@ export function StepDetail({
               }
             />
           ))}
-        {status === 'error' && (
-          <div className="run-step-failure">
-            <p role="alert" className="run-step-error">
-              {stepErrorSentence(
-                step.errorCode,
-                step.errorMessage,
-                step.mode === 'remote',
-                t,
-                locale,
-                step.type,
-                step.failure?.category,
-              )}
-              {advice && (
-                <>
-                  <br />
-                  {t(advice)}
-                </>
-              )}
-            </p>
-            <StepFailureActions
-              runId={runId}
-              step={step}
-              steps={steps}
-              runStatus={runStatus}
-              workflowId={workflowId}
-              isAdVideo={isAdVideo}
-            />
-            {isAdVideo &&
-              step.type === 'generate_speech' &&
-              (step.errorCode === 'speech_too_long' ||
-                step.errorCode === 'provider_request_failed') && (
-                <div className="run-step-failure-actions">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={reopenScript.isPending}
-                    onClick={() => {
-                      reopenScript.mutate(undefined, {
-                        onSuccess: () => onReopenScript?.(),
-                      });
-                    }}
-                  >
-                    <ArrowCounterClockwise size={16} aria-hidden="true" />{' '}
-                    {reopenScript.isPending
-                      ? t('workflow.step.reopeningScript')
-                      : t('workflow.step.reopenScript')}
-                  </button>
-                  {reopenScript.isError && (
-                    <p role="alert" className="run-step-error">
-                      {t('workflow.step.reopenScriptFailed')}
-                    </p>
-                  )}
-                </div>
-              )}
-          </div>
-        )}
+        {status === 'error' &&
+          (step.errorCode === 'run_cancelled' || runStatus === 'cancelled' ? (
+            <p className="result-note run-step-stopped">{t('workflow.stepError.run_cancelled')}</p>
+          ) : (
+            <div className="run-step-failure">
+              <p role="alert" className="run-step-error">
+                {stepErrorSentence(
+                  step.errorCode,
+                  step.errorMessage,
+                  step.mode === 'remote',
+                  t,
+                  locale,
+                  step.type,
+                  step.failure?.category,
+                )}
+                {advice && (
+                  <>
+                    <br />
+                    {t(advice)}
+                  </>
+                )}
+              </p>
+              <StepFailureActions
+                runId={runId}
+                step={step}
+                steps={steps}
+                runStatus={runStatus}
+                workflowId={workflowId}
+                isAdVideo={isAdVideo}
+              />
+              {isAdVideo &&
+                step.type === 'generate_speech' &&
+                (step.errorCode === 'speech_too_long' ||
+                  step.errorCode === 'provider_request_failed') && (
+                  <div className="run-step-failure-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={reopenScript.isPending}
+                      onClick={() => {
+                        reopenScript.mutate(undefined, {
+                          onSuccess: () => onReopenScript?.(),
+                        });
+                      }}
+                    >
+                      <ArrowCounterClockwise size={16} aria-hidden="true" />{' '}
+                      {reopenScript.isPending
+                        ? t('workflow.step.reopeningScript')
+                        : t('workflow.step.reopenScript')}
+                    </button>
+                    {reopenScript.isError && (
+                      <p role="alert" className="run-step-error">
+                        {t('workflow.step.reopenScriptFailed')}
+                      </p>
+                    )}
+                  </div>
+                )}
+            </div>
+          ))}
       </div>
     </section>
   );

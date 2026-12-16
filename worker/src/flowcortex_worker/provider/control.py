@@ -31,11 +31,15 @@ DEFAULT_POLL_INTERVAL_SECONDS = 5.0
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 5.0
 DEFAULT_RECONNECT_BACKOFF_SECONDS = 0.5
 
-Decision = Literal["continue", "cancel_sibling_failed", "discard_stale"]
+Decision = Literal["continue", "cancel_sibling_failed", "cancel_run", "discard_stale"]
 
 
 class SiblingFailedSignal(Exception):
     """Raised when the backend instructs this clip delivery to cancel because its sibling failed."""
+
+
+class RunCancelledSignal(Exception):
+    """Raised when the backend instructs this delivery to cancel because the run was stopped."""
 
 
 class ControlClientClosed(RuntimeError):
@@ -86,6 +90,7 @@ class JobControlSession:
         self._abort = abort
         self.wake_event = threading.Event()
         self._sibling_failed = threading.Event()
+        self._run_cancelled = threading.Event()
         self._stale = threading.Event()
         self._closed = threading.Event()
         self._poll_thread: threading.Thread | None = None
@@ -98,12 +103,7 @@ class JobControlSession:
                 raise ControlClientClosed("Control session closed")
             try:
                 decision = self._client.check_once(self._run_id, self._job_id, self._attempt)
-                if decision == "cancel_sibling_failed":
-                    self._sibling_failed.set()
-                    self.wake_event.set()
-                elif decision == "discard_stale":
-                    self._stale.set()
-                    self.wake_event.set()
+                self._apply_decision(decision)
                 return decision
             except ControlClientClosed:
                 raise
@@ -136,53 +136,66 @@ class JobControlSession:
     def is_sibling_failed(self) -> bool:
         return self._sibling_failed.is_set()
 
+    def is_run_cancelled(self) -> bool:
+        return self._run_cancelled.is_set()
+
     def is_stale(self) -> bool:
         return self._stale.is_set()
 
     def raise_if_aborted(self) -> None:
         if self._stale.is_set():
             raise StaleDelivery(f"Job {self._job_id} attempt {self._attempt} discarded as stale")
+        if self._run_cancelled.is_set():
+            raise RunCancelledSignal(f"Run {self._run_id} was cancelled for job {self._job_id}")
         if self._sibling_failed.is_set():
             raise SiblingFailedSignal(f"Sibling failed for run {self._run_id} job {self._job_id}")
 
     def wrapped_abort(self) -> _ControlledAbort:
         return _ControlledAbort(self._abort, self)
 
+    def _apply_decision(self, decision: Decision) -> bool:
+        if decision == "cancel_sibling_failed":
+            self._sibling_failed.set()
+        elif decision == "cancel_run":
+            self._run_cancelled.set()
+        elif decision == "discard_stale":
+            self._stale.set()
+        else:
+            return False
+        self.wake_event.set()
+        return True
+
+    def _poll_once(self) -> Literal["continue", "stop", "retry"]:
+        try:
+            self._abort.check()
+        except Exception:
+            self.wake_event.set()
+            return "stop"
+        try:
+            decision = self._client.check_once(self._run_id, self._job_id, self._attempt)
+        except ControlClientClosed:
+            return "stop"
+        except Exception as exc:
+            log.warning(
+                "Control poll failed, reconnecting: runId=%s jobId=%s attempt=%s err=%s",
+                self._run_id,
+                self._job_id,
+                self._attempt,
+                exc,
+            )
+            return "stop" if self._closed.wait(timeout=self._client.reconnect_backoff_seconds) else "retry"
+        return "stop" if self._apply_decision(decision) else "continue"
+
     def _poll_loop(self) -> None:
         while not self._closed.is_set():
-            wait_seconds = self._client.poll_interval_seconds
-            if self._closed.wait(timeout=wait_seconds):
+            if self._closed.wait(timeout=self._client.poll_interval_seconds):
                 return
             while not self._closed.is_set():
-                try:
-                    self._abort.check()
-                except Exception:
-                    self.wake_event.set()
+                outcome = self._poll_once()
+                if outcome == "stop":
                     return
-                try:
-                    decision = self._client.check_once(self._run_id, self._job_id, self._attempt)
-                except ControlClientClosed:
-                    return
-                except Exception as exc:
-                    log.warning(
-                        "Control poll failed, reconnecting: runId=%s jobId=%s attempt=%s err=%s",
-                        self._run_id,
-                        self._job_id,
-                        self._attempt,
-                        exc,
-                    )
-                    if self._closed.wait(timeout=self._client.reconnect_backoff_seconds):
-                        return
-                    continue
-                if decision == "cancel_sibling_failed":
-                    self._sibling_failed.set()
-                    self.wake_event.set()
-                    return
-                if decision == "discard_stale":
-                    self._stale.set()
-                    self.wake_event.set()
-                    return
-                break
+                if outcome == "continue":
+                    break
 
     def _sleep_with_abort(self, seconds: float) -> None:
         deadline = time.monotonic() + max(0.0, seconds)
