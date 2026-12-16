@@ -424,6 +424,14 @@ describe('AdVideoStartForm', () => {
   });
 
   it('preserves product draft when going Back to Step 1 and switching to mc-v1', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:product-preview';
+        }
+      },
+    );
     const user = userEvent.setup();
     const calls = renderForm({
       'GET /api/v1/ad-videos/templates': {
@@ -448,6 +456,14 @@ describe('AdVideoStartForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Customize' }));
     await user.click(screen.getByRole('button', { name: /Minimal studio/ }));
+
+    const preview = screen.getByRole('region', { name: 'Preview' });
+    expect([...preview.querySelectorAll('img')]).toEqual([
+      within(preview).getByAltText('Selected product photo preview'),
+    ]);
+    expect(within(preview).getByText('Young woman MC')).toBeInTheDocument();
+    expect(within(preview).getByText('Minimal studio')).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));

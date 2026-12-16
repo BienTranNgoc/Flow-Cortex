@@ -56,6 +56,12 @@ Chọn hai ảnh có tên ngắn và dài. Mỗi chú thích chỉ chứa tên t
 
 **Chưa tự động hóa.** Kiểm tra trên trình duyệt rằng tên dài rút gọn bằng dấu chấm lửng trên một dòng, các ô ảnh cao bằng nhau và lưới có ba cột từ 520 px.
 
+### PV-CT-07
+
+Chọn ảnh sản phẩm, chuyển sang mẫu MC và chọn bối cảnh có sẵn. Ảnh sản phẩm là ảnh duy nhất trong phần xem trước. Bảng tóm tắt hiển thị tên MC và bối cảnh. [Kiểm tra phần xem trước](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L461)
+
+**Chưa tự động hóa trong bộ kiểm thử.** Trên trình duyệt, thử ảnh sản phẩm nằm ngang với cả mẫu Showroom và MC. Kiểm tra ảnh sản phẩm hiển thị trọn vẹn. Chọn ảnh MC và bối cảnh từ mẫu có sẵn rồi chuyển sang tải tệp để kiểm tra tên hiển thị cập nhật đúng.
+
 ## Integration test
 
 ### PV-IT-01

@@ -12,6 +12,8 @@ Trước khi nhập thông tin sản phẩm, thành viên có thể xem thử m�
 
 Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh xem trước. Tên vượt quá chiều rộng ô được rút gọn bằng dấu chấm lửng. Rê chuột lên tên để xem tên đầy đủ. [Kiểm tra chú thích ảnh](testing.md#pv-ct-06)
 
+Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
+
 ## Sơ đồ use case
 
 ![Use case tạo video quảng cáo](diagrams/images/use-case.svg)

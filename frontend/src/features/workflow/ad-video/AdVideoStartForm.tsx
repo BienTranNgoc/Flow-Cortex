@@ -47,7 +47,6 @@ import {
   mergeUniqueFiles,
   readInitialDraft,
   TEXT_FIELDS,
-  useObjectUrl,
   useProductDraftImages,
   type TextFieldName,
 } from './useProductDraftImages';
@@ -80,28 +79,25 @@ function hasProductDraftState(state: unknown): boolean {
   return Boolean(draft && typeof draft === 'object');
 }
 
-function resolveMcPreview(
+function resolveMcLabel(
   templateId: AdVideoTemplateId,
   mcMode: AssetMode,
-  mcUploadPreviewUrl: string | null,
   mcFile: File | null,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (templateId !== 'mc-v1') return { url: null, label: null };
-  if (mcMode === 'upload') return { url: mcUploadPreviewUrl, label: mcFile?.name ?? null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (templateId !== 'mc-v1') return null;
+  return mcMode === 'upload' ? (mcFile?.name ?? null) : presetLabel;
 }
 
-function resolveBgPreview(
+function resolveBgLabel(
   bgMode: AssetMode,
-  bgUploadPreviewUrl: string | null,
   bgFile: File | null,
   sceneNote: string,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (bgMode === 'upload') return { url: bgUploadPreviewUrl, label: bgFile?.name ?? null };
-  if (bgMode === 'note') return { url: null, label: sceneNote.trim() || null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (bgMode === 'upload') return bgFile?.name ?? null;
+  if (bgMode === 'note') return sceneNote.trim() || null;
+  return presetLabel;
 }
 
 /** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
@@ -172,8 +168,6 @@ export function AdVideoStartForm({
   }, []);
 
   const previewUrl = previewUrls[0] ?? null;
-  const mcUploadPreviewUrl = useObjectUrl(mcFile);
-  const bgUploadPreviewUrl = useObjectUrl(bgFile);
 
   const selectedMcPreset = catalog?.mcPresets.find((p) => p.id === mcPresetId) ?? null;
   const selectedBgPreset = catalog?.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
@@ -189,25 +183,17 @@ export function AdVideoStartForm({
     [catalog],
   );
 
-  const { url: mcPreviewUrl, label: mcLabel } = resolveMcPreview(
+  const mcLabel = resolveMcLabel(
     templateId,
     mcMode,
-    mcUploadPreviewUrl,
     mcFile,
-    selectedMcPreset && {
-      imageUrl: selectedMcPreset.imageUrl,
-      label: mcPresetLabel(t, selectedMcPreset.id),
-    },
+    selectedMcPreset && mcPresetLabel(t, selectedMcPreset.id),
   );
-  const { url: bgPreviewUrl, label: bgLabel } = resolveBgPreview(
+  const bgLabel = resolveBgLabel(
     bgMode,
-    bgUploadPreviewUrl,
     bgFile,
     sceneNote,
-    selectedBgPreset && {
-      imageUrl: selectedBgPreset.imageUrl,
-      label: backgroundPresetLabel(t, selectedBgPreset.id),
-    },
+    selectedBgPreset && backgroundPresetLabel(t, selectedBgPreset.id),
   );
 
   const onChooseTemplate = (next: AdVideoTemplateId) => {
@@ -633,9 +619,7 @@ export function AdVideoStartForm({
               audioMode={audioMode}
               voiceGender={voiceGender}
               mcLabel={mcLabel}
-              mcPreviewUrl={mcPreviewUrl}
               backgroundLabel={bgLabel}
-              backgroundPreviewUrl={bgPreviewUrl}
               imageCount={files.length}
               estimatedCredits={estimatedCredits}
               formId={FORM_ID}
