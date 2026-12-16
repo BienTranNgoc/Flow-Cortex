@@ -2,6 +2,7 @@ package com.flowcortex.llm.gemini;
 
 import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmClient;
+import com.flowcortex.llm.api.LlmEmbeddingClient;
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
 import com.flowcortex.llm.ark.ArkFiles;
@@ -61,5 +62,11 @@ class GeminiConfig {
     @Bean
     LlmChatClient llmChatClient(GeminiProperties properties, HttpClient geminiHttpClient, MeterRegistry meters) {
         return new GeminiChatClient(properties, geminiHttpClient, meters);
+    }
+
+    @Bean
+    LlmEmbeddingClient llmEmbeddingClient(GeminiProperties properties, HttpClient geminiHttpClient) {
+        return new GeminiEmbeddingClient(properties,
+                GeminiAttempts.restClient(geminiHttpClient, properties.readTimeout()));
     }
 }

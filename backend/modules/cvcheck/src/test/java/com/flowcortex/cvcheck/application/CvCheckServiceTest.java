@@ -107,10 +107,40 @@ class CvCheckServiceTest {
 
     @Test
     void returnsTheModelReportWithJd() {
-        Outcome outcome = new CvCheckService(slots(new LlmJsonResult.Answered("{\"isCv\":true,\"overallScore\":80}", "m", 1, 1)))
-                .check(SAMPLE_CV, "JD text");
+        String jdAnswer = """
+                {
+                  "isCv": true,
+                  "notCvReason": "",
+                  "overallScore": 82,
+                  "dimensions": {
+                    "hardSkills": 85,
+                    "experienceImpact": 80,
+                    "softSkills": 78,
+                    "atsCompliance": 84,
+                    "domainRelevance": 82
+                  },
+                  "jdFit": {
+                    "level": "STRONG_FIT",
+                    "summary": "Candidate meets core Java and Spring Boot requirements.",
+                    "matchedRequirements": ["Java", "Spring Boot"],
+                    "missingRequirements": ["Kafka"]
+                  },
+                  "strengths": ["Strong Java"],
+                  "weaknesses": ["No Kafka"],
+                  "missingKeywords": ["Kafka"],
+                  "rewrittenBullets": [],
+                  "interviewQuestions": [],
+                  "jobProfile": {"primaryRole": "Java Developer", "seniority": "Middle",
+                    "topSkills": ["Java"], "location": "Vietnam"}
+                }
+                """;
+        Outcome outcome = new CvCheckService(slots(new LlmJsonResult.Answered(jdAnswer, "m", 1, 1)))
+                .check(SAMPLE_CV, "Looking for Senior Java Developer with Spring Boot and Kafka");
         assertThat(outcome).isInstanceOf(Outcome.Report.class);
-        assertThat(((Outcome.Report) outcome).report().get("overallScore").asInt()).isEqualTo(80);
+        tools.jackson.databind.JsonNode report = ((Outcome.Report) outcome).report();
+        assertThat(report.path("mode").asString()).isEqualTo("jd");
+        assertThat(report.path("jdFit").path("level").asString()).isEqualTo("STRONG_FIT");
+        assertThat(report.path("jdFit").path("matchedRequirements")).hasSize(2);
     }
 
     @Test

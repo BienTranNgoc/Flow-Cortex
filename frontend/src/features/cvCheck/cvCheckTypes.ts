@@ -63,12 +63,23 @@ export interface CvRubricInfo {
 export interface CvAtsCheck {
   readonly id: string;
   readonly status: 'PASS' | 'WARN' | 'FAIL';
+  readonly code?: string;
+  readonly params?: Readonly<Record<string, number>>;
   readonly detail: string;
   readonly standard: string;
 }
 
+export interface CvJdFit {
+  readonly level: 'STRONG_FIT' | 'MODERATE_FIT' | 'WEAK_FIT';
+  readonly summary: string;
+  readonly matchedRequirements: readonly string[];
+  readonly missingRequirements: readonly string[];
+}
+
 export interface CvCheckReport {
   readonly overallScore: number;
+  readonly mode?: 'jd' | 'standalone';
+  readonly jdFit?: CvJdFit;
   readonly dimensions: CvCheckDimensions;
   readonly strengths: readonly string[];
   readonly weaknesses: readonly string[];

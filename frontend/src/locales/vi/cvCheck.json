@@ -1,5 +1,5 @@
 {
-  "pageTitle": "CV Checker",
+  "pageTitle": "Kiểm tra CV",
   "pageLede": "Tải lên file CV PDF để phân tích toàn diện: điểm chuẩn ATS, kỹ năng cốt lõi, tối ưu thành tích STAR và gợi ý câu hỏi phỏng vấn.",
   "homeCard": {
     "title": "Kiểm tra CV",
@@ -31,7 +31,9 @@
     "changePdf": "Đổi PDF khác",
     "removePdf": "Xóa file PDF",
     "analyze": "Đánh giá CV",
-    "analyzing": "Đang phân tích CV..."
+    "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
+    "analyzing": "Đang phân tích CV...",
+    "clearJd": "Xóa JD"
   },
   "progress": {
     "readPdf": "Đọc file PDF",
@@ -48,9 +50,20 @@
     "dropzoneAria": "Khung tải lên file CV PDF",
     "pdfPreviewTitle": "Xem trước CV PDF",
     "jdTitle": "Bản mô tả công việc (JD)",
-    "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, quyền lợi)...",
+    "jdOptional": "Không bắt buộc",
+    "jdHint": "Dán JD mục tiêu để đánh giá mức độ phù hợp cụ thể, hoặc để trống để chấm điểm CV độc lập.",
+    "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, kinh nghiệm)...",
     "maxChars": "Tối đa 20.000 ký tự",
-    "maxCharsJd": "Tối đa 10.000 ký tự"
+    "maxCharsJd": "{{count}} / 10.000 ký tự"
+  },
+  "jdFit": {
+    "modeBadge": "Đối chiếu theo JD mục tiêu",
+    "title": "Đánh giá mức độ phù hợp với JD",
+    "strong": "Phù hợp cao với JD",
+    "moderate": "Phù hợp một phần với JD",
+    "weak": "Chưa phù hợp với JD",
+    "matchedTitle": "Yêu cầu JD đã đáp ứng",
+    "missingTitle": "Yêu cầu JD còn thiếu / cần bổ sung"
   },
   "results": {
     "title": "Kết quả phân tích",
@@ -73,6 +86,41 @@
     "pass": "ĐẠT",
     "warn": "CẢNH BÁO",
     "fail": "CHƯA ĐẠT"
+  },
+  "atsChecks": {
+    "page_count": {
+      "plain_text": "Văn bản trực tiếp (không giới hạn trang PDF)",
+      "pass_one": "1 trang (đạt chuẩn 1–2 trang)",
+      "pass_multi": "{{count}} trang (đạt chuẩn 1–2 trang)",
+      "warn": "3 trang (nên rút gọn còn 1–2 trang)",
+      "fail": "{{count}} trang (vượt quá giới hạn chuẩn 2 trang)"
+    },
+    "contact_info": {
+      "pass": "Đầy đủ Email, SĐT và liên kết GitHub/LinkedIn",
+      "warn": "Có Email & SĐT, nên bổ sung GitHub/LinkedIn",
+      "fail": "Thiếu Email hoặc Số điện thoại liên hệ"
+    },
+    "standard_sections": {
+      "pass": "Đủ 3 mục cốt lõi (Kinh nghiệm/Dự án, Học vấn, Kỹ năng)",
+      "warn": "Tìm thấy 2/3 mục cốt lõi chuẩn ATS",
+      "fail": "Thiếu các tiêu đề mục chuẩn ATS ({{found}}/3)"
+    },
+    "quantified_metrics": {
+      "pass": "Phát hiện {{count}} chỉ số định lượng (tốt)",
+      "warn": "Mới có {{count}} chỉ số định lượng (nên đạt ≥ 4)",
+      "fail": "Chưa có số liệu định lượng (%, quy mô, hiệu năng)"
+    },
+    "word_count": {
+      "pass": "{{count}} từ (mật độ tối ưu 250–900 từ)",
+      "warn": "{{count}} từ (nên giữ trong khoảng 250–900 từ)",
+      "fail": "{{count}} từ (quá ngắn hoặc quá dài so với chuẩn)"
+    },
+    "action_verbs": {
+      "pass": "Sử dụng động từ hành động mạnh ({{count}} từ)",
+      "warn_passive": "Còn {{count}} cụm từ thụ động, nên dùng động từ mạnh hơn",
+      "warn_few": "Mới có {{count}} động từ hành động mạnh, nên bổ sung thêm",
+      "fail": "Thiếu động từ hành động mạnh hoặc quá nhiều câu thụ động"
+    }
   },
   "tabs": {
     "ariaLabel": "Kết quả chi tiết",
