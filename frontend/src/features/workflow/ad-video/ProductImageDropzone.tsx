@@ -52,7 +52,8 @@ export function ProductImageDropzone({
   const imageHelpOpen = imageHelp !== null;
   const uploadHint = t('workflow.adVideo.dropzoneHint');
   const imageProblemId = imageError ? 'product-images-problem' : undefined;
-  const imageDescription = imageProblemId ? `${imageProblemId} ${imageHelpId}` : imageHelpId;
+  // The error already states the format rule, so it replaces the help note instead of repeating it.
+  const imageDescription = imageProblemId ?? imageHelpId;
 
   useEffect(() => {
     if (!imageHelpOpen) return;

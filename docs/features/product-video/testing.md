@@ -48,7 +48,7 @@ Chạm **Xem thử mẫu** để phát, chạm lần nữa để dừng, rồi c
 
 ### PV-CT-05
 
-Sau khi đã thêm ảnh, rê chuột hoặc mở nút **Yêu cầu ảnh sản phẩm** bằng cảm ứng hay bàn phím. Kỳ vọng ghi chú nêu số lượng, định dạng và giới hạn dung lượng mà không mở trình chọn tệp. Nút **Thêm ảnh** vẫn đọc được hướng dẫn và thông báo lỗi khi có lỗi. [Kiểm tra ghi chú tải ảnh](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L195)
+Sau khi đã thêm ảnh, rê chuột hoặc mở nút **Yêu cầu ảnh sản phẩm** bằng cảm ứng hay bàn phím. Kỳ vọng ghi chú nêu số lượng, định dạng và giới hạn dung lượng mà không mở trình chọn tệp. Nút **Thêm ảnh** đọc hướng dẫn khi không có lỗi; khi có lỗi, nút chỉ đọc thông báo lỗi để quy tắc định dạng không bị đọc hai lần. [Kiểm tra ghi chú tải ảnh](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L195)
 
 ### PV-CT-06
 

@@ -259,8 +259,11 @@ describe('AdVideoStartForm', () => {
 
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
-    expect(await screen.findByRole('button', { name: 'Add photo' })).toHaveAccessibleDescription(
-      'Use .jpg, .jpeg, .png or .webp. Supports JPG, PNG, or WebP, up to 10 MB each.',
+    const addPhoto = await screen.findByRole('button', { name: 'Add photo' });
+    // The error replaces the help note, so the format rule is announced once.
+    expect(addPhoto).toHaveAccessibleDescription('Use .jpg, .jpeg, .png or .webp.');
+    expect(screen.getByLabelText(/Product image/)).toHaveAccessibleDescription(
+      'Use .jpg, .jpeg, .png or .webp.',
     );
   });
 
