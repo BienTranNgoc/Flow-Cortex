@@ -229,11 +229,6 @@
   gap: 0.5rem;
 }
 
-.pv-revision-bar button[aria-disabled='true'] {
-  color: var(--ink-4);
-  cursor: not-allowed;
-}
-
 .pv-revision-select {
   width: 100%;
   max-width: 24rem;

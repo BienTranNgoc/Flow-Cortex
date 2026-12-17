@@ -67,6 +67,12 @@ describe('AdVideoShowcaseCard redo actions', () => {
       />,
     );
 
+    const redo = screen.getByRole('button', { name: /^(Làm lại|Redo)$/i });
+    expect(redo).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /Làm lại Cảnh 1|Redo Scene 1/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/480 × 854|9:16/)).not.toBeInTheDocument();
+    await user.click(redo);
+    expect(redo).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Làm lại Cảnh 1|Redo Scene 1/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Đồng bộ lại khẩu hình|Re-sync lip/i })).toBeInTheDocument();
 

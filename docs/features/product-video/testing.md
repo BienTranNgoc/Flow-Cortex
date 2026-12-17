@@ -42,6 +42,10 @@ Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng 
 
 Điền dữ liệu hợp lệ và mô phỏng tải ảnh thành công. Kỳ vọng tạo upload trước, gửi yêu cầu khởi chạy với mã upload và tỉ lệ 9:16 rồi mở trang lượt chạy. [Khởi chạy](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L277)
 
+### PV-CT-04
+
+Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. Mở **Làm lại**, chọn cảnh và kiểm tra thao tác xác nhận credit. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2465) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2644) · [Làm lại cảnh](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L35)
+
 ## Integration test
 
 ### PV-IT-01
@@ -74,7 +78,7 @@ Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng cả hai được phép
 
 ### PV-UI-01
 
-Sửa kịch bản rồi chọn một phiên bản đã lưu. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp. Xác nhận thay thế sẽ nạp lại nội dung đã lưu ngay cả khi chỉ có một phiên bản, đồng thời không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang chỉnh bản hiện tại cũ, hệ thống giữ bản nháp và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1336) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1352) · [Giữ bản nháp](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1374) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1399)
+Sửa kịch bản và kiểm tra nút **Khôi phục bản đã lưu** xuất hiện cạnh **Lưu bản sửa**. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp và đưa focus về nút. Khi hoàn tác phần đã gõ, lưu thành công hoặc xác nhận khôi phục, nút biến mất. Với một phiên bản duy nhất, xác nhận khôi phục trả focus về ô soạn thảo và không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa tự hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang có bản nháp dựa trên bản cũ, hệ thống giữ nội dung, hiện **Nạp bản mới nhất** và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1339) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1356) · [Hiện nút khi có chỉnh sửa](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1380) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1425)
 
 ### PV-UI-02
 

@@ -7,16 +7,19 @@ import './RunExtras.css';
 interface ThumbProps {
   verdict: RunFeedbackRequestVerdict;
   label: string;
+  compact: boolean;
   buttonRef?: Ref<HTMLButtonElement>;
   onPress: () => void;
 }
 
-function Thumb({ verdict, label, buttonRef, onPress }: Readonly<ThumbProps>) {
+function Thumb({ verdict, label, compact, buttonRef, onPress }: Readonly<ThumbProps>) {
   return (
     <button
       ref={buttonRef}
       type="button"
       className={`run-eval-thumb run-eval-thumb--${verdict}`}
+      aria-label={compact ? label : undefined}
+      title={compact ? label : undefined}
       aria-haspopup="dialog"
       onClick={onPress}
     >
@@ -26,7 +29,7 @@ function Thumb({ verdict, label, buttonRef, onPress }: Readonly<ThumbProps>) {
           d="M1 21h4V9H1v12Zm22-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L14.2 1 7.6 7.6C7.2 7.9 7 8.4 7 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2Z"
         />
       </svg>
-      <span>{label}</span>
+      {!compact && <span>{label}</span>}
     </button>
   );
 }
@@ -35,13 +38,14 @@ interface RunEvalBarProps {
   runId: string;
   /** The feedback stored on the run, null or absent until one was given. */
   feedback: RunFeedbackResponse | null | undefined;
+  compact?: boolean;
 }
 
 /**
  * "How is this result?" with a thumb each way. A thumb opens the feedback dialog; once sent, the
  * bar says so and offers "Change", which brings the thumbs back.
  */
-export function RunEvalBar({ runId, feedback }: Readonly<RunEvalBarProps>) {
+export function RunEvalBar({ runId, feedback, compact = false }: Readonly<RunEvalBarProps>) {
   const { t } = useTranslation();
   const questionId = useId();
   const [dialog, setDialog] = useState<RunFeedbackRequestVerdict | null>(null);
@@ -63,9 +67,13 @@ export function RunEvalBar({ runId, feedback }: Readonly<RunEvalBarProps>) {
   }, [showSent]);
 
   return (
-    <div className="run-eval" role="group" aria-labelledby={questionId}>
+    <div
+      className={compact ? 'run-eval run-eval--compact' : 'run-eval'}
+      role="group"
+      aria-labelledby={questionId}
+    >
       <p id={questionId} className="run-eval-question">
-        {t('workflow.eval.question')}
+        {compact ? t('workflow.eval.compactLabel') : t('workflow.eval.question')}
       </p>
       {shown ? (
         <div className="run-eval-sent">
@@ -88,10 +96,16 @@ export function RunEvalBar({ runId, feedback }: Readonly<RunEvalBarProps>) {
           <Thumb
             verdict="up"
             label={t('workflow.eval.up')}
+            compact={compact}
             buttonRef={upRef}
             onPress={() => setDialog('up')}
           />
-          <Thumb verdict="down" label={t('workflow.eval.down')} onPress={() => setDialog('down')} />
+          <Thumb
+            verdict="down"
+            label={t('workflow.eval.down')}
+            compact={compact}
+            onPress={() => setDialog('down')}
+          />
         </div>
       )}
       <RunEvalDialog

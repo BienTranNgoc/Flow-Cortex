@@ -1,6 +1,6 @@
 import type { RunStepOutputResponse, RunStepResponse } from '@flow-cortex/api-client';
-import { ArrowsClockwise, CheckCircle, DownloadSimple, Play } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowsClockwise, CaretDown, DownloadSimple, Play } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { openInCurrentTab } from '../browser';
@@ -17,20 +17,26 @@ interface RedoTarget {
 }
 
 interface AdVideoShowcaseCardProps {
+  id?: string;
   runId: string;
   workflowId?: string | undefined;
   renderStep: RunStepResponse;
   artifact: RunStepOutputResponse;
   steps?: readonly RunStepResponse[] | undefined;
+  productName?: string | undefined;
+  feedback?: ReactNode;
 }
 
 /** Hero showcase presenting the single final MP4 ad video with inline 9:16 playback and download. */
 export function AdVideoShowcaseCard({
+  id,
   runId,
   workflowId,
   renderStep,
   artifact,
   steps = [],
+  productName,
+  feedback,
 }: Readonly<AdVideoShowcaseCardProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,10 +44,13 @@ export function AdVideoShowcaseCard({
   const previewMutation = useOutputUrlMutation(runId, stepOrder, artifact.name);
   const downloadMutation = useOutputUrlMutation(runId, stepOrder, artifact.name);
   const redoMutation = useRedoAdVideoMutation(runId);
+  const redoPanelId = useId();
+  const redoNoteId = useId();
 
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
   const [videoRetried, setVideoRetried] = useState(false);
+  const [redoOpen, setRedoOpen] = useState(false);
   const [activeRedo, setActiveRedo] = useState<RedoTarget | null>(null);
   const [redoNote, setRedoNote] = useState('');
   const openingRef = useRef(false);
@@ -101,10 +110,16 @@ export function AdVideoShowcaseCard({
       : null;
 
   const meta = parseVideoOutput(renderStep.output);
-  const aspectRatio = meta?.aspectRatio ?? '9:16';
-  const durationSeconds = meta?.durationSeconds ?? 10;
-  const width = meta?.width ?? 480;
-  const height = meta?.height ?? 854;
+  const specs = [
+    meta?.aspectRatio,
+    meta?.durationSeconds &&
+      t('workflow.download.specDurationVal', { seconds: meta.durationSeconds }),
+    meta?.width && meta.height
+      ? t('workflow.download.specResolutionVal', { width: meta.width, height: meta.height })
+      : meta?.resolution,
+    (artifact.mime === 'video/mp4' || /\.mp4$/i.test(artifact.name)) &&
+      t('workflow.adVideo.specFormatShort'),
+  ].filter(Boolean);
 
   const loadPreview = () => {
     setPreviewError(false);
@@ -154,7 +169,12 @@ export function AdVideoShowcaseCard({
   };
 
   return (
-    <section className="pv-showcase" aria-label={t('workflow.download.finalShowcaseHeading')}>
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className="pv-showcase"
+      aria-label={t('workflow.download.finalShowcaseHeading')}
+    >
       <div className="pv-showcase-grid">
         <div className="pv-showcase-stage">
           {videoUrl ? (
@@ -193,30 +213,14 @@ export function AdVideoShowcaseCard({
         </div>
 
         <div className="pv-showcase-content">
-          <span className="pv-showcase-badge">
-            <CheckCircle size={15} aria-hidden="true" />
-            {t('workflow.download.finalShowcaseBadge')}
-          </span>
-          <h2 className="pv-showcase-title">{t('workflow.download.finalShowcaseHeading')}</h2>
-
-          <dl className="pv-showcase-specs">
-            <div className="pv-spec-item">
-              <dt>{t('workflow.download.specAspect')}</dt>
-              <dd>{t('workflow.download.specAspectVal', { ratio: aspectRatio })}</dd>
-            </div>
-            <div className="pv-spec-item">
-              <dt>{t('workflow.download.specResolution')}</dt>
-              <dd>{t('workflow.download.specResolutionVal', { width, height })}</dd>
-            </div>
-            <div className="pv-spec-item">
-              <dt>{t('workflow.download.specDuration')}</dt>
-              <dd>{t('workflow.download.specDurationVal', { seconds: durationSeconds })}</dd>
-            </div>
-            <div className="pv-spec-item">
-              <dt>{t('workflow.download.specFormat')}</dt>
-              <dd>{t('workflow.download.specFormatVal')}</dd>
-            </div>
-          </dl>
+          {productName && <h2 className="pv-showcase-title">{productName}</h2>}
+          {specs.length > 0 && (
+            <ul className="pv-showcase-specs" role="list">
+              {specs.map((spec, index) => (
+                <li key={index}>{spec}</li>
+              ))}
+            </ul>
+          )}
 
           <div className="pv-showcase-actions">
             <button
@@ -230,6 +234,20 @@ export function AdVideoShowcaseCard({
                 ? t('workflow.download.gettingFile')
                 : t('workflow.download.downloadFinalVideo')}
             </button>
+            {redoTargets.length > 0 && (
+              <button
+                type="button"
+                className="pv-secondary-btn"
+                aria-expanded={redoOpen}
+                aria-controls={redoPanelId}
+                disabled={redoMutation.isPending}
+                onClick={() => setRedoOpen(!redoOpen)}
+              >
+                <ArrowsClockwise size={16} aria-hidden="true" />
+                {t('workflow.redo.open')}
+                <CaretDown size={14} aria-hidden="true" />
+              </button>
+            )}
             {workflowId && (
               <Link className="pv-secondary-btn" to={`/workflows/${workflowId}`}>
                 {t('workflow.download.createAnother')}
@@ -244,7 +262,7 @@ export function AdVideoShowcaseCard({
           )}
 
           {redoTargets.length > 0 && (
-            <div className="pv-redo-bar">
+            <div className="pv-redo-bar" id={redoPanelId} hidden={!redoOpen}>
               <div className="pv-redo-actions">
                 {redoTargets.map((target) => {
                   const selected = activeRedo?.stepOrder === target.stepOrder;
@@ -273,13 +291,13 @@ export function AdVideoShowcaseCard({
                   {activeRedo.supportsNote && (
                     <div className="pv-field">
                       <div className="pv-field-header">
-                        <label htmlFor="pv-redo-note">{t('workflow.redo.noteLabel')}</label>
+                        <label htmlFor={redoNoteId}>{t('workflow.redo.noteLabel')}</label>
                         <span className="pv-char-count">
                           {redoNote.length} / {MAX_REDO_NOTE}
                         </span>
                       </div>
                       <textarea
-                        id="pv-redo-note"
+                        id={redoNoteId}
                         className="pv-textarea pv-keyframe-note"
                         rows={2}
                         maxLength={MAX_REDO_NOTE}
@@ -337,6 +355,7 @@ export function AdVideoShowcaseCard({
               )}
             </div>
           )}
+          {feedback}
         </div>
       </div>
     </section>

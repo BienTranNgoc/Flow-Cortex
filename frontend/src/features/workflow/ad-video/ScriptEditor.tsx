@@ -168,7 +168,12 @@ export function ScriptEditor({
   const { t } = useTranslation();
   const latest = revisions.at(-1);
   const [workingCopy, setWorkingCopy] = useState<WorkingCopy | null>(null);
-  const [pendingRevision, setPendingRevision] = useState<ScriptRevisionResponse | null>(null);
+  const [pendingRevision, setPendingRevision] = useState<{
+    revision: ScriptRevisionResponse;
+    fromRestore: boolean;
+  } | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const focusAfterRestore = useRef(false);
   const {
     mutateAsync,
     isPending: savePending,
@@ -247,6 +252,13 @@ export function ScriptEditor({
 
   useWarnOnUnsavedChanges(hasUnsavedEdits);
 
+  useEffect(() => {
+    if (!pendingRevision && focusAfterRestore.current) {
+      focusAfterRestore.current = false;
+      editorRef.current?.querySelector('textarea')?.focus();
+    }
+  }, [pendingRevision]);
+
   const loadRevision = (revision: ScriptRevisionResponse) => {
     setWorkingCopy(
       revision.id === latest?.id
@@ -256,7 +268,7 @@ export function ScriptEditor({
   };
   const selectRevision = (revision: ScriptRevisionResponse) => {
     if (hasUnsavedEdits) {
-      setPendingRevision(revision);
+      setPendingRevision({ revision, fromRestore: false });
     } else {
       loadRevision(revision);
     }
@@ -267,7 +279,7 @@ export function ScriptEditor({
   const restoreRevision = draftOutdated ? latest : selectedRevision;
 
   return (
-    <div className="script-editor">
+    <div ref={editorRef} className="script-editor">
       <RevisionHistory
         revisions={revisions}
         selectedRevisionId={selectedRevision?.id}
@@ -275,19 +287,6 @@ export function ScriptEditor({
         approvedRevisionId={task.approvedRevisionId}
         disabled={historyLocked}
         onSelectRevision={selectRevision}
-        restoreAction={
-          restoreRevision && (
-            <button
-              type="button"
-              aria-disabled={!hasUnsavedEdits || historyLocked}
-              onClick={() => {
-                if (hasUnsavedEdits && !historyLocked) selectRevision(restoreRevision);
-              }}
-            >
-              {t(draftOutdated ? 'workflow.script.restoreLatest' : 'workflow.script.restoreSaved')}
-            </button>
-          )
-        }
       />
       {isMcTemplate ? (
         <div className="pv-mc-script-grid">
@@ -362,6 +361,16 @@ export function ScriptEditor({
           >
             {savePending ? t('workflow.script.saving') : t('workflow.script.save')}
           </button>
+          {hasUnsavedEdits && restoreRevision && (
+            <button
+              type="button"
+              className="pv-secondary-btn"
+              disabled={historyLocked}
+              onClick={() => setPendingRevision({ revision: restoreRevision, fromRestore: true })}
+            >
+              {t(draftOutdated ? 'workflow.script.restoreLatest' : 'workflow.script.restoreSaved')}
+            </button>
+          )}
         </div>
         {approvalActions && <div className="pv-review-footer-right">{approvalActions}</div>}
       </div>
@@ -387,7 +396,8 @@ export function ScriptEditor({
         onCancel={() => setPendingRevision(null)}
         onConfirm={() => {
           if (pendingRevision) {
-            loadRevision(pendingRevision);
+            focusAfterRestore.current = pendingRevision.fromRestore;
+            loadRevision(pendingRevision.revision);
           }
           setPendingRevision(null);
         }}
@@ -496,7 +506,6 @@ function RevisionHistory({
   approvedRevisionId,
   disabled,
   onSelectRevision,
-  restoreAction,
 }: Readonly<{
   revisions: ScriptRevisionResponse[];
   selectedRevisionId: string | undefined;
@@ -504,7 +513,6 @@ function RevisionHistory({
   approvedRevisionId: string | undefined;
   disabled: boolean;
   onSelectRevision: (revision: ScriptRevisionResponse) => void;
-  restoreAction: ReactNode;
 }>) {
   const { t } = useTranslation();
   if (revisions.length === 0) {
@@ -539,7 +547,6 @@ function RevisionHistory({
           );
         })}
       </select>
-      {restoreAction}
     </div>
   );
 }

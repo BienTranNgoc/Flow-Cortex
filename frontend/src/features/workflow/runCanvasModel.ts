@@ -100,40 +100,40 @@ export function inputEdgeState(first: RunStepResponse): EdgeState {
   return first.status === 'running' ? 'active' : 'pending';
 }
 
-/** The Input node, then the steps by ascending order at one pitch each, joined in a chain. */
-export function runCanvasGraph(run: RunResponse): CanvasGraph {
+/** A chain of ordered steps, with the input node on the standard run canvas. */
+export function runCanvasGraph(run: RunResponse, compact = false): CanvasGraph {
   const steps = orderedSteps(run.steps);
   const first = steps[0];
   if (!first) {
     return { nodes: [], edges: [] };
   }
-  const nodes: CanvasNode[] = [
-    { id: INPUT_NODE_ID, kind: 'input', position: { x: 0, y: 0 }, width: NODE_WIDTH },
-    ...steps.map((step, index) => ({
-      id: stepKey(step),
-      kind: 'step' as const,
-      position: { x: (index + 1) * NODE_PITCH, y: 0 },
-      width: NODE_WIDTH,
-      step,
-    })),
-  ];
-  const edges: CanvasEdge[] = [
-    {
+  const nodeWidth = compact ? 144 : NODE_WIDTH;
+  const nodePitch = compact ? 164 : NODE_PITCH;
+  const nodes: CanvasNode[] = steps.map((step, index) => ({
+    id: stepKey(step),
+    kind: 'step',
+    position: { x: (index + (compact ? 0 : 1)) * nodePitch, y: 0 },
+    width: nodeWidth,
+    step,
+  }));
+  const edges = steps.slice(1).map((step, index) => {
+    const from = steps[index]!;
+    return {
+      id: `${stepKey(from)}->${stepKey(step)}`,
+      source: stepKey(from),
+      target: stepKey(step),
+      state: edgeState(from, step),
+    };
+  });
+  if (!compact) {
+    nodes.unshift({ id: INPUT_NODE_ID, kind: 'input', position: { x: 0, y: 0 }, width: NODE_WIDTH });
+    edges.unshift({
       id: `${INPUT_NODE_ID}->${stepKey(first)}`,
       source: INPUT_NODE_ID,
       target: stepKey(first),
       state: inputEdgeState(first),
-    },
-    ...steps.slice(1).map((step, index) => {
-      const from = steps[index]!;
-      return {
-        id: `${stepKey(from)}->${stepKey(step)}`,
-        source: stepKey(from),
-        target: stepKey(step),
-        state: edgeState(from, step),
-      };
-    }),
-  ];
+    });
+  }
   return { nodes, edges };
 }
 

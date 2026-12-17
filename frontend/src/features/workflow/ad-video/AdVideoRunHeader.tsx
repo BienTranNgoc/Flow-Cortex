@@ -15,6 +15,7 @@ interface AdVideoRunHeaderProps {
   finishedAt?: string | undefined;
   steps: readonly RunStepResponse[];
   stopControl?: ReactNode;
+  showProgress?: boolean;
 }
 
 const ACTIVE_STATUSES = new Set(['pending', 'running', 'cancelling']);
@@ -40,6 +41,7 @@ export function AdVideoRunHeader({
   finishedAt,
   steps,
   stopControl,
+  showProgress = true,
 }: Readonly<AdVideoRunHeaderProps>) {
   const { t } = useTranslation();
   const isActive = ACTIVE_STATUSES.has(status ?? '');
@@ -90,7 +92,7 @@ export function AdVideoRunHeader({
         )}
       </div>
 
-      {total > 0 && (
+      {showProgress && total > 0 && (
         <div
           className="pv-overall-strip"
           aria-label={t('workflow.run.stepProgress', { current: currentStepNum, total })}
