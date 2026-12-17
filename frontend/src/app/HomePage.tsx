@@ -50,9 +50,7 @@ export function HomePage() {
   const workflowsQuery = useWorkflowsQuery();
   const capabilitiesQuery = useCapabilitiesQuery();
   const workflows = (workflowsQuery.data ?? []).filter(
-    (workflow) =>
-      !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data) &&
-      !workflow.steps?.some((step) => step.type === 'evaluate_cv'),
+    (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data),
   );
   const dashboard = useDashboardWorkflows(workflows);
   const { filtered, counts, query, setQuery, category, setCategory, reset } = dashboard;
