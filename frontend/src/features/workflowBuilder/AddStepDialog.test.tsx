@@ -1,12 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@flow-cortex/api-client';
-import type { ParamField, ProblemDetail } from '@flow-cortex/api-client';
+import type { ParamField, ProblemDetail, StepFiles } from '@flow-cortex/api-client';
 import { stubModalDialog } from '../../test/modalDialog';
 import { AddStepDialog } from './AddStepDialog';
 import { mapRefusal } from './builderErrors';
 import { snapshotStepTypes } from './builderTestKit';
+import { portsSnapshot } from './stepParamSnapshot';
 
 const fieldsOf = (type: string): ParamField[] => {
   const found = snapshotStepTypes().find((entry) => entry.type === type);
@@ -14,14 +15,18 @@ const fieldsOf = (type: string): ParamField[] => {
   return found.schema.fields;
 };
 
-const refused = (line: string) =>
+const filesOf = (type: string | undefined): StepFiles | undefined =>
+  type === undefined ? undefined : portsSnapshot.types[type];
+
+const refusedAt = (index: number, line: string) =>
   mapRefusal(
     'addStep',
     new ApiError(400, {
       status: 400,
-      errors: { 'steps[0].config': line },
+      errors: { [`steps[${index}].config`]: line },
     } as unknown as ProblemDetail),
   );
+const refused = (line: string) => refusedAt(0, line);
 
 function renderDialog(type: string, extra: Partial<Parameters<typeof AddStepDialog>[0]> = {}) {
   const onConfirm = vi.fn();
@@ -33,6 +38,10 @@ function renderDialog(type: string, extra: Partial<Parameters<typeof AddStepDial
       fields={fieldsOf(type)}
       busy={false}
       refusal={null}
+      order={1}
+      steps={[]}
+      files={portsSnapshot.types[type]}
+      filesOf={filesOf}
       onConfirm={onConfirm}
       onCancel={onCancel}
       onRetry={() => undefined}
@@ -61,7 +70,9 @@ describe('AddStepDialog', () => {
   });
 
   it('sends nothing when render_video is confirmed with no profile, and marks the profile control', async () => {
-    const { onConfirm, user } = renderDialog('render_video');
+    const { onConfirm, user } = renderDialog('render_video', {
+      steps: [{ order: 1, type: 'fetch_video', name: 'Fetch' }],
+    });
     const profile = screen.getByRole('combobox', { name: 'Profile' });
 
     await user.click(screen.getByRole('button', { name: 'Add step' }));
@@ -127,6 +138,90 @@ describe('AddStepDialog', () => {
     renderDialog('connector.call', { refusal: refused('headers: TOO_MANY (max 10)') });
 
     expect(screen.getByText(/Headers: At most 10 items/)).toBeInTheDocument();
+  });
+
+  it('keeps a refusal about another step off its own field and names that step above the form', () => {
+    // The new step is step 1; the refusal is about step 3's profile.
+    renderDialog('render_video', { refusal: refusedAt(2, 'profile: REQUIRED') });
+
+    expect(screen.getByRole('combobox', { name: 'Profile' })).not.toHaveAttribute('aria-invalid');
+    const line = screen.getByRole('alert');
+    expect(line).toHaveTextContent('Step 3: Profile: This field is required');
+    expect(line.compareDocumentPosition(screen.getByRole('combobox', { name: 'Profile' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('still shows a refusal of its own step under its own field', () => {
+    renderDialog('render_video', { order: 3, refusal: refusedAt(2, 'profile: REQUIRED') });
+
+    expect(screen.getByRole('combobox', { name: 'Profile' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('shows the file-reference section for a file-reading op that has no required field', () => {
+    renderDialog('flip', { steps: [{ order: 1, type: 'fetch_video', name: 'Fetch' }] });
+
+    expect(screen.getByRole('group', { name: 'Files from earlier steps' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Video.*required/ })).toHaveValue('1:video');
+  });
+
+  it('confirms with the chosen references merged into the config', async () => {
+    const { onConfirm, user } = renderDialog('flip', {
+      steps: [{ order: 1, type: 'fetch_video', name: 'Fetch' }],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add step' }));
+
+    expect(onConfirm).toHaveBeenCalledWith({
+      outputInputs: [{ stepOrder: 1, outputName: 'video', inputKey: 'video', optional: false }],
+    });
+  });
+
+  it('sends nothing and focuses the empty required select when several sources fit', async () => {
+    const { onConfirm, user } = renderDialog('flip', {
+      steps: [
+        { order: 1, type: 'fetch_video', name: 'A' },
+        { order: 2, type: 'fetch_video', name: 'B' },
+      ],
+    });
+    const select = screen.getByRole('combobox', { name: /Video/ });
+    expect(screen.queryByText("Choose a file for 'Video'")).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Add step' }));
+
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(select).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(select).toHaveFocus());
+    expect(screen.getByText("Choose a file for 'Video'")).toBeInTheDocument();
+  });
+
+  it('disables confirm with the add-a-step line as its description when no source exists', async () => {
+    const { onConfirm, user } = renderDialog('still', {
+      steps: [{ order: 1, type: 'llm.text', name: 'Write' }],
+    });
+
+    const confirm = screen.getByRole('button', { name: 'Add step' });
+    expect(confirm).toBeDisabled();
+    const line = screen.getByText('Add a step that downloads or receives an image first.');
+    expect(confirm.getAttribute('aria-describedby')).toContain(line.id);
+    await user.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('shows a file-reference refusal of its own step in the UI language, never the server sentence', () => {
+    renderDialog('flip', {
+      steps: [{ order: 1, type: 'fetch_video', name: 'Fetch' }],
+      refusal: refusedAt(
+        0,
+        "outputInputs reads 'source_video' from step 1, which records only: audio, video",
+      ),
+    });
+
+    expect(document.body.textContent).not.toMatch(/records only/);
+    expect(screen.getByText(/no longer produced by step 1/)).toBeInTheDocument();
   });
 
   it('cancels with the Cancel button', async () => {

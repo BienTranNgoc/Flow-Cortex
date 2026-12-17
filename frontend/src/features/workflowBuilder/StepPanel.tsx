@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@flow-cortex/api-client';
-import type { ProblemKind, WorkflowStepResponse } from '@flow-cortex/api-client';
+import type { ProblemKind, StepFiles, WorkflowStepResponse } from '@flow-cortex/api-client';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import {
@@ -11,8 +19,16 @@ import {
   type StepEditBody,
   type StepEditFields,
 } from './builderApi';
-import { mapRefusal, type FieldRefusal, type RefusalText, type Refusal } from './builderErrors';
+import {
+  fileFaultOf,
+  mapRefusal,
+  type FieldRefusal,
+  type RefusalText,
+  type Refusal,
+} from './builderErrors';
 import { FieldConflict } from './FieldConflict';
+import { slotsOf, type FileEnv } from './fileRefs';
+import { FileRefsSection, type FileReport } from './FileRefsSection';
 import { ParamForm, type ParamFormResult } from './ParamForm';
 import { checkConfig } from './paramRules';
 import { ProblemLines } from './ProblemLines';
@@ -33,6 +49,12 @@ type Field = 'name' | 'inputRef' | 'config';
 
 const OWN_FIELDS: ReadonlySet<string> = new Set(['name', 'inputRef', 'config']);
 const KEY = 'workflowBuilder.errors.';
+const EMPTY_FILES: StepFiles = {
+  inputs: [],
+  outputs: [],
+  source: false,
+  remoteSourcesOnly: false,
+};
 
 interface StepPanelProps {
   readonly step: WorkflowStepResponse;
@@ -125,6 +147,7 @@ export function StepPanel({
   const [formEpoch, setFormEpoch] = useState(0);
   // A form field holds a value the server would refuse: nothing is sent until it is fixed.
   const [formBad, setFormBad] = useState(false);
+  const [fileReport, setFileReport] = useState<FileReport | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(draft?.refusal ?? null);
   const [readers, setReaders] = useState<StepReader[]>([]);
@@ -135,6 +158,16 @@ export function StepPanel({
   const stepTypes = useStepTypes();
   const entry = stepTypes.lookup(step.type);
   const schema = entry?.schema.declared ? entry.schema : undefined;
+  const hasSlots = slotsOf(entry?.files).length > 0;
+  const fileEnv = useMemo<FileEnv>(
+    () => ({
+      files: entry?.files ?? EMPTY_FILES,
+      order,
+      steps: steps.map((item) => ({ order: item.order, name: item.name, type: item.type })),
+      filesOf: (type) => stepTypes.lookup(type)?.files,
+    }),
+    [entry?.files, order, steps, stepTypes],
+  );
   let settingsView: 'form' | 'pending' | 'failed' | 'json' = 'json';
   if (schema) settingsView = 'form';
   else if (stepTypes.isPending) settingsView = 'pending';
@@ -144,12 +177,29 @@ export function StepPanel({
   const setTextFromOutside = useCallback((next: string) => {
     setText(next);
     setFormBad(false);
+    setFileReport(null);
     setFormEpoch((epoch) => epoch + 1);
   }, []);
   const onFormChange = ({ ok, value }: ParamFormResult) => {
-    setText(configText(value));
+    const next: StepConfig = { ...value };
+    if (hasSlots) {
+      if (lastParsed.current.outputInputs !== undefined) {
+        next.outputInputs = lastParsed.current.outputInputs;
+      } else {
+        delete next.outputInputs;
+      }
+    }
+    setText(configText(next));
     setFormBad(!ok);
   };
+  const onFileChange = useCallback((report: FileReport) => {
+    setFileReport(report);
+    if (!report.touched) return;
+    const next: StepConfig = { ...lastParsed.current };
+    if (report.list !== undefined) next.outputInputs = report.list;
+    else delete next.outputInputs;
+    setText(configText(next));
+  }, []);
 
   const parsed = parseConfigText(text);
   // The form starts from the last text that parsed, so half-typed JSON in Advanced does not blank it.
@@ -166,7 +216,14 @@ export function StepPanel({
     checkConfig(schema.fields, parsed.value, schema.closed).some(
       (fault) => !fault.path.startsWith('outputInputs'),
     );
-  const configOk = parsed.ok && !formBad && !configInvalid;
+  const storedOutputInputs = storedConfig(step)?.outputInputs;
+  const hasStoredOutputInputs = Array.isArray(storedOutputInputs) && storedOutputInputs.length > 0;
+  const filesBad =
+    hasSlots &&
+    fileReport !== null &&
+    !fileReport.ok &&
+    (fileReport.touched || !hasStoredOutputInputs);
+  const configOk = parsed.ok && !formBad && !configInvalid && !filesBad;
   const nameConflict = useFieldBaseline(storedName, name.trim(), setName);
   const refConflict = useFieldBaseline(storedRef, inputRef.trim(), setInputRef);
   const configConflict = useFieldBaseline(storedText, typedConfig, setTextFromOutside);
@@ -180,7 +237,8 @@ export function StepPanel({
     name.trim() !== storedName ||
     inputRef.trim() !== storedRef ||
     typedConfig !== storedText ||
-    formBad;
+    formBad ||
+    (filesBad && fileReport?.touched === true);
   useBeforeUnloadGuard(unsent);
 
   const unsavedText = () =>
@@ -262,7 +320,7 @@ export function StepPanel({
   const autosave = useAutosave({
     dirty: unsent,
     valid: configOk && !conflicted && !sessionLost && !gone,
-    signature: JSON.stringify([name, inputRef, text, formBad]),
+    signature: JSON.stringify([name, inputRef, text, formBad, filesBad]),
     send: sendChanged,
     resend,
     onDetached,
@@ -300,28 +358,42 @@ export function StepPanel({
   const nameRefusal = fieldRefusal('name');
   const refRefusal = fieldRefusal('inputRef');
   const configRefusal = fieldRefusal('config');
-  const general =
-    gone || nameRefusal || refRefusal || configRefusal || refusal?.fields.some(isOwnField)
-      ? null
-      : refusal;
 
   // With the form, a rule line of this step goes under the field it names; the other config
   // refusals go above the form, except the plain "not an object" one, which belongs to Advanced.
   const declaredKeys = new Set(schema?.fields.map((field) => field.key));
   const configEntries =
     settingsView === 'form'
-      ? (refusal?.fields.filter((entry) => entry.field === 'config') ?? [])
+      ? (refusal?.fields.filter(
+          (item) =>
+            item.field === 'config' ||
+            (hasSlots && item.field === 'type' && fileFaultOf(item) !== null),
+        ) ?? [])
       : [];
-  const isPlaced = (entry: FieldRefusal) =>
-    entry.configFault !== undefined &&
-    entry.order === order &&
-    isDrawn(entry.configFault.path, declaredKeys);
-  const placed = configEntries.filter(isPlaced);
-  const serverFaults = placed.flatMap((entry) => entry.configFault ?? []);
-  const unplaced = configEntries.find((entry) => !isPlaced(entry));
+  const isPlacedParam = (item: FieldRefusal) =>
+    item.field === 'config' &&
+    item.configFault !== undefined &&
+    item.order === order &&
+    isDrawn(item.configFault.path, declaredKeys);
+  const isPlacedFile = (item: FieldRefusal) =>
+    hasSlots && item.order === order && fileFaultOf(item) !== null;
+  const placed = configEntries.filter(isPlacedParam);
+  const placedFiles = configEntries.filter(isPlacedFile);
+  const serverFaults = placed.flatMap((item) => item.configFault ?? []);
+  const fileFaults = placedFiles.flatMap((item) => fileFaultOf(item) ?? []);
+  const unplaced = configEntries.find((item) => !isPlacedParam(item) && !isPlacedFile(item));
   const notObject = unplaced?.key === `${KEY}configNotObject`;
   const aboveForm = notObject ? undefined : unplaced;
   const jsonRefusal = settingsView === 'form' ? (notObject ? unplaced : undefined) : configRefusal;
+  const general =
+    gone ||
+    nameRefusal ||
+    refRefusal ||
+    configRefusal ||
+    placedFiles.length > 0 ||
+    refusal?.fields.some(isOwnField)
+      ? null
+      : refusal;
   // A problem the member can only fix in the JSON opens Advanced by itself.
   const advancedShown =
     advancedOpen || !parsed.ok || jsonRefusal !== undefined || configConflict.conflict !== null;
@@ -332,7 +404,7 @@ export function StepPanel({
     if (gone) noticeRef.current?.focus();
     else if (nameRefusal) nameRef.current?.focus();
     else if (refRefusal) refRef.current?.focus();
-    else if (placed.length > 0) {
+    else if (placed.length > 0 || fileFaults.length > 0) {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     } else if (configRefusal) configRef.current?.focus();
     // Only a new refusal moves focus, never a re-render of the same one.
@@ -510,11 +582,25 @@ export function StepPanel({
       {settingsView === 'form' && schema && (
         <div ref={formRef} className="wb-params-region">
           <RefusalLine refusal={aboveForm} />
-          {schema.fields.length === 0 && Object.keys(lastParsed.current).length === 0 && (
-            <p className="wb-params__none">{t('workflowBuilder.form.noSettings')}</p>
+          {!hasSlots &&
+            schema.fields.length === 0 &&
+            Object.keys(lastParsed.current).length === 0 && (
+              <p className="wb-params__none">{t('workflowBuilder.form.noSettings')}</p>
+            )}
+          {hasSlots && (
+            <FileRefsSection
+              key={`files-${formEpoch}`}
+              env={fileEnv}
+              stored={lastParsed.current.outputInputs}
+              preselect={false}
+              revealAll
+              faults={fileFaults}
+              onChange={onFileChange}
+              readOnly={gone}
+            />
           )}
           <ParamForm
-            key={formEpoch}
+            key={`form-${formEpoch}`}
             type={step.type ?? ''}
             fields={schema.fields}
             closed={schema.closed}
