@@ -5,6 +5,21 @@ import { stubModalDialog } from '../../test/modalDialog';
 import { snapshotStepTypes, stubBuilderApi, writes, type StepSeed } from './builderTestKit';
 import { WorkflowBuilderPage } from './WorkflowBuilderPage';
 
+/** The labels of the 11 video ops that read a file from an earlier step. */
+const FILE_READING_LABELS = [
+  'Burn in captions',
+  'Remove overlays',
+  'Join video clips',
+  'Contact sheet',
+  'Cut, effect or stabilize',
+  'Detect shots',
+  'Flip video',
+  'Match colour grade',
+  'Inspect a video file',
+  'Reframe video',
+  'Take a still frame',
+];
+
 function open() {
   return renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
 }
@@ -85,14 +100,14 @@ describe('step list and palette', () => {
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    await within(dialog).findByText('30 step types');
+    await within(dialog).findByText('41 step types');
     await user.type(within(dialog).getByRole('searchbox', { name: 'Search step types' }), 'tts');
 
     expect(within(dialog).getByRole('status')).toHaveTextContent('1 step type');
     expect(typeButtons(dialog).map((button) => button.textContent)).toEqual(['Text to speech']);
   });
 
-  it('lists 17 of 30 types while media is off', async () => {
+  it('lists 17 of 41 types while media is off, none of the 11 file-reading video ops among them', async () => {
     stubBuilderApi({ media: false, steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
@@ -101,6 +116,9 @@ describe('step list and palette', () => {
 
     expect(await within(dialog).findByText('17 step types')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Fetch video from a link' })).toBeNull();
+    for (const name of FILE_READING_LABELS) {
+      expect(within(dialog).queryByRole('button', { name })).toBeNull();
+    }
     expect(within(dialog).getByRole('button', { name: 'Echo' })).toBeInTheDocument();
     // llm.text and image.gen run inline, so media off does not hide them.
     expect(
@@ -109,42 +127,28 @@ describe('step list and palette', () => {
     expect(within(dialog).getByRole('button', { name: 'Generate images' })).toBeInTheDocument();
   });
 
-  it('lists all 30 offered types while only ad video is off', async () => {
+  it('lists all 41 offered types while only ad video is off', async () => {
     stubBuilderApi({ adVideo: false, steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
 
-    expect(await within(dialog).findByText('30 step types')).toBeInTheDocument();
-    expect(typeButtons(dialog)).toHaveLength(30);
+    expect(await within(dialog).findByText('41 step types')).toBeInTheDocument();
+    expect(typeButtons(dialog)).toHaveLength(41);
   });
 
-  it('lists llm.text and image.gen and none of the 11 file-reading video ops', async () => {
+  it('lists llm.text, image.gen and the 11 file-reading video ops while media is on', async () => {
     stubBuilderApi({ steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    await within(dialog).findByText('30 step types');
+    await within(dialog).findByText('41 step types');
     const labels = typeButtons(dialog).map((button) => button.textContent);
 
     expect(labels).toEqual(expect.arrayContaining(['Generate text with AI', 'Generate images']));
-    for (const hidden of [
-      'Burn in captions',
-      'Remove overlays',
-      'Join video clips',
-      'Contact sheet',
-      'Cut, effect or stabilize',
-      'Detect shots',
-      'Flip video',
-      'Match colour grade',
-      'Inspect a video file',
-      'Reframe video',
-      'Take a still frame',
-    ]) {
-      expect(labels).not.toContain(hidden);
-    }
+    expect(labels).toEqual(expect.arrayContaining(FILE_READING_LABELS));
   });
 
   it('adds llm.text at once with no config key, as it has no required field', async () => {
@@ -176,7 +180,7 @@ describe('step list and palette', () => {
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    expect(await within(dialog).findByText('30 step types')).toBeInTheDocument();
+    expect(await within(dialog).findByText('41 step types')).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Could not load the step types from the server/),
     ).toBeInTheDocument();
@@ -230,7 +234,7 @@ describe('step list and palette', () => {
     await act(async () => {
       release();
     });
-    expect(await within(dialog).findByText('30 step types')).toBeInTheDocument();
+    expect(await within(dialog).findByText('41 step types')).toBeInTheDocument();
   });
 
   it('keeps a media step that is already in the workflow while media is off', async () => {

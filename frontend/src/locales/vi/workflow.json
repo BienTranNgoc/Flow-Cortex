@@ -231,6 +231,10 @@
     "textRegion": "Nội dung đầu vào của lượt chạy"
   },
   "run": {
+    "viewFinalVideo": "Xem video thành phẩm",
+    "noStepPreview": "Bước này chưa có nội dung xem trước.",
+    "audioDuration": "Thời lượng giọng đọc {{duration}}",
+    "details": "Chi tiết lượt chạy",
     "heading": {
       "pending": "Lượt chạy đang chờ",
       "running": "Lượt chạy đang diễn ra",
@@ -309,16 +313,9 @@
     "watchClip": "Xem thử cảnh",
     "hideClip": "Ẩn cảnh",
     "intermediateClipNote": "Chỉ xem thử — sẽ được ghép vào video cuối.",
-    "finalShowcaseBadge": "Hoàn tất",
     "finalShowcaseHeading": "Video đã sẵn sàng",
-    "specAspect": "Tỉ lệ khung hình",
-    "specAspectVal": "{{ratio}} (Dọc)",
-    "specResolution": "Độ phân giải",
     "specResolutionVal": "{{width}} × {{height}} px",
-    "specDuration": "Thời lượng",
-    "specDurationVal": "{{seconds}}s",
-    "specFormat": "Định dạng",
-    "specFormatVal": "MP4 (H.264 / AAC)",
+    "specDurationVal": "{{seconds}} giây",
     "downloadFinalVideo": "Tải video (.mp4)",
     "downloadFinalStepVideo": "Tải video ({{name}})",
     "createAnother": "Tạo video khác"
@@ -327,6 +324,7 @@
     "region": "Duyệt trước khi lượt chạy tiếp tục",
     "contentLabel": "Nội dung cần duyệt",
     "approve": "Duyệt",
+    "saveAndApprove": "Lưu & Duyệt",
     "approving": "Đang duyệt…",
     "reject": "Từ chối",
     "rejecting": "Đang từ chối…",
@@ -358,6 +356,7 @@
   },
   "script": {
     "label": "Kịch bản cần duyệt",
+    "latest": "Mới nhất",
     "mcHookLabel": "Cảnh 1 — Lời MC (0–5s)",
     "productCloseLabel": "Cảnh 2 — Lời sản phẩm (5–10s)",
     "segmentMeter": "{{words}} / {{max}} từ · ~{{seconds}}s",
@@ -369,6 +368,13 @@
     "unsaved": "Có thay đổi chưa lưu — hãy lưu bản sửa trước khi duyệt.",
     "saveFailed": "Không lưu được bản sửa này",
     "leaveConfirm": "Bạn có thay đổi kịch bản chưa lưu. Rời khỏi trang này?",
+    "unsavedBadge": "Chưa lưu",
+    "replaceTitle": "Thay thế kịch bản đang sửa?",
+    "replaceCancel": "Giữ bản đang sửa",
+    "replaceConfirmAction": "Thay thế",
+    "restoreSaved": "Khôi phục bản đã lưu",
+    "restoreLatest": "Nạp bản mới nhất",
+    "draftOutdated": "Đã có bản sửa mới trong lúc bạn chỉnh sửa. Hãy nạp bản mới nhất trước khi lưu hoặc duyệt.",
     "replaceConfirm": "Bạn có thay đổi kịch bản chưa lưu. Thay thế bằng bản sửa này?",
     "history": "Các bản sửa kịch bản",
     "revision": "Bản sửa {{number}}",
@@ -394,6 +400,7 @@
     "approveAndGenerate": "Duyệt & Sinh video"
   },
   "redo": {
+    "open": "Làm lại",
     "scene": "Làm lại Cảnh {{n}}",
     "lipsync": "Đồng bộ lại khẩu hình",
     "noteLabel": "Ghi chú chỉnh cảnh",
@@ -593,6 +600,7 @@
     "title": "Tóm tắt kết quả"
   },
   "eval": {
+    "compactLabel": "Đánh giá",
     "question": "Kết quả này thế nào?",
     "up": "Tốt",
     "down": "Chưa tốt",

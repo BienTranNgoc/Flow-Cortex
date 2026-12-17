@@ -310,6 +310,84 @@ describe('ParamForm: other kinds', () => {
     expect(last()).toEqual({ ok: true, value: { tags: ['a'] } });
   });
 
+  it('says so under a list item that is not an object where object items are declared, and blocks', () => {
+    const fields = [
+      field({
+        key: 'regions',
+        kind: 'list',
+        fields: [field({ key: 'x', kind: 'number' }), field({ key: 'label', kind: 'text' })],
+      }),
+    ];
+    renderForm('echo', { fields, closed: false, config: { regions: ['oops', { x: 1 }] } });
+
+    const first = screen.getByRole('group', { name: 'Item 1' });
+    const message = within(first).getByText('Must be an object');
+    expect(first.getAttribute('aria-describedby')).toContain(message.id);
+    expect(
+      within(screen.getByRole('group', { name: 'Item 2' })).queryByText('Must be an object'),
+    ).toBeNull();
+  });
+
+  it('reports a non-object item as not ok once the list is edited, keeping the item', async () => {
+    const fields = [
+      field({
+        key: 'regions',
+        kind: 'list',
+        fields: [field({ key: 'x', kind: 'number' })],
+      }),
+    ];
+    const { last, user } = renderForm('echo', {
+      fields,
+      closed: false,
+      config: { regions: ['oops'] },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+
+    expect(last().ok).toBe(false);
+    expect(last().value).toEqual({ regions: ['oops', {}] });
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }));
+    expect(last()).toEqual({ ok: true, value: { regions: [{}] } });
+  });
+
+  it('shows a message under a map entry with an empty key and does not drop the entry', async () => {
+    const { last, user } = renderForm('connector.call', {
+      config: { connector: 'crm', url: 'https://x.test' },
+    });
+    const headers = screen.getByRole('group', { name: 'Headers' });
+
+    await user.click(within(headers).getByRole('button', { name: 'Add row' }));
+    await user.type(within(headers).getByRole('textbox', { name: 'Value 1' }), '7');
+
+    const key = within(headers).getByRole('textbox', { name: 'Key 1' });
+    const message = within(headers).getByText('Enter a key for this entry');
+    expect(key).toHaveAttribute('aria-invalid', 'true');
+    expect(key.getAttribute('aria-describedby')).toContain(message.id);
+    expect(last().ok).toBe(false);
+    // The entry is still in the edited value, so nothing was silently lost.
+    expect(last().value).toEqual({ connector: 'crm', url: 'https://x.test', headers: { '': '7' } });
+
+    await user.type(key, 'X-Id');
+    expect(within(headers).queryByText('Enter a key for this entry')).toBeNull();
+    expect(last()).toEqual({
+      ok: true,
+      value: { connector: 'crm', url: 'https://x.test', headers: { 'X-Id': '7' } },
+    });
+  });
+
+  it('is ok again once an empty-key entry is removed', async () => {
+    const { last, user } = renderForm('connector.call', {
+      config: { connector: 'crm', url: 'https://x.test' },
+    });
+    const headers = screen.getByRole('group', { name: 'Headers' });
+
+    await user.click(within(headers).getByRole('button', { name: 'Add row' }));
+    expect(last().ok).toBe(false);
+    await user.click(within(headers).getByRole('button', { name: 'Remove row 1' }));
+
+    expect(last()).toEqual({ ok: true, value: { connector: 'crm', url: 'https://x.test' } });
+  });
+
   it('shows an object with no declared fields as a JSON field', () => {
     const fields = [field({ key: 'extra', kind: 'object' })];
     renderForm('echo', { fields, closed: false });

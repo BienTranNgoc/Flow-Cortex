@@ -180,6 +180,63 @@ describe('WorkflowBuilderPage: add and configure without JSON', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Connector' })).toHaveValue('crm');
   });
 
+  it('done-when: adds flip after fetch_video with one POST carrying the file reference, no JSON', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [{ id: 'a', type: 'fetch_video', name: 'Fetch', mode: 'remote' }],
+    });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add step' }));
+    const palette = screen.getByRole('dialog', { name: 'Add a step' });
+    await user.click(await within(palette).findByRole('button', { name: 'Flip video' }));
+
+    // A file-reading op has no required field, yet it is not added before its source is chosen.
+    expect(writes(calls)).toHaveLength(0);
+    const dialog = await screen.findByRole('dialog', { name: 'Add step: Flip video' });
+    expect(dialog.querySelector('textarea')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Add step' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]).toEqual({
+      method: 'POST',
+      path: `${WORKFLOW_PATH}/steps`,
+      body: {
+        type: 'flip',
+        config: {
+          outputInputs: [{ stepOrder: 1, outputName: 'video', inputKey: 'video', optional: false }],
+        },
+      },
+    });
+    // The new step opens in the panel with the same reference; the JSON stays collapsed.
+    const source = await screen.findByRole('combobox', { name: /Video.*required/ });
+    expect(source).toHaveValue('1:video');
+    expect(screen.getByRole('textbox', { name: 'Settings (JSON)' })).not.toBeVisible();
+    expect(writes(calls)).toHaveLength(1);
+  });
+
+  it('done-when: adds still after ingest_image with one POST carrying the file reference', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [{ id: 'a', type: 'ingest_image', name: 'Photo' }],
+    });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add step' }));
+    const palette = screen.getByRole('dialog', { name: 'Add a step' });
+    await user.click(await within(palette).findByRole('button', { name: 'Take a still frame' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add step: Take a still frame' });
+    await user.click(within(dialog).getByRole('button', { name: 'Add step' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({
+      type: 'still',
+      config: {
+        outputInputs: [{ stepOrder: 1, outputName: 'image', inputKey: 'image', optional: false }],
+      },
+    });
+  });
+
   it('returns to the palette when the dialog is cancelled, and adds nothing', async () => {
     const { calls } = stubBuilderApi({ steps: [{ id: 'a', type: 'echo', name: 'Say hi' }] });
     open();

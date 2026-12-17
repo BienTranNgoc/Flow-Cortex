@@ -4,7 +4,7 @@
 .run-canvas,
 .run-canvas-dialog {
   --xy-background-color: var(--paper-2);
-  --xy-background-pattern-color: var(--line);
+  --xy-background-pattern-color: var(--line-soft);
   --xy-handle-background-color: transparent;
   --xy-handle-border-color: transparent;
   --xy-node-background-color: transparent;
@@ -35,8 +35,9 @@
 }
 
 .run-canvas__stage {
-  border: 1px solid var(--line);
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -211,16 +212,22 @@ button.run-canvas__input--button:focus-visible {
 /* Controls */
 
 .run-canvas__controls.react-flow__panel {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.125rem;
   margin: 0.75rem;
+  padding: 0.25rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-full);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
 }
 
 .run-canvas__level {
-  min-width: 3.5rem;
-  color: var(--ink);
-  font-size: 0.875rem;
+  min-width: 3rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -234,9 +241,9 @@ button.run-canvas__input--button:focus-visible {
   min-height: var(--control-h);
   margin: 0;
   padding: 0 0.5rem;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   cursor: pointer;
@@ -257,9 +264,8 @@ button.run-canvas__input--button:focus-visible {
 }
 
 .run-canvas__button[aria-disabled='true'] {
-  border-color: var(--line);
-  background: var(--paper-2);
-  color: var(--ink-3);
+  background: transparent;
+  color: var(--ink-4);
   cursor: not-allowed;
 }
 

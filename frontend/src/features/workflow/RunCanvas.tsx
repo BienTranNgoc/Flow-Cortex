@@ -56,7 +56,6 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   NODE_PITCH,
-  NODE_WIDTH,
   elapsedSeconds,
   initialView,
   inputSummary,
@@ -368,10 +367,10 @@ function flowEdges(graph: CanvasGraph): ChainEdge[] {
 
 /** The diagram box one node pitch wider on every side: how far the page canvas may be panned. */
 function panExtent(graph: CanvasGraph): CoordinateExtent {
-  const lastX = Math.max(...graph.nodes.map((node) => node.position.x));
+  const rightEdge = Math.max(...graph.nodes.map((node) => node.position.x + node.width));
   return [
     [-NODE_PITCH, -NODE_PITCH],
-    [lastX + NODE_WIDTH + NODE_PITCH, NODE_PITCH],
+    [rightEdge + NODE_PITCH, NODE_PITCH],
   ];
 }
 
@@ -639,6 +638,7 @@ export interface RunCanvasProps {
   panelId?: string | undefined;
   /** Whether the Input node selects the run input; the default is yes. */
   inputSelectable?: boolean;
+  compact?: boolean;
 }
 
 /**
@@ -652,13 +652,14 @@ export function RunCanvas({
   onSelect,
   panelId,
   inputSelectable = true,
+  compact = false,
 }: Readonly<RunCanvasProps>) {
   const { t } = useTranslation();
   const [viewDuration] = useState(() => {
     const standard = readStandardDuration();
     return () => (prefersReducedMotion() ? 0 : standard);
   });
-  const graph = useMemo(() => runCanvasGraph(run), [run]);
+  const graph = useMemo(() => runCanvasGraph(run, compact), [run, compact]);
   const runSteps = run.steps ?? [];
   const [, tick] = useReducer((count: number) => count + 1, 0);
   const running = runSteps.some((step) => stepState(step, runSteps, run.status) === 'running');
@@ -682,7 +683,7 @@ export function RunCanvas({
     const seconds = state === 'running' ? elapsedSeconds(step.pickedUpAt, now) : null;
     info.set(node.id, {
       step: listed.get(node.id) ?? { id: node.id, name: stepLabel(step, t), run: step },
-      order: index,
+      order: compact ? index + 1 : index,
       state,
       elapsed: seconds === null ? undefined : formatSeconds(seconds, t, activeLocale()),
     });
@@ -760,7 +761,7 @@ export function RunCanvas({
           </ReactFlowProvider>
         </CanvasContext.Provider>
       </div>
-      {runSteps.length > 1 && <p className="run-canvas__hint">{t('workflow.pipeline.hint')}</p>}
+      {!compact && runSteps.length > 1 && <p className="run-canvas__hint">{t('workflow.pipeline.hint')}</p>}
       <RunCanvasDialog open={expanded} onClose={() => setExpanded(false)}>
         <CanvasContext.Provider value={dialogContext}>
           <ReactFlowProvider key={structureKey}>

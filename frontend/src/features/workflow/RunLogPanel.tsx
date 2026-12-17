@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import { activeLocale } from '../../lib/i18n';
-import { formatTime, stepDuration, stepLabel } from './stepDisplay';
+import { formatTime, stateWord, stepDuration, stepLabel, type StepState } from './stepDisplay';
 import { useRunLogQuery } from './useWorkflows';
 
 const FILTERS = [
@@ -39,12 +39,26 @@ function asStep(entry: RunLogEntry): RunStepResponse {
   };
 }
 
+const LOG_STATE_MAP: Record<string, StepState> = {
+  pending: 'pending',
+  waiting: 'waiting',
+  waiting_approval: 'needs-you',
+  running: 'running',
+  completed: 'completed',
+  error: 'error',
+  cancelled: 'stopped',
+  stopped: 'stopped',
+  skipped: 'skipped',
+};
+
 function LogEntry({ entry }: Readonly<{ entry: RunLogEntry }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const step = asStep(entry);
   const started = formatTime(entry.startedAt ?? undefined, locale);
   const duration = stepDuration(step, t, locale);
+  const mappedState = entry.status ? LOG_STATE_MAP[entry.status] : undefined;
+  const statusLabel = mappedState ? stateWord(mappedState, t) : entry.status;
 
   return (
     <li className={`run-log-entry run-log-entry-${entry.level}`}>
@@ -55,7 +69,9 @@ function LogEntry({ entry }: Readonly<{ entry: RunLogEntry }>) {
         <span className="run-log-step">
           <span className="run-log-order">{entry.stepOrder}</span> {stepLabel(step, t)}
         </span>
-        <span className="run-log-status">{entry.status}</span>
+        <span className="run-log-status" data-state={mappedState}>
+          {statusLabel}
+        </span>
       </div>
       <dl className="run-log-facts">
         {started && (

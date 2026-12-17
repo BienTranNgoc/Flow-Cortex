@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,6 +34,28 @@ final class StepFileOutputs {
     /** Every declaration, types and names sorted. */
     static Map<String, Set<String>> all() {
         return DECLARED;
+    }
+
+    /**
+     * The kind of a file name: {@code video} for {@code .mp4} and the bare name {@code video}, {@code audio} for
+     * {@code .wav}, {@code .m4a} and {@code audio}, {@code image} for {@code .jpg}, {@code .png}, {@code .webp} and
+     * {@code image}, {@code json} for {@code .json}. Any other name is a declaration error.
+     */
+    static String kindOf(String name) {
+        String extension = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : name;
+        return switch (extension) {
+            case "mp4", "video" -> "video";
+            case "wav", "m4a", "audio" -> "audio";
+            case "jpg", "png", "webp", "image" -> "image";
+            case "json" -> "json";
+            default -> throw new IllegalArgumentException("no file kind for the name '" + name + "'");
+        };
+    }
+
+    /** The files {@code type} records with their kinds, sorted by name, or empty when the type is undeclared. */
+    static Optional<List<StepTypesView.FileOutput>> outputs(String type) {
+        return declared(type).map(names -> names.stream()
+                .map(name -> new StepTypesView.FileOutput(name, kindOf(name))).toList());
     }
 
     /** An entry taking {@code file} from step {@code sourceOrder}, whose type records only {@code recorded}. */
@@ -81,6 +104,7 @@ final class StepFileOutputs {
         types.put("align_audio", Set.of("aligned-speech.wav", "alignment-manifest.json"));
         types.put("caption_burn", Set.of("preview.png", "video.mp4"));
         types.put("clean_overlay", Set.of("clean.png"));
+        types.put("compose_dub", Set.of("video.mp4"));
         types.put("concat_video", Set.of("video.mp4"));
         types.put("contact_sheet", Set.of("sheet.jpg"));
         types.put("derive", Set.of("derive.mp4"));
@@ -96,10 +120,13 @@ final class StepFileOutputs {
         types.put("generate_video", Set.of("clip.mp4", "manifest.json"));
         types.put("grade_match", Set.of("graded.mp4", "ungraded.mp4"));
         types.put(ImageGenStepExecutor.TYPE, imageGenNames());
+        types.put("ingest_image", Set.of("image"));
+        types.put("ingest_video", Set.of("video"));
         types.put("inspect", Set.of());
         types.put("probe", Set.of("video-details.json"));
         types.put("reframe", Set.of("reframe.mp4"));
         types.put("render_video", Set.of("manifest.json", "video.mp4"));
+        types.put("separate_audio", Set.of("no_vocals.m4a", "vocals.m4a"));
         types.put("still", Set.of("still.mp4"));
         types.put("translate", Set.of());
         types.put("tts", Set.of("voice-manifest.json", "voice.wav"));

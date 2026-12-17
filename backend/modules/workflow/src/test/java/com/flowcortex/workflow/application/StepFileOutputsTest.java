@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -109,5 +110,69 @@ class StepFileOutputsTest {
     @Test
     void anUnlistedTypeIsUndeclared() {
         assertThat(StepFileOutputs.declared("something.new")).isEqualTo(Optional.empty());
+    }
+
+    @Test
+    void ingestAndAudioStepsDeclareTheirFiles() {
+        assertThat(StepFileOutputs.declared("ingest_video")).contains(Set.of("video"));
+        assertThat(StepFileOutputs.declared("ingest_image")).contains(Set.of("image"));
+        assertThat(StepFileOutputs.declared("separate_audio")).contains(Set.of("vocals.m4a", "no_vocals.m4a"));
+        assertThat(StepFileOutputs.declared("compose_dub")).contains(Set.of("video.mp4"));
+    }
+
+    @Test
+    void theKindFollowsTheExtensionOrTheBareName() {
+        assertThat(StepFileOutputs.kindOf("video.mp4")).isEqualTo("video");
+        assertThat(StepFileOutputs.kindOf("video")).isEqualTo("video");
+        assertThat(StepFileOutputs.kindOf("vocals.m4a")).isEqualTo("audio");
+        assertThat(StepFileOutputs.kindOf("speech.wav")).isEqualTo("audio");
+        assertThat(StepFileOutputs.kindOf("audio")).isEqualTo("audio");
+        assertThat(StepFileOutputs.kindOf("sheet.jpg")).isEqualTo("image");
+        assertThat(StepFileOutputs.kindOf("image-2.webp")).isEqualTo("image");
+        assertThat(StepFileOutputs.kindOf("clean.png")).isEqualTo("image");
+        assertThat(StepFileOutputs.kindOf("image")).isEqualTo("image");
+        assertThat(StepFileOutputs.kindOf("manifest.json")).isEqualTo("json");
+        assertThatThrownBy(() -> StepFileOutputs.kindOf("notes.txt")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("notes.txt");
+    }
+
+    @Test
+    void everyDeclaredNameHasOneKindAndOutputsListThemByName() {
+        for (Map.Entry<String, Set<String>> declared : StepFileOutputs.all().entrySet()) {
+            List<StepTypesView.FileOutput> outputs = StepFileOutputs.outputs(declared.getKey()).orElseThrow();
+            assertThat(outputs).as(declared.getKey()).extracting(StepTypesView.FileOutput::name)
+                    .containsExactlyElementsOf(declared.getValue());
+            assertThat(outputs).as(declared.getKey())
+                    .allSatisfy(output -> assertThat(output.kind()).isEqualTo(StepFileOutputs.kindOf(output.name())));
+        }
+        assertThat(StepFileOutputs.outputs("llm.text")).isEmpty();
+        assertThat(StepFileOutputs.outputs("echo")).contains(List.of());
+    }
+
+    private static List<String> violationsOfIngestChain(String firstType, String flipConfig) {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("source", firstType, null, null),
+                new NewWorkflowStep("flip", "flip", null, flipConfig));
+        return validator.validate(new KnownStepTypes.Definition(steps,
+                        Set.of(firstType, "flip"), Set.of("flip"), Set.of("flip"), Set.of(firstType), Set.of(),
+                        StepFileOutputs.all(), Set.of(), Map.of()))
+                .stream()
+                .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                .toList();
+    }
+
+    @Test
+    void aFlipReadingTheVideoOfAnIngestVideoStepSaves() {
+        assertThat(violationsOfIngestChain("ingest_video",
+                "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"video\",\"inputKey\":\"video\"}]}"))
+                .isEmpty();
+    }
+
+    @Test
+    void aFlipReadingAnotherNameFromAnIngestVideoStepIsRefusedWithTheRecordedFile() {
+        assertThat(violationsOfIngestChain("ingest_video",
+                "{\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"clip.mp4\",\"inputKey\":\"video\"}]}"))
+                .containsExactly("steps[1].config outputInputs reads 'clip.mp4' from step 1, which records only: video");
     }
 }

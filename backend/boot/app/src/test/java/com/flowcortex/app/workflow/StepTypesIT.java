@@ -26,7 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class StepTypesIT extends AbstractWorkflowHttpIT {
 
     private static final String PATH = "/api/v1/step-types";
-    private static final List<String> ENTRY_KEYS = List.of("type", "schema", "pin", "prices");
+    private static final List<String> ENTRY_KEYS = List.of("type", "schema", "pin", "prices", "files");
     private static final List<String> FIELD_KEYS = List.of("key", "kind", "required", "choices", "min", "max",
             "maxLength", "maxItems", "default", "closed", "fields");
 
@@ -163,6 +163,31 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
                 .containsEntry("choices", null).containsEntry("maxLength", null).containsEntry("maxItems", null)
                 .containsEntry("closed", null).containsEntry("fields", List.of());
         assertThat(map(entry(entries, "echo").get("pin"))).containsOnlyKeys("models", "tiers", "required");
+    }
+
+    @Test
+    void stillPublishesItsImageSlotAndFetchVideoItsFilesAsASource() {
+        List<Map<String, Object>> entries = read(loginAs(newUser("step-types-files")));
+
+        Map<String, Object> still = map(entry(entries, "still").get("files"));
+        assertThat(still).containsOnlyKeys("inputs", "outputs", "source", "remoteSourcesOnly")
+                .containsEntry("source", true).containsEntry("remoteSourcesOnly", true);
+        assertThat(list(still.get("inputs"))).hasSize(1);
+        assertThat(list(still.get("inputs")).getFirst()).containsOnlyKeys("key", "numbered", "min", "max",
+                        "required", "kinds", "runUpload")
+                .containsEntry("key", "image").containsEntry("numbered", false).containsEntry("required", true)
+                .containsEntry("runUpload", false);
+        assertThat(list(still.get("inputs")).getFirst().get("kinds")).asList().containsExactly("image");
+        assertThat(list(still.get("outputs"))).containsExactly(Map.of("name", "still.mp4", "kind", "video"));
+
+        Map<String, Object> fetch = map(entry(entries, "fetch_video").get("files"));
+        assertThat(fetch).containsEntry("inputs", List.of()).containsEntry("source", true)
+                .containsEntry("remoteSourcesOnly", false);
+        assertThat(list(fetch.get("outputs"))).containsExactly(Map.of("name", "audio", "kind", "audio"),
+                Map.of("name", "video", "kind", "video"));
+
+        Map<String, Object> llm = map(entry(entries, "llm.text").get("files"));
+        assertThat(llm).containsEntry("inputs", null).containsEntry("outputs", null);
     }
 
     @Test
