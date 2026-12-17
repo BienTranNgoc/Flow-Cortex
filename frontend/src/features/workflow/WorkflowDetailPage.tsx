@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { ApiError, type StartRunRequest, type WorkflowStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import { BusyRegion } from '../../app/BusyRegion';
@@ -228,6 +228,10 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           link={startInput === 'link'}
         />
       );
+  }
+
+  if (workflow?.steps?.some((step) => step.type === 'evaluate_cv')) {
+    return <Navigate to="/check-cv" replace />;
   }
 
   return (

@@ -46,7 +46,9 @@ export function HomePage() {
   const { chat } = useFeatures();
   const meQuery = useMeQuery();
   const workflowsQuery = useWorkflowsQuery();
-  const workflows = workflowsQuery.data ?? [];
+  const workflows = (workflowsQuery.data ?? []).filter(
+    (wf) => !wf.steps?.some((step) => step.type === 'evaluate_cv'),
+  );
   const dashboard = useDashboardWorkflows(workflows);
   const { filtered, counts, query, setQuery, category, setCategory, reset } = dashboard;
   const hasWorkflows = workflows.length > 0;

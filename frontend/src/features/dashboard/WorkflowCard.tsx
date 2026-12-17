@@ -41,7 +41,13 @@ export function WorkflowCard({ workflow }: Readonly<WorkflowCardProps>) {
   const meta = metaFor(workflow, t);
   const steps = stepsFor(workflow, t);
   const title = workflow.name ?? t('dashboard.card.untitled');
-  const linkTo = workflow.id ? `/workflows/${workflow.id}` : '/workflows';
+  const isCvCheck = workflow.steps?.some((step) => step.type === 'evaluate_cv') ?? false;
+  let linkTo = '/workflows';
+  if (isCvCheck) {
+    linkTo = '/check-cv';
+  } else if (workflow.id) {
+    linkTo = `/workflows/${workflow.id}`;
+  }
   const iconKey = iconForWorkflow(workflow.name);
   const stepCount = steps.length;
 
