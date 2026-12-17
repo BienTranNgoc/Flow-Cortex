@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
@@ -22,7 +22,7 @@ import { KeyframeReviewPanel } from './ad-video/KeyframeReviewPanel';
 import { PickList, type PickChoice } from './PickList';
 import { QaReviewForm } from './QaReviewForm';
 import { decisionRefusal, fieldMessage, ownSentence } from './reviewRefusal';
-import { ScriptEditor } from './ad-video/ScriptEditor';
+import { ScriptEditor, type SaveBeforeApproveFn } from './ad-video/ScriptEditor';
 
 interface ReviewFormProps {
   runId: string;
@@ -48,17 +48,25 @@ function ReviewForm({
   const [choice, setChoice] = useState<PickChoice>(undefined);
   const [own, setOwn] = useState('');
   const [scriptApprovalBlocked, setScriptApprovalBlocked] = useState(scripted);
+  const [needsSaveBeforeApprove, setNeedsSaveBeforeApprove] = useState(false);
+  const [savingBeforeApprove, setSavingBeforeApprove] = useState(false);
+  const saveBeforeApproveRef = useRef<SaveBeforeApproveFn | null>(null);
   const [blankDraft, setBlankDraft] = useState(false);
   const approve = useApproveTaskMutation(runId, task.id ?? '', key);
   const reject = useRejectTaskMutation(runId, task.id ?? '', key);
-  const busy = approve.isPending || reject.isPending;
+  const busy = approve.isPending || reject.isPending || savingBeforeApprove;
   const approveBlocked = busy || scriptApprovalBlocked;
   const nothingChosen = pickOptions !== undefined && choice === undefined;
   const serverFieldError = scripted ? undefined : fieldMessage(approve.error, 'reviewedPayload');
   const contentError = blankDraft ? t('workflow.approval.contentEmpty') : serverFieldError;
 
+  const handleSaveBeforeApproveChange = useCallback((fn: SaveBeforeApproveFn | null) => {
+    saveBeforeApproveRef.current = fn;
+    setNeedsSaveBeforeApprove(fn !== null);
+  }, []);
+
   // Busy rather than disabled, so focus stays on the button while the decision is sent.
-  const onApprove = () => {
+  const onApprove = async () => {
     if (approveBlocked || nothingChosen) return;
     reject.reset();
     if (pickOptions) {
@@ -68,6 +76,21 @@ function ReviewForm({
     if (!scripted && draft !== original && draft.trim() === '') {
       approve.reset();
       setBlankDraft(true);
+      return;
+    }
+    if (scripted && needsSaveBeforeApprove && saveBeforeApproveRef.current) {
+      setSavingBeforeApprove(true);
+      try {
+        const saved = await saveBeforeApproveRef.current();
+        approve.mutate({
+          revisionId: saved.revisionId,
+          expectedVersion: saved.expectedVersion,
+        });
+      } catch {
+        // Save mutation error is surfaced inline by ScriptEditor.
+      } finally {
+        setSavingBeforeApprove(false);
+      }
       return;
     }
     approve.mutate(
@@ -130,9 +153,13 @@ function ReviewForm({
         onClick={onApprove}
         disabled={nothingChosen}
         aria-disabled={approveBlocked}
-        aria-busy={approve.isPending}
+        aria-busy={approve.isPending || savingBeforeApprove}
       >
-        {approve.isPending ? t('workflow.approval.approving') : t('workflow.approval.approve')}
+        {approve.isPending || savingBeforeApprove
+          ? t('workflow.approval.approving')
+          : needsSaveBeforeApprove
+            ? t('workflow.approval.saveAndApprove')
+            : t('workflow.approval.approve')}
       </button>
     </>
   );
@@ -146,6 +173,7 @@ function ReviewForm({
           runId={runId}
           isMcTemplate={isMcTemplate}
           onApprovalBlockedChange={setScriptApprovalBlocked}
+          onSaveBeforeApproveChange={handleSaveBeforeApproveChange}
           approvalActions={decisionButtons}
         />
       )}
@@ -231,12 +259,14 @@ function ScriptReview({
   runId,
   isMcTemplate = false,
   onApprovalBlockedChange,
+  onSaveBeforeApproveChange,
   approvalActions,
 }: Readonly<{
   task: ReviewTaskResponse;
   runId: string;
   isMcTemplate?: boolean | undefined;
   onApprovalBlockedChange: (blocked: boolean) => void;
+  onSaveBeforeApproveChange: (saveFn: SaveBeforeApproveFn | null) => void;
   approvalActions: ReactNode;
 }>) {
   const { t } = useTranslation();
@@ -267,6 +297,7 @@ function ScriptReview({
       revisions={list}
       isMcTemplate={isMcTemplate}
       onApprovalBlockedChange={onApprovalBlockedChange}
+      onSaveBeforeApproveChange={onSaveBeforeApproveChange}
       approvalActions={approvalActions}
     />
   );

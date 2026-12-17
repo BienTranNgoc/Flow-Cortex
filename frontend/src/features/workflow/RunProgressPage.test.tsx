@@ -1150,12 +1150,12 @@ describe('RunProgressPage', () => {
       renderScript([REVISION]);
 
       await screen.findByLabelText('Script to approve');
-      expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+      expect(screen.queryByText(enWorkflow.script.unsavedBadge)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
 
       await user.type(screen.getByLabelText('Script to approve'), '!');
 
-      expect(await screen.findByText(/Unsaved changes/)).toBeInTheDocument();
+      expect(await screen.findByText(enWorkflow.script.unsavedBadge)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save revision' })).toBeEnabled();
     });
 
@@ -1251,7 +1251,7 @@ describe('RunProgressPage', () => {
       expect(screen.getByLabelText('Script to approve')).toBeInTheDocument();
     });
 
-    describe('loading an earlier revision over an unsaved edit', () => {
+    describe('loading a saved revision', () => {
       const SECOND = {
         ...REVISION,
         id: 'rev2',
@@ -1259,44 +1259,60 @@ describe('RunProgressPage', () => {
         content: 'Newer saved line.',
       };
 
+      beforeEach(() => {
+        onTestFinished(stubModalDialog());
+      });
+
       it('keeps the unsaved edit when the reviewer declines to replace it', async () => {
         const user = userEvent.setup();
-        const confirm = vi.fn(() => false);
-        vi.stubGlobal('confirm', confirm);
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
+        const revision = screen.getByRole('button', { name: 'Load revision 1 into editor' });
         await user.type(editor, ' extra');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+        await user.click(revision);
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        const keepEditing = within(dialog).getByRole('button', { name: 'Keep editing' });
+        expect(keepEditing).toHaveFocus();
+        await user.click(keepEditing);
 
-        expect(confirm).toHaveBeenCalledOnce();
+        expect(dialog).not.toHaveAttribute('open');
+        expect(revision).toHaveFocus();
         expect(editor).toHaveValue('Newer saved line. extra');
       });
 
-      it('replaces the unsaved edit once the reviewer confirms', async () => {
+      it.each([
+        { scenario: 'only saved revision', revisions: [REVISION], canSaveAgain: false },
+        { scenario: 'earlier saved revision', revisions: [REVISION, SECOND], canSaveAgain: true },
+      ])('restores the $scenario after confirmation', async ({ revisions, canSaveAgain }) => {
         const user = userEvent.setup();
-        const confirm = vi.fn(() => true);
-        vi.stubGlobal('confirm', confirm);
-        renderScript([REVISION, SECOND]);
+        const calls = renderScript(revisions);
 
         const editor = await screen.findByLabelText('Script to approve');
+        const revision = screen.getByRole('button', { name: 'Load revision 1 into editor' });
         await user.type(editor, ' extra');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+        await user.click(revision);
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
 
-        expect(confirm).toHaveBeenCalledOnce();
+        expect(dialog).not.toHaveAttribute('open');
+        expect(revision).toHaveAttribute('aria-current', 'true');
         expect(editor).toHaveValue('Draft caption');
+        expect(screen.getByRole('button', { name: 'Save revision' })).toHaveProperty(
+          'disabled',
+          !canSaveAgain,
+        );
+        expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(false);
       });
 
       it('loads a revision without asking when nothing is unsaved', async () => {
         const user = userEvent.setup();
-        const confirm = vi.fn(() => false);
-        vi.stubGlobal('confirm', confirm);
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
         await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
 
-        expect(confirm).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(editor).toHaveValue('Draft caption');
       });
     });

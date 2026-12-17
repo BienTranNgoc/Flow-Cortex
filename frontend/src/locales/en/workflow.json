@@ -325,6 +325,7 @@
     "region": "Review before the run continues",
     "contentLabel": "Content to approve",
     "approve": "Approve",
+    "saveAndApprove": "Save & Approve",
     "approving": "Approving…",
     "reject": "Reject",
     "rejecting": "Rejecting…",
@@ -356,6 +357,7 @@
   },
   "script": {
     "label": "Script to approve",
+    "latest": "Latest",
     "mcHookLabel": "Scene 1 — MC speech (0–5s)",
     "productCloseLabel": "Scene 2 — Product voice-over (5–10s)",
     "segmentMeter": "{{words}} / {{max}} words · ~{{seconds}}s",

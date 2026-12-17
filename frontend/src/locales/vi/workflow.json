@@ -325,6 +325,7 @@
     "region": "Duyệt trước khi lượt chạy tiếp tục",
     "contentLabel": "Nội dung cần duyệt",
     "approve": "Duyệt",
+    "saveAndApprove": "Lưu & Duyệt",
     "approving": "Đang duyệt…",
     "reject": "Từ chối",
     "rejecting": "Đang từ chối…",
@@ -356,6 +357,7 @@
   },
   "script": {
     "label": "Kịch bản cần duyệt",
+    "latest": "Mới nhất",
     "mcHookLabel": "Cảnh 1 — Lời MC (0–5s)",
     "productCloseLabel": "Cảnh 2 — Lời sản phẩm (5–10s)",
     "segmentMeter": "{{words}} / {{max}} từ · ~{{seconds}}s",

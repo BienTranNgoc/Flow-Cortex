@@ -70,6 +70,12 @@ Trước khi duyệt không có tác vụ tạo lời đọc. Sau khi duyệt b�
 
 Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng cả hai được phép hoàn tất, render không được phát và lượt chạy chỉ chuyển sang hủy sau khi cả hai nhánh kết thúc. [Dừng lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoParallelRoundTripIT.java#L160)
 
+## Kiểm thử giao diện
+
+### PV-UI-01
+
+Sửa kịch bản rồi chọn một phiên bản đã lưu. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp. Xác nhận thay thế sẽ nạp lại nội dung đã lưu ngay cả khi chỉ có một phiên bản, đồng thời không gửi yêu cầu lưu. [Giữ bản nháp](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1266) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1284)
+
 ## Nghiệm thu thủ công
 
 ### PV-AC-01

@@ -182,22 +182,6 @@
 
 
 /* MC 2-segment script editor & Checkpoint 2 keyframe review (flat Light/Dark token chrome) */
-.pv-revision-single {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4375rem;
-  margin-bottom: 0.75rem;
-}
-
-.pv-revision-single .revision-number {
-  padding: 0.15rem 0.5625rem;
-  border-radius: var(--radius-full);
-  background: var(--paper-3);
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
 .pv-scene-card {
   padding: 0.875rem;
   border-radius: var(--radius-md);
@@ -237,55 +221,35 @@
   color: var(--red);
 }
 
-.pv-revision-strip {
-  list-style: none;
+.pv-revision-bar {
   margin: 0 0 0.75rem;
-  padding: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4375rem;
 }
 
-.pv-revision-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2rem;
+.pv-revision-select {
+  width: 100%;
+  max-width: 24rem;
+  min-height: var(--control-h);
   margin: 0;
-  padding: 0.25rem 0.75rem;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--card-edge);
-  background: var(--paper);
-  color: var(--ink-3);
+  padding: 0 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
 }
 
-.pv-revision-chip:hover {
+.pv-revision-select:hover {
   border-color: var(--line-2);
-  color: var(--ink);
 }
 
-.pv-revision-chip:focus-visible {
+.pv-revision-select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-}
-
-.pv-revision-chip--active {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.pv-revision-dot {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: var(--radius-full);
-  background: currentColor;
 }
 
 .pv-review-footer {

@@ -19,8 +19,12 @@
   padding: 0.625rem 0.75rem;
   gap: 0.4375rem 0.5rem;
   min-height: var(--target-min);
-  border-color: var(--card-edge);
   background: var(--paper-2);
+}
+
+.pv-run-shell .pipeline-node:where(:not([aria-pressed='true'], [data-problem='true'])) {
+  border-block-color: var(--card-edge);
+  border-right-color: var(--card-edge);
   box-shadow: var(--shadow-sm);
 }
 
