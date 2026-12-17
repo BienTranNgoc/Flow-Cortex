@@ -54,7 +54,7 @@ class WorkflowEstimateIT extends AbstractWorkflowHttpIT {
         WorkflowView workflow = newWorkflow(owner.id(), false, new NewWorkflowStep("probe", "probe", null),
                 new NewWorkflowStep("audio", "extract_audio", null),
                 new NewWorkflowStep("gate", "APPROVAL_CHECKPOINT", null),
-                new NewWorkflowStep("render", "render_video", null));
+                new NewWorkflowStep("render", "render_video", null, "{\"profile\":\"vertical_ad_v1\"}"));
 
         ResponseEntity<EstimateView> response = get(estimatePath(workflow.id()), token, EstimateView.class);
 

@@ -67,7 +67,16 @@ def test_separate_refuses_the_device(
         module("demucs.apply", apply_model=None),
         module("demucs.pretrained", get_model=never_loaded),
     )
-    code = separate.main(["--input", str(tmp_path / "in.wav"), "--output-dir", str(tmp_path)])
+    code = separate.main(
+        [
+            "--input",
+            str(tmp_path / "in.wav"),
+            "--output-dir",
+            str(tmp_path),
+            "--work-dir",
+            str(tmp_path),
+        ]
+    )
     assert_refused(code, capsys)
 
 
@@ -97,6 +106,8 @@ def test_beats_refuses_the_device(
             str(tmp_path / "out.json"),
             "--checkpoint",
             str(checkpoint),
+            "--work-dir",
+            str(tmp_path),
         ]
     )
     assert_refused(code, capsys)

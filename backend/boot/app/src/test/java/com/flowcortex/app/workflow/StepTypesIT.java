@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /** {@code GET /api/v1/step-types} against the real app with credits on, at the seeded prices and catalog. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
@@ -31,6 +32,9 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
 
     @Autowired
     private ModelCatalogService catalog;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> read(String token) {
@@ -59,15 +63,15 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void listsTheThirtyEightTypesInNaturalStringOrder() {
+    void listsTheThirtyNineTypesInNaturalStringOrder() {
         List<Map<String, Object>> entries = read(loginAs(newUser("step-types-order")));
 
         List<String> types = entries.stream().map(entry -> (String) entry.get("type")).toList();
-        assertThat(types).hasSize(38).isSorted().first().isEqualTo("APPROVAL_CHECKPOINT");
+        assertThat(types).hasSize(39).isSorted().first().isEqualTo("APPROVAL_CHECKPOINT");
     }
 
     @Test
-    void aDeclaredTypePublishesItsFieldsAndAnUndeclaredOneNone() {
+    void everyTypeIsDeclaredAndAMediaTypePublishesItsChoice() {
         List<Map<String, Object>> entries = read(loginAs(newUser("step-types-schema")));
 
         Map<String, Object> driveRead = entry(entries, "drive.read");
@@ -77,8 +81,45 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
         assertThat(((Number) maxFiles.get("min")).intValue()).isEqualTo(1);
         assertThat(((Number) maxFiles.get("max")).intValue()).isGreaterThanOrEqualTo(20);
         Map<String, Object> echo = entry(entries, "echo");
-        assertThat(map(echo.get("schema"))).containsEntry("declared", false).containsEntry("closed", false)
+        assertThat(map(echo.get("schema"))).containsEntry("declared", true).containsEntry("closed", false)
                 .containsEntry("fields", List.of());
+        assertThat(entries).allSatisfy(entry -> assertThat(map(entry.get("schema"))).containsEntry("declared", true));
+        Map<String, Object> stems = field(entry(entries, "separate_audio"), "stems");
+        assertThat(stems).containsEntry("kind", "choice").containsEntry("default", "no_vocals");
+        assertThat(stems.get("choices")).asList().containsExactly("vocals", "no_vocals", "both");
+    }
+
+    @Test
+    void onlyImageGenRequiresAModelPinAndItsSchemaNamesNoModel() {
+        List<Map<String, Object>> entries = read(loginAs(newUser("step-types-pin-required")));
+
+        assertThat(map(entry(entries, "image.gen").get("pin"))).containsEntry("required", true);
+        assertThat(list(map(entry(entries, "image.gen").get("schema")).get("fields")))
+                .extracting(field -> field.get("key")).doesNotContain("model", "tier");
+        assertThat(map(entry(entries, "llm.text").get("pin"))).containsEntry("required", false);
+        assertThat(entries).filteredOn(entry -> !"image.gen".equals(entry.get("type")))
+                .allSatisfy(entry -> assertThat(map(entry.get("pin"))).containsEntry("required", false));
+    }
+
+    @Test
+    void llmTextPublishesItsClosedSchemaAndSeededPinOptions() {
+        jdbcTemplate.update("INSERT INTO model_catalog (capability, model_key, provider_key, vendor_label, "
+                + "maker_label, mode, tier) VALUES "
+                + "('llm.text', 'gemini-3.5-flash-lite', 'gemini', 'Google', 'Google', 'text', 'cheap'), "
+                + "('llm.text', 'gemini-3.8-flash', 'gemini', 'Google', 'Google', 'text', 'standard') "
+                + "ON CONFLICT DO NOTHING");
+        List<Map<String, Object>> entries = read(loginAs(newUser("step-types-llm-text")));
+
+        Map<String, Object> llmText = entry(entries, "llm.text");
+        Map<String, Object> schema = map(llmText.get("schema"));
+        assertThat(schema).containsEntry("declared", true).containsEntry("closed", true);
+        assertThat(list(schema.get("fields"))).extracting(field -> field.get("key"))
+                .containsExactly("prompt", "systemInstruction", "outputFormat", "responseSchema",
+                        "temperature", "maxOutputTokens");
+        Map<String, Object> pin = map(llmText.get("pin"));
+        assertThat(list(pin.get("models"))).extracting(model -> model.get("modelKey"))
+                .contains("gemini-3.5-flash-lite", "gemini-3.8-flash");
+        assertThat(pin.get("tiers")).asList().contains("cheap", "standard");
     }
 
     @Test
@@ -121,7 +162,7 @@ class StepTypesIT extends AbstractWorkflowHttpIT {
         assertThat(maxFiles).containsOnlyKeys(FIELD_KEYS)
                 .containsEntry("choices", null).containsEntry("maxLength", null).containsEntry("maxItems", null)
                 .containsEntry("closed", null).containsEntry("fields", List.of());
-        assertThat(map(entry(entries, "echo").get("pin"))).containsOnlyKeys("models", "tiers");
+        assertThat(map(entry(entries, "echo").get("pin"))).containsOnlyKeys("models", "tiers", "required");
     }
 
     @Test

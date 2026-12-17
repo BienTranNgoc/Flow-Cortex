@@ -66,6 +66,12 @@ tasks.withType<Test> {
     val contracts = rootProject.projectDir.parentFile.resolve("contracts")
     systemProperty("flowcortex.contracts.dir", contracts.absolutePath)
     inputs.dir(contracts).withPropertyName("contracts").withPathSensitivity(PathSensitivity.RELATIVE)
+    // -Dflowcortex.contracts.update=true makes StepParamSchemasContractTest rewrite contracts/step-param-schemas.json;
+    // the task must then run even when its inputs did not change.
+    if (System.getProperty("flowcortex.contracts.update") == "true") {
+        systemProperty("flowcortex.contracts.update", "true")
+        outputs.upToDateWhen { false }
+    }
     // The step-failure code scan reads every module's main sources; declared as an input too, or a
     // source-only edit would be served from the build cache.
     val modules = rootProject.projectDir.resolve("modules")

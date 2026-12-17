@@ -202,15 +202,20 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   // A start against a definition that is loading or failed to load would 404.
   const startDisabled = workflowQuery.isLoading || workflowQuery.isError || !workflow;
   let startForm: ReactNode = null;
-  if (isAdVideo) {
+  if (isAdVideo && !workflowQuery.isError) {
     startForm = (
       <AdVideoStartForm
+        title={workflow?.name ?? t('workflow.detail.heading')}
+        headerActions={
+          workflow ? <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} /> : undefined
+        }
         disabled={startDisabled}
         onIncomplete={setIncomplete}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
+        defaultEstimatedCredits={workflow?.estimatedCredits}
       />
     );
-  } else if (workflow && !capabilitiesQuery.isPending) {
+  } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
     startForm =
       startInput === 'upload' || startInput === 'image' ? (
@@ -236,28 +241,20 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
 
   return (
     <div>
-      <PageHeading
-        title={workflow?.name ?? t('workflow.detail.heading')}
-        actions={
-          workflow && <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
-        }
-      />
-      {workflow?.visibility === 'public' && <p>{t('workflow.detail.shared')}</p>}
-      {isAdVideo && (
-        <div className="pv-studio-pills">
-          <span className="pv-pill pv-pill--accent">
-            {t('workflow.adVideo.aspectRatioBadge')}
-          </span>
-          <span className="pv-pill">{t('workflow.adVideo.durationBadge')}</span>
-          <span className="pv-pill">{t('workflow.adVideo.voiceBadge')}</span>
-          {typeof workflow?.estimatedCredits === 'number' && (
-            <span className="pv-pill">
-              {t('workflow.adVideo.creditsBadge', {
-                amount: formatCredits(workflow.estimatedCredits, activeLocale()),
-              })}
-            </span>
+      {(!isAdVideo || workflowQuery.isError) && (
+        <>
+          <PageHeading
+            title={workflow?.name ?? t('workflow.detail.heading')}
+            actions={
+              workflow && !isAdVideo && (
+                <WorkflowHeaderActions workflow={workflow} adVideo={isAdVideo} />
+              )
+            }
+          />
+          {!isAdVideo && workflow?.visibility === 'public' && (
+            <p>{t('workflow.detail.shared')}</p>
           )}
-        </div>
+        </>
       )}
       {workflowQuery.isError &&
         (workflowQuery.error instanceof ApiError && workflowQuery.error.status === 404 ? (
@@ -302,7 +299,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         </div>
       )}
       {startForm}
-      {startForm && typeof workflow?.estimatedCredits === 'number' && (
+      {startForm && !isAdVideo && typeof workflow?.estimatedCredits === 'number' && (
         <p className="field-hint">
           {t('credits.estimatedCost', {
             amount: formatCredits(workflow.estimatedCredits, activeLocale()),

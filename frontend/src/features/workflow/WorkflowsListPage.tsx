@@ -13,7 +13,8 @@ import { useMeQuery } from '../auth/useAuth';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
-import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
+import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
+import { isHiddenAdVideoWorkflow } from './ad-video/adVideoSchemas';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
@@ -76,10 +77,7 @@ export function WorkflowsListPage() {
   const visible = useMemo(() => {
     if (capabilitiesQuery.isPending) return undefined;
     return (workflowsQuery.data ?? []).filter(
-      (workflow) =>
-        workflow.id !== AD_VIDEO_MC_WORKFLOW_ID &&
-        (capabilities?.adVideoEnabled !== false ||
-          workflow.id !== capabilities.adVideoWorkflowId),
+      (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilities),
     );
   }, [capabilitiesQuery.isPending, workflowsQuery.data, capabilities]);
 
@@ -126,9 +124,12 @@ export function WorkflowsListPage() {
           />
         }
         actions={
-          <Link to="/builder/dashboard" className="action-link">
-            {t('workflow.builderDashboard.linkLabel')}
-          </Link>
+          <>
+            <Link to="/builder/dashboard" className="action-link">
+              {t('workflow.builderDashboard.linkLabel')}
+            </Link>
+            <NewWorkflowButton />
+          </>
         }
       />
 

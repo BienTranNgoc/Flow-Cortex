@@ -1,6 +1,7 @@
-import { Check, UploadSimple, X } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { CaretDown, CaretUp, Check, UploadSimple, X } from '@phosphor-icons/react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useObjectUrl } from './useProductDraftImages';
 
 export type AssetMode = 'preset' | 'upload' | 'note';
 
@@ -14,7 +15,6 @@ export interface PresetThumb {
 interface AssetPickerFieldProps {
   id: string;
   label: string;
-  hint?: string;
   presets: PresetThumb[];
   mode: AssetMode;
   onModeChange: (mode: AssetMode) => void;
@@ -26,14 +26,15 @@ interface AssetPickerFieldProps {
   noteValue?: string;
   onNoteChange?: (value: string) => void;
   notePlaceholder?: string;
+  collapsible?: boolean;
+  collapsedSummary?: string | null;
   disabled?: boolean;
 }
 
-/** Reusable preset/upload/note selector for MC models and 9:16 backgrounds. */
+/** Reusable preset/upload/note selector for MC models and optional 9:16 backgrounds. */
 export function AssetPickerField({
   id,
   label,
-  hint,
   presets,
   mode,
   onModeChange,
@@ -45,23 +46,15 @@ export function AssetPickerField({
   noteValue = '',
   onNoteChange,
   notePlaceholder,
+  collapsible = false,
+  collapsedSummary,
   disabled = false,
 }: Readonly<AssetPickerFieldProps>) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!uploadedFile || typeof URL.createObjectURL !== 'function') {
-      setUploadPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(uploadedFile);
-    setUploadPreview(url);
-    return () => {
-      if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
-    };
-  }, [uploadedFile]);
+  const uploadPreview = useObjectUrl(uploadedFile);
+  const hasSelection = Boolean(selectedPresetId || uploadedFile || noteValue.trim());
+  const [expanded, setExpanded] = useState(!collapsible || hasSelection);
 
   const handlePick = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
@@ -69,47 +62,94 @@ export function AssetPickerField({
     if (file) onUploadFile(file);
   };
 
+  if (collapsible && !expanded) {
+    return (
+      <div className="pv-collapsible-bar">
+        <div className="pv-collapsible-info">
+          <span className="pv-inline-label">{label}</span>
+          <span className="pv-summary-pill">
+            {collapsedSummary ?? t('workflow.adVideo.bgAuto')}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="pv-secondary-btn pv-secondary-btn--compact"
+          disabled={disabled}
+          aria-expanded={false}
+          aria-controls={`${id}-panel`}
+          onClick={() => setExpanded(true)}
+        >
+          <span>{t('workflow.adVideo.bgCustomize')}</span>
+          <CaretDown size={14} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="pv-field">
+    <div
+      id={`${id}-panel`}
+      className={collapsible ? 'pv-field pv-collapsible-open' : 'pv-field'}
+    >
       <div className="pv-field-header">
-        <label htmlFor={`${id}-tabs`}>{label}</label>
-        <div id={`${id}-tabs`} className="pv-asset-tabs" role="tablist" aria-label={label}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'preset'}
-            className={mode === 'preset' ? 'pv-tab pv-tab--active' : 'pv-tab'}
-            disabled={disabled}
-            onClick={() => onModeChange('preset')}
+        <span id={`${id}-label`} className="pv-field-label">
+          {label}
+        </span>
+        <div className="pv-field-header-right">
+          <div
+            id={`${id}-tabs`}
+            className="pv-segmented"
+            role="tablist"
+            aria-labelledby={`${id}-label`}
           >
-            {t('workflow.adVideo.tabPreset')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'upload'}
-            className={mode === 'upload' ? 'pv-tab pv-tab--active' : 'pv-tab'}
-            disabled={disabled}
-            onClick={() => onModeChange('upload')}
-          >
-            {t('workflow.adVideo.tabUpload')}
-          </button>
-          {allowNote && (
             <button
               type="button"
               role="tab"
-              aria-selected={mode === 'note'}
-              className={mode === 'note' ? 'pv-tab pv-tab--active' : 'pv-tab'}
+              aria-selected={mode === 'preset'}
+              className={mode === 'preset' ? 'pv-tab pv-tab--active' : 'pv-tab'}
               disabled={disabled}
-              onClick={() => onModeChange('note')}
+              onClick={() => onModeChange('preset')}
             >
-              {t('workflow.adVideo.tabNote')}
+              {t('workflow.adVideo.tabPreset')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'upload'}
+              className={mode === 'upload' ? 'pv-tab pv-tab--active' : 'pv-tab'}
+              disabled={disabled}
+              onClick={() => onModeChange('upload')}
+            >
+              {t('workflow.adVideo.tabUpload')}
+            </button>
+            {allowNote && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'note'}
+                className={mode === 'note' ? 'pv-tab pv-tab--active' : 'pv-tab'}
+                disabled={disabled}
+                onClick={() => onModeChange('note')}
+              >
+                {t('workflow.adVideo.tabNote')}
+              </button>
+            )}
+          </div>
+          {collapsible && (
+            <button
+              type="button"
+              className="pv-link-btn"
+              disabled={disabled}
+              aria-expanded={true}
+              aria-controls={`${id}-panel`}
+              onClick={() => setExpanded(false)}
+            >
+              <span>{t('workflow.adVideo.bgCollapse')}</span>
+              <CaretUp size={14} aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
-
-      {hint && <p className="field-hint">{hint}</p>}
 
       {mode === 'preset' && (
         <div className="pv-preset-grid">
@@ -163,7 +203,7 @@ export function AssetPickerField({
               </div>
               <button
                 type="button"
-                className="pv-image-remove"
+                className="pv-image-remove pv-image-remove--inline"
                 disabled={disabled}
                 onClick={() => onUploadFile(null)}
                 aria-label={t('workflow.adVideo.removeImageAt', { name: uploadedFile.name })}

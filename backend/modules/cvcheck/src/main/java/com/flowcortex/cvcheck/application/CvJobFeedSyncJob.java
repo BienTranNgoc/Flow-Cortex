@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,8 @@ public class CvJobFeedSyncJob implements ClusterJob {
     private static final Logger LOG = LoggerFactory.getLogger(CvJobFeedSyncJob.class);
     private static final int MAX_WEEKLY_ROLES = 12;
     private static final int LOCK_STRIPES = 64;
+    static final int MAX_EMBED_PER_SYNC = 30;
+    static final Duration EMBED_BUDGET = Duration.ofSeconds(15);
 
     private static final LlmEmbeddingClient NOOP_EMBEDDING = new LlmEmbeddingClient() {
         @Override
@@ -42,6 +45,8 @@ public class CvJobFeedSyncJob implements ClusterJob {
     private final LlmEmbeddingClient embeddingClient;
     private final Duration interval;
     private final Duration lockWait;
+    private final Duration embedBudget;
+    private final LongSupplier nanoClock;
     private final ReentrantLock[] locks = new ReentrantLock[LOCK_STRIPES];
 
     @Autowired
@@ -68,11 +73,24 @@ public class CvJobFeedSyncJob implements ClusterJob {
             LlmEmbeddingClient embeddingClient,
             Duration interval,
             Duration lockWait) {
+        this(feedClient, repository, embeddingClient, interval, lockWait, EMBED_BUDGET, System::nanoTime);
+    }
+
+    CvJobFeedSyncJob(
+            JobFeedClient feedClient,
+            CvJobPostingRepository repository,
+            LlmEmbeddingClient embeddingClient,
+            Duration interval,
+            Duration lockWait,
+            Duration embedBudget,
+            LongSupplier nanoClock) {
         this.feedClient = feedClient;
         this.repository = repository;
         this.embeddingClient = embeddingClient;
         this.interval = interval;
         this.lockWait = lockWait;
+        this.embedBudget = embedBudget;
+        this.nanoClock = nanoClock;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -90,7 +108,8 @@ public class CvJobFeedSyncJob implements ClusterJob {
 
     @Override
     public Duration lease() {
-        return lockWait.plus(JobFeedClient.FEED_BUDGET).multipliedBy(MAX_WEEKLY_ROLES).plusMinutes(1);
+        return lockWait.plus(JobFeedClient.FEED_BUDGET).plus(embedBudget)
+                .multipliedBy(MAX_WEEKLY_ROLES).plusMinutes(1);
     }
 
     public Duration refreshWindow() {
@@ -153,12 +172,18 @@ public class CvJobFeedSyncJob implements ClusterJob {
         if (!embeddingClient.configured()) {
             return postings;
         }
+        long startedNanos = nanoClock.getAsLong();
+        long budgetNanos = embedBudget.toNanos();
+        int embeddedCount = 0;
         List<JobPosting> result = new ArrayList<>(postings.size());
         for (JobPosting job : postings) {
-            if (job.embedding() != null) {
+            if (job.embedding() != null
+                    || embeddedCount >= MAX_EMBED_PER_SYNC
+                    || nanoClock.getAsLong() - startedNanos >= budgetNanos) {
                 result.add(job);
                 continue;
             }
+            embeddedCount++;
             Optional<float[]> vec = embeddingClient.embed(
                     CvRagRetriever.jobDocumentText(job), CvRagRetriever.TASK_DOCUMENT);
             result.add(vec.map(job::withEmbedding).orElse(job));

@@ -2,6 +2,9 @@
 
 Reads a 44.1 kHz stereo WAV window by window (the whole clip never sits in memory), and writes
 `vocals.wav` and `no_vocals.wav` (the sum of the other sources) to the output directory.
+
+Every path argument is confined on its fully resolved form: the input and the output directory
+must lie inside `--work-dir`.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from typing import Any
 
 from . import EXIT_UNLOADABLE
 from .device import torch_device
+from .paths import confine
 
 MODEL = "htdemucs"
 RATE = 44100
@@ -26,7 +30,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="separate")
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--work-dir", required=True, type=Path)
     args = parser.parse_args(argv)
+
+    try:
+        work_dir = args.work_dir.resolve()
+        input_path = confine(args.input, work_dir)
+        output_dir = confine(args.output_dir, work_dir)
+    except ValueError as refused:
+        parser.error(str(refused))
 
     try:
         import numpy as np
@@ -46,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from ..audio.windows import MeanStd, blend_weights, window_plan
 
-    with soundfile.SoundFile(args.input) as source:
+    with soundfile.SoundFile(input_path) as source:
         if source.samplerate != RATE or source.channels != CHANNELS:
             print(
                 f"expected {RATE} Hz stereo, got {source.samplerate} Hz x {source.channels}",
@@ -63,10 +75,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         mean, std = stats.mean, max(stats.std, MIN_STD)
 
-        args.output_dir.mkdir(parents=True, exist_ok=True)
+        output_dir.mkdir(parents=True, exist_ok=True)
         sinks: dict[str, Any] = {
             name: soundfile.SoundFile(
-                args.output_dir / f"{name}.wav",
+                output_dir / f"{name}.wav",
                 mode="w",
                 samplerate=RATE,
                 channels=CHANNELS,

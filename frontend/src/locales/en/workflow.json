@@ -524,7 +524,29 @@
     "previewMetaImagesValue": "{{count}}/3 photos",
     "previewMetaMc": "MC presenter:",
     "previewMetaBg": "Background:",
-    "previewMetaVoice": "Voice:"
+    "previewMetaVoice": "Voice:",
+    "previewMetaAudio": "Audio:",
+    "bgAuto": "Automatic",
+    "bgCustomize": "Customize",
+    "bgCollapse": "Collapse",
+    "wizard": {
+      "stepperLabel": "Ad video creation steps",
+      "step1": "Choose format",
+      "step2": "Product details",
+      "step3": "Generate video",
+      "chooseHeading": "Choose an ad video format",
+      "chooseAction": "Choose this format",
+      "previewSample": "Preview sample",
+      "stopPreview": "Stop preview",
+      "back": "Back",
+      "setupHeading": "Product details",
+      "activeTemplatePill": "Format: {{name}}",
+      "productSection": "Product information",
+      "mcStyleSection": "Presenter & Audio",
+      "showroomStyleSection": "Background & Audio",
+      "estimatedCostLabel": "Estimated",
+      "createVideo": "Create video"
+    }
   },
   "validation": {
     "noFile": "Choose a video or audio file to upload",

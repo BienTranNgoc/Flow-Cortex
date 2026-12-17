@@ -63,6 +63,7 @@ import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
+import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderPage';
 
 /** A route's page area; keyed by path so navigating away from a failed page clears it. */
 function ContainedOutlet() {
@@ -213,6 +214,7 @@ export function App() {
               <Route path="explore" element={<ExplorePage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />
+              <Route path="workflows/:id/edit" element={<WorkflowBuilderPage />} />
               <Route path="workflows/:workflowId/runs/:runId" element={<RunProgressPage />} />
               <Route path="runs" element={<RunHistoryPage />} />
               <Route

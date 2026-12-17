@@ -246,7 +246,7 @@ describe('WorkflowDetailPage', () => {
     });
 
     expect(
-      await screen.findByRole('form', { name: 'Start an ad video run' }),
+      await screen.findByRole('region', { name: 'Choose an ad video format' }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Media file')).not.toBeInTheDocument();
   });

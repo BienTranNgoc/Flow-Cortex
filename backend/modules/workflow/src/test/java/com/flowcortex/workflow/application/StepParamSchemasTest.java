@@ -11,7 +11,6 @@ import com.flowcortex.workflow.api.ParamField;
 import com.flowcortex.workflow.api.StepParamSchema;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,8 +25,14 @@ class StepParamSchemasTest {
     private static final String UUID_TEXT = UUID.randomUUID().toString();
     private static final String CONNECTOR = "\"connector\":\"notion-main\"";
     private static final String CONNECTOR_URL = "https://api.notion.com/v1/users";
-    private static final Set<String> DECLARED = Set.of("workflow.call", "connector.call", "drive.read", "iterate",
-            "fetch_video", "qa.review");
+    /** Every type the engine runs or a person decides: the registered ones, the nested ones and the two human ones. */
+    static final Set<String> ALL_TYPES = Set.of("echo", "fail", "generate_script", "generate_storyboard",
+            "generate_speech", "generate_keyframe", "generate_video", "lipsync_video", "fetch_video", "ingest_video",
+            "ingest_image", "probe", "extract_audio", "align_audio", "render_video", "separate_audio", "compose_dub",
+            "inspect", "contact_sheet", "detect_shots", "still", "flip", "reframe", "derive", "grade_match",
+            "concat_video", "caption_burn", "clean_overlay", "translate", "tts", "load_template", "workflow.call",
+            "connector.call", "drive.read", "iterate", "image.gen", "llm.text", "evaluate_cv", "recommend_jobs",
+            "APPROVAL_CHECKPOINT", "qa.review");
 
     private static boolean ruleAccepts(String type, String config) {
         String fault = HumanSteps.QA_REVIEW.equals(type)
@@ -76,7 +81,13 @@ class StepParamSchemasTest {
                 new String[] {"fetch_video", "{\"url\":\"https://youtu.be/abc\",\"quality\":\"720p\",\"extractAudio\":false}"},
                 new String[] {"qa.review", null},
                 new String[] {"qa.review", "{}"},
-                new String[] {"qa.review", "{\"instruction\":\"Ask about tone and audience\"}"});
+                new String[] {"qa.review", "{\"instruction\":\"Ask about tone and audience\"}"},
+                new String[] {"llm.text", null},
+                new String[] {"llm.text", "{}"},
+                new String[] {"llm.text", "{\"prompt\":\"Hello\",\"systemInstruction\":\"Be concise\","
+                        + "\"outputFormat\":\"text\",\"temperature\":0.7,\"maxOutputTokens\":1024}"},
+                new String[] {"llm.text", "{\"prompt\":\"Extract\",\"outputFormat\":\"json\","
+                        + "\"responseSchema\":{\"type\":\"object\"},\"temperature\":0,\"maxOutputTokens\":1}"});
 
         for (String[] fixture : fixtures) {
             assertAlike(fixture[0], fixture[1], true);
@@ -158,7 +169,9 @@ class StepParamSchemasTest {
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":51}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":\"3\"}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":2.5}", false);
-        assertAlike("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}", false);
+        // The rule runs first and keeps refusing a fractional spelling; the schema only reads it as the whole number.
+        assertThat(ruleAccepts("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}")).isFalse();
+        assertThat(schemaAccepts("drive.read", "{\"folderFromInput\":true,\"maxFiles\":20.0}")).isTrue();
         assertAlike("drive.read", "{\"folderFromInput\":\"yes\"}", false);
         assertAlike("drive.read", "{\"folderFromInput\":true,\"extra\":1}", false);
     }
@@ -260,32 +273,76 @@ class StepParamSchemasTest {
     }
 
     @Test
-    void everyOtherTypeReadsUndeclared() {
-        for (String type : List.of("echo", "translate", "generate_video", "lipsync_video", "APPROVAL_CHECKPOINT", "nope")) {
-            assertThat(StepParamSchemas.schemaOf(type)).isSameAs(StepParamSchema.undeclared());
-        }
+    void llmTextDeclaresItsSixKeysDefaultsAndBounds() {
+        StepParamSchema schema = StepParamSchemas.schemaOf("llm.text");
+
+        assertThat(schema.declared()).isTrue();
+        assertThat(schema.closed()).isTrue();
+        assertThat(schema.fields()).extracting(ParamField::key).containsExactly(
+                "prompt", "systemInstruction", "outputFormat", "responseSchema", "temperature", "maxOutputTokens");
+        assertThat(schema.fields()).noneMatch(ParamField::required);
+        assertThat(field("llm.text", "prompt").maxLength()).isEqualTo(32000);
+        assertThat(field("llm.text", "systemInstruction").maxLength()).isEqualTo(8000);
+        assertThat(field("llm.text", "outputFormat").choices()).containsExactly("text", "json");
+        assertThat(field("llm.text", "outputFormat").defaultValue()).isEqualTo("text");
+        assertThat(field("llm.text", "responseSchema").kind()).isEqualTo(ParamField.Kind.JSON);
+        assertThat(field("llm.text", "temperature").kind()).isEqualTo(ParamField.Kind.NUMBER);
+        assertThat(field("llm.text", "temperature").min()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(field("llm.text", "temperature").max()).isEqualByComparingTo(BigDecimal.valueOf(2));
+        assertThat(field("llm.text", "temperature").defaultValue()).isEqualTo(0.7);
+        assertThat(field("llm.text", "maxOutputTokens").kind()).isEqualTo(ParamField.Kind.INTEGER);
+        assertThat(field("llm.text", "maxOutputTokens").min()).isEqualByComparingTo(BigDecimal.ONE);
+        assertThat(field("llm.text", "maxOutputTokens").max()).isEqualByComparingTo(BigDecimal.valueOf(8192));
+        assertThat(field("llm.text", "maxOutputTokens").defaultValue()).isEqualTo(1024);
+    }
+
+    @Test
+    void llmTextBoundsAndCrossFieldRulesAreChecked() {
+        assertAlike("llm.text", "{\"prompt\":\"" + SMILEY.repeat(32000) + "\"}", true);
+        assertAlike("llm.text", "{\"prompt\":\"" + SMILEY.repeat(32001) + "\"}", false);
+        assertAlike("llm.text", "{\"systemInstruction\":\"" + SMILEY.repeat(8000) + "\"}", true);
+        assertAlike("llm.text", "{\"systemInstruction\":\"" + SMILEY.repeat(8001) + "\"}", false);
+        assertAlike("llm.text", "{\"outputFormat\":\"text\"}", true);
+        assertAlike("llm.text", "{\"outputFormat\":\"json\"}", true);
+        assertAlike("llm.text", "{\"outputFormat\":\"yaml\"}", false);
+        assertAlike("llm.text", "{\"temperature\":0}", true);
+        assertAlike("llm.text", "{\"temperature\":2}", true);
+        assertAlike("llm.text", "{\"temperature\":-0.1}", false);
+        assertAlike("llm.text", "{\"temperature\":2.1}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":1}", true);
+        assertAlike("llm.text", "{\"maxOutputTokens\":8192}", true);
+        assertAlike("llm.text", "{\"maxOutputTokens\":0}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":8193}", false);
+        assertAlike("llm.text", "{\"maxOutputTokens\":10.5}", false);
+        assertAlike("llm.text", "{\"model\":\"gemini-2.5-flash\",\"tier\":\"fast\"}", true);
+        assertAlike("llm.text", "{\"extra\":1}", false);
+
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"text\",\"responseSchema\":{\"type\":\"object\"}}"))
+                .isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":[]}")).isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":null}")).isFalse();
+        assertThat(ruleAccepts("llm.text", "{\"outputFormat\":\"json\",\"responseSchema\":{\"type\":\"object\"}}"))
+                .isTrue();
+    }
+
+    @Test
+    void anUnknownOrNullTypeReadsUndeclared() {
+        assertThat(StepParamSchemas.schemaOf("nope")).isSameAs(StepParamSchema.undeclared());
         assertThat(StepParamSchemas.schemaOf(null)).isSameAs(StepParamSchema.undeclared());
     }
 
     @Test
-    void everyHoldableTypeHasExactlyOneSchemaAndOnlyTheSixAreDeclared() {
+    void everyOneOfThe39TypesIsDeclaredExactlyOnce() {
         Set<String> holdable = new HashSet<>(new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC())
                 .knownTypes());
         holdable.addAll(HumanSteps.TYPES);
-        holdable.addAll(List.of("workflow.call", "connector.call", "drive.read", "iterate", "translate", "tts"));
-        List<String> declared = new ArrayList<>();
 
-        for (String type : holdable) {
-            StepParamSchema schema = StepParamSchemas.schemaOf(type);
-            assertThat(schema).as(type).isNotNull();
-            if (schema.declared()) {
-                declared.add(type);
-            }
+        assertThat(ALL_TYPES).hasSize(41);
+        assertThat(ALL_TYPES).containsAll(holdable);
+        for (String type : ALL_TYPES) {
+            assertThat(StepParamSchemas.schemaOf(type).declared()).as(type).isTrue();
         }
-
-        assertThat(declared).containsExactlyInAnyOrderElementsOf(DECLARED);
-        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(DECLARED);
-        assertThat(holdable).containsAll(StepParamSchemas.declaredTypes());
+        assertThat(StepParamSchemas.declaredTypes()).containsExactlyInAnyOrderElementsOf(ALL_TYPES);
     }
 
     private static String url(int length) {

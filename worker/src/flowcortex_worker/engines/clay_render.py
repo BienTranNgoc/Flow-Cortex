@@ -31,7 +31,7 @@ from ..trend_studio.clay_plan import (
 from ..video_analysis.scenes import FPS
 from . import EXIT_UNLOADABLE
 from .device import DeviceUnavailable, torch_device
-from .role_suggest import MODEL_ROOT, confine
+from .paths import MODEL_ROOT, confine
 
 if TYPE_CHECKING:
     import numpy as np

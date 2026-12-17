@@ -38,6 +38,8 @@ interface CatalogModelRepository extends JpaRepository<CatalogModel, CatalogMode
         Boolean getEnabled();
 
         Boolean getNotImplemented();
+
+        String getTier();
     }
 
     /**

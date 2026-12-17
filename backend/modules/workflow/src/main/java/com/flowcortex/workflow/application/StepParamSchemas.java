@@ -4,6 +4,7 @@ import com.flowcortex.media.api.MediaJob;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.ParamField;
 import com.flowcortex.workflow.api.StepParamSchema;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,14 +13,16 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**
- * The params schema of every step type that checks its config today: six closed schemas, each derived field by field
- * from the rule that already judges the type. A type with no entry reads {@link StepParamSchema#undeclared()}: its
- * config is read free-form, so a schema inferred from its readers could refuse a config saved today. A type's own
- * change adds one entry here with its executor, and one agreement test beside {@code StepParamSchemasTest}.
+ * The params schema of every one of the 39 step types, each derived field by field from the code that reads the
+ * config: the type's Java rule, or the Python handler for a media type ({@link MediaStepParamSchemas}). A schema is
+ * closed only where that reader refuses unknown keys ({@code image.gen}, {@code clean_overlay} and the types of the
+ * original seven); every other schema is open, so a config with a key it does not list still saves. A type with no
+ * entry (an unknown type) reads {@link StepParamSchema#undeclared()}. A new type adds one entry here with its
+ * executor, and one agreement test beside {@code StepParamSchemasTest}.
  *
  * <p>The schemas publish the contract; the type's rule keeps the cross-field and format checks a schema cannot say
  * (exactly one of {@code folderId} and {@code folderFromInput}, an https connector URL, a header value limit) and
- * runs first, so for these six types the schema refuses nothing the rule does not. A table that declares a pin key,
+ * runs first, so the schema of a type that has a Java rule refuses nothing the rule does not. A table that declares a pin key,
  * a choice without choices, a bound with min above max or a default outside its own limits stops the backend at
  * startup naming the type.
  */
@@ -49,7 +52,80 @@ final class StepParamSchemas {
         declare(table, IterateStepConfig.TYPE, StepParamSchemas::iterate);
         declare(table, FetchVideoConfig.TYPE, StepParamSchemas::fetchVideo);
         declare(table, HumanSteps.QA_REVIEW, StepParamSchemas::qaReview);
+        declare(table, LlmTextStepExecutor.TYPE, StepParamSchemas::llmText);
+        declare(table, ImageGenStepExecutor.TYPE, StepParamSchemas::imageGen);
+        for (String type : List.of("echo", "fail", "translate", "tts", "ingest_video", "ingest_image",
+                "load_template", HumanSteps.APPROVAL_CHECKPOINT, EvaluateCvStepExecutor.TYPE,
+                RecommendJobsStepExecutor.TYPE)) {
+            declare(table, type, StepParamSchema::open);
+        }
+        for (String type : List.of("generate_script", "generate_storyboard", "generate_keyframe", "generate_video")) {
+            declare(table, type, () -> provider(true));
+        }
+        for (String type : List.of("generate_speech", "lipsync_video")) {
+            declare(table, type, () -> provider(false));
+        }
+        declareMedia(table);
         return Collections.unmodifiableMap(table);
+    }
+
+    private static void declareMedia(Map<String, StepParamSchema> table) {
+        declare(table, "probe", MediaStepParamSchemas::probe);
+        declare(table, "extract_audio", MediaStepParamSchemas::filesOnly);
+        declare(table, "align_audio", MediaStepParamSchemas::alignAudio);
+        declare(table, "render_video", MediaStepParamSchemas::renderVideo);
+        declare(table, "separate_audio", MediaStepParamSchemas::separateAudio);
+        declare(table, "compose_dub", MediaStepParamSchemas::composeDub);
+        declare(table, "inspect", MediaStepParamSchemas::inspect);
+        declare(table, "contact_sheet", MediaStepParamSchemas::contactSheet);
+        declare(table, "detect_shots", MediaStepParamSchemas::detectShots);
+        declare(table, "still", MediaStepParamSchemas::still);
+        declare(table, "flip", MediaStepParamSchemas::filesOnly);
+        declare(table, "reframe", MediaStepParamSchemas::reframe);
+        declare(table, "derive", MediaStepParamSchemas::derive);
+        declare(table, "grade_match", MediaStepParamSchemas::gradeMatch);
+        declare(table, "concat_video", MediaStepParamSchemas::concatVideo);
+        declare(table, "caption_burn", MediaStepParamSchemas::captionBurn);
+        declare(table, "clean_overlay", MediaStepParamSchemas::cleanOverlay);
+    }
+
+    /**
+     * {@code ProviderStepExecutor}: free-form, nothing required (the profile has the executor's own default and every
+     * other check compares two keys). {@code referenceImages} (the string {@code all} or a list of 1 to 3 input keys)
+     * and {@code referenceImage} are read only by the types that bind run inputs.
+     */
+    private static StepParamSchema provider(boolean bindsRunInputs) {
+        List<ParamField> fields = new ArrayList<>(List.of(
+                ParamField.text("profile"),
+                ParamField.map("payloadFields"),
+                ParamField.object("payloadDefaults", false),
+                ParamField.text("promptSuffix"),
+                ParamField.text("promptInstruction")));
+        if (bindsRunInputs) {
+            fields.add(ParamField.json("referenceImages"));
+            fields.add(ParamField.text("referenceImage"));
+        }
+        return new StepParamSchema(true, false, fields);
+    }
+
+    /**
+     * {@code ImageGenConfig}: closed, every key but {@code model}, which is the step's pin. {@code model} is required by
+     * the rule, so the step-types entry says {@code pin.required}. The choices of {@code aspectRatio},
+     * {@code outputFormat}, {@code style} and {@code magicPrompt}, the cap of {@code numImages} and a prompt cap below
+     * 8000 depend on the chosen model, so they stay with the rule and only the kind is published.
+     */
+    private static StepParamSchema imageGen() {
+        return StepParamSchema.closed(
+                ParamField.text("prompt").withMaxLength(ImageGenConfig.PROMPT_CEILING),
+                ParamField.integer("numImages").atLeast(1),
+                ParamField.text("aspectRatio"),
+                ParamField.text("outputFormat"),
+                ParamField.integer("seed").between(0, ImageGenConfig.MAX_SEED),
+                ParamField.text("style"),
+                ParamField.text("magicPrompt"),
+                ParamField.text("negativePrompt").withMaxLength(ImageGenConfig.NEGATIVE_PROMPT_LENGTH),
+                ParamField.integer("imageWeight").between(1, 100),
+                MediaStepParamSchemas.outputInputs());
     }
 
     private static void declare(Map<String, StepParamSchema> table, String type, Supplier<StepParamSchema> schema) {
@@ -113,5 +189,17 @@ final class StepParamSchemas {
     /** The {@code qa.review} rule in {@link KnownStepTypes}: only {@code instruction}, text counted in code points. */
     private static StepParamSchema qaReview() {
         return StepParamSchema.closed(ParamField.text("instruction").withMaxLength(2000));
+    }
+
+    private static StepParamSchema llmText() {
+        return StepParamSchema.closed(
+                ParamField.text("prompt").withMaxLength(LlmTextConfig.MAX_PROMPT_LENGTH),
+                ParamField.text("systemInstruction").withMaxLength(LlmTextConfig.MAX_SYSTEM_INSTRUCTION_LENGTH),
+                ParamField.choice("outputFormat", List.of("text", "json")).withDefault("text"),
+                ParamField.json("responseSchema"),
+                new ParamField("temperature", ParamField.Kind.NUMBER, false, null, null, null, null, null, null,
+                        null, List.of()).between(0, 2).withDefault(LlmTextConfig.DEFAULT_TEMPERATURE),
+                ParamField.integer("maxOutputTokens").between(1, LlmTextConfig.MAX_OUTPUT_TOKENS)
+                        .withDefault(LlmTextConfig.DEFAULT_MAX_OUTPUT_TOKENS));
     }
 }

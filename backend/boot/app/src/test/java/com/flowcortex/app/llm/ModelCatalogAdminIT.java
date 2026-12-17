@@ -75,6 +75,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("generate_keyframe", "generate/generate"),
             Map.entry("tts", "generate/generate"),
             Map.entry("image.gen", "generate/generate"),
+            Map.entry("llm.text", "generate/generate"),
             Map.entry("evaluate_cv", "analyze/analyze"),
             Map.entry("recommend_jobs", "analyze/analyze"),
             Map.entry("probe", "analyze/analyze"),
@@ -208,7 +209,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededRowsAreTheThirtyEightStepTypesWithTheirCategoryAndGroup() {
+    void theSeededRowsAreTheThirtyNineStepTypesWithTheirCategoryAndGroup() {
         Map<String, String> stored = new LinkedHashMap<>();
         jdbc.queryForList("SELECT capability, category, ui_group, ui_icon FROM capability_catalog").forEach(row -> {
             stored.put((String) row.get("capability"), row.get("category") + "/" + row.get("ui_group"));

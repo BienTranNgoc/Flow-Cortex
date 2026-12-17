@@ -650,7 +650,8 @@ class WorkflowServiceImplTest {
     }
 
     private static NewStep renderReading(String outputName, boolean optional) {
-        return new NewStep(null, "render_video", null, "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\""
+        return new NewStep(null, "render_video", null, "{\"profile\":\"vertical_ad_v1\","
+                + "\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\""
                 + outputName + "\",\"inputKey\":\"audio\"" + (optional ? ",\"optional\":true" : "") + "}]}");
     }
 
@@ -975,7 +976,7 @@ class WorkflowServiceImplTest {
     void createWorkflowKeepsTheOutputInputsAStepDeclaresOnEarlierSteps() {
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        String config = "{\"label\":\"x\",\"outputInputs\":["
+        String config = "{\"label\":\"x\",\"profile\":\"vertical_ad_v1\",\"outputInputs\":["
                 + "{\"stepOrder\":2,\"outputName\":\"source-audio.wav\",\"inputKey\":\"audio\"},"
                 + "{\"stepOrder\":1,\"outputName\":\"video-details.json\",\"inputKey\":\"details\","
                 + "\"optional\":true}]}";

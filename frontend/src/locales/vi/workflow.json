@@ -524,7 +524,29 @@
     "previewMetaImagesValue": "{{count}}/3 ảnh",
     "previewMetaMc": "Nhân vật MC:",
     "previewMetaBg": "Bối cảnh:",
-    "previewMetaVoice": "Giọng đọc:"
+    "previewMetaVoice": "Giọng đọc:",
+    "previewMetaAudio": "Âm thanh:",
+    "bgAuto": "Tự động",
+    "bgCustomize": "Tùy chỉnh",
+    "bgCollapse": "Thu gọn",
+    "wizard": {
+      "stepperLabel": "Các bước tạo video quảng cáo",
+      "step1": "Chọn dạng video",
+      "step2": "Thông tin sản phẩm",
+      "step3": "Tạo video",
+      "chooseHeading": "Chọn dạng video quảng cáo",
+      "chooseAction": "Chọn mẫu này",
+      "previewSample": "Xem thử mẫu",
+      "stopPreview": "Dừng xem thử",
+      "back": "Quay lại",
+      "setupHeading": "Nhập thông tin sản phẩm",
+      "activeTemplatePill": "Mẫu: {{name}}",
+      "productSection": "Thông tin sản phẩm",
+      "mcStyleSection": "Tùy chỉnh MC & Âm thanh",
+      "showroomStyleSection": "Tùy chỉnh bối cảnh & Âm thanh",
+      "estimatedCostLabel": "Ước tính",
+      "createVideo": "Tạo video"
+    }
   },
   "validation": {
     "noFile": "Hãy chọn một tệp video hoặc âm thanh để tải lên",

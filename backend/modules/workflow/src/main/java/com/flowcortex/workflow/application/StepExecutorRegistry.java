@@ -32,10 +32,10 @@ public class StepExecutorRegistry {
             VendorJobLedger vendorLedger, VendorJobsProperties vendorJobs, WorkflowCallStepExecutor workflowCall,
             LoadTemplateStepExecutor loadTemplate, ConnectorCallStepExecutor connectorCall,
             DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen,
-            EvaluateCvStepExecutor evaluateCv, RecommendJobsStepExecutor recommendJobs) {
+            LlmTextStepExecutor llmText, EvaluateCvStepExecutor evaluateCv, RecommendJobsStepExecutor recommendJobs) {
         this(withNestedSteps(withDubSteps(executors(mediaJobs, Clock.systemUTC(), vendorLedger, vendorJobs), translate,
                 tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen,
-                evaluateCv, recommendJobs));
+                llmText, evaluateCv, recommendJobs));
     }
 
     public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
@@ -83,12 +83,13 @@ public class StepExecutorRegistry {
 
     private static List<StepExecutor> withNestedSteps(List<StepExecutor> executors, StepExecutor workflowCall,
             StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen,
-            StepExecutor evaluateCv, StepExecutor recommendJobs) {
+            StepExecutor llmText, StepExecutor evaluateCv, StepExecutor recommendJobs) {
         executors.add(workflowCall);
         executors.add(connectorCall);
         executors.add(driveRead);
         executors.add(iterate);
         executors.add(imageGen);
+        executors.add(llmText);
         executors.add(evaluateCv);
         executors.add(recommendJobs);
         return executors;
@@ -160,6 +161,12 @@ public class StepExecutorRegistry {
         return byType.keySet();
     }
 
+    /** Every registered type that may not run now, sorted; a workflow using one is refused at run start. */
+    List<String> unavailableTypes() {
+        return byType.values().stream().filter(executor -> !executor.available()).map(StepExecutor::type).sorted()
+                .toList();
+    }
+
     Set<String> remoteTypes() {
         return byType.keySet().stream().filter(this::isRemote).collect(Collectors.toUnmodifiableSet());
     }
@@ -176,7 +183,7 @@ public class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    /** The step types whose executor runs on the model the catalog resolves for them. */
     Set<String> modelRoutedTypes() {
         return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
                 .collect(Collectors.toUnmodifiableSet());

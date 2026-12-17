@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 from ..trend_studio.tracking import PlanMark, TrackPlan, Window, frame_name, plan_windows
 from . import EXIT_UNLOADABLE
 from .device import DeviceUnavailable, torch_device
-from .role_suggest import MODEL_ROOT, confine
+from .paths import MODEL_ROOT, confine
 
 if TYPE_CHECKING:
     import numpy as np

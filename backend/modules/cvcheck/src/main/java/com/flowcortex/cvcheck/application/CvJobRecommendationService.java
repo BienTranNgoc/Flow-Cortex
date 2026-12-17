@@ -31,6 +31,7 @@ public class CvJobRecommendationService {
     static final String RANK_SLOT = "cv-rank";
 
     private static final int MAX_CACHE_ENTRIES = 200;
+    private static final String ALL_FRESH_CACHE_KEY = "__all_fresh__";
     private static final int ROLE_POOL_LIMIT = 30;
     private static final int RAG_POOL_LIMIT = 500;
     private static final int CANDIDATE_POOL_SIZE = 15;
@@ -140,8 +141,9 @@ public class CvJobRecommendationService {
         if (!embeddingClient.configured()) {
             return null;
         }
+        List<String> maskedSkills = skills.stream().map(CvPiiMasker::mask).toList();
         String queryText = CvRagRetriever.candidateQueryText(
-                CvPiiMasker.mask(role), CvPiiMasker.mask(level), skills, CvPiiMasker.mask(location));
+                CvPiiMasker.mask(role), CvPiiMasker.mask(level), maskedSkills, CvPiiMasker.mask(location));
         return embeddingClient.embed(queryText, CvRagRetriever.TASK_QUERY).orElse(null);
     }
 
@@ -155,12 +157,27 @@ public class CvJobRecommendationService {
             Instant now,
             Instant cutoff) {
         if (queryVector != null) {
-            List<JobPosting> allFresh = repository.findAllFresh(cutoff, RAG_POOL_LIMIT);
+            CachedPool allFreshPool = poolCache.get(ALL_FRESH_CACHE_KEY);
+            List<JobPosting> allFresh;
+            Optional<Instant> allFreshSyncedAt;
+            if (allFreshPool != null && allFreshPool.expiresAt().isAfter(now)) {
+                allFresh = allFreshPool.jobs();
+                allFreshSyncedAt = allFreshPool.syncedAt();
+            } else {
+                allFresh = repository.findAllFresh(cutoff, RAG_POOL_LIMIT);
+                allFreshSyncedAt = allFresh.isEmpty() ? Optional.empty() : repository.lastSyncedAtAny();
+                if (!allFresh.isEmpty()) {
+                    putPool(ALL_FRESH_CACHE_KEY,
+                            new CachedPool(allFresh, allFreshSyncedAt,
+                                    allFreshSyncedAt.orElse(now).plus(syncJob.refreshWindow())),
+                            now);
+                }
+            }
             if (!allFresh.isEmpty()) {
                 List<ScoredJob> ragRanked = CvRagRetriever.rank(
                         allFresh, queryVector, role, level, skills, loc, CANDIDATE_POOL_SIZE);
                 if (CvRagRetriever.hasStrongSemanticMatches(ragRanked)) {
-                    return new RetrievalResult(ragRanked, repository.lastSyncedAtAny(), true);
+                    return new RetrievalResult(ragRanked, allFreshSyncedAt, true);
                 }
             }
         }
@@ -179,6 +196,9 @@ public class CvJobRecommendationService {
                 servedFromStore = false;
                 roleJobs = syncJob.fetchAndStoreForRole(roleKey, role, loc);
                 syncedAt = roleJobs.isEmpty() ? Optional.empty() : Optional.of(now);
+                if (!roleJobs.isEmpty()) {
+                    poolCache.remove(ALL_FRESH_CACHE_KEY);
+                }
             }
             if (!roleJobs.isEmpty()) {
                 putPool(roleKey, new CachedPool(roleJobs, syncedAt, syncedAt.orElse(now).plus(syncJob.refreshWindow())),
@@ -287,14 +307,17 @@ public class CvJobRecommendationService {
             String defaultSummary = en
                     ? posting.title() + " at " + posting.company() + " (" + posting.location() + ")."
                     : "Vị trí " + posting.title() + " tại " + posting.company() + " (" + posting.location() + ").";
-            String summary = posting.description().isBlank()
-                    ? defaultSummary
-                    : posting.description().length() > 160
-                            ? posting.description().substring(0, 160) + "..."
-                            : posting.description();
+            String summary = fallbackSummary(posting.description(), defaultSummary);
             appendJobNode(jobs, posting, pct, scored.matchedSkills(), summary);
         }
         return payload;
+    }
+
+    private static String fallbackSummary(String description, String defaultSummary) {
+        if (description.isBlank()) {
+            return defaultSummary;
+        }
+        return description.length() > 160 ? description.substring(0, 160) + "..." : description;
     }
 
     private void appendJobNode(ArrayNode jobs, JobPosting posting, int matchScore, List<String> matchedSkills,

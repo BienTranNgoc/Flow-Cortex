@@ -20,8 +20,8 @@ from typing import Any
 
 from . import EXIT_UNLOADABLE
 from .device import DeviceUnavailable, torch_device
+from .paths import MODEL_ROOT, confine
 
-MODEL_ROOT = Path("/app/models")
 MODEL_DIR = MODEL_ROOT / "trend" / "rtdetr_r50vd"
 THRESHOLD = 0.5
 PERSON_LABEL = "person"
@@ -29,16 +29,6 @@ PERSON_LABEL = "person"
 
 def person_ids(config: Any) -> set[int]:
     return {int(index) for index, name in config.id2label.items() if name == PERSON_LABEL}
-
-
-def confine(path: Path, *roots: Path) -> Path:
-    """`path` resolved (symlinks followed) and proven to lie inside one of `roots`."""
-    if ".." in path.parts:
-        raise ValueError(f"{str(path)!r} must not contain '..'")
-    resolved = path.resolve()
-    if not any(resolved.is_relative_to(root.resolve()) for root in roots):
-        raise ValueError(f"{str(path)!r} lies outside the allowed directories")
-    return resolved
 
 
 def main(argv: list[str] | None = None) -> int:

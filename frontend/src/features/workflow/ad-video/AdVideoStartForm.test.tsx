@@ -116,8 +116,13 @@ function sent(calls: RecordedCall[]) {
   return calls.filter((call) => call.method !== 'GET');
 }
 
-async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
+async function enterShowroom(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /Product showroom/ }));
   await screen.findByLabelText('Product name *');
+}
+
+async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
+  await enterShowroom(user);
   await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
   await user.type(screen.getByLabelText('Description *'), 'Giữ nhiệt 12 tiếng');
   await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
@@ -135,10 +140,19 @@ describe('AdVideoStartForm', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the product input fields and a multi-image picker', async () => {
+  it('renders Step 1 minimalist video cards first, then product inputs on Step 2', async () => {
+    const user = userEvent.setup();
     renderForm();
 
-    expect(await screen.findByLabelText('Product name *')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: 'Choose an ad video format' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save / })).toBeInTheDocument();
+    expect(screen.queryByText('Shared with every member.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Product name *')).not.toBeInTheDocument();
+
+    await enterShowroom(user);
     expect(screen.getByLabelText('Description *')).toBeInTheDocument();
     expect(screen.queryByLabelText('Call to action *')).not.toBeInTheDocument();
     const picker = screen.getByLabelText(/Product image/);
@@ -150,7 +164,8 @@ describe('AdVideoStartForm', () => {
   it('supports picking up to 3 images, removing one, and rejecting a 4th', async () => {
     const user = userEvent.setup();
     renderForm();
-    const picker = await screen.findByLabelText(/Product image/);
+    await enterShowroom(user);
+    const picker = screen.getByLabelText(/Product image/);
 
     await user.upload(picker, [image('front.png'), image('side.png')]);
     expect(screen.getByText('front.png')).toBeInTheDocument();
@@ -170,19 +185,21 @@ describe('AdVideoStartForm', () => {
   });
 
   it('keeps the hidden file input out of the tab order so only the visible picker takes focus', async () => {
+    const user = userEvent.setup();
     renderForm();
+    await enterShowroom(user);
 
-    expect(await screen.findByLabelText(/Product image/)).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByLabelText(/Product image/)).toHaveAttribute('tabindex', '-1');
   });
 
   it('ties the image error to the visible picker button', async () => {
     const user = userEvent.setup();
     renderForm();
+    await enterShowroom(user);
 
-    await screen.findByLabelText('Product name *');
     await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
     await user.type(screen.getByLabelText('Description *'), 'Giữ nhiệt 12 tiếng');
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await screen.findByText('Add at least one product image');
     const picker = screen.getByRole('button', { name: /Drag & drop 1–3 photos/ });
@@ -192,8 +209,9 @@ describe('AdVideoStartForm', () => {
   it('ties the image error to the Add photo button once a rejected file is chosen', async () => {
     const user = userEvent.setup();
     renderForm();
+    await enterShowroom(user);
 
-    await user.upload(await screen.findByLabelText(/Product image/), [image('holiday.avi')]);
+    await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
     expect(await screen.findByRole('button', { name: 'Add photo' })).toHaveAccessibleDescription(
       'Use .jpg, .jpeg, .png or .webp.',
@@ -203,11 +221,11 @@ describe('AdVideoStartForm', () => {
   it('asks for at least one product image when Start is pressed without one', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
+    await enterShowroom(user);
 
-    await screen.findByLabelText('Product name *');
     await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
     await user.type(screen.getByLabelText('Description *'), 'Giữ nhiệt 12 tiếng');
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     expect(await screen.findByText('Add at least one product image')).toBeInTheDocument();
     expect(sent(calls)).toEqual([]);
@@ -216,9 +234,10 @@ describe('AdVideoStartForm', () => {
   it('refuses Start when a required text field is blank', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
+    await enterShowroom(user);
 
-    await user.upload(await screen.findByLabelText(/Product image/), [image('front.png')]);
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     expect(await screen.findByText('Product name is required.')).toBeInTheDocument();
     expect(sent(calls)).toEqual([]);
@@ -227,15 +246,16 @@ describe('AdVideoStartForm', () => {
   it('starts the run once the blank field is filled after a refusal', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
+    await enterShowroom(user);
 
-    await user.upload(await screen.findByLabelText(/Product image/), [image('front.png')]);
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(await screen.findByText('Product name is required.')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
     expect(screen.queryByText('Product name is required.')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Description *'), 'Giữ nhiệt 12 tiếng');
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.respond(200));
@@ -249,19 +269,21 @@ describe('AdVideoStartForm', () => {
   it('rejects an .avi on pick and Start sends nothing', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
+    await enterShowroom(user);
 
-    await user.upload(await screen.findByLabelText(/Product image/), [image('holiday.avi')]);
+    await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
     expect(screen.getByText('Use .jpg, .jpeg, .png or .webp.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });
 
   it('rejects an over-10MB image on pick', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
+    await enterShowroom(user);
 
-    await user.upload(await screen.findByLabelText(/Product image/), [
+    await user.upload(screen.getByLabelText(/Product image/), [
       image('huge.png', 11 * 1024 * 1024),
     ]);
 
@@ -270,7 +292,7 @@ describe('AdVideoStartForm', () => {
         'Files of this type must be at most 10 MB. Accepted: .jpg, .jpeg, .png, .webp.',
       ),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });
 
@@ -279,7 +301,7 @@ describe('AdVideoStartForm', () => {
     const calls = renderForm();
     await fillRequired(user);
 
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.respond(200));
@@ -300,23 +322,23 @@ describe('AdVideoStartForm', () => {
     });
   });
 
-  it('disables mc-v1 by default until enabled by catalog, and submits mc-v1 when available', async () => {
+  it('disables mc-v1 by default until enabled by catalog', async () => {
     renderForm();
-    await screen.findByLabelText('Product name *');
-    expect(await screen.findByRole('radio', { name: /MC presents the product/ })).toBeDisabled();
+    const mcCard = await screen.findByRole('button', { name: /MC presents the product/ });
+    expect(mcCard).toBeDisabled();
     expect(screen.getByText('Coming soon')).toBeInTheDocument();
   });
 
-  it('prices and names the templates from the API in the member language', async () => {
+  it('shows dynamic template credits in the Step 2 preview footer', async () => {
+    const user = userEvent.setup();
     renderForm();
 
-    const showroom = await screen.findByRole('radio', { name: /Product showroom/ });
-    expect(showroom).toHaveTextContent('One continuous 10s product shot');
-    expect(showroom).toHaveTextContent('~700 credits');
+    await enterShowroom(user);
+    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
     expect(screen.queryByText(/2 cảnh|5s \+ 5s/)).not.toBeInTheDocument();
   });
 
-  it('shows a loading line, not a price, while the templates are fetched', async () => {
+  it('shows a loading region while the templates are fetched', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     renderForm({
@@ -326,15 +348,14 @@ describe('AdVideoStartForm', () => {
       },
     });
 
-    expect(await screen.findByText('Loading video templates…')).toHaveAttribute('role', 'status');
-    expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Loading video templates…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Product showroom/ })).not.toBeInTheDocument();
 
     await act(async () => release());
-    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
-    expect(screen.queryByText('Loading video templates…')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Product showroom/ })).toBeInTheDocument();
   });
 
-  it('says the templates could not load, offers a retry and shows no price', async () => {
+  it('says the templates could not load and offers a retry', async () => {
     const user = userEvent.setup();
     let answer: () => { status: number; body: unknown } = () => ({
       status: 500,
@@ -347,19 +368,18 @@ describe('AdVideoStartForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "We couldn't load the video templates.",
     );
-    expect(screen.queryByText(/credits/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: /Product showroom/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Product showroom/ })).not.toBeInTheDocument();
 
     answer = () => ({ status: 200, body: CATALOG });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Product showroom/ })).toBeInTheDocument();
     expect(
       calls.filter((call) => call.path === '/api/v1/ad-videos/templates'),
     ).toHaveLength(2);
   });
 
-  it('switches to mc-v1 when available, auto-syncs female voice from MC preset, and submits preset & background fields', async () => {
+  it('preserves product draft when going Back to Step 1 and switching to mc-v1', async () => {
     const user = userEvent.setup();
     const calls = renderForm({
       'GET /api/v1/ad-videos/templates': {
@@ -372,16 +392,19 @@ describe('AdVideoStartForm', () => {
     });
     await fillRequired(user);
 
-    const mcRadio = await screen.findByRole('radio', { name: /MC presents the product/ });
-    await waitFor(() => expect(mcRadio).toBeEnabled());
-    await user.click(mcRadio);
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    const mcCard = await screen.findByRole('button', { name: /MC presents the product/ });
+    await user.click(mcCard);
+
+    expect(await screen.findByLabelText('Product name *')).toHaveValue('Bình giữ nhiệt');
     expect(screen.getByRole('radio', { name: 'Female voice' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
 
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
     await user.click(screen.getByRole('button', { name: /Minimal studio/ }));
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.respond(200));
@@ -400,17 +423,22 @@ describe('AdVideoStartForm', () => {
     });
   });
 
-  it('supports custom Vietnamese sceneNote for background', async () => {
+  it('supports custom Vietnamese sceneNote for background and music-only preview summary', async () => {
     const user = userEvent.setup();
     const calls = renderForm();
     await fillRequired(user);
 
+    await user.click(screen.getByRole('radio', { name: 'Music only' }));
+    const preview = screen.getByRole('region', { name: '9:16 preview' });
+    expect(within(preview).getByText('Music only')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
     await user.click(screen.getByRole('tab', { name: 'Describe' }));
     await user.type(
       screen.getByPlaceholderText(/Warm wooden counter/),
       'Quầy gỗ sồi ánh nắng sáng',
     );
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
 
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.respond(200));
@@ -424,6 +452,7 @@ describe('AdVideoStartForm', () => {
       video: { aspectRatio: '9:16' },
       templateId: 'showroom-v1',
       voiceGender: 'male',
+      audioMode: 'music_only',
       sceneNote: 'Quầy gỗ sồi ánh nắng sáng',
     });
   });
@@ -433,7 +462,7 @@ describe('AdVideoStartForm', () => {
     const calls = renderForm();
     await fillRequired(user);
 
-    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.failNetwork());
 
@@ -463,7 +492,7 @@ describe('AdVideoStartForm', () => {
     });
     await fillRequired(user);
 
-    await user.click(await screen.findByRole('button', { name: 'Start run' }));
+    await user.click(await screen.findByRole('button', { name: 'Create video' }));
     await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
     act(() => FakeXhr.instances[0]!.respond(200));
 
@@ -478,21 +507,25 @@ describe('AdVideoStartForm', () => {
       await i18n.changeLanguage('en');
     });
 
-    it('names the templates and describes Showroom as one 10s shot', async () => {
-      renderForm();
-
-      const showroom = await screen.findByRole('radio', { name: /Showroom sản phẩm/ });
-      expect(showroom).toHaveTextContent('1 cảnh quay liền mạch 10s');
-      expect(screen.getByRole('radio', { name: /MC giới thiệu sản phẩm/ })).toBeInTheDocument();
-    });
-
-    it('labels every field and names the picked image', async () => {
-      const user = userEvent.setup();
+    it('renders minimalist Vietnamese template cards on Step 1', async () => {
       renderForm();
 
       expect(
+        await screen.findByRole('button', { name: /Showroom sản phẩm/ }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /MC giới thiệu sản phẩm/ })).toBeInTheDocument();
+      expect(screen.queryByText(/5s MC/)).not.toBeInTheDocument();
+    });
+
+    it('labels every field and names the picked image on Step 2', async () => {
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.click(await screen.findByRole('button', { name: /Showroom sản phẩm/ }));
+      expect(
         await screen.findByRole('form', { name: 'Bắt đầu lượt chạy video quảng cáo' }),
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Quay lại' })).toBeInTheDocument();
       expect(screen.getByLabelText('Tên sản phẩm *')).toBeInTheDocument();
       expect(screen.getByLabelText('Mô tả *')).toBeInTheDocument();
       const picker = screen.getByLabelText('Ảnh sản phẩm (JPG/PNG/WebP, tối đa 10 MB) *');
@@ -501,7 +534,7 @@ describe('AdVideoStartForm', () => {
 
       expect(screen.getByText('front.png')).toBeInTheDocument();
       expect(screen.getByText('1 / 3 ảnh')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Bắt đầu lượt chạy' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Tạo video' })).toBeInTheDocument();
     });
   });
 
@@ -566,13 +599,13 @@ describe('AdVideoStartForm', () => {
     const preview = screen.getByRole('region', { name: '9:16 preview' });
     expect(within(preview).getByText('Warm Flask')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '7-step pipeline' })).not.toBeInTheDocument();
-    expect(screen.getByText('Estimated cost: 25 credits')).toBeInTheDocument();
+    expect(await screen.findByText('~700 credits')).toBeInTheDocument();
 
     const picker = screen.getByLabelText('Product image (JPG/PNG/WebP, ≤ 10 MB) *');
     await user.upload(picker, [image('bottle.png')]);
     expect(screen.getByText('bottle.png')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove bottle.png' }));
     expect(screen.queryByText('bottle.png')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Call to action *')).not.toBeInTheDocument();
   });
@@ -744,12 +777,12 @@ describe('AdVideoStartForm', () => {
         'Restoring the product photos from the previous run…',
       );
       expect(loading).toHaveAttribute('role', 'status');
-      expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Create video' })).toBeDisabled();
 
       await act(async () => release(jpeg()));
 
       await waitFor(() => expect(loading).not.toBeInTheDocument());
-      expect(screen.getByRole('button', { name: 'Start run' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Create video' })).toBeEnabled();
       expect(screen.getByText('2 / 3 photos')).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -818,4 +851,57 @@ describe('AdVideoStartForm', () => {
       expect(screen.getByText('1 / 3 photos')).toBeInTheDocument();
     });
   });
+
+  it('labels AssetPickerField tablist via aria-labelledby without label htmlFor on the div', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await enterShowroom(user);
+
+    await user.click(screen.getByRole('button', { name: 'Customize' }));
+    const tablist = screen.getByRole('tablist', { name: 'Background (optional)' });
+    const labelledBy = tablist.getAttribute('aria-labelledby');
+    expect(labelledBy).toBeTruthy();
+    const labelEl = document.getElementById(labelledBy!);
+    expect(labelEl?.tagName).toBe('SPAN');
+    expect(document.querySelector(`label[for="${tablist.id}"]`)).toBeNull();
+  });
+
+  it.each([{ productDraft: undefined }, { productDraft: null }])(
+    'stays on Step 1 when location state has empty productDraft (%o)',
+    async (locationState) => {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
+      stubApi({
+        ...TEMPLATES_ROUTE,
+        'GET /api/v1/workflows': { status: 200, body: [AD_VIDEO] },
+        'GET /api/v1/capabilities': {
+          status: 200,
+          body: {
+            mediaEnabled: true,
+            adVideoEnabled: true,
+            adVideoWorkflowId: AD_VIDEO_ID,
+          },
+        },
+        [`GET /api/v1/workflows/${AD_VIDEO_ID}`]: { status: 200, body: AD_VIDEO },
+      });
+
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter
+            initialEntries={[{ pathname: `/workflows/${AD_VIDEO_ID}`, state: locationState }]}
+          >
+            <Routes>
+              <Route path="/workflows/:id" element={<WorkflowDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      expect(
+        await screen.findByRole('region', { name: 'Choose an ad video format' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText('Product name *')).not.toBeInTheDocument();
+    },
+  );
 });
