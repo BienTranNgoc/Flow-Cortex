@@ -8,7 +8,9 @@
 - **Luồng thay thế** — Thành viên có thể sửa kịch bản trước khi duyệt. Hệ thống lưu bản sửa mới và yêu cầu duyệt đúng bản hiện tại. Nếu thao tác duyệt dùng phiên bản đã cũ, API trả `409`. Nếu một clip lỗi, backend ghi lỗi gốc, yêu cầu hủy nhánh còn lại và bỏ qua kết quả đến muộn.
 - **Kết quả** — Thành viên xem video quảng cáo dài 10 giây khi kết xuất thành công. [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
 
-Trong lúc sửa kịch bản, thành viên có thể chọn một phiên bản đã lưu, kể cả khi lịch sử chỉ có một phiên bản. Nếu còn thay đổi chưa lưu, hộp thoại cho phép giữ bản nháp hoặc xác nhận nạp lại phiên bản đã chọn. [Ca kiểm thử](testing.md#pv-ui-01)
+Trong lúc sửa kịch bản, thành viên có thể chọn phiên bản trong lịch sử hoặc dùng **Khôi phục bản đã lưu** ngay cả khi chỉ có một phiên bản. Hộp thoại xác nhận cho phép giữ bản nháp. Khi có bản mới từ tab khác, trình sửa đang sạch sẽ hiển thị bản mới. Nếu đang chỉnh bản hiện tại cũ, trình sửa giữ nội dung đã nhập và yêu cầu nạp bản mới trước khi lưu hoặc duyệt. [Ca kiểm thử](testing.md#pv-ui-01)
+
+**Lưu & Duyệt** lưu nội dung đã gửi rồi duyệt đúng phiên bản vừa tạo. Nếu đã lưu thành công nhưng yêu cầu duyệt thất bại, thành viên có thể bấm **Duyệt** để thử lại trên phiên bản vừa lưu. Khi lưu thủ công, phần nhập thêm trong lúc chờ phản hồi vẫn nằm trong bản nháp. [Ca kiểm thử](testing.md#pv-ui-02)
 
 ## Sơ đồ use case
 

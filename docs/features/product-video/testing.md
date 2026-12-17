@@ -74,7 +74,11 @@ Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng cả hai được phép
 
 ### PV-UI-01
 
-Sửa kịch bản rồi chọn một phiên bản đã lưu. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp. Xác nhận thay thế sẽ nạp lại nội dung đã lưu ngay cả khi chỉ có một phiên bản, đồng thời không gửi yêu cầu lưu. [Giữ bản nháp](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1266) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1284)
+Sửa kịch bản rồi chọn một phiên bản đã lưu. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp. Xác nhận thay thế sẽ nạp lại nội dung đã lưu ngay cả khi chỉ có một phiên bản, đồng thời không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang chỉnh bản hiện tại cũ, hệ thống giữ bản nháp và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1336) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1352) · [Giữ bản nháp](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1374) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1399)
+
+### PV-UI-02
+
+Bấm **Lưu & Duyệt** trên bản nháp và giả lập yêu cầu duyệt thất bại sau khi lưu thành công. Lần thử lại duyệt cùng mã bản sửa và phiên bản tác vụ, tổng cộng chỉ có một yêu cầu tạo bản sửa. Khi lưu thủ công với phản hồi chậm, phần gõ tiếp vẫn còn sau khi bản đã gửi được lưu. [Thử duyệt lại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1179) · [Gõ tiếp trong khi lưu](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1217)
 
 ## Nghiệm thu thủ công
 

@@ -82,12 +82,12 @@ function ReviewForm({
       setSavingBeforeApprove(true);
       try {
         const saved = await saveBeforeApproveRef.current();
-        approve.mutate({
+        await approve.mutateAsync({
           revisionId: saved.revisionId,
           expectedVersion: saved.expectedVersion,
         });
       } catch {
-        // Save mutation error is surfaced inline by ScriptEditor.
+        // Each mutation surfaces its error in the corresponding review form.
       } finally {
         setSavingBeforeApprove(false);
       }
@@ -174,6 +174,7 @@ function ReviewForm({
           isMcTemplate={isMcTemplate}
           onApprovalBlockedChange={setScriptApprovalBlocked}
           onSaveBeforeApproveChange={handleSaveBeforeApproveChange}
+          decisionPending={busy}
           approvalActions={decisionButtons}
         />
       )}
@@ -260,6 +261,7 @@ function ScriptReview({
   isMcTemplate = false,
   onApprovalBlockedChange,
   onSaveBeforeApproveChange,
+  decisionPending,
   approvalActions,
 }: Readonly<{
   task: ReviewTaskResponse;
@@ -267,6 +269,7 @@ function ScriptReview({
   isMcTemplate?: boolean | undefined;
   onApprovalBlockedChange: (blocked: boolean) => void;
   onSaveBeforeApproveChange: (saveFn: SaveBeforeApproveFn | null) => void;
+  decisionPending: boolean;
   approvalActions: ReactNode;
 }>) {
   const { t } = useTranslation();
@@ -281,7 +284,7 @@ function ScriptReview({
       </>
     );
   }
-  if (revisions.isError) {
+  if (revisions.isError && !revisions.data) {
     return (
       <>
         <p role="alert">{t('workflow.approval.scriptLoadError')}</p>
@@ -298,6 +301,7 @@ function ScriptReview({
       isMcTemplate={isMcTemplate}
       onApprovalBlockedChange={onApprovalBlockedChange}
       onSaveBeforeApproveChange={onSaveBeforeApproveChange}
+      decisionPending={decisionPending}
       approvalActions={approvalActions}
     />
   );

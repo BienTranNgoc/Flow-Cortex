@@ -224,7 +224,14 @@
 .pv-revision-bar {
   margin: 0 0 0.75rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 0.5rem;
+}
+
+.pv-revision-bar button[aria-disabled='true'] {
+  color: var(--ink-4);
+  cursor: not-allowed;
 }
 
 .pv-revision-select {

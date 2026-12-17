@@ -1046,21 +1046,30 @@ describe('RunProgressPage', () => {
             { status: 'waiting_approval', input: 'Draft caption' },
           ),
         },
-        'GET /api/v1/runs/r1/review-tasks': { status: 200, body: [SCRIPT_TASK] },
+        'GET /api/v1/runs/r1/review-tasks': () => ({
+          status: 200,
+          body: [
+            {
+              ...SCRIPT_TASK,
+              currentRevisionId: revisions.at(-1)?.id,
+              version: 2 + revisions.length,
+            },
+          ],
+        }),
         [`GET ${REVISIONS}`]: { status: 200, body: revisions },
         ...extra,
       });
-      renderRoute(
+      const { queryClient } = renderRoute(
         '/workflows/:workflowId/runs/:runId',
         '/workflows/w1/runs/r1',
         <RunProgressPage />,
       );
-      return calls;
+      return { calls, queryClient };
     }
 
     it('lists the revisions and edits into a new one instead of a local draft', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [`POST ${REVISIONS}`]: {
           status: 200,
           body: {
@@ -1074,9 +1083,7 @@ describe('RunProgressPage', () => {
       });
 
       expect(await screen.findByLabelText('Script to approve')).toHaveValue('Draft caption');
-      expect(screen.getByRole('list', { name: 'Script revisions' })).toHaveTextContent(
-        'Revision 1',
-      );
+      expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev1');
 
       await user.clear(screen.getByLabelText('Script to approve'));
       await user.type(screen.getByLabelText('Script to approve'), 'Kịch bản mới');
@@ -1093,7 +1100,7 @@ describe('RunProgressPage', () => {
 
     it('refreshes the run after a revision save without refetching the uploaded files', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [`POST ${REVISIONS}`]: {
           status: 200,
           body: { ...REVISION, id: 'rev2', revisionNumber: 2, content: 'Edited', reviewTaskVersion: 4 },
@@ -1112,7 +1119,7 @@ describe('RunProgressPage', () => {
 
     it('approves the revision it is showing, not the text in the box', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [APPROVE]: {
           status: 200,
           body: { ...SCRIPT_TASK, status: 'approved', approvedRevisionId: 'rev1' },
@@ -1161,7 +1168,7 @@ describe('RunProgressPage', () => {
 
     it('does not create a duplicate revision when save is clicked without changes', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION]);
+      const { calls } = renderScript([REVISION]);
 
       await screen.findByLabelText('Script to approve');
       await user.click(screen.getByRole('button', { name: 'Save revision' }));
@@ -1169,23 +1176,76 @@ describe('RunProgressPage', () => {
       expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(false);
     });
 
-    it('does not approve an older revision while the editor has unsaved changes', async () => {
+    it('retries approval of the saved draft without creating another revision', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION]);
+      const revisions = [REVISION];
+      let approvalAttempts = 0;
+      const { calls } = renderScript(revisions, {
+        [`POST ${REVISIONS}`]: () => {
+          const created = { ...REVISION, id: 'rev2', revisionNumber: 2, content: 'Draft caption!' };
+          revisions.push(created);
+          return { status: 200, body: { ...created, reviewTaskVersion: 4 } };
+        },
+        [APPROVE]: () => {
+          approvalAttempts += 1;
+          return { status: 503, body: { detail: 'Temporary error' } };
+        },
+      });
 
-      await screen.findByLabelText('Script to approve');
-      await user.type(screen.getByLabelText('Script to approve'), '!');
+      await user.type(await screen.findByLabelText('Script to approve'), '!');
+      await user.click(screen.getByRole('button', { name: 'Save & Approve' }));
+      await waitFor(() => expect(approvalAttempts).toBe(1));
+      const approve = await screen.findByRole('button', { name: 'Approve' });
+      await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'));
+      await user.click(approve);
+      await waitFor(() => expect(approvalAttempts).toBe(2));
+
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([
+        {
+          method: 'POST',
+          path: REVISIONS,
+          body: { content: 'Draft caption!', expectedVersion: 3 },
+        },
+        ...Array.from({ length: 2 }, () => ({
+          method: 'POST',
+          path: '/api/v1/review-tasks/t1/approve',
+          body: { revisionId: 'rev2', expectedVersion: 4 },
+        })),
+      ]);
+    });
+
+    it('keeps text typed while a manual save is pending', async () => {
+      const user = userEvent.setup();
+      const revisions = [REVISION];
+      let finishSave!: (reply: FakeReply) => void;
+      const pending = new Promise<FakeReply>((resolve) => {
+        finishSave = resolve;
+      });
+      const { calls } = renderScript(revisions, { [`POST ${REVISIONS}`]: () => pending });
+      const editor = await screen.findByLabelText('Script to approve');
+      await user.type(editor, ' first');
+      await user.click(screen.getByRole('button', { name: 'Save revision' }));
+      await user.type(editor, ' second');
+
+      const created = {
+        ...REVISION,
+        id: 'rev2',
+        revisionNumber: 2,
+        content: 'Draft caption first',
+      };
+      revisions.push(created);
+      finishSave({ status: 200, body: { ...created, reviewTaskVersion: 4 } });
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        ),
+        expect(screen.getByRole('button', { name: 'Save revision' })).toBeEnabled(),
       );
-      await user.click(screen.getByRole('button', { name: 'Approve' }));
 
-      expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/approve'))).toBe(
-        false,
-      );
+      expect(editor).toHaveValue('Draft caption first second');
+      expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev2');
+      expect(calls).toContainEqual({
+        method: 'POST',
+        path: REVISIONS,
+        body: { content: 'Draft caption first', expectedVersion: 3 },
+      });
     });
 
     it('warns before leaving the page while an edit is unsaved', async () => {
@@ -1218,7 +1278,7 @@ describe('RunProgressPage', () => {
 
     it('lets a long saved script be approved while the warning shows', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([{ ...REVISION, content: Array(31).fill('từ').join(' ') }], {
+      const { calls } = renderScript([{ ...REVISION, content: Array(31).fill('từ').join(' ') }], {
         [APPROVE]: {
           status: 200,
           body: { ...SCRIPT_TASK, status: 'approved', approvedRevisionId: 'rev1' },
@@ -1263,14 +1323,62 @@ describe('RunProgressPage', () => {
         onTestFinished(stubModalDialog());
       });
 
+      function publishFromAnotherTab(queryClient: QueryClient) {
+        act(() => {
+          queryClient.setQueryData(['review-tasks', 't1', 'revisions'], [REVISION, SECOND]);
+          queryClient.setQueryData(
+            ['runs', 'r1', 'review-tasks'],
+            [{ ...SCRIPT_TASK, currentRevisionId: SECOND.id, version: 4 }],
+          );
+        });
+      }
+
+      it('follows a newer revision from another tab when the editor is clean', async () => {
+        const { queryClient } = renderScript([REVISION]);
+        const editor = await screen.findByLabelText('Script to approve');
+        expect(editor).toHaveValue('Draft caption');
+
+        publishFromAnotherTab(queryClient);
+
+        await waitFor(() => expect(editor).toHaveValue(SECOND.content));
+        expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev2');
+        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
+          'aria-disabled',
+          'false',
+        );
+        expect(screen.queryByRole('button', { name: 'Save & Approve' })).not.toBeInTheDocument();
+      });
+
+      it('retains a local draft and blocks publishing it over a new revision from another tab', async () => {
+        const user = userEvent.setup();
+        const { calls, queryClient } = renderScript([REVISION]);
+        const editor = await screen.findByLabelText('Script to approve');
+        await user.type(editor, ' local');
+
+        publishFromAnotherTab(queryClient);
+
+        const restore = await screen.findByRole('button', { name: 'Load latest revision' });
+        expect(editor).toHaveValue('Draft caption local');
+        expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
+        const approve = screen.getByRole('button', { name: 'Save & Approve' });
+        expect(approve).toHaveAttribute('aria-disabled', 'true');
+        await user.click(approve);
+        expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+        await user.click(restore);
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+        expect(editor).toHaveValue(SECOND.content);
+      });
+
       it('keeps the unsaved edit when the reviewer declines to replace it', async () => {
         const user = userEvent.setup();
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
-        const revision = screen.getByRole('button', { name: 'Load revision 1 into editor' });
+        const revision = screen.getByRole('combobox', { name: 'Script revisions' });
         await user.type(editor, ' extra');
-        await user.click(revision);
+        await user.selectOptions(revision, 'rev1');
         const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
         const keepEditing = within(dialog).getByRole('button', { name: 'Keep editing' });
         expect(keepEditing).toHaveFocus();
@@ -1278,39 +1386,51 @@ describe('RunProgressPage', () => {
 
         expect(dialog).not.toHaveAttribute('open');
         expect(revision).toHaveFocus();
+        expect(revision).toHaveValue('rev2');
         expect(editor).toHaveValue('Newer saved line. extra');
       });
 
-      it.each([
-        { scenario: 'only saved revision', revisions: [REVISION], canSaveAgain: false },
-        { scenario: 'earlier saved revision', revisions: [REVISION, SECOND], canSaveAgain: true },
-      ])('restores the $scenario after confirmation', async ({ revisions, canSaveAgain }) => {
-        const user = userEvent.setup();
-        const calls = renderScript(revisions);
+      it.each(
+        [[REVISION], [REVISION, SECOND]].map((revisions) => ({
+          revisions,
+          count: revisions.length,
+        })),
+      )(
+        'restores the first saved revision after confirmation with $count saved revisions',
+        async ({ revisions, count }) => {
+          const user = userEvent.setup();
+          const { calls } = renderScript(revisions);
 
-        const editor = await screen.findByLabelText('Script to approve');
-        const revision = screen.getByRole('button', { name: 'Load revision 1 into editor' });
-        await user.type(editor, ' extra');
-        await user.click(revision);
-        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
-        await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+          const editor = await screen.findByLabelText('Script to approve');
+          const revision = screen.getByRole('combobox', { name: 'Script revisions' });
+          await user.type(editor, ' extra');
+          if (count === 1) {
+            await user.click(screen.getByRole('button', { name: 'Restore saved revision' }));
+          } else {
+            await user.selectOptions(revision, 'rev1');
+          }
+          const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+          await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
 
-        expect(dialog).not.toHaveAttribute('open');
-        expect(revision).toHaveAttribute('aria-current', 'true');
-        expect(editor).toHaveValue('Draft caption');
-        expect(screen.getByRole('button', { name: 'Save revision' })).toHaveProperty(
-          'disabled',
-          !canSaveAgain,
-        );
-        expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(false);
-      });
+          expect(dialog).not.toHaveAttribute('open');
+          expect(revision).toHaveValue('rev1');
+          expect(editor).toHaveValue('Draft caption');
+          expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
+          expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(
+            false,
+          );
+        },
+      );
 
       it('loads a revision without asking when nothing is unsaved', async () => {
         const user = userEvent.setup();
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+        await user.selectOptions(
+          screen.getByRole('combobox', { name: 'Script revisions' }),
+          'rev1',
+        );
 
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(editor).toHaveValue('Draft caption');
@@ -2562,7 +2682,7 @@ describe('RunProgressPage', () => {
       const editor = await screen.findByLabelText('Script to approve');
       expect(editor).toHaveValue('Second longer draft line for testing restoration.');
 
-      await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Script revisions' }), 'rev-1');
       expect(editor).toHaveValue('First crisp ad line.');
     });
 
