@@ -61,23 +61,27 @@ class RecommendJobsStepExecutor implements StepExecutor {
         String lang = "vi";
 
         if (raw.startsWith("{")) {
+            JsonNode root = null;
             try {
-                JsonNode root = json.readTree(raw);
+                root = json.readTree(raw);
+            } catch (Exception ignored) {
+                // Not JSON: treat raw input as a role string.
+            }
+            if (root != null) {
                 JsonNode profile = root.has("jobProfile") && root.path("jobProfile").isObject()
                         ? root.path("jobProfile")
                         : root;
-                if (profile.isObject() && profile.has("primaryRole")) {
-                    primaryRole = profile.path("primaryRole").asText("").strip();
-                    seniority = blankToNull(profile.path("seniority").asText(""));
-                    location = blankToNull(profile.path("location").asText(""));
-                    topSkills = readSkills(profile.path("topSkills"));
-                    String requestedLang = root.path("lang").asText("").strip();
-                    if (!requestedLang.isEmpty()) {
-                        lang = requestedLang;
-                    }
+                if (!profile.isObject() || !profile.has("primaryRole")) {
+                    throw new StepFailedException("input_rejected", "The input JSON has no primaryRole.");
                 }
-            } catch (Exception ignored) {
-                // Treat raw input as a role string.
+                primaryRole = profile.path("primaryRole").asText("").strip();
+                seniority = blankToNull(profile.path("seniority").asText(""));
+                location = blankToNull(profile.path("location").asText(""));
+                topSkills = readSkills(profile.path("topSkills"));
+                String requestedLang = root.path("lang").asText("").strip();
+                if (!requestedLang.isEmpty()) {
+                    lang = requestedLang;
+                }
             }
         }
 

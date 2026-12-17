@@ -205,6 +205,12 @@ public class CvCheckService {
     }
 
     public Outcome check(String cvText, String jobDescription, int pageCount, String lang) {
+        if (cvText != null && cvText.length() > MAX_CV_CHARS) {
+            return new Outcome.Refused(Refusal.NOT_A_CV, tooLong("cv-too-long", "cvText", MAX_CV_CHARS));
+        }
+        if (jobDescription != null && jobDescription.length() > MAX_JD_CHARS) {
+            return new Outcome.Refused(Refusal.INVALID_JD, tooLong("jd-too-long", "jobDescription", MAX_JD_CHARS));
+        }
         if (!CvValidityGate.looksLikeCv(cvText, pageCount)) {
             return new Outcome.Refused(Refusal.NOT_A_CV);
         }
@@ -218,10 +224,10 @@ public class CvCheckService {
                 : "Vietnamese (Tiếng Việt — even if the CV and JD are written in English, every summary, "
                         + "matched/missing requirement, strength, weakness, rewritten bullet, and interview question "
                         + "MUST be in natural Vietnamese)";
-        String promptCv = CvPiiMasker.mask(cvText);
+        String promptCv = neutraliseMarkers(CvPiiMasker.mask(cvText));
         String prompt = hasJd
                 ? JD_PROMPT.formatted(outputLang, outputLang, outputLang, promptCv,
-                        CvPiiMasker.mask(jobDescription), shortLang, shortLang)
+                        neutraliseMarkers(CvPiiMasker.mask(jobDescription)), shortLang, shortLang)
                 : STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv, shortLang, shortLang);
         String schema = hasJd ? JD_SCHEMA : SCHEMA;
         LlmJsonResult result = llm.generateJson(SLOT, prompt, schema);
@@ -231,6 +237,15 @@ public class CvCheckService {
             case LlmJsonResult.Failed failed -> new Outcome.Refused(failed.kind() == LlmJsonResult.Kind.QUOTA_EXCEEDED
                     ? Refusal.BUSY : Refusal.UNAVAILABLE);
         };
+    }
+
+    private static String tooLong(String reason, String field, int max) {
+        return reason + ": " + field + " must be at most " + max + " characters";
+    }
+
+    /** Runs of three or more angle brackets are cut to two, so an input cannot write a prompt block marker. */
+    private static String neutraliseMarkers(String text) {
+        return text.replaceAll("<{3,}", "<<").replaceAll(">{3,}", ">>");
     }
 
     private Outcome parse(String answer, String cvText, int pageCount, String lang, boolean hasJd) {
