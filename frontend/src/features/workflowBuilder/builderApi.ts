@@ -6,6 +6,7 @@ import {
   deleteWorkflow,
   deleteWorkflowStep,
   diffWorkflowVersions,
+  getStepTypes,
   getWorkflowGraph,
   getWorkflowReadiness,
   reorderWorkflowSteps,
@@ -151,6 +152,11 @@ export function builderReorderSteps(id: string, stepIds: string[]) {
 
 export function builderGetGraph(id: string) {
   return unwrap(getWorkflowGraph(id, authHeaders()));
+}
+
+/** Every step type the server runs, with its published params schema. */
+export function builderGetStepTypes() {
+  return unwrap(getStepTypes(authHeaders()));
 }
 
 /** What stops the live draft from running now, and the step types this server cannot run. */

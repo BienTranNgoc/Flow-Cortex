@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@flow-cortex/api-client';
 import type { ProblemDetail } from '@flow-cortex/api-client';
+import i18n from '../../lib/i18n';
 import { mapRefusal } from './builderErrors';
 
 const refusal = (status: number, problem: Record<string, unknown> = {}) =>
@@ -120,5 +121,72 @@ describe('mapRefusal', () => {
     expect(mapRefusal('editStep', new TypeError('Failed to fetch')).key).toBe(key('network'));
     expect(mapRefusal('editStep', refusal(503)).key).toBe(key('network'));
     expect(mapRefusal('editStep', refusal(429)).key).toBe(key('network'));
+  });
+});
+
+describe('mapRefusal: step config lines', () => {
+  const config = (operation: 'editStep' | 'addStep', line: string, index = 0) =>
+    mapRefusal(operation, refusal(400, { errors: { [`steps[${index}].config`]: line } }));
+  const sentence = (refused: ReturnType<typeof mapRefusal>) =>
+    i18n.t(refused.key, refused.params) as string;
+
+  it('maps a rule line to the field, the code and its numbers, in the UI language', () => {
+    const result = config('editStep', 'temperature: OUT_OF_RANGE 0..2');
+
+    expect(result.fields).toMatchObject([
+      {
+        field: 'config',
+        order: 1,
+        key: key('configAt'),
+        configFault: {
+          path: 'temperature',
+          code: 'OUT_OF_RANGE',
+          params: { min: '0', max: '2' },
+        },
+      },
+    ]);
+    expect(result.serverLine).toBeUndefined();
+    expect(sentence(result)).toBe('Step 1: Temperature: Must be between 0 and 2');
+    expect(sentence(result)).not.toMatch(/OUT_OF_RANGE/);
+  });
+
+  it('shows a code it does not know as the generic sentence naming the field', () => {
+    const result = config('editStep', 'prompt: NEW_RULE x');
+
+    expect(result.fields[0]).toMatchObject({ configFault: { path: 'prompt', code: 'NEW_RULE' } });
+    expect(sentence(result)).toBe('Step 1: The value of Prompt is not accepted');
+    expect(sentence(result)).not.toMatch(/NEW_RULE/);
+  });
+
+  it('names the step and the field when an add is refused because of another step', () => {
+    const result = config('addStep', 'profile: REQUIRED', 2);
+
+    expect(result.fields[0]).toMatchObject({ order: 3, configFault: { path: 'profile' } });
+    expect(sentence(result)).toBe('Step 3: Profile: This field is required');
+  });
+
+  it('names the leaf field of a nested path', () => {
+    const result = config('editStep', 'outputInputs[0].inputKey: REQUIRED');
+
+    expect(sentence(result)).toBe('Step 1: Input key: This field is required');
+  });
+
+  it('keeps the generic text for a sentence with no known shape, and its own line as the second line', () => {
+    const line =
+      "'inspect' needs a file from an earlier step, so it must read it through outputInputs";
+    const result = config('editStep', line);
+
+    expect(result.key).toBe(key('configRefused'));
+    expect(result.fields[0]).toMatchObject({ key: key('configRefused'), serverLine: line });
+    expect(result.fields[0]).not.toHaveProperty('configFault');
+  });
+
+  it('leaves CAPABILITY_LOCKED as it was', () => {
+    const result = mapRefusal(
+      'editStep',
+      refusal(422, { code: 'CAPABILITY_LOCKED', errors: { config: 'child.type is locked' } }),
+    );
+    expect(result.key).toBe(key('capabilityLocked'));
+    expect(result.fields).toEqual([]);
   });
 });
