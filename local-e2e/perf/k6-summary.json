@@ -1,0 +1,246 @@
+{
+    "metrics": {
+        "checks": {
+            "passes": 4717,
+            "fails": 0,
+            "value": 1
+        },
+        "group_duration": {
+            "med": 100.873818,
+            "max": 2593.47778,
+            "p(90)": 515.5684782000006,
+            "p(95)": 762.047564,
+            "avg": 200.4311696045114,
+            "min": 4.266759
+        },
+        "http_req_blocked": {
+            "med": 0.0054,
+            "max": 33.900516,
+            "p(90)": 0.010201,
+            "p(95)": 0.023400999999999998,
+            "avg": 0.0734619524340394,
+            "min": 0.0018
+        },
+        "vus": {
+            "value": 2,
+            "min": 1,
+            "max": 30
+        },
+        "http_req_receiving": {
+            "p(90)": 49.600291,
+            "p(95)": 87.250839,
+            "avg": 29.082593960609394,
+            "min": 0.027601,
+            "med": 8.820728,
+            "max": 746.185904
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 148.19563401003322,
+            "min": 4.051351,
+            "med": 74.149596,
+            "max": 2304.692047,
+            "p(90)": 360.747203,
+            "p(95)": 586.3572300000001
+        },
+        "data_received": {
+            "count": 7957672,
+            "rate": 140620.42356460163
+        },
+        "iteration_duration": {
+            "med": 1345.912957,
+            "max": 4293.451164,
+            "p(90)": 2538.4498590000003,
+            "p(95)": 2953.2079903999993,
+            "avg": 1602.6316616887214,
+            "min": 1053.952685
+        },
+        "data_sent": {
+            "count": 916988,
+            "rate": 16204.141231714115
+        },
+        "http_req_duration": {
+            "max": 2304.692047,
+            "p(90)": 360.747203,
+            "p(95)": 586.3572300000001,
+            "avg": 148.19563401003322,
+            "min": 4.051351,
+            "med": 74.149596,
+            "thresholds": {
+                "p(95)<800": false
+            }
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 2691,
+            "thresholds": {
+                "rate<0.05": false
+            },
+            "value": 0
+        },
+        "vus_max": {
+            "max": 30,
+            "value": 30,
+            "min": 30
+        },
+        "http_reqs": {
+            "count": 2691,
+            "rate": 47.552796824541524
+        },
+        "http_req_tls_handshaking": {
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0
+        },
+        "http_req_sending": {
+            "avg": 0.03489831178000745,
+            "min": 0.005901,
+            "med": 0.019301,
+            "max": 4.184748,
+            "p(90)": 0.050102,
+            "p(95)": 0.091304
+        },
+        "iterations": {
+            "count": 665,
+            "rate": 11.751248564964738
+        },
+        "http_req_connecting": {
+            "max": 18.650486,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.05078972352285396,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_waiting": {
+            "med": 47.009476,
+            "max": 2228.390961,
+            "p(90)": 319.03532,
+            "p(95)": 499.044283,
+            "avg": 119.07814173764379,
+            "min": 2.918703
+        }
+    },
+    "setup_data": {
+        "accessToken": "eyJraWQiOiJ4d2daV3RpbVVidndjT2k1UTFkN2FGOWdVQ1VIOUhZdEh3T2tvY0ZIaERBIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJmbG93LWNvcnRleCIsInN1YiI6IjExNjZjNDEzLWFhNGQtNGE2YS1iY2QyLTFkNTc2YTFhOThhMiIsInJvbGUiOiJNRU1CRVIiLCJleHAiOjE3OTc0ODU3MzEsImlhdCI6MTc5NzQ4NDgzMX0.1io_cAxYSKqPxZU4sEWxEQzqPZ6VGoPU_E3ZG_wFVN0"
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "setup": {
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                    "setup login status is 200": {
+                        "path": "::setup::setup login status is 200",
+                        "id": "503a584e6a4bdaf6865666d845a66b58",
+                        "passes": 1,
+                        "fails": 0,
+                        "name": "setup login status is 200"
+                    },
+                    "setup login has accessToken": {
+                        "id": "15a3786c554d76620ed1d4adf0273316",
+                        "passes": 1,
+                        "fails": 0,
+                        "name": "setup login has accessToken",
+                        "path": "::setup::setup login has accessToken"
+                    }
+                },
+                "name": "setup",
+                "path": "::setup"
+            },
+            "Health Check": {
+                "path": "::Health Check",
+                "id": "167c726a79efe9afd2c220eb9d49c1a2",
+                "groups": {},
+                "checks": {
+                    "readyz status is 200": {
+                        "fails": 0,
+                        "name": "readyz status is 200",
+                        "path": "::Health Check::readyz status is 200",
+                        "id": "32ea9af2a0305fe034fbd365f749bd32",
+                        "passes": 665
+                    },
+                    "readyz status is UP": {
+                        "name": "readyz status is UP",
+                        "path": "::Health Check::readyz status is UP",
+                        "id": "49a919b9869e6952310a5b327be34c34",
+                        "passes": 665,
+                        "fails": 0
+                    }
+                },
+                "name": "Health Check"
+            },
+            "Auth & Profile": {
+                "name": "Auth & Profile",
+                "path": "::Auth & Profile",
+                "id": "8181cc0efdbed146459da9769f24e4ee",
+                "groups": {},
+                "checks": {
+                    "login status is 200": {
+                        "passes": 30,
+                        "fails": 0,
+                        "name": "login status is 200",
+                        "path": "::Auth & Profile::login status is 200",
+                        "id": "905620d3681f9fdbd4e40159260e30bd"
+                    },
+                    "login returns token": {
+                        "name": "login returns token",
+                        "path": "::Auth & Profile::login returns token",
+                        "id": "ad2f1e17db1980a090678c6573c4bde0",
+                        "passes": 30,
+                        "fails": 0
+                    },
+                    "me status is 200": {
+                        "path": "::Auth & Profile::me status is 200",
+                        "id": "45b30fdc9c457de6798f938b0038f2f2",
+                        "passes": 665,
+                        "fails": 0,
+                        "name": "me status is 200"
+                    },
+                    "me email matches": {
+                        "name": "me email matches",
+                        "path": "::Auth & Profile::me email matches",
+                        "id": "08dc12531f5aa251985c9b121fc38a91",
+                        "passes": 665,
+                        "fails": 0
+                    },
+                    "profile status is 200": {
+                        "name": "profile status is 200",
+                        "path": "::Auth & Profile::profile status is 200",
+                        "id": "04a146d6f3197f17ccc9c480b9af5491",
+                        "passes": 665,
+                        "fails": 0
+                    }
+                }
+            },
+            "Workflows": {
+                "name": "Workflows",
+                "path": "::Workflows",
+                "id": "107a6ec87ce3d4ed6952d4cc71d2ca08",
+                "groups": {},
+                "checks": {
+                    "workflows status is 200": {
+                        "name": "workflows status is 200",
+                        "path": "::Workflows::workflows status is 200",
+                        "id": "9156a4e2aad7c6684143bc6810e33c63",
+                        "passes": 665,
+                        "fails": 0
+                    },
+                    "workflows returns array": {
+                        "name": "workflows returns array",
+                        "path": "::Workflows::workflows returns array",
+                        "id": "0d7f68e9e4bbd2306d4709cfc4f4d5de",
+                        "passes": 665,
+                        "fails": 0
+                    }
+                }
+            }
+        },
+        "checks": {}
+    }
+}
