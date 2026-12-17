@@ -28,6 +28,26 @@ Giả lập thiếu credit ở clip đầu hoặc clip thứ hai. Kỳ vọng cl
 
 **UC-PV-01 · Unit.** Cho clip 2 thất bại rồi trả lỗi hủy của clip 1. Hệ thống giữ lỗi gốc, ghi `sibling_failed` cho clip 1, hoàn credit cho clip đó và không gửi tác vụ kết xuất. [firstErrorWinsSiblingCancelsWithRefundAndCompletedSiblingIsKept](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/AdVideoParallelDispatchTest.java#L407)
 
+### PV-UT-07
+
+**UC-PV-01 · Unit.** Duyệt tự động bước duyệt kịch bản và keyframe. Kịch bản được lưu thành bản sửa số 1, đầu ra mang `sourceRevisionId`; keyframe giữ nguyên payload, không có bản sửa; lượt chạy vẫn `running`. Mọi trường hợp thua cuộc đua (không còn lượt chạy hoặc bước, lượt chạy không còn `running`, bước không còn `pending`, đã có tác vụ duyệt, CAS hoàn tất trả 0) trả `false` và không ghi tác vụ. [Kịch bản](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/ReviewCheckpointAutoApproveTest.java#L90) · [Keyframe](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/ReviewCheckpointAutoApproveTest.java#L110) · [Thua cuộc đua](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/ReviewCheckpointAutoApproveTest.java#L139)
+
+### PV-UT-08
+
+**UC-PV-01 · Unit.** Bộ điều phối chỉ gọi duyệt tự động khi `autoApprove` là boolean `true` trên bước `APPROVAL_CHECKPOINT` (kịch bản hoặc keyframe); vắng mặt, `false`, chuỗi, số, `null`, JSON lỗi hoặc bước `qa.review` đều tạm dừng chờ người duyệt. [Duyệt tự động](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/RunAdvancerTest.java#L760) · [Mặc định thủ công](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/RunAdvancerTest.java#L797) · [qa.review](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/RunAdvancerTest.java#L809)
+
+### PV-UT-09
+
+**UC-PV-01 · Unit.** Cấu hình bước nhận `autoApprove: true` chỉ ở bước duyệt, giữ các khóa sẵn có; bản nháp không bật thì giữ nguyên cấu hình. [Cấu hình bước](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/application/advideo/AdVideoStepConfigSupportAutoApproveTest.java#L22)
+
+### PV-UT-10
+
+**UC-PV-01 · Unit (worker).** Quyết định `cancel_run` ở lần kiểm tra đầu, sau khi gửi tác vụ, trong lúc thăm dò và khi nhà cung cấp chưa xác nhận hủy đều kết thúc với `run_cancelled` mà không gửi lại. Nếu kiểm tra điều khiển ban đầu luôn lỗi, worker dừng thử sau giới hạn cấu hình và ném `TransientError`. [Lần kiểm tra đầu](../../../worker/tests/test_provider_control.py#L675) · [Sau khi gửi](../../../worker/tests/test_provider_control.py#L714) · [Khi thăm dò](../../../worker/tests/test_provider_control.py#L744) · [Chưa xác nhận hủy](../../../worker/tests/test_provider_control.py#L769) · [Giới hạn kiểm tra ban đầu](../../../worker/tests/test_provider_control.py#L823)
+
+### PV-UT-11
+
+**UC-PV-01 · Web slice.** `Idempotency-Key` hợp lệ được cắt khoảng trắng và chuyển cho dịch vụ khởi chạy; không có header thì không có khóa; gửi lại cùng khóa nhận cùng lượt chạy; khóa rỗng hoặc dài hơn 80 ký tự bị từ chối `400` và không tạo lượt chạy. [Khóa hợp lệ](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L95) · [Quá dài](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L122) · [Gửi lại](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/web/advideo/AdVideosControllerIdempotencyWebTest.java#L142)
+
 ## Component test
 
 ### PV-CT-01
@@ -68,7 +88,7 @@ Trước khi duyệt không có tác vụ tạo lời đọc. Sau khi duyệt b�
 
 ### PV-IT-06
 
-Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng cả hai được phép hoàn tất, render không được phát và lượt chạy chỉ chuyển sang hủy sau khi cả hai nhánh kết thúc. [Dừng lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoParallelRoundTripIT.java#L160)
+Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng lượt chạy chuyển sang `cancelling`, mỗi clip nhận quyết định `cancel_run` qua RabbitMQ, render không được phát và lượt chạy chỉ chuyển sang `cancelled` sau khi cả hai nhánh kết thúc; clip đã hoàn tất trước khi hủy có hiệu lực được giữ. [Dừng lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoParallelRoundTripIT.java#L160)
 
 ## Nghiệm thu thủ công
 
