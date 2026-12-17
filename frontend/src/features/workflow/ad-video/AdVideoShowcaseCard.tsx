@@ -3,6 +3,7 @@ import { ArrowsClockwise, CaretDown, DownloadSimple, Play } from '@phosphor-icon
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import { adVideoSceneRedoEnabled } from '../../../app/featureFlags';
 import { openInCurrentTab } from '../browser';
 import { parseVideoOutput } from './adVideoSchemas';
 import { startProblem } from '../startProblem';
@@ -55,9 +56,9 @@ export function AdVideoShowcaseCard({
   const [redoNote, setRedoNote] = useState('');
   const openingRef = useRef(false);
 
-  const videoSteps = steps.filter(
-    (s) => s.type === 'generate_video' && s.stepOrder !== undefined,
-  );
+  const videoSteps = adVideoSceneRedoEnabled()
+    ? steps.filter((s) => s.type === 'generate_video' && s.stepOrder !== undefined)
+    : [];
   const lipsyncStep = steps.find(
     (s) => s.type === 'lipsync_video' && s.stepOrder !== undefined,
   );
