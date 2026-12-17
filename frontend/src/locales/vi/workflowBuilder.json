@@ -30,6 +30,8 @@
     "generate_keyframe": "Tạo khung hình chính",
     "generate_video": "Tạo đoạn video",
     "lipsync_video": "Khớp khẩu hình cho video",
+    "evaluate_cv": "Đánh giá CV",
+    "recommend_jobs": "Gợi ý việc làm",
     "llm": {
       "text": "Tạo văn bản bằng AI"
     },
