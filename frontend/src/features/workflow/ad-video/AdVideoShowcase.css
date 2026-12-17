@@ -12,17 +12,50 @@
 }
 
 .pv-run-shell .pipeline-node {
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: 'order type name duration pill';
-  padding: 0.4375rem 0.6875rem;
-  gap: 0.45rem;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'order type name name'
+    'pill pill pill duration';
+  padding: 0.625rem 0.75rem;
+  gap: 0.4375rem 0.5rem;
   min-height: var(--target-min);
+  border-color: var(--card-edge);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
+}
+
+.pv-run-shell .pipeline-node .pipeline-order {
+  background: var(--paper-3);
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.pv-run-shell .pipeline-node[data-state='completed'] .pipeline-order {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.pv-run-shell .pipeline-node[data-state='needs-you'] .pipeline-order {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.pv-run-shell .pipeline-node[data-state='running'] .pipeline-order,
+.pv-run-shell .pipeline-node[data-state='waiting'] .pipeline-order {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.pv-run-shell .pipeline-node .pipeline-name {
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .pv-run-shell .pipeline-node .run-step-status {
-  justify-self: end;
+  justify-self: start;
   font-size: 0.75rem;
-  padding: 0.1rem 0.5rem;
+  font-weight: 600;
+  padding: 0.125rem 0.5rem;
 }
 
 .pv-run-shell .pipeline-meta,

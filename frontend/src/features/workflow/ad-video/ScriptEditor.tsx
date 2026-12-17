@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
+import { useModalDialog } from '../../../lib/useModalDialog';
 import { isLostRace } from '../lostRace';
 import { useSaveRevisionMutation } from '../useWorkflows';
 
@@ -76,32 +77,32 @@ function McSegmentField({
   id,
   label,
   value,
+  showUnsaved = false,
   onChange,
 }: Readonly<{
   id: string;
   label: string;
   value: string;
+  showUnsaved?: boolean;
   onChange: (next: string) => void;
 }>) {
   const { t } = useTranslation();
   const words = wordCount(value);
   const over = words > MAX_MC_SEGMENT_WORDS;
   const pct = Math.min(100, Math.round((words / MAX_MC_SEGMENT_WORDS) * 100));
+  const seconds = Math.max(0, Math.round(words / 3));
   return (
-    <div className="field">
+    <div className="field pv-scene-card">
       <div className="pv-field-header">
         <label htmlFor={id}>{label}</label>
-        <span className={over ? 'pv-script-counter pv-script-counter--over' : 'pv-script-counter'}>
-          {t('workflow.script.segmentMeter', {
-            words,
-            max: MAX_MC_SEGMENT_WORDS,
-            seconds: Math.max(0, Math.round(words / 3)),
-          })}
-        </span>
-      </div>
-      <div className={over ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}>
-        <div className="pv-script-meter-track">
-          <div className="pv-script-meter-fill" style={{ width: `${pct}%` }} />
+        <div className="pv-scene-metrics">
+          {showUnsaved && (
+            <span className="pv-unsaved-badge">{t('workflow.script.unsavedBadge')}</span>
+          )}
+          <span className={over ? 'pv-metric-pill pv-metric-pill--over' : 'pv-metric-pill'}>
+            {`${words}/${MAX_MC_SEGMENT_WORDS}`}
+          </span>
+          <span className="pv-metric-pill">{`~${seconds}s`}</span>
         </div>
       </div>
       <textarea
@@ -110,7 +111,20 @@ function McSegmentField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={over ? 'script-length-warning' : undefined}
+        aria-label={label}
       />
+      <div
+        className={over ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}
+        aria-label={t('workflow.script.segmentMeter', {
+          words,
+          max: MAX_MC_SEGMENT_WORDS,
+          seconds,
+        })}
+      >
+        <div className="pv-script-meter-track">
+          <div className="pv-script-meter-fill" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -121,6 +135,7 @@ interface ScriptEditorProps {
   revisions: ScriptRevisionResponse[];
   onApprovalBlockedChange: (blocked: boolean) => void;
   isMcTemplate?: boolean | undefined;
+  approvalActions?: ReactNode;
 }
 
 export function ScriptEditor({
@@ -129,12 +144,20 @@ export function ScriptEditor({
   revisions,
   onApprovalBlockedChange,
   isMcTemplate = false,
+  approvalActions,
 }: Readonly<ScriptEditorProps>) {
   const { t } = useTranslation();
   const latest = revisions.at(-1);
   const saved = latest?.content ?? '';
   const [draft, setDraft] = useState(saved);
   const [mcSegments, setMcSegments] = useState<[string, string]>(() => splitMcScript(saved));
+  const [selectedRevisionId, setSelectedRevisionId] = useState<string | undefined>(
+    task.currentRevisionId,
+  );
+  const [pendingRevision, setPendingRevision] = useState<{
+    id: string | undefined;
+    content: string;
+  } | null>(null);
   const save = useSaveRevisionMutation(runId, task.id ?? '');
 
   const effectiveDraft = isMcTemplate ? joinMcScript(mcSegments[0], mcSegments[1]) : draft;
@@ -163,8 +186,9 @@ export function ScriptEditor({
     if (!dirty) {
       setDraft(saved);
       setMcSegments(splitMcScript(saved));
+      setSelectedRevisionId(task.currentRevisionId);
     }
-  }, [saved, dirty]);
+  }, [saved, dirty, task.currentRevisionId]);
 
   useEffect(() => {
     onApprovalBlockedChange(dirty || save.isPending || !revisionIsCurrent || mcMissingSegment);
@@ -172,21 +196,24 @@ export function ScriptEditor({
 
   useWarnOnUnsavedChanges(dirty);
 
-  const loadContent = (content: string) => {
+  const loadRevision = (id: string | undefined, content: string) => {
     setDraft(content);
     setMcSegments(splitMcScript(content));
+    setSelectedRevisionId(id);
   };
 
   return (
     <div className="script-editor">
       <RevisionHistory
         revisions={revisions}
+        selectedRevisionId={selectedRevisionId}
         approvedRevisionId={task.approvedRevisionId}
-        onSelectRevision={(content) => {
-          if (dirty && !window.confirm(t('workflow.script.replaceConfirm'))) {
+        onSelectRevision={(id, content) => {
+          if (dirty) {
+            setPendingRevision({ id, content });
             return;
           }
-          loadContent(content);
+          loadRevision(id, content);
         }}
       />
       {isMcTemplate ? (
@@ -195,6 +222,7 @@ export function ScriptEditor({
             id="script-mc-hook"
             label={t('workflow.script.mcHookLabel')}
             value={mcSegments[0]}
+            showUnsaved={dirty}
             onChange={(val) => setMcSegments([val, mcSegments[1]])}
           />
           <McSegmentField
@@ -212,23 +240,34 @@ export function ScriptEditor({
           </div>
         </div>
       ) : (
-        <div className="field">
-          <label htmlFor="script-draft">{t('workflow.script.label')}</label>
+        <div className="field pv-scene-card">
+          <div className="pv-field-header">
+            <label htmlFor="script-draft">{t('workflow.script.label')}</label>
+            <div className="pv-scene-metrics">
+              {dirty && (
+                <span className="pv-unsaved-badge">{t('workflow.script.unsavedBadge')}</span>
+              )}
+              <span className={tooLong ? 'pv-metric-pill pv-metric-pill--over' : 'pv-metric-pill'}>
+                {`${words}/${MAX_SCRIPT_WORDS}`}
+              </span>
+              <span className="pv-metric-pill">{`~${estimatedSeconds}s`}</span>
+            </div>
+          </div>
           <textarea
             id="script-draft"
-            rows={6}
+            rows={5}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             aria-describedby={tooLong ? 'script-length-warning' : undefined}
           />
-          <div className={tooLong ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}>
-            <span className="pv-script-meter-text">
-              {t('workflow.script.meter', {
-                words,
-                max: MAX_SCRIPT_WORDS,
-                seconds: estimatedSeconds,
-              })}
-            </span>
+          <div
+            className={tooLong ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}
+            aria-label={t('workflow.script.meter', {
+              words,
+              max: MAX_SCRIPT_WORDS,
+              seconds: estimatedSeconds,
+            })}
+          >
             <div className="pv-script-meter-track">
               <div className="pv-script-meter-fill" style={{ width: `${meterPercent}%` }} />
             </div>
@@ -243,23 +282,32 @@ export function ScriptEditor({
           </div>
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          if (!dirty || save.isPending || task.version === undefined || mcMissingSegment) return;
-          save.mutate({ content: effectiveDraft, expectedVersion: task.version });
-        }}
-        disabled={!dirty || save.isPending || task.version === undefined || mcMissingSegment}
-        aria-busy={save.isPending}
-      >
-        {save.isPending ? t('workflow.script.saving') : t('workflow.script.save')}
-      </button>
+      <div className="pv-review-footer">
+        <div className="pv-review-footer-left">
+          <button
+            type="button"
+            className={
+              dirty && !mcMissingSegment
+                ? 'pv-script-save-btn pv-script-save-btn--dirty'
+                : 'pv-script-save-btn'
+            }
+            onClick={() => {
+              if (!dirty || save.isPending || task.version === undefined || mcMissingSegment) return;
+              save.mutate({ content: effectiveDraft, expectedVersion: task.version });
+            }}
+            disabled={!dirty || save.isPending || task.version === undefined || mcMissingSegment}
+            aria-busy={save.isPending}
+          >
+            {save.isPending ? t('workflow.script.saving') : t('workflow.script.save')}
+          </button>
+        </div>
+        {approvalActions && <div className="pv-review-footer-right">{approvalActions}</div>}
+      </div>
       {mcMissingSegment && (
         <p role="alert" className="field-hint">
           {t('workflow.script.bothSegmentsRequired')}
         </p>
       )}
-      {dirty && !mcMissingSegment && <p className="field-hint">{t('workflow.script.unsaved')}</p>}
       {save.isError && (
         <p role="alert" className="approval-error">
           {isLostRace(save.error)
@@ -267,7 +315,59 @@ export function ScriptEditor({
             : t('workflow.script.saveFailed')}
         </p>
       )}
+      <ReplaceRevisionDialog
+        open={pendingRevision !== null}
+        onCancel={() => setPendingRevision(null)}
+        onConfirm={() => {
+          if (pendingRevision) {
+            loadRevision(pendingRevision.id, pendingRevision.content);
+          }
+          setPendingRevision(null);
+        }}
+      />
     </div>
+  );
+}
+
+function ReplaceRevisionDialog({
+  open,
+  onCancel,
+  onConfirm,
+}: Readonly<{
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}>) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useModalDialog(open, cancelRef);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="pv-confirm-dialog"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
+      <div className="pv-confirm-body">
+        <h3 id={titleId} className="pv-confirm-title">
+          {t('workflow.script.replaceTitle')}
+        </h3>
+        <p className="pv-confirm-text">{t('workflow.script.replaceConfirm')}</p>
+        <div className="pv-confirm-actions">
+          <button ref={cancelRef} type="button" onClick={onCancel}>
+            {t('workflow.script.replaceCancel')}
+          </button>
+          <button type="button" className="primary-button" onClick={onConfirm}>
+            {t('workflow.script.replaceConfirmAction')}
+          </button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -318,39 +418,57 @@ function useWarnOnUnsavedChanges(dirty: boolean) {
 
 function RevisionHistory({
   revisions,
+  selectedRevisionId,
   approvedRevisionId,
   onSelectRevision,
 }: Readonly<{
   revisions: ScriptRevisionResponse[];
+  selectedRevisionId: string | undefined;
   approvedRevisionId: string | undefined;
-  onSelectRevision: (content: string) => void;
+  onSelectRevision: (id: string | undefined, content: string) => void;
 }>) {
   const { t } = useTranslation();
   if (revisions.length === 0) {
     return null;
   }
+  if (revisions.length === 1) {
+    const only = revisions[0]!;
+    return (
+      <div className="pv-revision-single">
+        <span className="revision-number">
+          {t('workflow.script.revision', { number: only.revisionNumber })}
+        </span>
+        {only.id === approvedRevisionId && (
+          <span className="revision-approved">{t('workflow.script.approved')}</span>
+        )}
+      </div>
+    );
+  }
   return (
-    <ol className="revision-history" aria-label={t('workflow.script.history')}>
-      {revisions.map((revision) => (
-        <li key={revision.id}>
-          <button
-            type="button"
-            className="pv-revision-btn"
-            aria-label={t('workflow.script.loadRevision', { number: revision.revisionNumber })}
-            onClick={() => onSelectRevision(revision.content ?? '')}
-          >
-            <span className="pv-revision-head">
-              <span className="revision-number">
-                {t('workflow.script.revision', { number: revision.revisionNumber })}
-              </span>
+    <ol className="pv-revision-strip" aria-label={t('workflow.script.history')}>
+      {revisions.map((revision) => {
+        const isSelected = revision.id === selectedRevisionId;
+        return (
+          <li key={revision.id}>
+            <button
+              type="button"
+              className={
+                isSelected ? 'pv-revision-chip pv-revision-chip--active' : 'pv-revision-chip'
+              }
+              title={revision.content ?? undefined}
+              aria-current={isSelected ? 'true' : undefined}
+              aria-label={t('workflow.script.loadRevision', { number: revision.revisionNumber })}
+              onClick={() => onSelectRevision(revision.id, revision.content ?? '')}
+            >
+              {isSelected && <span className="pv-revision-dot" aria-hidden="true" />}
+              <span>{t('workflow.script.revision', { number: revision.revisionNumber })}</span>
               {revision.id === approvedRevisionId && (
                 <span className="revision-approved">{t('workflow.script.approved')}</span>
               )}
-            </span>
-            <span className="revision-preview">{revision.content}</span>
-          </button>
-        </li>
-      ))}
+            </button>
+          </li>
+        );
+      })}
     </ol>
   );
 }

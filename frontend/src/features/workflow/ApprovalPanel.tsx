@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
@@ -113,6 +113,30 @@ function ReviewForm({
     );
   }
 
+  const decisionButtons = (
+    <>
+      <button
+        type="button"
+        className="approval-reject-btn"
+        onClick={onReject}
+        aria-disabled={busy}
+        aria-busy={reject.isPending}
+      >
+        {reject.isPending ? t('workflow.approval.rejecting') : t('workflow.approval.reject')}
+      </button>
+      <button
+        type="button"
+        className="primary-button"
+        onClick={onApprove}
+        disabled={nothingChosen}
+        aria-disabled={approveBlocked}
+        aria-busy={approve.isPending}
+      >
+        {approve.isPending ? t('workflow.approval.approving') : t('workflow.approval.approve')}
+      </button>
+    </>
+  );
+
   return (
     <section className="approval-panel" aria-label={t('workflow.approval.region')}>
       {/* pickOptions is undefined while scripted, so the three bodies are mutually exclusive. */}
@@ -122,6 +146,7 @@ function ReviewForm({
           runId={runId}
           isMcTemplate={isMcTemplate}
           onApprovalBlockedChange={setScriptApprovalBlocked}
+          approvalActions={decisionButtons}
         />
       )}
       {pickOptions && (
@@ -164,20 +189,7 @@ function ReviewForm({
           )}
         </div>
       )}
-      <div className="approval-actions">
-        <button
-          type="button"
-          onClick={onApprove}
-          disabled={nothingChosen}
-          aria-disabled={approveBlocked}
-          aria-busy={approve.isPending}
-        >
-          {approve.isPending ? t('workflow.approval.approving') : t('workflow.approval.approve')}
-        </button>
-        <button type="button" onClick={onReject} aria-disabled={busy} aria-busy={reject.isPending}>
-          {reject.isPending ? t('workflow.approval.rejecting') : t('workflow.approval.reject')}
-        </button>
-      </div>
+      {!scripted && <div className="approval-actions">{decisionButtons}</div>}
       {approve.isError && !serverFieldError && (
         <p role="alert" className="approval-error">
           {approveError(approve.error, scripted, t)}
@@ -219,23 +231,33 @@ function ScriptReview({
   runId,
   isMcTemplate = false,
   onApprovalBlockedChange,
+  approvalActions,
 }: Readonly<{
   task: ReviewTaskResponse;
   runId: string;
   isMcTemplate?: boolean | undefined;
   onApprovalBlockedChange: (blocked: boolean) => void;
+  approvalActions: ReactNode;
 }>) {
   const { t } = useTranslation();
   const revisions = useRevisionsQuery(task.id);
   if (revisions.isLoading) {
     return (
-      <BusyRegion label={t('workflow.approval.loadingScript')}>
-        <Skeleton shape="row" count={3} />
-      </BusyRegion>
+      <>
+        <BusyRegion label={t('workflow.approval.loadingScript')}>
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
+        <div className="approval-actions">{approvalActions}</div>
+      </>
     );
   }
   if (revisions.isError) {
-    return <p role="alert">{t('workflow.approval.scriptLoadError')}</p>;
+    return (
+      <>
+        <p role="alert">{t('workflow.approval.scriptLoadError')}</p>
+        <div className="approval-actions">{approvalActions}</div>
+      </>
+    );
   }
   const list: ScriptRevisionResponse[] = revisions.data ?? [];
   return (
@@ -245,6 +267,7 @@ function ScriptReview({
       revisions={list}
       isMcTemplate={isMcTemplate}
       onApprovalBlockedChange={onApprovalBlockedChange}
+      approvalActions={approvalActions}
     />
   );
 }
