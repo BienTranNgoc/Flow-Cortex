@@ -13,7 +13,7 @@
   ],
   "$defs": {
     "productPayload": {
-      "title": "ProductAdPayload",
+      "title": "AdVideoPayload",
       "type": "object",
       "additionalProperties": false,
       "required": ["productName", "description"],

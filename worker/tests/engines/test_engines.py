@@ -36,9 +36,14 @@ DIALOGUE = [
 ]
 
 
-def run_engine(module: str, *args: str) -> None:
+def run_engine(module: str, work: Path, *args: str) -> None:
     subprocess.run(
-        [sys.executable, "-m", f"flowcortex_worker.engines.{module}", *args],
+        [
+            sys.executable,
+            *("-m", f"flowcortex_worker.engines.{module}"),
+            *args,
+            *("--work-dir", str(work)),
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -76,7 +81,7 @@ def dialogue_wav(folder: Path) -> tuple[Path, list[tuple[int, int]]]:
 
 
 def diarize(wav: Path, output: Path) -> list[dict[str, int]]:
-    run_engine("speakers", "--input", str(wav), "--output", str(output))
+    run_engine("speakers", wav.parent, "--input", str(wav), "--output", str(output))
     raw = json.loads(output.read_text(encoding="utf-8"))
     return turns((float(a), float(b), int(label)) for a, b, label in raw)
 
@@ -91,7 +96,7 @@ def test_separation_writes_both_stems_over_two_windows(tmp_path: Path) -> None:
     soundfile.write(str(source), 0.3 * tones, rate)
     assert len(window_plan(rate * seconds, rate)) == 2
 
-    run_engine("separate", "--input", str(source), "--output-dir", str(tmp_path))
+    run_engine("separate", tmp_path, "--input", str(source), "--output-dir", str(tmp_path))
 
     vocals = soundfile.info(str(tmp_path / "vocals.wav"))
     background = soundfile.info(str(tmp_path / "no_vocals.wav"))
@@ -162,7 +167,7 @@ def test_a_120_bpm_click_track_is_read_as_120(tmp_path: Path) -> None:
     soundfile.write(str(source), drum_loop(rate, seconds, 120), rate)
     result = tmp_path / "beats.json"
 
-    run_engine("beats", "--input", str(source), "--output", str(result))
+    run_engine("beats", tmp_path, "--input", str(source), "--output", str(result))
 
     raw = json.loads(result.read_text(encoding="utf-8"))
     shaped = shape_result(

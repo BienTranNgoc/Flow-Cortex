@@ -1,15 +1,16 @@
+import { EditWorkflowLink } from '../../workflowBuilder/EditWorkflowLink';
 import { BookmarkButton } from '../BookmarkButton';
 import { ForkButton, ForkedFromLink } from '../ForkButton';
 import type { WorkflowSlotProps } from './slotProps';
 
 /**
  * Mount point in the actions area of the workflow detail heading, in this fixed order:
- * EditWorkflowLink (workflow-builder), BookmarkButton, ForkButton (member-ui).
+ * EditWorkflowLink (workflow-builder), BookmarkButton, ForkButton, ForkedFromLink (member-ui).
  */
-export function WorkflowHeaderActions({ workflow, productVideo }: Readonly<WorkflowSlotProps>) {
+export function WorkflowHeaderActions({ workflow, adVideo }: Readonly<WorkflowSlotProps>) {
   return (
     <>
-      {/* EditWorkflowLink (workflow-builder) mounts here, before BookmarkButton. */}
+      <EditWorkflowLink workflow={workflow} />
       {workflow.id && (
         <BookmarkButton
           workflowId={workflow.id}
@@ -17,7 +18,7 @@ export function WorkflowHeaderActions({ workflow, productVideo }: Readonly<Workf
           bookmarked={workflow.bookmarked}
         />
       )}
-      <ForkButton workflow={workflow} productVideo={productVideo} />
+      <ForkButton workflow={workflow} adVideo={adVideo} />
       <ForkedFromLink workflow={workflow} />
     </>
   );

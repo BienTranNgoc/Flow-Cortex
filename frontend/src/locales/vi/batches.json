@@ -68,7 +68,7 @@
       "name": "Hãy kiểm tra tên.",
       "concurrency": "Hãy kiểm tra số lượt chạy cùng lúc."
     },
-    "productVideo": "Hãy bắt đầu Product Video từ trang riêng của nó.",
+    "adVideo": "Hãy bắt đầu Ad Video từ trang riêng của nó.",
     "credits": "Không đủ credit cho lượt chạy hàng loạt này.",
     "workflowGone": "Quy trình này không còn khả dụng.",
     "tooManyActive": "Bạn đang có 5 lượt chạy hàng loạt chưa xong. Hãy chờ một lượt xong hoặc hủy một lượt.",

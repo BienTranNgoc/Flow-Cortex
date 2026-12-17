@@ -63,23 +63,66 @@ public class CvCheckService {
 
             CANDIDATE CV:
             %s
+
+            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in strengths, weaknesses,
+            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            Do NOT reply in English if %s is Vietnamese.
             """;
 
     private static final String JD_PROMPT = """
-            You are a senior technical recruiter and CV coach. Evaluate the CV against the job description.
-            Score each dimension 0-100 using only evidence in the CV; never invent experience.
-            Dimensions: hardSkills (match of core skills), experienceImpact (measurable results, STAR/XYZ),
-            softSkills, atsCompliance (structure, keywords, formatting), domainRelevance.
-            overallScore is the weighted judgement 0-100. Write ALL text fields strictly in %s.
-            rewrittenBullets: rewrite up to 5 weak CV bullets in STAR style without adding facts.
-            interviewQuestions: up to 8 questions the CV makes likely.
-            jobProfile: extract primaryRole, seniority, topSkills (4-6 skills), and location from the CV.
+            You are a senior technical recruiter and executive resume reviewer applying the international
+            Google XYZ · Harvard OCS · SHRM ATS evaluation standard to evaluate how well this candidate's
+            CV fits the target Job Description (JD).
+            FIRST, determine whether the uploaded document is actually a candidate's CV / Resume.
+            If it is NOT a CV/Resume (e.g. an invoice, receipt, textbook, contract, or unrelated file),
+            set isCv=false, explain briefly in notCvReason (1 concise sentence strictly in %s), set all
+            numeric scores to 0, and leave jdFit fields empty with level="WEAK_FIT".
+            Otherwise set isCv=true, notCvReason="", and evaluate the CV strictly against the JD using
+            only evidence present in the CV; never invent experience or metrics.
+
+            Score each dimension 0-100 against the JD using these anchored bands:
+            - 90-100 (Exemplary / Tier 1): Exceeds JD requirements with strong quantified evidence.
+            - 75-89 (Proficient / Tier 2 - SHRM 75+ Benchmark): Meets core JD requirements, interview-ready.
+            - 60-74 (Conditional / Tier 3): Partial JD match; missing several key skills or depth.
+            - 0-59 (Substandard / Tier 4): Poor fit for this JD or missing critical must-have requirements.
+
+            Dimensions & Standards (evaluated relative to the JD):
+            - experienceImpact (Weight 30%% — Google XYZ / STAR): Measurable outcomes relevant to the JD.
+            - hardSkills (Weight 25%% — ESCO / O*NET): Match against the JD's required tech stack and tools.
+            - atsCompliance (Weight 20%% — SHRM / Enterprise ATS): Structure and JD keyword alignment.
+            - domainRelevance (Weight 15%% — Harvard OCS): Role level, seniority, and domain fit with the JD.
+            - softSkills (Weight 10%% — SHRM / Harvard Tone): Ownership, collaboration, communication signals.
+
+            overallScore: Weighted JD-fit score (0-100) using
+              0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
+              + 0.15*domainRelevance + 0.10*softSkills.
+            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses, rewrittenBullets,
+              interviewQuestions, jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements)
+              strictly in %s.
+            jdFit: Direct hiring verdict for this CV against the JD:
+            - level: "STRONG_FIT" (overallScore >= 75 and meets must-haves), "MODERATE_FIT" (60-74 or minor
+              gaps), or "WEAK_FIT" (< 60 or missing core must-have requirements).
+            - summary: 1-2 concise sentences explaining clearly whether this CV fits the JD and why.
+            - matchedRequirements: 3-5 concrete JD requirements the candidate clearly satisfies.
+            - missingRequirements: 2-5 concrete JD requirements missing or weak in the CV.
+            strengths: 3-5 strong points from the CV that support applying to this JD.
+            weaknesses: 3-5 specific gaps compared to the JD and international standards.
+            missingKeywords: 4-8 important keywords from the JD missing in the CV.
+            rewrittenBullets: Rewrite up to 5 CV bullets in Google XYZ / STAR style tailored to this JD
+              (never fabricate fake numbers).
+            interviewQuestions: 5-8 targeted technical and behavioral questions probing JD fit and gaps.
+            jobProfile: Extract primaryRole, seniority, topSkills (4-6 skills), and location from the CV.
 
             JOB DESCRIPTION:
             %s
 
-            CV:
+            CANDIDATE CV:
             %s
+
+            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in jdFit.summary,
+            jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
+            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            Do NOT reply in English if %s is Vietnamese.
             """;
 
     private static final String SCHEMA = """
@@ -91,6 +134,31 @@ public class CvCheckService {
             "dimensions":{"type":"object","required":["hardSkills","experienceImpact","softSkills","atsCompliance",
             "domainRelevance"],"properties":{"hardSkills":{"type":"integer"},"experienceImpact":{"type":"integer"},
             "softSkills":{"type":"integer"},"atsCompliance":{"type":"integer"},"domainRelevance":{"type":"integer"}}},
+            "strengths":{"type":"array","items":{"type":"string"}},
+            "weaknesses":{"type":"array","items":{"type":"string"}},
+            "missingKeywords":{"type":"array","items":{"type":"string"}},
+            "rewrittenBullets":{"type":"array","items":{"type":"object","required":["original","improved"],
+            "properties":{"original":{"type":"string"},"improved":{"type":"string"}}}},
+            "interviewQuestions":{"type":"array","items":{"type":"string"}},
+            "jobProfile":{"type":"object","required":["primaryRole","seniority","topSkills","location"],
+            "properties":{"primaryRole":{"type":"string"},"seniority":{"type":"string"},
+            "topSkills":{"type":"array","items":{"type":"string"}},"location":{"type":"string"}}}}}
+            """;
+
+    private static final String JD_SCHEMA = """
+            {"type":"object","required":["isCv","notCvReason","overallScore","dimensions","jdFit","strengths",
+            "weaknesses","missingKeywords","rewrittenBullets","interviewQuestions","jobProfile"],"properties":{
+            "isCv":{"type":"boolean"},
+            "notCvReason":{"type":"string"},
+            "overallScore":{"type":"integer"},
+            "dimensions":{"type":"object","required":["hardSkills","experienceImpact","softSkills","atsCompliance",
+            "domainRelevance"],"properties":{"hardSkills":{"type":"integer"},"experienceImpact":{"type":"integer"},
+            "softSkills":{"type":"integer"},"atsCompliance":{"type":"integer"},"domainRelevance":{"type":"integer"}}},
+            "jdFit":{"type":"object","required":["level","summary","matchedRequirements","missingRequirements"],
+            "properties":{"level":{"type":"string","enum":["STRONG_FIT","MODERATE_FIT","WEAK_FIT"]},
+            "summary":{"type":"string"},
+            "matchedRequirements":{"type":"array","items":{"type":"string"}},
+            "missingRequirements":{"type":"array","items":{"type":"string"}}}},
             "strengths":{"type":"array","items":{"type":"string"}},
             "weaknesses":{"type":"array","items":{"type":"string"}},
             "missingKeywords":{"type":"array","items":{"type":"string"}},
@@ -125,24 +193,29 @@ public class CvCheckService {
         if (!CvValidityGate.looksLikeCv(cvText, pageCount)) {
             return new Outcome.Refused(Refusal.NOT_A_CV);
         }
+        String shortLang = CvDeterministicAuditor.isEnglish(lang) ? "English" : "Vietnamese";
         String outputLang = CvDeterministicAuditor.isEnglish(lang)
                 ? "English"
-                : "Vietnamese (Tiếng Việt — even if the CV is written in English, every explanation, "
-                        + "strength, weakness, rewritten bullet, and interview question MUST be in natural Vietnamese)";
+                : "Vietnamese (Tiếng Việt — even if the CV and JD are written in English, every summary, "
+                        + "matched/missing requirement, strength, weakness, rewritten bullet, and interview question "
+                        + "MUST be in natural Vietnamese)";
         String promptCv = CvPiiMasker.mask(cvText);
-        String prompt = (jobDescription == null || jobDescription.isBlank())
-                ? STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv)
-                : JD_PROMPT.formatted(outputLang, jobDescription, promptCv);
-        LlmJsonResult result = llm.generateJson(SLOT, prompt, SCHEMA);
+        boolean hasJd = jobDescription != null && !jobDescription.isBlank();
+        String prompt = hasJd
+                ? JD_PROMPT.formatted(outputLang, outputLang, CvPiiMasker.mask(jobDescription), promptCv,
+                        shortLang, shortLang)
+                : STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv, shortLang, shortLang);
+        String schema = hasJd ? JD_SCHEMA : SCHEMA;
+        LlmJsonResult result = llm.generateJson(SLOT, prompt, schema);
         return switch (result) {
-            case LlmJsonResult.Answered answered -> parse(answered.json(), cvText, pageCount, lang);
+            case LlmJsonResult.Answered answered -> parse(answered.json(), cvText, pageCount, lang, hasJd);
             case LlmJsonResult.Blocked blocked -> new Outcome.Refused(Refusal.BLOCKED);
             case LlmJsonResult.Failed failed -> new Outcome.Refused(failed.kind() == LlmJsonResult.Kind.QUOTA_EXCEEDED
                     ? Refusal.BUSY : Refusal.UNAVAILABLE);
         };
     }
 
-    private Outcome parse(String answer, String cvText, int pageCount, String lang) {
+    private Outcome parse(String answer, String cvText, int pageCount, String lang, boolean hasJd) {
         try {
             JsonNode report = json.readTree(answer);
             if (report.has("isCv") && !report.path("isCv").asBoolean(true)) {
@@ -153,6 +226,7 @@ public class CvCheckService {
                 return new Outcome.Refused(Refusal.UNAVAILABLE);
             }
             if (report instanceof ObjectNode obj && obj.path("dimensions").isObject()) {
+                obj.put("mode", hasJd ? "jd" : "standalone");
                 CvDeterministicAuditor.AuditResult audit = CvDeterministicAuditor.audit(cvText, pageCount, lang);
                 CvScoringArbiter.arbitrate(obj, audit);
             }

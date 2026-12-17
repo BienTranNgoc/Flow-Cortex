@@ -121,7 +121,7 @@
       "timezone": "Hãy kiểm tra trường này.",
       "input": "Hãy kiểm tra trường này."
     },
-    "productVideo": "Hãy bắt đầu Product Video từ trang riêng của nó.",
+    "adVideo": "Hãy bắt đầu Ad Video từ trang riêng của nó.",
     "workflowGone": "Quy trình này không còn khả dụng.",
     "scheduleGone": "Lịch chạy này không còn tồn tại.",
     "textInputOnly": "Quy trình này bắt đầu từ một tệp tải lên nên không thể chạy theo lịch.",

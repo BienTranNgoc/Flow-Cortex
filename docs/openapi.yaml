@@ -4287,141 +4287,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UploadResponse"
-  /api/v1/product-videos/runs:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: startProductVideoRun
-      parameters:
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProductVideoRunRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/script/reopen:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: reopenProductVideoScript
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/redo:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: redoProductVideoSteps
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RedoProductVideoRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
-  /api/v1/product-videos/runs/{runId}/keyframes/regenerate:
-    post:
-      tags:
-      - product-videos-controller
-      operationId: regenerateKeyframe
-      parameters:
-      - name: runId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegenerateKeyframeRequest"
-      responses:
-        "200":
-          description: OK
-          headers:
-            Idempotent-Replayed:
-              $ref: "#/components/headers/IdempotentReplayed"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunResponse"
-        "400":
-          $ref: "#/components/responses/IdempotencyKeyInvalid"
-        "409":
-          $ref: "#/components/responses/IdempotencyInProgress"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
-        "429":
-          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/onboarding/reset:
     post:
       tags:
@@ -8167,6 +8032,141 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminAccountResponse"
+  /api/v1/ad-videos/runs:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: startAdVideoRun
+      parameters:
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdVideoRunRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/script/reopen:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: reopenAdVideoScript
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/redo:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: redoAdVideoSteps
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedoAdVideoRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/runs/{runId}/keyframes/regenerate:
+    post:
+      tags:
+      - ad-videos-controller
+      operationId: regenerateKeyframe
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegenerateKeyframeRequest"
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+        "400":
+          $ref: "#/components/responses/IdempotencyKeyInvalid"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}:
     get:
       tags:
@@ -9917,6 +9917,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReviewSummaryResponse"
+  /api/v1/workflows/{id}/readiness:
+    get:
+      tags:
+      - workflow-readiness-controller
+      operationId: getWorkflowReadiness
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowReadinessResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/workflows/{id}/link-grants:
     get:
       tags:
@@ -11165,42 +11202,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CurrentImages"
-  /api/v1/product-videos/templates:
-    get:
-      tags:
-      - product-videos-controller
-      operationId: listTemplates
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TemplatesResponse"
-  /api/v1/product-videos/presets/{category}/{id}:
-    get:
-      tags:
-      - product-videos-controller
-      operationId: getPresetImage
-      parameters:
-      - name: category
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: byte
   /api/v1/onboarding/status:
     get:
       tags:
@@ -14607,6 +14608,42 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DeletionBlockConditionView"
+  /api/v1/ad-videos/templates:
+    get:
+      tags:
+      - ad-videos-controller
+      operationId: listTemplates
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesResponse"
+  /api/v1/ad-videos/presets/{category}/{id}:
+    get:
+      tags:
+      - ad-videos-controller
+      operationId: getPresetImage
+      parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
   /.well-known/oauth-authorization-server:
     get:
       tags:
@@ -16977,6 +17014,9 @@ components:
           minLength: 0
         config:
           type: string
+        position:
+          type: integer
+          format: int32
       required:
       - type
     EditableFieldResponse:
@@ -18041,112 +18081,6 @@ components:
           additionalProperties: {}
       required:
       - answers
-    ProductVideoRunRequest:
-      type: object
-      properties:
-        productName:
-          type: string
-          maxLength: 200
-          minLength: 0
-        description:
-          type: string
-          maxLength: 4000
-          minLength: 0
-        cta:
-          type: string
-          maxLength: 500
-          minLength: 0
-        price:
-          type: string
-          maxLength: 200
-          minLength: 0
-        promotion:
-          type: string
-          maxLength: 500
-          minLength: 0
-        uploadIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 3
-          minItems: 1
-        video:
-          $ref: "#/components/schemas/VideoConfig"
-        acknowledgeCost:
-          type: boolean
-        templateId:
-          type: string
-          pattern: showroom-v1|mc-v1
-        voiceGender:
-          type: string
-          pattern: male|female
-        mcPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        mcUploadId:
-          type: string
-          format: uuid
-        backgroundPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        backgroundUploadId:
-          type: string
-          format: uuid
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        audioMode:
-          type: string
-          pattern: voice_bgm|music_only
-      required:
-      - description
-      - productName
-      - uploadIds
-      - video
-    VideoConfig:
-      type: object
-      properties:
-        aspectRatio:
-          type: string
-          pattern: 9:16
-      required:
-      - aspectRatio
-    RedoProductVideoRequest:
-      type: object
-      properties:
-        redoSteps:
-          type: array
-          items:
-            type: integer
-            format: int32
-            exclusiveMinimum: 0
-          maxItems: 3
-          minItems: 0
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        acknowledgeCost:
-          type: boolean
-      required:
-      - redoSteps
-    RegenerateKeyframeRequest:
-      type: object
-      properties:
-        backgroundPresetId:
-          type: string
-          maxLength: 64
-          minLength: 0
-        sceneNote:
-          type: string
-          maxLength: 500
-          minLength: 0
-        acknowledgeCost:
-          type: boolean
     OnboardingResetResponse:
       type: object
       properties:
@@ -19309,19 +19243,7 @@ components:
         assistantMessageId:
           type: string
           format: uuid
-    ChatCardConfirm:
-      type: object
-      properties:
-        acknowledgeCost:
-          type: boolean
-        productVideo:
-          $ref: "#/components/schemas/ChatCardProductVideo"
-        attachments:
-          type: array
-          items:
-            $ref: "#/components/schemas/Attachment"
-          maxItems: 10
-    ChatCardProductVideo:
+    ChatCardAdVideo:
       type: object
       properties:
         productName:
@@ -19334,6 +19256,18 @@ components:
           type: string
         promotion:
           type: string
+    ChatCardConfirm:
+      type: object
+      properties:
+        acknowledgeCost:
+          type: boolean
+        adVideo:
+          $ref: "#/components/schemas/ChatCardAdVideo"
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attachment"
+          maxItems: 10
     ChatCardConfirmed:
       type: object
       properties:
@@ -20642,6 +20576,112 @@ components:
       - role
       - roleName
       - status
+    AdVideoRunRequest:
+      type: object
+      properties:
+        productName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 4000
+          minLength: 0
+        cta:
+          type: string
+          maxLength: 500
+          minLength: 0
+        price:
+          type: string
+          maxLength: 200
+          minLength: 0
+        promotion:
+          type: string
+          maxLength: 500
+          minLength: 0
+        uploadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 3
+          minItems: 1
+        video:
+          $ref: "#/components/schemas/VideoConfig"
+        acknowledgeCost:
+          type: boolean
+        templateId:
+          type: string
+          pattern: showroom-v1|mc-v1
+        voiceGender:
+          type: string
+          pattern: male|female
+        mcPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        mcUploadId:
+          type: string
+          format: uuid
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        backgroundUploadId:
+          type: string
+          format: uuid
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        audioMode:
+          type: string
+          pattern: voice_bgm|music_only
+      required:
+      - description
+      - productName
+      - uploadIds
+      - video
+    VideoConfig:
+      type: object
+      properties:
+        aspectRatio:
+          type: string
+          pattern: 9:16
+      required:
+      - aspectRatio
+    RedoAdVideoRequest:
+      type: object
+      properties:
+        redoSteps:
+          type: array
+          items:
+            type: integer
+            format: int32
+            exclusiveMinimum: 0
+          maxItems: 3
+          minItems: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
+      required:
+      - redoSteps
+    RegenerateKeyframeRequest:
+      type: object
+      properties:
+        backgroundPresetId:
+          type: string
+          maxLength: 64
+          minLength: 0
+        sceneNote:
+          type: string
+          maxLength: 500
+          minLength: 0
+        acknowledgeCost:
+          type: boolean
     UpdateWorkflowRequest:
       type: object
       properties:
@@ -21308,6 +21348,45 @@ components:
       required:
       - distribution
       - total
+    Fault:
+      type: object
+      properties:
+        stepOrder:
+          type: integer
+          format: int32
+        stepId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - INCOMPLETE
+          - UNAVAILABLE
+        message:
+          type: string
+      required:
+      - kind
+      - message
+      - stepOrder
+    WorkflowReadinessResponse:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        faults:
+          type: array
+          items:
+            $ref: "#/components/schemas/Fault"
+        unavailableTypes:
+          type: array
+          items:
+            type: string
+      required:
+      - faults
+      - ready
+      - unavailableTypes
     Grant:
       type: object
       properties:
@@ -22105,8 +22184,11 @@ components:
           type: array
           items:
             type: string
+        required:
+          type: boolean
       required:
       - models
+      - required
       - tiers
     StepPriceRow:
       type: object
@@ -22557,65 +22639,6 @@ components:
           $ref: "#/components/schemas/ProfileImageView"
         cover:
           $ref: "#/components/schemas/ProfileImageView"
-    BackgroundPreset:
-      type: object
-      properties:
-        id:
-          type: string
-        imageUrl:
-          type: string
-        resourcePath:
-          type: string
-    McPreset:
-      type: object
-      properties:
-        id:
-          type: string
-        voiceGender:
-          type: string
-        imageUrl:
-          type: string
-        resourcePath:
-          type: string
-    TemplateSpec:
-      type: object
-      properties:
-        id:
-          type: string
-        version:
-          type: integer
-          format: int32
-        estimatedCredits:
-          type: integer
-          format: int64
-        maxProductImages:
-          type: integer
-          format: int32
-        requiredRoles:
-          type: array
-          items:
-            type: string
-        optionalRoles:
-          type: array
-          items:
-            type: string
-        available:
-          type: boolean
-    TemplatesResponse:
-      type: object
-      properties:
-        templates:
-          type: array
-          items:
-            $ref: "#/components/schemas/TemplateSpec"
-        mcPresets:
-          type: array
-          items:
-            $ref: "#/components/schemas/McPreset"
-        backgroundPresets:
-          type: array
-          items:
-            $ref: "#/components/schemas/BackgroundPreset"
     OnboardingSampleWorkflow:
       type: object
       properties:
@@ -23864,9 +23887,9 @@ components:
       properties:
         mediaEnabled:
           type: boolean
-        productVideoEnabled:
+        adVideoEnabled:
           type: boolean
-        productVideoWorkflowId:
+        adVideoWorkflowId:
           type: string
           format: uuid
     BuilderSummaryResponse:
@@ -26091,6 +26114,65 @@ components:
       - page
       - size
       - total
+    BackgroundPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    McPreset:
+      type: object
+      properties:
+        id:
+          type: string
+        voiceGender:
+          type: string
+        imageUrl:
+          type: string
+        resourcePath:
+          type: string
+    TemplateSpec:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        estimatedCredits:
+          type: integer
+          format: int64
+        maxProductImages:
+          type: integer
+          format: int32
+        requiredRoles:
+          type: array
+          items:
+            type: string
+        optionalRoles:
+          type: array
+          items:
+            type: string
+        available:
+          type: boolean
+    TemplatesResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateSpec"
+        mcPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/McPreset"
+        backgroundPresets:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundPreset"
     Metadata:
       type: object
       properties:

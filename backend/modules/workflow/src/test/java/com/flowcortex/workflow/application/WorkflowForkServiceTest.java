@@ -14,7 +14,7 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.api.WorkflowVisibility;
 import com.flowcortex.workflow.domain.Workflow;
@@ -214,8 +214,8 @@ class WorkflowForkServiceTest {
     }
 
     @Test
-    void productVideoIsRefusedWith409() {
-        Workflow fixed = new Workflow(ProductVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Product Video", true);
+    void adVideoIsRefusedWith409() {
+        Workflow fixed = new Workflow(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Ad Video", true);
         fixed.setAllowFork(true);
         visible(fixed);
 

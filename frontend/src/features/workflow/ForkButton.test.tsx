@@ -21,11 +21,11 @@ const SOURCE: WorkflowResponse = {
 
 const FORK = 'POST /api/v1/workflows/w1/fork';
 
-function renderFork(workflow: WorkflowResponse, productVideo = false) {
+function renderFork(workflow: WorkflowResponse, adVideo = false) {
   return renderRoute(
     '/',
     '/',
-    <ForkButton workflow={workflow} productVideo={productVideo} />,
+    <ForkButton workflow={workflow} adVideo={adVideo} />,
     <Route path="/workflows/:id" element={<p>Opened draft</p>} />,
   );
 }
@@ -35,10 +35,10 @@ describe('ForkButton', () => {
     ['not owned, copying on, regular', false, true, false, true],
     ['owned', true, true, false, false],
     ['copying off', false, false, false, false],
-    ['Product Video', false, true, true, false],
-  ])('shows the Fork button for %s: %s', (_label, owned, allowFork, productVideo, shown) => {
+    ['Ad Video', false, true, true, false],
+  ])('shows the Fork button for %s: %s', (_label, owned, allowFork, adVideo, shown) => {
     stubApi({});
-    renderFork({ ...SOURCE, owned, allowFork }, productVideo);
+    renderFork({ ...SOURCE, owned, allowFork }, adVideo);
 
     expect(screen.queryByRole('button', { name: 'Fork' }) !== null).toBe(shown);
   });

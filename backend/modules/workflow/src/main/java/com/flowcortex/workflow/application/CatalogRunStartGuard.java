@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.llm.api.CapabilityState;
 import com.flowcortex.llm.api.ModelCatalog;
 import com.flowcortex.llm.api.ModelResolution;
+import com.flowcortex.llm.api.ModelResolveRequest;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -33,10 +35,18 @@ public class CatalogRunStartGuard implements RunStartGuard {
 
     private final ModelCatalog modelCatalog;
     private final StepExecutorRegistry registry;
+    private final LlmTextProperties llmTextProperties;
 
     public CatalogRunStartGuard(ModelCatalog modelCatalog, StepExecutorRegistry registry) {
+        this(modelCatalog, registry, LlmTextProperties.DEFAULTS);
+    }
+
+    @Autowired
+    CatalogRunStartGuard(ModelCatalog modelCatalog, StepExecutorRegistry registry,
+            LlmTextProperties llmTextProperties) {
         this.modelCatalog = modelCatalog;
         this.registry = registry;
+        this.llmTextProperties = llmTextProperties;
     }
 
     @Override
@@ -62,19 +72,19 @@ public class CatalogRunStartGuard implements RunStartGuard {
     private void refuseUnresolved(List<StepDef> steps) {
         Map<String, LocalizedMessage> failures = new LinkedHashMap<>();
         for (StepDef step : steps) {
-            for (String type : effectiveTypes(step)) {
-                if (!registry.modelRoutedTypes().contains(type)) {
-                    continue;
+            Target target = resolveTarget(step);
+            if (!registry.modelRoutedTypes().contains(target.type())) {
+                continue;
+            }
+            ModelResolveRequest request = resolveRequestFor(target.type(), target.config());
+            if (modelCatalog.resolve(request) instanceof ModelResolution.Refused refused) {
+                if (refused.code() == ModelResolution.Code.CATALOG_UNAVAILABLE) {
+                    throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                            new LocalizedMessage("catalog.unavailable"));
                 }
-                if (modelCatalog.resolve(type, null) instanceof ModelResolution.Refused refused) {
-                    if (refused.code() == ModelResolution.Code.CATALOG_UNAVAILABLE) {
-                        throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                                new LocalizedMessage("catalog.unavailable"));
-                    }
-                    // The code and the capability only: a resolver refusal never names a provider or a setting.
-                    failures.putIfAbsent("step" + step.order(), new LocalizedMessage("workflow.catalog.modelUnresolved",
-                            step.order(), refused.code().name(), type));
-                }
+                // The code and the capability only: a resolver refusal never names a provider or a setting.
+                failures.putIfAbsent("step" + step.order(), new LocalizedMessage("workflow.catalog.modelUnresolved",
+                        step.order(), refused.code().name(), target.type()));
             }
         }
         if (!failures.isEmpty()) {
@@ -83,7 +93,26 @@ public class CatalogRunStartGuard implements RunStartGuard {
         }
     }
 
+    private ModelResolveRequest resolveRequestFor(String type, String config) {
+        LlmTextConfig.Pins pins = LlmTextConfig.readPins(config);
+        if (LlmTextStepExecutor.TYPE.equals(type)) {
+            return new ModelResolveRequest(type, pins.model(), pins.tier(), llmTextProperties.defaultModel(), true);
+        }
+        return new ModelResolveRequest(type, pins.model(), pins.tier(), null, false);
+    }
+
+    private static Target resolveTarget(StepDef step) {
+        if (IterateStepConfig.TYPE.equals(step.type()) && IterateStepConfig.fault(step.config()) == null) {
+            IterateStepConfig iterate = IterateStepConfig.parse(step.config());
+            return new Target(iterate.childType(), iterate.childConfig());
+        }
+        return new Target(step.type(), step.config());
+    }
+
     private static List<String> effectiveTypes(StepDef step) {
         return IterateStepConfig.effectiveTypes(step.type(), step.config()).stream().distinct().toList();
+    }
+
+    private record Target(String type, String config) {
     }
 }

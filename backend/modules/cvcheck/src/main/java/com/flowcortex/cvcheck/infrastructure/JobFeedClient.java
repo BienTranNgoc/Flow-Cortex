@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,28 +78,33 @@ public class JobFeedClient {
     }
 
     public List<JobPosting> searchVietnamJobs(String roleQuery, String location) {
+        String cleanQuery = roleQuery == null ? ""
+                : roleQuery.replaceAll("[\\-–—/]+", " ").replaceAll("\\s+", " ").strip();
         String vnLocation = normalizeVietnamLocation(location);
         long deadline = System.nanoTime() + feedBudget.toNanos();
         if (!serpApiKey.isEmpty()) {
-            List<JobPosting> serpJobs = fetchSerpApi(roleQuery, vnLocation, deadline);
-            if (!serpJobs.isEmpty()) {
-                return serpJobs;
+            Optional<List<JobPosting>> serpJobs = fetchSerpApi(cleanQuery, vnLocation, deadline);
+            if (serpJobs.isPresent() && serpJobs.get().isEmpty() && !"Vietnam".equals(vnLocation)) {
+                serpJobs = fetchSerpApi(cleanQuery, "Vietnam", deadline);
+            }
+            if (serpJobs.isPresent() && !serpJobs.get().isEmpty()) {
+                return serpJobs.get();
             }
         }
         if (!jSearchApiKey.isEmpty()) {
-            return fetchJSearch(roleQuery + " " + vnLocation, deadline);
+            return fetchJSearch(cleanQuery + " " + vnLocation, deadline);
         }
         return List.of();
     }
 
-    private List<JobPosting> fetchSerpApi(String query, String location, long deadline) {
+    private Optional<List<JobPosting>> fetchSerpApi(String query, String location, long deadline) {
         try {
             String url = SERPAPI_URL_TEMPLATE.formatted(encode(query), encode(location), encode(serpApiKey));
-            return parseSerpApi(get(url, Map.of(), deadline));
+            return Optional.of(parseSerpApi(get(url, Map.of(), deadline)));
         } catch (Exception ex) {
             LOG.warn("cvcheck.job_feed source=serpapi query={} outcome=failed error={}",
                     query, ex.getClass().getSimpleName());
-            return List.of();
+            return Optional.empty();
         }
     }
 

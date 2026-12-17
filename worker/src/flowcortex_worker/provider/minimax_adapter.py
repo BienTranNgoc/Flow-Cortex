@@ -23,7 +23,7 @@ from .adapter import (
     VideoIdentity,
     VideoRequest,
 )
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 from .replicate_client import (
     cancel_prediction,
     extract_output_url,
@@ -73,7 +73,7 @@ class MinimaxAdapter:
     config: MinimaxConfig
 
     def generate_script(
-        self, payload: ProductAdPayload, reference_image: bytes | None = None
+        self, payload: AdVideoPayload, reference_image: bytes | None = None
     ) -> str:
         raise PermanentError(
             "provider_capability_unavailable", "MiniMax script generation is not implemented"

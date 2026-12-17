@@ -15,7 +15,7 @@ import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
@@ -201,13 +201,13 @@ class WorkflowCallStepExecutorTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsUnsupported() {
+    void theAdVideoWorkflowIsUnsupported() {
         parentAtDepth(0, null);
-        Workflow productVideo = new Workflow(ProductVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Product Video", true);
-        when(workflows.findVisibleTo(ProductVideoWorkflow.ID, owner)).thenReturn(Optional.of(productVideo));
-        when(served.stepsFor(productVideo, owner)).thenReturn(childSteps);
+        Workflow adVideo = new Workflow(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Ad Video", true);
+        when(workflows.findVisibleTo(AdVideoWorkflow.ID, owner)).thenReturn(Optional.of(adVideo));
+        when(served.stepsFor(adVideo, owner)).thenReturn(childSteps);
 
-        assertFails(contextFor(ProductVideoWorkflow.ID), "workflow_call_unsupported");
+        assertFails(contextFor(AdVideoWorkflow.ID), "workflow_call_unsupported");
     }
 
     @Test

@@ -35,7 +35,7 @@ describe('WorkflowDetailPage slot children', () => {
       'GET /api/v1/workflows/w1': { status: 200, body: OTHERS },
       'GET /api/v1/capabilities': {
         status: 200,
-        body: { mediaEnabled: true, productVideoEnabled: false },
+        body: { mediaEnabled: true, adVideoEnabled: false },
       },
       'GET /api/v1/features': { status: 200, body: { schedules: true } },
     });
@@ -59,5 +59,22 @@ describe('WorkflowDetailPage slot children', () => {
     expect(before(startForm, schedule)).toBe(true);
     expect(before(schedule, batch as Element)).toBe(true);
     expect(before(batch as Element, versions as Element)).toBe(true);
+  });
+
+  it('puts the owner Edit link before Bookmark in the header', async () => {
+    stubApi({
+      'GET /api/v1/workflows/w1': { status: 200, body: { ...OTHERS, owned: true } },
+      'GET /api/v1/capabilities': {
+        status: 200,
+        body: { mediaEnabled: true, adVideoEnabled: false },
+      },
+      'GET /api/v1/features': { status: 200, body: { schedules: true } },
+    });
+    const { queryClient } = renderRoute('/workflows/:id', '/workflows/w1', <WorkflowDetailPage />);
+    await settled(queryClient);
+
+    const edit = await screen.findByRole('link', { name: 'Edit workflow' });
+    const bookmark = await screen.findByRole('button', { name: /save/i, pressed: false });
+    expect(before(edit, bookmark)).toBe(true);
   });
 });

@@ -423,7 +423,7 @@ def test_stale_delivery_acks_without_publishing_result() -> None:
 def test_parallel_clips_flag_restricts_video_worker_to_wan_or_fixture(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED", "true")
+    monkeypatch.setenv("AD_VIDEO_PARALLEL_CLIPS_ENABLED", "true")
     monkeypatch.setenv("VIDEO_PROVIDER", "seedance")
     monkeypatch.setenv("SEEDANCE_API_KEY", "sk-test")
 

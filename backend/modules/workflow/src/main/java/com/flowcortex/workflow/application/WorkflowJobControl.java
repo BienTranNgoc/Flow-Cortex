@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.application;
 
-import com.flowcortex.workflow.application.productvideo.ProductVideoClipPair;
+import com.flowcortex.workflow.application.advideo.AdVideoClipPair;
 
 import com.flowcortex.media.api.MediaControlResponse;
 import com.flowcortex.media.api.MediaJobControl;
@@ -70,7 +70,7 @@ class WorkflowJobControl implements MediaJobControl {
         if (ctx.run().getStatus() == RunStatus.ERROR) {
             return true;
         }
-        return ProductVideoClipPair.match(ctx.run().getWorkflowId(), ctx.steps())
+        return AdVideoClipPair.match(ctx.run().getWorkflowId(), ctx.steps())
                 .map(pair -> pair.siblingFailed(ctx.target().getId()))
                 .orElse(false);
     }

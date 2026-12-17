@@ -5,7 +5,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.IterateStepConfig;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -47,7 +47,7 @@ class RunStartPreflight {
 
     /**
      * The workflow the caller may run.
-     * @throws LocalizedStatusException 503 when workflow execution is switched off, 400 for the Product Video workflow
+     * @throws LocalizedStatusException 503 when workflow execution is switched off, 400 for the Ad Video workflow
      * @throws NotFoundException when the workflow is unknown or not visible to {@code ownerId}
      */
     Workflow resolve(UUID ownerId, UUID workflowId) {
@@ -57,9 +57,9 @@ class RunStartPreflight {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.disabled"));
         }
-        if (ProductVideoWorkflow.isProductVideo(workflowId)) {
+        if (AdVideoWorkflow.isAdVideo(workflowId)) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
-                    new LocalizedMessage("workflow.productVideo.startElsewhere"));
+                    new LocalizedMessage("workflow.adVideo.startElsewhere"));
         }
         return workflowRepository.findVisibleTo(workflowId, ownerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));

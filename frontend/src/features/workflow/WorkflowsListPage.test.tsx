@@ -5,7 +5,7 @@ import i18n from '../../lib/i18n';
 import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
 import { WorkflowsListPage } from './WorkflowsListPage';
 
-const PRODUCT_VIDEO_ID = 'pv';
+const AD_VIDEO_ID = 'pv';
 
 const CHECK: WorkflowResponse = {
   id: 'w1',
@@ -21,9 +21,9 @@ const CHECK: WorkflowResponse = {
   steps: [],
 };
 
-const PRODUCT_VIDEO: WorkflowResponse = {
-  id: PRODUCT_VIDEO_ID,
-  name: 'Product Video',
+const AD_VIDEO: WorkflowResponse = {
+  id: AD_VIDEO_ID,
+  name: 'Ad Video',
   visibility: 'public',
   owned: false,
   available: true,
@@ -95,10 +95,10 @@ const PUBLISHED_BY_ME: WorkflowResponse = {
   steps: [],
 };
 
-function capabilities(productVideoEnabled: boolean): FakeReply {
+function capabilities(adVideoEnabled: boolean): FakeReply {
   return {
     status: 200,
-    body: { mediaEnabled: true, productVideoEnabled, productVideoWorkflowId: PRODUCT_VIDEO_ID },
+    body: { mediaEnabled: true, adVideoEnabled, adVideoWorkflowId: AD_VIDEO_ID },
   };
 }
 
@@ -119,52 +119,52 @@ describe('WorkflowsListPage', () => {
     setToken(null);
   });
 
-  it('hides the workflow the capabilities name as Product Video when its flag is off', async () => {
+  it('hides the workflow the capabilities name as Ad Video when its flag is off', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
-      'GET /api/v1/workflows': { status: 200, body: [CHECK, PRODUCT_VIDEO] },
+      'GET /api/v1/workflows': { status: 200, body: [CHECK, AD_VIDEO] },
       'GET /api/v1/capabilities': capabilities(false),
     });
     renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
 
     expect(await screen.findByText('Check a video file')).toBeInTheDocument();
-    expect(screen.queryByText('Product Video')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ad Video')).not.toBeInTheDocument();
   });
 
-  it('never shows a switched-off Product Video entry while the capabilities are loading', async () => {
+  it('never shows a switched-off Ad Video entry while the capabilities are loading', async () => {
     let answer: (reply: FakeReply) => void = () => {};
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
-      'GET /api/v1/workflows': { status: 200, body: [CHECK, PRODUCT_VIDEO] },
+      'GET /api/v1/workflows': { status: 200, body: [CHECK, AD_VIDEO] },
       'GET /api/v1/capabilities': () => new Promise<FakeReply>((resolve) => (answer = resolve)),
     });
     const { queryClient } = renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
 
     await waitFor(() => expect(queryClient.isFetching()).toBe(1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(screen.queryByText('Product Video')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ad Video')).not.toBeInTheDocument();
 
     answer(capabilities(false));
     expect(await screen.findByText('Check a video file')).toBeInTheDocument();
-    expect(screen.queryByText('Product Video')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ad Video')).not.toBeInTheDocument();
   });
 
-  it('shows the Product Video entry when the capabilities flag is on', async () => {
+  it('shows the Ad Video entry when the capabilities flag is on', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
-      'GET /api/v1/workflows': { status: 200, body: [CHECK, PRODUCT_VIDEO] },
+      'GET /api/v1/workflows': { status: 200, body: [CHECK, AD_VIDEO] },
       'GET /api/v1/capabilities': capabilities(true),
     });
     renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
 
-    expect(await screen.findByText('Product Video')).toBeInTheDocument();
+    expect(await screen.findByText('Ad Video')).toBeInTheDocument();
     expect(screen.getByText('Check a video file')).toBeInTheDocument();
   });
 
   it('renders a table with status pills, owner, step count, and run actions', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
-      'GET /api/v1/workflows': { status: 200, body: [DOUYIN, ECHO, FAIL, PRODUCT_VIDEO] },
+      'GET /api/v1/workflows': { status: 200, body: [DOUYIN, ECHO, FAIL, AD_VIDEO] },
       'GET /api/v1/capabilities': capabilities(true),
     });
     renderRoute('/workflows', '/workflows', <WorkflowsListPage />);

@@ -8,6 +8,7 @@ import com.flowcortex.llm.api.ModelResolution.Code;
 import com.flowcortex.llm.api.ModelResolution.ModelLess;
 import com.flowcortex.llm.api.ModelResolution.Refused;
 import com.flowcortex.llm.api.ModelResolution.Resolved;
+import com.flowcortex.llm.api.ModelResolveRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -23,11 +24,20 @@ class ModelResolverTest {
 
     private static ModelRow row(String capability, String modelKey, String providerKey, boolean enabled,
             boolean notImplemented) {
-        return new ModelRow(capability, modelKey, providerKey, "text", enabled, notImplemented);
+        return new ModelRow(capability, modelKey, providerKey, "text", enabled, notImplemented, null);
+    }
+
+    private static ModelRow row(String capability, String modelKey, String providerKey, boolean enabled,
+            boolean notImplemented, String tier) {
+        return new ModelRow(capability, modelKey, providerKey, "text", enabled, notImplemented, tier);
     }
 
     private static ModelRow on(String capability, String modelKey) {
-        return row(capability, modelKey, "gemini", true, false);
+        return row(capability, modelKey, "gemini", true, false, null);
+    }
+
+    private static ModelRow on(String capability, String modelKey, String tier) {
+        return row(capability, modelKey, "gemini", true, false, tier);
     }
 
     private static CatalogSnapshot snapshot(Map<String, Boolean> capabilities, ModelRow... rows) {
@@ -37,6 +47,11 @@ class ModelResolverTest {
     private static ModelResolution resolve(String capability, String pin, CatalogSnapshot snapshot,
             Function<ModelRow, AdapterStatus> readiness) {
         return ModelResolver.resolve(capability, pin, snapshot, readiness);
+    }
+
+    private static ModelResolution resolve(ModelResolveRequest request, CatalogSnapshot snapshot,
+            Function<ModelRow, AdapterStatus> readiness) {
+        return ModelResolver.resolve(request, snapshot, readiness);
     }
 
     private static Refused refused(ModelResolution resolution) {
@@ -229,5 +244,150 @@ class ModelResolverTest {
         assertThat(ModelResolver.runnableKeys("translate", snapshot, ALL_READY)).isEmpty();
         assertThat(ModelResolver.runnableKeys("summarize", snapshot, ALL_READY)).containsExactly("a", "b");
         assertThat(ModelResolver.runnableKeys("unknown", snapshot, ALL_READY)).isEmpty();
+    }
+
+    @Test
+    void explicitModelPinResolvesExactRunnableModelAcrossTiers() {
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-flash", "standard"),
+                on("llm.text", "gemini-2.5-pro", "premium"));
+
+        ModelResolveRequest request = new ModelResolveRequest("llm.text", "gemini-2.5-pro", null,
+                "gemini-2.5-flash", true);
+
+        assertThat(resolve(request, snapshot, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-pro", "gemini", "text"));
+    }
+
+    @Test
+    void modelPinTakesPrecedenceOverTierPinWhenBothPresent() {
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-pro", "premium"));
+
+        ModelResolveRequest request = new ModelResolveRequest("llm.text", "gemini-2.5-pro", "cheap",
+                "gemini-2.5-flash-lite", true);
+
+        assertThat(resolve(request, snapshot, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-pro", "gemini", "text"));
+    }
+
+    @Test
+    void tierPinResolvesLexicographicallySmallestRunnableModelInTier() {
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
+                row("llm.text", "gemini-2.0-standard", "gemini", false, false, "standard"),
+                row("llm.text", "gemini-2.1-standard", "byteplus", true, false, "standard"),
+                on("llm.text", "gemini-3.8-flash", "standard"),
+                on("llm.text", "gemini-2.5-flash", "standard"),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"));
+
+        ModelResolveRequest request = new ModelResolveRequest("llm.text", null, "standard", null, true);
+
+        assertThat(resolve(request, snapshot, BYTEPLUS_MISSING))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-flash", "gemini", "text"));
+    }
+
+    @Test
+    void unknownOrEmptyTierPinRefusesNoModelInTierWithAllRunnableKeys() {
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                row("llm.text", "gemini-2.5-pro", "gemini", false, false, "premium"));
+
+        Refused unknownTier = refused(resolve(
+                new ModelResolveRequest("llm.text", null, "ultra", null, true), snapshot, ALL_READY));
+        assertThat(unknownTier.code()).isEqualTo(Code.NO_MODEL_IN_TIER);
+        assertThat(unknownTier.runnableModelKeys()).containsExactly("gemini-2.5-flash-lite");
+
+        Refused emptyTier = refused(resolve(
+                new ModelResolveRequest("llm.text", null, "premium", null, true), snapshot, ALL_READY));
+        assertThat(emptyTier.code()).isEqualTo(Code.NO_MODEL_IN_TIER);
+        assertThat(emptyTier.runnableModelKeys()).containsExactly("gemini-2.5-flash-lite");
+    }
+
+    @Test
+    void blankAndWhitespacePinsNormalizeToUnpinned() {
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-flash", "standard"));
+
+        ModelResolveRequest request = new ModelResolveRequest("llm.text", "", "   ", "gemini-2.5-flash", true);
+
+        assertThat(resolve(request, snapshot, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-flash", "gemini", "text"));
+    }
+
+    @Test
+    void unpinnedDefaultChainPrefersDefaultModelThenStandardTierThenSoleRunnableThenAmbiguous() {
+        CatalogSnapshot withDefault = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-flash", "standard"),
+                on("llm.text", "gemini-2.5-pro", "premium"));
+
+        assertThat(resolve(new ModelResolveRequest("llm.text", null, null, "gemini-2.5-pro", true),
+                withDefault, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-pro", "gemini", "text"));
+
+        CatalogSnapshot defaultDisabled = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-flash", "standard"),
+                on("llm.text", "gemini-3.8-flash", "standard"),
+                row("llm.text", "gemini-2.5-pro", "gemini", false, false, "premium"));
+
+        assertThat(resolve(new ModelResolveRequest("llm.text", null, null, "gemini-2.5-pro", true),
+                defaultDisabled, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-flash", "gemini", "text"));
+
+        CatalogSnapshot soleRunnable = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                row("llm.text", "gemini-2.5-flash", "gemini", false, false, "standard"));
+
+        assertThat(resolve(new ModelResolveRequest("llm.text", null, null, "gemini-2.5-pro", true),
+                soleRunnable, ALL_READY))
+                .isEqualTo(new Resolved("llm.text", "gemini-2.5-flash-lite", "gemini", "text"));
+
+        CatalogSnapshot noStandardMultipleRunnable = snapshot(Map.of("llm.text", true),
+                on("llm.text", "gemini-2.5-flash-lite", "cheap"),
+                on("llm.text", "gemini-2.5-pro", "premium"));
+
+        Refused ambiguous = refused(resolve(
+                new ModelResolveRequest("llm.text", null, null, "gemini-2.5-flash", true),
+                noStandardMultipleRunnable, ALL_READY));
+        assertThat(ambiguous.code()).isEqualTo(Code.AMBIGUOUS);
+        assertThat(ambiguous.runnableModelKeys()).containsExactly("gemini-2.5-flash-lite", "gemini-2.5-pro");
+    }
+
+    @Test
+    void unpinnedRequestWithoutFallbackPolicyPreservesAmbiguousContract() {
+        CatalogSnapshot snapshot = snapshot(Map.of("translate", true),
+                on("translate", "gemini-2.5-flash", "standard"),
+                on("translate", "gemini-2.5-flash-lite", "cheap"));
+
+        Refused viaRequest = refused(resolve(
+                new ModelResolveRequest("translate", null, null, null, false), snapshot, ALL_READY));
+        Refused viaLegacy = refused(resolve("translate", null, snapshot, ALL_READY));
+
+        assertThat(viaRequest.code()).isEqualTo(Code.AMBIGUOUS);
+        assertThat(viaLegacy.code()).isEqualTo(Code.AMBIGUOUS);
+        assertThat(viaRequest.runnableModelKeys()).containsExactly("gemini-2.5-flash", "gemini-2.5-flash-lite");
+    }
+
+    @Test
+    void modelResolveRequestRefusesUnprimedUnknownDisabledAndPinnedFailures() {
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, "standard", null, true),
+                CatalogSnapshot.unprimed(), ALL_READY)).code()).isEqualTo(Code.CATALOG_UNAVAILABLE);
+
+        CatalogSnapshot disabledCap = snapshot(Map.of("llm.text", false),
+                on("llm.text", "gemini-2.5-flash", "standard"));
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, "standard", null, true),
+                disabledCap, ALL_READY)).code()).isEqualTo(Code.CAPABILITY_DISABLED);
+
+        CatalogSnapshot disabledModel = snapshot(Map.of("llm.text", true),
+                row("llm.text", "gemini-2.5-flash", "gemini", false, false, "standard"),
+                on("llm.text", "gemini-2.5-pro", "premium"));
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", "gemini-2.5-flash", "premium", null, true),
+                disabledModel, ALL_READY)).code()).isEqualTo(Code.DISABLED_MODEL);
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", "unknown-model", null, null, true),
+                disabledModel, ALL_READY)).code()).isEqualTo(Code.UNKNOWN_MODEL);
     }
 }

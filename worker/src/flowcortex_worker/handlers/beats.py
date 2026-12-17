@@ -38,7 +38,7 @@ def handle(
     raw_path = work / "beats.json"
     run_engine(
         ENGINE_MODULE,
-        ["--input", str(decoded), "--output", str(raw_path)],
+        ["--input", str(decoded), "--output", str(raw_path), "--work-dir", str(work)],
         processes,
         "beat_detection_failed",
         beat_grid.ENGINE,

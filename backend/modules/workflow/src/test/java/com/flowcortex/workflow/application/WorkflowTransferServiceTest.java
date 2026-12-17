@@ -20,7 +20,7 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.WorkflowVisibility;
 import com.flowcortex.workflow.application.WorkflowTransferService.ImportResult;
 import com.flowcortex.workflow.application.WorkflowTransferService.ReviewView;
@@ -168,11 +168,11 @@ class WorkflowTransferServiceTest {
     }
 
     @Test
-    void exportOfProductVideoIs409() {
-        Workflow productVideo = new Workflow(ProductVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Product Video", true);
-        when(workflowRepository.findActiveById(ProductVideoWorkflow.ID)).thenReturn(Optional.of(productVideo));
+    void exportOfAdVideoIs409() {
+        Workflow adVideo = new Workflow(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Ad Video", true);
+        when(workflowRepository.findActiveById(AdVideoWorkflow.ID)).thenReturn(Optional.of(adVideo));
 
-        assertThatThrownBy(() -> service.export(ADMIN, ProductVideoWorkflow.ID))
+        assertThatThrownBy(() -> service.export(ADMIN, AdVideoWorkflow.ID))
                 .isInstanceOf(ConflictException.class);
         verify(stepRepository, never()).findByWorkflowIdOrderByStepOrderAsc(any());
     }

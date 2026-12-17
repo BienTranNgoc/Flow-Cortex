@@ -95,7 +95,7 @@ const FIELDS: readonly FieldDefinition[] = [
   },
 ];
 
-/** Keys omitted from summary view; non-product-video runs retain them under "Show raw". */
+/** Keys omitted from summary view; non-ad-video runs retain them under "Show raw". */
 const TECHNICAL_KEYS: ReadonlySet<string> = new Set([
   'container',
   'profile',

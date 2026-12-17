@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The migration that closes Product Video runs started on the earlier, shorter pipeline, re-run
+ * The migration that closes Ad Video runs started on the earlier, shorter pipeline, re-run
  * against seeded rows inside the test transaction: Flyway already applied it at boot, so only the
  * rows seeded here can match, and the rollback removes them.
  */
@@ -31,7 +31,7 @@ class OldPipelineRunClosureIT extends AbstractPostgresBootTest {
 
     private static final String MIGRATION =
             "db/migration/V2026.10.17.004__product_video_close_runs_on_the_old_pipeline.sql";
-    private static final UUID PRODUCT_VIDEO = UUID.fromString("9aa35334-b672-4b6c-93e8-1a4c2cc14301");
+    private static final UUID AD_VIDEO = UUID.fromString("9aa35334-b672-4b6c-93e8-1a4c2cc14301");
     private static final UUID DOUYIN = UUID.fromString("f2c8d6ef-9d9c-4c8a-91b3-7c6a7d2fb101");
     private static final String MESSAGE =
             "Product Video moved to a new pipeline while this run was in progress. Start a new run.";
@@ -50,7 +50,7 @@ class OldPipelineRunClosureIT extends AbstractPostgresBootTest {
 
     @Test
     void closesAnUnfinishedRunOnTheOldPipelineAndOnlyItsRunningStep() {
-        UUID run = seedRun(PRODUCT_VIDEO, "waiting_approval", 4);
+        UUID run = seedRun(AD_VIDEO, "waiting_approval", 4);
         jdbc.update("UPDATE run_step SET status = 'completed' WHERE run_id = ? AND step_order = 1", run);
         jdbc.update("UPDATE run_step SET status = 'running' WHERE run_id = ? AND step_order = 2", run);
 
@@ -73,8 +73,8 @@ class OldPipelineRunClosureIT extends AbstractPostgresBootTest {
 
     @Test
     void leavesCurrentPipelineRunsFinishedRunsAndOtherWorkflowsAlone() {
-        UUID current = seedRun(PRODUCT_VIDEO, "running", 7);
-        UUID finished = seedRun(PRODUCT_VIDEO, "completed", 4);
+        UUID current = seedRun(AD_VIDEO, "running", 7);
+        UUID finished = seedRun(AD_VIDEO, "completed", 4);
         UUID otherWorkflow = seedRun(DOUYIN, "running", 3);
 
         jdbc.update(closure);
@@ -86,7 +86,7 @@ class OldPipelineRunClosureIT extends AbstractPostgresBootTest {
 
     @Test
     void reRunningTheMigrationChangesNothing() {
-        seedRun(PRODUCT_VIDEO, "running", 4);
+        seedRun(AD_VIDEO, "running", 4);
         jdbc.update(closure);
 
         int changed = jdbc.update(closure);

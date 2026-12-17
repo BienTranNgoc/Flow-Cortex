@@ -41,7 +41,7 @@ describe('batches accessibility and layout', () => {
 
   it('binds a visible label to a native file input that the Tab key reaches', async () => {
     stubApi({});
-    renderRoute('/', '/', <BatchSlot workflow={workflow(false)} productVideo={false} />);
+    renderRoute('/', '/', <BatchSlot workflow={workflow(false)} adVideo={false} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Run a batch' }));
     await user.click(await screen.findByRole('tab', { name: 'Upload file' }));

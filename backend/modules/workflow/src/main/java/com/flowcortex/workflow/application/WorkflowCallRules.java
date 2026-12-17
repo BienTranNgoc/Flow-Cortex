@@ -23,7 +23,7 @@ final class WorkflowCallRules {
      * {@code firstStepNeedsUpload} is whether run start would ask for an upload to begin it.
      */
     record CallFacts(UUID namedId, UUID parentWorkflowId, List<UUID> ancestorWorkflowIds, int parentDepth,
-            boolean childVisible, UUID productVideoId, List<String> stepTypes, boolean firstStepNeedsUpload,
+            boolean childVisible, UUID adVideoId, List<String> stepTypes, boolean firstStepNeedsUpload,
             boolean anyStepRemote, boolean anyTypeUnavailable, boolean workflowsEnabled, boolean mediaEnabled) {
     }
 
@@ -41,8 +41,8 @@ final class WorkflowCallRules {
                     new Refusal("workflow_call_too_deep", "Workflows can be nested at most three levels deep")),
             new Row(f -> !f.childVisible(),
                     new Refusal("workflow_call_not_found", "The called workflow was not found")),
-            new Row(f -> f.namedId().equals(f.productVideoId()),
-                    new Refusal("workflow_call_unsupported", "The Product Video workflow cannot be called from a step")),
+            new Row(f -> f.namedId().equals(f.adVideoId()),
+                    new Refusal("workflow_call_unsupported", "The Ad Video workflow cannot be called from a step")),
             new Row(f -> f.stepTypes().isEmpty(),
                     new Refusal("workflow_call_child_empty", "The called workflow has no steps")),
             new Row(CallFacts::firstStepNeedsUpload,

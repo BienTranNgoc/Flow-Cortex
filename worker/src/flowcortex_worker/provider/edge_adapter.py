@@ -30,7 +30,7 @@ from edge_tts.exceptions import (
 from ..errors import PermanentError, TransientError
 from ..storage import TEMP_PREFIX
 from .adapter import Abort, SpeechArtifact, SpeechIdentity, SpeechRequest
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 from .speech_wav import (
     concat_aligned_wav as _concat_aligned_wav,
 )
@@ -108,7 +108,7 @@ class EdgeSpeechAdapter:
     config: EdgeConfig
 
     def generate_script(
-        self, payload: ProductAdPayload, reference_image: bytes | None = None
+        self, payload: AdVideoPayload, reference_image: bytes | None = None
     ) -> str:
         raise PermanentError(
             "provider_capability_unavailable",

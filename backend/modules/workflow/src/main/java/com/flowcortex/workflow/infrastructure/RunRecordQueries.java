@@ -29,7 +29,7 @@ public class RunRecordQueries {
         return jdbc.query("SELECT r.id, r.owner_id, r.workflow_id, w.name AS workflow_name, r.status, r.input, "
                 + "p.product_name, r.finished_at FROM workflow_run r "
                 + "LEFT JOIN workflow w ON w.id = r.workflow_id "
-                + "LEFT JOIN product_video_input p ON p.run_id = r.id WHERE r.id = :run",
+                + "LEFT JOIN ad_video_input p ON p.run_id = r.id WHERE r.id = :run",
                 new MapSqlParameterSource("run", runId),
                 (rs, row) -> {
                     Timestamp finished = rs.getTimestamp("finished_at");

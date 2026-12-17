@@ -100,15 +100,18 @@ class BackendStorePolicyIT {
     }
 
     @Test
-    void theBackendCannotWriteALaterAttemptOfAStep() {
-        UUID from = UUID.randomUUID();
-        String sourceKey = "runs/" + from + "/steps/2/attempts/1/video.mp4";
-        root.putObject(request -> request.bucket(MEDIA).key(sourceKey), RequestBody.fromBytes(new byte[] {1}));
+    void theBackendWritesAStepOutputOfEveryAttemptAndLeavesAnEarlierAttemptUntouched() {
+        UUID run = UUID.randomUUID();
 
-        assertThatThrownBy(() -> backendStore.copyWithoutTags(MEDIA, sourceKey, MEDIA,
-                "runs/" + UUID.randomUUID() + "/steps/2/attempts/2/video.mp4"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("backend store policy");
+        MediaOutput first = jobs.putStepOutput(run, 2, 1, "image-1.png", "image/png", new byte[] {1});
+        MediaOutput second = jobs.putStepOutput(run, 2, 2, "image-1.png", "image/png", new byte[] {2, 2});
+
+        assertThat(first.objectKey()).isEqualTo("runs/" + run + "/steps/2/attempts/1/image-1.png");
+        assertThat(second.objectKey()).isEqualTo("runs/" + run + "/steps/2/attempts/2/image-1.png");
+        assertThat(root.getObjectAsBytes(request -> request.bucket(MEDIA).key(first.objectKey())).asByteArray())
+                .containsExactly(1);
+        assertThat(root.getObjectAsBytes(request -> request.bucket(MEDIA).key(second.objectKey())).asByteArray())
+                .containsExactly(2, 2);
     }
 
     @Test

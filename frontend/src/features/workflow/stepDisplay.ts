@@ -76,9 +76,9 @@ export function stepLabel(
   step: StepIdentity,
   t: TFunction,
   steps?: readonly StepIdentity[],
-  isProductVideo = false,
+  isAdVideo = false,
 ): string {
-  if (step.type === CHECKPOINT && isProductVideo) {
+  if (step.type === CHECKPOINT && isAdVideo) {
     const prev =
       steps && step.stepOrder !== undefined
         ? steps.find((s) => s.stepOrder === step.stepOrder! - 1)

@@ -3,7 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
@@ -120,7 +120,7 @@ class WorkflowCallStepExecutor implements StepExecutor {
         List<String> types = steps.stream().map(WorkflowStep::getType).toList();
         refuseIf(WorkflowCallRules.refusal(new WorkflowCallRules.CallFacts(namedId, parent.getWorkflowId(),
                 ancestors, parentDepth, found.isPresent(),
-                ProductVideoWorkflow.isProductVideo(namedId) ? namedId : null, types,
+                AdVideoWorkflow.isAdVideo(namedId) ? namedId : null, types,
                 !types.isEmpty() && executors.snapshotsRunInputs(types.getFirst()),
                 types.stream().anyMatch(executors::isRemote),
                 steps.stream().anyMatch(step -> !executors.isAvailable(step.getType(), step.getConfig())),

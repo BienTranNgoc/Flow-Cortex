@@ -9,7 +9,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.shared.web.RequestLocale;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.schedule.ScheduleFireView;
 import com.flowcortex.workflow.api.schedule.ScheduleFrequency;
@@ -213,9 +213,9 @@ class ScheduleServiceImpl implements ScheduleService {
      * accepts it.
      */
     private void checkStartable(UUID callerId, UUID workflowId, boolean active) {
-        if (ProductVideoWorkflow.isProductVideo(workflowId)) {
+        if (AdVideoWorkflow.isAdVideo(workflowId)) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
-                    new LocalizedMessage("workflow.productVideo.startElsewhere"));
+                    new LocalizedMessage("workflow.adVideo.startElsewhere"));
         }
         Workflow workflow = workflows.findVisibleTo(workflowId, callerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));

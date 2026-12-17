@@ -30,7 +30,7 @@ export interface CardEstimate {
 
 /** A confirm card as the server stored it. */
 export interface CardModel {
-  kind: 'run' | 'product_video';
+  kind: 'run' | 'ad_video';
   state: CardState;
   workflowName: string;
   estimatedCredits: number | null;
@@ -93,10 +93,10 @@ export function readCard(payload: ChatMessage['payload']): CardModel | null {
   if (!isRecord(payload)) return null;
   const workflowName = text(payload.workflowName).trim();
   if (workflowName === '') return null;
-  const product = isRecord(payload.productVideo) ? payload.productVideo : {};
+  const product = isRecord(payload.adVideo) ? payload.adVideo : {};
   const credits = payload.estimatedCredits;
   return {
-    kind: payload.type === 'product_video' ? 'product_video' : 'run',
+    kind: payload.type === 'ad_video' ? 'ad_video' : 'run',
     state: readState(payload.state),
     workflowName,
     estimatedCredits: isCount(credits) ? credits : null,

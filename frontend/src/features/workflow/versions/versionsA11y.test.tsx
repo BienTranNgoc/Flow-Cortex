@@ -23,7 +23,7 @@ const LIST = {
 };
 
 async function openPanel(owned: boolean) {
-  renderRoute('/', '/', <VersionsPanel workflow={workflow(owned)} productVideo={false} />);
+  renderRoute('/', '/', <VersionsPanel workflow={workflow(owned)} adVideo={false} />);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Versions' }));
   await screen.findByRole('heading', { name: 'Version 3' });

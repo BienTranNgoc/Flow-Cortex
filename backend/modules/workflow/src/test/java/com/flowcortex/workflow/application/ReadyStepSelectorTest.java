@@ -2,7 +2,7 @@ package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import java.time.Instant;
@@ -39,7 +39,7 @@ class ReadyStepSelectorTest {
         return step;
     }
 
-    private List<RunStep> productVideoSteps() {
+    private List<RunStep> adVideoSteps() {
         return List.of(
                 step(1, "generate_script", null),
                 step(2, "APPROVAL_CHECKPOINT", null),
@@ -53,25 +53,25 @@ class ReadyStepSelectorTest {
     @ParameterizedTest
     @EnumSource(value = RunStatus.class, names = {"WAITING_APPROVAL", "COMPLETED", "ERROR", "CANCELLING", "CANCELLED"})
     void blocksAnyNonRunningRunFirst(RunStatus status) {
-        List<RunStep> steps = productVideoSteps();
+        List<RunStep> steps = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(steps.get(i));
         }
 
-        ReadyStepSelector.Decision decision = ReadyStepSelector.select(true, ProductVideoWorkflow.ID, status, steps);
+        ReadyStepSelector.Decision decision = ReadyStepSelector.select(true, AdVideoWorkflow.ID, status, steps);
 
         assertThat(decision).isInstanceOf(ReadyStepSelector.Decision.Halt.class);
     }
 
     @Test
     void dispatchesClipsFiveAndSixTogetherOncePrerequisitesComplete() {
-        List<RunStep> steps = productVideoSteps();
+        List<RunStep> steps = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(steps.get(i));
         }
 
         ReadyStepSelector.Decision decision =
-                ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, steps);
+                ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, steps);
 
         assertThat(decision).isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                 dispatch -> assertThat(dispatch.steps()).containsExactly(steps.get(4), steps.get(5)));
@@ -79,65 +79,65 @@ class ReadyStepSelectorTest {
 
     @Test
     void recoversPendingClipWhenSiblingIsAlreadyRunning() {
-        List<RunStep> withFiveRunning = productVideoSteps();
+        List<RunStep> withFiveRunning = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(withFiveRunning.get(i));
         }
         running(withFiveRunning.get(4));
 
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, withFiveRunning))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, withFiveRunning))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         dispatch -> assertThat(dispatch.steps()).containsExactly(withFiveRunning.get(5)));
 
-        List<RunStep> withSixRunning = productVideoSteps();
+        List<RunStep> withSixRunning = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(withSixRunning.get(i));
         }
         running(withSixRunning.get(5));
 
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, withSixRunning))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, withSixRunning))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         dispatch -> assertThat(dispatch.steps()).containsExactly(withSixRunning.get(4)));
     }
 
     @Test
     void waitsForBothClipsBeforeAllowingRenderStep() {
-        List<RunStep> steps = productVideoSteps();
+        List<RunStep> steps = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(steps.get(i));
         }
         complete(steps.get(5));
         running(steps.get(4));
 
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, steps))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, steps))
                 .isInstanceOf(ReadyStepSelector.Decision.Wait.class);
 
         steps.get(4).markCompleted(null, "{}", NOW);
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, steps))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, steps))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         dispatch -> assertThat(dispatch.steps()).containsExactly(steps.get(6)));
     }
 
     @Test
     void haltsClipWindowWhenEitherClipFailed() {
-        List<RunStep> steps = productVideoSteps();
+        List<RunStep> steps = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(steps.get(i));
         }
         errored(steps.get(4));
 
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, steps))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, steps))
                 .isInstanceOf(ReadyStepSelector.Decision.Halt.class);
     }
 
     @Test
     void staysSequentialWhenFlagDisabledOrWorkflowOrShapeDiffers() {
-        List<RunStep> pvReady = productVideoSteps();
+        List<RunStep> pvReady = adVideoSteps();
         for (int i = 0; i < 4; i++) {
             complete(pvReady.get(i));
         }
 
-        assertThat(ReadyStepSelector.select(false, ProductVideoWorkflow.ID, RunStatus.RUNNING, pvReady))
+        assertThat(ReadyStepSelector.select(false, AdVideoWorkflow.ID, RunStatus.RUNNING, pvReady))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         d -> assertThat(d.steps()).containsExactly(pvReady.get(4)));
 
@@ -153,15 +153,15 @@ class ReadyStepSelectorTest {
                 step(5, "generate_video", "{step:3}"),
                 step(6, "generate_video", "{step:2}"),
                 step(7, "render_video", null));
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, wrongRef))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, wrongRef))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         d -> assertThat(d.steps()).containsExactly(wrongRef.get(4)));
 
-        List<RunStep> beforeSpeechDone = productVideoSteps();
+        List<RunStep> beforeSpeechDone = adVideoSteps();
         complete(beforeSpeechDone.get(0));
         complete(beforeSpeechDone.get(1));
         complete(beforeSpeechDone.get(2));
-        assertThat(ReadyStepSelector.select(true, ProductVideoWorkflow.ID, RunStatus.RUNNING, beforeSpeechDone))
+        assertThat(ReadyStepSelector.select(true, AdVideoWorkflow.ID, RunStatus.RUNNING, beforeSpeechDone))
                 .isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                         d -> assertThat(d.steps()).containsExactly(beforeSpeechDone.get(3)));
     }
@@ -181,7 +181,7 @@ class ReadyStepSelectorTest {
                 step(10, "render_video", null));
 
         ReadyStepSelector.Decision decision =
-                ReadyStepSelector.select(true, ProductVideoWorkflow.MC_ID, RunStatus.RUNNING, steps);
+                ReadyStepSelector.select(true, AdVideoWorkflow.MC_ID, RunStatus.RUNNING, steps);
 
         assertThat(decision).isInstanceOfSatisfying(ReadyStepSelector.Decision.Dispatch.class,
                 dispatch -> assertThat(dispatch.steps()).containsExactly(steps.get(6), steps.get(7)));

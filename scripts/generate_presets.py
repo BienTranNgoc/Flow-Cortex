@@ -1,7 +1,7 @@
 """Generate one-time 9:16 preset assets (MC models & backgrounds) via Replicate seedream-4.
 
 Saves optimized JPEG files (~150-250 KB, 9:16) under:
-    backend/boot/app/src/main/resources/product-video-presets/
+    backend/boot/app/src/main/resources/ad-video-presets/
         mc/{mc-nu-tre,mc-nu-thanh-lich,mc-nam-nang-dong}.jpg
         backgrounds/{bg-studio-minimal,bg-warm-wood,bg-luxury-dark,bg-cafe-modern}.jpg
 
@@ -22,7 +22,7 @@ import httpx
 import replicate
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-OUT_ROOT = REPO_ROOT / "backend" / "boot" / "app" / "src" / "main" / "resources" / "product-video-presets"
+OUT_ROOT = REPO_ROOT / "backend" / "boot" / "app" / "src" / "main" / "resources" / "ad-video-presets"
 
 PRESETS: list[tuple[str, str, str]] = [
     (
