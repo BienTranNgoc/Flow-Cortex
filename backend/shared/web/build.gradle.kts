@@ -25,3 +25,15 @@ tasks.withType<Test> {
         },
     ).withPropertyName("backendMainSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+tasks.jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.90".toBigDecimal()
+            }
+        }
+    }
+}

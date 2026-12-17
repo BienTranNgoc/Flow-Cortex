@@ -6,18 +6,22 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 const MEMBER_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 const ADMIN_BASE_URL = process.env.PLAYWRIGHT_ADMIN_URL || 'http://localhost:5174';
 
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} environment variable is required`);
+  }
+  return value;
+}
+
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin1@flowcortex.dev';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'AdminPass123!';
-const ADMIN_TOTP_SECRET = process.env.E2E_ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXP';
+const ADMIN_PASSWORD = requireEnv('E2E_ADMIN_PASSWORD');
+const ADMIN_TOTP_SECRET = requireEnv('E2E_ADMIN_TOTP_SECRET');
 
 const MEMBER_CANDIDATES = [
   {
     email: process.env.E2E_MEMBER_EMAIL || 'member1@flowcortex.dev',
-    password: process.env.E2E_MEMBER_PASSWORD || 'MemberPass123!',
-  },
-  {
-    email: 'test@flowcortex.io',
-    password: 'TestPass123!',
+    password: requireEnv('E2E_MEMBER_PASSWORD'),
   },
 ];
 

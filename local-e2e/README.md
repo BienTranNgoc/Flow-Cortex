@@ -79,6 +79,11 @@ Từ thư mục `local-e2e/`:
 npm ci
 npx playwright install chromium
 
+# Khai báo biến môi trường đăng nhập trước khi chạy (không hardcode mật khẩu trong code)
+export E2E_MEMBER_PASSWORD="<member-password>"
+export E2E_ADMIN_PASSWORD="<admin-password>"
+export E2E_ADMIN_TOTP_SECRET="<totp-base32-secret>"
+
 # Chạy toàn bộ bộ test Playwright (headless)
 npm test
 
@@ -100,6 +105,7 @@ Từ thư mục `local-e2e/` (dùng Docker image `grafana/k6`):
 ```bash
 # Linux / macOS / Git Bash
 docker run --rm -i --network host \
+  -e MEMBER_PASSWORD="<member-password>" \
   -v "$PWD/perf:/scripts" \
   grafana/k6 run /scripts/load-test.js \
   --summary-export=/scripts/k6-summary.json

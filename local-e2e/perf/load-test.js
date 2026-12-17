@@ -3,7 +3,7 @@ import { check, group, sleep } from 'k6';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const MEMBER_EMAIL = __ENV.MEMBER_EMAIL || 'member1@flowcortex.dev';
-const MEMBER_PASSWORD = __ENV.MEMBER_PASSWORD || 'MemberPass123!';
+const MEMBER_PASSWORD = __ENV.MEMBER_PASSWORD;
 
 export const options = {
   stages: [
@@ -19,6 +19,9 @@ export const options = {
 };
 
 export function setup() {
+  if (!MEMBER_PASSWORD) {
+    throw new Error('MEMBER_PASSWORD environment variable is required');
+  }
   const loginRes = http.post(
     `${BASE_URL}/api/v1/auth/login`,
     JSON.stringify({
