@@ -8,7 +8,7 @@ import type {
   WorkflowResponse,
   WorkflowStepResponse,
 } from '@flow-cortex/api-client';
-import snapshot from '../../../../contracts/step-param-schemas.json';
+import { snapshot } from './stepParamSnapshot';
 import type { FakeReply, RecordedCall } from '../../test/fakeApi';
 
 interface SnapshotType {

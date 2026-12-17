@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import en from '../../locales/en/workflowBuilder.json';
 import vi from '../../locales/vi/workflowBuilder.json';
 import i18n from '../../lib/i18n';
-import snapshot from '../../../../contracts/step-param-schemas.json';
 import {
   hiddenUntilFileRefs,
   paletteEntries,
@@ -10,6 +9,7 @@ import {
   stepTypeLabel,
   stepTypeLabelKey,
 } from './stepCatalog';
+import { snapshot } from './stepParamSnapshot';
 
 const SNAPSHOT_TYPES = Object.keys(snapshot.types);
 const VIDEO_OPS = [

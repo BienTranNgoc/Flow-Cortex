@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { ParamField } from '@flow-cortex/api-client';
-import snapshot from '../../../../contracts/step-param-schemas.json';
 import {
   checkConfig,
   checkField,
@@ -8,6 +7,7 @@ import {
   parseRefusalLine,
   type RuleFault,
 } from './paramRules';
+import { snapshot } from './stepParamSnapshot';
 
 const field = (partial: Partial<ParamField> & Pick<ParamField, 'key' | 'kind'>): ParamField => ({
   required: false,
