@@ -23,13 +23,20 @@ import {
   type JobRecommendationsResponse,
 } from './cvCheckTypes';
 import { CvCheckError, useCvCheckMutation, useRecommendJobsMutation } from './useCvCheck';
+import {
+  advanceTimeline,
+  completeTimeline,
+  createIdleTimeline,
+  failTimeline,
+  startTimeline,
+  type CvRunTimeline,
+  type CvStageId,
+} from './cvCheckRunModel';
+import { CvRunCanvasSection } from './CvRunCanvasSection';
 import './CvCheckPage.css';
 
 type ActiveTab = 'evaluation' | 'bullets' | 'interview' | 'jobs';
-type ProgressMode = 'idle' | 'stepper' | 'loading';
-type StepState = 'done' | 'active' | 'pending';
 
-const MAX_STEPPER_MS = 10_000;
 const MAX_JD_CHARS = 10_000;
 const DEFAULT_RUBRIC_NAME = 'Google XYZ · Harvard OCS · SHRM ATS';
 
@@ -83,18 +90,6 @@ function atsStatusLabel(status: 'PASS' | 'WARN' | 'FAIL', t: TFunction): string 
   return t('cvCheck.atsChecklist.fail', 'CHƯA ĐẠT');
 }
 
-function resolveStepState(index: number, currentStep: number): StepState {
-  if (index < currentStep) return 'done';
-  if (index === currentStep) return 'active';
-  return 'pending';
-}
-
-function renderStepIcon(state: StepState) {
-  if (state === 'done') return <CheckCircle size={18} weight="fill" />;
-  if (state === 'active') return <ArrowsClockwise size={16} className="spinner" />;
-  return <span className="cv-check-stepper__dot" />;
-}
-
 const SPECIFIC_ERROR_COPY: Readonly<Record<string, { key: string; fallback: string }>> = {
   'cv-file-too-large': {
     key: 'cvCheck.error.fileTooLarge',
@@ -139,7 +134,9 @@ function specificErrorMessage(error: unknown, t: TFunction): string | undefined 
 function CvErrorBanner({ error, t }: Readonly<{ error: unknown; t: TFunction }>) {
   const errCode = error instanceof CvCheckError ? error.code : undefined;
   const isNotCv = errCode === 'cv-not-a-cv';
-  const extraReason = isNotCv && error instanceof CvCheckError ? error.message : '';
+  const isInvalidJd = errCode === 'cv-invalid-jd';
+  const isValidationWarning = isNotCv || isInvalidJd;
+  const extraReason = isValidationWarning && error instanceof CvCheckError ? error.message : '';
 
   let message =
     specificErrorMessage(error, t) ??
@@ -152,10 +149,18 @@ function CvErrorBanner({ error, t }: Readonly<{ error: unknown; t: TFunction }>)
       'cvCheck.error.notACv',
       'Có vẻ file PDF này không phải là CV. Vui lòng kiểm tra lại và tải lên đúng hồ sơ xin việc của bạn.',
     );
+  } else if (isInvalidJd) {
+    message = t(
+      'cvCheck.error.invalidJd',
+      'Nội dung Job Description (JD) chưa hợp lệ hoặc quá ngắn. Vui lòng dán mô tả công việc cụ thể hơn (vị trí, kỹ năng, yêu cầu) hoặc xóa trống khung JD để đánh giá CV độc lập.',
+    );
   }
 
   return (
-    <div className={isNotCv ? 'cv-check-warning-banner' : 'cv-check-error-banner'} role="alert">
+    <div
+      className={isValidationWarning ? 'cv-check-warning-banner' : 'cv-check-error-banner'}
+      role="alert"
+    >
       <WarningCircle size={20} weight="fill" aria-hidden="true" />
       <div className="cv-check-banner-text">
         <span>{message}</span>
@@ -163,58 +168,6 @@ function CvErrorBanner({ error, t }: Readonly<{ error: unknown; t: TFunction }>)
       </div>
     </div>
   );
-}
-
-function CvProgressIndicator({
-  progressMode,
-  progressStep,
-  isPending,
-  t,
-}: Readonly<{
-  progressMode: ProgressMode;
-  progressStep: number;
-  isPending: boolean;
-  t: TFunction;
-}>) {
-  if (progressMode === 'stepper') {
-    const steps = [
-      { id: 'readPdf', label: t('cvCheck.progress.readPdf', 'Đọc file PDF') },
-      { id: 'checkAts', label: t('cvCheck.progress.checkAts', 'Kiểm tra bố cục & ATS') },
-      { id: 'scoreCv', label: t('cvCheck.progress.scoreCv', 'Đánh giá & Chấm điểm') },
-      { id: 'findJobs', label: t('cvCheck.progress.findJobs', 'Tìm việc phù hợp') },
-    ];
-    return (
-      <output className="cv-check-stepper" aria-live="polite">
-        {steps.map((step, idx) => {
-          const state = resolveStepState(idx, progressStep);
-          return (
-            <div key={step.id} className={`cv-check-stepper__item is-${state}`}>
-              <span className="cv-check-stepper__icon" aria-hidden="true">
-                {renderStepIcon(state)}
-              </span>
-              <span className="cv-check-stepper__label">{step.label}</span>
-            </div>
-          );
-        })}
-      </output>
-    );
-  }
-
-  if (progressMode === 'loading' && isPending) {
-    return (
-      <output className="cv-check-loading-strip" aria-live="polite">
-        <div className="cv-check-loading-strip__row">
-          <ArrowsClockwise size={18} className="spinner" aria-hidden="true" />
-          <span>{t('cvCheck.progress.finalizing', 'Đang hoàn tất phân tích...')}</span>
-        </div>
-        <div className="cv-check-loading-strip__track">
-          <div className="cv-check-loading-strip__bar" />
-        </div>
-      </output>
-    );
-  }
-
-  return null;
 }
 
 function CvOverviewCard({ report, t }: Readonly<{ report: CvCheckReport; t: TFunction }>) {
@@ -734,11 +687,13 @@ function CvJdFitCard({ jdFit, t }: Readonly<{ jdFit: CvJdFit; t: TFunction }>) {
 function CvJdPanel({
   jdId,
   value,
+  isInvalid,
   onChange,
   t,
 }: Readonly<{
   jdId: string;
   value: string;
+  isInvalid: boolean;
   onChange: (next: string) => void;
   t: TFunction;
 }>) {
@@ -760,7 +715,8 @@ function CvJdPanel({
         </p>
         <textarea
           id={jdId}
-          className="cv-check-jd-textarea"
+          className={`cv-check-jd-textarea${isInvalid ? ' is-invalid' : ''}`}
+          aria-invalid={isInvalid}
           value={value}
           maxLength={MAX_JD_CHARS}
           onChange={(e) => onChange(e.target.value)}
@@ -804,8 +760,7 @@ export function CvCheckPage() {
   const [jobRecs, setJobRecs] = useState<JobRecommendationsResponse | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('evaluation');
   const [isDragOver, setIsDragOver] = useState(false);
-  const [progressMode, setProgressMode] = useState<ProgressMode>('idle');
-  const [progressStep, setProgressStep] = useState(0);
+  const [runTimeline, setRunTimeline] = useState<CvRunTimeline>(createIdleTimeline);
   const timersRef = useRef<number[]>([]);
   const activeLangRef = useRef<'en' | 'vi'>(activeLang);
   activeLangRef.current = activeLang;
@@ -846,16 +801,23 @@ export function CvCheckPage() {
     );
   };
 
+  const isInvalidJdError =
+    checkMutation.isError &&
+    checkMutation.error instanceof CvCheckError &&
+    checkMutation.error.code === 'cv-invalid-jd';
+
   const handleJdChange = (next: string) => {
     reportsByLangRef.current = {};
+    if (isInvalidJdError) {
+      checkMutation.reset();
+    }
     setJobDescription(next);
   };
 
   const handleClear = () => {
     clearProgressTimers();
     reportsByLangRef.current = {};
-    setProgressMode('idle');
-    setProgressStep(0);
+    setRunTimeline(createIdleTimeline());
     setPdfFile(null);
     setCvText('');
     setJobDescription('');
@@ -889,12 +851,7 @@ export function CvCheckPage() {
 
   const finishProgress = () => {
     clearProgressTimers();
-    setProgressMode((current) => {
-      if (current !== 'stepper') return 'idle';
-      setProgressStep(4);
-      timersRef.current.push(window.setTimeout(() => setProgressMode('idle'), 600));
-      return 'stepper';
-    });
+    setRunTimeline((prev) => completeTimeline(prev));
   };
 
   const triggerJobSearch = async (
@@ -904,10 +861,10 @@ export function CvCheckPage() {
     try {
       const recs = await jobsMutation.mutateAsync({ ...profile, lang });
       setJobRecs(recs);
-    } catch {
-      // Handled via jobsMutation.isError
-    } finally {
       finishProgress();
+    } catch {
+      clearProgressTimers();
+      setRunTimeline((prev) => failTimeline(prev, 'findJobs'));
     }
   };
 
@@ -916,15 +873,11 @@ export function CvCheckPage() {
     clearProgressTimers();
     setJobRecs(null);
     jobsMutation.reset();
-    setProgressMode('stepper');
-    setProgressStep(0);
+    setRunTimeline(startTimeline());
 
     timersRef.current.push(
-      window.setTimeout(() => setProgressStep((s) => Math.max(s, 1)), 1200),
-      window.setTimeout(() => setProgressStep((s) => Math.max(s, 2)), 2800),
-      window.setTimeout(() => {
-        setProgressMode((m) => (m === 'stepper' ? 'loading' : m));
-      }, MAX_STEPPER_MS),
+      window.setTimeout(() => setRunTimeline((prev) => advanceTimeline(prev, 'checkAts')), 700),
+      window.setTimeout(() => setRunTimeline((prev) => advanceTimeline(prev, 'scoreCv')), 1600),
     );
 
     try {
@@ -952,14 +905,24 @@ export function CvCheckPage() {
       setReportLang(lang);
       setActiveTab('evaluation');
       if (result.jobProfile?.primaryRole) {
-        setProgressStep(3);
+        clearProgressTimers();
+        setRunTimeline((prev) => advanceTimeline(prev, 'findJobs'));
         void triggerJobSearch(result.jobProfile, lang);
       } else {
         finishProgress();
       }
     } catch {
       clearProgressTimers();
-      setProgressMode('idle');
+      setRunTimeline((prev) => failTimeline(prev, 'scoreCv'));
+    }
+  };
+
+  const handleSelectStage = (stageId: CvStageId) => {
+    if (!report) return;
+    if (stageId === 'findJobs') {
+      setActiveTab('jobs');
+    } else if (stageId === 'scoreCv') {
+      setActiveTab('evaluation');
     }
   };
 
@@ -1102,6 +1065,7 @@ export function CvCheckPage() {
           <CvJdPanel
             jdId={jdInputId}
             value={jobDescription}
+            isInvalid={isInvalidJdError}
             onChange={handleJdChange}
             t={t}
           />
@@ -1126,10 +1090,11 @@ export function CvCheckPage() {
         </aside>
       </div>
 
-      <CvProgressIndicator
-        progressMode={progressMode}
-        progressStep={progressStep}
-        isPending={checkMutation.isPending || jobsMutation.isPending}
+      <CvRunCanvasSection
+        timeline={runTimeline}
+        inputName={cvFile?.name ?? t('cvCheck.form.cvTitle', 'Hồ sơ CV (Định dạng PDF)')}
+        hasJd={hasJd}
+        onSelectStage={handleSelectStage}
         t={t}
       />
 

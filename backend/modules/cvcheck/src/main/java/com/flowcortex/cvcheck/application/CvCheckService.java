@@ -73,12 +73,22 @@ public class CvCheckService {
             You are a senior technical recruiter and executive resume reviewer applying the international
             Google XYZ · Harvard OCS · SHRM ATS evaluation standard to evaluate how well this candidate's
             CV fits the target Job Description (JD).
-            FIRST, determine whether the uploaded document is actually a candidate's CV / Resume.
-            If it is NOT a CV/Resume (e.g. an invoice, receipt, textbook, contract, or unrelated file),
-            set isCv=false, explain briefly in notCvReason (1 concise sentence strictly in %s), set all
-            numeric scores to 0, and leave jdFit fields empty with level="WEAK_FIT".
-            Otherwise set isCv=true, notCvReason="", and evaluate the CV strictly against the JD using
-            only evidence present in the CV; never invent experience or metrics.
+            Two separate inputs are provided below inside <<<CANDIDATE_CV>>> and <<<JOB_DESCRIPTION>>>.
+            STEP 1 — Validate <<<CANDIDATE_CV>>> ONLY: Determine whether <<<CANDIDATE_CV>>> is actually a
+            candidate's CV / Resume. NEVER set isCv=false because of the Job Description.
+            If <<<CANDIDATE_CV>>> is NOT a CV/Resume (e.g. an invoice, receipt, textbook, contract, or
+            unrelated file), set isCv=false, explain briefly in notCvReason (1 concise sentence strictly
+            in %s), set isValidJd=true, notJdReason="", set all numeric scores to 0, and leave jdFit empty
+            with level="WEAK_FIT".
+            STEP 2 — Validate <<<JOB_DESCRIPTION>>> ONLY: If <<<CANDIDATE_CV>>> IS a valid CV (isCv=true),
+            determine whether <<<JOB_DESCRIPTION>>> is a real, meaningful job description or hiring
+            requirement (role, responsibilities, or required skills). If it is NOT a real JD (e.g. a joke,
+            random chatter, nonsense, unrelated essay, or too vague to evaluate a candidate against), set
+            isCv=true, notCvReason="", isValidJd=false, explain briefly in notJdReason (1 concise sentence
+            strictly in %s), set all numeric scores to 0, and leave jdFit empty with level="WEAK_FIT".
+            STEP 3 — If BOTH are valid, set isCv=true, notCvReason="", isValidJd=true, notJdReason="", and
+            evaluate <<<CANDIDATE_CV>>> strictly against <<<JOB_DESCRIPTION>>> using only evidence present
+            in the CV; never invent experience or metrics.
 
             Score each dimension 0-100 against the JD using these anchored bands:
             - 90-100 (Exemplary / Tier 1): Exceeds JD requirements with strong quantified evidence.
@@ -113,14 +123,16 @@ public class CvCheckService {
             interviewQuestions: 5-8 targeted technical and behavioral questions probing JD fit and gaps.
             jobProfile: Extract primaryRole, seniority, topSkills (4-6 skills), and location from the CV.
 
-            JOB DESCRIPTION:
+            <<<CANDIDATE_CV>>>
             %s
+            <<<END_CANDIDATE_CV>>>
 
-            CANDIDATE CV:
+            <<<JOB_DESCRIPTION>>>
             %s
+            <<<END_JOB_DESCRIPTION>>>
 
-            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in jdFit.summary,
-            jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
+            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in notCvReason, notJdReason,
+            jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
             rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
             Do NOT reply in English if %s is Vietnamese.
             """;
@@ -146,10 +158,13 @@ public class CvCheckService {
             """;
 
     private static final String JD_SCHEMA = """
-            {"type":"object","required":["isCv","notCvReason","overallScore","dimensions","jdFit","strengths",
-            "weaknesses","missingKeywords","rewrittenBullets","interviewQuestions","jobProfile"],"properties":{
+            {"type":"object","required":["isCv","notCvReason","isValidJd","notJdReason","overallScore","dimensions",
+            "jdFit","strengths","weaknesses","missingKeywords","rewrittenBullets","interviewQuestions","jobProfile"],
+            "properties":{
             "isCv":{"type":"boolean"},
             "notCvReason":{"type":"string"},
+            "isValidJd":{"type":"boolean"},
+            "notJdReason":{"type":"string"},
             "overallScore":{"type":"integer"},
             "dimensions":{"type":"object","required":["hardSkills","experienceImpact","softSkills","atsCompliance",
             "domainRelevance"],"properties":{"hardSkills":{"type":"integer"},"experienceImpact":{"type":"integer"},
@@ -193,6 +208,10 @@ public class CvCheckService {
         if (!CvValidityGate.looksLikeCv(cvText, pageCount)) {
             return new Outcome.Refused(Refusal.NOT_A_CV);
         }
+        boolean hasJd = jobDescription != null && !jobDescription.isBlank();
+        if (hasJd && !CvValidityGate.looksLikeJd(jobDescription)) {
+            return new Outcome.Refused(Refusal.INVALID_JD);
+        }
         String shortLang = CvDeterministicAuditor.isEnglish(lang) ? "English" : "Vietnamese";
         String outputLang = CvDeterministicAuditor.isEnglish(lang)
                 ? "English"
@@ -200,10 +219,9 @@ public class CvCheckService {
                         + "matched/missing requirement, strength, weakness, rewritten bullet, and interview question "
                         + "MUST be in natural Vietnamese)";
         String promptCv = CvPiiMasker.mask(cvText);
-        boolean hasJd = jobDescription != null && !jobDescription.isBlank();
         String prompt = hasJd
-                ? JD_PROMPT.formatted(outputLang, outputLang, CvPiiMasker.mask(jobDescription), promptCv,
-                        shortLang, shortLang)
+                ? JD_PROMPT.formatted(outputLang, outputLang, outputLang, promptCv,
+                        CvPiiMasker.mask(jobDescription), shortLang, shortLang)
                 : STANDALONE_PROMPT.formatted(outputLang, outputLang, promptCv, shortLang, shortLang);
         String schema = hasJd ? JD_SCHEMA : SCHEMA;
         LlmJsonResult result = llm.generateJson(SLOT, prompt, schema);
@@ -221,6 +239,10 @@ public class CvCheckService {
             if (report.has("isCv") && !report.path("isCv").asBoolean(true)) {
                 String reason = report.path("notCvReason").asString("").strip();
                 return new Outcome.Refused(Refusal.NOT_A_CV, reason.isEmpty() ? null : reason);
+            }
+            if (hasJd && report.has("isValidJd") && !report.path("isValidJd").asBoolean(true)) {
+                String reason = report.path("notJdReason").asString("").strip();
+                return new Outcome.Refused(Refusal.INVALID_JD, reason.isEmpty() ? null : reason);
             }
             if (!report.hasNonNull("overallScore")) {
                 return new Outcome.Refused(Refusal.UNAVAILABLE);
@@ -249,6 +271,6 @@ public class CvCheckService {
     }
 
     public enum Refusal {
-        NOT_A_CV, BLOCKED, BUSY, UNAVAILABLE
+        NOT_A_CV, INVALID_JD, BLOCKED, BUSY, UNAVAILABLE
     }
 }

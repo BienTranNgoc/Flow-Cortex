@@ -329,4 +329,29 @@ describe('CvCheckPage', () => {
       });
     }
   });
+
+  it('shows JD-specific warning (not PDF error) on 422 cv-invalid-jd', async () => {
+    stubApi({
+      'POST /api/v1/cv-check': {
+        status: 422,
+        body: { detail: 'cv-invalid-jd: The text does not describe a real job role.' },
+      },
+    });
+    const user = userEvent.setup();
+    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    await settled(queryClient);
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4 cv'], 'cv.pdf', { type: 'application/pdf' }));
+    const jdBox = screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i });
+    await user.type(jdBox, 'random joke text');
+    await user.click(screen.getByRole('button', { name: /Evaluate CV vs JD|Đánh giá độ phù hợp CV & JD/i }));
+    await settled(queryClient);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Job Description \(JD\) does not look valid|Job Description \(JD\) chưa hợp lệ/i);
+    expect(alert).toHaveTextContent('The text does not describe a real job role.');
+    expect(alert).not.toHaveTextContent(/PDF does not look like a CV|file PDF này không phải là CV/i);
+    expect(jdBox).toHaveAttribute('aria-invalid', 'true');
+  });
 });

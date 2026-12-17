@@ -124,6 +124,10 @@
   outline-offset: 2px;
 }
 
+.cv-check-jd-textarea.is-invalid {
+  border-color: var(--warning);
+}
+
 .cv-check-jd-foot {
   display: flex;
   align-items: center;
@@ -1290,6 +1294,35 @@
   border-radius: var(--radius-full);
   background: var(--primary);
   animation: cv-check-indeterminate 1.4s ease-in-out infinite;
+}
+
+/* Live Run Canvas Section (reuses workflow RunCanvas / Pipeline) */
+.cv-check-run-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.cv-check-run-canvas__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cv-check-run-canvas__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cv-check-run-canvas__body .run-canvas__stage {
+  height: 280px;
+  min-height: 260px;
 }
 
 .cv-check-warning-banner {

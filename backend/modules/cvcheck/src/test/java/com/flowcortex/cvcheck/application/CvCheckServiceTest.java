@@ -26,6 +26,9 @@ class CvCheckServiceTest {
             Java, Spring Boot, PostgreSQL, Redis, Docker, Git.
             """;
 
+    private static final String SAMPLE_JD =
+            "Looking for a Backend Java Developer with Spring Boot, PostgreSQL, Redis, and Docker experience.";
+
     private static LlmSlots slots(LlmJsonResult result) {
         return new LlmSlots() {
             @Override
@@ -98,7 +101,7 @@ class CvCheckServiceTest {
         CvCheckService service = new CvCheckService(capturing);
 
         service.check(SAMPLE_CV);
-        service.check(SAMPLE_CV, "JD text");
+        service.check(SAMPLE_CV, SAMPLE_JD);
 
         assertThat(prompts).hasSize(2).allSatisfy(prompt -> assertThat(prompt)
                 .contains("Nguyen Van An", "[EMAIL_REDACTED]", "[PHONE_REDACTED]", "[LINK_REDACTED]")
@@ -156,17 +159,32 @@ class CvCheckServiceTest {
     }
 
     @Test
+    void rejectsInvalidJdFromValidityGateAndFromLlm() {
+        Outcome gateRefused = new CvCheckService(slots(new LlmJsonResult.Answered("{}", "m", 1, 1)))
+                .check(SAMPLE_CV, "làm game thủ liên quân");
+        assertThat(gateRefused).isEqualTo(new Outcome.Refused(Refusal.INVALID_JD));
+
+        Outcome llmRefused = new CvCheckService(slots(new LlmJsonResult.Answered(
+                "{\"isCv\":true,\"notCvReason\":\"\",\"isValidJd\":false,"
+                        + "\"notJdReason\":\"Nội dung không phải mô tả công việc hợp lệ.\",\"overallScore\":0}",
+                "m", 1, 1)))
+                .check(SAMPLE_CV, "Đây là một đoạn văn bản khá dài nhưng hoàn toàn không phải mô tả công việc tuyển dụng.");
+        assertThat(llmRefused).isEqualTo(
+                new Outcome.Refused(Refusal.INVALID_JD, "Nội dung không phải mô tả công việc hợp lệ."));
+    }
+
+    @Test
     void anAnswerWithoutScoreIsUnavailable() {
         Outcome outcome = new CvCheckService(slots(new LlmJsonResult.Answered("{}", "m", 1, 1)))
-                .check(SAMPLE_CV, "JD text");
+                .check(SAMPLE_CV, SAMPLE_JD);
         assertThat(outcome).isEqualTo(new Outcome.Refused(Refusal.UNAVAILABLE));
     }
 
     @Test
     void quotaIsBusyAndBlockIsBlocked() {
         assertThat(new CvCheckService(slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED)))
-                .check(SAMPLE_CV, "JD text")).isEqualTo(new Outcome.Refused(Refusal.BUSY));
+                .check(SAMPLE_CV, SAMPLE_JD)).isEqualTo(new Outcome.Refused(Refusal.BUSY));
         assertThat(new CvCheckService(slots(new LlmJsonResult.Blocked("SAFETY")))
-                .check(SAMPLE_CV, "JD text")).isEqualTo(new Outcome.Refused(Refusal.BLOCKED));
+                .check(SAMPLE_CV, SAMPLE_JD)).isEqualTo(new Outcome.Refused(Refusal.BLOCKED));
     }
 }

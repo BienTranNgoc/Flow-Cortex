@@ -79,6 +79,11 @@ function createCvCheckError(status: number, errorDetail: string): CvCheckError {
     if (errorDetail.includes('cv-check-blocked')) {
       return new CvCheckError(errorDetail, 422, 'cv-check-blocked');
     }
+    if (errorDetail.includes('cv-invalid-jd')) {
+      const idx = errorDetail.indexOf('cv-invalid-jd');
+      const reason = errorDetail.slice(idx + 'cv-invalid-jd'.length).replace(/^:\s*/, '').trim();
+      return new CvCheckError(reason, 422, 'cv-invalid-jd');
+    }
     const idx = errorDetail.indexOf('cv-not-a-cv');
     const reason =
       idx >= 0 ? errorDetail.slice(idx + 'cv-not-a-cv'.length).replace(/^:\s*/, '').trim() : '';
