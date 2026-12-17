@@ -20,7 +20,7 @@ from pydantic import ValidationError
 
 from ..contracts.media_control_request import MediaControlRequest
 from ..contracts.media_control_response import MediaControlResponse
-from ..errors import StaleDelivery
+from ..errors import StaleDelivery, TransientError
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ CONTROL_REPLY_PREFIX = "provider.control.reply."
 DEFAULT_POLL_INTERVAL_SECONDS = 5.0
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 5.0
 DEFAULT_RECONNECT_BACKOFF_SECONDS = 0.5
+DEFAULT_INITIAL_CHECK_TIMEOUT_SECONDS = 180.0
 
 Decision = Literal["continue", "cancel_sibling_failed", "cancel_run", "discard_stale"]
 
@@ -53,6 +54,7 @@ class ControlConfig:
     poll_interval_seconds: float = DEFAULT_POLL_INTERVAL_SECONDS
     request_timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS
     reconnect_backoff_seconds: float = DEFAULT_RECONNECT_BACKOFF_SECONDS
+    initial_check_timeout_seconds: float = DEFAULT_INITIAL_CHECK_TIMEOUT_SECONDS
 
 
 @dataclass
@@ -96,7 +98,12 @@ class JobControlSession:
         self._poll_thread: threading.Thread | None = None
 
     def await_initial(self) -> Decision:
-        """Poll until the backend returns a valid initial control decision."""
+        """Poll until the backend returns a valid initial control decision.
+
+        Gives up with a TransientError once `initial_check_timeout_seconds` have passed without
+        one, so a down control listener returns the job to the broker instead of hanging it.
+        """
+        deadline = time.monotonic() + self._client.initial_check_timeout_seconds
         while True:
             self._abort.check()
             if self._closed.is_set():
@@ -108,6 +115,11 @@ class JobControlSession:
             except ControlClientClosed:
                 raise
             except Exception as exc:
+                if time.monotonic() >= deadline:
+                    raise TransientError(
+                        f"control check unavailable for job {self._job_id} after "
+                        f"{self._client.initial_check_timeout_seconds:g}s: {exc}"
+                    ) from exc
                 log.warning(
                     "Initial control check failed, retrying: runId=%s jobId=%s attempt=%s err=%s",
                     self._run_id,
@@ -263,6 +275,10 @@ class ControlClient:
     @property
     def reconnect_backoff_seconds(self) -> float:
         return self._config.reconnect_backoff_seconds
+
+    @property
+    def initial_check_timeout_seconds(self) -> float:
+        return self._config.initial_check_timeout_seconds
 
     def start(self) -> None:
         with self._lock:

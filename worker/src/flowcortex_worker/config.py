@@ -45,3 +45,5 @@ class Settings(StateSettings):
     s3_secret_key: SecretStr
     worker_id: str = Field(default_factory=socket.gethostname, min_length=1)
     heartbeat_seconds: float = Field(default=30.0, gt=0)
+    # How long a video job waits for the backend's first control decision before it is returned.
+    control_initial_check_timeout_seconds: float = Field(default=180.0, gt=0)

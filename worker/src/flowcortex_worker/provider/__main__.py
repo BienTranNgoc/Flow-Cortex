@@ -141,6 +141,7 @@ def main() -> int:
             ControlConfig(
                 amqp_url=settings.amqp_url.get_secret_value(),
                 worker_id=settings.worker_id,
+                initial_check_timeout_seconds=settings.control_initial_check_timeout_seconds,
             )
         )
         control_client.start()
