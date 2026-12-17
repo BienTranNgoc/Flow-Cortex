@@ -1,12 +1,39 @@
 import type {
   Edge,
+  ParamField,
   Problem,
+  StepType,
   WorkflowGraphResponse,
   WorkflowReadinessResponse,
   WorkflowResponse,
   WorkflowStepResponse,
 } from '@flow-cortex/api-client';
+import snapshot from '../../../../contracts/step-param-schemas.json';
 import type { FakeReply, RecordedCall } from '../../test/fakeApi';
+
+interface SnapshotType {
+  declared: boolean;
+  closed: boolean;
+  fields: unknown;
+  pinRequired: boolean;
+}
+
+/** Every step type of `contracts/step-param-schemas.json`, in the wire shape of `GET /api/v1/step-types`. */
+export function snapshotStepTypes(): StepType[] {
+  return Object.entries(snapshot.types as Record<string, SnapshotType>).map(([type, entry]) => ({
+    type,
+    schema: {
+      declared: entry.declared,
+      closed: entry.closed,
+      fields: structuredClone(entry.fields) as ParamField[],
+    },
+    pin: { models: [], tiers: [], required: entry.pinRequired },
+    prices: null as unknown as StepType['prices'],
+  }));
+}
+
+/** What the step-types read answers: the types, a failure, or no answer at all. */
+export type StepTypesAnswer = StepType[] | 'error' | 'pending';
 
 /** A step as a test states it; the stub fills in the rest of the wire shape. */
 export interface StepSeed {
@@ -28,6 +55,8 @@ export interface BuilderApiOptions {
   problems?: Problem[];
   /** What the readiness read reports; defaults to ready with every type available. */
   readiness?: WorkflowReadinessResponse;
+  /** What the step-types read answers; defaults to the 39 types of the contract snapshot. */
+  stepTypes?: StepTypesAnswer;
   /** The workflow's status and cost line, for the publish tests. */
   status?: 'draft' | 'published';
   estimatedCredits?: number;
@@ -51,6 +80,8 @@ export interface BuilderApi {
     steps: StepSeed[];
     problems: Problem[];
     readiness: WorkflowReadinessResponse;
+    /** What the step-types read answers now; a test may change it before a Retry. */
+    stepTypes: StepTypesAnswer;
     /** The version id members run, as the pointer move last set it. */
     pointerId: string | undefined;
   };
@@ -77,6 +108,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     readiness: structuredClone(
       options.readiness ?? { ready: true, faults: [], unavailableTypes: [] },
     ),
+    stepTypes: options.stepTypes ?? snapshotStepTypes(),
   };
   let created = 0;
 
@@ -160,6 +192,11 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
       };
     }
     if (path === `${WORKFLOW_PATH}/readiness`) return { status: 200, body: state.readiness };
+    if (path === '/api/v1/step-types') {
+      return state.stepTypes === 'error'
+        ? { status: 500, body: { status: 500 } }
+        : { status: 200, body: state.stepTypes };
+    }
     if (path === '/api/v1/capabilities') {
       return {
         status: 200,
@@ -291,6 +328,9 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       };
       calls.push(call);
+      if (call.path === '/api/v1/step-types' && state.stepTypes === 'pending') {
+        await new Promise<never>(() => undefined);
+      }
       const reply = (await options.override?.(call)) ?? respond(call);
       return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
         status: reply.status,

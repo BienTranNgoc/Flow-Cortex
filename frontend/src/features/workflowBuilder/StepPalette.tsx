@@ -6,7 +6,8 @@ import { useModalDialog } from '../../lib/useModalDialog';
 import { useCapabilitiesQuery } from '../workflow/useCapabilities';
 import type { Refusal } from './builderErrors';
 import { RefusalLine } from './RefusalLine';
-import { STEP_CATALOG, stepTypeLabel, type StepGroup } from './stepCatalog';
+import { paletteEntries, stepTypeLabel, type StepGroup } from './stepCatalog';
+import { useStepTypes } from './useStepTypes';
 import './WorkflowBuilderPage.css';
 
 const GROUP_ORDER: readonly StepGroup[] = ['basic', 'media', 'ai', 'review'];
@@ -38,6 +39,7 @@ export function StepPalette({
 }: Readonly<StepPaletteProps>) {
   const { t } = useTranslation();
   const capabilities = useCapabilitiesQuery();
+  const stepTypes = useStepTypes();
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -48,9 +50,11 @@ export function StepPalette({
   // An unknown answer (error) offers everything: the server still refuses at start.
   const mediaOff = capabilities.data?.mediaEnabled === false;
   const needle = search.trim().toLowerCase();
+  // The server's list in display order; while it is unknown (pending or failed) the display table.
+  const serverTypes = useMemo(() => stepTypes.types?.map((entry) => entry.type), [stepTypes.types]);
   const visible = useMemo(
     () =>
-      STEP_CATALOG.filter((entry) => {
+      paletteEntries(serverTypes).filter((entry) => {
         if (mediaOff && entry.remote) return false;
         if (!needle) return true;
         return (
@@ -58,7 +62,7 @@ export function StepPalette({
           stepTypeLabel(t, entry.type).toLowerCase().includes(needle)
         );
       }),
-    [mediaOff, needle, t],
+    [serverTypes, mediaOff, needle, t],
   );
 
   // Each opening starts from an empty search and no typed name.
@@ -111,12 +115,22 @@ export function StepPalette({
           />
         </div>
       </div>
-      {capabilities.isPending ? (
+      {capabilities.isPending || stepTypes.isPending ? (
         <BusyRegion label={t('workflowBuilder.page.loading')}>
           <Skeleton shape="row" count={3} />
         </BusyRegion>
       ) : (
         <>
+          {stepTypes.isError && (
+            <div className="wb-refusal-row">
+              <p role="alert" className="wb-refusal">
+                {t('workflowBuilder.palette.typesFailed')}
+              </p>
+              <button type="button" onClick={() => void stepTypes.refetch()}>
+                {t('workflowBuilder.palette.typesRetry')}
+              </button>
+            </div>
+          )}
           <output className="wb-palette__count">
             {visible.length > 0
               ? t('workflowBuilder.palette.count', { count: visible.length })

@@ -1,10 +1,20 @@
-import { useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@flow-cortex/api-client';
 import type { ProblemKind, WorkflowStepResponse } from '@flow-cortex/api-client';
-import { stepEditBody, storedConfig, type StepEditBody, type StepEditFields } from './builderApi';
-import { mapRefusal, type RefusalText, type Refusal } from './builderErrors';
+import { BusyRegion } from '../../app/BusyRegion';
+import { Skeleton } from '../../app/Skeleton';
+import {
+  stepEditBody,
+  storedConfig,
+  type StepConfig,
+  type StepEditBody,
+  type StepEditFields,
+} from './builderApi';
+import { mapRefusal, type FieldRefusal, type RefusalText, type Refusal } from './builderErrors';
 import { FieldConflict } from './FieldConflict';
+import { ParamForm, type ParamFormResult } from './ParamForm';
+import { checkConfig } from './paramRules';
 import { ProblemLines } from './ProblemLines';
 import { ReferencePicker, type PickerStep } from './ReferencePicker';
 import { RefusalLine } from './RefusalLine';
@@ -13,6 +23,7 @@ import { StepConfigJson } from './StepConfigJson';
 import { configText, parseConfigText } from './stepConfigText';
 import type { StepReader } from './stepReaders';
 import { useAutosave, type SaveOutcome } from './useAutosave';
+import { useStepTypes } from './useStepTypes';
 import type { DraftValues, StepDraft } from './useUnsavedDrafts';
 import { useBeforeUnloadGuard } from './useBeforeUnloadGuard';
 import { useFieldBaseline } from './useFieldBaseline';
@@ -63,6 +74,15 @@ interface StepPanelProps {
 // The head of `{step:HEAD...}`: an order or a name, up to the path or the closing brace.
 const REFERENCE_HEAD = /^\{step:([^.[\]{}]*)/;
 
+/** Keys the form never draws as a field: the file-reference list (P2b) and the pins (P3). */
+const UNDRAWN = new Set(['outputInputs', 'model', 'tier']);
+
+/** Whether the form has a control or a message for a server path: its top-level key is a drawn field. */
+const isDrawn = (path: string, declared: ReadonlySet<string>) => {
+  const key = path.split(/[.[]/)[0] ?? path;
+  return declared.has(key) && !UNDRAWN.has(key);
+};
+
 /** Name, input reference and raw settings of one step; Save sends only what changed. */
 export function StepPanel({
   step,
@@ -92,6 +112,7 @@ export function StepPanel({
   const nameRef = useRef<HTMLInputElement>(null);
   const refRef = useRef<HTMLInputElement>(null);
   const configRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const lastBody = useRef<StepEditBody | null>(null);
 
   const storedName = step.name ?? '';
@@ -100,18 +121,55 @@ export function StepPanel({
   const [name, setName] = useState(draft?.values.name ?? storedName);
   const [inputRef, setInputRef] = useState(draft?.values.inputRef ?? storedRef);
   const [text, setText] = useState(draft?.values.config ?? storedText);
+  // The form restarts from the text whenever the text changes from outside it (Advanced, a conflict).
+  const [formEpoch, setFormEpoch] = useState(0);
+  // A form field holds a value the server would refuse: nothing is sent until it is fixed.
+  const [formBad, setFormBad] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(draft?.refusal ?? null);
   const [readers, setReaders] = useState<StepReader[]>([]);
   const [gone, setGone] = useState(false);
   const [sessionLost, setSessionLost] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  const stepTypes = useStepTypes();
+  const entry = stepTypes.lookup(step.type);
+  const schema = entry?.schema.declared ? entry.schema : undefined;
+  let settingsView: 'form' | 'pending' | 'failed' | 'json' = 'json';
+  if (schema) settingsView = 'form';
+  else if (stepTypes.isPending) settingsView = 'pending';
+  else if (stepTypes.isError) settingsView = 'failed';
+
+  /** A change of the text that did not come from the form: the form starts over from it. */
+  const setTextFromOutside = useCallback((next: string) => {
+    setText(next);
+    setFormBad(false);
+    setFormEpoch((epoch) => epoch + 1);
+  }, []);
+  const onFormChange = ({ ok, value }: ParamFormResult) => {
+    setText(configText(value));
+    setFormBad(!ok);
+  };
+
   const parsed = parseConfigText(text);
+  // The form starts from the last text that parsed, so half-typed JSON in Advanced does not blank it.
+  const lastParsed = useRef<StepConfig>({});
+  if (parsed.ok) lastParsed.current = parsed.value;
   // Compared in the form the server stores, so a compact or padded entry is not a conflict once saved.
   const typedConfig = parsed.ok ? configText(parsed.value) : text;
+  // Derived from the config itself, so it holds however the text arrived (form, Advanced, a kept
+  // draft). A config that is still the stored one is not sent, so it never blocks the other fields.
+  const configInvalid =
+    schema !== undefined &&
+    parsed.ok &&
+    typedConfig !== storedText &&
+    checkConfig(schema.fields, parsed.value, schema.closed).some(
+      (fault) => !fault.path.startsWith('outputInputs'),
+    );
+  const configOk = parsed.ok && !formBad && !configInvalid;
   const nameConflict = useFieldBaseline(storedName, name.trim(), setName);
   const refConflict = useFieldBaseline(storedRef, inputRef.trim(), setInputRef);
-  const configConflict = useFieldBaseline(storedText, typedConfig, setText);
+  const configConflict = useFieldBaseline(storedText, typedConfig, setTextFromOutside);
   const conflicted = Boolean(
     nameConflict.conflict !== null ||
     refConflict.conflict !== null ||
@@ -119,7 +177,10 @@ export function StepPanel({
   );
 
   const unsent =
-    name.trim() !== storedName || inputRef.trim() !== storedRef || typedConfig !== storedText;
+    name.trim() !== storedName ||
+    inputRef.trim() !== storedRef ||
+    typedConfig !== storedText ||
+    formBad;
   useBeforeUnloadGuard(unsent);
 
   const unsavedText = () =>
@@ -176,7 +237,7 @@ export function StepPanel({
 
   /** The changed keys of every field, or of `only` when one conflicting field is settled. */
   const changedBody = (only?: Field): StepEditBody | null => {
-    if (!parsed.ok) return null;
+    if (!configOk || !parsed.ok) return null;
     const next: StepEditFields = {};
     if (!only || only === 'name') next.name = name.trim();
     if (!only || only === 'inputRef') next.inputRef = inputRef.trim();
@@ -200,8 +261,8 @@ export function StepPanel({
   // Invalid JSON, an open conflict, a lost session or a vanished step is never sent.
   const autosave = useAutosave({
     dirty: unsent,
-    valid: parsed.ok && !conflicted && !sessionLost && !gone,
-    signature: JSON.stringify([name, inputRef, text]),
+    valid: configOk && !conflicted && !sessionLost && !gone,
+    signature: JSON.stringify([name, inputRef, text, formBad]),
     send: sendChanged,
     resend,
     onDetached,
@@ -213,7 +274,7 @@ export function StepPanel({
 
   /** Settles one conflicting field with the typed text. */
   const save = (only: Field) => {
-    if (!parsed.ok || saving || sessionLost || gone) return;
+    if (!configOk || saving || sessionLost || gone) return;
     void autosave.submit(() => sendChanged(only));
   };
 
@@ -244,13 +305,36 @@ export function StepPanel({
       ? null
       : refusal;
 
+  // With the form, a rule line of this step goes under the field it names; the other config
+  // refusals go above the form, except the plain "not an object" one, which belongs to Advanced.
+  const declaredKeys = new Set(schema?.fields.map((field) => field.key));
+  const configEntries =
+    settingsView === 'form'
+      ? (refusal?.fields.filter((entry) => entry.field === 'config') ?? [])
+      : [];
+  const isPlaced = (entry: FieldRefusal) =>
+    entry.configFault !== undefined &&
+    entry.order === order &&
+    isDrawn(entry.configFault.path, declaredKeys);
+  const placed = configEntries.filter(isPlaced);
+  const serverFaults = placed.flatMap((entry) => entry.configFault ?? []);
+  const unplaced = configEntries.find((entry) => !isPlaced(entry));
+  const notObject = unplaced?.key === `${KEY}configNotObject`;
+  const aboveForm = notObject ? undefined : unplaced;
+  const jsonRefusal = settingsView === 'form' ? (notObject ? unplaced : undefined) : configRefusal;
+  // A problem the member can only fix in the JSON opens Advanced by itself.
+  const advancedShown =
+    advancedOpen || !parsed.ok || jsonRefusal !== undefined || configConflict.conflict !== null;
+
   // Focus follows the refusal: the notice for a vanished step, else the field it concerns.
   useEffect(() => {
     if (!refusal) return;
     if (gone) noticeRef.current?.focus();
     else if (nameRefusal) nameRef.current?.focus();
     else if (refRefusal) refRef.current?.focus();
-    else if (configRefusal) configRef.current?.focus();
+    else if (placed.length > 0) {
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    } else if (configRefusal) configRef.current?.focus();
     // Only a new refusal moves focus, never a re-render of the same one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refusal, gone]);
@@ -272,6 +356,30 @@ export function StepPanel({
       openPicker();
     }
   };
+
+  const configJson = (
+    <StepConfigJson
+      text={text}
+      onChange={setTextFromOutside}
+      problem={parsed.ok ? null : parsed.problem}
+      refusal={jsonRefusal}
+      fieldRef={configRef}
+      readOnly={gone}
+      conflictId={configConflict.conflict !== null ? `${headingId}-config-conflict` : undefined}
+    >
+      {configConflict.conflict !== null && (
+        <FieldConflict
+          id={`${headingId}-config-conflict`}
+          theirs={configConflict.conflict}
+          onKeepMine={() => {
+            configConflict.keepMine();
+            save('config');
+          }}
+          onUseTheirs={configConflict.useTheirs}
+        />
+      )}
+    </StepConfigJson>
+  );
 
   const describe = (error: boolean, errorId: string, conflictId: string, conflict: boolean) =>
     [error ? errorId : undefined, conflict ? conflictId : undefined].filter(Boolean).join(' ') ||
@@ -386,27 +494,57 @@ export function StepPanel({
           />
         )}
       </div>
-      <StepConfigJson
-        text={text}
-        onChange={setText}
-        problem={parsed.ok ? null : parsed.problem}
-        refusal={configRefusal}
-        fieldRef={configRef}
-        readOnly={gone}
-        conflictId={configConflict.conflict !== null ? `${headingId}-config-conflict` : undefined}
-      >
-        {configConflict.conflict !== null && (
-          <FieldConflict
-            id={`${headingId}-config-conflict`}
-            theirs={configConflict.conflict}
-            onKeepMine={() => {
-              configConflict.keepMine();
-              save('config');
-            }}
-            onUseTheirs={configConflict.useTheirs}
+      {settingsView === 'pending' && (
+        <BusyRegion label={t('workflowBuilder.form.loading')}>
+          <Skeleton shape="row" count={3} />
+        </BusyRegion>
+      )}
+      {settingsView === 'failed' && (
+        <div role="alert" className="wb-refusal-row">
+          <p className="wb-refusal">{t('workflowBuilder.form.catalogFailed')}</p>
+          <button type="button" onClick={() => void stepTypes.refetch()}>
+            {t('workflowBuilder.form.catalogRetry')}
+          </button>
+        </div>
+      )}
+      {settingsView === 'form' && schema && (
+        <div ref={formRef} className="wb-params-region">
+          <RefusalLine refusal={aboveForm} />
+          {schema.fields.length === 0 && Object.keys(lastParsed.current).length === 0 && (
+            <p className="wb-params__none">{t('workflowBuilder.form.noSettings')}</p>
+          )}
+          <ParamForm
+            key={formEpoch}
+            type={step.type ?? ''}
+            fields={schema.fields}
+            closed={schema.closed}
+            config={lastParsed.current}
+            onChange={onFormChange}
+            serverFaults={serverFaults}
+            revealAll
+            showOther
+            requiredOnly={false}
+            readOnly={gone}
           />
-        )}
-      </StepConfigJson>
+        </div>
+      )}
+      {settingsView === 'form' || settingsView === 'json' ? (
+        <details
+          className="wb-advanced"
+          open={settingsView === 'json' || advancedShown}
+          onToggle={(event) => {
+            if (settingsView === 'form') setAdvancedOpen(event.currentTarget.open);
+          }}
+        >
+          <summary>{t('workflowBuilder.form.advanced')}</summary>
+          {settingsView === 'form' && (
+            <p className="wb-advanced__hint">{t('workflowBuilder.form.advancedHint')}</p>
+          )}
+          {configJson}
+        </details>
+      ) : (
+        configJson
+      )}
       <div className="wb-dialog__actions">
         <p role="status" aria-live="polite" className="wb-save-status">
           {t(`workflowBuilder.autosave.${autosave.status}`)}
@@ -418,7 +556,7 @@ export function StepPanel({
         )}
         <button
           type="button"
-          disabled={!parsed.ok || saving || conflicted || sessionLost || gone}
+          disabled={!configOk || saving || conflicted || sessionLost || gone}
           aria-busy={saving || undefined}
           onClick={() => flushNow(true)}
         >

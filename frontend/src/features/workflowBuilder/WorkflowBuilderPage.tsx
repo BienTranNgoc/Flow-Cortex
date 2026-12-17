@@ -10,10 +10,12 @@ import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
+import { AddStepDialog } from './AddStepDialog';
 import {
   builderUpdateWorkflow,
   stepRevertBody,
   storedConfig,
+  type StepConfig,
   type StepCreateBody,
   type StepEditBody,
 } from './builderApi';
@@ -44,6 +46,7 @@ import { configText } from './stepConfigText';
 import { draftIsInvalid, useUnsavedDrafts, type DraftValues } from './useUnsavedDrafts';
 import { useBeforeUnloadGuard } from './useBeforeUnloadGuard';
 import { useReadiness } from './useReadiness';
+import { useStepTypes } from './useStepTypes';
 import { useWorkflowGraph } from './useWorkflowGraph';
 import { WorkflowSettings } from './WorkflowSettings';
 import './WorkflowBuilderPage.css';
@@ -134,6 +137,10 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
   }, []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  /** The type chosen in the palette that asks for its required fields first. */
+  const [pendingAdd, setPendingAdd] = useState<{ type: string; name: string | undefined } | null>(
+    null,
+  );
   const [addRefusal, setAddRefusal] = useState<Refusal | null>(null);
   /** The order the next added step takes; null appends. */
   const [insertAt, setInsertAt] = useState<number | null>(null);
@@ -165,7 +172,13 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     rootOf.current.set(id, root);
     liveId.current.set(root, id);
   };
-  const lastAdd = useRef<{ type: string; name: string | undefined } | null>(null);
+  const lastAdd = useRef<{
+    type: string;
+    name: string | undefined;
+    config: StepConfig | undefined;
+  } | null>(null);
+  // One read per page load: the palette, the add dialog and the step panel share it.
+  const stepTypes = useStepTypes();
   const [deleting, setDeleting] = useState<WorkflowStepResponse | null>(null);
   const [deleteRefusal, setDeleteRefusal] = useState<Refusal | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -269,21 +282,48 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     });
   };
 
-  const addStep = async (type: string, name: string | undefined) => {
-    lastAdd.current = { type, name };
+  /** The declared top-level fields a type needs before it can be added; none when its schema is unknown. */
+  const requiredFieldsOf = (type: string) => {
+    const schema = stepTypes.lookup(type)?.schema;
+    if (!schema?.declared) return [];
+    return schema.fields.filter((field) => field.required && field.key !== 'outputInputs');
+  };
+
+  /** Adds at once, or asks for the required fields first when the type has some. */
+  const chooseType = (type: string, name: string | undefined) => {
+    if (requiredFieldsOf(type).length === 0) return void addStep(type, name);
+    setAddRefusal(null);
+    setPendingAdd({ type, name });
+    setPaletteOpen(false);
+  };
+
+  const cancelPendingAdd = () => {
+    setPendingAdd(null);
+    setAddRefusal(null);
+    setPaletteOpen(true);
+  };
+
+  const addStep = async (type: string, name: string | undefined, config?: StepConfig) => {
+    lastAdd.current = { type, name, config };
     setAddRefusal(null);
     try {
-      const base: StepCreateBody = name ? { type, name } : { type };
+      const base: StepCreateBody = {
+        type,
+        ...(name ? { name } : {}),
+        ...(config ? { config } : {}),
+      };
       const body = insertAt === null ? base : { ...base, position: insertAt };
       const created = await add.mutateAsync(body);
       recordCreated(t('workflowBuilder.history.labels.add'), created.id, body);
       setPaletteOpen(false);
+      setPendingAdd(null);
       setInsertAt(null);
       setSelectedId(created.id ?? null);
       setPendingFocus('name');
     } catch (error) {
       if (isForbidden(error)) {
         setPaletteOpen(false);
+        setPendingAdd(null);
         setOwnerOnlyText('');
         return;
       }
@@ -321,7 +361,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
 
   const retryAdd = () => {
     const last = lastAdd.current;
-    if (last) void addStep(last.type, last.name);
+    if (last) void addStep(last.type, last.name, last.config);
   };
 
   const reloadSteps = async () => {
@@ -865,7 +905,20 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         refusal={addRefusal}
         unavailable={readiness.data?.unavailableTypes}
         onClose={() => setPaletteOpen(false)}
-        onChoose={(type, name) => void addStep(type, name)}
+        onChoose={chooseType}
+        onRetry={retryAdd}
+        onReload={() => void reload()}
+      />
+      <AddStepDialog
+        open={pendingAdd !== null}
+        type={pendingAdd?.type ?? ''}
+        fields={pendingAdd ? requiredFieldsOf(pendingAdd.type) : []}
+        busy={add.isPending}
+        refusal={addRefusal}
+        onConfirm={(config) => {
+          if (pendingAdd) void addStep(pendingAdd.type, pendingAdd.name, config);
+        }}
+        onCancel={cancelPendingAdd}
         onRetry={retryAdd}
         onReload={() => void reload()}
       />

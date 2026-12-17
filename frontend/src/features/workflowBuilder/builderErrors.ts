@@ -1,4 +1,7 @@
 import { ApiError } from '@flow-cortex/api-client';
+import i18n from '../../lib/i18n';
+import { faultText, lastKey, paramLabel } from './paramLabels';
+import { parseRefusalLine, type RuleFault } from './paramRules';
 
 /** The write that produced a refusal; the server's 409 carries no code, so this tells its kinds apart. */
 export type BuilderOperation =
@@ -25,6 +28,8 @@ export interface FieldRefusal extends RefusalText {
   field: string;
   /** One-based order in the list the write would produce, for `steps[i]` entries. */
   order?: number | undefined;
+  /** For a `steps[i].config` line of the form `<path>: <CODE> <detail>`: what it says, for the field it names. */
+  configFault?: RuleFault | undefined;
 }
 
 export interface Refusal extends RefusalText {
@@ -51,6 +56,21 @@ const text = (
 
 const isWorkflowOperation = (operation: BuilderOperation) =>
   operation === 'createWorkflow' || operation === 'renameWorkflow';
+
+const translate = i18n.t;
+
+/**
+ * A `steps[i].config` rule line in the UI language: the sentence names the step, the field and the
+ * rule. The server's own line is dropped, so no English reaches a Vietnamese screen.
+ */
+function configEntry(configFault: RuleFault, order: number | undefined): FieldRefusal {
+  const label = paramLabel(translate, '', lastKey(configFault.path));
+  const known = faultText(translate, label, configFault);
+  // The generic sentence already names the field; the others are led by its label.
+  const generic = translate('workflowBuilder.paramErrors.generic', { field: label });
+  const reason = known === generic ? known : `${label}: ${known}`;
+  return { ...text('configAt', undefined, { order, reason }), field: 'config', order, configFault };
+}
 
 function fieldRefusal(
   operation: BuilderOperation,
@@ -80,8 +100,11 @@ function fieldRefusal(
       return operation === 'addStep' || order === undefined
         ? entry('typeRefused')
         : entry('typeRefusedStart', { order });
-    case 'config':
-      return entry(indexed ? 'configRefused' : 'configNotObject');
+    case 'config': {
+      if (!indexed) return entry('configNotObject');
+      const configFault = parseRefusalLine(reason);
+      return configFault ? configEntry(configFault, order) : entry('configRefused');
+    }
     case 'position':
       return entry('positionInvalid', { max: context.max });
     case 'stepIds':
@@ -101,7 +124,8 @@ function withFields(
   return {
     key: first.key,
     params: first.params,
-    serverLine: first.serverLine ?? detail,
+    // A mapped config rule says everything in the UI language; the problem's own detail is English.
+    serverLine: first.configFault ? undefined : (first.serverLine ?? detail),
     fields,
   };
 }
