@@ -47,6 +47,19 @@
     "expandCanvas": "Mở rộng đồ thị",
     "collapseCanvas": "Thu gọn"
   },
+  "run": {
+    "runningTitle": "Đang phân tích CV...",
+    "runningBadge": "Đang chạy",
+    "completedTitle": "Hoàn tất phân tích CV",
+    "completedBadge": "Hoàn tất",
+    "failedTitle": "Phân tích chưa hoàn tất",
+    "failedBadge": "Cần kiểm tra lại",
+    "elapsedAria": "Thời gian chạy",
+    "backToEdit": "Quay lại chỉnh sửa",
+    "newCheck": "Đánh giá CV mới",
+    "stepCounter": "Bước {{current}} / {{total}}",
+    "standaloneBadge": "Đánh giá CV độc lập"
+  },
   "form": {
     "cvTitle": "Hồ sơ CV (Định dạng PDF)",
     "cvPlaceholder": "Dán nội dung văn bản CV vào đây...",

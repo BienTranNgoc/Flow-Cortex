@@ -47,6 +47,19 @@
     "expandCanvas": "Expand diagram",
     "collapseCanvas": "Collapse"
   },
+  "run": {
+    "runningTitle": "Analyzing CV...",
+    "runningBadge": "Running",
+    "completedTitle": "CV Analysis Complete",
+    "completedBadge": "Completed",
+    "failedTitle": "Analysis Incomplete",
+    "failedBadge": "Needs attention",
+    "elapsedAria": "Elapsed time",
+    "backToEdit": "Back to edit",
+    "newCheck": "New CV check",
+    "stepCounter": "Step {{current}} / {{total}}",
+    "standaloneBadge": "Standalone CV review"
+  },
   "form": {
     "cvTitle": "Resume (PDF Format)",
     "cvPlaceholder": "Paste resume text here...",

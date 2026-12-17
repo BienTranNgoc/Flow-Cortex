@@ -74,6 +74,18 @@ const TYPE_PATHS: Record<string, ReactNode> = {
       <path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" />
     </>
   ),
+  evaluate_cv: (
+    <>
+      <rect x="3" y="2" width="10" height="12" rx="1.5" />
+      <path d="M5.5 5.5h5M5.5 8h3M5.5 10.5l1.5 1.5 3-3" />
+    </>
+  ),
+  recommend_jobs: (
+    <>
+      <rect x="2.5" y="5" width="11" height="8.5" rx="1.5" />
+      <path d="M6 5V3.5A1.5 1.5 0 0 1 7.5 2h1A1.5 1.5 0 0 1 10 3.5V5" />
+    </>
+  ),
   generate_storyboard: (
     <>
       <rect x="2" y="3" width="5" height="10" rx="1" />

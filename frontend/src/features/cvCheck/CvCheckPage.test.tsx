@@ -1,10 +1,22 @@
 import { setToken } from '@flow-cortex/api-client';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route } from 'react-router-dom';
 import i18n from '../../lib/i18n';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
 import { CvCheckPage } from './CvCheckPage';
+import { CvCheckRunPage } from './CvCheckRunPage';
+import { clearCvCheckSession } from './cvCheckSession';
 import type { CvCheckReport } from './cvCheckTypes';
+
+function renderCvFlow() {
+  return renderRoute(
+    '/check-cv',
+    '/check-cv',
+    <CvCheckPage />,
+    <Route path="/check-cv/run" element={<CvCheckRunPage />} />,
+  );
+}
 
 const MOCK_REPORT: CvCheckReport = {
   overallScore: 85,
@@ -94,13 +106,14 @@ describe('CvCheckPage', () => {
   });
 
   afterEach(() => {
+    clearCvCheckSession();
     setToken(null);
     vi.unstubAllGlobals();
   });
 
   it('renders heading and PDF dropzone', async () => {
     stubApi(ROUTES);
-    const { queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { queryClient } = renderCvFlow();
     await settled(queryClient);
 
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
@@ -110,7 +123,7 @@ describe('CvCheckPage', () => {
   it('uploads PDF and renders preview frame', async () => {
     stubApi(ROUTES);
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -126,7 +139,7 @@ describe('CvCheckPage', () => {
   it('submits form and displays analysis report score and dimensions', async () => {
     const calls = stubApi(ROUTES);
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -162,7 +175,7 @@ describe('CvCheckPage', () => {
       },
     });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -201,7 +214,7 @@ describe('CvCheckPage', () => {
   ])('shows a specific message for a %i refusal', async (status, body, message) => {
     stubApi({ 'POST /api/v1/cv-check': { status, body } });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -222,7 +235,7 @@ describe('CvCheckPage', () => {
       },
     });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -250,7 +263,7 @@ describe('CvCheckPage', () => {
       'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
     });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -295,7 +308,7 @@ describe('CvCheckPage', () => {
       'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
     });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -338,7 +351,7 @@ describe('CvCheckPage', () => {
       },
     });
     const user = userEvent.setup();
-    const { container, queryClient } = renderRoute('/check-cv', '/check-cv', <CvCheckPage />);
+    const { container, queryClient } = renderCvFlow();
     await settled(queryClient);
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -348,10 +361,14 @@ describe('CvCheckPage', () => {
     await user.click(screen.getByRole('button', { name: /Evaluate CV vs JD|Đánh giá độ phù hợp CV & JD/i }));
     await settled(queryClient);
 
-    const alert = screen.getByRole('alert');
+    const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/Job Description \(JD\) does not look valid|Job Description \(JD\) chưa hợp lệ/i);
     expect(alert).toHaveTextContent('The text does not describe a real job role.');
     expect(alert).not.toHaveTextContent(/PDF does not look like a CV|file PDF này không phải là CV/i);
-    expect(jdBox).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('button', { name: /Back to edit|Quay lại chỉnh sửa/i }));
+    expect(screen.getByRole('textbox', { name: /Job Description|Bản mô tả công việc/i })).toHaveValue(
+      'random joke text',
+    );
   });
 });

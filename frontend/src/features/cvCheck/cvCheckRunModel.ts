@@ -27,8 +27,8 @@ export const CV_STAGE_ORDER: readonly CvStageId[] = [
 const STAGE_GLYPH_TYPE: Readonly<Record<CvStageId, string>> = {
   readPdf: 'generate_script',
   checkAts: 'probe',
-  scoreCv: 'generate_storyboard',
-  findJobs: 'probe',
+  scoreCv: 'evaluate_cv',
+  findJobs: 'recommend_jobs',
 };
 
 export function createIdleTimeline(): CvRunTimeline {
