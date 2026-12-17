@@ -93,6 +93,8 @@ interface FormState {
   readonly raw: Readonly<Record<string, string>>;
   /** JSON fields whose typed text does not parse. */
   readonly badJson: Readonly<Record<string, boolean>>;
+  /** Map fields that currently hold an entry with an empty key. */
+  readonly badMap: Readonly<Record<string, boolean>>;
   /** Top-level keys the member has edited. */
   readonly touched: Readonly<Record<string, boolean>>;
 }
@@ -106,6 +108,7 @@ interface Ctx {
   /** Sets the value at `path`; `raw` sets (string) or drops (null) the typed text of the field. */
   readonly edit: (path: Path, value: unknown, raw?: string | null) => void;
   readonly editJson: (path: Path, source: string) => void;
+  readonly editMap: (path: Path, value: unknown, hasEmptyKey: boolean) => void;
 }
 
 /** The first fault of each path; one message per field. */
@@ -133,6 +136,7 @@ export function ParamForm({
     config,
     raw: {},
     badJson: {},
+    badMap: {},
     touched: {},
   });
   const latest = useRef(state);
@@ -155,7 +159,10 @@ export function ParamForm({
     latest.current = next;
     setState(next);
     onChange({
-      ok: faultsOf(next).length === 0 && Object.keys(next.badJson).length === 0,
+      ok:
+        faultsOf(next).length === 0 &&
+        Object.keys(next.badJson).length === 0 &&
+        Object.keys(next.badMap).length === 0,
       value: next.config,
     });
   };
@@ -172,6 +179,21 @@ export function ParamForm({
       config: setIn(current.config, path, value) as StepConfig,
       raw: nextRaw,
       badJson,
+      badMap: current.badMap,
+      touched: { ...current.touched, [String(path[0])]: true },
+    });
+  };
+
+  const editMap: Ctx['editMap'] = (path, value, hasEmptyKey) => {
+    const current = latest.current;
+    const key = pathKey(path);
+    const badMap = { ...current.badMap };
+    if (hasEmptyKey) badMap[key] = true;
+    else delete badMap[key];
+    commit({
+      ...current,
+      config: setIn(current.config, path, value) as StepConfig,
+      badMap,
       touched: { ...current.touched, [String(path[0])]: true },
     });
   };
@@ -219,7 +241,7 @@ export function ParamForm({
     return server ? faultText(t, label, server) : null;
   };
 
-  const ctx: Ctx = { type, idBase, state, readOnly, message, edit, editJson };
+  const ctx: Ctx = { type, idBase, state, readOnly, message, edit, editJson, editMap };
   const declared = new Set(fields.map((field) => field.key));
   const others = Object.entries(state.config).filter(
     ([key]) => !declared.has(key) && !HIDDEN_KEYS.has(key),
@@ -340,7 +362,8 @@ function Shell({
 
 function TextControl({ field, path, ctx }: Readonly<NodeProps>) {
   const { t } = useTranslation();
-  const wiring = useWiring(path, ctx, `${ctx.idBase}-${pathKey(path)}-counter`);
+  const counterId = field.maxLength !== null ? `${ctx.idBase}-${pathKey(path)}-counter` : undefined;
+  const wiring = useWiring(path, ctx, counterId);
   const stored = getIn(ctx.state.config, path);
   const shown = stored === undefined ? text(field.default) : text(stored);
   const props = {
@@ -361,8 +384,8 @@ function TextControl({ field, path, ctx }: Readonly<NodeProps>) {
       messageId={wiring.messageId}
       message={wiring.message}
       aside={
-        field.maxLength !== null && (
-          <span id={`${wiring.id}-counter`} className="wb-params__counter">
+        counterId !== undefined && (
+          <span id={counterId} className="wb-params__counter">
             {t('workflowBuilder.form.counter', { used: codePoints(shown), max: field.maxLength })}
           </span>
         )
@@ -569,19 +592,16 @@ function ListGroup({ field, path, ctx }: Readonly<NodeProps>) {
         );
         if (withFields) {
           return (
-            <fieldset key={index} className="wb-params__group wb-params__item">
-              <legend>{t('workflowBuilder.form.item', { n: number })}</legend>
-              {isRecord(item) &&
-                field.fields.map((child) => (
-                  <FieldNode
-                    key={child.key}
-                    field={child}
-                    path={[...itemPath, child.key]}
-                    ctx={ctx}
-                  />
-                ))}
+            <ObjectListItem
+              key={index}
+              field={field}
+              path={itemPath}
+              number={number}
+              item={item}
+              ctx={ctx}
+            >
               {remove}
-            </fieldset>
+            </ObjectListItem>
           );
         }
         return (
@@ -598,6 +618,40 @@ function ListGroup({ field, path, ctx }: Readonly<NodeProps>) {
         {t('workflowBuilder.form.addItem')}
       </button>
     </Group>
+  );
+}
+
+/** A list item with declared object fields; shows a type message when the stored item is not an object. */
+function ObjectListItem({
+  field,
+  path,
+  number,
+  item,
+  ctx,
+  children,
+}: Readonly<{
+  field: ParamField;
+  path: Path;
+  number: number;
+  item: unknown;
+  ctx: Ctx;
+  children: ReactNode;
+}>) {
+  const { t } = useTranslation();
+  const wiring = useWiring(path, ctx);
+  return (
+    <fieldset
+      className="wb-params__group wb-params__item"
+      aria-describedby={wiring.message ? wiring.messageId : undefined}
+    >
+      <legend>{t('workflowBuilder.form.item', { n: number })}</legend>
+      <Message id={wiring.messageId} text={wiring.message} />
+      {isRecord(item) &&
+        field.fields.map((child) => (
+          <FieldNode key={child.key} field={child} path={[...path, child.key]} ctx={ctx} />
+        ))}
+      {children}
+    </fieldset>
   );
 }
 
@@ -662,48 +716,56 @@ function MapGroup({ field, path, ctx }: Readonly<NodeProps>) {
 
   const write = (next: Row[]) => {
     setRows(next);
-    const entries = next.filter((row) => row.key !== '');
-    if (entries.length === 0) return ctx.edit(path, field.required ? {} : REMOVE);
-    ctx.edit(
+    if (next.length === 0) return ctx.editMap(path, field.required ? {} : REMOVE, false);
+    const hasEmptyKey = next.some((row) => row.key === '');
+    ctx.editMap(
       path,
-      Object.fromEntries(
-        entries.map((row) => [row.key, row.json ? tryJson(row.value) : row.value]),
-      ),
+      Object.fromEntries(next.map((row) => [row.key, row.json ? tryJson(row.value) : row.value])),
+      hasEmptyKey,
     );
   };
   const change = (id: number, patch: Partial<Row>) =>
     write(rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
 
+  const mapPrefix = `${ctx.idBase}-${pathKey(path)}`;
+
   return (
     <Group field={field} path={path} ctx={ctx}>
-      {rows.map((row, index) => (
-        <div key={row.id} className="wb-params__row">
-          <input
-            type="text"
-            aria-label={t('workflowBuilder.form.rowKey', { n: index + 1 })}
-            value={row.key}
-            readOnly={ctx.readOnly}
-            autoComplete="off"
-            onChange={(event) => change(row.id, { key: event.target.value })}
-          />
-          <input
-            type="text"
-            aria-label={t('workflowBuilder.form.rowValue', { n: index + 1 })}
-            value={row.value}
-            readOnly={ctx.readOnly}
-            autoComplete="off"
-            onChange={(event) => change(row.id, { value: event.target.value })}
-          />
-          <button
-            type="button"
-            disabled={ctx.readOnly}
-            aria-label={t('workflowBuilder.form.removeRow', { n: index + 1 })}
-            onClick={() => write(rows.filter((other) => other.id !== row.id))}
-          >
-            {t('workflowBuilder.form.remove')}
-          </button>
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        const emptyKey = row.key === '';
+        const keyErrorId = `${mapPrefix}-row-${row.id}-key-error`;
+        return (
+          <div key={row.id} className="wb-params__row">
+            <input
+              type="text"
+              aria-label={t('workflowBuilder.form.rowKey', { n: index + 1 })}
+              value={row.key}
+              readOnly={ctx.readOnly}
+              autoComplete="off"
+              aria-invalid={emptyKey || undefined}
+              aria-describedby={emptyKey ? keyErrorId : undefined}
+              onChange={(event) => change(row.id, { key: event.target.value })}
+            />
+            <input
+              type="text"
+              aria-label={t('workflowBuilder.form.rowValue', { n: index + 1 })}
+              value={row.value}
+              readOnly={ctx.readOnly}
+              autoComplete="off"
+              onChange={(event) => change(row.id, { value: event.target.value })}
+            />
+            <button
+              type="button"
+              disabled={ctx.readOnly}
+              aria-label={t('workflowBuilder.form.removeRow', { n: index + 1 })}
+              onClick={() => write(rows.filter((other) => other.id !== row.id))}
+            >
+              {t('workflowBuilder.form.remove')}
+            </button>
+            {emptyKey && <Message id={keyErrorId} text={t('workflowBuilder.form.emptyKey')} />}
+          </div>
+        );
+      })}
       <button
         type="button"
         disabled={ctx.readOnly}

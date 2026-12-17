@@ -4873,6 +4873,30 @@ export interface ParamField {
   fields: ParamField[];
 }
 
+export interface StepFileOutput {
+  name: string;
+  kind: string;
+}
+
+export interface StepFileSlot {
+  key: string;
+  numbered: boolean;
+  min: number;
+  max: number;
+  required: boolean;
+  kinds: string[];
+  runUpload: boolean;
+}
+
+export interface StepFiles {
+  /** @nullable */
+  inputs: StepFileSlot[] | null;
+  /** @nullable */
+  outputs: StepFileOutput[] | null;
+  source: boolean;
+  remoteSourcesOnly: boolean;
+}
+
 export interface StepModelOption {
   modelKey: string;
   providerKey: string;
@@ -4925,6 +4949,7 @@ export interface StepType {
   pin: StepPin;
   /** @nullable */
   prices: StepPriceTable;
+  files: StepFiles;
 }
 
 export type ScheduleListItemFrequency =

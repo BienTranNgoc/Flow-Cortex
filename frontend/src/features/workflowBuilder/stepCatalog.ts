@@ -34,7 +34,6 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('separate_audio', 'media', true),
   entry('render_video', 'media', true),
   entry('compose_dub', 'media', true),
-  // The file-reading video ops run on the media engine; hidden until their file-reference editor exists.
   entry('inspect', 'media', true),
   entry('contact_sheet', 'media', true),
   entry('detect_shots', 'media', true),
@@ -61,37 +60,17 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
 ];
 
 /**
- * The 11 video ops that read a file from an earlier step through `outputInputs`. They cannot be
- * added without a file-reference editor, so the palette hides them.
- */
-export const hiddenUntilFileRefs: ReadonlySet<string> = new Set([
-  'inspect',
-  'contact_sheet',
-  'detect_shots',
-  'still',
-  'flip',
-  'reframe',
-  'derive',
-  'grade_match',
-  'concat_video',
-  'caption_burn',
-  'clean_overlay',
-]);
-
-/**
- * What the palette offers: the server's types in table order minus the hidden set, a type the table
- * does not know after them as a basic, local one. While the server list is unknown (pending or
- * failed) it is the table minus the hidden set.
+ * What the palette offers: the server's types in table order, a type the table does not know after
+ * them as a basic, local one. While the server list is unknown (pending or failed) it is the table.
  */
 export function paletteEntries(
   serverTypes: readonly string[] | undefined,
 ): readonly StepCatalogEntry[] {
-  const shown = (type: string) => !hiddenUntilFileRefs.has(type);
-  if (serverTypes === undefined) return STEP_CATALOG.filter((entry) => shown(entry.type));
+  if (serverTypes === undefined) return STEP_CATALOG;
   const offered = new Set(serverTypes);
   const known = new Set(STEP_CATALOG.map((entry) => entry.type));
   return [
-    ...STEP_CATALOG.filter((entry) => offered.has(entry.type) && shown(entry.type)),
+    ...STEP_CATALOG.filter((entry) => offered.has(entry.type)),
     ...serverTypes.filter((type) => !known.has(type)).map((type) => entry(type, 'basic')),
   ];
 }

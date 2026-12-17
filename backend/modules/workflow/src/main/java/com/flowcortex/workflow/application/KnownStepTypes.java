@@ -66,7 +66,7 @@ import org.hibernate.validator.constraintvalidation.HibernateConstraintValidator
          * The video operations: their handlers read a file by input key ({@code video}, {@code image},
          * {@code clip_N}), never the run upload's {@code media}, so each takes its file from an earlier step.
          */
-        private static final Set<String> FILE_READING_TYPES = Set.of("inspect", "contact_sheet", "detect_shots",
+        static final Set<String> FILE_READING_TYPES = Set.of("inspect", "contact_sheet", "detect_shots",
                 "still", "flip", "reframe", "derive", "grade_match", "concat_video", "caption_burn", "clean_overlay");
 
         @Override

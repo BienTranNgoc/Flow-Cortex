@@ -44,7 +44,34 @@ public class StepTypesView {
      * are empty for a type no catalog row runs; {@code pinRequired} is true when the config needs a {@code model}.
      */
     public record Entry(String type, StepParamSchema schema, List<ModelOption> models, List<String> tiers,
-            PriceTable prices, boolean pinRequired) {
+            PriceTable prices, boolean pinRequired, Files files) {
+    }
+
+    /**
+     * One file input of a step type. {@code key} is the input key, or the prefix of {@code <key>_1..<key>_<max>} when
+     * {@code numbered}; {@code min..max} is the count; {@code kinds} are the accepted file kinds; {@code runUpload} is
+     * true when the run's upload fills the slot if no reference is given.
+     */
+    public record FileSlot(String key, boolean numbered, int min, int max, boolean required, List<String> kinds,
+            boolean runUpload) {
+    }
+
+    /** One file a step type records, with its kind ({@code video}, {@code audio}, {@code image} or {@code json}). */
+    public record FileOutput(String name, String kind) {
+    }
+
+    /**
+     * The files of a step type. A {@code null} list is "not declared", an empty one "none". {@code source} is true for
+     * a remote or ingest step, whose files a file-reading op may take; {@code remoteSourcesOnly} is true for the ops
+     * that take files from such sources only.
+     */
+    public record Files(List<FileSlot> inputs, List<FileOutput> outputs, boolean source, boolean remoteSourcesOnly) {
+    }
+
+    /** The files of {@code type}; {@code sources} are the types that are file sources. */
+    static Files filesOf(String type, Set<String> sources) {
+        return new Files(StepFileInputs.declared(type).orElse(null), StepFileOutputs.outputs(type).orElse(null),
+                sources.contains(type), KnownStepTypes.Validator.FILE_READING_TYPES.contains(type));
     }
 
     private final StepExecutorRegistry registry;
@@ -64,6 +91,8 @@ public class StepTypesView {
         Map<String, List<ModelOption>> models = capabilityModels.runnable(types);
         Map<String, PriceTable> prices = creditAccounts.enabled() ? creditAccounts.priceTables(types) : null;
         Set<String> childTypes = new TreeSet<>(registry.iterateChildTypes());
+        Set<String> sources = new TreeSet<>(registry.remoteTypes());
+        sources.addAll(registry.ingestTypes());
         List<Entry> entries = new ArrayList<>();
         for (String type : types) {
             List<ModelOption> options = models.getOrDefault(type, List.of()).stream()
@@ -73,7 +102,8 @@ public class StepTypesView {
                 schema = withChildTypes(schema, childTypes);
             }
             entries.add(new Entry(type, schema, options, tiersOf(options),
-                    prices == null ? null : sorted(prices.get(type)), PIN_REQUIRED_TYPES.contains(type)));
+                    prices == null ? null : sorted(prices.get(type)), PIN_REQUIRED_TYPES.contains(type),
+                    filesOf(type, sources)));
         }
         return List.copyOf(entries);
     }
