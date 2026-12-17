@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.application;
 
-import com.flowcortex.workflow.application.productvideo.ProductVideoClipPair;
+import com.flowcortex.workflow.application.advideo.AdVideoClipPair;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -18,7 +18,7 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.IterateStepConfig;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.api.RunStartGuard.StepDef;
 import com.flowcortex.workflow.api.RunView;
@@ -253,7 +253,7 @@ public class RunResumption {
     }
 
     /**
-     * Product Video's parallel clips cancel each other: when one fails, the other ends in error with
+     * Ad Video's parallel clips cancel each other: when one fails, the other ends in error with
      * {@code sibling_failed} without ever failing itself. Such a clip is re-armed together with the clip
      * being resumed, as its own next attempt (its earlier charge was refunded), or the run would be
      * re-opened with a clip the arbiter halts on. A clip that failed for its own reason is the member's
@@ -261,7 +261,7 @@ public class RunResumption {
      */
     private Optional<RunStep> parallelClipCompanion(Operation operation, WorkflowRun run, List<RunStep> steps,
             RunStep step) {
-        Optional<RunStep> sibling = ProductVideoClipPair.match(run.getWorkflowId(), steps)
+        Optional<RunStep> sibling = AdVideoClipPair.match(run.getWorkflowId(), steps)
                 .flatMap(pair -> pair.siblingOf(step.getId()))
                 .filter(clip -> clip.getStatus() == RunStepStatus.ERROR);
         if (sibling.isEmpty() || MediaError.Code.SIBLING_FAILED.value().equals(sibling.get().getErrorCode())) {
@@ -282,7 +282,7 @@ public class RunResumption {
      * @throws NotFoundException if the run is not the caller's, or its workflow is no longer visible to them
      * @throws ConflictException if the run is not finished, or a stored object it needs is gone
      * @throws UnprocessableEntityException if {@code fromStepOrder} is not a valid start
-     * @throws LocalizedStatusException 400 for a Product Video run, 503 when workflows or the media engine are off
+     * @throws LocalizedStatusException 400 for a Ad Video run, 503 when workflows or the media engine are off
      */
     public RunView retryRun(UUID callerId, UUID runId, Integer fromStepOrder, boolean acknowledgeCost) {
         if (!workflowEnabled) {
@@ -292,9 +292,9 @@ public class RunResumption {
         WorkflowRun original = workflowRunRepository.findByIdAndOwnerId(runId, callerId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId),
                         "workflow.run.notFound"));
-        if (ProductVideoWorkflow.isProductVideo(original.getWorkflowId())) {
+        if (AdVideoWorkflow.isAdVideo(original.getWorkflowId())) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
-                    new LocalizedMessage("workflow.run.retry.productVideo"));
+                    new LocalizedMessage("workflow.run.retry.adVideo"));
         }
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
         List<StepState> states = steps.stream()

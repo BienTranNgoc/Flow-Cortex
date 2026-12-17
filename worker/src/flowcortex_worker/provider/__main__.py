@@ -85,7 +85,7 @@ def provider_queue() -> str:
 
 
 def _parallel_clips_enabled() -> bool:
-    return os.environ.get("PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED", "false").strip().lower() in {
+    return os.environ.get("AD_VIDEO_PARALLEL_CLIPS_ENABLED", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -362,7 +362,7 @@ def _build_adapter(
         PROVIDER_FIXTURE,
     }:
         raise RuntimeError(
-            "PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED only supports VIDEO_PROVIDER 'wan', "
+            "AD_VIDEO_PARALLEL_CLIPS_ENABLED only supports VIDEO_PROVIDER 'wan', "
             f"'minimax' or 'fixture', got '{configured_video_provider}'"
         )
     if video_enabled and configured_video_provider == PROVIDER_VEO:

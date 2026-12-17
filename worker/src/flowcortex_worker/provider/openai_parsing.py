@@ -10,7 +10,7 @@ from typing import Any, NoReturn
 
 from ..errors import PermanentError, TransientError
 from .adapter import StoryboardArtifact
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 from .openai_transport import (
     _AUTH_ERROR_CODES,
     _MODEL_REJECTION_CODES,
@@ -149,7 +149,7 @@ def _shorten_budget(deadline_monotonic: float | None) -> tuple[float, float] | N
     return shorten_timeout, time.monotonic() + shorten_timeout
 
 
-def _build_shorten_prompt(script: str, payload: ProductAdPayload, is_mc: bool) -> str:
+def _build_shorten_prompt(script: str, payload: AdVideoPayload, is_mc: bool) -> str:
     keep_parts: list[str] = []
     if payload.price and payload.price.strip():
         keep_parts.append(f"price '{payload.price.strip()}'")

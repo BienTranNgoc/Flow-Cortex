@@ -21,8 +21,8 @@ const IMAGE_CARD: CardModel = {
 
 const VIDEO_CARD: CardModel = {
   ...IMAGE_CARD,
-  kind: 'product_video',
-  workflowName: 'Product Video',
+  kind: 'ad_video',
+  workflowName: 'Ad Video',
   product: { productName: 'Phin coffee', description: '', cta: '', price: '45k', promotion: 'Buy 2 get 1' },
 };
 
@@ -96,7 +96,7 @@ describe('ConfirmCard', () => {
     expect(confirms.map((call) => call.body)).toEqual([{ acknowledgeCost: false }, { acknowledgeCost: true }]);
   });
 
-  it('keeps Run off until the Product Video description has text, then sends the edited fields', async () => {
+  it('keeps Run off until the Ad Video description has text, then sends the edited fields', async () => {
     const calls = stubApi({
       [CONFIRM]: { status: 200, body: { runId: 'r1' } },
       'GET /api/v1/chat/conversations/c1/messages': { status: 200, body: [] },
@@ -116,7 +116,7 @@ describe('ConfirmCard', () => {
     await waitFor(() => expect(calls.some((call) => call.path.endsWith('/confirm'))).toBe(true));
     expect(calls.find((call) => call.path.endsWith('/confirm'))?.body).toEqual({
       acknowledgeCost: false,
-      productVideo: {
+      adVideo: {
         productName: 'Phin coffee',
         description: 'Slow-drip Vietnamese coffee',
         price: '45k',

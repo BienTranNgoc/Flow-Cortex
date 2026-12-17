@@ -30,10 +30,10 @@ class ParamValidatorTest {
 
     @Test
     void aWrongTypeIsAProblemAtThePathOfTheValueAcrossNestedObjects() {
-        List<Problem> problems = PROPOSE.validate("{\"workflowId\":5,\"productVideo\":{\"productName\":[]}}");
+        List<Problem> problems = PROPOSE.validate("{\"workflowId\":5,\"adVideo\":{\"productName\":[]}}");
 
         assertThat(problems).extracting(Problem::path)
-                .containsExactlyInAnyOrder("$.workflowId", "$.productVideo.productName");
+                .containsExactlyInAnyOrder("$.workflowId", "$.adVideo.productName");
     }
 
     @Test

@@ -1,0 +1,168 @@
+import { FilmSlate, ImageSquare } from '@phosphor-icons/react';
+import { useTranslation } from 'react-i18next';
+import { formatCredits } from '../../credits/formatCredits';
+import { activeLocale } from '../../../lib/i18n';
+import type { AdVideoTemplateId, VoiceGender } from './adVideoPresets';
+
+interface AdVideoPreviewPanelProps {
+  productName: string;
+  description: string;
+  previewUrl: string | null;
+  templateId?: AdVideoTemplateId;
+  audioMode?: 'voice_bgm' | 'music_only';
+  voiceGender?: VoiceGender;
+  mcLabel?: string | null;
+  mcPreviewUrl?: string | null;
+  backgroundLabel?: string | null;
+  backgroundPreviewUrl?: string | null;
+  imageCount?: number;
+  estimatedCredits?: number | null | undefined;
+  formId?: string;
+  submitLabel?: string;
+  submitDisabled?: boolean;
+  submitBusy?: boolean;
+}
+
+/** Sticky 9:16 live preview, dynamic summary, and primary CTA footer. */
+export function AdVideoPreviewPanel({
+  productName,
+  description,
+  previewUrl,
+  templateId = 'showroom-v1',
+  audioMode = 'voice_bgm',
+  voiceGender = 'male',
+  mcLabel,
+  mcPreviewUrl,
+  backgroundLabel,
+  backgroundPreviewUrl,
+  imageCount = 0,
+  estimatedCredits,
+  formId,
+  submitLabel,
+  submitDisabled = false,
+  submitBusy = false,
+}: Readonly<AdVideoPreviewPanelProps>) {
+  const { t } = useTranslation();
+  const isMc = templateId === 'mc-v1';
+  const musicOnly = !isMc && audioMode === 'music_only';
+  let audioLabel: string;
+  if (musicOnly) {
+    audioLabel = t('workflow.adVideo.audioMusicOnly');
+  } else if (voiceGender === 'female') {
+    audioLabel = t('workflow.adVideo.voiceFemale');
+  } else {
+    audioLabel = t('workflow.adVideo.voiceMale');
+  }
+
+  return (
+    <aside className="pv-preview-panel">
+      <section className="pv-studio-card" aria-label={t('workflow.adVideo.previewHeading')}>
+        <div className="pv-panel-heading">
+          <h2>{t('workflow.adVideo.previewHeading')}</h2>
+          <span className="pv-pill pv-pill--accent">{t('workflow.adVideo.previewBadge')}</span>
+        </div>
+
+        <div className="pv-phone-stage">
+          <div className="pv-phone-frame">
+            {backgroundPreviewUrl && (
+              <>
+                <img
+                  src={backgroundPreviewUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="pv-phone-bg"
+                />
+                <div className="pv-phone-bg-scrim" aria-hidden="true" />
+              </>
+            )}
+            <div className="pv-phone-media">
+              {isMc && mcPreviewUrl && (
+                <img
+                  src={mcPreviewUrl}
+                  alt={mcLabel ?? t('workflow.adVideo.mcLabel')}
+                  className="pv-phone-mc-badge"
+                />
+              )}
+              {previewUrl ? (
+                <img src={previewUrl} alt={t('workflow.adVideo.imagePreviewAlt')} />
+              ) : (
+                <div className="pv-phone-empty">
+                  <ImageSquare size={32} aria-hidden="true" />
+                  <span>{t('workflow.adVideo.previewEmptyImage')}</span>
+                </div>
+              )}
+            </div>
+            <div className="pv-phone-caption">
+              <p className="pv-phone-title">
+                {productName.trim() || t('workflow.adVideo.previewPlaceholderTitle')}
+              </p>
+              <p className="pv-phone-desc">
+                {description.trim() || t('workflow.adVideo.previewPlaceholderDesc')}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <dl className="pv-preview-summary">
+          <div className="pv-preview-row">
+            <dt>{t('workflow.adVideo.previewMetaTemplate')}</dt>
+            <dd>
+              {isMc
+                ? t('workflow.adVideo.previewMetaTemplateMc')
+                : t('workflow.adVideo.previewMetaTemplateShowroom')}
+            </dd>
+          </div>
+          <div className="pv-preview-row">
+            <dt>{t('workflow.adVideo.previewMetaImages')}</dt>
+            <dd>{t('workflow.adVideo.previewMetaImagesValue', { count: imageCount })}</dd>
+          </div>
+          {isMc && mcLabel && (
+            <div className="pv-preview-row">
+              <dt>{t('workflow.adVideo.previewMetaMc')}</dt>
+              <dd>{mcLabel}</dd>
+            </div>
+          )}
+          <div className="pv-preview-row">
+            <dt>{t('workflow.adVideo.previewMetaBg')}</dt>
+            <dd>{backgroundLabel || t('workflow.adVideo.bgAuto')}</dd>
+          </div>
+          <div className="pv-preview-row">
+            <dt>
+              {musicOnly
+                ? t('workflow.adVideo.previewMetaAudio')
+                : t('workflow.adVideo.previewMetaVoice')}
+            </dt>
+            <dd>{audioLabel}</dd>
+          </div>
+        </dl>
+
+        {formId && submitLabel && (
+          <div className="pv-preview-footer">
+            {typeof estimatedCredits === 'number' && (
+              <div className="pv-preview-cost">
+                <span className="pv-preview-cost-label">
+                  {t('workflow.adVideo.wizard.estimatedCostLabel')}
+                </span>
+                <strong className="pv-preview-cost-value">
+                  {t('workflow.adVideo.creditsBadge', {
+                    amount: formatCredits(estimatedCredits, activeLocale()),
+                  })}
+                </strong>
+              </div>
+            )}
+            <button
+              type="submit"
+              form={formId}
+              className="primary-button pv-preview-cta"
+              aria-busy={submitBusy}
+              disabled={submitDisabled}
+            >
+              <FilmSlate size={17} aria-hidden="true" />
+              <span>{submitLabel}</span>
+            </button>
+          </div>
+        )}
+      </section>
+    </aside>
+  );
+}

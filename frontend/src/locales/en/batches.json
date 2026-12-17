@@ -68,7 +68,7 @@
       "name": "Check the name.",
       "concurrency": "Check the number of runs at the same time."
     },
-    "productVideo": "Start Product Video from its own page.",
+    "adVideo": "Start Ad Video from its own page.",
     "credits": "Not enough credits for this batch.",
     "workflowGone": "This workflow is no longer available.",
     "tooManyActive": "You already have 5 unfinished batches. Wait for one to finish or cancel one.",

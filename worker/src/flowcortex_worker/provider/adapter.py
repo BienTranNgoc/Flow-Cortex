@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from ..errors import PermanentError
-from .contracts.provider_job import ProductAdPayload
+from .contracts.provider_job import AdVideoPayload
 
 VendorProbe = Literal["running", "succeeded", "failed", "expired", "gone"]
 
@@ -152,7 +152,7 @@ class VideoAbort(Protocol):
 class ScriptAdapter(Protocol):
     def generate_script(
         self,
-        payload: ProductAdPayload,
+        payload: AdVideoPayload,
         reference_image: bytes | None = None,
         *,
         abort: ScriptAbort | None = None,
@@ -226,7 +226,7 @@ class CapabilityProviderAdapter:
 
     def generate_script(
         self,
-        payload: ProductAdPayload,
+        payload: AdVideoPayload,
         reference_image: bytes | None = None,
         *,
         abort: ScriptAbort | None = None,
@@ -318,7 +318,7 @@ class FixtureProviderAdapter:
 
     def generate_script(
         self,
-        payload: ProductAdPayload,
+        payload: AdVideoPayload,
         reference_image: bytes | None = None,
         *,
         abort: ScriptAbort | None = None,
@@ -365,7 +365,7 @@ class FixtureProviderAdapter:
 
     def generate_speech(self, request: SpeechRequest, abort: Abort) -> SpeechArtifact:
         abort.check()
-        # Capped at the 10 s video (contracts/limits.json productVideoDurationSeconds): the
+        # Capped at the 10 s video (contracts/limits.json adVideoDurationSeconds): the
         # backend fails a longer speech step, and the offline path must still complete a run.
         duration_ms = min(10_000, max(4_000, len(request.script) * 55))
         frames = duration_ms * 16

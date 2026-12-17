@@ -2,7 +2,7 @@ package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.application.MarketplaceQuery.Browse;
 import com.flowcortex.workflow.application.MarketplaceQuery.Sort;
 import com.flowcortex.workflow.domain.Workflow;
@@ -236,9 +236,9 @@ class MarketplaceQueriesIT {
     }
 
     @Test
-    void productVideoLeftOutWhileSwitchedOff() {
+    void adVideoLeftOutWhileSwitchedOff() {
         jdbc.update("UPDATE workflow SET deleted_at = NULL, status = 'published', visibility = 'public',"
-                + " is_shared = true WHERE id = ?", ProductVideoWorkflow.ID);
+                + " is_shared = true WHERE id = ?", AdVideoWorkflow.ID);
         UUID other = catalogue("other", "tts");
 
         MarketplaceQueries off = new MarketplaceQueries(namedJdbc, false, 3);
@@ -248,7 +248,7 @@ class MarketplaceQueriesIT {
         assertThat(browse(off, all)).containsExactly(other);
         assertThat(off.page(all).total()).isEqualTo(1);
         assertThat(off.stats().totalWorkflows()).isEqualTo(1);
-        assertThat(browse(on, all)).containsExactlyInAnyOrder(other, ProductVideoWorkflow.ID);
+        assertThat(browse(on, all)).containsExactlyInAnyOrder(other, AdVideoWorkflow.ID);
     }
 
     @Test

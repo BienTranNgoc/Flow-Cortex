@@ -4,11 +4,15 @@ import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository;
 import com.flowcortex.cvcheck.infrastructure.JobFeedClient;
 import com.flowcortex.cvcheck.infrastructure.JobPosting;
 import com.flowcortex.jobs.api.ClusterJob;
+import com.flowcortex.llm.api.LlmEmbeddingClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,29 +25,72 @@ public class CvJobFeedSyncJob implements ClusterJob {
     private static final Logger LOG = LoggerFactory.getLogger(CvJobFeedSyncJob.class);
     private static final int MAX_WEEKLY_ROLES = 12;
     private static final int LOCK_STRIPES = 64;
+    static final int MAX_EMBED_PER_SYNC = 30;
+    static final Duration EMBED_BUDGET = Duration.ofSeconds(15);
+
+    private static final LlmEmbeddingClient NOOP_EMBEDDING = new LlmEmbeddingClient() {
+        @Override
+        public Optional<float[]> embed(String text, String taskType) {
+            return Optional.empty();
+        }
+
+        @Override
+        public boolean configured() {
+            return false;
+        }
+    };
 
     private final JobFeedClient feedClient;
     private final CvJobPostingRepository repository;
+    private final LlmEmbeddingClient embeddingClient;
     private final Duration interval;
-    /** Longest a caller waits for a stripe held by another role's fetch before it settles for what is stored. */
     private final Duration lockWait;
-    /** A fixed set of locks shared by every role key, so a client-chosen role cannot grow the lock table. */
+    private final Duration embedBudget;
+    private final LongSupplier nanoClock;
     private final ReentrantLock[] locks = new ReentrantLock[LOCK_STRIPES];
 
     @Autowired
     CvJobFeedSyncJob(
             JobFeedClient feedClient,
             CvJobPostingRepository repository,
+            LlmEmbeddingClient embeddingClient,
             @Value("${flowcortex.cvcheck.job-sync-interval:P7D}") Duration interval) {
-        this(feedClient, repository, interval, JobFeedClient.FEED_BUDGET);
+        this(feedClient, repository, embeddingClient, interval, JobFeedClient.FEED_BUDGET);
+    }
+
+    CvJobFeedSyncJob(JobFeedClient feedClient, CvJobPostingRepository repository, Duration interval) {
+        this(feedClient, repository, NOOP_EMBEDDING, interval, JobFeedClient.FEED_BUDGET);
     }
 
     CvJobFeedSyncJob(JobFeedClient feedClient, CvJobPostingRepository repository, Duration interval,
             Duration lockWait) {
+        this(feedClient, repository, NOOP_EMBEDDING, interval, lockWait);
+    }
+
+    CvJobFeedSyncJob(
+            JobFeedClient feedClient,
+            CvJobPostingRepository repository,
+            LlmEmbeddingClient embeddingClient,
+            Duration interval,
+            Duration lockWait) {
+        this(feedClient, repository, embeddingClient, interval, lockWait, EMBED_BUDGET, System::nanoTime);
+    }
+
+    CvJobFeedSyncJob(
+            JobFeedClient feedClient,
+            CvJobPostingRepository repository,
+            LlmEmbeddingClient embeddingClient,
+            Duration interval,
+            Duration lockWait,
+            Duration embedBudget,
+            LongSupplier nanoClock) {
         this.feedClient = feedClient;
         this.repository = repository;
+        this.embeddingClient = embeddingClient;
         this.interval = interval;
         this.lockWait = lockWait;
+        this.embedBudget = embedBudget;
+        this.nanoClock = nanoClock;
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -59,10 +106,10 @@ public class CvJobFeedSyncJob implements ClusterJob {
         return interval;
     }
 
-    /** Covers the worst case of every role waiting out the lock and then the whole feed budget, plus a minute. */
     @Override
     public Duration lease() {
-        return lockWait.plus(JobFeedClient.FEED_BUDGET).multipliedBy(MAX_WEEKLY_ROLES).plusMinutes(1);
+        return lockWait.plus(JobFeedClient.FEED_BUDGET).plus(embedBudget)
+                .multipliedBy(MAX_WEEKLY_ROLES).plusMinutes(1);
     }
 
     public Duration refreshWindow() {
@@ -73,10 +120,6 @@ public class CvJobFeedSyncJob implements ClusterJob {
         return feedClient.configured();
     }
 
-    /**
-     * Refreshes the most recently used roles first, then prunes what the interval has outdated: the roles are read
-     * before the prune, so a role whose rows are about to expire is fetched again rather than forgotten.
-     */
     @Override
     public void run() {
         Instant now = Instant.now();
@@ -91,7 +134,6 @@ public class CvJobFeedSyncJob implements ClusterJob {
                 pruned);
     }
 
-    /** The role's postings synced within the interval, fetched from the providers only when there are none. */
     public List<JobPosting> fetchAndStoreForRole(String roleKey, String roleQuery, String location) {
         return fetchAndStore(roleKey, roleQuery, location, false);
     }
@@ -115,13 +157,38 @@ public class CvJobFeedSyncJob implements ClusterJob {
             }
             List<JobPosting> fetched = feedClient.searchVietnamJobs(roleQuery, location);
             if (!fetched.isEmpty()) {
-                repository.upsertForRole(roleKey, fetched, now);
-                LOG.info("cvcheck.job_feed_role_sync roleKey={} fetched={}", roleKey, fetched.size());
+                List<JobPosting> embedded = embedAll(fetched);
+                repository.upsertForRole(roleKey, embedded, now);
+                LOG.info("cvcheck.job_feed_role_sync roleKey={} fetched={}", roleKey, embedded.size());
+                return embedded;
             }
             return fetched;
         } finally {
             lock.unlock();
         }
+    }
+
+    private List<JobPosting> embedAll(List<JobPosting> postings) {
+        if (!embeddingClient.configured()) {
+            return postings;
+        }
+        long startedNanos = nanoClock.getAsLong();
+        long budgetNanos = embedBudget.toNanos();
+        int embeddedCount = 0;
+        List<JobPosting> result = new ArrayList<>(postings.size());
+        for (JobPosting job : postings) {
+            if (job.embedding() != null
+                    || embeddedCount >= MAX_EMBED_PER_SYNC
+                    || nanoClock.getAsLong() - startedNanos >= budgetNanos) {
+                result.add(job);
+                continue;
+            }
+            embeddedCount++;
+            Optional<float[]> vec = embeddingClient.embed(
+                    CvRagRetriever.jobDocumentText(job), CvRagRetriever.TASK_DOCUMENT);
+            result.add(vec.map(job::withEmbedding).orElse(job));
+        }
+        return result;
     }
 
     private boolean acquire(ReentrantLock lock) {

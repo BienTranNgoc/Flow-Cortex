@@ -21,7 +21,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.StepEdit;
 import com.flowcortex.workflow.api.UpdateWorkflow;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -429,26 +429,26 @@ class WorkflowServiceImplTest {
     }
 
     @Test
-    void theProductVideoWorkflowIsReadOnlyEvenForAnAdmin() {
+    void theAdVideoWorkflowIsReadOnlyEvenForAnAdmin() {
         Caller admin = Caller.admin(CLEO);
-        Workflow productVideo = stored(new Workflow(ProductVideoWorkflow.ID, NIL_OWNER, "Product Video", true));
-        List<WorkflowStep> pvSteps = withSteps(productVideo, "echo");
+        Workflow adVideo = stored(new Workflow(AdVideoWorkflow.ID, NIL_OWNER, "Ad Video", true));
+        List<WorkflowStep> pvSteps = withSteps(adVideo, "echo");
         UUID pvStepId = pvSteps.get(0).getId();
         Workflow other = stored(published(NIL_OWNER, true));
         List<WorkflowStep> otherSteps = withSteps(other, "echo");
 
-        assertThatThrownBy(() -> service.updateWorkflow(admin, productVideo.getId(),
+        assertThatThrownBy(() -> service.updateWorkflow(admin, adVideo.getId(),
                 new UpdateWorkflow("x", "draft"))).isInstanceOf(ConflictException.class)
                 .satisfies(e -> assertThat(((ConflictException) e).getDetail().code())
                         .isEqualTo("workflow.system.readOnly"));
-        assertThatThrownBy(() -> service.deleteWorkflow(admin, productVideo.getId()))
+        assertThatThrownBy(() -> service.deleteWorkflow(admin, adVideo.getId()))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.addStep(admin, productVideo.getId(), new NewStep(null, "echo", null, null)))
+        assertThatThrownBy(() -> service.addStep(admin, adVideo.getId(), new NewStep(null, "echo", null, null)))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.updateStep(admin, productVideo.getId(), pvStepId,
+        assertThatThrownBy(() -> service.updateStep(admin, adVideo.getId(), pvStepId,
                 new StepEdit("x", null, null))).isInstanceOf(ConflictException.class);
-        assertThat(productVideo.getDeletedAt()).isNull();
-        assertThat(productVideo.getName()).isEqualTo("Product Video");
+        assertThat(adVideo.getDeletedAt()).isNull();
+        assertThat(adVideo.getName()).isEqualTo("Ad Video");
         verify(workflowStepRepository, never()).save(any());
 
         service.updateWorkflow(admin, other.getId(), new UpdateWorkflow("renamed", null));
@@ -650,7 +650,8 @@ class WorkflowServiceImplTest {
     }
 
     private static NewStep renderReading(String outputName, boolean optional) {
-        return new NewStep(null, "render_video", null, "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\""
+        return new NewStep(null, "render_video", null, "{\"profile\":\"vertical_ad_v1\","
+                + "\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\""
                 + outputName + "\",\"inputKey\":\"audio\"" + (optional ? ",\"optional\":true" : "") + "}]}");
     }
 
@@ -975,7 +976,7 @@ class WorkflowServiceImplTest {
     void createWorkflowKeepsTheOutputInputsAStepDeclaresOnEarlierSteps() {
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        String config = "{\"label\":\"x\",\"outputInputs\":["
+        String config = "{\"label\":\"x\",\"profile\":\"vertical_ad_v1\",\"outputInputs\":["
                 + "{\"stepOrder\":2,\"outputName\":\"source-audio.wav\",\"inputKey\":\"audio\"},"
                 + "{\"stepOrder\":1,\"outputName\":\"video-details.json\",\"inputKey\":\"details\","
                 + "\"optional\":true}]}";
@@ -1069,6 +1070,104 @@ class WorkflowServiceImplTest {
                                         + "runs inline"));
 
         verify(workflowRepository, never()).save(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private WorkflowServiceImpl serviceKnowingImageGen() {
+        org.springframework.beans.factory.ObjectProvider<StepExecutor> others =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        MediaJobs media = mock(MediaJobs.class);
+        ImageGenStepExecutor imageGen = new ImageGenStepExecutor(
+                mock(com.flowcortex.llm.api.image.ImageGeneration.class), media, new ImageGenProperties(41943040L),
+                DubFixtures.dub(), others);
+        StepExecutorRegistry imageRegistry = new StepExecutorRegistry(List.of(new EchoStepExecutor(),
+                new IngestStepExecutor("ingest_image", "image/", "image", media), imageGen));
+        CapabilityModels imageModels = types -> Map.of("image.gen", List.of(
+                new ModelOption("imagen-4", "fal", null, null, null),
+                new ModelOption("nano-banana", "fal", null, null, null)));
+        when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, imageRegistry,
+                new WorkflowWriteAccess(workflowRepository, imageRegistry,
+                        Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
+                        CatalogFixtures.messages(), imageModels),
+                new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
+                new ServedDefinitions(workflowStepRepository, versionRepository),
+                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+    }
+
+    private static final String IMAGE_FROM_STEP_1 = "{\"model\":\"nano-banana\",\"aspectRatio\":\"auto\","
+            + "\"outputInputs\":[{\"stepOrder\":1,\"outputName\":\"image\",\"inputKey\":\"ref\"}]}";
+
+    @Test
+    void createWorkflowAcceptsAnImageGenStepAloneAndAfterAnIngestStepReadingItsImage() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+
+        WorkflowView alone = imageService.createWorkflow(UUID.randomUUID(), "Draw", false, List.of(
+                new NewWorkflowStep("draw", "image.gen", null, "{\"model\":\"imagen-4\",\"prompt\":\"a fox\"}")));
+        WorkflowView remix = imageService.createWorkflow(UUID.randomUUID(), "Remix", false, List.of(
+                new NewWorkflowStep("upload", "ingest_image", null),
+                new NewWorkflowStep("remix", "image.gen", null, IMAGE_FROM_STEP_1)));
+
+        assertThat(alone.steps()).extracting(step -> step.type()).containsExactly("image.gen");
+        assertThat(remix.steps()).extracting(step -> step.type()).containsExactly("ingest_image", "image.gen");
+    }
+
+    @Test
+    void createWorkflowRefusesABadImageGenConfigAtThatStepsConfigWithTheRuleMessage() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        List<NewWorkflowStep> steps = List.of(
+                new NewWorkflowStep("a", "image.gen", null, "{}"),
+                new NewWorkflowStep("b", "image.gen", null, "{\"model\":\"imagen-4\",\"seed\":5}"),
+                new NewWorkflowStep("c", "image.gen", null, "{\"model\":\"dall-e\"}"),
+                new NewWorkflowStep("d", "image.gen", null, "{\"model\":\"nano-banana\",\"numImages\":5}"),
+                new NewWorkflowStep("e", "image.gen", null, "{\"model\":\"nano-banana\",\"tier\":\"cheap\"}"));
+
+        assertThatThrownBy(() -> imageService.createWorkflow(UUID.randomUUID(), "Bad", false, steps))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .satisfiesExactlyInAnyOrder(
+                                message -> assertThat(message).isEqualTo("steps[0].config model: REQUIRED"),
+                                message -> assertThat(message).startsWith("steps[1].config seed: NOT_TAKEN"),
+                                message -> assertThat(message).startsWith("steps[2].config model: NOT_IN_LIST (")
+                                        .doesNotContain("dall-e"),
+                                message -> assertThat(message)
+                                        .isEqualTo("steps[3].config numImages: OUT_OF_RANGE 1 to 4"),
+                                message -> assertThat(message).startsWith("steps[4].config tier: NOT_TAKEN")));
+
+        verify(workflowRepository, never()).save(any());
+    }
+
+    @Test
+    void appendingAnImageGenStepWithABadConfigIsRefusedAtStepsConfig() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        Workflow workflow = stored(draft(ANA, false));
+        withSteps(workflow, "echo");
+
+        assertThatThrownBy(() -> imageService.addStep(ANA, workflow.getId(),
+                new NewStep(null, "image.gen", null, "{\"model\":\"nano-banana-pro\",\"numImages\":2}")))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .satisfiesExactly(message -> assertThat(message)
+                                .startsWith("steps[1].config numImages: NOT_TAKEN")));
+        verify(workflowStepRepository, never()).save(any());
+    }
+
+    @Test
+    void anInlineTypeThatIsNotImageGenStillRefusesOutputInputsAndTheAllowedListNamesImageGen() {
+        WorkflowServiceImpl imageService = serviceKnowingImageGen();
+        String config = "{\"outputInputs\":[" + entry("1", "\"image\"", "\"a\"") + "]}";
+
+        assertThatThrownBy(() -> imageService.createWorkflow(UUID.randomUUID(), "Mixed", false, List.of(
+                new NewWorkflowStep("upload", "ingest_image", null),
+                new NewWorkflowStep("say", "echo", null, config),
+                new NewWorkflowStep("odd", "image-gen", null))))
+                .isInstanceOfSatisfying(ConstraintViolationException.class, e -> assertThat(e.getConstraintViolations())
+                        .extracting(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                        .containsExactlyInAnyOrder(
+                                "steps[1].config only a remote step reads outputInputs; 'echo' runs inline",
+                                "steps[2].type unknown capability 'image-gen'; allowed: APPROVAL_CHECKPOINT, echo, "
+                                        + "image.gen, ingest_image, qa.review"));
     }
 
     private static final String PROBE_FROM_STEP_1 =

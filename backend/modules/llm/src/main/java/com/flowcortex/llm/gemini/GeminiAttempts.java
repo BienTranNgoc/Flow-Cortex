@@ -2,6 +2,7 @@ package com.flowcortex.llm.gemini;
 
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
+import com.flowcortex.llm.api.LlmTextResult;
 import com.flowcortex.llm.gateway.AttemptResult;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
@@ -63,6 +64,10 @@ final class GeminiAttempts {
         Interpreted(String outcome, LlmJsonResult result, String detail) {
             this(outcome, result, detail, null);
         }
+    }
+
+    /** What reading a 200 plain-text answer came to: the result, telemetry outcome and log detail. */
+    record InterpretedText(String outcome, LlmTextResult result, String detail) {
     }
 
     private record Raw(int status, byte[] body) {
@@ -152,6 +157,43 @@ final class GeminiAttempts {
      */
     static Interpreted interpretSlotJson(String model, byte[] response) {
         return interpretJson(model, response, true);
+    }
+
+    /** Reads a 200 generateContent answer in plain-text mode. */
+    static InterpretedText interpretText(String model, byte[] response) {
+        JsonNode root;
+        try {
+            root = response == null ? JSON.missingNode() : JSON.readTree(response);
+        } catch (JacksonException ex) {
+            return textFailure(Kind.UNUSABLE, " error=malformed_response");
+        }
+        JsonNode usage = root.path("usageMetadata");
+        int inputTokens = usage.path("promptTokenCount").asInt(0);
+        int outputTokens = usage.path("candidatesTokenCount").asInt(0);
+
+        String promptBlock = textOrNull(root.path("promptFeedback").path("blockReason"));
+        JsonNode candidate = root.path("candidates").path(0);
+        String finishReason = textOrNull(candidate.path("finishReason"));
+        String blockReason = promptBlock != null ? promptBlock
+                : finishReason != null && BLOCKING_FINISH_REASONS.contains(finishReason) ? finishReason : null;
+        if (blockReason != null) {
+            return new InterpretedText("blocked", new LlmTextResult.Blocked(blockReason),
+                    " reason=" + blockReason + " input_tokens=" + inputTokens + " output_tokens=" + outputTokens);
+        }
+
+        String text = answerText(candidate);
+        boolean endedNormally = finishReason == null || "STOP".equals(finishReason);
+        if (text == null || !endedNormally) {
+            return textFailure(Kind.UNUSABLE, " finish_reason=" + finishReason + " error=unusable_answer");
+        }
+        String version = textOrNull(root.path("modelVersion"));
+        return new InterpretedText("answered",
+                new LlmTextResult.Answered(text, version == null ? model : version, inputTokens, outputTokens),
+                " input_tokens=" + inputTokens + " output_tokens=" + outputTokens);
+    }
+
+    private static InterpretedText textFailure(Kind kind, String detail) {
+        return new InterpretedText(outcome(kind), new LlmTextResult.Failed(kind), detail);
     }
 
     private static Interpreted interpretJson(String model, byte[] response, boolean handBackText) {

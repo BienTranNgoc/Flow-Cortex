@@ -31,9 +31,10 @@ public class StepExecutorRegistry {
     StepExecutorRegistry(MediaJobs mediaJobs, TranslateStepExecutor translate, TtsStepExecutor tts,
             VendorJobLedger vendorLedger, VendorJobsProperties vendorJobs, WorkflowCallStepExecutor workflowCall,
             LoadTemplateStepExecutor loadTemplate, ConnectorCallStepExecutor connectorCall,
-            DriveReadStepExecutor driveRead, IterateStepExecutor iterate) {
+            DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen,
+            LlmTextStepExecutor llmText) {
         this(withNestedSteps(withDubSteps(executors(mediaJobs, Clock.systemUTC(), vendorLedger, vendorJobs), translate,
-                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate));
+                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen, llmText));
     }
 
     public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
@@ -80,11 +81,14 @@ public class StepExecutorRegistry {
     }
 
     private static List<StepExecutor> withNestedSteps(List<StepExecutor> executors, StepExecutor workflowCall,
-            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate) {
+            StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen,
+            StepExecutor llmText) {
         executors.add(workflowCall);
         executors.add(connectorCall);
         executors.add(driveRead);
         executors.add(iterate);
+        executors.add(imageGen);
+        executors.add(llmText);
         return executors;
     }
 
@@ -128,7 +132,7 @@ public class StepExecutorRegistry {
         return find(type).map(executor -> executor.inputPolicy() != StepExecutor.InputPolicy.RESOLVED).orElse(false);
     }
 
-    /** Whether a Product Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
+    /** Whether a Ad Video run snapshots its product assets onto this step, whether or not the type needs an upload. */
     public boolean snapshotsRunInputs(String type) {
         return find(type).map(StepExecutor::bindsRunInputs).orElse(false);
     }
@@ -154,6 +158,12 @@ public class StepExecutorRegistry {
         return byType.keySet();
     }
 
+    /** Every registered type that may not run now, sorted; a workflow using one is refused at run start. */
+    List<String> unavailableTypes() {
+        return byType.values().stream().filter(executor -> !executor.available()).map(StepExecutor::type).sorted()
+                .toList();
+    }
+
     Set<String> remoteTypes() {
         return byType.keySet().stream().filter(this::isRemote).collect(Collectors.toUnmodifiableSet());
     }
@@ -164,7 +174,13 @@ public class StepExecutorRegistry {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** The step types whose executor runs on the model the catalog resolves for them; none is today. */
+    /** The inline step types that read earlier steps' files through {@code outputInputs}. */
+    Set<String> outputInputTypes() {
+        return byType.values().stream().filter(StepExecutor::readsOutputInputs).map(StepExecutor::type)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The step types whose executor runs on the model the catalog resolves for them. */
     Set<String> modelRoutedTypes() {
         return byType.values().stream().filter(StepExecutor::routesModel).map(StepExecutor::type)
                 .collect(Collectors.toUnmodifiableSet());

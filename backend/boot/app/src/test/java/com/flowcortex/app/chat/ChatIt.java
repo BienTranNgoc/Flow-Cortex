@@ -14,7 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
  * The one application context every chat IT and the run request-key IT share: chat, credits (priced in
- * {@link ChatItSupport}) and Product Video on, the provider and the event seam stubbed. A test that needs a different
+ * {@link ChatItSupport}) and Ad Video on, the provider and the event seam stubbed. A test that needs a different
  * setting flips it at runtime through {@link ChatTestConfig}; a property of its own would build another
  * context, and the 1 GB test heap holds only a handful. {@code MediaJobs} is a spy so a test can count its calls.
  */
@@ -23,7 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @Target(ElementType.TYPE)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "flowcortex.chat.enabled=true",
-        "flowcortex.product-video.enabled=true",
+        "flowcortex.ad-video.enabled=true",
         "flowcortex.credits.enabled=true",
         "flowcortex.workflow.reaper-interval-ms=3600000"})
 @AutoConfigureTestRestTemplate

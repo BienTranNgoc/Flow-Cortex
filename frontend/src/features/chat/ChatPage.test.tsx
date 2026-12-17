@@ -146,11 +146,11 @@ describe('ChatPage new conversation', () => {
     const input = await screen.findByRole('textbox', { name: 'Message' });
     expect(input).toHaveFocus();
     expect(screen.queryByText(/Pick a conversation/)).not.toBeInTheDocument();
-    await userEvent.type(input, 'a product video{Enter}');
+    await userEvent.type(input, 'a ad video{Enter}');
 
     expect(await screen.findByText('opened chat')).toBeInTheDocument();
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
-      firstMessage: { text: 'a product video' },
+      firstMessage: { text: 'a ad video' },
     });
   });
 });
@@ -331,11 +331,11 @@ describe('HomePrompt', () => {
 
     const send = screen.getByRole('button', { name: 'Start chat' });
     expect(send).toBeDisabled();
-    await userEvent.type(screen.getByRole('textbox', { name: 'What do you want to create?' }), 'a product video');
+    await userEvent.type(screen.getByRole('textbox', { name: 'What do you want to create?' }), 'a ad video');
     await userEvent.click(send);
 
     expect(await screen.findByText('opened chat')).toBeInTheDocument();
-    expect(calls[0]?.body).toEqual({ firstMessage: { text: 'a product video' } });
+    expect(calls[0]?.body).toEqual({ firstMessage: { text: 'a ad video' } });
   });
 
   it('shows a refusal in place and keeps the text', async () => {
@@ -348,10 +348,10 @@ describe('HomePrompt', () => {
     renderRoute('/', '/', <HomePrompt />);
 
     const input = screen.getByRole('textbox', { name: 'What do you want to create?' });
-    await userEvent.type(input, 'a product video');
+    await userEvent.type(input, 'a ad video');
     await userEvent.click(screen.getByRole('button', { name: 'Start chat' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Chat is turned off for now.');
-    expect(input).toHaveValue('a product video');
+    expect(input).toHaveValue('a ad video');
   });
 });

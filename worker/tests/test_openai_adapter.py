@@ -26,10 +26,10 @@ import pytest
 from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.provider import openai_adapter
 from flowcortex_worker.provider.adapter import SpeechRequest, StoryboardRequest
-from flowcortex_worker.provider.contracts.provider_job import ProductAdPayload
+from flowcortex_worker.provider.contracts.provider_job import AdVideoPayload
 from flowcortex_worker.runtime import ProcessKilled, ProcessRunner
 
-SAMPLE_PAYLOAD = ProductAdPayload(
+SAMPLE_PAYLOAD = AdVideoPayload(
     productName="Bình giữ nhiệt",
     description="Giữ đồ uống tiện lợi",
     cta="Đặt mua ngay",
@@ -152,7 +152,7 @@ def test_generate_storyboard_returns_two_distinct_visual_prompts(
     assert storyboard.scene_1_prompt.startswith("Vertical hero")
     assert storyboard.scene_2_prompt.startswith("Product-in-use")
     body: dict[str, Any] = captured["body"]
-    assert body["response_format"]["json_schema"]["name"] == "product_ad_storyboard_v1"
+    assert body["response_format"]["json_schema"]["name"] == "ad_video_storyboard_v1"
     assert "Approved Vietnamese script" in body["messages"][1]["content"]
 
 
@@ -285,7 +285,7 @@ def test_generate_script_quotes_confirmed_price_and_promotion_only(
 
     adapter = _adapter()
 
-    priced = ProductAdPayload(
+    priced = AdVideoPayload(
         productName="Bình giữ nhiệt",
         description="Giữ đồ uống tiện lợi",
         cta="Đặt mua ngay",
@@ -297,7 +297,7 @@ def test_generate_script_quotes_confirmed_price_and_promotion_only(
     assert "price: 299.000đ" in user
     assert "promotion: Giảm 10% hôm nay" in user
 
-    bare = ProductAdPayload(
+    bare = AdVideoPayload(
         productName="Bình giữ nhiệt",
         description="Giữ đồ uống tiện lợi",
         cta="Đặt mua ngay",

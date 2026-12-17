@@ -44,15 +44,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Text prices on the rate card, read and changed through the credit port, with credits on. Rows are dated
- * relative to the test's start instant and every {@code text} row is removed after each test, because the
- * Postgres container is shared across IT classes.
+ * relative to the test's start instant and only this test's own model keys are cleaned before and after
+ * each test, because the Postgres container is shared across IT classes.
  */
 @Testcontainers
 @SpringBootTest(properties = "flowcortex.credits.enabled=true")
 class TextPricesIT extends AbstractPostgresBootTest {
 
-    private static final TextModel FLASH = new TextModel("gemini", "gemini-3.8-flash");
-    private static final TextModel LITE = new TextModel("gemini", "gemini-3.5-flash-lite");
+    private static final TextModel FLASH = new TextModel("gemini", "text-prices-it-flash");
+    private static final TextModel LITE = new TextModel("gemini", "text-prices-it-lite");
 
     @Autowired
     private TextPrices textPrices;
@@ -70,12 +70,14 @@ class TextPricesIT extends AbstractPostgresBootTest {
 
     @BeforeEach
     void startInstant() {
+        removeWhatTheTestAdded();
         t0 = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     @AfterEach
     void removeWhatTheTestAdded() {
-        jdbc.update("DELETE FROM rate_card WHERE rate_card_ref = 'text'");
+        jdbc.update("DELETE FROM rate_card WHERE rate_card_ref = 'text' AND model_key IN (?, ?)",
+                FLASH.modelKey(), LITE.modelKey());
     }
 
     private void insertRow(TextModel model, TextDirection direction, String price, String markup, Instant from,
@@ -189,7 +191,7 @@ class TextPricesIT extends AbstractPostgresBootTest {
         assertThatThrownBy(() -> creditAccounts.estimateLines(TextCall.lines(LITE, 1_000, 1_000)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("text")
-                .hasMessageContaining("gemini-3.5-flash-lite");
+                .hasMessageContaining(LITE.modelKey());
     }
 
     @Test

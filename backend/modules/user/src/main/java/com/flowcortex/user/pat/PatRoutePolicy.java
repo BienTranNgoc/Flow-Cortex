@@ -15,7 +15,7 @@ public final class PatRoutePolicy {
             "/api/v1/runs",
             "/api/v1/review-tasks",
             "/api/v1/uploads",
-            "/api/v1/product-videos",
+            "/api/v1/ad-videos",
             "/api/v1/credits");
 
     private static final String IDENTITY = "/api/v1/auth/me";

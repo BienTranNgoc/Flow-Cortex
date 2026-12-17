@@ -55,6 +55,49 @@ class StepExecutorRegistryTest {
     }
 
     @Test
+    void theNewHooksDefaultToNoOutputInputsNoRateLinesAndNoStoredOutputsAndNoRegisteredTypeAnswersYes() {
+        StepExecutor echo = registry.find("echo").orElseThrow();
+
+        assertThat(echo.readsOutputInputs()).isFalse();
+        assertThat(echo.rateLines("{}")).isEmpty();
+        assertThat(echo.registersStoredOutputs()).isFalse();
+        assertThat(registry.outputInputTypes()).isEmpty();
+    }
+
+    @Test
+    void aTypeThatReadsOutputInputsIsListedAsOneAndTheListFollowsTheHook() {
+        StepExecutorRegistry withReader = new StepExecutorRegistry(List.of(inline("echo", true),
+                new StepExecutor() {
+                    @Override
+                    public String type() {
+                        return "reader";
+                    }
+
+                    @Override
+                    public Mode mode() {
+                        return Mode.INLINE;
+                    }
+
+                    @Override
+                    public Duration maxRuntime() {
+                        return Duration.ofSeconds(60);
+                    }
+
+                    @Override
+                    public boolean readsOutputInputs() {
+                        return true;
+                    }
+
+                    @Override
+                    public String execute(StepContext context) {
+                        return context.input();
+                    }
+                }));
+
+        assertThat(withReader.outputInputTypes()).containsExactly("reader");
+    }
+
+    @Test
     void echoAndFailRunInlineAndMediaCapabilitiesRunRemotely() {
         assertThat(registry.find("echo"))
                 .get()
@@ -221,7 +264,7 @@ class StepExecutorRegistryTest {
         var definition = new KnownStepTypes.Definition(List.of(iterate),
                 Stream.concat(withExtra.knownTypes().stream(), Stream.of("iterate")).collect(Collectors.toSet()),
                 Set.of(), Set.of(), withExtra.ingestTypes(), withExtra.iterateChildTypes(), Map.of(),
-                Map.of());
+                withExtra.outputInputTypes(), Map.of());
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Set<ConstraintViolation<KnownStepTypes.Definition>> violations = factory.getValidator().validate(definition);
 

@@ -25,7 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * it at boot, so the test executes the same classpath SQL inside the test transaction, which
  * rolls every seeded and updated row back. Each run step must receive the definition that held
  * its own order when the SQL ran and keep it when the workflow is renumbered afterwards; that the
- * SQL runs before the Product Video renumbering is checked against Flyway's applied history.
+ * SQL runs before the Ad Video renumbering is checked against Flyway's applied history.
  */
 @Testcontainers
 @SpringBootTest
@@ -101,7 +101,7 @@ class RunStepDefinitionSnapshotIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSnapshotIsTakenBeforeAnyMigrationRenumbersProductVideoSteps() {
+    void theSnapshotIsTakenBeforeAnyMigrationRenumbersAdVideoSteps() {
         List<String> applied = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank",
                 String.class);

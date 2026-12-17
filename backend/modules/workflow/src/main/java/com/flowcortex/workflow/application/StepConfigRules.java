@@ -54,6 +54,8 @@ final class StepConfigRules {
         rules.put("drive.read", DriveReadConfig::fault);
         rules.put(IterateStepConfig.TYPE, IterateStepConfig::fault);
         rules.put(FetchVideoConfig.TYPE, FetchVideoConfig::fault);
+        rules.put(ImageGenStepExecutor.TYPE, ImageGenConfig::fault);
+        rules.put(LlmTextStepExecutor.TYPE, LlmTextConfig::fault);
         return Collections.unmodifiableMap(rules);
     }
 }

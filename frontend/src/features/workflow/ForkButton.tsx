@@ -7,21 +7,21 @@ import './workflowActions.css';
 
 interface ForkButtonProps {
   readonly workflow: WorkflowResponse;
-  /** The caller knows which workflow is Product Video (capabilities id or the fixed id). */
-  readonly productVideo: boolean;
+  /** The caller knows which workflow is Ad Video (capabilities id or the fixed id). */
+  readonly adVideo: boolean;
 }
 
 /**
  * Copies a shared workflow into the member's drafts. The button owns its own visibility rule so a
  * refusal's alert stays on screen after a refetch makes the rule false.
  */
-export function ForkButton({ workflow, productVideo }: Readonly<ForkButtonProps>) {
+export function ForkButton({ workflow, adVideo }: Readonly<ForkButtonProps>) {
   const { t } = useTranslation();
   const fork = useForkWorkflow(workflow.id ?? '');
   const problem = fork.isError ? forkProblem(fork.error, t) : undefined;
   const refusedForGood = problem?.effect === 'hide' || problem?.effect === 'gone';
   const canFork =
-    Boolean(workflow.id) && !workflow.owned && workflow.allowFork && !productVideo && !refusedForGood;
+    Boolean(workflow.id) && !workflow.owned && workflow.allowFork && !adVideo && !refusedForGood;
 
   if (!canFork && !problem) return null;
   return (

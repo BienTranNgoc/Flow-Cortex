@@ -35,7 +35,7 @@ def handle(
     result = work / "speakers.json"
     run_engine(
         ENGINE_MODULE,
-        ["--input", str(decoded), "--output", str(result)],
+        ["--input", str(decoded), "--output", str(result), "--work-dir", str(work)],
         processes,
         "diarization_failed",
         SEPARATOR,

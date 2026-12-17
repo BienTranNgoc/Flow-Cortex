@@ -135,6 +135,17 @@ def test_inputs_without_audio_or_media_name_both_keys(tmp_path: Path) -> None:
     assert runner.calls == []
 
 
+def test_the_engine_is_confined_to_the_job_folder(media: dict[str, Path]) -> None:
+    runner = FakeRunner(happy())
+    separate_audio.handle(make_job(), media, runner)
+
+    (call,) = engine_calls(runner)
+    work = media["media"].parent
+    assert call[call.index("--work-dir") + 1] == str(work)
+    assert Path(call[call.index("--input") + 1]).parent == work
+    assert Path(call[call.index("--output-dir") + 1]).parent == work
+
+
 def test_the_audio_input_wins_over_the_bound_upload(tmp_path: Path) -> None:
     audio, upload = tmp_path / "audio", tmp_path / "media"
     audio.write_bytes(b"a")

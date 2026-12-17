@@ -30,11 +30,11 @@ function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
   };
 }
 
-function renderPanel(overrides = {}, productVideo = false) {
+function renderPanel(overrides = {}, adVideo = false) {
   return renderRoute(
     '/',
     '/',
-    <SchedulePanel workflow={workflow(true, overrides)} productVideo={productVideo} />,
+    <SchedulePanel workflow={workflow(true, overrides)} adVideo={adVideo} />,
     <Route path="/workflows/:id/runs/:runId" element={<p>run page</p>} />,
   );
 }
@@ -51,7 +51,7 @@ describe('SchedulePanel', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows only for a text workflow with the flag on, never for another start input, Product Video or the flag off', async () => {
+  it('shows only for a text workflow with the flag on, never for another start input, Ad Video or the flag off', async () => {
     stubApi(routes());
     const text = renderPanel();
     expect(await screen.findByRole('heading', { name: TITLE })).toBeInTheDocument();
@@ -66,10 +66,10 @@ describe('SchedulePanel', () => {
     }
 
     stubApi(routes());
-    const productVideo = renderPanel({}, true);
-    await settled(productVideo.queryClient);
+    const adVideo = renderPanel({}, true);
+    await settled(adVideo.queryClient);
     expect(screen.queryByRole('heading', { name: TITLE })).not.toBeInTheDocument();
-    productVideo.unmount();
+    adVideo.unmount();
 
     stubApi(routes({ [`GET ${FEATURES_URL}`]: { status: 200, body: { schedules: false } } }));
     const off = renderPanel();

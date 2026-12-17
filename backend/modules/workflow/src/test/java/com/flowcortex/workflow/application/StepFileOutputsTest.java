@@ -55,7 +55,7 @@ class StepFileOutputsTest {
         return validator.validate(new KnownStepTypes.Definition(steps,
                         Set.of("fetch_video", "flip", "caption_burn"), Set.of("flip", "caption_burn"),
                         Set.of("fetch_video", "flip", "caption_burn"), Set.of(), Set.of(), StepFileOutputs.all(),
-                        Map.of()))
+                        Set.of(), Map.of()))
                 .stream()
                 .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
                 .toList();
@@ -64,7 +64,8 @@ class StepFileOutputsTest {
     @Test
     void aFlipFeedingCaptionBurnSavesWhenItNamesTheFileFlipRecords() {
         assertThat(violationsOfChain(
-                "{\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"flip.mp4\",\"inputKey\":\"video\"}]}"))
+                "{\"words\":[{\"start\":0,\"end\":1,\"word\":\"a\"}],"
+                + "\"outputInputs\":[{\"stepOrder\":2,\"outputName\":\"flip.mp4\",\"inputKey\":\"video\"}]}"))
                 .isEmpty();
     }
 
@@ -79,6 +80,13 @@ class StepFileOutputsTest {
     void alignAudioDeclaresItsTwoFiles() {
         assertThat(StepFileOutputs.declared("align_audio"))
                 .contains(Set.of("aligned-speech.wav", "alignment-manifest.json"));
+    }
+
+    @Test
+    void imageGenDeclaresTwelveNamesAndNothingPastTheFourthImage() {
+        Set<String> names = StepFileOutputs.declared("image.gen").orElseThrow();
+        assertThat(names).hasSize(12).contains("image-1.png", "image-1.jpg", "image-4.webp")
+                .doesNotContain("image-5.png", "image-0.png");
     }
 
     @Test

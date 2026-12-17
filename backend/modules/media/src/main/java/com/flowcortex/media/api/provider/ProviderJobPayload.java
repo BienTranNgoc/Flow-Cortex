@@ -49,7 +49,7 @@ public final class ProviderJobPayload {
         }
     }
 
-    /** {@code storyboardParams.payload} of a Product Video visual-storyboard step. */
+    /** {@code storyboardParams.payload} of a Ad Video visual-storyboard step. */
     public record Storyboard(
             @NotBlank @Size(max = 8000) String script,
             @NotNull UUID sourceRevisionId,

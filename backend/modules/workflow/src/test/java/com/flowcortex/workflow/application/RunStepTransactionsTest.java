@@ -1,7 +1,9 @@
 package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -13,12 +15,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.api.PricingUnit;
+import com.flowcortex.credit.api.RateLine;
+import com.flowcortex.credit.api.RateQuantity;
+import com.flowcortex.credit.api.TextCall;
+import com.flowcortex.credit.api.TextModel;
 import com.flowcortex.workflow.api.WorkflowRunCompleted;
 import com.flowcortex.workflow.domain.RunStatus;
+import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.RunStepStatus;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -701,5 +710,230 @@ class RunStepTransactionsTest {
         assertThat(transactions.failIdleIterateParents(runId, NOW)).isFalse();
 
         verify(runStepRepository, never()).failIfRunning(any(), any(), anyShort(), any(), any(), any());
+    }
+
+    @Test
+    void chargesOnCompletionSkipsDebitAtClaimAndDebitsRecordedLinesAtComplete() {
+        StepExecutor completionCharged = stubExecutor("llm.text", true, List.of());
+        RunStepTransactions tx = transactionsWith(completionCharged);
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-flash"), 400, 120);
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(stepId, NOW, NOW.plusSeconds(120), "prompt")).thenReturn(1);
+        when(runStepRepository.findById(stepId))
+                .thenReturn(Optional.of(new RunStep(stepId, runId, (short) 1, "llm.text")));
+
+        AtomicBoolean dispatched = new AtomicBoolean();
+        RunStepTransactions.ClaimOutcome outcome = tx.claim(runId, stepId, (short) 1, NOW, NOW.plusSeconds(120),
+                "prompt", () -> dispatched.set(true));
+
+        assertThat(outcome).isEqualTo(RunStepTransactions.ClaimOutcome.DISPATCHED);
+        assertThat(dispatched).isTrue();
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any(), anyList());
+
+        givenStepResult(RunStepStatus.RUNNING, (short) 1);
+        givenTopLevelLineage("llm.text");
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(credits.debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "llm.text", lines)).thenReturn(true);
+        when(runStepRepository.completeIfRunning(stepId, runId, (short) 1, "out", null, NOW)).thenReturn(1);
+        when(runStepRepository.countTopLevelNotCompleted(runId)).thenReturn(0L);
+
+        assertThat(tx.complete(runId, stepId, (short) 1, "out", null, NOW, () -> { }, true, lines)).isTrue();
+
+        verify(credits).debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "llm.text", lines);
+        verify(runStepRepository).completeIfRunning(stepId, runId, (short) 1, "out", null, NOW);
+        assertThat(run.getStatus()).isEqualTo(RunStatus.COMPLETED);
+    }
+
+    @Test
+    void insufficientBalanceAtCompletionFailsStepAndRunWithoutCompleting() {
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-pro"), 1_000, 500);
+        when(credits.enabled()).thenReturn(true);
+        givenStepResult(RunStepStatus.RUNNING, (short) 1);
+        givenTopLevelLineage("llm.text");
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(credits.debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "llm.text", lines)).thenReturn(false);
+        when(runStepRepository.failIfRunning(stepId, runId, (short) 1, "INSUFFICIENT_CREDITS",
+                RunStepTransactions.NOT_ENOUGH_CREDITS, NOW)).thenReturn(1);
+        AtomicBoolean afterAccepted = new AtomicBoolean();
+
+        boolean accepted = transactions.complete(runId, stepId, (short) 1, "out", null, NOW,
+                () -> afterAccepted.set(true), true, lines);
+
+        assertThat(accepted).isFalse();
+        assertThat(afterAccepted).isFalse();
+        verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
+        verify(runStepRepository).failIfRunning(stepId, runId, (short) 1, "INSUFFICIENT_CREDITS",
+                RunStepTransactions.NOT_ENOUGH_CREDITS, NOW);
+        assertThat(run.getStatus()).isEqualTo(RunStatus.ERROR);
+        assertThat(run.getErrorMessage()).isEqualTo(RunStepTransactions.NOT_ENOUGH_CREDITS);
+    }
+
+    @Test
+    void lateOrLostCasCompletionNeverDebitsWallet() {
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-flash"), 200, 50);
+        when(credits.enabled()).thenReturn(true);
+
+        givenStepResult(RunStepStatus.ERROR, (short) 1);
+        assertThat(transactions.complete(runId, stepId, (short) 1, "out", null, NOW, () -> { }, true, lines))
+                .isFalse();
+
+        givenStepResult(RunStepStatus.RUNNING, (short) 2);
+        assertThat(transactions.complete(runId, stepId, (short) 1, "out", null, NOW, () -> { }, true, lines))
+                .isFalse();
+
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any(), anyList());
+        verify(runStepRepository, never()).completeIfRunning(any(), any(), anyShort(), any(), any(), any());
+    }
+
+    @Test
+    void completionCasLossAfterDebitThrowsToRollBackDebitAtomically() {
+        List<RateLine> lines = TextCall.lines(new TextModel("gemini", "gemini-2.5-flash"), 200, 50);
+        when(credits.enabled()).thenReturn(true);
+        givenStepResult(RunStepStatus.RUNNING, (short) 1);
+        givenTopLevelLineage("llm.text");
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(credits.debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "llm.text", lines)).thenReturn(true);
+        when(runStepRepository.completeIfRunning(stepId, runId, (short) 1, "out", null, NOW)).thenReturn(0);
+
+        assertThatThrownBy(() -> transactions.complete(runId, stepId, (short) 1, "out", null, NOW, () -> { },
+                true, lines))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void prePricedRateLinesStepDebitsModelLinesAtClaim() {
+        List<RateLine> imageLines = List.of(new RateLine("image.gen", PricingUnit.PER_IMAGE, "google",
+                "imagen-3", null, new RateQuantity(null, 2L, null, null, null, null, null, null, null)));
+        StepExecutor imageGen = stubExecutor("image.gen", false, imageLines);
+        RunStepTransactions tx = transactionsWith(imageGen);
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(stepId, NOW, NOW.plusSeconds(120), "prompt")).thenReturn(1);
+        when(runStepRepository.findById(stepId)).thenReturn(Optional.of(new RunStep(stepId, runId, (short) 1,
+                "image.gen", null, "{\"model\":\"imagen-3\",\"count\":2}", null)));
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(credits.debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "image.gen", imageLines))
+                .thenReturn(true);
+
+        RunStepTransactions.ClaimOutcome outcome = tx.claim(runId, stepId, (short) 1, NOW, NOW.plusSeconds(120),
+                "prompt", () -> { });
+
+        assertThat(outcome).isEqualTo(RunStepTransactions.ClaimOutcome.DISPATCHED);
+        verify(credits).debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "image.gen", imageLines);
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+    }
+
+    @Test
+    void prePricedRateLinesStepFailsWithInsufficientCreditsWhenBalanceShort() {
+        List<RateLine> imageLines = List.of(new RateLine("image.gen", PricingUnit.PER_IMAGE, "google",
+                "imagen-3", null, new RateQuantity(null, 2L, null, null, null, null, null, null, null)));
+        StepExecutor imageGen = stubExecutor("image.gen", false, imageLines);
+        RunStepTransactions tx = transactionsWith(imageGen);
+        when(credits.enabled()).thenReturn(true);
+        when(runStepRepository.claimPending(stepId, NOW, NOW.plusSeconds(120), "prompt")).thenReturn(1);
+        when(runStepRepository.findById(stepId)).thenReturn(Optional.of(new RunStep(stepId, runId, (short) 1,
+                "image.gen", null, "{\"model\":\"imagen-3\",\"count\":2}", null)));
+        when(workflowRunRepository.findById(runId)).thenReturn(Optional.of(run));
+        when(credits.debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "image.gen", imageLines))
+                .thenReturn(false);
+        when(runStepRepository.failIfRunning(stepId, runId, (short) 1, "INSUFFICIENT_CREDITS",
+                RunStepTransactions.NOT_ENOUGH_CREDITS, NOW)).thenReturn(1);
+        AtomicBoolean dispatched = new AtomicBoolean();
+
+        RunStepTransactions.ClaimOutcome outcome = tx.claim(runId, stepId, (short) 1, NOW, NOW.plusSeconds(120),
+                "prompt", () -> dispatched.set(true));
+
+        assertThat(outcome).isEqualTo(RunStepTransactions.ClaimOutcome.FAILED);
+        assertThat(dispatched).isFalse();
+        assertThat(run.getStatus()).isEqualTo(RunStatus.ERROR);
+        verify(credits).debitForStep(run.getOwnerId(), runId, stepId, (short) 1, "image.gen", imageLines);
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), any());
+    }
+
+    private RunStepTransactions transactionsWith(StepExecutor... executors) {
+        return new RunStepTransactions(runStepRepository, workflowRunRepository, credits, runUpdates, events,
+                childRuns, new StepExecutorRegistry(List.of(executors)));
+    }
+
+    private static StepExecutor stubExecutor(String type, boolean chargesOnCompletion, List<RateLine> rateLines) {
+        return new StepExecutor() {
+            @Override
+            public String type() {
+                return type;
+            }
+
+            @Override
+            public Mode mode() {
+                return Mode.INLINE;
+            }
+
+            @Override
+            public Duration maxRuntime() {
+                return Duration.ofSeconds(30);
+            }
+
+            @Override
+            public boolean chargesOnCompletion() {
+                return chargesOnCompletion;
+            }
+
+            @Override
+            public List<RateLine> rateLines(String config) {
+                return rateLines;
+            }
+
+            @Override
+            public String execute(StepContext context) {
+                return "ok";
+            }
+        };
+    }
+
+    private void givenStepResult(RunStepStatus status, short attempt) {
+        when(runStepRepository.findResultById(stepId)).thenReturn(Optional.of(new RunStepRepository.StepResult() {
+            @Override
+            public RunStepStatus getStatus() {
+                return status;
+            }
+
+            @Override
+            public short getAttempt() {
+                return attempt;
+            }
+
+            @Override
+            public String getOutput() {
+                return null;
+            }
+
+            @Override
+            public String getOutputs() {
+                return null;
+            }
+        }));
+    }
+
+    private void givenTopLevelLineage(String type) {
+        when(runStepRepository.findLineageById(stepId)).thenReturn(Optional.of(new RunStepRepository.Lineage() {
+            @Override
+            public String getType() {
+                return type;
+            }
+
+            @Override
+            public UUID getParentStepId() {
+                return null;
+            }
+
+            @Override
+            public Short getParentAttempt() {
+                return null;
+            }
+
+            @Override
+            public Short getItemIndex() {
+                return null;
+            }
+        }));
     }
 }

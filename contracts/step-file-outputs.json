@@ -19,6 +19,12 @@
     "generate_storyboard": [],
     "generate_video": ["clip.mp4", "manifest.json"],
     "grade_match": ["graded.mp4", "ungraded.mp4"],
+    "image.gen": [
+      "image-1.jpg", "image-1.png", "image-1.webp",
+      "image-2.jpg", "image-2.png", "image-2.webp",
+      "image-3.jpg", "image-3.png", "image-3.webp",
+      "image-4.jpg", "image-4.png", "image-4.webp"
+    ],
     "inspect": [],
     "probe": ["video-details.json"],
     "qa.review": [],

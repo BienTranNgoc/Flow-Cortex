@@ -7,7 +7,7 @@ participant "Backend" as API
 queue "RabbitMQ" as MQ
 participant "Worker" as Worker
 User -> UI : Gửi thông tin và ảnh đã tải lên
-UI -> API : POST /api/v1/product-videos/runs
+UI -> API : POST /api/v1/ad-videos/runs
 API --> UI : Trả lượt chạy
 API -> MQ : Gửi tác vụ sinh kịch bản
 MQ -> Worker : Chuyển tác vụ

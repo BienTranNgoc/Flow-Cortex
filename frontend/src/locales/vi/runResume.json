@@ -28,7 +28,7 @@
     "topUp": "Nạp thêm credit",
     "executionDisabled": "Hiện chưa thể chạy. Hãy thử lại sau.",
     "fromInvalid": "Hãy chọn một bước mà mọi bước trước đó đều đã hoàn tất.",
-    "productVideo": "Không thể chạy lại lượt Product Video tại đây.",
+    "adVideo": "Không thể chạy lại lượt Ad Video tại đây.",
     "workflowGone": "Quy trình của lượt chạy này không còn tồn tại.",
     "failed": "Đã xảy ra lỗi. Hãy thử lại."
   }

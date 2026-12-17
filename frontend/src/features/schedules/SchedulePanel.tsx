@@ -17,8 +17,8 @@ import './schedules.css';
 
 interface SchedulePanelProps {
   readonly workflow: WorkflowResponse;
-  /** The caller knows which workflow is Product Video (capabilities id or the fixed id). */
-  readonly productVideo: boolean;
+  /** The caller knows which workflow is Ad Video (capabilities id or the fixed id). */
+  readonly adVideo: boolean;
 }
 
 interface Shown {
@@ -28,12 +28,12 @@ interface Shown {
 
 /**
  * The schedule panel of one workflow, mounted after the start form. It renders only while the
- * `schedules` switch is on, the workflow starts from `text` and is not Product Video; while the
+ * `schedules` switch is on, the workflow starts from `text` and is not Ad Video; while the
  * features answer is pending it renders nothing and sends nothing. It owns the follow-ups a
  * refusal asks for (design D-6): refetch the schedule, hide the form, remove the panel, or read
  * the features again.
  */
-export function SchedulePanel({ workflow, productVideo }: Readonly<SchedulePanelProps>) {
+export function SchedulePanel({ workflow, adVideo }: Readonly<SchedulePanelProps>) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const features = useFeaturesQuery();
@@ -41,7 +41,7 @@ export function SchedulePanel({ workflow, productVideo }: Readonly<SchedulePanel
   const placed =
     features.data?.schedules === true &&
     workflow.startInput === 'text' &&
-    !productVideo &&
+    !adVideo &&
     workflowId !== '';
   const schedule = useScheduleQuery(workflowId, placed);
   const acknowledge = useSetSchedule(workflowId);

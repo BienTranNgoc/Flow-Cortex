@@ -113,6 +113,17 @@ def test_the_engine_hears_16_khz_mono(media: dict[str, Path]) -> None:
     assert decode[decode.index("-t") + 1] == "1801"
 
 
+def test_the_engine_is_confined_to_the_job_folder(media: dict[str, Path]) -> None:
+    runner = FakeRunner(happy())
+    speakers.handle(make_job(), media, runner)
+
+    (call,) = (c for c in runner.calls if is_engine(c))
+    work = media["media"].parent
+    assert call[call.index("--work-dir") + 1] == str(work)
+    for flag in ("--input", "--output"):
+        assert Path(call[call.index(flag) + 1]).parent == work
+
+
 def test_the_audio_input_wins_over_the_bound_upload(tmp_path: Path) -> None:
     audio, upload = tmp_path / "audio", tmp_path / "media"
     audio.write_bytes(b"a")

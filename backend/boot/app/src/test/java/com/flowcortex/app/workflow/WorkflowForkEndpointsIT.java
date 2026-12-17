@@ -3,7 +3,7 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.user.api.UserView;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
@@ -69,10 +69,10 @@ class WorkflowForkEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void theFixedProductVideoWorkflowIs409() {
+    void theFixedAdVideoWorkflowIs409() {
         UserView ana = newUser("fk-fixed-ana");
 
-        ResponseEntity<Map> refused = fork(ProductVideoWorkflow.ID, loginAs(ana), null);
+        ResponseEntity<Map> refused = fork(AdVideoWorkflow.ID, loginAs(ana), null);
 
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(String.valueOf(refused.getBody().get("detail")))

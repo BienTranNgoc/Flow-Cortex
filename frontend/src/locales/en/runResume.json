@@ -28,7 +28,7 @@
     "topUp": "Top up your credits",
     "executionDisabled": "Running is unavailable right now. Try again later.",
     "fromInvalid": "Choose a step whose earlier steps all completed.",
-    "productVideo": "A Product Video run cannot be retried here.",
+    "adVideo": "An Ad Video run cannot be retried here.",
     "workflowGone": "The workflow of this run no longer exists.",
     "failed": "Something went wrong. Try again."
   }

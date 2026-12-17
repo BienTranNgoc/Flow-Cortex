@@ -7,7 +7,7 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.WorkflowDataEntry;
 import com.flowcortex.workflow.infrastructure.WorkflowDataEntryRepository;
 import java.io.UncheckedIOException;
@@ -80,9 +80,9 @@ public class WorkflowDataStore {
         entries.deleteByWorkflowIdAndKey(workflowId, key);
     }
 
-    /** The fixed Product Video workflow is shared, so a member would meet the owner refusal first; it is a 409 for all. */
+    /** The fixed Ad Video workflow is shared, so a member would meet the owner refusal first; it is a 409 for all. */
     private void lockForWrite(Caller caller, UUID workflowId) {
-        if (ProductVideoWorkflow.isProductVideo(workflowId)) {
+        if (AdVideoWorkflow.isAdVideo(workflowId)) {
             throw new ConflictException(new LocalizedMessage("workflow.system.readOnly"));
         }
         writeAccess.lockForWrite(caller, workflowId);

@@ -199,7 +199,7 @@ def test_build_adapter_selects_minimax_with_parallel_clips(monkeypatch: pytest.M
     monkeypatch.setenv("VIDEO_PROVIDER", "minimax")
     monkeypatch.setenv("MINIMAX_API_KEY", "rep-secret")
     monkeypatch.setenv("MINIMAX_RESOLUTION", "480p")
-    monkeypatch.setenv("PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED", "true")
+    monkeypatch.setenv("AD_VIDEO_PARALLEL_CLIPS_ENABLED", "true")
 
     adapter = _build_adapter(video_enabled=True, parallel_clips_enabled=True)
     ident = adapter.video_identity()

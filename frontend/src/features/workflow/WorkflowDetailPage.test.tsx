@@ -97,7 +97,7 @@ function renderForm(workflow: WorkflowResponse, routes: Record<string, Handler> 
     'GET /api/v1/workflows/w1': { status: 200, body: workflow },
     'GET /api/v1/capabilities': {
       status: 200,
-      body: { mediaEnabled: true, productVideoEnabled: true, productVideoWorkflowId: 'pv' },
+      body: { mediaEnabled: true, adVideoEnabled: true, adVideoWorkflowId: 'pv' },
     },
     'POST /api/v1/uploads': { status: 201, body: GRANT },
     'POST /api/v1/workflows/w1/runs': { status: 200, body: { id: 'r1', status: 'running' } },
@@ -178,7 +178,7 @@ describe('WorkflowDetailPage', () => {
     });
   });
 
-  it('does not show the Product Video form while another workflow is loading', () => {
+  it('does not show the Ad Video form while another workflow is loading', () => {
     renderForm(CHECK);
 
     const busy = document.querySelector('[aria-busy="true"]');
@@ -188,18 +188,18 @@ describe('WorkflowDetailPage', () => {
     );
     expect(document.querySelector('.skeleton-card')).not.toBeNull();
     expect(
-      screen.queryByRole('form', { name: 'Start a product video run' }),
+      screen.queryByRole('form', { name: 'Start an ad video run' }),
     ).not.toBeInTheDocument();
   });
 
-  it('does not show the Product Video form when another workflow fails to load', async () => {
+  it('does not show the Ad Video form when another workflow fails to load', async () => {
     renderForm(CHECK, {
       'GET /api/v1/workflows/w1': { status: 500, body: { status: 500 } },
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this workflow');
     expect(
-      screen.queryByRole('form', { name: 'Start a product video run' }),
+      screen.queryByRole('form', { name: 'Start an ad video run' }),
     ).not.toBeInTheDocument();
   });
 
@@ -237,21 +237,21 @@ describe('WorkflowDetailPage', () => {
     expect(calls.filter((call) => call.path === '/api/v1/workflows/w1')).toHaveLength(1);
   });
 
-  it('shows the Product Video form for the workflow the capabilities name as Product Video', async () => {
+  it('shows the Ad Video form for the workflow the capabilities name as Ad Video', async () => {
     renderForm(CHECK, {
       'GET /api/v1/capabilities': {
         status: 200,
-        body: { mediaEnabled: true, productVideoEnabled: true, productVideoWorkflowId: 'w1' },
+        body: { mediaEnabled: true, adVideoEnabled: true, adVideoWorkflowId: 'w1' },
       },
     });
 
     expect(
-      await screen.findByRole('form', { name: 'Start a product video run' }),
+      await screen.findByRole('region', { name: 'Choose an ad video format' }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Media file')).not.toBeInTheDocument();
   });
 
-  it('shows no start form until the capabilities say which workflow is Product Video', async () => {
+  it('shows no start form until the capabilities say which workflow is Ad Video', async () => {
     let answer: (reply: FakeReply) => void = () => {};
     const { queryClient } = renderForm(CHECK, {
       'GET /api/v1/capabilities': () => new Promise<FakeReply>((resolve) => (answer = resolve)),
@@ -263,7 +263,7 @@ describe('WorkflowDetailPage', () => {
 
     answer({
       status: 200,
-      body: { mediaEnabled: true, productVideoEnabled: true, productVideoWorkflowId: 'pv' },
+      body: { mediaEnabled: true, adVideoEnabled: true, adVideoWorkflowId: 'pv' },
     });
     expect(await screen.findByLabelText('Media file')).toBeInTheDocument();
   });

@@ -26,7 +26,7 @@ function routes(extra: Record<string, Handler> = {}): Record<string, Handler> {
 }
 
 function renderPanel() {
-  return renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} productVideo={false} />);
+  return renderRoute('/', '/', <SchedulePanel workflow={workflow(true)} adVideo={false} />);
 }
 
 function problem(status: number, extra: Record<string, unknown> = {}) {

@@ -14,13 +14,18 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository;
 import com.flowcortex.cvcheck.infrastructure.JobFeedClient;
 import com.flowcortex.cvcheck.infrastructure.JobPosting;
+import com.flowcortex.llm.api.LlmEmbeddingClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
@@ -144,7 +149,85 @@ class CvJobFeedSyncJobTest {
     }
 
     @Test
-    void theLeaseCoversTheWorstCaseOfEveryWeeklyRoleWaitingAndFetching() {
-        assertThat(job.lease()).isEqualTo(Duration.ofMinutes(13));
+    void theLeaseCoversTheWorstCaseOfEveryWeeklyRoleWaitingFetchingAndEmbedding() {
+        assertThat(job.lease()).isEqualTo(Duration.ofMinutes(16));
+    }
+
+    @Test
+    void embedAllCapsTheNumberOfEmbeddedPostingsPerSync() {
+        when(feed.configured()).thenReturn(true);
+        when(repository.findFreshByRoleKey(eq("java developer"), any(), anyInt())).thenReturn(List.of());
+
+        List<JobPosting> fetched = new ArrayList<>();
+        Instant now = Instant.now();
+        for (int i = 0; i < 35; i++) {
+            fetched.add(new JobPosting("TopCV", "vn-" + i, "Java Developer " + i, "VNG", "Hanoi",
+                    "", "", List.of("Java"), "Backend", "https://ex/" + i, now));
+        }
+        when(feed.searchVietnamJobs("Java Developer", "Hanoi")).thenReturn(fetched);
+
+        AtomicInteger embedCalls = new AtomicInteger();
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                embedCalls.incrementAndGet();
+                return Optional.of(new float[]{1.0f});
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobFeedSyncJob syncJob = new CvJobFeedSyncJob(feed, repository, embeddingClient, INTERVAL,
+                Duration.ofSeconds(1));
+
+        List<JobPosting> stored = syncJob.fetchAndStoreForRole("java developer", "Java Developer", "Hanoi");
+
+        assertThat(stored).hasSize(35);
+        assertThat(embedCalls.get()).isEqualTo(30);
+        assertThat(stored.subList(0, 30)).allSatisfy(p -> assertThat(p.embedding()).isNotNull());
+        assertThat(stored.subList(30, 35)).allSatisfy(p -> assertThat(p.embedding()).isNull());
+    }
+
+    @Test
+    void embedAllStopsEarlyWhenTimeBudgetExpires() {
+        when(feed.configured()).thenReturn(true);
+        when(repository.findFreshByRoleKey(eq("java developer"), any(), anyInt())).thenReturn(List.of());
+
+        List<JobPosting> fetched = new ArrayList<>();
+        Instant now = Instant.now();
+        for (int i = 0; i < 6; i++) {
+            fetched.add(new JobPosting("TopCV", "tb-" + i, "Java Dev " + i, "VNG", "Hanoi",
+                    "", "", List.of("Java"), "Backend", "https://ex/" + i, now));
+        }
+        when(feed.searchVietnamJobs("Java Developer", "Hanoi")).thenReturn(fetched);
+
+        AtomicLong fakeClockNanos = new AtomicLong(1_000_000L);
+        AtomicInteger embedCalls = new AtomicInteger();
+        LlmEmbeddingClient slowEmbedding = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                embedCalls.incrementAndGet();
+                fakeClockNanos.addAndGet(Duration.ofSeconds(6).toNanos());
+                return Optional.of(new float[]{1.0f});
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobFeedSyncJob syncJob = new CvJobFeedSyncJob(feed, repository, slowEmbedding, INTERVAL,
+                Duration.ofSeconds(1), Duration.ofSeconds(10), fakeClockNanos::get);
+
+        List<JobPosting> stored = syncJob.fetchAndStoreForRole("java developer", "Java Developer", "Hanoi");
+
+        assertThat(stored).hasSize(6);
+        assertThat(embedCalls.get()).isEqualTo(2);
+        assertThat(stored.subList(0, 2)).allSatisfy(p -> assertThat(p.embedding()).isNotNull());
+        assertThat(stored.subList(2, 6)).allSatisfy(p -> assertThat(p.embedding()).isNull());
     }
 }

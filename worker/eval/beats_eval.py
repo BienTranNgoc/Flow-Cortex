@@ -101,7 +101,7 @@ def run_engine(audio: Path, work: Path, checkpoint: Path) -> tuple[dict[str, Any
     )  # fmt: skip
     subprocess.run(
         [sys.executable, "-m", "flowcortex_worker.engines.beats", "--input", str(wav),
-         "--output", str(raw), "--checkpoint", str(checkpoint)],
+         "--output", str(raw), "--checkpoint", str(checkpoint), "--work-dir", str(work)],
         check=True,
     )  # fmt: skip
     import soundfile

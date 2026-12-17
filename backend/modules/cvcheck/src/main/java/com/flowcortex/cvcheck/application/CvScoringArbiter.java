@@ -86,6 +86,11 @@ public final class CvScoringArbiter {
             ObjectNode c = checksNode.addObject();
             c.put("id", check.id());
             c.put("status", check.status().name());
+            c.put("code", check.code());
+            if (!check.params().isEmpty()) {
+                ObjectNode paramsNode = c.putObject("params");
+                check.params().forEach(paramsNode::put);
+            }
             c.put("detail", check.detail());
             c.put("standard", check.standard());
         }

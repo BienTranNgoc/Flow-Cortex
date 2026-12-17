@@ -54,18 +54,18 @@
   white-space: nowrap;
 }
 
-/* PDF Upload (Left) + Analyze Action (Right) */
+/* PDF Upload (Left) + Optional JD & Analyze Action (Right) */
 .cv-check-workspace {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.5rem;
-  align-items: center;
+  gap: 1.25rem;
+  align-items: stretch;
 }
 
 @media (min-width: 900px) {
   .cv-check-workspace {
-    grid-template-columns: minmax(0, 1fr) 240px;
-    gap: 2rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.5rem;
   }
 }
 
@@ -73,7 +73,181 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cv-check-jd-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-check-jd-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  color: var(--ink-3);
+}
+
+.cv-check-jd-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+
+.cv-check-jd-textarea {
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  resize: vertical;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.cv-check-jd-textarea::placeholder {
+  color: var(--input-placeholder);
+}
+
+.cv-check-jd-textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cv-check-jd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--ink-4);
+}
+
+.cv-check-jd-fit-card {
+  background: var(--paper-2);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.cv-check-jd-fit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cv-check-jd-fit-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cv-check-jd-fit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cv-check-jd-fit-pill--strong {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.cv-check-jd-fit-pill--moderate {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.cv-check-jd-fit-pill--weak {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.cv-check-jd-fit-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  line-height: 1.55;
+}
+
+.cv-check-jd-fit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 720px) {
+  .cv-check-jd-fit-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.cv-check-jd-fit-col h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cv-check-jd-fit-col--matched h4 svg {
+  color: var(--green);
+}
+
+.cv-check-jd-fit-col--missing h4 svg {
+  color: var(--warning);
+}
+
+.cv-check-jd-fit-col ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+  color: var(--ink-3);
+  line-height: 1.45;
+}
+
+.cv-check-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
 }
 
 .cv-check-side-actions .cv-check-submit-btn {

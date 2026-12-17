@@ -1,7 +1,9 @@
 package com.flowcortex.workflow.application;
 
+import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * Runs one step type. An {@link Mode#INLINE} executor does the work on an application thread
@@ -74,10 +76,40 @@ interface StepExecutor {
     }
 
     /**
+     * Whether an inline step of this type reads the files of earlier steps through {@code outputInputs}; a
+     * remote step always may. A type answering true is exempt from the "only a remote step reads outputInputs"
+     * refusal at save.
+     */
+    default boolean readsOutputInputs() {
+        return false;
+    }
+
+    /**
+     * The lines that price one step of this type with {@code config} when its price is not the type's fixed
+     * price; empty means the step is priced by its type.
+     */
+    default List<RateLine> rateLines(String config) {
+        return List.of();
+    }
+
+    /**
+     * Whether the files this inline step records in {@link StepContext#storedOutputs()} are registered as the
+     * step's media assets when its completion is accepted.
+     */
+    default boolean registersStoredOutputs() {
+        return false;
+    }
+
+    /**
      * Whether this type runs on the model the catalog resolves for its capability; a run that starts with such a
      * step is refused when no model resolves. False for every executor that picks its own model.
      */
     default boolean routesModel() {
+        return false;
+    }
+
+    /** Whether this step is charged from recorded rate lines at completion rather than at claim. */
+    default boolean chargesOnCompletion() {
         return false;
     }
 

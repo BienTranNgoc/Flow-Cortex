@@ -215,10 +215,12 @@ docker compose cp worker:/tmp/clip.mp4 /tmp/clip.mp4
 `scripts/smoke-probe.sh` runs the same flow from the command line against the
 running stack (a clip, a wrong-size upload, a text file posing as `.mp4`, the
 download and the admin list) and exits non-zero on any miss. With
-`FLOWCORTEX_PRODUCT_VIDEO_ENABLED=true` set for both the stack and the script it
-also takes a Product Video run through the provider worker, a script approval and
-the media worker's render to a downloaded `video.mp4`. CI runs it, Product Video
-included, on every PR that touches the stack (`.github/workflows/compose-smoke.yml`).
+`FLOWCORTEX_AD_VIDEO_ENABLED=true` set for both the stack and the script it
+also takes an Ad Video run through the provider worker, a script approval and
+the media worker's render to a downloaded `video.mp4`. Both Compose and the
+probe fall back to `FLOWCORTEX_PRODUCT_VIDEO_ENABLED` when the new flag is unset
+or empty. CI includes Ad Video on every PR that touches the stack
+(`.github/workflows/compose-smoke.yml`).
 
 What to know about the media path:
 

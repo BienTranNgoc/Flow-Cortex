@@ -95,6 +95,7 @@ final class StepFileOutputs {
         types.put("generate_storyboard", Set.of());
         types.put("generate_video", Set.of("clip.mp4", "manifest.json"));
         types.put("grade_match", Set.of("graded.mp4", "ungraded.mp4"));
+        types.put(ImageGenStepExecutor.TYPE, imageGenNames());
         types.put("inspect", Set.of());
         types.put("probe", Set.of("video-details.json"));
         types.put("reframe", Set.of("reframe.mp4"));
@@ -104,5 +105,16 @@ final class StepFileOutputs {
         types.put("tts", Set.of("voice-manifest.json", "voice.wav"));
         types.replaceAll((type, names) -> Collections.unmodifiableSet(new TreeSet<>(names)));
         return Collections.unmodifiableMap(types);
+    }
+
+    /** The name set cannot be variable, so every image-1..4 name in each of the three sniffed formats is declared. */
+    private static Set<String> imageGenNames() {
+        Set<String> names = new TreeSet<>();
+        for (int n = 1; n <= 4; n++) {
+            for (String ext : new String[] {"jpg", "png", "webp"}) {
+                names.add("image-" + n + "." + ext);
+            }
+        }
+        return names;
     }
 }

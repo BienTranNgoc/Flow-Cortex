@@ -5,7 +5,7 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.user.api.UserDirectory;
-import com.flowcortex.workflow.api.ProductVideoWorkflow;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.application.ModerationRules.Action;
 import com.flowcortex.workflow.application.ModerationRules.Normalized;
 import com.flowcortex.workflow.application.ModerationRules.Source;
@@ -109,7 +109,7 @@ public class WorkflowModerationService {
                     .orElseThrow(() -> workflowNotFound(targetId));
             Normalized text = ModerationRules.checkAction(targetId, action, source, workflow.getDeletedAt() != null,
                     reason, note);
-            if (action.moderationStatusAfter() != null && ProductVideoWorkflow.ID.equals(workflow.getId())) {
+            if (action.moderationStatusAfter() != null && AdVideoWorkflow.ID.equals(workflow.getId())) {
                 throw new ConflictException(new LocalizedMessage("workflow.system.readOnly"));
             }
             WorkflowReport report = reportId == null ? null : reports.findByIdForUpdate(reportId)

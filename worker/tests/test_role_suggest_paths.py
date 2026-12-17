@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from flowcortex_worker.engines.role_suggest import confine, main
+from flowcortex_worker.engines.paths import confine
+from flowcortex_worker.engines.role_suggest import main
 
 
 @pytest.fixture

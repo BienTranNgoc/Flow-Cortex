@@ -27,7 +27,7 @@ function startOrders(steps: readonly RunStepResponse[]): RunStepResponse[] {
 
 /**
  * "Retry run" with an optional "From step", mounted beside the stop control of a finished run that
- * is not Product Video. The answer is a new run, which is then opened.
+ * is not Ad Video. The answer is a new run, which is then opened.
  */
 export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunControlProps>) {
   const { t } = useTranslation();

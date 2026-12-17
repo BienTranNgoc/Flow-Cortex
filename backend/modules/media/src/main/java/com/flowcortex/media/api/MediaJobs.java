@@ -278,6 +278,18 @@ public interface MediaJobs {
     MediaOutput putRunObject(UUID runId, int stepOrder, String name, String mime, byte[] bytes);
 
     /**
+     * Stores {@code bytes} as object {@code name} of attempt {@code attempt} of step {@code stepOrder} of run
+     * {@code runId}, at {@code runs/{runId}/steps/{stepOrder}/attempts/{attempt}/{name}} in the media bucket, kept
+     * like a worker output so {@link #registerOutputs} can register it and the owner can download it. Each attempt
+     * has its own keys, so a retry never overwrites an earlier attempt's object.
+     * @return the object as a step records it, like an output the worker wrote
+     * @throws IllegalArgumentException if {@code name} is not a plain server-chosen file name, {@code attempt} is
+     *         below 1 or {@code bytes} is empty; nothing is written
+     * @throws MediaStoreUnavailableException if the store does not take the write
+     */
+    MediaOutput putStepOutput(UUID runId, int stepOrder, int attempt, String name, String mime, byte[] bytes);
+
+    /**
      * Copies {@code source}, an object of run {@code runId} in the media bucket, server-side to object {@code name}
      * of step {@code stepOrder} at {@code runs/{runId}/steps/{stepOrder}/attempts/1/{name}}, kept like a worker
      * output; the result carries the copy's type and size. A retry of the step overwrites the same object.

@@ -12,11 +12,11 @@ import java.util.Set;
 
 /**
  * The param check: a step config judged against its type's {@link StepParamSchema}. A pure function that returns
- * every violation as {@code "<path>: <RULE> <detail>"} (path dotted for a nested field, detail holding only the
- * declared choices and bounds, never the caller's value). Per object the keys it does not declare come first, then
- * each declared field in order with its first failing rule of {@code REQUIRED}, {@code WRONG_TYPE},
- * {@code NOT_IN_LIST}, {@code OUT_OF_RANGE}, {@code TOO_LONG}, {@code TOO_MANY}; the step's {@code model} and
- * {@code tier} pin keys are skipped at the top level. Defaults are published only and never filled in here.
+ * every violation as {@code "<path>: <RULE> <detail>"} (path dotted for a nested field and {@code key[i]} for a list
+ * item, detail holding only the declared choices and bounds, never the caller's value). Per object the keys it does
+ * not declare come first, then each declared field in order with its first failing rule of {@code REQUIRED},
+ * {@code WRONG_TYPE}, {@code NOT_IN_LIST}, {@code OUT_OF_RANGE}, {@code TOO_LONG}, {@code TOO_MANY}; the step's
+ * {@code model} and {@code tier} pin keys are skipped at the top level. Defaults are published only and never filled in here.
  */
 final class ParamContract {
 
@@ -60,7 +60,7 @@ final class ParamContract {
         for (ParamField field : fields) {
             JsonNode value = object == null ? null : object.get(field.key());
             String path = prefix + field.key();
-            if (value == null) {
+            if (readsAsAbsent(field, value)) {
                 if (field.required()) {
                     found.add(path + ": REQUIRED");
                 }
@@ -70,11 +70,34 @@ final class ParamContract {
         }
     }
 
+    /**
+     * Whether the reader would see no value: the key is missing, or it holds a JSON null (any kind but {@code json},
+     * which takes null as a value), or an empty string on an optional choice, integer or number (a handler reads
+     * these as "use the default"). A schema may only loosen what a type's own rule refuses, so these never fail an optional field.
+     */
+    private static boolean readsAsAbsent(ParamField field, JsonNode value) {
+        if (value == null) {
+            return true;
+        }
+        if (value.isNull()) {
+            return field.kind() != ParamField.Kind.JSON;
+        }
+        boolean emptyReadsAsDefault = switch (field.kind()) {
+            case CHOICE, INTEGER, NUMBER -> true;
+            default -> false;
+        };
+        return emptyReadsAsDefault && !field.required() && value.isTextual() && value.textValue().isEmpty();
+    }
+
+    private static boolean isWhole(JsonNode value) {
+        return value.isIntegralNumber() || value.isNumber() && value.decimalValue().stripTrailingZeros().scale() <= 0;
+    }
+
     private static void check(String path, ParamField field, JsonNode value, List<String> found) {
         switch (field.kind()) {
             case TEXT -> checkText(path, field, value, found);
             case INTEGER -> {
-                if (value.isIntegralNumber()) {
+                if (isWhole(value)) {
                     checkRange(path, field, value, found);
                 } else {
                     found.add(path + ": WRONG_TYPE (integer)");
@@ -99,7 +122,13 @@ final class ParamContract {
                     found.add(path + ": NOT_IN_LIST (" + String.join(", ", field.choices()) + ")");
                 }
             }
-            case LIST -> checkCount(path, field, value, value.isArray(), "list", found);
+            case LIST -> {
+                int before = found.size();
+                checkCount(path, field, value, value.isArray(), "list", found);
+                if (found.size() == before && !field.fields().isEmpty()) {
+                    checkItems(path, field, value, found);
+                }
+            }
             case MAP -> checkCount(path, field, value, value.isObject(), "map", found);
             case OBJECT -> {
                 if (value.isObject()) {
@@ -110,6 +139,19 @@ final class ParamContract {
             }
             default -> {
                 // JSON takes any value, including null
+            }
+        }
+    }
+
+    /** Each item of a list that declares item fields is an object checked under {@code <path>[<i>]}. */
+    private static void checkItems(String path, ParamField field, JsonNode list, List<String> found) {
+        for (int i = 0; i < list.size(); i++) {
+            JsonNode item = list.get(i);
+            String itemPath = path + "[" + i + "]";
+            if (item.isObject()) {
+                checkObject(itemPath + ".", item, Boolean.TRUE.equals(field.closed()), field.fields(), false, found);
+            } else {
+                found.add(itemPath + ": WRONG_TYPE (object)");
             }
         }
     }
