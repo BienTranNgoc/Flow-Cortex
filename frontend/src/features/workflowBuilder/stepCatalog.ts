@@ -13,6 +13,10 @@ const entry = (type: string, group: StepGroup, remote = false): StepCatalogEntry
   remote,
 });
 
+/**
+ * The display table: each type's group and remote flag, for all 39 types the server publishes. The
+ * server states neither, so they live here; a contract test keeps the type set equal to the snapshot.
+ */
 export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('echo', 'basic'),
   entry('fail', 'basic'),
@@ -30,8 +34,21 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('separate_audio', 'media', true),
   entry('render_video', 'media', true),
   entry('compose_dub', 'media', true),
+  entry('inspect', 'media', true),
+  entry('contact_sheet', 'media', true),
+  entry('detect_shots', 'media', true),
+  entry('still', 'media', true),
+  entry('flip', 'media', true),
+  entry('reframe', 'media', true),
+  entry('derive', 'media', true),
+  entry('grade_match', 'media', true),
+  entry('concat_video', 'media', true),
+  entry('caption_burn', 'media', true),
+  entry('clean_overlay', 'media', true),
   entry('translate', 'ai'),
   entry('tts', 'ai'),
+  entry('llm.text', 'ai'),
+  entry('image.gen', 'ai'),
   entry('generate_script', 'ai', true),
   entry('generate_storyboard', 'ai', true),
   entry('generate_speech', 'ai', true),
@@ -41,6 +58,22 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('APPROVAL_CHECKPOINT', 'review'),
   entry('qa.review', 'review'),
 ];
+
+/**
+ * What the palette offers: the server's types in table order, a type the table does not know after
+ * them as a basic, local one. While the server list is unknown (pending or failed) it is the table.
+ */
+export function paletteEntries(
+  serverTypes: readonly string[] | undefined,
+): readonly StepCatalogEntry[] {
+  if (serverTypes === undefined) return STEP_CATALOG;
+  const offered = new Set(serverTypes);
+  const known = new Set(STEP_CATALOG.map((entry) => entry.type));
+  return [
+    ...STEP_CATALOG.filter((entry) => offered.has(entry.type)),
+    ...serverTypes.filter((type) => !known.has(type)).map((type) => entry(type, 'basic')),
+  ];
+}
 
 export function stepTypeLabelKey(type: string): string {
   return `workflowBuilder.stepTypes.${type}`;

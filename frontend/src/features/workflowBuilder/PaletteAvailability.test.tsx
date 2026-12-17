@@ -70,5 +70,28 @@ describe('palette availability', () => {
     );
     expect(within(palette).queryByRole('button', { name: /^Generate video clip/ })).toBeNull();
     expect(within(palette).queryByRole('button', { name: /^Fetch video from a link/ })).toBeNull();
+    expect(within(palette).queryByRole('button', { name: /^Inspect a video file/ })).toBeNull();
+    expect(within(palette).queryByRole('button', { name: /^Burn in captions/ })).toBeNull();
+  });
+
+  it('lists llm.text, image.gen and the file-reading video ops, and marks an unavailable one', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [{ id: 'a', type: 'echo', name: 'A' }],
+      readiness: { ready: true, faults: [], unavailableTypes: ['llm.text'] },
+    });
+    const { palette } = await openPalette();
+
+    const llm = await within(palette).findByRole('button', { name: /^Generate text with AI/ });
+    await waitFor(() => expect(llm).toHaveAttribute('aria-disabled', 'true'));
+    expect(within(palette).getByRole('button', { name: /^Generate images/ })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    expect(
+      within(palette).getByRole('button', { name: /^Inspect a video file/ }),
+    ).toBeInTheDocument();
+    expect(within(palette).getByRole('button', { name: /^Burn in captions/ })).toBeInTheDocument();
+
+    await userEvent.click(llm);
+    expect(writes(calls)).toEqual([]);
   });
 });

@@ -229,6 +229,10 @@
     "textRegion": "Run input text"
   },
   "run": {
+    "viewFinalVideo": "View final video",
+    "noStepPreview": "No preview is available for this step.",
+    "audioDuration": "Voice-over duration {{duration}}",
+    "details": "Run details",
     "heading": {
       "pending": "Run pending",
       "running": "Run in progress",
@@ -307,24 +311,18 @@
     "watchClip": "Preview clip",
     "hideClip": "Hide clip",
     "intermediateClipNote": "Preview only — assembled into the final video.",
-    "finalShowcaseBadge": "Ready",
     "finalShowcaseHeading": "Video is ready",
-    "specAspect": "Aspect ratio",
-    "specAspectVal": "{{ratio}} (Vertical)",
-    "specResolution": "Resolution",
     "specResolutionVal": "{{width}} × {{height}} px",
-    "specDuration": "Duration",
-    "specDurationVal": "{{seconds}}s",
-    "specFormat": "Format",
-    "specFormatVal": "MP4 (H.264 / AAC)",
+    "specDurationVal": "{{seconds}} sec",
     "downloadFinalVideo": "Download video (.mp4)",
     "downloadFinalStepVideo": "Download video ({{name}})",
-    "createAnother": "Create another"
+    "createAnother": "Create another video"
   },
   "approval": {
     "region": "Review before the run continues",
     "contentLabel": "Content to approve",
     "approve": "Approve",
+    "saveAndApprove": "Save & Approve",
     "approving": "Approving…",
     "reject": "Reject",
     "rejecting": "Rejecting…",
@@ -356,6 +354,7 @@
   },
   "script": {
     "label": "Script to approve",
+    "latest": "Latest",
     "mcHookLabel": "Scene 1 — MC speech (0–5s)",
     "productCloseLabel": "Scene 2 — Product voice-over (5–10s)",
     "segmentMeter": "{{words}} / {{max}} words · ~{{seconds}}s",
@@ -367,6 +366,13 @@
     "unsaved": "Unsaved changes — save a revision before approving.",
     "saveFailed": "Could not save this revision",
     "leaveConfirm": "You have unsaved script changes. Leave this page?",
+    "unsavedBadge": "Unsaved",
+    "replaceTitle": "Replace unsaved edits?",
+    "replaceCancel": "Keep editing",
+    "replaceConfirmAction": "Replace",
+    "restoreSaved": "Restore saved revision",
+    "restoreLatest": "Load latest revision",
+    "draftOutdated": "A newer revision was saved while you were editing. Load it before saving or approving.",
     "replaceConfirm": "You have unsaved script changes. Replace them with this revision?",
     "history": "Script revisions",
     "revision": "Revision {{number}}",
@@ -392,6 +398,7 @@
     "approveAndGenerate": "Approve & generate video"
   },
   "redo": {
+    "open": "Redo",
     "scene": "Redo Scene {{n}}",
     "lipsync": "Re-sync lip movement",
     "noteLabel": "Scene adjustment note",
@@ -590,6 +597,7 @@
     "title": "Summary of this result"
   },
   "eval": {
+    "compactLabel": "Rate",
     "question": "How is this result?",
     "up": "Good",
     "down": "Not good",

@@ -199,6 +199,31 @@ function occurrences(text: string, part: string): number {
   return text.split(part).length - 1;
 }
 
+/** React Flow measures nodes through ResizeObserver and element sizes, which jsdom lacks. */
+function stubFlowEnvironment() {
+  class Observer {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      this.callback(
+        [{ target, contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry],
+        this as unknown as ResizeObserver,
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', Observer);
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      m22 = 1;
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(240);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80);
+  Object.assign(SVGElement.prototype, { getBBox: () => ({ x: 0, y: 0, width: 0, height: 0 }) });
+}
+
 describe('RunProgressPage', () => {
   // jsdom has no layout, so it has no scrollIntoView either.
   const scrollIntoView = vi.fn();
@@ -1046,21 +1071,30 @@ describe('RunProgressPage', () => {
             { status: 'waiting_approval', input: 'Draft caption' },
           ),
         },
-        'GET /api/v1/runs/r1/review-tasks': { status: 200, body: [SCRIPT_TASK] },
+        'GET /api/v1/runs/r1/review-tasks': () => ({
+          status: 200,
+          body: [
+            {
+              ...SCRIPT_TASK,
+              currentRevisionId: revisions.at(-1)?.id,
+              version: 2 + revisions.length,
+            },
+          ],
+        }),
         [`GET ${REVISIONS}`]: { status: 200, body: revisions },
         ...extra,
       });
-      renderRoute(
+      const { queryClient } = renderRoute(
         '/workflows/:workflowId/runs/:runId',
         '/workflows/w1/runs/r1',
         <RunProgressPage />,
       );
-      return calls;
+      return { calls, queryClient };
     }
 
     it('lists the revisions and edits into a new one instead of a local draft', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [`POST ${REVISIONS}`]: {
           status: 200,
           body: {
@@ -1074,9 +1108,7 @@ describe('RunProgressPage', () => {
       });
 
       expect(await screen.findByLabelText('Script to approve')).toHaveValue('Draft caption');
-      expect(screen.getByRole('list', { name: 'Script revisions' })).toHaveTextContent(
-        'Revision 1',
-      );
+      expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev1');
 
       await user.clear(screen.getByLabelText('Script to approve'));
       await user.type(screen.getByLabelText('Script to approve'), 'Kịch bản mới');
@@ -1089,11 +1121,14 @@ describe('RunProgressPage', () => {
           body: { content: 'Kịch bản mới', expectedVersion: 3 },
         }),
       );
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Restore saved revision' })).not.toBeInTheDocument(),
+      );
     });
 
     it('refreshes the run after a revision save without refetching the uploaded files', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [`POST ${REVISIONS}`]: {
           status: 200,
           body: { ...REVISION, id: 'rev2', revisionNumber: 2, content: 'Edited', reviewTaskVersion: 4 },
@@ -1112,7 +1147,7 @@ describe('RunProgressPage', () => {
 
     it('approves the revision it is showing, not the text in the box', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION], {
+      const { calls } = renderScript([REVISION], {
         [APPROVE]: {
           status: 200,
           body: { ...SCRIPT_TASK, status: 'approved', approvedRevisionId: 'rev1' },
@@ -1150,18 +1185,18 @@ describe('RunProgressPage', () => {
       renderScript([REVISION]);
 
       await screen.findByLabelText('Script to approve');
-      expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
+      expect(screen.queryByText(enWorkflow.script.unsavedBadge)).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
 
       await user.type(screen.getByLabelText('Script to approve'), '!');
 
-      expect(await screen.findByText(/Unsaved changes/)).toBeInTheDocument();
+      expect(await screen.findByText(enWorkflow.script.unsavedBadge)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save revision' })).toBeEnabled();
     });
 
     it('does not create a duplicate revision when save is clicked without changes', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION]);
+      const { calls } = renderScript([REVISION]);
 
       await screen.findByLabelText('Script to approve');
       await user.click(screen.getByRole('button', { name: 'Save revision' }));
@@ -1169,23 +1204,76 @@ describe('RunProgressPage', () => {
       expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(false);
     });
 
-    it('does not approve an older revision while the editor has unsaved changes', async () => {
+    it('retries approval of the saved draft without creating another revision', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([REVISION]);
+      const revisions = [REVISION];
+      let approvalAttempts = 0;
+      const { calls } = renderScript(revisions, {
+        [`POST ${REVISIONS}`]: () => {
+          const created = { ...REVISION, id: 'rev2', revisionNumber: 2, content: 'Draft caption!' };
+          revisions.push(created);
+          return { status: 200, body: { ...created, reviewTaskVersion: 4 } };
+        },
+        [APPROVE]: () => {
+          approvalAttempts += 1;
+          return { status: 503, body: { detail: 'Temporary error' } };
+        },
+      });
 
-      await screen.findByLabelText('Script to approve');
-      await user.type(screen.getByLabelText('Script to approve'), '!');
+      await user.type(await screen.findByLabelText('Script to approve'), '!');
+      await user.click(screen.getByRole('button', { name: 'Save & Approve' }));
+      await waitFor(() => expect(approvalAttempts).toBe(1));
+      const approve = await screen.findByRole('button', { name: 'Approve' });
+      await waitFor(() => expect(approve).toHaveAttribute('aria-disabled', 'false'));
+      await user.click(approve);
+      await waitFor(() => expect(approvalAttempts).toBe(2));
+
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([
+        {
+          method: 'POST',
+          path: REVISIONS,
+          body: { content: 'Draft caption!', expectedVersion: 3 },
+        },
+        ...Array.from({ length: 2 }, () => ({
+          method: 'POST',
+          path: '/api/v1/review-tasks/t1/approve',
+          body: { revisionId: 'rev2', expectedVersion: 4 },
+        })),
+      ]);
+    });
+
+    it('keeps text typed while a manual save is pending', async () => {
+      const user = userEvent.setup();
+      const revisions = [REVISION];
+      let finishSave!: (reply: FakeReply) => void;
+      const pending = new Promise<FakeReply>((resolve) => {
+        finishSave = resolve;
+      });
+      const { calls } = renderScript(revisions, { [`POST ${REVISIONS}`]: () => pending });
+      const editor = await screen.findByLabelText('Script to approve');
+      await user.type(editor, ' first');
+      await user.click(screen.getByRole('button', { name: 'Save revision' }));
+      await user.type(editor, ' second');
+
+      const created = {
+        ...REVISION,
+        id: 'rev2',
+        revisionNumber: 2,
+        content: 'Draft caption first',
+      };
+      revisions.push(created);
+      finishSave({ status: 200, body: { ...created, reviewTaskVersion: 4 } });
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        ),
+        expect(screen.getByRole('button', { name: 'Save revision' })).toBeEnabled(),
       );
-      await user.click(screen.getByRole('button', { name: 'Approve' }));
 
-      expect(calls.some((call) => call.method === 'POST' && call.path.endsWith('/approve'))).toBe(
-        false,
-      );
+      expect(editor).toHaveValue('Draft caption first second');
+      expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev2');
+      expect(calls).toContainEqual({
+        method: 'POST',
+        path: REVISIONS,
+        body: { content: 'Draft caption first', expectedVersion: 3 },
+      });
     });
 
     it('warns before leaving the page while an edit is unsaved', async () => {
@@ -1218,7 +1306,7 @@ describe('RunProgressPage', () => {
 
     it('lets a long saved script be approved while the warning shows', async () => {
       const user = userEvent.setup();
-      const calls = renderScript([{ ...REVISION, content: Array(31).fill('từ').join(' ') }], {
+      const { calls } = renderScript([{ ...REVISION, content: Array(31).fill('từ').join(' ') }], {
         [APPROVE]: {
           status: 200,
           body: { ...SCRIPT_TASK, status: 'approved', approvedRevisionId: 'rev1' },
@@ -1251,7 +1339,7 @@ describe('RunProgressPage', () => {
       expect(screen.getByLabelText('Script to approve')).toBeInTheDocument();
     });
 
-    describe('loading an earlier revision over an unsaved edit', () => {
+    describe('loading a saved revision', () => {
       const SECOND = {
         ...REVISION,
         id: 'rev2',
@@ -1259,44 +1347,144 @@ describe('RunProgressPage', () => {
         content: 'Newer saved line.',
       };
 
+      beforeEach(() => {
+        onTestFinished(stubModalDialog());
+      });
+
+      function publishFromAnotherTab(queryClient: QueryClient) {
+        act(() => {
+          queryClient.setQueryData(['review-tasks', 't1', 'revisions'], [REVISION, SECOND]);
+          queryClient.setQueryData(
+            ['runs', 'r1', 'review-tasks'],
+            [{ ...SCRIPT_TASK, currentRevisionId: SECOND.id, version: 4 }],
+          );
+        });
+      }
+
+      it('follows a newer revision from another tab when the editor is clean', async () => {
+        const { queryClient } = renderScript([REVISION]);
+        const editor = await screen.findByLabelText('Script to approve');
+        expect(editor).toHaveValue('Draft caption');
+
+        publishFromAnotherTab(queryClient);
+
+        await waitFor(() => expect(editor).toHaveValue(SECOND.content));
+        expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev2');
+        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
+          'aria-disabled',
+          'false',
+        );
+        expect(screen.queryByRole('button', { name: 'Save & Approve' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Load latest revision' })).not.toBeInTheDocument();
+      });
+
+      it('retains a local draft and blocks publishing it over a new revision from another tab', async () => {
+        const user = userEvent.setup();
+        const { calls, queryClient } = renderScript([REVISION]);
+        const editor = await screen.findByLabelText('Script to approve');
+        await user.type(editor, ' local');
+
+        publishFromAnotherTab(queryClient);
+
+        const restore = await screen.findByRole('button', { name: 'Load latest revision' });
+        expect(editor).toHaveValue('Draft caption local');
+        expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
+        const approve = screen.getByRole('button', { name: 'Save & Approve' });
+        expect(approve).toHaveAttribute('aria-disabled', 'true');
+        await user.click(approve);
+        expect(calls.some((call) => call.method === 'POST')).toBe(false);
+
+        await user.click(restore);
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
+        expect(editor).toHaveValue(SECOND.content);
+        expect(editor).toHaveFocus();
+        expect(restore).not.toBeInTheDocument();
+      });
+
+      it('only offers restore while edits differ from the saved revision', async () => {
+        const user = userEvent.setup();
+        renderScript([REVISION]);
+        const editor = await screen.findByLabelText('Script to approve');
+        const name = 'Restore saved revision';
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+
+        await user.type(editor, '!');
+        const restore = screen.getByRole('button', { name });
+        await user.click(restore);
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+        expect(restore).toHaveFocus();
+        expect(editor).toHaveValue('Draft caption!');
+
+        await user.type(editor, '{End}{Backspace}');
+        expect(editor).toHaveValue('Draft caption');
+        expect(restore).not.toBeInTheDocument();
+      });
+
       it('keeps the unsaved edit when the reviewer declines to replace it', async () => {
         const user = userEvent.setup();
-        const confirm = vi.fn(() => false);
-        vi.stubGlobal('confirm', confirm);
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
+        const revision = screen.getByRole('combobox', { name: 'Script revisions' });
         await user.type(editor, ' extra');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+        await user.selectOptions(revision, 'rev1');
+        const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+        const keepEditing = within(dialog).getByRole('button', { name: 'Keep editing' });
+        expect(keepEditing).toHaveFocus();
+        await user.click(keepEditing);
 
-        expect(confirm).toHaveBeenCalledOnce();
+        expect(dialog).not.toHaveAttribute('open');
+        expect(revision).toHaveFocus();
+        expect(revision).toHaveValue('rev2');
         expect(editor).toHaveValue('Newer saved line. extra');
       });
 
-      it('replaces the unsaved edit once the reviewer confirms', async () => {
-        const user = userEvent.setup();
-        const confirm = vi.fn(() => true);
-        vi.stubGlobal('confirm', confirm);
-        renderScript([REVISION, SECOND]);
+      it.each(
+        [[REVISION], [REVISION, SECOND]].map((revisions) => ({
+          revisions,
+          count: revisions.length,
+        })),
+      )(
+        'restores the first saved revision after confirmation with $count saved revisions',
+        async ({ revisions, count }) => {
+          const user = userEvent.setup();
+          const { calls } = renderScript(revisions);
 
-        const editor = await screen.findByLabelText('Script to approve');
-        await user.type(editor, ' extra');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+          const editor = await screen.findByLabelText('Script to approve');
+          const revision = screen.getByRole('combobox', { name: 'Script revisions' });
+          await user.type(editor, ' extra');
+          if (count === 1) {
+            await user.click(screen.getByRole('button', { name: 'Restore saved revision' }));
+          } else {
+            await user.selectOptions(revision, 'rev1');
+          }
+          const dialog = screen.getByRole('dialog', { name: 'Replace unsaved edits?' });
+          await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
 
-        expect(confirm).toHaveBeenCalledOnce();
-        expect(editor).toHaveValue('Draft caption');
-      });
+          expect(dialog).not.toHaveAttribute('open');
+          expect(revision).toHaveValue('rev1');
+          expect(editor).toHaveValue('Draft caption');
+          if (count === 1) expect(editor).toHaveFocus();
+          expect(screen.getByRole('button', { name: 'Save revision' })).toBeDisabled();
+          expect(calls.some((call) => call.method === 'POST' && call.path === REVISIONS)).toBe(
+            false,
+          );
+        },
+      );
 
       it('loads a revision without asking when nothing is unsaved', async () => {
         const user = userEvent.setup();
-        const confirm = vi.fn(() => false);
-        vi.stubGlobal('confirm', confirm);
         renderScript([REVISION, SECOND]);
 
         const editor = await screen.findByLabelText('Script to approve');
-        await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+        await user.selectOptions(
+          screen.getByRole('combobox', { name: 'Script revisions' }),
+          'rev1',
+        );
 
-        expect(confirm).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(editor).toHaveValue('Draft caption');
       });
     });
@@ -2224,7 +2412,17 @@ describe('RunProgressPage', () => {
           type: 'generate_video',
           mode: 'remote',
           status: 'completed',
-          output: JSON.stringify({ aspectRatio: '9:16', durationSeconds: 5, resolution: '480p' }),
+          output: JSON.stringify({
+            aspectRatio: '9:16',
+            durationSeconds: 5,
+            resolution: '480p',
+            model: 'internal-model',
+            idempotencyKey: 'internal-idempotency',
+            providerTaskId: 'internal-task',
+            fingerprint: 'internal-fingerprint',
+            requestKey: 'internal-request',
+            anotherKey: 'internal-unknown',
+          }),
           outputs: [{ name: 'clip.mp4', mime: 'video/mp4', bytes: 300_000 }],
         }),
         step({
@@ -2264,12 +2462,14 @@ describe('RunProgressPage', () => {
       ];
     }
 
-    it('renders brief banner, storyboard prompts, preview-only intermediates, and single final video download', async () => {
+    it('shows one final video download and keeps step results in collapsed run details', async () => {
       const user = userEvent.setup();
       vi.mocked(openInCurrentTab).mockReset();
 
       const pvRun = run(adVideoSteps(true), {
         status: 'completed',
+        startedAt: '2026-10-01T10:00:00Z',
+        finishedAt: '2026-10-01T10:00:07Z',
         input: JSON.stringify({
           productName: 'Smart Bottle',
           description: 'Double-wall stainless steel vacuum flask.',
@@ -2297,6 +2497,18 @@ describe('RunProgressPage', () => {
             expiresAt: '2099-01-01T00:00:00Z',
           },
         },
+        'GET /api/v1/runs/r1/steps/4/outputs/speech.wav/url': {
+          status: 200,
+          body: { url: 'http://localhost:9000/out/speech.wav', expiresAt: '2099-01-01T00:00:00Z' },
+        },
+        'GET /api/v1/runs/r1/steps/5/outputs/clip.mp4/url': {
+          status: 200,
+          body: { url: 'http://localhost:9000/out/clip.mp4', expiresAt: '2099-01-01T00:00:00Z' },
+        },
+        'GET /api/v1/runs/r1/steps/6/outputs/clip.mp4/url': {
+          status: 200,
+          body: { url: 'http://localhost:9000/out/scene-2.mp4', expiresAt: '2099-01-01T00:00:00Z' },
+        },
       });
 
       renderRoute(
@@ -2305,16 +2517,25 @@ describe('RunProgressPage', () => {
         <RunProgressPage />,
       );
 
-      const briefBanner = await screen.findByRole('region', { name: 'Product brief' });
-      expect(within(briefBanner).getByText('Smart Bottle')).toBeInTheDocument();
-      expect(await within(briefBanner).findByAltText('Input image 1')).toHaveAttribute(
-        'src',
-        'http://localhost:9000/in/bottle.png',
-      );
-
       const showcase = await screen.findByRole('region', { name: 'Video is ready' });
-      expect(within(showcase).getByText('9:16 (Vertical)')).toBeInTheDocument();
+      const heading = screen.getByRole('heading', { level: 1, name: 'Run completed' });
+      const header = within(heading.closest('header')!);
+      expect(header.getByText('Completed')).toBeInTheDocument();
+      expect(header.getByText('00:07')).toBeInTheDocument();
+      expect(header.queryByText('Step 7 / 7')).not.toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Result navigation' })).not.toBeInTheDocument();
+      const details = screen.getByRole('button', { name: 'Run details' });
+      expect(details).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('region', { name: 'Final render' })).not.toBeInTheDocument();
+      expect(within(showcase).getByRole('heading', { name: 'Smart Bottle' })).toBeInTheDocument();
+      expect(within(showcase).getByText('9:16')).toBeInTheDocument();
       expect(within(showcase).getByText('480 × 854 px')).toBeInTheDocument();
+      expect(within(showcase).getByRole('link', { name: 'Create another video' })).toHaveAttribute(
+        'href', '/workflows/w1',
+      );
+      const feedback = within(showcase).getByRole('group', { name: 'Rate' });
+      expect(within(feedback).getByRole('button', { name: 'Good' })).toBeInTheDocument();
+      expect(within(feedback).queryByText('Good')).not.toBeInTheDocument();
       await waitFor(() =>
         expect(showcase.querySelector('video')).toHaveAttribute(
           'src',
@@ -2327,8 +2548,25 @@ describe('RunProgressPage', () => {
         expect(openInCurrentTab).toHaveBeenCalledWith('http://localhost:9000/out/video.mp4?sig=1'),
       );
 
-      // Step 7 detail allows only the final video download and hides summary/manifest/Show raw.
+      await user.click(details);
+      expect(details).toHaveAttribute('aria-expanded', 'true');
+      const inputs = screen.getByText('Input', { selector: 'summary' });
+      expect(inputs.closest('details')).not.toHaveAttribute('open');
+      await user.click(inputs);
+      const briefBanner = screen.getByRole('region', { name: 'Product brief' });
+      expect(await within(briefBanner).findByAltText('Input image 1')).toHaveAttribute(
+        'src',
+        'http://localhost:9000/in/bottle.png',
+      );
+
+      expect(screen.getByText('Select a step to see its result.')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Final render' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /Final render/ }));
       const step7Panel = screen.getByRole('region', { name: 'Final render' });
+      expect(within(step7Panel).getByRole('link', { name: 'View final video' })).toHaveAttribute(
+        'href', `#${showcase.id}`,
+      );
+      expect(screen.queryByText('Select a step to see its result.')).not.toBeInTheDocument();
       expect(
         within(step7Panel).queryByRole('button', { name: 'Show raw' }),
       ).not.toBeInTheDocument();
@@ -2341,8 +2579,11 @@ describe('RunProgressPage', () => {
         }),
       ).not.toBeInTheDocument();
       expect(
-        within(step7Panel).getByRole('button', { name: 'Download video (video.mp4)' }),
-      ).toBeInTheDocument();
+        within(step7Panel).queryByRole('button', { name: /Download video|Watch video/i }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /Write script/ }));
+      expect(within(screen.getByRole('region', { name: 'Write script' })).getByText('Short catchy opening for the bottle.')).toBeInTheDocument();
 
       // Step 3 displays 2-scene storyboard prompts cleanly.
       await user.click(screen.getByRole('button', { name: /Storyboard/ }));
@@ -2357,19 +2598,108 @@ describe('RunProgressPage', () => {
       // Step 4 & Step 5-6 allow preview only, with zero download buttons anywhere in step detail.
       await user.click(screen.getByRole('button', { name: /Voice-over/ }));
       const speechPanel = screen.getByRole('region', { name: 'Voice-over' });
+      expect(within(speechPanel).getByText(/Voice-over duration 9\.2/)).toBeInTheDocument();
+      expect(within(speechPanel).queryByText('vi-VN-HoaiMyNeural')).not.toBeInTheDocument();
       expect(
         within(speechPanel).getByRole('button', { name: 'Listen to voice-over' }),
       ).toBeInTheDocument();
       expect(
         within(speechPanel).queryByRole('button', { name: /Download/i }),
       ).not.toBeInTheDocument();
+      await user.click(within(speechPanel).getByRole('button', { name: 'Listen to voice-over' }));
+      await waitFor(() => expect(speechPanel.querySelector('audio')).toHaveAttribute('src', 'http://localhost:9000/out/speech.wav'));
 
       await user.click(screen.getByRole('button', { name: /Video clip 1/ }));
       const clip1Panel = screen.getByRole('region', { name: 'Video clip 1' });
+      expect(screen.queryByRole('region', { name: 'Voice-over' })).not.toBeInTheDocument();
       expect(within(clip1Panel).getByRole('button', { name: 'Preview clip' })).toBeInTheDocument();
+      expect(clip1Panel).not.toHaveTextContent(/idempotency|fingerprint|provider task|request key|internal-|480p/i);
       expect(
         within(clip1Panel).queryByRole('button', { name: /Download/i }),
       ).not.toBeInTheDocument();
+      await user.click(within(clip1Panel).getByRole('button', { name: 'Preview clip' }));
+      await waitFor(() => expect(clip1Panel.querySelector('video')).toHaveAttribute('src', 'http://localhost:9000/out/clip.mp4'));
+
+      const clipNode = screen.getByRole('button', { name: /Video clip 2/ });
+      await user.click(clipNode);
+      const clip2Panel = screen.getByRole('region', { name: 'Video clip 2' });
+      expect(screen.queryByRole('region', { name: 'Video clip 1' })).not.toBeInTheDocument();
+      expect(clip2Panel.querySelector('video')).not.toBeInTheDocument();
+      await user.click(within(clip2Panel).getByRole('button', { name: 'Preview clip' }));
+      await waitFor(() =>
+        expect(clip2Panel.querySelector('video')).toHaveAttribute(
+          'src',
+          'http://localhost:9000/out/scene-2.mp4',
+        ),
+      );
+
+      clipNode.focus();
+      await user.keyboard('{Enter}');
+      expect(clipNode).toHaveFocus();
+      expect(clipNode).toHaveAttribute('aria-pressed', 'false');
+      expect(clip2Panel).not.toBeInTheDocument();
+      expect(screen.getByText('Select a step to see its result.')).toBeInTheDocument();
+    });
+
+    it('curates script output and toggles a step using the desktop canvas', async () => {
+      const user = userEvent.setup();
+      stubMatchMedia(true);
+      stubFlowEnvironment();
+      const steps = adVideoSteps().map((item) => {
+        if (item.type === 'generate_script') {
+          return { ...item, output: JSON.stringify({ script: 'Only this caption.', language: 'vi', requestKey: 'hidden' }) };
+        }
+        if (item.type === 'generate_storyboard') {
+          return { ...item, output: '{ invalid JSON with internal metadata' };
+        }
+        return item;
+      });
+      stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) } });
+      renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
+
+      const details = await screen.findByRole('button', { name: 'Run details' });
+      await user.click(details);
+      const script = await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
+      expect(script).toHaveAttribute('aria-pressed', 'false');
+      script.focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByText('Only this caption.')).toBeInTheDocument();
+      expect(screen.queryByText('Request key')).not.toBeInTheDocument();
+      expect(screen.queryByText('Language')).not.toBeInTheDocument();
+      expect(script).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: /Storyboard/ }));
+      expect(screen.getByText('No preview is available for this step.')).toBeInTheDocument();
+      expect(screen.queryByText(/invalid JSON with internal metadata/)).not.toBeInTheDocument();
+      await user.click(details);
+      await user.click(details);
+      expect(screen.getByText('Select a step to see its result.')).toBeInTheDocument();
+      expect(screen.queryByText('Only this caption.')).not.toBeInTheDocument();
+    });
+
+    it('keeps the step view for a completed ad video without a final artifact', async () => {
+      const steps = adVideoSteps(true).map((item) => (
+        item.type === 'render_video' ? { ...item, outputs: [] } : item
+      ));
+      stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) } });
+
+      renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
+
+      expect(await screen.findByRole('heading', { name: 'Run completed' })).toBeInTheDocument();
+      expect(await screen.findByText('Step 7 / 7')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Final render' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Run details' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the standard result for another workflow with a video render step', async () => {
+      const standardRun = run(adVideoSteps(true), { workflowId: 'w2', status: 'completed' });
+      stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: standardRun } });
+
+      renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Run completed' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'How is this result?' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Video is ready' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Run details' })).not.toBeInTheDocument();
     });
 
     it('renders live activity card with header overview and pending step preview when progressPercent is absent', async () => {
@@ -2546,7 +2876,7 @@ describe('RunProgressPage', () => {
       const editor = await screen.findByLabelText('Script to approve');
       expect(editor).toHaveValue('Second longer draft line for testing restoration.');
 
-      await user.click(screen.getByRole('button', { name: 'Load revision 1 into editor' }));
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Script revisions' }), 'rev-1');
       expect(editor).toHaveValue('First crisp ad line.');
     });
 
@@ -2954,31 +3284,6 @@ describe('RunProgressPage', () => {
       status: 'pending',
       originalPayload: 'Draft caption',
     };
-
-    /** React Flow measures nodes through ResizeObserver and element sizes, which jsdom lacks. */
-    function stubFlowEnvironment() {
-      class Observer {
-        constructor(private readonly callback: ResizeObserverCallback) {}
-        observe(target: Element) {
-          this.callback(
-            [{ target, contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry],
-            this as unknown as ResizeObserver,
-          );
-        }
-        unobserve() {}
-        disconnect() {}
-      }
-      vi.stubGlobal('ResizeObserver', Observer);
-      vi.stubGlobal(
-        'DOMMatrixReadOnly',
-        class {
-          m22 = 1;
-        },
-      );
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(240);
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(80);
-      Object.assign(SVGElement.prototype, { getBBox: () => ({ x: 0, y: 0, width: 0, height: 0 }) });
-    }
 
     const twoSteps = (overrides: Partial<RunResponse> = {}, second: Partial<RunStepResponse> = {}) =>
       run(
