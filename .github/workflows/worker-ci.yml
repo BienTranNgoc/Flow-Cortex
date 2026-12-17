@@ -336,7 +336,7 @@ jobs:
   preview:
     if: inputs.run_preview
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       BLENDER_VERSION: 4.5.14
       BLENDER_SHA256: 9ba871ff2ecd36526b77432745980b7e6664ecd0c7ca11c48849073dcfe06da3
