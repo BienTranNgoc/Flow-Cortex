@@ -2,13 +2,14 @@ import type {
   Edge,
   ParamField,
   Problem,
+  StepFiles,
   StepType,
   WorkflowGraphResponse,
   WorkflowReadinessResponse,
   WorkflowResponse,
   WorkflowStepResponse,
 } from '@flow-cortex/api-client';
-import { snapshot } from './stepParamSnapshot';
+import { portsSnapshot, snapshot } from './stepParamSnapshot';
 import type { FakeReply, RecordedCall } from '../../test/fakeApi';
 
 interface SnapshotType {
@@ -29,6 +30,7 @@ export function snapshotStepTypes(): StepType[] {
     },
     pin: { models: [], tiers: [], required: entry.pinRequired },
     prices: null as unknown as StepType['prices'],
+    files: structuredClone(portsSnapshot.types[type]) as StepFiles,
   }));
 }
 

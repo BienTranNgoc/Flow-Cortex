@@ -18,6 +18,7 @@ from test_provider_capabilities import (
 from flowcortex_worker.handlers import (
     align_audio,
     caption_burn,
+    compose_dub,
     concat_video,
     contact_sheet,
     derive,
@@ -28,6 +29,7 @@ from flowcortex_worker.handlers import (
     probe,
     reframe,
     render_video,
+    separate_audio,
     still,
 )
 from flowcortex_worker.overlay import protocol as overlay_protocol
@@ -63,6 +65,7 @@ def _declared(step_type: str) -> set[str]:
         ("grade_match", {grade_match.GRADED_NAME, grade_match.UNGRADED_NAME}),
         ("concat_video", {concat_video.OUTPUT_NAME}),
         ("clean_overlay", {overlay_protocol.CLEAN_FILE}),
+        ("compose_dub", {compose_dub.OUTPUT_NAME}),
     ],
     ids=lambda value: value if isinstance(value, str) else "names",
 )
@@ -70,6 +73,16 @@ def test_a_media_handler_writes_the_files_its_type_declares(
     step_type: str, written: set[str]
 ) -> None:
     assert written == _declared(step_type), f"{step_type} writes different files than declared"
+
+
+@pytest.mark.parametrize("stems", sorted(separate_audio.STEMS))
+def test_separate_audio_writes_only_declared_stems_for_each_stems_value(stems: str) -> None:
+    # shortcut: the stem names come from the handler's own table, the encoder is not driven;
+    # upgrade when a fake runner for demucs exists.
+    written = {f"{stem}.m4a" for stem in separate_audio.STEMS[stems]}
+    assert written <= _declared("separate_audio"), f"stems={stems} writes an undeclared file"
+    if stems == "both":
+        assert written == _declared("separate_audio")
 
 
 @pytest.mark.parametrize("step_type", ["inspect", "detect_shots"])

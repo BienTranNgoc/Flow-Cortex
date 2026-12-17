@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
+import { AUTOSAVE_DELAY_MS } from './useAutosave';
 import { problem, snapshotStepTypes, stubBuilderApi, writes } from './builderTestKit';
 import { WorkflowBuilderPage } from './WorkflowBuilderPage';
 
@@ -170,11 +171,21 @@ describe('StepPanel settings form', () => {
     expect(save()).toBeDisabled();
     expect(writes(calls)).toHaveLength(0);
 
-    await user.clear(tokens);
-    await user.type(tokens, '2000');
-    await user.click(save());
+    // Fixing the value is saved by autosave alone: Save now is never pressed, and the typing stays
+    // in the field, so no blur flushes it early.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await user.clear(tokens);
+      await user.type(tokens, '2000');
+      expect(writes(calls)).toHaveLength(0);
 
-    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS + 100);
+      });
+      await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    } finally {
+      vi.useRealTimers();
+    }
     expect(writes(calls)[0]?.body).toEqual({ config: { maxOutputTokens: 2000 } });
     expect(screen.queryByText('Must be between 1 and 8192')).toBeNull();
   });

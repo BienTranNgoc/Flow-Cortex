@@ -11,8 +11,44 @@ import org.junit.jupiter.api.Test;
 /** The wire shape of one step-types entry: list item fields nest like object fields, and the pin says if it is required. */
 class StepTypeResponseTest {
 
+    private static final StepTypesView.Files NO_FILES = new StepTypesView.Files(null, null, false, false);
+
     private static StepTypeResponse of(String type, StepParamSchema schema, boolean pinRequired) {
-        return StepTypeResponse.from(new StepTypesView.Entry(type, schema, List.of(), List.of(), null, pinRequired));
+        return of(type, schema, pinRequired, NO_FILES);
+    }
+
+    private static StepTypeResponse of(String type, StepParamSchema schema, boolean pinRequired,
+            StepTypesView.Files files) {
+        return StepTypeResponse.from(
+                new StepTypesView.Entry(type, schema, List.of(), List.of(), null, pinRequired, files));
+    }
+
+    @Test
+    void theFilesObjectPublishesSlotsOutputsAndTheSourceFlags() {
+        StepTypesView.Files files = new StepTypesView.Files(
+                List.of(new StepTypesView.FileSlot("clip", true, 2, 20, true, List.of("video"), false)),
+                List.of(new StepTypesView.FileOutput("video.mp4", "video")), true, true);
+
+        StepTypeResponse.StepFilesResponse published = of("concat_video", StepParamSchema.open(), false, files).files();
+
+        assertThat(published.source()).isTrue();
+        assertThat(published.remoteSourcesOnly()).isTrue();
+        assertThat(published.inputs()).containsExactly(
+                new StepTypeResponse.StepFileSlotResponse("clip", true, 2, 20, true, List.of("video"), false));
+        assertThat(published.outputs())
+                .containsExactly(new StepTypeResponse.StepFileOutputResponse("video.mp4", "video"));
+    }
+
+    @Test
+    void anUndeclaredFilesListStaysNullAndADeclaredEmptyOneStaysEmpty() {
+        StepTypeResponse.StepFilesResponse undeclared = of("llm.text", StepParamSchema.open(), false).files();
+        StepTypeResponse.StepFilesResponse none = of("echo", StepParamSchema.open(), false,
+                new StepTypesView.Files(List.of(), List.of(), false, false)).files();
+
+        assertThat(undeclared.inputs()).isNull();
+        assertThat(undeclared.outputs()).isNull();
+        assertThat(none.inputs()).isEmpty();
+        assertThat(none.outputs()).isEmpty();
     }
 
     @Test

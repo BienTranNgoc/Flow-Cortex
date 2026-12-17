@@ -11,6 +11,7 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
 import { AddStepDialog } from './AddStepDialog';
+import { slotsOf } from './fileRefs';
 import {
   builderUpdateWorkflow,
   stepRevertBody,
@@ -289,9 +290,10 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     return schema.fields.filter((field) => field.required && field.key !== 'outputInputs');
   };
 
-  /** Adds at once, or asks for the required fields first when the type has some. */
+  /** Adds at once, or asks for required fields or file references first. */
   const chooseType = (type: string, name: string | undefined) => {
-    if (requiredFieldsOf(type).length === 0) return void addStep(type, name);
+    const hasFileSlots = slotsOf(stepTypes.lookup(type)?.files).length > 0;
+    if (requiredFieldsOf(type).length === 0 && !hasFileSlots) return void addStep(type, name);
     setAddRefusal(null);
     setPendingAdd({ type, name });
     setPaletteOpen(false);
@@ -307,10 +309,11 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
     lastAdd.current = { type, name, config };
     setAddRefusal(null);
     try {
+      const hasConfig = config !== undefined && Object.keys(config).length > 0;
       const base: StepCreateBody = {
         type,
         ...(name ? { name } : {}),
-        ...(config ? { config } : {}),
+        ...(hasConfig ? { config } : {}),
       };
       const body = insertAt === null ? base : { ...base, position: insertAt };
       const created = await add.mutateAsync(body);
@@ -915,6 +918,12 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         fields={pendingAdd ? requiredFieldsOf(pendingAdd.type) : []}
         busy={add.isPending}
         refusal={addRefusal}
+        order={insertAt ?? ordered.length + 1}
+        steps={ordered
+          .slice(0, insertAt === null ? ordered.length : insertAt - 1)
+          .map((step, index) => ({ order: index + 1, name: step.name, type: step.type }))}
+        files={pendingAdd ? stepTypes.lookup(pendingAdd.type)?.files : undefined}
+        filesOf={(type) => stepTypes.lookup(type)?.files}
         onConfirm={(config) => {
           if (pendingAdd) void addStep(pendingAdd.type, pendingAdd.name, config);
         }}
