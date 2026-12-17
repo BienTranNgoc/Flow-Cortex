@@ -6,7 +6,11 @@
 - **Điều kiện trước** — Thành viên đã đăng nhập, tính năng khả dụng và ảnh tham chiếu đã được tải lên theo yêu cầu của biểu mẫu.
 - **Luồng chính** — Thành viên gửi thông tin sản phẩm và theo dõi lượt chạy. Hệ thống sinh kịch bản và chờ duyệt. Sau khi thành viên duyệt, hệ thống sinh storyboard và lời đọc, điều phối hai tác vụ tạo clip rồi kết xuất.
 - **Luồng thay thế** — Thành viên có thể sửa kịch bản trước khi duyệt. Hệ thống lưu bản sửa mới và yêu cầu duyệt đúng bản hiện tại. Nếu thao tác duyệt dùng phiên bản đã cũ, API trả `409`. Nếu một clip lỗi, backend ghi lỗi gốc, yêu cầu hủy nhánh còn lại và bỏ qua kết quả đến muộn.
-- **Kết quả** — Thành viên xem video quảng cáo dài 10 giây khi kết xuất thành công. [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
+- **Kết quả** — Khi có tệp kết xuất, trang **Lượt chạy đã hoàn tất** hiển thị trạng thái, thời gian chạy nếu có, trình phát, thông số, nút tải và nút tạo video khác. Thành viên có thể đánh giá ngay trong khối video và đồng bộ lại khẩu hình nếu lượt chạy có bước phù hợp. Tùy chọn **Làm lại cảnh** mặc định ẩn. Đặt `VITE_AD_VIDEO_SCENE_REDO_ENABLED=true` khi build frontend để hiển thị lại. Mở **Chi tiết lượt chạy** để xem sơ đồ và đầu vào, rồi chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem trước hình và clip nếu có. Bấm lại bước đang xem để thu gọn. Các khóa xử lý nội bộ không xuất hiện trong khung kết quả. [Kiểm thử màn hình kết quả](testing.md#pv-ct-04) · [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
+
+Thành viên có thể chọn phiên bản trong lịch sử. Khi có chỉnh sửa chưa lưu, nút **Khôi phục bản đã lưu** hiện cạnh **Lưu bản sửa**, kể cả khi lịch sử chỉ có một phiên bản. Hộp thoại xác nhận cho phép giữ bản nháp. Khi có bản mới từ tab khác, trình sửa đang sạch sẽ hiển thị bản mới. Nếu đang chỉnh bản hiện tại cũ, trình sửa giữ nội dung đã nhập và hiện **Nạp bản mới nhất** trước khi cho phép lưu hoặc duyệt. [Ca kiểm thử](testing.md#pv-ui-01)
+
+**Lưu & Duyệt** lưu nội dung đã gửi rồi duyệt đúng phiên bản vừa tạo. Nếu đã lưu thành công nhưng yêu cầu duyệt thất bại, thành viên có thể bấm **Duyệt** để thử lại trên phiên bản vừa lưu. Khi lưu thủ công, phần nhập thêm trong lúc chờ phản hồi vẫn nằm trong bản nháp. [Ca kiểm thử](testing.md#pv-ui-02)
 
 ## Sơ đồ use case
 

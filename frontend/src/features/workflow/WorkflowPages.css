@@ -207,11 +207,39 @@
 .approval-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--card-edge);
 }
 
 .approval-actions button {
-  margin-right: 0;
+  width: auto;
+  margin: 0;
+}
+
+.approval-actions .primary-button {
+  min-width: 7rem;
+  padding-inline: 1.25rem;
+}
+
+.approval-actions .primary-button[aria-disabled='true'] {
+  background: var(--paper-3);
+  border-color: var(--paper-3);
+  color: var(--ink-4);
+  cursor: not-allowed;
+}
+
+.approval-reject-btn {
+  color: var(--red);
+  border-color: var(--card-edge);
+}
+
+.approval-reject-btn:hover:not([aria-disabled='true']) {
+  background: var(--red-soft);
+  border-color: var(--red);
 }
 
 .approval-error {
@@ -712,8 +740,36 @@
 }
 
 .run-log-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--paper-3);
   color: var(--ink-3);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.run-log-status[data-state='completed'] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.run-log-status[data-state='running'],
+.run-log-status[data-state='waiting'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.run-log-status[data-state='error'] {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.run-log-status[data-state='stopped'],
+.run-log-status[data-state='needs-you'] {
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .run-log-facts {

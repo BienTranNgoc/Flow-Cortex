@@ -40,7 +40,7 @@ import { RetryRunControl } from './RetryRunControl';
 import { RunMetaRow } from './RunMetaRow';
 import { stepPosition } from './runResultModel';
 import { RunSplitHandle } from './RunSplitHandle';
-import { StepDetail } from './StepDetail';
+import { CompletedAdVideoStepDetail, StepDetail } from './StepDetail';
 import { StopRunDialog } from './StopRunDialog';
 import { looksLikeJson } from './runCanvasModel';
 import {
@@ -186,6 +186,7 @@ interface RunHeaderProps {
   isAdVideo: boolean;
   headingRef: RefObject<HTMLHeadingElement>;
   stopButton: ReactNode;
+  showAdVideoProgress: boolean;
 }
 
 /** The run's heading (the ad-video run gets its own header with the status pill) and the stop control. */
@@ -195,6 +196,7 @@ function RunHeader({
   isAdVideo,
   headingRef,
   stopButton,
+  showAdVideoProgress,
 }: Readonly<RunHeaderProps>) {
   const { t } = useTranslation();
   if (isAdVideo) {
@@ -208,6 +210,7 @@ function RunHeader({
         finishedAt={run.finishedAt}
         steps={steps}
         stopControl={stopButton}
+        showProgress={showAdVideoProgress}
       />
     );
   }
@@ -256,6 +259,8 @@ interface RunViewProps {
 function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const { t } = useTranslation();
   const panelId = useId();
+  const detailsId = useId();
+  const showcaseId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const inputPanelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -264,11 +269,12 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const wide = useRunCanvasWide();
   const split = useRunSplit();
   const [choice, setChoice] = useState<StepChoice>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [completedStepId, setCompletedStepId] = useState<string>();
   const steps = run.steps ?? [];
   if (choice && choiceTakenBack(steps, run.status, choice)) {
     setChoice(undefined);
   }
-  const selected = selectedStep(steps, run.status, choice);
 
   const asksForFocus = isFocusRequest(location.state);
   useEffect(() => {
@@ -289,6 +295,11 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   const capabilitiesQuery = useCapabilitiesQuery();
   const isAdVideo = isAdVideoRun(run, capabilitiesQuery.data?.adVideoWorkflowId);
+  const finalVideo =
+    isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
+  const selected = finalVideo
+    ? steps.find((step) => stepKey(step) === completedStepId)
+    : selectedStep(steps, run.status, choice);
   const isMcTemplate = isMcAdVideoRun(run);
   const waitingStep = needsYouStep(steps, run.status);
   const keyframeStep = findMcKeyframeStep(steps, isMcTemplate, waitingStep);
@@ -316,8 +327,6 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const failedWithoutStep = hasErrorWithoutStep(run, steps);
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
-  const finalVideo =
-    isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
 
   // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
   // the render the pick causes.
@@ -334,6 +343,12 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   });
 
   const onSelect = (stepId: string) => {
+    if (finalVideo) {
+      const opening = shownKey !== stepId;
+      scrollPending.current = opening;
+      setCompletedStepId(opening ? stepId : undefined);
+      return;
+    }
     const waitingOn = needsYouStep(steps, run.status);
     scrollPending.current = true;
     setChoice({
@@ -388,6 +403,38 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     </div>
   );
 
+  const inputs = brief ? (
+    <ProductBriefBanner
+      runId={runId}
+      brief={brief}
+      workflowId={backTo}
+      showRetryAction={run.status === 'error' || run.status === 'cancelled'}
+    />
+  ) : (
+    <RunInputs runId={runId} />
+  );
+  const canvas = (
+    <RunCanvas
+      run={run}
+      steps={pipelineSteps}
+      selectedId={shownKey}
+      onSelect={onSelect}
+      panelId={finalVideo && !selected ? undefined : panelId}
+      inputSelectable={!isAdVideo}
+      compact={Boolean(finalVideo)}
+    />
+  );
+  const pipeline = (
+    <Pipeline
+      steps={pipelineSteps}
+      runStatus={run.status}
+      selectedId={selected && stepKey(selected)}
+      onSelect={onSelect}
+      panelId={finalVideo && !selected ? undefined : panelId}
+      showHint={!finalVideo}
+    />
+  );
+
   const stopButton = STOPPABLE.has(run.status ?? '') ? (
     <StopControl
       runId={runId}
@@ -398,15 +445,87 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />
   ) : null;
 
+  const header = (
+    <RunHeader
+      run={run}
+      steps={steps}
+      isAdVideo={isAdVideo}
+      headingRef={headingRef}
+      stopButton={stopButton}
+      showAdVideoProgress={!finalVideo}
+    />
+  );
+
+  if (finalVideo) {
+    return (
+      <div className="pv-run-shell">
+        {header}
+        <div className="pv-completed-run">
+          <AdVideoShowcaseCard
+            id={showcaseId}
+            runId={runId}
+            workflowId={backTo}
+            renderStep={finalVideo.step}
+            artifact={finalVideo.artifact}
+            steps={steps}
+            productName={brief?.productName}
+            feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
+          />
+          <div role="status" className="visually-hidden">
+            {announced}
+          </div>
+          {run.insight && <RunInsightCard insight={run.insight} />}
+          <section className="run-log" aria-labelledby={`${detailsId}-title`}>
+            <h2 className="run-log-title" id={`${detailsId}-title`}>
+              <button
+                type="button"
+                className="run-log-toggle"
+                aria-expanded={detailsOpen}
+                aria-controls={detailsId}
+                onClick={() => {
+                  if (detailsOpen) setCompletedStepId(undefined);
+                  setDetailsOpen(!detailsOpen);
+                }}
+              >
+                {t('workflow.run.details')}
+              </button>
+            </h2>
+            <div id={detailsId} className="run-log-body pv-run-details" hidden={!detailsOpen}>
+              {detailsOpen && (
+                <>
+                  {wide ? canvas : pipeline}
+                  {selected && selectedState ? (
+                    <CompletedAdVideoStepDetail
+                      id={panelId}
+                      panelRef={panelRef}
+                      runId={runId}
+                      step={selected}
+                      name={stepLabel(selected, t, steps, isAdVideo)}
+                      state={selectedState}
+                      isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
+                      showcaseId={showcaseId}
+                    />
+                  ) : (
+                    <p className="run-canvas__hint pv-completed-step-hint">{t('workflow.pipeline.hint')}</p>
+                  )}
+                  <details className="pv-completed-inputs">
+                    <summary>{t('workflow.inputPanel.title')}</summary>
+                    {fileName && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
+                    {inputs}
+                  </details>
+                </>
+              )}
+            </div>
+          </section>
+          <RunLogPanel runId={runId} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={isAdVideo ? 'pv-run-shell' : undefined}>
-      <RunHeader
-        run={run}
-        steps={steps}
-        isAdVideo={isAdVideo}
-        headingRef={headingRef}
-        stopButton={stopButton}
-      />
+      {header}
       <div role="status" className="visually-hidden">
         {announced}
       </div>
@@ -416,56 +535,21 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         </p>
       )}
       {fileName && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
-      {brief ? (
-        <ProductBriefBanner
-          runId={runId}
-          brief={brief}
-          workflowId={backTo}
-          showRetryAction={run.status === 'error' || run.status === 'cancelled'}
-        />
-      ) : (
-        <RunInputs runId={runId} />
-      )}
-      {finalVideo && (
-        <AdVideoShowcaseCard
-          runId={runId}
-          workflowId={backTo}
-          renderStep={finalVideo.step}
-          artifact={finalVideo.artifact}
-          steps={steps}
-        />
-      )}
+      {inputs}
       {selected && wide && (
         <div
           ref={split.gridRef}
           className="run-layout run-layout--canvas"
           style={{ '--run-split': `${split.percent}%` } as CSSProperties}
         >
-          <div className="run-layout-canvas">
-            <RunCanvas
-              run={run}
-              steps={pipelineSteps}
-              selectedId={shownKey}
-              onSelect={onSelect}
-              panelId={panelId}
-              inputSelectable={!isAdVideo}
-            />
-          </div>
+          <div className="run-layout-canvas">{canvas}</div>
           <RunSplitHandle binding={split.handle} />
           {detail}
         </div>
       )}
       {selected && !wide && (
         <div className="run-layout">
-          <div className="run-layout-pipeline">
-            <Pipeline
-              steps={pipelineSteps}
-              runStatus={run.status}
-              selectedId={stepKey(selected)}
-              onSelect={onSelect}
-              panelId={panelId}
-            />
-          </div>
+          <div className="run-layout-pipeline">{pipeline}</div>
           {detail}
         </div>
       )}
