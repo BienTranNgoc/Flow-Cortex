@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute } from '../../test/fakeApi';
+import { stubModalDialog } from '../../test/modalDialog';
 import { problem, stubBuilderApi, WORKFLOW_PATH, writes } from './builderTestKit';
 import { WorkflowBuilderPage } from './WorkflowBuilderPage';
 
@@ -97,5 +98,103 @@ describe('WorkflowBuilderPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByRole('heading', { name: 'Caption clips', level: 1 })).toBeVisible();
+  });
+});
+
+describe('WorkflowBuilderPage: add and configure without JSON', () => {
+  let restoreDialog: () => void;
+  beforeEach(() => {
+    restoreDialog = stubModalDialog();
+  });
+  afterEach(() => {
+    restoreDialog();
+  });
+
+  it('adds connector.call through the dialog, then sets its method in the panel form', async () => {
+    const { calls } = stubBuilderApi({ steps: [{ id: 'a', type: 'echo', name: 'Say hi' }] });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add step' }));
+    const palette = screen.getByRole('dialog', { name: 'Add a step' });
+    await user.click(await within(palette).findByRole('button', { name: 'Call a connector' }));
+
+    // A type with required fields is not added yet: the dialog asks for them first.
+    expect(writes(calls)).toHaveLength(0);
+    const dialog = await screen.findByRole('dialog', { name: 'Add step: Call a connector' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Connector' }), 'crm');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'URL' }),
+      'https://api.example.com/x',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Add step' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]).toMatchObject({
+      method: 'POST',
+      path: `${WORKFLOW_PATH}/steps`,
+      body: {
+        type: 'connector.call',
+        config: { connector: 'crm', url: 'https://api.example.com/x' },
+      },
+    });
+
+    // The new step opens in the panel; its settings are a form, and no JSON is touched.
+    const method = await screen.findByRole('combobox', { name: 'Method' });
+    await user.selectOptions(method, 'POST');
+    await user.click(screen.getByRole('button', { name: 'Save now' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(writes(calls)[1]).toMatchObject({
+      method: 'PATCH',
+      path: `${WORKFLOW_PATH}/steps/n1`,
+      body: { config: { connector: 'crm', url: 'https://api.example.com/x', method: 'POST' } },
+    });
+    expect(writes(calls)).toHaveLength(2);
+  });
+
+  it('keeps the dialog open and shows the refusal under the field when the add is refused', async () => {
+    stubBuilderApi({
+      steps: [{ id: 'a', type: 'echo', name: 'Say hi' }],
+      override: (call) =>
+        call.method === 'POST' && call.path === `${WORKFLOW_PATH}/steps`
+          ? problem(400, { errors: { 'steps[1].config': 'url: TOO_LONG (max 2048)' } })
+          : undefined,
+    });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add step' }));
+    await user.click(
+      await within(screen.getByRole('dialog', { name: 'Add a step' })).findByRole('button', {
+        name: 'Call a connector',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Add step: Call a connector' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Connector' }), 'crm');
+    await user.type(within(dialog).getByRole('textbox', { name: 'URL' }), 'https://x.test');
+    await user.click(within(dialog).getByRole('button', { name: 'Add step' }));
+
+    expect(await within(dialog).findByText('At most 2048 characters')).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('open');
+    expect(within(dialog).getByRole('textbox', { name: 'Connector' })).toHaveValue('crm');
+  });
+
+  it('returns to the palette when the dialog is cancelled, and adds nothing', async () => {
+    const { calls } = stubBuilderApi({ steps: [{ id: 'a', type: 'echo', name: 'Say hi' }] });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add step' }));
+    await user.click(
+      await within(screen.getByRole('dialog', { name: 'Add a step' })).findByRole('button', {
+        name: 'Render video',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Add step: Render video' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('dialog', { name: 'Add a step' })).toHaveAttribute('open');
+    expect(writes(calls)).toHaveLength(0);
   });
 });

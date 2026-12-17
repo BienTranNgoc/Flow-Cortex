@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@flow-cortex/api-client';
@@ -30,19 +31,23 @@ describe('order and reference refusals', () => {
       errors: { inputRef: 'No such step' },
     } as unknown as ProblemDetail);
     const openPicker = vi.fn();
+    // The panel reads the step types, so it needs a query client and the stub that serves them.
+    stubBuilderApi({ steps: STEPS });
     render(
-      <StepPanel
-        step={{ id: 'b', type: 'echo', mode: 'inline', name: 'B', inputRef: '{step:1}' }}
-        order={2}
-        onSave={() => Promise.reject(refused)}
-        onClose={vi.fn()}
-        onDuplicate={vi.fn()}
-        onSelectStep={vi.fn()}
-        onReload={vi.fn()}
-        onForbidden={vi.fn()}
-        readersOf={() => Promise.resolve([])}
-        onReferenceRefused={openPicker}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <StepPanel
+          step={{ id: 'b', type: 'echo', mode: 'inline', name: 'B', inputRef: '{step:1}' }}
+          order={2}
+          onSave={() => Promise.reject(refused)}
+          onClose={vi.fn()}
+          onDuplicate={vi.fn()}
+          onSelectStep={vi.fn()}
+          onReload={vi.fn()}
+          onForbidden={vi.fn()}
+          readersOf={() => Promise.resolve([])}
+          onReferenceRefused={openPicker}
+        />
+      </QueryClientProvider>,
     );
     const user = userEvent.setup();
     const field = screen.getByRole('combobox', { name: 'Input reference' });
