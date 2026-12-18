@@ -22,7 +22,8 @@ interface PipelineProps {
   selectedId?: string | undefined;
   /** Present on a run: nodes become buttons that report the step to open. */
   onSelect?: (id: string) => void;
-  panelId?: string;
+  panelId?: string | undefined;
+  showHint?: boolean;
   /** Order (1-based) of the step a refused start names as not fully configured. */
   problemOrder?: number | undefined;
 }
@@ -170,6 +171,7 @@ export function Pipeline({
   onSelect,
   panelId,
   problemOrder,
+  showHint = true,
 }: Readonly<PipelineProps>) {
   const { t } = useTranslation();
   const runSteps = steps.flatMap((step) => (step.run ? [step.run] : []));
@@ -196,7 +198,7 @@ export function Pipeline({
           );
         })}
       </ol>
-      {onSelect && steps.length > 1 && (
+      {showHint && onSelect && steps.length > 1 && (
         <p className="pipeline-hint">{t('workflow.pipeline.hint')}</p>
       )}
     </section>

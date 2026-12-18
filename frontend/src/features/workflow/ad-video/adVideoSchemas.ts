@@ -70,6 +70,16 @@ export function parseProductBrief(rawInput: string | undefined): ProductBrief | 
   return parsed.success ? parsed.data : null;
 }
 
+const ScriptOutputSchema = z.object({ script: z.string().trim().min(1) });
+
+export function parseAdVideoScriptOutput(rawOutput: string | undefined): string | null {
+  const text = rawOutput?.trim();
+  if (!text) return null;
+  if (!'{["'.includes(text.charAt(0))) return text;
+  const parsed = ScriptOutputSchema.safeParse(parseJsonString(text));
+  return parsed.success ? parsed.data.script : null;
+}
+
 /** Parses the structured two-scene prompt payload emitted by `generate_storyboard`. */
 export function parseStoryboardOutput(rawOutput: string | undefined): StoryboardOutput | null {
   const parsed = StoryboardOutputSchema.safeParse(parseJsonString(rawOutput));

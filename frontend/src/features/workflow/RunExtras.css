@@ -180,6 +180,36 @@
   }
 }
 
+.run-eval.run-eval--compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--card-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.run-eval--compact .run-eval-question {
+  font-weight: 500;
+}
+
+.run-eval--compact .run-eval-thumb {
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+
+.run-eval--compact .run-eval-thumb svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 /* Run-level result: the insight card and the eval bar under the pipeline and the step detail. */
 
 .run-result {

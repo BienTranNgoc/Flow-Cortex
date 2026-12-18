@@ -4,13 +4,18 @@ import { useEffect, useReducer, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { ApprovalPanel } from './ApprovalPanel';
-import { parseStoryboardOutput } from './ad-video/adVideoSchemas';
+import {
+  parseAdVideoScriptOutput,
+  parseSpeechOutput,
+  parseStoryboardOutput,
+} from './ad-video/adVideoSchemas';
 import { runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
 import { StepFailureActions } from './StepFailureActions';
 import { StepDownloads } from './StepDownloads';
 import {
+  formatSeconds,
   formatTime,
   stateWord,
   stepDuration,
@@ -190,6 +195,83 @@ function visibleAdVideoArtifacts(
     );
   }
   return [];
+}
+
+type CompletedAdVideoStepDetailProps = Pick<
+  StepDetailProps,
+  'id' | 'panelRef' | 'runId' | 'step' | 'name' | 'state' | 'isSingleShot'
+> & { showcaseId: string };
+
+export function CompletedAdVideoStepDetail({
+  id,
+  panelRef,
+  runId,
+  step,
+  name,
+  state,
+  isSingleShot,
+  showcaseId,
+}: Readonly<CompletedAdVideoStepDetailProps>) {
+  const { t } = useTranslation();
+  const headingId = `${id}-name`;
+  const type = step.type;
+  const completed = step.status === 'completed';
+  const output = completed ? step.editedOutput ?? step.output : undefined;
+  const script = type === 'generate_script' ? parseAdVideoScriptOutput(output) : null;
+  const storyboard = type === 'generate_storyboard' ? parseStoryboardOutput(output) : null;
+  const stepOrder = step.stepOrder;
+  const artifacts =
+    completed && stepOrder !== undefined && type !== 'render_video'
+      ? visibleAdVideoArtifacts(type, step.outputs ?? [])
+      : [];
+  const audioDuration =
+    type === 'generate_speech' && artifacts.length > 0
+      ? parseSpeechOutput(output)?.durationMs
+      : undefined;
+  const isApproval = type === 'APPROVAL_CHECKPOINT';
+  const isRender = type === 'render_video' && completed;
+
+  return (
+    <section id={id} ref={panelRef} className="step-detail" aria-labelledby={headingId}>
+      <div className="step-result-head pv-completed-step-heading">
+        <h3 id={headingId}>{name}</h3>
+        <span className="run-step-status" data-state={state}>
+          <StatusGlyph state={state} />
+          {stateWord(state, t)}
+        </span>
+      </div>
+      <div key={stepKey(step)} className="step-detail-body">
+        {script && <p className="run-step-output">{script}</p>}
+        {storyboard && <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />}
+        {audioDuration !== undefined && (
+          <p className="pv-completed-audio-duration">
+            {t('workflow.run.audioDuration', {
+              duration: formatSeconds(audioDuration / 1000, t, activeLocale()),
+            })}
+          </p>
+        )}
+        {stepOrder !== undefined &&
+          artifacts.map((artifact) => (
+            <StoredOutputDownload
+              key={artifact.name}
+              runId={runId}
+              stepOrder={stepOrder}
+              output={artifact}
+              allowDownload={false}
+            />
+          ))}
+        {isRender && (
+          <a className="action-link" href={`#${showcaseId}`}>
+            {t('workflow.run.viewFinalVideo')}
+          </a>
+        )}
+        {!isApproval && !isRender && !script && !storyboard && artifacts.length === 0 && (
+          <p className="step-result-pending">{t('workflow.run.noStepPreview')}</p>
+        )}
+        <StepEditPanel runId={runId} step={step} />
+      </div>
+    </section>
+  );
 }
 
 /** The details of the selected step: progress, output, downloads, or the failure and its code. */

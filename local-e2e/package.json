@@ -1,0 +1,15 @@
+{
+  "name": "flow-cortex-local-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local personal Playwright E2E test suite for Flow-Cortex",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}

@@ -22,7 +22,44 @@ record StepTypeResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) String type,
         @Schema(requiredMode = RequiredMode.REQUIRED) StepParamSchemaResponse schema,
         @Schema(requiredMode = RequiredMode.REQUIRED) StepPinResponse pin,
-        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) StepPriceTableResponse prices) {
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) StepPriceTableResponse prices,
+        @Schema(requiredMode = RequiredMode.REQUIRED) StepFilesResponse files) {
+
+    /**
+     * The files a step of the type reads and records. A {@code null} list is "not declared", an empty one "none".
+     * {@code source} is true for a remote or ingest step, whose files a file-reading op may take;
+     * {@code remoteSourcesOnly} is true for the ops that take files from such steps only.
+     */
+    @Schema(name = "StepFiles")
+    record StepFilesResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) List<StepFileSlotResponse> inputs,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) List<StepFileOutputResponse> outputs,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean source,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean remoteSourcesOnly) {
+    }
+
+    /**
+     * One file input. {@code key} is the input key, or the prefix of {@code <key>_1..<key>_<max>} when
+     * {@code numbered}; {@code kinds} are {@code video}, {@code audio}, {@code image} or {@code json};
+     * {@code runUpload} is true when the run's upload fills the slot if no reference is given.
+     */
+    @Schema(name = "StepFileSlot")
+    record StepFileSlotResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String key,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean numbered,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int min,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int max,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean required,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<String> kinds,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean runUpload) {
+    }
+
+    /** One file the type records, with its kind. */
+    @Schema(name = "StepFileOutput")
+    record StepFileOutputResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String kind) {
+    }
 
     /** The settings a type's config takes; {@code fields} is empty when the schema is not declared. */
     @Schema(name = "StepParamSchema")
@@ -105,7 +142,17 @@ record StepTypeResponse(
         return new StepTypeResponse(entry.type(), schemaOf(entry.schema()),
                 new StepPinResponse(entry.models().stream().map(StepTypeResponse::optionOf).toList(),
                         entry.tiers(), entry.pinRequired()),
-                entry.prices() == null ? null : tableOf(entry.prices()));
+                entry.prices() == null ? null : tableOf(entry.prices()), filesOf(entry.files()));
+    }
+
+    private static StepFilesResponse filesOf(StepTypesView.Files files) {
+        return new StepFilesResponse(
+                files.inputs() == null ? null : files.inputs().stream().map(slot -> new StepFileSlotResponse(
+                        slot.key(), slot.numbered(), slot.min(), slot.max(), slot.required(), slot.kinds(),
+                        slot.runUpload())).toList(),
+                files.outputs() == null ? null : files.outputs().stream()
+                        .map(output -> new StepFileOutputResponse(output.name(), output.kind())).toList(),
+                files.source(), files.remoteSourcesOnly());
     }
 
     private static StepParamSchemaResponse schemaOf(StepParamSchema schema) {

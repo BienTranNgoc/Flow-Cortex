@@ -62,6 +62,31 @@ Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng 
 
 Điền dữ liệu hợp lệ và mô phỏng tải ảnh thành công. Kỳ vọng tạo upload trước, gửi yêu cầu khởi chạy với mã upload và tỉ lệ 9:16 rồi mở trang lượt chạy. [Khởi chạy](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L277)
 
+### PV-CT-04
+
+Chạm **Xem thử mẫu** để phát, chạm lần nữa để dừng, rồi chạm thẻ để chọn mẫu. Kỳ vọng chỉ thao tác cuối chọn mẫu để tiếp tục, kể cả khi thiết bị bật giảm chuyển động. [Kiểm tra thao tác cảm ứng](../../../frontend/src/features/workflow/ad-video/TemplateSampleVideo.test.tsx#L118)
+
+### PV-CT-05
+
+Sau khi đã thêm ảnh, rê chuột hoặc mở nút **Yêu cầu ảnh sản phẩm** bằng cảm ứng hay bàn phím. Kỳ vọng ghi chú nêu số lượng, định dạng và giới hạn dung lượng mà không mở trình chọn tệp. Nút **Thêm ảnh** đọc hướng dẫn khi không có lỗi; khi có lỗi, nút chỉ đọc thông báo lỗi để quy tắc định dạng không bị đọc hai lần. [Kiểm tra ghi chú tải ảnh](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L195)
+
+### PV-CT-06
+
+Chọn hai ảnh có tên ngắn và dài. Mỗi chú thích chỉ chứa tên tệp và giữ tên đầy đủ trong thuộc tính `title`. [Kiểm tra nội dung chú thích](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L173)
+
+**Chưa tự động hóa.** Kiểm tra trên trình duyệt rằng tên dài rút gọn bằng dấu chấm lửng trên một dòng, các ô ảnh cao bằng nhau và lưới có ba cột từ 520 px.
+
+### PV-CT-07
+
+Chọn ảnh sản phẩm, chuyển sang mẫu MC và chọn bối cảnh có sẵn. Ảnh sản phẩm là ảnh duy nhất trong phần xem trước. Bảng tóm tắt hiển thị tên MC và bối cảnh. [Kiểm tra phần xem trước](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L461)
+
+**Chưa tự động hóa trong bộ kiểm thử.** Trên trình duyệt, thử ảnh sản phẩm nằm ngang với cả mẫu Showroom và MC. Kiểm tra ảnh sản phẩm hiển thị trọn vẹn. Chọn ảnh MC và bối cảnh từ mẫu có sẵn rồi chuyển sang tải tệp để kiểm tra tên hiển thị cập nhật đúng.
+### PV-CT-08
+
+Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2465) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2644)
+
+Kiểm tra khi cờ làm lại cảnh tắt, lượt chỉ có cảnh phải ẩn nút **Làm lại**, còn lượt có bước khớp khẩu hình vẫn cho chọn **Đồng bộ lại khẩu hình**. Khi bật cờ, chọn cảnh và kiểm tra yêu cầu làm lại cùng thao tác xác nhận credit. [Mặc định tắt](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L58) · [Khớp khẩu hình](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L70) · [Bật làm lại cảnh](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L82)
+
 ## Integration test
 
 ### PV-IT-01
@@ -89,6 +114,16 @@ Trước khi duyệt không có tác vụ tạo lời đọc. Sau khi duyệt b�
 ### PV-IT-06
 
 Yêu cầu dừng khi hai clip đang chạy. Kỳ vọng lượt chạy chuyển sang `cancelling`, mỗi clip nhận quyết định `cancel_run` qua RabbitMQ, render không được phát và lượt chạy chỉ chuyển sang `cancelled` sau khi cả hai nhánh kết thúc; clip đã hoàn tất trước khi hủy có hiệu lực được giữ. [Dừng lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoParallelRoundTripIT.java#L160)
+
+## Kiểm thử giao diện
+
+### PV-UI-01
+
+Sửa kịch bản và kiểm tra nút **Khôi phục bản đã lưu** xuất hiện cạnh **Lưu bản sửa**. Chọn tiếp tục chỉnh sửa sẽ giữ bản nháp và đưa focus về nút. Khi hoàn tác phần đã gõ, lưu thành công hoặc xác nhận khôi phục, nút biến mất. Với một phiên bản duy nhất, xác nhận khôi phục trả focus về ô soạn thảo và không gửi yêu cầu lưu. Nếu có bản mới từ tab khác, trình sửa tự hiển thị bản đó khi chưa có chỉnh sửa. Nếu đang có bản nháp dựa trên bản cũ, hệ thống giữ nội dung, hiện **Nạp bản mới nhất** và chặn lưu hoặc duyệt. [Đồng bộ bản hiện tại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1339) · [Bản nháp khi có xung đột](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1356) · [Hiện nút khi có chỉnh sửa](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1380) · [Khôi phục phiên bản](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1425)
+
+### PV-UI-02
+
+Bấm **Lưu & Duyệt** trên bản nháp và giả lập yêu cầu duyệt thất bại sau khi lưu thành công. Lần thử lại duyệt cùng mã bản sửa và phiên bản tác vụ, tổng cộng chỉ có một yêu cầu tạo bản sửa. Khi lưu thủ công với phản hồi chậm, phần gõ tiếp vẫn còn sau khi bản đã gửi được lưu. [Thử duyệt lại](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1179) · [Gõ tiếp trong khi lưu](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L1217)
 
 ## Nghiệm thu thủ công
 
