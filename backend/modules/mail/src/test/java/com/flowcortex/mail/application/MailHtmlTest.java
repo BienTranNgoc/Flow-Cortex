@@ -47,4 +47,9 @@ class MailHtmlTest {
                 .contains("<p>{{footer}}</p>").contains("<p>footer</p>").doesNotContain("{{lang}}")
                 .doesNotContain("{{brand}}").doesNotContain("{{body}}");
     }
+
+    @Test
+    void blankTextProducesEmptyParagraphHtml() {
+        assertThat(MailHtml.paragraphs("   \n\n  ")).isEmpty();
+    }
 }

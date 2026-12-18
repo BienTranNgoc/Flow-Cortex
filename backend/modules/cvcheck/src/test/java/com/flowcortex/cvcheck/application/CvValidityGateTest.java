@@ -28,4 +28,17 @@ class CvValidityGateTest {
         assertThat(CvValidityGate.looksLikeCv("Chapter 1 Introduction to Physics. ".repeat(30), 1)).isFalse();
         assertThat(CvValidityGate.looksLikeCv("Experience Education Skills ".repeat(30), 12)).isFalse();
     }
+
+    @Test
+    void rejectsNullBlankTooLongCvAndInvalidJdInputs() {
+        assertThat(CvValidityGate.looksLikeCv(null, 0)).isFalse();
+        assertThat(CvValidityGate.looksLikeCv("   ", 0)).isFalse();
+        assertThat(CvValidityGate.looksLikeCv("word ".repeat(4001), 1)).isFalse();
+
+        assertThat(CvValidityGate.looksLikeJd(null)).isFalse();
+        assertThat(CvValidityGate.looksLikeJd("   ")).isFalse();
+        assertThat(CvValidityGate.looksLikeJd("Short JD")).isFalse();
+        assertThat(CvValidityGate.looksLikeJd("1234567890 1234567890 1234567890 1234567890")).isFalse();
+        assertThat(CvValidityGate.looksLikeJd("Looking for a Java backend engineer with Spring Boot")).isTrue();
+    }
 }

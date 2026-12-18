@@ -16,6 +16,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.junit.jupiter.api.Test;
 
 class PdfTextExtractorTest {
@@ -129,5 +131,78 @@ class PdfTextExtractorTest {
     void bytesThatAreNotAPdfAreAnIoError() {
         assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta("not a pdf".getBytes()))
                 .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void encryptedPdfThatDisallowsExtractionIsRefused() throws IOException {
+        byte[] encrypted;
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            writeText(document, page, "Secret CV");
+            AccessPermission ap = new AccessPermission();
+            ap.setCanExtractContent(false);
+            StandardProtectionPolicy policy = new StandardProtectionPolicy("owner", "", ap);
+            document.protect(policy);
+            encrypted = save(document);
+        }
+
+        assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta(encrypted))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("does not allow text extraction");
+    }
+
+    @Test
+    void stopsAtTextCapWithoutError() throws IOException {
+        byte[] hugeTextPdf;
+        try (PDDocument document = new PDDocument()) {
+            String chunk = "A".repeat(3_500);
+            for (int p = 0; p < 3; p++) {
+                PDPage page = new PDPage();
+                document.addPage(page);
+                try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+                    stream.beginText();
+                    stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
+                    stream.setLeading(10);
+                    stream.newLineAtOffset(10, 700);
+                    for (int i = 0; i < 12; i++) {
+                        stream.showText(chunk);
+                        stream.newLine();
+                    }
+                    stream.endText();
+                }
+            }
+            hugeTextPdf = save(document);
+        }
+
+        PdfTextExtractor.ExtractedPdf extracted = PdfTextExtractor.extractWithMeta(hugeTextPdf);
+        assertThat(extracted.text().length())
+                .isGreaterThan(99_000)
+                .isLessThanOrEqualTo(PdfTextExtractor.MAX_TEXT_CHARS);
+        assertThat(extracted.pageCount()).isEqualTo(3);
+    }
+
+    @Test
+    void refusesPageExceedingGlyphLimit() throws IOException {
+        byte[] glyphBomb;
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            String chunk = "B".repeat(50_001);
+            try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+                stream.beginText();
+                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 4);
+                stream.newLineAtOffset(10, 700);
+                for (int i = 0; i < 4; i++) {
+                    stream.showText(chunk);
+                }
+                stream.endText();
+            }
+            glyphBomb = save(document);
+        }
+
+        assertThatThrownBy(() -> PdfTextExtractor.extractWithMeta(glyphBomb))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("too many glyphs");
     }
 }

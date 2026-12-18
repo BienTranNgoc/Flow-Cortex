@@ -341,4 +341,131 @@ class ImageHardeningTest {
         assertThat(ImageHardening.strip(ImageFormat.PNG, Arrays.copyOf(png(10, 10, 8), 40))).isEmpty();
         assertThat(ImageHardening.strip(ImageFormat.WEBP, Arrays.copyOf(riff(vp8(10, 10)), 20))).isEmpty();
     }
+
+    @Test
+    void detectAndDimensionsRejectMalformedOrZeroSizedHeaders() {
+        assertThat(ImageHardening.detect(new byte[] {(byte) 0xFF, (byte) 0xD8})).isEmpty();
+        assertThat(ImageHardening.detect(new byte[] {(byte) 0xFF, (byte) 0xD8, 0x00})).isEmpty();
+        assertThat(ImageHardening.detect(ascii("RIFF\0\0\0\0"))).isEmpty();
+        assertThat(ImageHardening.detect(ascii("RIFF\0\0\0\0AVI "))).isEmpty();
+
+        byte[] pngBadChunk = cat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
+                pngChunk("tEXt", ascii("x")));
+        assertThat(ImageHardening.dimensions(ImageFormat.PNG, pngBadChunk)).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.PNG, png(0, 10, 8))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.PNG, png(10, 0, 8))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.PNG, png(0x8000_0000L, 10, 8))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.PNG, png(10, 0x8000_0000L, 8))).isEmpty();
+
+        assertThat(ImageHardening.dimensions(ImageFormat.JPEG,
+                jpeg(new byte[] {(byte) 0xFF, 0x01}, sos(SCAN)))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9}))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x01}))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.JPEG,
+                new byte[] {(byte) 0xFF, (byte) 0xD8})).isEmpty();
+
+        assertThat(ImageHardening.dimensions(ImageFormat.WEBP,
+                riff(webpChunk("VP8 ", new byte[10])))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.WEBP,
+                riff(webpChunk("VP8L", new byte[5])))).isEmpty();
+        assertThat(ImageHardening.dimensions(ImageFormat.WEBP,
+                riff(webpChunk("JUNK", new byte[10])))).isEmpty();
+    }
+
+    @Test
+    void stripPngRejectsMalformedChunkStreams() {
+        byte[] hugeLength = cat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
+                be32(0x8000_0000L), ascii("IHDR"), new byte[20]);
+        byte[] notIhdr = cat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
+                pngChunk("IDAT", new byte[] {1}), pngChunk("IEND", new byte[0]));
+        byte[] noIdat = cat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
+                ihdr(10, 10, 8), pngChunk("IEND", new byte[0]));
+        byte[] noIend = cat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A},
+                ihdr(10, 10, 8), pngChunk("IDAT", new byte[] {1}));
+
+        assertThat(ImageHardening.strip(ImageFormat.PNG, hugeLength)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.PNG, notIhdr)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.PNG, noIdat)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.PNG, noIend)).isEmpty();
+    }
+
+    @Test
+    void stripJpegHandlesMarkersFillBytesExifEdgeCasesAndRejectsMalformed() {
+        byte[] jfif = jpegSegment(0xE0, cat(ascii("JFIF\0"), new byte[] {1, 1, 0, 0, 1, 0, 1, 0, 0}));
+        byte[] nonJfifApp0 = jpegSegment(0xE0, ascii("OTHER\0\0"));
+        byte[] nonAdobeApp14 = jpegSegment(0xEE, ascii("OTHER\0\0"));
+        byte[] fillAndStandalone = cat(
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xFF, 0x01},
+                jfif,
+                nonJfifApp0,
+                nonAdobeApp14,
+                jpegSegment(0xE1, exif(true, 6)),
+                jpegSegment(0xE1, exif(true, 3)),
+                jpegSegment(0xDB, new byte[] {0, 1, 2}),
+                sof(0xC0, 40, 30),
+                sos(SCAN),
+                new byte[] {(byte) 0xFF, (byte) 0xD9});
+
+        byte[] out = stripped(ImageFormat.JPEG, fillAndStandalone);
+        assertThat(contains(out, minimalOrientation(6))).isTrue();
+        assertThat(contains(out, "OTHER")).isFalse();
+
+        // Bad EXIF payloads default orientation to 1 (stripped out)
+        for (byte[] badExif : new byte[][] {
+                ascii("Exif\0\0MM"),
+                cat(ascii("Exif\0\0XX"), be16(42), be32(8)),
+                cat(ascii("Exif\0\0MM"), be16(42), be32(99)),
+                cat(ascii("Exif\0\0MM"), be16(42), be32(8), be16(5)),
+                cat(ascii("Exif\0\0MM"), be16(42), be32(8), be16(1), be16(0x0112), be16(3), be32(1), be16(99), be16(0)),
+                cat(ascii("Exif\0\0MM"), be16(42), be32(8), be16(1), be16(0x0110), be16(2), be32(1), be32(0))
+        }) {
+            byte[] strippedBad = stripped(ImageFormat.JPEG,
+                    jpeg(jpegSegment(0xE1, badExif), sof(0xC0, 10, 10), sos(SCAN)));
+            assertThat(contains(strippedBad, "Exif")).isFalse();
+        }
+
+        // Malformed JPEGs
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                jpeg(new byte[] {(byte) 0xFF, (byte) 0xD8}, sof(0xC0, 10, 10), sos(SCAN)))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x01, (byte) 0xFF, (byte) 0xD9}))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                jpeg(sof(0xC0, 10, 10)))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                jpeg(sos(SCAN)))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8}, sof(0xC0, 10, 10),
+                        jpegSegment(0xDA, new byte[] {1, 1, 0, 0, 63, 0}), new byte[] {0x12, 0x34}))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8, 0x12, 0x34}))).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.JPEG,
+                cat(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00}))).isEmpty();
+    }
+
+    @Test
+    void stripWebpRejectsMalformedContainersAndFiltersAnimationFrameChunks() {
+        byte[] badRiffTooSmall = cat(ascii("RIFF"), le32(2), ascii("WEBP"));
+        byte[] badRiffTooLong = cat(ascii("RIFF"), le32(999), ascii("WEBP"));
+        byte[] overflowChunk = cat(ascii("RIFF"), le32(12), ascii("WEBP"), ascii("VP8 "), le32(100));
+        byte[] shortVp8x = riff(webpChunk("VP8X", new byte[4]), vp8(10, 10));
+        byte[] noImage = riff(webpChunk("ICCP", new byte[4]));
+        byte[] shortAnmf = riff(webpChunk("ANMF", new byte[8]));
+        byte[] truncatedSubHeader = riff(webpChunk("ANMF", cat(new byte[16], new byte[4])));
+        byte[] overflowSubChunk = riff(webpChunk("ANMF", cat(new byte[16], ascii("VP8 "), le32(100))));
+        byte[] anmfWithJunk = riff(webpChunk("ANMF", cat(new byte[16], webpChunk("JUNK", new byte[4]), vp8(10, 10))));
+
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, badRiffTooSmall)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, badRiffTooLong)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, overflowChunk)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, shortVp8x)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, noImage)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, shortAnmf)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, truncatedSubHeader)).isEmpty();
+        assertThat(ImageHardening.strip(ImageFormat.WEBP, overflowSubChunk)).isEmpty();
+
+        byte[] cleanedAnmf = stripped(ImageFormat.WEBP, anmfWithJunk);
+        assertThat(contains(cleanedAnmf, "JUNK")).isFalse();
+    }
 }

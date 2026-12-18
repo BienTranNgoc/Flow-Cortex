@@ -21,7 +21,9 @@ import com.flowcortex.credit.api.RateQuantity;
 import com.flowcortex.credit.domain.CapabilityPricing;
 import com.flowcortex.credit.domain.CapabilityPricing.Kind;
 import com.flowcortex.credit.domain.CreditLedgerEntry;
+import com.flowcortex.credit.domain.CreditWallet;
 import com.flowcortex.credit.domain.RateCard;
+import com.flowcortex.credit.infrastructure.CreditLedgerRepository.RunCharge;
 import com.flowcortex.credit.infrastructure.CreditLedgerRepository;
 import com.flowcortex.credit.infrastructure.CreditWalletRepository;
 import com.flowcortex.credit.infrastructure.RateBookRepository;
@@ -453,5 +455,68 @@ class CreditAccountsImplTest {
         when(debit.getAmount()).thenReturn(amount);
         when(ledger.findByRunStepIdAndAttemptAndKind(stepId, ATTEMPT, CreditLedgerEntry.DEBIT))
                 .thenReturn(Optional.of(debit));
+    }
+
+    @Test
+    void balanceGrantedAndChargedForRunQueriesDelegateToRepositories() {
+        CreditWallet wallet = mock(CreditWallet.class);
+        when(wallet.getBalance()).thenReturn(250L);
+        when(wallets.findById(userId)).thenReturn(Optional.of(wallet)).thenReturn(Optional.empty());
+        when(ledger.sumByUserIdAndKindIn(userId, CreditLedgerEntry.CREDITING_KINDS)).thenReturn(1000L);
+        when(ledger.sumChargedForRun(runId)).thenReturn(45L);
+
+        UUID run2 = UUID.randomUUID();
+        RunCharge c1 = mock(RunCharge.class);
+        when(c1.getRunId()).thenReturn(runId);
+        when(c1.getCharged()).thenReturn(45L);
+        RunCharge c2 = mock(RunCharge.class);
+        when(c2.getRunId()).thenReturn(run2);
+        when(c2.getCharged()).thenReturn(15L);
+        when(ledger.sumChargedForRuns(List.of(runId, run2))).thenReturn(List.of(c1, c2));
+        when(ledger.sumChargedForRunsOf(userId, SINCE)).thenReturn(List.of(c1));
+
+        CreditAccountsImpl svc = accounts(true);
+        assertThat(svc.balance(userId)).isEqualTo(250L);
+        assertThat(svc.balance(userId)).isZero();
+        assertThat(svc.granted(userId)).isEqualTo(1000L);
+        assertThat(svc.chargedForRun(runId)).isEqualTo(45L);
+        assertThat(svc.chargedForRuns(List.of())).isEmpty();
+        assertThat(svc.chargedForRuns(List.of(runId, run2))).containsEntry(runId, 45L).containsEntry(run2, 15L);
+        assertThat(svc.chargedForRunsOf(userId, SINCE)).containsOnly(Map.entry(runId, 45L));
+    }
+
+    @Test
+    void requirePricedEmptyAndEstimateAndPriceTableEdgeCases() {
+        CreditAccountsImpl svc = accounts(true);
+        svc.requirePriced(List.of());
+
+        RateCard withModel = row("ref", PricingUnit.PER_IMAGE, "p", "m", null, BigDecimal.TEN, 0, SINCE, null);
+        RateCard withDims = row("ref", PricingUnit.PER_IMAGE, "p", null, Map.of("k", "v"), BigDecimal.TEN, 0, SINCE,
+                null);
+        RateCard futureCard = row("ref", PricingUnit.PER_IMAGE, "p", null, null, BigDecimal.TEN, 0,
+                NOW.plusSeconds(60), null);
+        when(rates.findCards(anyCollection())).thenReturn(Map.of("ref", List.of(withModel, withDims, futureCard)));
+
+        assertThatThrownBy(() -> svc.estimate("ref", RateQuantity.DEFAULT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ref");
+
+        RateLine detailedLine = new RateLine("ref", PricingUnit.PER_IMAGE, "p", "m2", Map.of("k", "v"),
+                RateQuantity.DEFAULT);
+        assertThatThrownBy(() -> svc.estimateLines(List.of(detailedLine)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("m2")
+                .hasMessageContaining("k=v");
+
+        Map<String, CapabilityPricing> mappings = Map.of("dup", perRequest("dup", "dup"));
+        Map<String, List<RateCard>> cards = Map.of("dup", List.of(
+                row("dup", PricingUnit.PER_REQUEST, "flowcortex", null, null, BigDecimal.ONE, 0, SINCE, null),
+                row("dup", PricingUnit.PER_REQUEST, "flowcortex", null, null, BigDecimal.TWO, 0, SINCE, null)));
+        when(rates.findPricing(anyCollection())).thenReturn(new PricingRows(mappings, cards));
+
+        PriceTable table = svc.priceTables(List.of("dup")).get("dup");
+        assertThat(table.rows()).hasSize(2);
+        assertThat(table.rows()).noneMatch(PriceRow::charged);
+        assertThat(table.creditsPerRun()).isNull();
     }
 }

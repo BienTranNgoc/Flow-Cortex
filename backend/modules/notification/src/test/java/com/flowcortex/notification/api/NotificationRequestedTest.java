@@ -99,4 +99,13 @@ class NotificationRequestedTest {
 
         assertThat(built.args()).containsExactly("x");
     }
+
+    @Test
+    void nullIdsAreRefusedAndNullArgsDefaultToEmpty() {
+        assertThatThrownBy(() -> new NotificationRequested(null, member, "welcome", "a.b", null, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("id");
+        assertThatThrownBy(() -> new NotificationRequested(UUID.randomUUID(), null, "welcome", "a.b", null, null, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("memberId");
+        assertThat(request("welcome", "a.b", null, null).args()).isEmpty();
+    }
 }

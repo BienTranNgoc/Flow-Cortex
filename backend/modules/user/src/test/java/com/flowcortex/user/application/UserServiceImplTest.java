@@ -561,6 +561,61 @@ class UserServiceImplTest {
         order.verify(repository).delete(other);
     }
 
+    @Test
+    void statsSearchSelfDeleteSelfLockoutAndResetTotpPaths() {
+        UUID adminId = UUID.randomUUID();
+        AppUser caller = activeOwner(adminId);
+        when(repository.findById(adminId)).thenReturn(Optional.of(caller));
+        when(repository.findByOwnerIdAndId(adminId, adminId)).thenReturn(Optional.of(caller));
+
+        com.flowcortex.user.api.UserStats stats = new com.flowcortex.user.api.UserStats(1, 1, 0, 0, 0, 1);
+        when(directory.stats(eq(adminId), any())).thenReturn(stats);
+        assertThat(service.userStats(adminId)).isEqualTo(stats);
+
+        when(directory.roleExists("NOPE")).thenReturn(false);
+        assertThatThrownBy(() -> service.searchUsers(adminId,
+                new UserQuery("", Optional.of("NOPE"), Optional.empty(), UserQuery.Sort.NEWEST), 0, 10))
+                .isInstanceOf(com.flowcortex.user.api.UnknownRoleException.class);
+
+        when(directory.count(eq(adminId), any(), any())).thenReturn(0L);
+        assertThat(service.searchUsers(adminId, UserQuery.all(), 0, 10).items()).isEmpty();
+
+        assertThatThrownBy(() -> service.deleteUser(adminId, adminId)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.updateUser(adminId, adminId, null, null, null, "SUSPENDED"))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.updateUser(adminId, adminId, null, null, "MEMBER", null))
+                .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.updateUser(adminId, adminId, null, null, null, "BOGUS"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        AppUser target = ownedMember(adminId, UserStatus.ACTIVE);
+        String maskedEmail = com.flowcortex.user.pii.PiiMask.email(target.getEmail());
+        assertThatThrownBy(() -> service.updateUser(adminId, target.getId(), maskedEmail, null, null, null))
+                .isInstanceOf(com.flowcortex.shared.web.UnprocessableEntityException.class);
+
+        assertThatThrownBy(() -> service.resetTotp(adminId, adminId))
+                .isInstanceOf(com.flowcortex.shared.web.UnprocessableEntityException.class);
+
+        when(totp.isEnabled(target.getId())).thenReturn(false);
+        assertThatThrownBy(() -> service.resetTotp(adminId, target.getId()))
+                .isInstanceOf(com.flowcortex.user.totp.TotpProblems.NotEnabled.class);
+
+        when(totp.isEnabled(target.getId())).thenReturn(true);
+        when(totp.deleteFor(target.getId())).thenReturn(true);
+        service.resetTotp(adminId, target.getId());
+        verify(accountCredentials).revokeAllFor(target.getId());
+        verify(audit).write(eq(AuthEventType.TOTP_RESET), eq(target.getId()), eq(null), eq(null), any());
+
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.resetTotp(adminId, target.getId());
+            org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
     /** {@code requireActiveCaller} loads this row for every {@code ownerId} argument above. */
     private static AppUser activeOwner(UUID ownerId) {
         return new AppUser(ownerId, ownerId, "owner@example.com", "$2a$hash", "Owner", Role.ADMIN,

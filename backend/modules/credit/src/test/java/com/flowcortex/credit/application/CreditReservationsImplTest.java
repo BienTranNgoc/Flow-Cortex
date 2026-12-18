@@ -189,4 +189,28 @@ class CreditReservationsImplTest {
         when(repository.spentSince(userId, "teammate_turn", null, NOW)).thenReturn(42L);
         assertThat(svc.spentSince(userId, "teammate_turn", null, NOW)).isEqualTo(42L);
     }
+
+    @Test
+    void settleAndReleaseDelegateLockedUpdatesWhenReservedAndReturnExistingWhenDisabled() {
+        CreditReservation reserved = new CreditReservation(
+                reservationId, userId, "teammate_turn", sourceId, scopeId, 50, null,
+                ReservationStatus.RESERVED, NOW, NOW);
+        CreditReservation settled = new CreditReservation(
+                reservationId, userId, "teammate_turn", sourceId, scopeId, 50, 20L,
+                ReservationStatus.SETTLED, NOW, NOW);
+        CreditReservation released = new CreditReservation(
+                reservationId, userId, "teammate_turn", sourceId, scopeId, 50, null,
+                ReservationStatus.RELEASED, NOW, NOW);
+
+        when(repository.findByIdForUpdate(reservationId)).thenReturn(Optional.of(reserved));
+        when(repository.settleLocked(eq(reserved), eq(20L), any(), eq(NOW))).thenReturn(settled);
+        when(repository.releaseLocked(reserved, NOW)).thenReturn(released);
+
+        assertThat(service(true).settle(reservationId, 20)).isEqualTo(settled);
+        assertThat(service(true).release(reservationId)).isEqualTo(released);
+
+        when(repository.findById(reservationId)).thenReturn(Optional.of(settled));
+        assertThat(service(false).settle(reservationId, 10)).isEqualTo(settled);
+        assertThat(service(false).release(reservationId)).isEqualTo(settled);
+    }
 }

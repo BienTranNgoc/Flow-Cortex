@@ -43,20 +43,24 @@ class NotificationServiceTest {
     void aPageIsRenderedInTheReadersLanguageWithTheUnreadCount() {
         NotificationRow row = new NotificationRow(UUID.randomUUID(), "welcome", "notification.welcome.title",
                 "notification.welcome.body", List.of(), "/workflows", null, NOW);
-        when(repository.page(member, Audience.MEMBER, true, 20, 20)).thenReturn(new RowPage(List.of(row), true));
+        NotificationRow readRow = new NotificationRow(UUID.randomUUID(), "welcome", "notification.welcome.title",
+                "notification.welcome.body", List.of(), "/workflows", NOW, NOW);
+        when(repository.page(member, Audience.MEMBER, true, 20, 20))
+                .thenReturn(new RowPage(List.of(row, readRow), true));
         when(repository.unreadCount(member, Audience.MEMBER)).thenReturn(7L);
 
         NotificationService.Listing listing = service.list(member, Audience.MEMBER, "unread", "1", null,
                 Locale.forLanguageTag("vi"));
 
-        assertThat(listing.items()).singleElement().satisfies(item -> {
-            assertThat(item.title()).isEqualTo("Chào mừng bạn đến với Nodi");
-            assertThat(item.read()).isFalse();
-        });
+        assertThat(listing.items()).hasSize(2);
+        assertThat(listing.items().get(0).title()).isEqualTo("Chào mừng bạn đến với Nodi");
+        assertThat(listing.items().get(0).read()).isFalse();
+        assertThat(listing.items().get(1).read()).isTrue();
         assertThat(listing.hasMore()).isTrue();
         assertThat(listing.page()).isEqualTo(1);
         assertThat(listing.size()).isEqualTo(20);
         assertThat(listing.unreadCount()).isEqualTo(7);
+        assertThat(service.unreadCount(member, Audience.MEMBER)).isEqualTo(7);
     }
 
     @Test

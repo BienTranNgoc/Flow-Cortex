@@ -84,4 +84,24 @@ class CvScoringArbiterTest {
         assertThat(audit.checks()).allSatisfy(c -> assertThat(c.detail()).doesNotContain("trang", "từ", "Thiếu"));
         assertThat(audit.checks().getFirst().detail()).contains("1 page");
     }
+
+    @Test
+    void handlesMissingDimensionsAndTier1AndTier4Boundaries() {
+        AuditResult audit = CvDeterministicAuditor.audit("No metrics", 4, "en");
+        ObjectNode noDims = (ObjectNode) json.readTree("{\"overallScore\":80}");
+        assertThat(CvScoringArbiter.arbitrate(noDims, audit)).isSameAs(noDims);
+
+        ObjectNode lowAts = (ObjectNode) json.readTree("""
+                {"overallScore":50,"dimensions":{
+                  "experienceImpact":40,"hardSkills":40,"atsCompliance":5,"domainRelevance":40,"softSkills":40}}
+                """);
+        CvScoringArbiter.arbitrate(lowAts, audit);
+        assertThat(lowAts.path("dimensions").path("atsCompliance").asInt()).isZero();
+        assertThat(lowAts.path("rubric").path("tier").asString()).isEqualTo("TIER_4");
+
+        assertThat(CvScoringArbiter.tierFor(90)).isEqualTo("TIER_1");
+        assertThat(CvScoringArbiter.tierFor(75)).isEqualTo("TIER_2");
+        assertThat(CvScoringArbiter.tierFor(60)).isEqualTo("TIER_3");
+        assertThat(CvScoringArbiter.tierFor(59)).isEqualTo("TIER_4");
+    }
 }

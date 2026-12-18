@@ -156,4 +156,13 @@ class PricingCoverageTest {
         assertThat(message.indexOf("probe")).isPositive().isLessThan(message.indexOf("translate"));
         assertThat(message).contains("coverage ends").contains("no mapping");
     }
+
+    @Test
+    void aZeroLengthTerminalRowTriggersCycleDetection() {
+        SortedMap<String, Verdict> verdicts = run("probe", rated("probe", PricingUnit.PER_REQUEST),
+                row("probe", PricingUnit.PER_REQUEST, START, DEC_01),
+                row("probe", PricingUnit.PER_REQUEST, DEC_01, DEC_01));
+        assertThat(only(verdicts)).isEqualTo(Reason.COVERAGE_ENDS);
+        assertThat(verdicts.get("probe").detail()).contains("cycle");
+    }
 }

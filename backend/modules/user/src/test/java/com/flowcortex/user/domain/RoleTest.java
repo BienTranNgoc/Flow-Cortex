@@ -31,6 +31,7 @@ class RoleTest {
     void equalityAndTextFollowTheCode() {
         assertThat(Role.of("CUSTOM")).isEqualTo(Role.of("CUSTOM")).hasSameHashCodeAs(Role.of("CUSTOM"));
         assertThat(Role.of("CUSTOM")).isNotEqualTo(Role.of("OTHER"));
+        assertThat(Role.of("CUSTOM").equals("CUSTOM")).isFalse();
         assertThat(Role.of("CUSTOM").code()).isEqualTo("CUSTOM");
         assertThat(Role.of("CUSTOM")).hasToString("CUSTOM");
     }

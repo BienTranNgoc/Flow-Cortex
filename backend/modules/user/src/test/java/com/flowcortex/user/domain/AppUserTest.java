@@ -187,6 +187,48 @@ class AppUserTest {
         assertThat(named.getStatus()).isEqualTo(UserStatus.ACTIVE);
     }
 
+    @Test
+    void nullPasswordHashBecomesEmptyAndGoogleSignUpWithoutAtUsesFullEmail() {
+        UUID id = UUID.randomUUID();
+        AppUser nullHash = new AppUser(id, id, "a@b.com", null, "A", Role.MEMBER, UserStatus.ACTIVE, false);
+        AppUser noAt = AppUser.googleSignedUp(id, id, "localonly", "sub-3", " ");
+
+        assertThat(nullHash.getPasswordHash()).isEmpty();
+        assertThat(noAt.getName()).isEqualTo("localonly");
+        assertThat(new AppUser().getId()).isNull();
+    }
+
+    @Test
+    void changeNamesAdminLifecycleAndDeletionAccessors() {
+        AppUser user = newUser();
+        UUID adminId = UUID.randomUUID();
+
+        user.changeNames("First Last", "First", "Last");
+        assertThat(user.getName()).isEqualTo("First Last");
+        assertThat(user.getFirstName()).isEqualTo("First");
+        assertThat(user.getLastName()).isEqualTo("Last");
+        assertThat(user.getDeletionRequestedAt()).isNull();
+        assertThat(user.getDeletionScheduledAt()).isNull();
+
+        user.activateAdmin();
+        assertThat(user.isAdminDisabled()).isFalse();
+
+        user.deactivateAdmin(adminId, NOW);
+        user.deactivateAdmin(UUID.randomUUID(), NOW.plusSeconds(60));
+        assertThat(user.getAdminDisabledAt()).isEqualTo(NOW);
+        assertThat(user.getAdminDisabledBy()).isEqualTo(adminId);
+
+        user.activateAdmin();
+        assertThat(user.getAdminDisabledAt()).isNull();
+        assertThat(user.getAdminDisabledBy()).isNull();
+
+        user.deactivateAdmin(adminId, NOW);
+        user.changeRole(Role.PLATFORM_OPERATOR, true);
+        assertThat(user.isAdminDisabled()).isTrue();
+        user.changeRole(Role.MEMBER, false);
+        assertThat(user.isAdminDisabled()).isFalse();
+    }
+
     private static AppUser unconfirmed() {
         return AppUser.selfRegistered(UUID.randomUUID(), UUID.randomUUID(), "person@example.com", "hash-1", "An",
                 "Tran", "an_1", null);

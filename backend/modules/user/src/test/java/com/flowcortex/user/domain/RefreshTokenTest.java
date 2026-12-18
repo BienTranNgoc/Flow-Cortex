@@ -48,6 +48,17 @@ class RefreshTokenTest {
         assertThat(token.getRevokedAt()).isEqualTo(NOW.plusSeconds(60));
     }
 
+    @Test
+    void accessorsAndDefaultConstructorExposeFields() {
+        UUID replacement = UUID.randomUUID();
+        RefreshToken token = newToken(NOW.plusSeconds(3600));
+        token.markUsed(NOW, replacement);
+
+        assertThat(token.getIssuedAt()).isEqualTo(NOW);
+        assertThat(token.getReplacedById()).isEqualTo(replacement);
+        assertThat(new RefreshToken().getId()).isNull();
+    }
+
     private static RefreshToken newToken(Instant expiresAt) {
         return new RefreshToken(UUID.randomUUID(), UUID.randomUUID(), "h", UUID.randomUUID(), NOW, expiresAt, false,
                 "ip", "ua", null);

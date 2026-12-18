@@ -204,6 +204,104 @@ class CvCheckControllerTest {
         verify(metering).acquireMinute(member);
     }
 
+    @Test
+    void checkRejectsInvalidJdAndAcceptsValidJd() {
+        assertThatThrownBy(() -> controller.check(jwt,
+                new CvCheckController.CheckRequest(CV, "not a jd", "en")))
+                .satisfies(e -> {
+                    assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(status(e).getReason()).isEqualTo("cv-invalid-jd");
+                });
+
+        when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(report()));
+        String validJd = "Looking for a Java Backend Developer with Spring Boot, PostgreSQL, and Docker.";
+        assertThat(controller.check(jwt, new CvCheckController.CheckRequest(CV, validJd, "en"))
+                .path("overallScore").asInt()).isEqualTo(80);
+    }
+
+    @Test
+    void checkMultipartHandlesTextFallbackEmptyFileInvalidPdfAndBlankPdf() throws IOException {
+        when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(report()));
+
+        MockMultipartFile emptyFile = new MockMultipartFile("cvFile", "empty.pdf", "application/pdf", new byte[0]);
+        controller.checkMultipart(jwt, emptyFile, CV, null, "en");
+        verify(service).check(eq(CV.strip()), eq(null), eq(0), eq("en"));
+
+        assertThatThrownBy(() -> controller.checkMultipart(jwt, null, "   ", null, "en"))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        MockMultipartFile badPdf = new MockMultipartFile("cvFile", "bad.pdf", "application/pdf", "not-a-pdf".getBytes());
+        assertThatThrownBy(() -> controller.checkMultipart(jwt, badPdf, null, null, "en"))
+                .satisfies(e -> {
+                    assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(status(e).getReason()).isEqualTo("cv-file-invalid");
+                });
+
+        byte[] blankPdfBytes;
+        try (PDDocument doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            blankPdfBytes = out.toByteArray();
+        }
+        MockMultipartFile blankPdf = new MockMultipartFile("cvFile", "blank.pdf", "application/pdf", blankPdfBytes);
+        assertThatThrownBy(() -> controller.checkMultipart(jwt, blankPdf, null, null, "en"))
+                .satisfies(e -> {
+                    assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(status(e).getReason()).isEqualTo("cv-not-a-cv");
+                });
+    }
+
+    @Test
+    void mapsAllServiceRefusalsAndHandlesRecommendJobsErrorsAndRefusals() {
+        when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.NOT_A_CV, " "));
+        assertThatThrownBy(() -> controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")))
+                .satisfies(e -> assertThat(status(e).getReason()).isEqualTo("cv-not-a-cv"));
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.INVALID_JD));
+        assertThatThrownBy(() -> controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")))
+                .satisfies(e -> assertThat(status(e).getReason()).isEqualTo("cv-invalid-jd"));
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.INVALID_JD, "spam"));
+        assertThatThrownBy(() -> controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")))
+                .satisfies(e -> assertThat(status(e).getReason()).isEqualTo("cv-invalid-jd: spam"));
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.BLOCKED));
+        assertThatThrownBy(() -> controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")))
+                .satisfies(e -> assertThat(status(e).getReason()).isEqualTo("cv-check-blocked"));
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.BUSY));
+        assertThatThrownBy(() -> controller.check(jwt, new CvCheckController.CheckRequest(CV, null, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> controller.recommendJobs(jwt,
+                new CvCheckController.RecommendJobsRequest("  ", null, null, null, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> controller.recommendJobs(jwt,
+                new CvCheckController.RecommendJobsRequest("r".repeat(201), null, null, null, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        Charge jobsCharge = new Charge(member, Capability.JOBS, UUID.randomUUID(), LocalDate.of(2026, 11, 28));
+        when(metering.charge(member, Capability.JOBS)).thenReturn(jobsCharge);
+        when(jobs.recommend(any(), any(), any(), any(), any()))
+                .thenReturn(new CvJobRecommendationService.Outcome.Refused(Refusal.BUSY));
+        assertThatThrownBy(() -> controller.recommendJobs(jwt,
+                new CvCheckController.RecommendJobsRequest("Java", "Middle", java.util.Arrays.asList("Java", " ", null), "HCM", "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+        verify(metering).refundCredits(jobsCharge);
+
+        when(jobs.recommend(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("fail"));
+        assertThatThrownBy(() -> controller.recommendJobs(jwt,
+                new CvCheckController.RecommendJobsRequest("Java", null, null, null, "en")))
+                .isInstanceOf(IllegalStateException.class);
+        verify(metering).refund(jobsCharge);
+    }
+
     private static byte[] densePdf() throws IOException {
         try (PDDocument document = new PDDocument()) {
             int line = 0;

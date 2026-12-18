@@ -88,5 +88,72 @@ class PasswordResetServiceTest {
         assertThatThrownBy(() -> new PasswordResetProperties(true, Duration.ZERO, HOURLY, HOURLY, HOURLY))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("flowcortex.auth.password-reset.validity");
+        assertThatThrownBy(() -> new PasswordResetProperties(true, Duration.ofSeconds(-1), HOURLY, HOURLY, HOURLY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new PasswordResetProperties(true, null, HOURLY, HOURLY, HOURLY).validity()).isNull();
+        assertThat(service(true, "https://app.example.com", "mailpit")).isNotNull();
+    }
+
+    @Test
+    void requestCoversAllResetRequestOutcomes() {
+        AppUserRepository users = mock(AppUserRepository.class);
+        EmailConfirmationService links = mock(EmailConfirmationService.class);
+        PasswordResetService resets = new PasswordResetService(users, links, mock(AccountCredentials.class),
+                new PasswordResetProperties(false, Duration.ofHours(1), HOURLY, HOURLY, HOURLY), Clock.systemUTC(),
+                "", "");
+
+        when(users.findIdByEmail("missing@example.com")).thenReturn(Optional.empty());
+        assertThat(resets.request("missing@example.com")).isInstanceOf(ResetRequestPolicy.Skip.class);
+
+        UUID id1 = UUID.randomUUID();
+        AppUser active = new AppUser(id1, id1, "active@example.com", "hash", "A", Role.MEMBER, UserStatus.ACTIVE);
+        when(users.findIdByEmail("active@example.com")).thenReturn(Optional.of(id1));
+        when(users.findByIdForUpdate(id1)).thenReturn(Optional.of(active));
+        assertThat(resets.request("active@example.com")).isInstanceOf(ResetRequestPolicy.ResetLink.class);
+        verify(links).mailPasswordReset(active, Duration.ofHours(1));
+
+        UUID id2 = UUID.randomUUID();
+        AppUser googleOnly = AppUser.googleSignedUp(id2, id2, "g@example.com", "sub", "G");
+        when(users.findIdByEmail("g@example.com")).thenReturn(Optional.of(id2));
+        when(users.findByIdForUpdate(id2)).thenReturn(Optional.of(googleOnly));
+        assertThat(resets.request("g@example.com")).isInstanceOf(ResetRequestPolicy.GoogleNotice.class);
+        verify(links).mailGoogleSignInNotice(googleOnly);
+
+        UUID id3 = UUID.randomUUID();
+        AppUser suspended = new AppUser(id3, id3, "s@example.com", "hash", "S", Role.MEMBER, UserStatus.SUSPENDED);
+        when(users.findIdByEmail("s@example.com")).thenReturn(Optional.of(id3));
+        when(users.findByIdForUpdate(id3)).thenReturn(Optional.of(suspended));
+        assertThat(resets.request("s@example.com")).isInstanceOf(ResetRequestPolicy.Skip.class);
+
+        UUID id4 = UUID.randomUUID();
+        AppUser unconfirmed = AppUser.selfRegistered(id4, id4, "u@example.com", "hash", "U", "L", null, null);
+        when(users.findIdByEmail("u@example.com")).thenReturn(Optional.of(id4));
+        when(users.findByIdForUpdate(id4)).thenReturn(Optional.of(unconfirmed));
+        assertThat(resets.request("u@example.com")).isInstanceOf(ResetRequestPolicy.ExistingLink.class);
+        verify(links).reissueLinkFor(unconfirmed, EmailConfirmationService.LinkRequest.PASSWORD_RESET);
+    }
+
+    @Test
+    void isOpenResetLinkAndInvalidOrInactiveReset() {
+        EmailConfirmationService links = mock(EmailConfirmationService.class);
+        PasswordResetService resets = new PasswordResetService(mock(AppUserRepository.class), links,
+                mock(AccountCredentials.class),
+                new PasswordResetProperties(false, Duration.ofHours(1), HOURLY, HOURLY, HOURLY), Clock.systemUTC(),
+                "", "");
+
+        when(links.isOpenPasswordReset("ok")).thenReturn(true);
+        when(links.isOpenPasswordReset("bad")).thenReturn(false);
+        assertThat(resets.isOpenResetLink("ok")).isTrue();
+        assertThat(resets.isOpenResetLink("bad")).isFalse();
+
+        when(links.spendPasswordReset("missing")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> resets.reset("missing", "hash"))
+                .isInstanceOf(com.flowcortex.shared.web.UnprocessableEntityException.class);
+
+        AppUser suspended = new AppUser(UUID.randomUUID(), UUID.randomUUID(), "s@example.com", "old", "S",
+                Role.MEMBER, UserStatus.SUSPENDED);
+        when(links.spendPasswordReset("susp")).thenReturn(Optional.of(suspended));
+        assertThatThrownBy(() -> resets.reset("susp", "hash"))
+                .isInstanceOf(com.flowcortex.shared.web.UnprocessableEntityException.class);
     }
 }

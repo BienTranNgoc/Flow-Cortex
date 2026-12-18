@@ -1,7 +1,9 @@
 package com.flowcortex.mail.links;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -56,9 +58,28 @@ class UnsubscribeTokensTest {
     @Test
     void aBlankSecretVerifiesNothing() {
         UnsubscribeTokens unconfigured = new UnsubscribeTokens("");
+        UnsubscribeTokens nullSecret = new UnsubscribeTokens(null);
         String token = tokens.mint(linkId, LinkList.CARE);
 
         assertThat(unconfigured.verify(token)).isEmpty();
         assertThat(unconfigured.verify(linkId + ".")).isEmpty();
+        assertThat(nullSecret.configured()).isFalse();
+        assertThatThrownBy(() -> unconfigured.mint(linkId, LinkList.CARE))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void nonCanonicalTrailingBase64BitsAreRejected() {
+        String token = tokens.mint(linkId, LinkList.CARE);
+        int dot = token.indexOf('.');
+        String encoded = token.substring(dot + 1);
+        byte[] raw = Base64.getUrlDecoder().decode(encoded);
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        char last = encoded.charAt(encoded.length() - 1);
+        int nextIdx = alphabet.indexOf(last) ^ 1;
+        String nonCanonical = token.substring(0, dot + 1) + encoded.substring(0, encoded.length() - 1)
+                + alphabet.charAt(nextIdx);
+        assertThat(Base64.getUrlDecoder().decode(nonCanonical.substring(dot + 1))).isEqualTo(raw);
+        assertThat(tokens.verify(nonCanonical)).isEmpty();
     }
 }
