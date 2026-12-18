@@ -1618,6 +1618,10 @@ export interface RunStepResponse {
   editDiffPct?: number;
   /** The token an edit must send back */
   editRevision: number;
+  /** What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off */
+  chargedCredits?: number;
+  /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
+  estimatedCredits?: number;
 }
 
 export interface RunResponse {

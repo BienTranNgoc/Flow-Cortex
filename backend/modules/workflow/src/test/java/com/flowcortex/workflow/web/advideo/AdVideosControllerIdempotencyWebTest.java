@@ -18,6 +18,7 @@ import com.flowcortex.shared.web.GlobalExceptionHandler;
 import com.flowcortex.shared.web.LocaleConfig;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.ClipAvailabilityReader;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
@@ -81,7 +82,7 @@ class AdVideosControllerIdempotencyWebTest {
         when(users.require(any())).thenReturn(owner);
         return MockMvcBuilders
                 .standaloneSetup(new AdVideosController(adVideos, mock(AdVideoPresetCatalog.class), users, credits,
-                        mock(ClipAvailabilityReader.class)))
+                        mock(ClipAvailabilityReader.class), mock(RunStepCredits.class)))
                 .setCustomArgumentResolvers(JWT)
                 .setControllerAdvice(new IdempotencyKeyRejectionHandler(LOCALE, locales),
                         new GlobalExceptionHandler(LOCALE, locales))

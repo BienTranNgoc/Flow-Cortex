@@ -2,6 +2,7 @@ package com.flowcortex.workflow.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.RunOptions;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
@@ -52,10 +53,13 @@ class WorkflowsController {
     private final WorkflowCostEstimator costs;
     private final WorkflowSharingService sharingService;
     private final WorkflowForkService workflowForkService;
+    private final RunStepCredits stepCredits;
 
     WorkflowsController(WorkflowService workflowService, WorkflowRunService workflowRunService,
             CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts, WorkflowCostEstimator costs,
-            WorkflowSharingService sharingService, WorkflowForkService workflowForkService) {
+            WorkflowSharingService sharingService, WorkflowForkService workflowForkService,
+            RunStepCredits stepCredits) {
+        this.stepCredits = stepCredits;
         this.costs = costs;
         this.sharingService = sharingService;
         this.workflowForkService = workflowForkService;
@@ -254,7 +258,7 @@ class WorkflowsController {
         RunOptions options = request.options() == null ? null : new RunOptions(request.options().voice());
         RunResponse body = RunResponse.from(workflowRunService.startRun(currentUserId, id, request.input(),
                 request.uploadId(), request.uploadIds(), request.originalName(), options,
-                Boolean.TRUE.equals(request.acknowledgeCost())), creditAccounts);
+                Boolean.TRUE.equals(request.acknowledgeCost())), creditAccounts, stepCredits);
         return ResponseEntity.ok(body);
     }
 

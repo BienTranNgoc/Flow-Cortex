@@ -8,6 +8,7 @@ import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.WorkflowView;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +37,10 @@ class CreditsSwitchedOffIT extends AbstractWorkflowHttpIT {
     record PricedWorkflowView(UUID id, Long estimatedCredits) {
     }
 
-    record ChargedRunView(UUID id, String status, Long chargedCredits) {
+    record StepCreditsView(UUID id, Long chargedCredits, Long estimatedCredits) {
+    }
+
+    record ChargedRunView(UUID id, String status, Long chargedCredits, List<StepCreditsView> steps) {
     }
 
     @Test
@@ -59,7 +63,12 @@ class CreditsSwitchedOffIT extends AbstractWorkflowHttpIT {
                 runId)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT balance FROM credit_wallet WHERE user_id = ?", Long.class,
                 member.id())).isZero();
-        assertThat(get("/api/v1/runs/" + runId, token, ChargedRunView.class).getBody().chargedCredits()).isNull();
+        ChargedRunView read = get("/api/v1/runs/" + runId, token, ChargedRunView.class).getBody();
+        assertThat(read.chargedCredits()).isNull();
+        assertThat(read.steps()).hasSize(2).allSatisfy(step -> {
+            assertThat(step.chargedCredits()).isNull();
+            assertThat(step.estimatedCredits()).isNull();
+        });
         assertThat(get("/api/v1/workflows/" + workflow.id(), token, PricedWorkflowView.class).getBody()
                 .estimatedCredits()).isNull();
     }

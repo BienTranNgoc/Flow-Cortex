@@ -241,6 +241,24 @@ describe('RunProgressPage', () => {
     vi.restoreAllMocks();
   });
 
+  it("shows each step's charge beside its estimate and the new charge after the next read", async () => {
+    const llmStep = (overrides: Partial<RunStepResponse>) =>
+      step({ type: 'llm.text', mode: 'inline', estimatedCredits: 25, ...overrides });
+    let body = run([llmStep({ status: 'running', chargedCredits: 0 })]);
+    const calls = stubApi({ 'GET /api/v1/runs/r1': () => ({ status: 200, body }) });
+    renderRoute('/workflows/:workflowId/runs/:runId', '/workflows/w1/runs/r1', <RunProgressPage />);
+
+    expect(await screen.findAllByText('Charged 0 / estimate 25 credits')).not.toHaveLength(0);
+
+    body = run([llmStep({ status: 'completed', chargedCredits: 25 })]);
+    const reads = runReads(calls);
+    push();
+    await waitFor(() => expect(runReads(calls)).toBeGreaterThan(reads));
+
+    expect(await screen.findAllByText('Charged 25 / estimate 25 credits')).not.toHaveLength(0);
+    expect(screen.queryByText('Charged 0 / estimate 25 credits')).not.toBeInTheDocument();
+  });
+
   it('shows placeholders in a busy region, with the loading label, while the run loads', () => {
     stubApi({ 'GET /api/v1/runs/r1': () => new Promise<FakeReply>(() => {}) });
     const { container } = renderRoute(

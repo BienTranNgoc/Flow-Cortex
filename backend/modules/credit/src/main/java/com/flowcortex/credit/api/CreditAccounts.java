@@ -95,6 +95,12 @@ public interface CreditAccounts {
     Map<UUID, Long> chargedForRuns(Collection<UUID> runIds);
 
     /**
+     * What each step of the run has cost over all its attempts, charges minus refunds, in one grouped read. A step
+     * without ledger entries is absent from the map (read it as 0); entries that name no step are not listed.
+     */
+    Map<UUID, Long> chargedForRunSteps(UUID runId);
+
+    /**
      * What the member's runs have cost, per run, counting ledger entries written at or after {@code since}.
      * A run without such entries is absent from the map.
      */

@@ -225,6 +225,12 @@
     "credits_one": "{{amount}} Credit",
     "credits_other": "{{amount}} Credit"
   },
+  "runStep": {
+    "creditsBoth_one": "Đã tính {{charged}} / ước tính {{estimate}} Credit",
+    "creditsBoth_other": "Đã tính {{charged}} / ước tính {{estimate}} Credit",
+    "creditsNoEstimate_one": "Đã tính {{charged}} Credit · chưa có ước tính",
+    "creditsNoEstimate_other": "Đã tính {{charged}} Credit · chưa có ước tính"
+  },
   "inputPanel": {
     "title": "Đầu vào",
     "file": "Tệp: {{name}}",
