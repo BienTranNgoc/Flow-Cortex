@@ -327,6 +327,38 @@ def test_generate_script_rejects_oversize_payload_at_boundary(
         adapter.generate_script(SAMPLE_PAYLOAD)
 
 
+def _schema_keys(node: object) -> set[str]:
+    if isinstance(node, dict):
+        keys = set(node)
+        for value in node.values():
+            keys |= _schema_keys(value)
+        return keys
+    if isinstance(node, list):
+        return set().union(*(_schema_keys(item) for item in node))
+    return set()
+
+
+def test_response_schemas_carry_no_maxlength_but_oversize_is_still_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Local grammar engines crash on a large maxLength, so the limits are checked after parsing.
+    for fmt in (openai_adapter._SCRIPT_RESPONSE_FORMAT, openai_adapter._STORYBOARD_RESPONSE_FORMAT):
+        assert "maxLength" not in _schema_keys(fmt)
+
+    _patch_urlopen(
+        monkeypatch,
+        _http_response(_ok_body(json.dumps({"scene1Prompt": "a" * 2501, "scene2Prompt": "b"}))),
+    )
+    with pytest.raises(PermanentError) as exc_info:
+        _adapter().generate_storyboard(StoryboardRequest("Approved script", UUID(int=1)))
+    assert exc_info.value.code == "provider_response_invalid"
+
+    _patch_urlopen(monkeypatch, _http_response(_ok_body(json.dumps({"script": "a" * 8001}))))
+    with pytest.raises(PermanentError) as exc_info:
+        _adapter().generate_script(SAMPLE_PAYLOAD)
+    assert exc_info.value.code == "provider_response_invalid"
+
+
 def test_generate_script_rejects_response_that_is_not_json(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

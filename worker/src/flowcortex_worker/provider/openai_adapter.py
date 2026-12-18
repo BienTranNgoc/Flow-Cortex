@@ -79,6 +79,8 @@ _VIDEO_NOT_IMPLEMENTED = "OpenAI video generation is not implemented"
 
 T = TypeVar("T")
 
+# No maxLength in the schemas below: the length limits are checked after parsing, because
+# local grammar engines crash on a large maxLength.
 _SCRIPT_SCHEMA_NAME = "ad_video_script_v1"
 _SCRIPT_RESPONSE_FORMAT: dict[str, Any] = {
     "type": "json_schema",
@@ -93,7 +95,6 @@ _SCRIPT_RESPONSE_FORMAT: dict[str, Any] = {
                 "script": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 8000,
                     "description": (
                         "Vietnamese ad script: hook, benefits derived only from "
                         "confirmed inputs, and the call-to-action."
@@ -114,8 +115,8 @@ _STORYBOARD_RESPONSE_FORMAT: dict[str, Any] = {
             "additionalProperties": False,
             "required": ["scene1Prompt", "scene2Prompt"],
             "properties": {
-                "scene1Prompt": {"type": "string", "minLength": 1, "maxLength": 2500},
-                "scene2Prompt": {"type": "string", "minLength": 1, "maxLength": 2500},
+                "scene1Prompt": {"type": "string", "minLength": 1},
+                "scene2Prompt": {"type": "string", "minLength": 1},
             },
         },
     },

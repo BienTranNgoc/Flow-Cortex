@@ -50,7 +50,7 @@ x-provider-worker-env: &provider-worker-env
   HTTPS_PROXY: http://egress-proxy:4750
   # edge_tts opens a wss:// websocket, which aiohttp resolves through WSS_PROXY.
   WSS_PROXY: http://egress-proxy:4750
-  NO_PROXY: minio,rabbitmq,otel-collector,egress-proxy,localhost,127.0.0.1
+  NO_PROXY: minio,rabbitmq,otel-collector,egress-proxy,ollama,localhost,127.0.0.1
   AMQP_URL: amqp://${PROVIDER_RABBITMQ_USER:?Set PROVIDER_RABBITMQ_USER (see .env.example)}:${PROVIDER_RABBITMQ_PASS:?Set PROVIDER_RABBITMQ_PASS (see .env.example)}@rabbitmq:5672/%2F
   S3_ENDPOINT: http://minio:9000
   S3_REGION: us-east-1
@@ -824,6 +824,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Optional local LLM for script and storyboard copy; see .env.example. Off unless the
+  # local-llm profile is named. No host port: workers reach it on the internal network.
+  ollama:
+    image: ollama/ollama:0.23.0
+    profiles: [local-llm]
+    networks: [default, internal]
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
 networks:
   default: {}
   # No internet egress: services here reach only each other.
@@ -839,3 +855,4 @@ volumes:
   postgres_data:
   rabbitmq_data:
   minio_data:
+  ollama_data:
