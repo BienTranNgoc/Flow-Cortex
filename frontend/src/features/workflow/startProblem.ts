@@ -2,6 +2,7 @@ import { ApiError, type ProblemDetail } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import i18n, { activeLocale, type Locale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
+import { clipDailyLimitText, clipRegionText } from './clipGuard';
 
 export interface IncompleteStep {
   order: number;
@@ -95,8 +96,28 @@ const readNotEnoughCredits: Reader = (problem, status, t, locale) => {
   };
 };
 
+const readClipRegionBlocked: Reader = (problem, status, t) =>
+  status === 403 && problemCode(problem) === 'CLIP_REGION_BLOCKED'
+    ? { kind: 'alert', message: clipRegionText(t) }
+    : null;
+
+const readClipDailyLimit: Reader = (problem, status, t) => {
+  if (status !== 429 || problemCode(problem) !== 'CLIP_DAILY_LIMIT') {
+    return null;
+  }
+  const fields = problem as Record<string, unknown>;
+  const message = clipDailyLimitText(t, fields.limit, fields.reopensAt);
+  return message === null ? null : { kind: 'alert', message };
+};
+
 /** Checked in order; the first reader that recognises the refusal decides what is shown. */
-const READERS: readonly Reader[] = [readIncomplete, readNotEnoughCredits, readFileField];
+const READERS: readonly Reader[] = [
+  readIncomplete,
+  readNotEnoughCredits,
+  readClipRegionBlocked,
+  readClipDailyLimit,
+  readFileField,
+];
 
 /**
  * Maps an error from `/uploads` or a run start to what the form shows. Anything no reader

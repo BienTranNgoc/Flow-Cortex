@@ -17,6 +17,7 @@ erDiagram
   workflow_run ||--|{ run_step : "run_id"
   workflow_run ||--o{ media_asset_binding : "run_id"
   workflow_run ||--o| ad_video_input : "run_id"
+  workflow_run ||--o| clip_run_claim : "run_id, UNIQUE, ON DELETE SET NULL"
   workflow_run ||--o{ review_task : "run_id"
   run_step ||--o| review_task : "run_step_id, UNIQUE — one checkpoint per step"
   review_task ||--o{ script_revision : "review_task_id"
@@ -97,6 +98,12 @@ erDiagram
     smallint delivery_count "DEFAULT 0; broker redeliveries, display only"
     varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation | speech_too_long | workflow_changed"
     jsonb outputs "MediaOutput[] {name, bucket, objectKey, mime, bytes, meta} — object keys runs/{runId}/steps/{order}/{name}"
+  }
+  clip_run_claim {
+    uuid id PK
+    uuid owner_id "application-enforced owner scope; index (owner_id, claimed_at)"
+    timestamptz claimed_at "when the start passed the clip guard under the owner's advisory lock"
+    uuid run_id FK "UNIQUE, NULL until the run-started event links it; unlinked past 5 minutes stops counting"
   }
   media_asset {
     uuid id PK "upload id for uploaded inputs"

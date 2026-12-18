@@ -694,6 +694,14 @@ flowcortex:
   ad-video:
     enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
     parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
+  # Region block and daily run limit for clip steps; applies only while the provider is h3 (the worker's
+  # own VIDEO_PROVIDER). A blank blocked-countries keeps the built-in list; a daily-runs of 0 turns the limit off;
+  # without a geoip-db-path file no region is blocked.
+  clip-guard:
+    provider: ${VIDEO_PROVIDER:fixture}
+    blocked-countries: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:}
+    daily-runs: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:5}
+    geoip-db-path: ${FLOWCORTEX_GEOIP_DB_PATH:}
   # Hosted language model (Gemini API). An empty api-key still boots; every model call then fails
   # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
   # answer.

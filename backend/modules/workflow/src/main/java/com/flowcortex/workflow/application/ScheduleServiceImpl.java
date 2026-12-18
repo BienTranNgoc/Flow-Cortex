@@ -225,6 +225,7 @@ class ScheduleServiceImpl implements ScheduleService {
         }
         if (active) {
             runStartGuards.checkReadiness(callerId, workflowId, steps);
+            runStartGuards.checkRegion(callerId, steps);
         }
     }
 

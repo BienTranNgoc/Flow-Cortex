@@ -33,6 +33,8 @@ dependencies {
     implementation("io.micrometer:micrometer-core")
     // The run id travels as trace baggage on everything a run sends.
     implementation("io.micrometer:micrometer-tracing")
+    // Reads the IP-to-country database (DB-IP Lite or GeoLite2 Country) the clip region guard resolves addresses with.
+    implementation("com.maxmind.geoip2:geoip2:5.3.0")
     // @Schema marks always-present response fields required in the OpenAPI snapshot; :boot:app
     // brings springdoc (and these annotations) at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")

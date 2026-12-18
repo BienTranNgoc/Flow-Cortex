@@ -983,3 +983,59 @@ describe('AdVideoStartForm', () => {
     },
   );
 });
+
+describe('AdVideoStartForm clip availability', () => {
+  beforeEach(() => {
+    setToken('t', false);
+    vi.stubGlobal('scrollTo', vi.fn());
+  });
+  afterEach(() => {
+    setToken(null);
+    vi.unstubAllGlobals();
+  });
+
+  const withAvailability = (clipAvailability: Record<string, unknown>) => ({
+    'GET /api/v1/ad-videos/templates': { status: 200, body: { ...CATALOG, clipAvailability } },
+  });
+
+  it('disables the start button and describes it by the region text', async () => {
+    const user = userEvent.setup();
+    renderForm(withAvailability({ available: false, reason: 'REGION' }));
+    await enterShowroom(user);
+
+    const button = screen.getByRole('button', { name: 'Create video' });
+    expect(button).toBeDisabled();
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(reason).toHaveTextContent('Clip creation is not available in your region yet.');
+  });
+
+  it('shows the limit and the reopening time of a daily limit', async () => {
+    const user = userEvent.setup();
+    renderForm(
+      withAvailability({
+        available: false,
+        reason: 'DAILY_LIMIT',
+        limit: 5,
+        reopensAt: '2026-12-18T17:00:00Z',
+      }),
+    );
+    await enterShowroom(user);
+
+    const button = screen.getByRole('button', { name: 'Create video' });
+    expect(button).toBeDisabled();
+    const reason = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+    expect(reason).toHaveTextContent('5');
+    expect(reason).toHaveTextContent('00:00');
+  });
+
+  it('leaves the button enabled and shows no reason when clips are available', async () => {
+    const user = userEvent.setup();
+    renderForm(withAvailability({ available: true }));
+    await enterShowroom(user);
+
+    const button = screen.getByRole('button', { name: 'Create video' });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-describedby');
+    expect(document.getElementById('ad-video-clip-reason')).toBeNull();
+  });
+});

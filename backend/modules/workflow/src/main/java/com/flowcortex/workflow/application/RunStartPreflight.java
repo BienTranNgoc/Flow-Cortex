@@ -73,6 +73,19 @@ class RunStartPreflight {
      *     that may not run now
      */
     List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
+        return checkSteps(ownerId, workflow, acknowledgeCost, ClipClaimMode.CLAIM);
+    }
+
+    /**
+     * {@link #checkSteps} for a check that creates no run (a batch's creation or resume): the daily clip allowance is
+     * checked, never claimed, so no place is held for a run that never links.
+     */
+    List<WorkflowStep> checkStepsWithoutClaim(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
+        return checkSteps(ownerId, workflow, acknowledgeCost, ClipClaimMode.CHECK_ONLY);
+    }
+
+    private List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, boolean acknowledgeCost,
+            ClipClaimMode claimMode) {
         List<WorkflowStep> stepDefs = servedDefinitions.stepsFor(workflow, ownerId);
         // Refused up front: a run whose remote step would only fail media_disabled later.
         if (stepDefs.stream().anyMatch(step -> registry.isRemote(step.getType())) && !mediaJobs.isEnabled()) {
@@ -84,7 +97,8 @@ class RunStartPreflight {
         if (unavailable.isPresent()) {
             throw unavailable.get().unavailableRefusal();
         }
-        runStartGuards.check(ownerId, workflow.getId(), stepDefs, new StartContext(acknowledgeCost));
+        claimMode.around(
+                () -> runStartGuards.check(ownerId, workflow.getId(), stepDefs, new StartContext(acknowledgeCost)));
         return stepDefs;
     }
 }

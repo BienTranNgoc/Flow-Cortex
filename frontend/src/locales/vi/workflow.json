@@ -440,6 +440,10 @@
     "uploadUnfinished": "Tải lên chưa hoàn tất. Hãy thử lại.",
     "retry": "Thử lại"
   },
+  "clipGuard": {
+    "regionBlocked": "Tính năng tạo clip chưa hỗ trợ khu vực của bạn",
+    "dailyLimit": "Bạn đã dùng hết {{limit}} lượt tạo clip hôm nay, mở lại lúc {{time}}"
+  },
   "adVideo": {
     "formLabel": "Bắt đầu lượt chạy video quảng cáo",
     "preparing": "Đang chuẩn bị…",

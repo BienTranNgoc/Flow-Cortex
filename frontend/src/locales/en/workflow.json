@@ -440,6 +440,10 @@
     "uploadUnfinished": "The upload didn't finish. Try again.",
     "retry": "Retry"
   },
+  "clipGuard": {
+    "regionBlocked": "Clip creation is not available in your region yet.",
+    "dailyLimit": "You have used all {{limit}} clip runs for today. It reopens at {{time}}."
+  },
   "adVideo": {
     "formLabel": "Start an ad video run",
     "preparing": "Preparing…",

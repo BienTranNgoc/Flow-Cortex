@@ -64,6 +64,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "setWorkflowSchedule", summary = "Create or replace the caller's schedule")
     @ResponseStatus(HttpStatus.OK)
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -115,6 +116,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "resumeWorkflowSchedule", summary = "Resume the caller's schedule")
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(value = "/resume", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -131,6 +133,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "runWorkflowScheduleNow",
             summary = "Start one run with the schedule's input now, without changing the schedule")
     @ResponseStatus(HttpStatus.CREATED)

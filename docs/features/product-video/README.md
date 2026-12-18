@@ -22,6 +22,16 @@ Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh x
 
 Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
 
+## Chặn khu vực và giới hạn lượt chạy clip
+
+Hai quy tắc dưới đây chỉ áp dụng khi `VIDEO_PROVIDER=h3`; với nhà cung cấp khác hệ thống không chặn và không đếm gì.
+
+- **Chặn khu vực** — Giấy phép của dịch vụ H3 không cho phục vụ người dùng ở Hoa Kỳ, Liên minh châu Âu, Vương quốc Anh và Hàn Quốc. Mọi lần bắt đầu có chạy bước `generate_video` (tạo video, làm lại, thử lại bước, tạo lại keyframe, lượt chạy theo lịch, chạy hàng loạt, bước gọi quy trình con) bị từ chối `403` với `code` là `CLIP_REGION_BLOCKED` khi quốc gia của IP máy khách nằm trong danh sách chặn (`FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES`, mặc định US, GB, KR và 27 nước EU). Bật lịch có bước clip từ khu vực bị chặn cũng bị từ chối; tắt lịch thì không. Không có tệp quốc gia, IP nội bộ hoặc IP không tra được thì cho qua.
+- **Giới hạn mỗi ngày** — Mỗi thành viên có tối đa `FLOWCORTEX_CLIP_GUARD_DAILY_RUNS` lượt chạy clip mỗi ngày (mặc định 5, `0` tắt giới hạn). Ngày tính theo giờ Asia/Ho_Chi_Minh, đặt lại lúc 00:00. Lượt thứ sáu bị từ chối `429` với `code` là `CLIP_DAILY_LIMIT`, kèm `limit` và `reopensAt`. Lượt chạy lỗi do phía dịch vụ (lỗi nhà cung cấp, quá thời gian, hàng đợi, mất lease) không bị tính; lượt bị hủy vẫn tính. Thử lại bước và tạo lại keyframe chỉ kiểm tra, không chiếm thêm lượt; làm lại và thử lại cả lượt là lượt mới và chiếm một lượt.
+- **Trước khi bắt đầu** — `GET /api/v1/ad-videos/templates` trả `clipAvailability` (`available`, `reason` là `REGION` hoặc `DAILY_LIMIT`, `limit`, `reopensAt`). Biểu mẫu tắt nút tạo video và hiện lý do; khu vực được ưu tiên hơn giới hạn ngày. Thông báo không nêu tên nhà cung cấp, giấy phép hay địa chỉ IP.
+- **Vận hành** — Quốc gia được tra từ tệp MaxMind-format cục bộ `country.mmdb` (`FLOWCORTEX_GEOIP_DB_PATH`, trong Docker là `/geoip/country.mmdb` gắn từ `FLOWCORTEX_GEOIP_DIR`). Tệp không nằm trong repository; lệnh tải hằng tháng nằm trong `.env.example`. Thiếu tệp thì mọi người được phép và backend ghi một cảnh báo. Máy chủ chỉ tin `X-Forwarded-For` từ proxy tin cậy.
+- **Ghi nguồn** — Dữ liệu IP-sang-quốc-gia dùng DB-IP Lite theo CC BY 4.0: IP Geolocation by DB-IP, https://db-ip.com. Bảng `clip_run_claim` ghi các lượt đã chiếm ([ERD](../../ERD.md)).
+
 ## Thứ tự triển khai
 
 Triển khai worker trước backend. Worker cũ không phân tích được quyết định `cancel_run` và sẽ lỗi khi backend dừng một lượt chạy. Kiểm thử liên quan: [PV-UT-07](testing.md#pv-ut-07) đến [PV-UT-10](testing.md#pv-ut-10), [PV-IT-06](testing.md#pv-it-06).
