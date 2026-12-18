@@ -6,6 +6,7 @@
 - **Backend**, từ `backend/` với JDK 25 và Docker cho các ca dùng Testcontainers. Chạy `./gradlew --no-daemon build` hoặc `.\gradlew.bat --no-daemon build` trên Windows. Kiểm tra diff của snapshot OpenAPI nếu bộ test sinh lại tệp này. [CI backend](../.github/workflows/backend-ci.yml)
 - **Worker**, từ `worker/` với Python 3.12 và uv. Chạy `uv sync --locked --no-build --extra overlay`, sau đó `uv run --frozen --no-build --extra overlay pytest -rs`. Xem CI để biết các suite chạy trong image chuyên dụng và fixture tương ứng. [CI worker](../.github/workflows/worker-ci.yml)
 - **Hợp đồng và smoke test** chạy qua [CI contracts](../.github/workflows/contracts-ci.yml) và [Compose smoke](../.github/workflows/compose-smoke.yml). Xem [thiết lập cục bộ](../LOCAL_SETUP.md) khi cần dịch vụ thật.
+- **Bộ E2E / API / tải cục bộ (local-only, không chạy trong CI):** nằm tại [local-e2e](../local-e2e/README.md) (Playwright UI/E2E, Postman/Newman, Grafana k6); yêu cầu cấu hình thông tin đăng nhập qua biến môi trường.
 
 ## Quản lý ca kiểm thử
 
