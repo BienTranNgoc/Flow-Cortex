@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.web;
 
 import com.flowcortex.workflow.api.RunStepChildView;
+import com.flowcortex.workflow.api.RunStepCredits.StepCredits;
 import com.flowcortex.workflow.api.RunStepFailure;
 import com.flowcortex.workflow.api.RunStepOutputView;
 import com.flowcortex.workflow.api.RunStepView;
@@ -35,9 +36,15 @@ public record RunStepResponse(
         @Schema(description = "How far the edit is from the original, 0 to 100; null when no edit is current")
         BigDecimal editDiffPct,
         @Schema(requiredMode = RequiredMode.REQUIRED, description = "The token an edit must send back")
-        int editRevision) {
+        int editRevision,
+        @Schema(description = "What the step has cost so far, debits minus refunds over all its attempts (an iterate "
+                + "step's items included); null while credits are switched off")
+        Long chargedCredits,
+        @Schema(description = "The step priced from the config the run stored for it, at the current prices; null "
+                + "while credits are switched off or when the step cannot be priced")
+        Long estimatedCredits) {
 
-    static RunStepResponse from(RunStepView view) {
+    static RunStepResponse from(RunStepView view, StepCredits credits) {
         return new RunStepResponse(view.id(), view.stepOrder(), view.type(), view.status(), view.input(),
                 view.output(), view.errorMessage(), view.startedAt(), view.finishedAt(), view.progressPercent(),
                 view.attempt(), view.errorCode(), view.deliveryCount(), view.pickedUpAt(),
@@ -45,7 +52,8 @@ public record RunStepResponse(
                 view.children().stream().map(RunStepChildResponse::from).toList(),
                 view.failure() == null ? null : RunStepFailureResponse.from(view.failure()), view.editable(),
                 view.editableFields().stream().map(StepEditResponse.EditableFieldResponse::from).toList(),
-                view.editedOutput(), view.editedAt(), view.editDiffPct(), view.editRevision());
+                view.editedOutput(), view.editedAt(), view.editDiffPct(), view.editRevision(),
+                credits == null ? null : credits.charged(), credits == null ? null : credits.estimated());
     }
 
     /** Enum values only, never the step's message; the allowed values are the wire values of the failure table. */

@@ -17309,6 +17309,18 @@ components:
           type: integer
           format: int32
           description: The token an edit must send back
+        chargedCredits:
+          type: integer
+          format: int64
+          description: "What the step has cost so far, debits minus refunds over all\
+            \ its attempts (an iterate step's items included); null while credits\
+            \ are switched off"
+        estimatedCredits:
+          type: integer
+          format: int64
+          description: "The step priced from the config the run stored for it, at\
+            \ the current prices; null while credits are switched off or when the\
+            \ step cannot be priced"
       required:
       - attempt
       - children

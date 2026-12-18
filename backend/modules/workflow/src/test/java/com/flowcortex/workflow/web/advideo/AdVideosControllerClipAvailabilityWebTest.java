@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.ClipAvailability;
 import com.flowcortex.workflow.api.ClipAvailabilityReader;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
 import com.flowcortex.workflow.web.CurrentUserResolver;
@@ -58,7 +59,7 @@ class AdVideosControllerClipAvailabilityWebTest {
         when(catalog.backgroundPresets()).thenReturn(List.of());
         return MockMvcBuilders
                 .standaloneSetup(new AdVideosController(mock(AdVideoService.class), catalog, users,
-                        mock(CreditAccounts.class), clips))
+                        mock(CreditAccounts.class), clips, mock(RunStepCredits.class)))
                 .setCustomArgumentResolvers(jwtOrNone(signedIn))
                 .build();
     }

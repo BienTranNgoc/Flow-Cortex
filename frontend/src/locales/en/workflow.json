@@ -225,6 +225,12 @@
     "credits_one": "{{amount}} credit",
     "credits_other": "{{amount}} credits"
   },
+  "runStep": {
+    "creditsBoth_one": "Charged {{charged}} / estimate {{estimate}} credit",
+    "creditsBoth_other": "Charged {{charged}} / estimate {{estimate}} credits",
+    "creditsNoEstimate_one": "Charged {{charged}} credit · no estimate",
+    "creditsNoEstimate_other": "Charged {{charged}} credits · no estimate"
+  },
   "inputPanel": {
     "title": "Input",
     "file": "File: {{name}}",

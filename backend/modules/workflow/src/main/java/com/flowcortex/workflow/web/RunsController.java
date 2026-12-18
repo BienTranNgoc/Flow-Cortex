@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.application.IterateRegeneration;
 import com.flowcortex.workflow.application.RunCancellation;
@@ -40,10 +41,12 @@ class RunsController {
     private final IterateRegeneration iterateRegeneration;
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
+    private final RunStepCredits stepCredits;
 
     RunsController(WorkflowRunService workflowRunService, RunCancellation runCancellation,
             RunResumption runResumption, IterateRegeneration iterateRegeneration,
-            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts) {
+            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts, RunStepCredits stepCredits) {
+        this.stepCredits = stepCredits;
         this.workflowRunService = workflowRunService;
         this.runCancellation = runCancellation;
         this.runResumption = runResumption;
@@ -55,7 +58,7 @@ class RunsController {
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RunResponse> getRun(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(RunResponse.from(workflowRunService.getRun(currentUserId, id), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(workflowRunService.getRun(currentUserId, id), creditAccounts, stepCredits));
     }
 
     /**
@@ -65,7 +68,7 @@ class RunsController {
     @PostMapping(value = "/{id}/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RunResponse> cancelRun(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(RunResponse.from(runCancellation.cancelRun(currentUserId, id), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(runCancellation.cancelRun(currentUserId, id), creditAccounts, stepCredits));
     }
 
     /**
@@ -92,7 +95,7 @@ class RunsController {
             @PathVariable UUID stepId, @Valid @RequestBody(required = false) StepResumeRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(RunResponse.from(
-                runResumption.retryStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts));
+                runResumption.retryStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts, stepCredits));
     }
 
     /** Re-arms the failed step without dispatching it; the run stays stopped until the step is executed. */
@@ -107,7 +110,7 @@ class RunsController {
     ResponseEntity<RunResponse> resetRunStep(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             @PathVariable UUID stepId) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.ok(RunResponse.from(runResumption.resetStep(currentUserId, id, stepId), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(runResumption.resetStep(currentUserId, id, stepId), creditAccounts, stepCredits));
     }
 
     /**
@@ -133,7 +136,7 @@ class RunsController {
             @PathVariable UUID stepId, @Valid @RequestBody(required = false) StepResumeRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(RunResponse.from(
-                runResumption.executeStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts));
+                runResumption.executeStep(currentUserId, id, stepId, acknowledged(request)), creditAccounts, stepCredits));
     }
 
     private static boolean acknowledged(StepResumeRequest request) {
@@ -163,7 +166,7 @@ class RunsController {
             @PathVariable UUID stepId, @PathVariable int itemIndex) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(RunResponse.from(
-                iterateRegeneration.regenerate(currentUserId, id, stepId, itemIndex), creditAccounts));
+                iterateRegeneration.regenerate(currentUserId, id, stepId, itemIndex), creditAccounts, stepCredits));
     }
 
     /** Starts a new run that reuses the finished run's completed steps and re-executes the rest. */
@@ -189,7 +192,8 @@ class RunsController {
         UUID currentUserId = currentUserResolver.require(jwt);
         Integer from = request == null ? null : request.fromStepOrder();
         boolean acknowledged = request != null && Boolean.TRUE.equals(request.acknowledgeCost());
-        return ResponseEntity.ok(RunResponse.from(runResumption.retryRun(currentUserId, id, from, acknowledged), creditAccounts));
+        return ResponseEntity.ok(RunResponse.from(
+                runResumption.retryRun(currentUserId, id, from, acknowledged), creditAccounts, stepCredits));
     }
 
     /** The run's inputs in start order, each with a time-limited URL; 404 if the run is not the caller's. */

@@ -35,6 +35,9 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
     @Query("SELECT r FROM RunStep r WHERE r.runId = :runId AND r.parentStepId IS NULL ORDER BY r.stepOrder ASC")
     List<RunStep> findByRunIdOrderByStepOrderAsc(@Param("runId") UUID runId);
 
+    /** Every row of the run: top-level steps and the items of every attempt of every iterate step. */
+    List<RunStep> findByRunId(UUID runId);
+
     /**
      * The items of every iterate step of the run in the attempt their parent is in now, by parent
      * order and then item index.

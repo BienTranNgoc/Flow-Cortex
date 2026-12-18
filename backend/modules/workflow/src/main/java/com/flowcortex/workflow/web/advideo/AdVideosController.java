@@ -3,6 +3,7 @@ package com.flowcortex.workflow.web.advideo;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.ClipAvailability;
 import com.flowcortex.workflow.api.ClipAvailabilityReader;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
 import com.flowcortex.workflow.web.ClipGuardProblems;
@@ -37,10 +38,12 @@ class AdVideosController {
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
     private final ClipAvailabilityReader clipAvailability;
+    private final RunStepCredits stepCredits;
 
     AdVideosController(AdVideoService adVideos, AdVideoPresetCatalog presetCatalog,
             CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts,
-            ClipAvailabilityReader clipAvailability) {
+            ClipAvailabilityReader clipAvailability, RunStepCredits stepCredits) {
+        this.stepCredits = stepCredits;
         this.adVideos = adVideos;
         this.presetCatalog = presetCatalog;
         this.currentUserResolver = currentUserResolver;
@@ -87,7 +90,7 @@ class AdVideosController {
         String parsedKey = IdempotencyKey.parse(requestKey);
         return ResponseEntity.ok(RunResponse.from(adVideos.start(ownerId, request.draft(), request.uploadIds(),
                 request.mcUploadId(), request.backgroundUploadId(),
-                Boolean.TRUE.equals(request.acknowledgeCost()), parsedKey), creditAccounts));
+                Boolean.TRUE.equals(request.acknowledgeCost()), parsedKey), creditAccounts, stepCredits));
     }
 
     @PostMapping(value = "/runs/{runId}/keyframes/regenerate", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -100,7 +103,7 @@ class AdVideosController {
         String sceneNote = request != null ? request.sceneNote() : null;
         boolean acknowledgeCost = request != null && Boolean.TRUE.equals(request.acknowledgeCost());
         return ResponseEntity.ok(RunResponse.from(adVideos.regenerateKeyframe(
-                runId, ownerId, backgroundPresetId, sceneNote, acknowledgeCost), creditAccounts));
+                runId, ownerId, backgroundPresetId, sceneNote, acknowledgeCost), creditAccounts, stepCredits));
     }
 
     @PostMapping(value = "/runs/{runId}/script/reopen", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -108,7 +111,7 @@ class AdVideosController {
             @PathVariable UUID runId) {
         UUID ownerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(RunResponse.from(
-                adVideos.reopenScriptReview(runId, ownerId), creditAccounts));
+                adVideos.reopenScriptReview(runId, ownerId), creditAccounts, stepCredits));
     }
 
     @ClipGuardProblems
@@ -121,6 +124,6 @@ class AdVideosController {
         UUID ownerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(RunResponse.from(adVideos.redoSteps(
                 runId, ownerId, request.redoSteps(), request.sceneNote(),
-                Boolean.TRUE.equals(request.acknowledgeCost())), creditAccounts));
+                Boolean.TRUE.equals(request.acknowledgeCost())), creditAccounts, stepCredits));
     }
 }
