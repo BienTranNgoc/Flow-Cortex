@@ -155,7 +155,8 @@ class McpOAuthServiceTest {
         when(codes.redeem(hash, now)).thenReturn(Optional.of(row));
         assertThat(service.exchange(client, new ExchangeRequest(rawCode, VERIFIER, "http://127.0.0.1/other"), "1.1.1.1"))
                 .isInstanceOf(ExchangeResult.Denied.class);
-        assertThat(service.exchange(client, new ExchangeRequest(rawCode, "wrong-verifier-with-enough-length-01234567890", REDIRECT), "1.1.1.1"))
+        assertThat(service.exchange(client,
+                new ExchangeRequest(rawCode, "wrong-verifier-with-enough-length-01234567890", REDIRECT), "1.1.1.1"))
                 .isInstanceOf(ExchangeResult.Denied.class);
 
         when(issuer.issue(userId, "MCP: Claude", "mcp_1")).thenThrow(new PatNotEligibleException());

@@ -7,7 +7,6 @@ import com.flowcortex.user.preferences.PrivacySettings;
 import com.flowcortex.user.preferences.UiPreferences;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
