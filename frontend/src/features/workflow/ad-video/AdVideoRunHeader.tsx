@@ -15,6 +15,7 @@ interface AdVideoRunHeaderProps {
   finishedAt?: string | undefined;
   steps: readonly RunStepResponse[];
   stopControl?: ReactNode;
+  showProgress?: boolean;
 }
 
 const ACTIVE_STATUSES = new Set(['pending', 'running', 'cancelling']);
@@ -22,11 +23,11 @@ const ACTIVE_STATUSES = new Set(['pending', 'running', 'cancelling']);
 function runBadgeState(
   status: string | undefined,
 ): 'running' | 'needs-you' | 'completed' | 'error' | 'stopped' | 'pending' {
-  if (status === 'running' || status === 'cancelling') return 'running';
+  if (status === 'running') return 'running';
   if (status === 'waiting_approval') return 'needs-you';
   if (status === 'completed') return 'completed';
   if (status === 'error') return 'error';
-  if (status === 'cancelled') return 'stopped';
+  if (status === 'cancelled' || status === 'cancelling') return 'stopped';
   return 'pending';
 }
 
@@ -40,6 +41,7 @@ export function AdVideoRunHeader({
   finishedAt,
   steps,
   stopControl,
+  showProgress = true,
 }: Readonly<AdVideoRunHeaderProps>) {
   const { t } = useTranslation();
   const isActive = ACTIVE_STATUSES.has(status ?? '');
@@ -90,7 +92,7 @@ export function AdVideoRunHeader({
         )}
       </div>
 
-      {total > 0 && (
+      {showProgress && total > 0 && (
         <div
           className="pv-overall-strip"
           aria-label={t('workflow.run.stepProgress', { current: currentStepNum, total })}

@@ -8038,7 +8038,11 @@ paths:
       - ad-videos-controller
       operationId: startAdVideoRun
       parameters:
-      - $ref: "#/components/parameters/IdempotencyKey"
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -20637,6 +20641,8 @@ components:
         audioMode:
           type: string
           pattern: voice_bgm|music_only
+        autoApprove:
+          type: boolean
       required:
       - description
       - productName
@@ -22133,6 +22139,69 @@ components:
       - maxLength
       - min
       - required
+    StepFileOutput:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+      required:
+      - kind
+      - name
+    StepFileSlot:
+      type: object
+      properties:
+        key:
+          type: string
+        numbered:
+          type: boolean
+        min:
+          type: integer
+          format: int32
+        max:
+          type: integer
+          format: int32
+        required:
+          type: boolean
+        kinds:
+          type: array
+          items:
+            type: string
+        runUpload:
+          type: boolean
+      required:
+      - key
+      - kinds
+      - max
+      - min
+      - numbered
+      - required
+      - runUpload
+    StepFiles:
+      type: object
+      properties:
+        inputs:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/StepFileSlot"
+        outputs:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/StepFileOutput"
+        source:
+          type: boolean
+        remoteSourcesOnly:
+          type: boolean
+      required:
+      - inputs
+      - outputs
+      - remoteSourcesOnly
+      - source
     StepModelOption:
       type: object
       properties:
@@ -22247,7 +22316,10 @@ components:
         prices:
           type: "null"
           $ref: "#/components/schemas/StepPriceTable"
+        files:
+          $ref: "#/components/schemas/StepFiles"
       required:
+      - files
       - pin
       - prices
       - schema

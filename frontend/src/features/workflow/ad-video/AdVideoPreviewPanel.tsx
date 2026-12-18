@@ -11,10 +11,9 @@ interface AdVideoPreviewPanelProps {
   templateId?: AdVideoTemplateId;
   audioMode?: 'voice_bgm' | 'music_only';
   voiceGender?: VoiceGender;
+  autoApprove?: boolean;
   mcLabel?: string | null;
-  mcPreviewUrl?: string | null;
   backgroundLabel?: string | null;
-  backgroundPreviewUrl?: string | null;
   imageCount?: number;
   estimatedCredits?: number | null | undefined;
   formId?: string;
@@ -31,10 +30,9 @@ export function AdVideoPreviewPanel({
   templateId = 'showroom-v1',
   audioMode = 'voice_bgm',
   voiceGender = 'male',
+  autoApprove = false,
   mcLabel,
-  mcPreviewUrl,
   backgroundLabel,
-  backgroundPreviewUrl,
   imageCount = 0,
   estimatedCredits,
   formId,
@@ -64,27 +62,13 @@ export function AdVideoPreviewPanel({
 
         <div className="pv-phone-stage">
           <div className="pv-phone-frame">
-            {backgroundPreviewUrl && (
-              <>
-                <img
-                  src={backgroundPreviewUrl}
-                  alt=""
-                  aria-hidden="true"
-                  className="pv-phone-bg"
-                />
-                <div className="pv-phone-bg-scrim" aria-hidden="true" />
-              </>
-            )}
             <div className="pv-phone-media">
-              {isMc && mcPreviewUrl && (
-                <img
-                  src={mcPreviewUrl}
-                  alt={mcLabel ?? t('workflow.adVideo.mcLabel')}
-                  className="pv-phone-mc-badge"
-                />
-              )}
               {previewUrl ? (
-                <img src={previewUrl} alt={t('workflow.adVideo.imagePreviewAlt')} />
+                <img
+                  src={previewUrl}
+                  alt={t('workflow.adVideo.imagePreviewAlt')}
+                  className="pv-phone-product-img"
+                />
               ) : (
                 <div className="pv-phone-empty">
                   <ImageSquare size={32} aria-hidden="true" />
@@ -133,6 +117,14 @@ export function AdVideoPreviewPanel({
                 : t('workflow.adVideo.previewMetaVoice')}
             </dt>
             <dd>{audioLabel}</dd>
+          </div>
+          <div className="pv-preview-row">
+            <dt>{t('workflow.adVideo.previewMetaApproval')}</dt>
+            <dd>
+              {autoApprove
+                ? t('workflow.adVideo.approvalAuto')
+                : t('workflow.adVideo.approvalManual')}
+            </dd>
           </div>
         </dl>
 

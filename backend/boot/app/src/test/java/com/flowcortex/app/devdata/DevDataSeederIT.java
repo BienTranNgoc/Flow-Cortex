@@ -188,6 +188,14 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
             .containsExactly("probe", "extract_audio");
         assertThat(check.steps()).extracting(step -> step.mode())
             .containsExactly("remote", "remote");
+
+        WorkflowView cvWorkflow = workflowService.listVisibleWorkflows(viewer.id()).stream()
+                .filter(w -> w.name().equals("CV Checker (Evaluate & Recommend Jobs)"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("CV Checker workflow not seeded"));
+        assertThat(cvWorkflow.visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
+        assertThat(cvWorkflow.steps()).extracting(step -> step.type())
+                .containsExactly("evaluate_cv", "recommend_jobs");
     }
 
     @Test

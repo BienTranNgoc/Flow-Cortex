@@ -74,6 +74,15 @@ describe('stepErrorSentence', () => {
     );
   });
 
+  it('renders localized messages for run_cancelled in English and Vietnamese', () => {
+    expect(stepErrorSentence('run_cancelled', 'Run was cancelled by user', true, en, 'en')).toBe(
+      enWorkflow.stepError.run_cancelled,
+    );
+    expect(stepErrorSentence('run_cancelled', 'Run was cancelled by user', true, vi, 'vi')).toBe(
+      viWorkflow.stepError.run_cancelled,
+    );
+  });
+
   it('maps every known step error code in both English and Vietnamese without leaking raw text', () => {
     const rawWorkerError =
       'transient retry budget exhausted after 3 redeliveries: provider masked transient failure: upstream_temporarily_unavailable';
@@ -109,6 +118,7 @@ describe('stepErrorSentence', () => {
       'duration_exceeded',
       'no_audio_stream',
       'sibling_failed',
+      'run_cancelled',
       'queue_timeout',
       'lease_expired',
       'media_disabled',

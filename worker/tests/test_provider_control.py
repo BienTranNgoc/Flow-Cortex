@@ -19,7 +19,7 @@ from conftest import FakeConnection, FakeStorage, published, run_consumer, settl
 
 from flowcortex_worker.contracts.media_control_request import MediaControlRequest
 from flowcortex_worker.contracts.media_control_response import MediaControlResponse
-from flowcortex_worker.errors import PermanentError, StaleDelivery
+from flowcortex_worker.errors import PermanentError, StaleDelivery, TransientError
 from flowcortex_worker.provider.adapter import (
     CancelResult,
     FixtureProviderAdapter,
@@ -41,6 +41,7 @@ from flowcortex_worker.provider.control import (
     ControlClient,
     ControlClientClosed,
     ControlConfig,
+    JobControlSession,
 )
 
 JOB_ID = UUID("5f0c7c1e-8f7e-4a53-9a38-2f6d6f3f9c11")
@@ -658,6 +659,184 @@ def test_closed_control_client_stops_initial_wait_and_closes_partial_connection(
         assert created_conns[0].closed is True
     finally:
         broken_client.close()
+
+
+def _cancel_run_after_first_poll(calls: list[int]) -> Callable[..., None]:
+    """Responder: `continue` for the initial check, `cancel_run` for every later poll."""
+
+    def responder(req: MediaControlRequest, props: Any, ch: _ScriptedRpcChannel) -> None:
+        calls.append(1)
+        decision = "continue" if len(calls) == 1 else "cancel_run"
+        ch.enqueue_reply(_reply_props(props.correlation_id), _reply_bytes(req, decision))
+
+    return responder
+
+
+def test_run_cancelled_at_initial_check_blocks_submit_and_fails_with_run_cancelled() -> None:
+    def responder(req: MediaControlRequest, props: Any, ch: _ScriptedRpcChannel) -> None:
+        ch.enqueue_reply(_reply_props(props.correlation_id), _reply_bytes(req, "cancel_run"))
+
+    broker = _ScriptedRpcBroker(responder)
+    client = ControlClient(ControlConfig(amqp_url="amqp://unused"), connect=broker.connect)
+    adapter = _RecordingVideoAdapter()
+
+    with client_guard(client), pytest.raises(PermanentError) as exc_info:
+        execute(_video_job(), adapter, _context(_InMemoryStorage(), client, []))
+
+    assert exc_info.value.code == "run_cancelled"
+    assert adapter.submitted == 0
+    assert adapter.cancelled == []
+
+
+def test_run_cancelled_at_initial_check_cancels_locally_recorded_task() -> None:
+    def responder(req: MediaControlRequest, props: Any, ch: _ScriptedRpcChannel) -> None:
+        ch.enqueue_reply(_reply_props(props.correlation_id), _reply_bytes(req, "cancel_run"))
+
+    broker = _ScriptedRpcBroker(responder)
+    client = ControlClient(ControlConfig(amqp_url="amqp://unused"), connect=broker.connect)
+    adapter = _RecordingVideoAdapter()
+    reports: list[Any] = []
+    key = _video_idempotency_key(
+        VideoRequest("Product clip", UUID(REVISION_ID)), adapter.video_identity()
+    )
+    ctx = _context(_InMemoryStorage(), client, reports)
+    _store_video_task(ctx, "pred-existing-42", key, adapter.video_identity())
+
+    with client_guard(client), pytest.raises(PermanentError) as exc_info:
+        execute(_video_job(), adapter, ctx)
+
+    assert exc_info.value.code == "run_cancelled"
+    assert adapter.submitted == 0
+    assert adapter.cancelled == ["pred-existing-42"]
+    assert any(r.status == "failed" and r.vendorJobId == "pred-existing-42" for r in reports)
+
+
+def test_run_cancelled_during_submit_cancels_once_task_id_is_known(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    broker = _ScriptedRpcBroker(_cancel_run_after_first_poll([]))
+    client = ControlClient(
+        ControlConfig(amqp_url="amqp://unused", poll_interval_seconds=0.02),
+        connect=broker.connect,
+    )
+    reports: list[Any] = []
+    context = _context(FakeStorage(), client, reports)
+    session = client.open_session(RUN_ID, JOB_ID, 1, abort=context.abort)
+    monkeypatch.setattr(client, "open_session", lambda *args, **kwargs: session)
+
+    def slow_submit() -> str:
+        assert session.wake_event.wait(timeout=5.0)
+        assert session.is_run_cancelled()
+        return "pred-during-submit"
+
+    adapter = _RecordingVideoAdapter(on_submit=slow_submit)
+    with client_guard(client), pytest.raises(PermanentError) as exc_info:
+        execute(_video_job(), adapter, context)
+
+    assert exc_info.value.code == "run_cancelled"
+    assert "during submit" in exc_info.value.message
+    assert adapter.submitted == 1
+    assert adapter.awaited == []
+    assert adapter.cancelled == ["pred-during-submit"]
+    assert any(r.status == "failed" and r.vendorJobId == "pred-during-submit" for r in reports)
+
+
+def test_run_cancelled_during_polling_wakes_sleep_and_cancels_vendor_task() -> None:
+    broker = _ScriptedRpcBroker(_cancel_run_after_first_poll([]))
+    client = ControlClient(
+        ControlConfig(amqp_url="amqp://unused", poll_interval_seconds=0.03),
+        connect=broker.connect,
+    )
+
+    def long_sleep_await(task_id: str, abort: Any) -> VideoArtifact:
+        abort.wait(10.0)
+        abort.check()
+        return VideoArtifact(MP4_BYTES, task_id)
+
+    adapter = _RecordingVideoAdapter(on_await=long_sleep_await)
+    started = time.monotonic()
+
+    with client_guard(client), pytest.raises(PermanentError) as exc_info:
+        execute(_video_job(), adapter, _context(FakeStorage(), client, []))
+
+    assert time.monotonic() - started < 2.0
+    assert exc_info.value.code == "run_cancelled"
+    assert "while polling" in exc_info.value.message
+    assert adapter.submitted == 1
+    assert adapter.cancelled == ["pred-1"]
+
+
+def test_unconfirmed_vendor_cancel_still_fails_with_run_cancelled(caplog: Any) -> None:
+    broker = _ScriptedRpcBroker(_cancel_run_after_first_poll([]))
+    client = ControlClient(
+        ControlConfig(amqp_url="amqp://unused", poll_interval_seconds=0.02),
+        connect=broker.connect,
+    )
+
+    def long_sleep_await(task_id: str, abort: Any) -> VideoArtifact:
+        abort.wait(5.0)
+        abort.check()
+        return VideoArtifact(MP4_BYTES, task_id)
+
+    adapter = _RecordingVideoAdapter(
+        on_await=long_sleep_await,
+        on_cancel=lambda task_id: CancelResult(confirmed=False, reason="HTTP 502 from Replicate"),
+    )
+
+    with client_guard(client), pytest.raises(PermanentError) as exc_info:
+        execute(_video_job(), adapter, _context(FakeStorage(), client, []))
+
+    assert exc_info.value.code == "run_cancelled"
+    assert "cancel unconfirmed" in exc_info.value.message
+    assert "pred-1" in exc_info.value.message
+    assert "pred-1" in caplog.text
+    assert adapter.submitted == 1
+
+
+class _AlwaysFailingClient:
+    """check_once always raises, as when the backend control listener is down."""
+
+    reconnect_backoff_seconds = 0.001
+    initial_check_timeout_seconds = 0.05
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def check_once(self, run_id: UUID, job_id: UUID, attempt: int) -> Any:
+        self.calls += 1
+        raise TimeoutError("control listener down")
+
+
+class _RunawayGuardAbort:
+    """Fails the test instead of hanging when the retry loop never stops."""
+
+    def __init__(self, limit: int = 2000) -> None:
+        self.checks = 0
+        self.limit = limit
+
+    def check(self) -> None:
+        self.checks += 1
+        if self.checks > self.limit:
+            raise AssertionError("await_initial kept retrying past any bound")
+
+
+def test_initial_check_gives_up_with_transient_error_when_control_stays_down() -> None:
+    client = _AlwaysFailingClient()
+    abort = _RunawayGuardAbort()
+    session = JobControlSession(client, RUN_ID, JOB_ID, 1, abort)  # type: ignore[arg-type]
+
+    with pytest.raises(TransientError, match="control"):
+        session.await_initial()
+
+    assert client.calls >= 1
+
+
+def test_control_config_carries_a_positive_initial_check_timeout() -> None:
+    config = ControlConfig(amqp_url="amqp://unused")
+    assert config.initial_check_timeout_seconds > 0
+    assert ControlClient(config).initial_check_timeout_seconds == (
+        config.initial_check_timeout_seconds
+    )
 
 
 class client_guard:

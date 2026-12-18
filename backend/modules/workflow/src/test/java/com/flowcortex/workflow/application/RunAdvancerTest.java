@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,6 +64,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -743,6 +746,75 @@ class RunAdvancerTest {
 
         verify(checkpoints).pause(run, review, "Draft post", NOW);
         verify(runStepRepository, never()).claimPending(any(), any(), any(), any());
+    }
+
+    private RunStep checkpointWithConfig(int order, String type, String config) {
+        return new RunStep(UUID.randomUUID(), runId, (short) order, type, null, config, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"autoApprove\":true}",
+            "{\"kind\":\"keyframe_review\",\"autoApprove\":true}",
+            "{\"kind\":\"script_review\",\"autoApprove\":true}"})
+    void anAutoApproveCheckpointIsApprovedInPlaceAndTheRunAdvancesAgain(String config) {
+        RunStep step1 = completed(1, UUID.randomUUID(), "Script v1");
+        RunStep checkpoint = checkpointWithConfig(2, "APPROVAL_CHECKPOINT", config);
+        givenRun(List.of(step1, checkpoint));
+        when(checkpoints.autoApprove(run, checkpoint, "Script v1", NOW)).thenReturn(true, false);
+
+        advancer.advance(runId);
+
+        verify(checkpoints, times(2)).autoApprove(run, checkpoint, "Script v1", NOW);
+        verify(checkpoints, never()).pause(any(), any(), any(), any());
+    }
+
+    @Test
+    void anAutoApproveCheckpointThatLostTheRaceDoesNotPauseTheRun() {
+        RunStep checkpoint = checkpointWithConfig(1, "APPROVAL_CHECKPOINT", "{\"autoApprove\":true}");
+        givenRun(List.of(checkpoint));
+        when(checkpoints.autoApprove(run, checkpoint, "hello", NOW)).thenReturn(false);
+
+        advancer.advance(runId);
+
+        verify(checkpoints).autoApprove(run, checkpoint, "hello", NOW);
+        verify(checkpoints, never()).pause(any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+            "",
+            "   ",
+            "{}",
+            "{\"kind\":\"keyframe_review\"}",
+            "{\"autoApprove\":false}",
+            "{\"kind\":\"keyframe_review\",\"autoApprove\":false}",
+            "{\"autoApprove\":\"true\"}",
+            "{\"autoApprove\":1}",
+            "{\"autoApprove\":null}",
+            "not json"})
+    void aCheckpointWithoutABooleanTrueAutoApprovePausesForAHumanAsBefore(String config) {
+        RunStep step1 = completed(1, UUID.randomUUID(), "Script v1");
+        RunStep checkpoint = checkpointWithConfig(2, "APPROVAL_CHECKPOINT", config);
+        givenRun(List.of(step1, checkpoint));
+
+        advancer.advance(runId);
+
+        verify(checkpoints).pause(run, checkpoint, "Script v1", NOW);
+        verify(checkpoints, never()).autoApprove(any(), any(), any(), any());
+    }
+
+    @Test
+    void aQaReviewStepNeverAutoApprovesWhateverItsConfigSays() {
+        RunStep step1 = completed(1, UUID.randomUUID(), "Draft post");
+        RunStep review = checkpointWithConfig(2, "qa.review", "{\"autoApprove\":true}");
+        givenRun(List.of(step1, review));
+
+        advancer.advance(runId);
+
+        verify(checkpoints).pause(run, review, "Draft post", NOW);
+        verify(checkpoints, never()).autoApprove(any(), any(), any(), any());
     }
 
     @Test

@@ -39,8 +39,26 @@
     "readPdf": "Đọc file PDF",
     "checkAts": "Kiểm tra bố cục & ATS",
     "scoreCv": "Đánh giá & Chấm điểm",
+    "scoreCvJd": "Đánh giá CV & JD",
     "findJobs": "Tìm việc phù hợp",
-    "finalizing": "Đang hoàn tất phân tích..."
+    "finalizing": "Đang hoàn tất phân tích...",
+    "canvasRegion": "Tiến trình phân tích CV",
+    "canvasTitle": "Tiến trình thực thi",
+    "expandCanvas": "Mở rộng đồ thị",
+    "collapseCanvas": "Thu gọn"
+  },
+  "run": {
+    "runningTitle": "Đang phân tích CV...",
+    "runningBadge": "Đang chạy",
+    "completedTitle": "Hoàn tất phân tích CV",
+    "completedBadge": "Hoàn tất",
+    "failedTitle": "Phân tích chưa hoàn tất",
+    "failedBadge": "Cần kiểm tra lại",
+    "elapsedAria": "Thời gian chạy",
+    "backToEdit": "Quay lại chỉnh sửa",
+    "newCheck": "Đánh giá CV mới",
+    "stepCounter": "Bước {{current}} / {{total}}",
+    "standaloneBadge": "Đánh giá CV độc lập"
   },
   "form": {
     "cvTitle": "Hồ sơ CV (Định dạng PDF)",
@@ -152,6 +170,7 @@
   },
   "error": {
     "notACv": "Có vẻ file PDF này không phải là CV. Vui lòng kiểm tra lại và tải lên đúng hồ sơ xin việc của bạn.",
+    "invalidJd": "Nội dung Job Description (JD) chưa hợp lệ hoặc quá ngắn. Vui lòng dán mô tả công việc cụ thể hơn (vị trí, kỹ năng, yêu cầu) hoặc xóa trống khung JD để đánh giá CV độc lập.",
     "fileTooLarge": "File PDF vượt quá dung lượng tối đa 8MB. Vui lòng nén nhỏ file hoặc chọn file khác.",
     "cvTooLong": "Nội dung CV vượt quá 20.000 ký tự. Vui lòng rút gọn rồi thử lại.",
     "jdTooLong": "Mô tả công việc vượt quá 10.000 ký tự. Vui lòng rút gọn rồi thử lại.",

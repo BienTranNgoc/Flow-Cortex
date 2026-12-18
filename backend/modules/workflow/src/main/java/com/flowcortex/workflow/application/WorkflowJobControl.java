@@ -36,6 +36,10 @@ class WorkflowJobControl implements MediaJobControl {
                             || ctx.target().getAttempt() != ctx.attempt()
                             || ctx.target().getStatus() != RunStepStatus.RUNNING,
                     ctx -> MediaControlResponse.Decision.DISCARD_STALE),
+            new Rule("cancel-when-run-cancelling",
+                    ctx -> ctx.run().getStatus() == RunStatus.CANCELLING
+                            || ctx.run().getStatus() == RunStatus.CANCELLED,
+                    ctx -> MediaControlResponse.Decision.CANCEL_RUN),
             new Rule("cancel-when-sibling-failed",
                     WorkflowJobControl::siblingOrRunFailed,
                     ctx -> MediaControlResponse.Decision.CANCEL_SIBLING_FAILED),

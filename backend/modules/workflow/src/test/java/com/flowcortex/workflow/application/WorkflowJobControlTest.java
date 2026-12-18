@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaControlResponse;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class WorkflowJobControlTest {
 
@@ -96,5 +98,21 @@ class WorkflowJobControlTest {
                 .isEqualTo(MediaControlResponse.Decision.DISCARD_STALE);
         assertThat(control.decide(runId, steps.get(6).getId(), 1))
                 .isEqualTo(MediaControlResponse.Decision.DISCARD_STALE);
+    }
+
+    @Test
+    void returnsCancelRunWhenRunIsCancellingOrCancelled() {
+        WorkflowRun run = new WorkflowRun(runId, AdVideoWorkflow.ID, ownerId, "{}", NOW);
+        ReflectionTestUtils.setField(run, "status", RunStatus.CANCELLING);
+        List<RunStep> steps = parallelStepsInFlight();
+        when(runs.findById(runId)).thenReturn(Optional.of(run));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(steps);
+
+        assertThat(control.decide(runId, steps.get(4).getId(), 1))
+                .isEqualTo(MediaControlResponse.Decision.CANCEL_RUN);
+
+        ReflectionTestUtils.setField(run, "status", RunStatus.CANCELLED);
+        assertThat(control.decide(runId, steps.get(4).getId(), 1))
+                .isEqualTo(MediaControlResponse.Decision.CANCEL_RUN);
     }
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewTaskResponse, ScriptRevisionResponse } from '@flow-cortex/api-client';
+import { useModalDialog } from '../../../lib/useModalDialog';
 import { isLostRace } from '../lostRace';
 import { useSaveRevisionMutation } from '../useWorkflows';
 
@@ -76,51 +77,82 @@ function McSegmentField({
   id,
   label,
   value,
+  showUnsaved = false,
+  readOnly,
   onChange,
 }: Readonly<{
   id: string;
   label: string;
   value: string;
+  showUnsaved?: boolean;
+  readOnly: boolean;
   onChange: (next: string) => void;
 }>) {
   const { t } = useTranslation();
   const words = wordCount(value);
   const over = words > MAX_MC_SEGMENT_WORDS;
-  const pct = Math.min(100, Math.round((words / MAX_MC_SEGMENT_WORDS) * 100));
+  const seconds = Math.max(0, Math.round(words / 3));
   return (
-    <div className="field">
+    <div className="field pv-scene-card">
       <div className="pv-field-header">
         <label htmlFor={id}>{label}</label>
-        <span className={over ? 'pv-script-counter pv-script-counter--over' : 'pv-script-counter'}>
-          {t('workflow.script.segmentMeter', {
-            words,
-            max: MAX_MC_SEGMENT_WORDS,
-            seconds: Math.max(0, Math.round(words / 3)),
-          })}
-        </span>
-      </div>
-      <div className={over ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}>
-        <div className="pv-script-meter-track">
-          <div className="pv-script-meter-fill" style={{ width: `${pct}%` }} />
+        <div className="pv-scene-metrics">
+          {showUnsaved && (
+            <span className="pv-unsaved-badge">{t('workflow.script.unsavedBadge')}</span>
+          )}
+          <span className={over ? 'pv-metric-pill pv-metric-pill--over' : 'pv-metric-pill'}>
+            {`${words}/${MAX_MC_SEGMENT_WORDS}`}
+          </span>
+          <span className="pv-metric-pill">{`~${seconds}s`}</span>
         </div>
       </div>
       <textarea
         id={id}
         rows={3}
         value={value}
+        readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={over ? 'script-length-warning' : undefined}
+        aria-label={label}
       />
     </div>
   );
 }
+
+export type SaveBeforeApproveFn = () => Promise<{
+  revisionId: string;
+  expectedVersion: number;
+}>;
 
 interface ScriptEditorProps {
   runId: string;
   task: ReviewTaskResponse;
   revisions: ScriptRevisionResponse[];
   onApprovalBlockedChange: (blocked: boolean) => void;
+  onSaveBeforeApproveChange?: (saveFn: SaveBeforeApproveFn | null) => void;
   isMcTemplate?: boolean | undefined;
+  decisionPending?: boolean;
+  approvalActions?: ReactNode;
+}
+
+type ScriptFields = [string, string];
+
+interface WorkingCopy {
+  revision: ScriptRevisionResponse | undefined;
+  fields: ScriptFields;
+  pinned: boolean;
+}
+
+function scriptFields(
+  revision: ScriptRevisionResponse | undefined,
+  isMcTemplate: boolean,
+): ScriptFields {
+  const content = revision?.content ?? '';
+  return isMcTemplate ? splitMcScript(content) : [content, ''];
+}
+
+function scriptContent(fields: ScriptFields, isMcTemplate: boolean): string {
+  return isMcTemplate ? joinMcScript(...fields) : fields[0];
 }
 
 export function ScriptEditor({
@@ -128,80 +160,150 @@ export function ScriptEditor({
   task,
   revisions,
   onApprovalBlockedChange,
+  onSaveBeforeApproveChange,
   isMcTemplate = false,
+  decisionPending = false,
+  approvalActions,
 }: Readonly<ScriptEditorProps>) {
   const { t } = useTranslation();
   const latest = revisions.at(-1);
-  const saved = latest?.content ?? '';
-  const [draft, setDraft] = useState(saved);
-  const [mcSegments, setMcSegments] = useState<[string, string]>(() => splitMcScript(saved));
-  const save = useSaveRevisionMutation(runId, task.id ?? '');
+  const [workingCopy, setWorkingCopy] = useState<WorkingCopy | null>(null);
+  const [pendingRevision, setPendingRevision] = useState<{
+    revision: ScriptRevisionResponse;
+    fromRestore: boolean;
+  } | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const focusAfterRestore = useRef(false);
+  const {
+    mutateAsync,
+    isPending: savePending,
+    isError: saveFailed,
+    error: saveError,
+  } = useSaveRevisionMutation(runId, task.id ?? '');
 
-  const effectiveDraft = isMcTemplate ? joinMcScript(mcSegments[0], mcSegments[1]) : draft;
-  const normalizedSaved = isMcTemplate
-    ? joinMcScript(...splitMcScript(saved))
-    : saved.trim();
-  const dirty = isMcTemplate
-    ? effectiveDraft !== normalizedSaved
-    : effectiveDraft.trim() !== normalizedSaved;
-  const revisionIsCurrent = latest?.id === task.currentRevisionId && task.version !== undefined;
+  const hasUnsavedEdits =
+    workingCopy !== null &&
+    scriptContent(workingCopy.fields, isMcTemplate).trim() !==
+      scriptContent(scriptFields(workingCopy.revision, isMcTemplate), isMcTemplate).trim();
+  const latestNumber = latest?.revisionNumber ?? 0;
+  const copyNumber = workingCopy?.revision?.revisionNumber ?? 0;
+  const followLatest = !workingCopy?.pinned && !hasUnsavedEdits && copyNumber < latestNumber;
+  const activeCopy = followLatest ? null : workingCopy;
+  const selectedRevision = activeCopy?.revision ?? latest;
+  const fields = activeCopy?.fields ?? scriptFields(selectedRevision, isMcTemplate);
+  const effectiveDraft = scriptContent(fields, isMcTemplate);
+  const viewingOlder = Boolean(activeCopy?.pinned && selectedRevision?.id !== latest?.id);
+  const draftOutdated = hasUnsavedEdits && !viewingOlder && copyNumber < latestNumber;
+  const needsSaveBeforeApprove = hasUnsavedEdits || viewingOlder;
+  const revisionsReady =
+    latest?.id === task.currentRevisionId &&
+    copyNumber <= latestNumber &&
+    task.version !== undefined;
+  const historyLocked = savePending || decisionPending || !revisionsReady;
   const words = wordCount(effectiveDraft);
   const tooLong = words > MAX_SCRIPT_WORDS;
   const estimatedSeconds = Math.max(0, Math.round(words / 3));
-  const meterPercent = Math.min(100, Math.round((words / MAX_SCRIPT_WORDS) * 100));
 
-  const mcHookWords = wordCount(mcSegments[0]);
-  const mcCloseWords = wordCount(mcSegments[1]);
+  const mcHookWords = wordCount(fields[0]);
+  const mcCloseWords = wordCount(fields[1]);
   const mcHookOver = mcHookWords > MAX_MC_SEGMENT_WORDS;
   const mcCloseOver = mcCloseWords > MAX_MC_SEGMENT_WORDS;
   const mcMissingSegment =
-    isMcTemplate && (!sanitizeMcSegment(mcSegments[0]) || !sanitizeMcSegment(mcSegments[1]));
+    isMcTemplate && (!sanitizeMcSegment(fields[0]) || !sanitizeMcSegment(fields[1]));
+  const blocked = savePending || !revisionsReady || mcMissingSegment || draftOutdated;
 
-  // Another tab can move the current revision while this one is open; adopting its text is what
-  // makes the 409 below the answer, rather than this editor silently holding text nobody can approve.
   useEffect(() => {
-    if (!dirty) {
-      setDraft(saved);
-      setMcSegments(splitMcScript(saved));
+    onApprovalBlockedChange(blocked);
+  }, [blocked, onApprovalBlockedChange]);
+
+  const saveRevision = useCallback(
+    async (submitted: ScriptFields) => {
+      if (task.version === undefined) {
+        throw new Error('Missing task version');
+      }
+      const content = scriptContent(submitted, isMcTemplate);
+      const created = await mutateAsync({
+        content,
+        expectedVersion: task.version,
+      });
+      if (!created.id) {
+        throw new Error('Missing revision id');
+      }
+      const revision = { ...created, content: created.content ?? content };
+      setWorkingCopy((previous) => ({
+        revision,
+        fields:
+          previous && previous.fields !== submitted
+            ? previous.fields
+            : scriptFields(revision, isMcTemplate),
+        pinned: false,
+      }));
+      return {
+        revisionId: created.id,
+        expectedVersion: created.reviewTaskVersion ?? task.version + 1,
+      };
+    },
+    [isMcTemplate, mutateAsync, task.version],
+  );
+
+  useEffect(() => {
+    onSaveBeforeApproveChange?.(needsSaveBeforeApprove ? () => saveRevision(fields) : null);
+  }, [fields, needsSaveBeforeApprove, onSaveBeforeApproveChange, saveRevision]);
+
+  useWarnOnUnsavedChanges(hasUnsavedEdits);
+
+  useEffect(() => {
+    if (!pendingRevision && focusAfterRestore.current) {
+      focusAfterRestore.current = false;
+      editorRef.current?.querySelector('textarea')?.focus();
     }
-  }, [saved, dirty]);
+  }, [pendingRevision]);
 
-  useEffect(() => {
-    onApprovalBlockedChange(dirty || save.isPending || !revisionIsCurrent || mcMissingSegment);
-  }, [dirty, mcMissingSegment, onApprovalBlockedChange, revisionIsCurrent, save.isPending]);
-
-  useWarnOnUnsavedChanges(dirty);
-
-  const loadContent = (content: string) => {
-    setDraft(content);
-    setMcSegments(splitMcScript(content));
+  const loadRevision = (revision: ScriptRevisionResponse) => {
+    setWorkingCopy(
+      revision.id === latest?.id
+        ? null
+        : { revision, fields: scriptFields(revision, isMcTemplate), pinned: true },
+    );
   };
+  const selectRevision = (revision: ScriptRevisionResponse) => {
+    if (hasUnsavedEdits) {
+      setPendingRevision({ revision, fromRestore: false });
+    } else {
+      loadRevision(revision);
+    }
+  };
+  const editFields = (next: ScriptFields) => {
+    setWorkingCopy({ revision: selectedRevision, fields: next, pinned: viewingOlder });
+  };
+  const restoreRevision = draftOutdated ? latest : selectedRevision;
 
   return (
-    <div className="script-editor">
+    <div ref={editorRef} className="script-editor">
       <RevisionHistory
         revisions={revisions}
+        selectedRevisionId={selectedRevision?.id}
+        latestRevisionId={latest?.id}
         approvedRevisionId={task.approvedRevisionId}
-        onSelectRevision={(content) => {
-          if (dirty && !window.confirm(t('workflow.script.replaceConfirm'))) {
-            return;
-          }
-          loadContent(content);
-        }}
+        disabled={historyLocked}
+        onSelectRevision={selectRevision}
       />
       {isMcTemplate ? (
         <div className="pv-mc-script-grid">
           <McSegmentField
             id="script-mc-hook"
             label={t('workflow.script.mcHookLabel')}
-            value={mcSegments[0]}
-            onChange={(val) => setMcSegments([val, mcSegments[1]])}
+            value={fields[0]}
+            readOnly={decisionPending}
+            showUnsaved={hasUnsavedEdits}
+            onChange={(val) => editFields([val, fields[1]])}
           />
           <McSegmentField
             id="script-mc-close"
             label={t('workflow.script.productCloseLabel')}
-            value={mcSegments[1]}
-            onChange={(val) => setMcSegments([mcSegments[0], val])}
+            value={fields[1]}
+            readOnly={decisionPending}
+            onChange={(val) => editFields([fields[0], val])}
           />
           <div aria-live="polite">
             {(tooLong || mcHookOver || mcCloseOver) && (
@@ -212,28 +314,27 @@ export function ScriptEditor({
           </div>
         </div>
       ) : (
-        <div className="field">
-          <label htmlFor="script-draft">{t('workflow.script.label')}</label>
-          <textarea
-            id="script-draft"
-            rows={6}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-describedby={tooLong ? 'script-length-warning' : undefined}
-          />
-          <div className={tooLong ? 'pv-script-meter pv-script-meter--over' : 'pv-script-meter'}>
-            <span className="pv-script-meter-text">
-              {t('workflow.script.meter', {
-                words,
-                max: MAX_SCRIPT_WORDS,
-                seconds: estimatedSeconds,
-              })}
-            </span>
-            <div className="pv-script-meter-track">
-              <div className="pv-script-meter-fill" style={{ width: `${meterPercent}%` }} />
+        <div className="field pv-scene-card">
+          <div className="pv-field-header">
+            <label htmlFor="script-draft">{t('workflow.script.label')}</label>
+            <div className="pv-scene-metrics">
+              {hasUnsavedEdits && (
+                <span className="pv-unsaved-badge">{t('workflow.script.unsavedBadge')}</span>
+              )}
+              <span className={tooLong ? 'pv-metric-pill pv-metric-pill--over' : 'pv-metric-pill'}>
+                {`${words}/${MAX_SCRIPT_WORDS}`}
+              </span>
+              <span className="pv-metric-pill">{`~${estimatedSeconds}s`}</span>
             </div>
           </div>
-          {/* The live region stays mounted so the warning is announced when it appears. */}
+          <textarea
+            id="script-draft"
+            rows={5}
+            value={fields[0]}
+            readOnly={decisionPending}
+            onChange={(event) => editFields([event.target.value, ''])}
+            aria-describedby={tooLong ? 'script-length-warning' : undefined}
+          />
           <div aria-live="polite">
             {tooLong && (
               <p id="script-length-warning" className="field-hint">
@@ -243,31 +344,107 @@ export function ScriptEditor({
           </div>
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          if (!dirty || save.isPending || task.version === undefined || mcMissingSegment) return;
-          save.mutate({ content: effectiveDraft, expectedVersion: task.version });
-        }}
-        disabled={!dirty || save.isPending || task.version === undefined || mcMissingSegment}
-        aria-busy={save.isPending}
-      >
-        {save.isPending ? t('workflow.script.saving') : t('workflow.script.save')}
-      </button>
+      <div className="pv-review-footer">
+        <div className="pv-review-footer-left">
+          <button
+            type="button"
+            className={
+              hasUnsavedEdits && !blocked && !decisionPending
+                ? 'pv-script-save-btn pv-script-save-btn--dirty'
+                : 'pv-script-save-btn'
+            }
+            onClick={() => {
+              void saveRevision(fields).catch(() => {});
+            }}
+            disabled={!hasUnsavedEdits || blocked || decisionPending}
+            aria-busy={savePending}
+          >
+            {savePending ? t('workflow.script.saving') : t('workflow.script.save')}
+          </button>
+          {hasUnsavedEdits && restoreRevision && (
+            <button
+              type="button"
+              className="pv-secondary-btn"
+              disabled={historyLocked}
+              onClick={() => setPendingRevision({ revision: restoreRevision, fromRestore: true })}
+            >
+              {t(draftOutdated ? 'workflow.script.restoreLatest' : 'workflow.script.restoreSaved')}
+            </button>
+          )}
+        </div>
+        {approvalActions && <div className="pv-review-footer-right">{approvalActions}</div>}
+      </div>
       {mcMissingSegment && (
         <p role="alert" className="field-hint">
           {t('workflow.script.bothSegmentsRequired')}
         </p>
       )}
-      {dirty && !mcMissingSegment && <p className="field-hint">{t('workflow.script.unsaved')}</p>}
-      {save.isError && (
+      {draftOutdated && (
+        <p role="alert" className="field-hint">
+          {t('workflow.script.draftOutdated')}
+        </p>
+      )}
+      {saveFailed && (
         <p role="alert" className="approval-error">
-          {isLostRace(save.error)
+          {isLostRace(saveError)
             ? t('workflow.approval.scriptMovedOn')
             : t('workflow.script.saveFailed')}
         </p>
       )}
+      <ReplaceRevisionDialog
+        open={pendingRevision !== null}
+        onCancel={() => setPendingRevision(null)}
+        onConfirm={() => {
+          if (pendingRevision) {
+            focusAfterRestore.current = pendingRevision.fromRestore;
+            loadRevision(pendingRevision.revision);
+          }
+          setPendingRevision(null);
+        }}
+      />
     </div>
+  );
+}
+
+function ReplaceRevisionDialog({
+  open,
+  onCancel,
+  onConfirm,
+}: Readonly<{
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}>) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useModalDialog(open, cancelRef);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="pv-confirm-dialog"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
+      <div className="pv-confirm-body">
+        <h3 id={titleId} className="pv-confirm-title">
+          {t('workflow.script.replaceTitle')}
+        </h3>
+        <p className="pv-confirm-text">{t('workflow.script.replaceConfirm')}</p>
+        <div className="pv-confirm-actions">
+          <button ref={cancelRef} type="button" onClick={onCancel}>
+            {t('workflow.script.replaceCancel')}
+          </button>
+          <button type="button" className="primary-button" onClick={onConfirm}>
+            {t('workflow.script.replaceConfirmAction')}
+          </button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -316,41 +493,60 @@ function useWarnOnUnsavedChanges(dirty: boolean) {
   }, [dirty, t]);
 }
 
+function previewSnippet(content: string | undefined): string {
+  const clean = (content ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  return clean.length > 34 ? `${clean.slice(0, 34)}…` : clean;
+}
+
 function RevisionHistory({
   revisions,
+  selectedRevisionId,
+  latestRevisionId,
   approvedRevisionId,
+  disabled,
   onSelectRevision,
 }: Readonly<{
   revisions: ScriptRevisionResponse[];
+  selectedRevisionId: string | undefined;
+  latestRevisionId: string | undefined;
   approvedRevisionId: string | undefined;
-  onSelectRevision: (content: string) => void;
+  disabled: boolean;
+  onSelectRevision: (revision: ScriptRevisionResponse) => void;
 }>) {
   const { t } = useTranslation();
   if (revisions.length === 0) {
     return null;
   }
+  const newestFirst = [...revisions].reverse();
   return (
-    <ol className="revision-history" aria-label={t('workflow.script.history')}>
-      {revisions.map((revision) => (
-        <li key={revision.id}>
-          <button
-            type="button"
-            className="pv-revision-btn"
-            aria-label={t('workflow.script.loadRevision', { number: revision.revisionNumber })}
-            onClick={() => onSelectRevision(revision.content ?? '')}
-          >
-            <span className="pv-revision-head">
-              <span className="revision-number">
-                {t('workflow.script.revision', { number: revision.revisionNumber })}
-              </span>
-              {revision.id === approvedRevisionId && (
-                <span className="revision-approved">{t('workflow.script.approved')}</span>
-              )}
-            </span>
-            <span className="revision-preview">{revision.content}</span>
-          </button>
-        </li>
-      ))}
-    </ol>
+    <div className="pv-revision-bar">
+      <select
+        className="pv-revision-select"
+        aria-label={t('workflow.script.history')}
+        disabled={disabled}
+        value={selectedRevisionId ?? latestRevisionId ?? ''}
+        onChange={(event) => {
+          const picked = revisions.find((r) => r.id === event.target.value);
+          if (picked) {
+            onSelectRevision(picked);
+          }
+        }}
+      >
+        {newestFirst.map((revision) => {
+          const base = t('workflow.script.revision', { number: revision.revisionNumber });
+          const tags: string[] = [];
+          if (revision.id === latestRevisionId) tags.push(t('workflow.script.latest'));
+          if (revision.id === approvedRevisionId) tags.push(t('workflow.script.approved'));
+          const tagText = tags.length > 0 ? ` (${tags.join(', ')})` : '';
+          const snippet = previewSnippet(revision.content);
+          return (
+            <option key={revision.id} value={revision.id ?? ''}>
+              {snippet ? `${base}${tagText} — ${snippet}` : `${base}${tagText}`}
+            </option>
+          );
+        })}
+      </select>
+    </div>
   );
 }

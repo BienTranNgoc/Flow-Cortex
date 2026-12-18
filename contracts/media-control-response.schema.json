@@ -14,7 +14,7 @@
     "decision": {
       "title": "MediaControlDecision",
       "type": "string",
-      "enum": ["continue", "cancel_sibling_failed", "discard_stale"]
+      "enum": ["continue", "cancel_sibling_failed", "cancel_run", "discard_stale"]
     }
   }
 }

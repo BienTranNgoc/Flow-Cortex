@@ -14,7 +14,7 @@ from ..contracts.provider_job import (
     GenerateVideoJob,
     VendorCandidate,
 )
-from ..control import JobControlSession, SiblingFailedSignal
+from ..control import JobControlSession, RunCancelledSignal, SiblingFailedSignal
 from ..seedance_adapter import PROVIDER_SEEDANCE
 from ..vendor_jobs import (
     VendorJobEnded,
@@ -24,6 +24,7 @@ from ..vendor_jobs import (
     vendor_fingerprint,
 )
 from .checkpoints import (
+    _cancel_on_run_cancelled,
     _cancel_on_sibling_failed,
     _guard_post_submit,
     _load_video_task,
@@ -129,6 +130,18 @@ def _generate_video(
             initial = session.await_initial()
             if initial == "discard_stale":
                 raise StaleDelivery(f"Job {job.jobId} attempt {job.attempt} is stale before submit")
+            if initial == "cancel_run":
+                if task_id is not None:
+                    _cancel_on_run_cancelled(
+                        adapter,
+                        identity,
+                        ledger,
+                        task_id,
+                        context,
+                        job,
+                        "Run was cancelled before worker resumed",
+                    )
+                raise PermanentError("run_cancelled", "Run was cancelled before submit")
             if initial == "cancel_sibling_failed":
                 if task_id is not None:
                     _cancel_on_sibling_failed(
@@ -161,6 +174,17 @@ def _generate_video(
                 _guard_post_submit(session, adapter, identity, ledger, task_id, context, job)
         try:
             video = adapter.await_video(task_id, active_abort)
+        except RunCancelledSignal:
+            _cancel_on_run_cancelled(
+                adapter,
+                identity,
+                ledger,
+                task_id,
+                context,
+                job,
+                "Run was cancelled while polling video",
+                attached=attached,
+            )
         except SiblingFailedSignal:
             _cancel_on_sibling_failed(
                 adapter,
@@ -200,6 +224,16 @@ def _generate_video(
                 _guard_post_submit(session, adapter, identity, ledger, task_id, context, job)
             try:
                 video = adapter.await_video(task_id, active_abort)
+            except RunCancelledSignal:
+                _cancel_on_run_cancelled(
+                    adapter,
+                    identity,
+                    ledger,
+                    task_id,
+                    context,
+                    job,
+                    "Run was cancelled while polling video",
+                )
             except SiblingFailedSignal:
                 _cancel_on_sibling_failed(
                     adapter,

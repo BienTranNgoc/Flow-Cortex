@@ -2,13 +2,8 @@ import { describe, expect, it } from 'vitest';
 import en from '../../locales/en/workflowBuilder.json';
 import vi from '../../locales/vi/workflowBuilder.json';
 import i18n from '../../lib/i18n';
-import {
-  hiddenUntilFileRefs,
-  paletteEntries,
-  STEP_CATALOG,
-  stepTypeLabel,
-  stepTypeLabelKey,
-} from './stepCatalog';
+import * as catalog from './stepCatalog';
+import { paletteEntries, STEP_CATALOG, stepTypeLabel, stepTypeLabelKey } from './stepCatalog';
 import { snapshot } from './stepParamSnapshot';
 
 const SNAPSHOT_TYPES = Object.keys(snapshot.types);
@@ -56,7 +51,7 @@ describe('step catalog', () => {
     const types = STEP_CATALOG.map((step) => step.type);
     expect(new Set(types).size).toBe(types.length);
     expect([...types].sort()).toEqual([...SNAPSHOT_TYPES].sort());
-    expect(types).toHaveLength(39);
+    expect(types).toHaveLength(41);
   });
 
   it('marks as remote the 13 executors that run remotely, plus the media video ops, and never the inline types', () => {
@@ -67,25 +62,32 @@ describe('step catalog', () => {
     expect(find('image.gen')).toMatchObject({ group: 'ai', remote: false });
   });
 
-  it('hides exactly the 11 file-reading video ops until their file-reference editor exists', () => {
-    expect([...hiddenUntilFileRefs].sort()).toEqual([...VIDEO_OPS].sort());
+  it('no longer hides any type: the 11 file-reading video ops are listed like other remote media types', () => {
+    expect('hiddenUntilFileRefs' in catalog).toBe(false);
+    for (const type of VIDEO_OPS) {
+      expect(STEP_CATALOG.find((entry) => entry.type === type)).toMatchObject({
+        group: 'media',
+        remote: true,
+      });
+    }
   });
 
-  it('offers the server types in table order minus the hidden set, and an unknown type as basic', () => {
+  it('offers the server types in table order, and an unknown type as basic', () => {
     const offered = paletteEntries(SNAPSHOT_TYPES.concat('brand.new')).map((entry) => entry.type);
     expect(offered).toContain('llm.text');
     expect(offered).toContain('image.gen');
-    for (const hidden of VIDEO_OPS) expect(offered).not.toContain(hidden);
+    for (const type of VIDEO_OPS) expect(offered).toContain(type);
     expect(offered.at(-1)).toBe('brand.new');
     expect(paletteEntries(['brand.new'])[0]).toMatchObject({ group: 'basic', remote: false });
     // A type the server dropped is not offered although the table knows it.
     expect(paletteEntries(['echo']).map((entry) => entry.type)).toEqual(['echo']);
   });
 
-  it('falls back to the table minus the hidden set while the server list is unknown', () => {
+  it('falls back to the whole table while the server list is unknown', () => {
     const offered = paletteEntries(undefined).map((entry) => entry.type);
-    expect(offered).toHaveLength(STEP_CATALOG.length - VIDEO_OPS.length);
+    expect(offered).toHaveLength(STEP_CATALOG.length);
     expect(offered).toContain('llm.text');
+    expect(offered).toContain('flip');
   });
 
   it('has a non-empty label for every type in both locales', () => {

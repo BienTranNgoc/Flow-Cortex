@@ -19,9 +19,9 @@ import {
   redoAdVideoSteps,
   regenerateKeyframe,
   rejectTask,
+  reopenAdVideoScript,
   requestUpload,
   saveRevision,
-  sessionFetch,
   startAdVideoRun,
   startRun,
   unwrap,
@@ -120,10 +120,12 @@ export function useStartRunMutation(workflowId: string) {
 /** Ad Video has its own endpoint: typed request (product input + ordered upload ids) and a
  * fixed 9:16 video config. The same call goes through the orchestration layer used by the demo
  * workflows, so the run-progress page and approval checkpoint pick it up unchanged. */
-export function useStartAdVideoRunMutation() {
+export function useStartAdVideoRunMutation(idempotencyKey?: string) {
   return useMutation({
     mutationFn: (body: AdVideoRunRequest) =>
-      unwrap(startAdVideoRun(body, authHeaders())),
+      unwrap(
+        startAdVideoRun(body, idempotencyKey ? withKey(idempotencyKey) : authHeaders()),
+      ),
   });
 }
 
@@ -208,7 +210,7 @@ export function useReviewTasksQuery(runId: string) {
     // A review can be created a moment after the run already reads as waiting for it, and a QA
     // review's questions arrive a moment after the review itself.
     refetchInterval: (query) => {
-      if (query.state.status !== 'success') return false;
+      if (query.state.status !== 'success' || query.state.dataUpdateCount >= 60) return false;
       const pending = query.state.data?.find((task) => task.status === 'pending');
       return !pending || pending.questionsState === 'generating' ? 1000 : false;
     },
@@ -269,16 +271,7 @@ export function useRedoAdVideoMutation(runId: string) {
 export function useReopenAdVideoScriptMutation(runId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      const response = await sessionFetch(`/api/v1/ad-videos/runs/${runId}/script/reopen`, {
-        method: 'POST',
-        ...authHeaders(),
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-      return response.json();
-    },
+    mutationFn: () => unwrap(reopenAdVideoScript(runId, authHeaders())),
     onSuccess: (run) => {
       queryClient.setQueryData(['runs', runId], run);
       queryClient.invalidateQueries({ queryKey: ['runs', runId, 'review-tasks'] });

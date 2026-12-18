@@ -1,5 +1,6 @@
 import { ApiError } from '@flow-cortex/api-client';
 import i18n from '../../lib/i18n';
+import { parseFileSentence, type FileFault } from './fileRefs';
 import { faultText, lastKey, paramLabel } from './paramLabels';
 import { parseRefusalLine, type RuleFault } from './paramRules';
 
@@ -30,6 +31,8 @@ export interface FieldRefusal extends RefusalText {
   order?: number | undefined;
   /** For a `steps[i].config` line of the form `<path>: <CODE> <detail>`: what it says, for the field it names. */
   configFault?: RuleFault | undefined;
+  /** For a `steps[i].config` or `steps[i].type` sentence about `outputInputs`. */
+  fileFault?: FileFault | undefined;
 }
 
 export interface Refusal extends RefusalText {
@@ -43,6 +46,17 @@ export interface RefusalContext {
 
 const PREFIX = 'workflowBuilder.errors.';
 const STEP_ENTRY = /^steps\[(\d+)]\.(\w+)$/;
+const OUTPUT_INPUT_INDEX = /^outputInputs\[(\d+)\](?:\.|$)/;
+
+/** Converts a field refusal entry into a `FileFault` when it concerns `outputInputs`. */
+export function fileFaultOf(entry: FieldRefusal): FileFault | null {
+  if (entry.fileFault) return entry.fileFault;
+  const fault = entry.configFault;
+  if (!fault) return null;
+  const match = OUTPUT_INPUT_INDEX.exec(fault.path);
+  if (!match) return null;
+  return { code: fault.code, index: Number(match[1]), params: fault.params };
+}
 
 const text = (
   name: string,
@@ -72,6 +86,11 @@ function configEntry(configFault: RuleFault, order: number | undefined): FieldRe
   return { ...text('configAt', undefined, { order, reason }), field: 'config', order, configFault };
 }
 
+function fileEntry(field: string, fileFault: FileFault, order: number | undefined): FieldRefusal {
+  const reason = translate(`workflowBuilder.errors.fileRef.${fileFault.code}`, fileFault.params);
+  return { ...text('configAt', undefined, { order, reason }), field, order, fileFault };
+}
+
 function fieldRefusal(
   operation: BuilderOperation,
   rawField: string,
@@ -95,15 +114,22 @@ function fieldRefusal(
       return entry(isWorkflowOperation(operation) ? 'nameInvalid' : 'stepNameTooLong');
     case 'inputRef':
       return entry('inputRefTooLong');
-    case 'type':
+    case 'type': {
+      if (indexed) {
+        const fileFault = parseFileSentence(reason);
+        if (fileFault) return fileEntry('type', fileFault, order);
+      }
       // Outside an add, `steps[i].type` means the step landing at i+1 may not open the workflow.
       return operation === 'addStep' || order === undefined
         ? entry('typeRefused')
         : entry('typeRefusedStart', { order });
+    }
     case 'config': {
       if (!indexed) return entry('configNotObject');
       const configFault = parseRefusalLine(reason);
-      return configFault ? configEntry(configFault, order) : entry('configRefused');
+      if (configFault) return configEntry(configFault, order);
+      const fileFault = parseFileSentence(reason);
+      return fileFault ? fileEntry('config', fileFault, order) : entry('configRefused');
     }
     case 'position':
       return entry('positionInvalid', { max: context.max });
@@ -124,8 +150,8 @@ function withFields(
   return {
     key: first.key,
     params: first.params,
-    // A mapped config rule says everything in the UI language; the problem's own detail is English.
-    serverLine: first.configFault ? undefined : (first.serverLine ?? detail),
+    // A mapped config or file-ref rule says everything in the UI language; the problem's own detail is English.
+    serverLine: first.configFault || first.fileFault ? undefined : (first.serverLine ?? detail),
     fields,
   };
 }

@@ -10,7 +10,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 
 from ...contracts.media_progress import VendorTaskReport
-from ...errors import PermanentError, StaleDelivery
+from ...errors import ErrorCode, PermanentError, StaleDelivery
 from ..adapter import (
     CancelResult,
     SpeechIdentity,
@@ -26,6 +26,7 @@ from .media_helpers import _speech_idempotency_key, _valid_wav
 from .types import ExecutionContext, ProviderFile, ProviderOutcome
 
 log = logging.getLogger("flowcortex_provider_worker.vendor_jobs")
+_JSON_CONTENT_TYPE = "application/json"
 
 
 def _submit_recorded(
@@ -71,6 +72,16 @@ def _guard_post_submit(
 ) -> None:
     if session.is_stale():
         raise StaleDelivery(f"Job {job.jobId} attempt {job.attempt} became stale during submit")
+    if session.is_run_cancelled():
+        _cancel_on_run_cancelled(
+            adapter,
+            identity,
+            ledger,
+            task_id,
+            context,
+            job,
+            "Run was cancelled during submit",
+        )
     if session.is_sibling_failed():
         _cancel_on_sibling_failed(
             adapter,
@@ -94,6 +105,58 @@ def _cancel_on_sibling_failed(
     *,
     attached: VendorCandidate | None = None,
 ) -> Any:
+    return _cancel_video_task(
+        adapter,
+        identity,
+        ledger,
+        task_id,
+        context,
+        job,
+        reason,
+        error_code="sibling_failed",
+        outcome_name="cancelled_sibling_failed",
+        attached=attached,
+    )
+
+
+def _cancel_on_run_cancelled(
+    adapter: VideoAdapter,
+    identity: VideoIdentity,
+    ledger: VendorLedger | None,
+    task_id: str,
+    context: ExecutionContext,
+    job: GenerateVideoJob,
+    reason: str,
+    *,
+    attached: VendorCandidate | None = None,
+) -> Any:
+    return _cancel_video_task(
+        adapter,
+        identity,
+        ledger,
+        task_id,
+        context,
+        job,
+        reason,
+        error_code="run_cancelled",
+        outcome_name="cancelled_run",
+        attached=attached,
+    )
+
+
+def _cancel_video_task(
+    adapter: VideoAdapter,
+    identity: VideoIdentity,
+    ledger: VendorLedger | None,
+    task_id: str,
+    context: ExecutionContext,
+    job: GenerateVideoJob,
+    reason: str,
+    *,
+    error_code: ErrorCode,
+    outcome_name: str,
+    attached: VendorCandidate | None = None,
+) -> Any:
     cancel_result: CancelResult = adapter.cancel_video(task_id)
     if attached is not None:
         _report_verdict(context, attached, "failed")
@@ -108,15 +171,16 @@ def _cancel_on_sibling_failed(
         )
     if cancel_result.confirmed:
         log.info(
-            "vendor_job outcome=cancelled_sibling_failed vendor=%s "
+            "vendor_job outcome=%s vendor=%s "
             "vendorTaskId=%s runId=%s jobId=%s attempt=%s",
+            outcome_name,
             identity.provider,
             task_id,
             job.runId,
             job.jobId,
             job.attempt,
         )
-        raise PermanentError("sibling_failed", f"{reason} (cancelled provider task {task_id})")
+        raise PermanentError(error_code, f"{reason} (cancelled provider task {task_id})")
     log.warning(
         "vendor_job outcome=cancel_unconfirmed vendor=%s "
         "vendorTaskId=%s runId=%s jobId=%s attempt=%s detail=%s",
@@ -128,7 +192,7 @@ def _cancel_on_sibling_failed(
         cancel_result.reason,
     )
     raise PermanentError(
-        "sibling_failed",
+        error_code,
         f"{reason}; cancel unconfirmed for provider task {task_id}: {cancel_result.reason}",
     )
 
@@ -224,7 +288,7 @@ def _store_video_task(
     context.storage.put(
         f"{context.output_prefix}manifest.json",
         checkpoint,
-        "application/json",
+        _JSON_CONTENT_TYPE,
         context.abort,
     )
 
@@ -261,7 +325,7 @@ def _reuse_existing_artifact(
         data=stored.model_dump(mode="json"),
         files=(
             ProviderFile("speech.wav", "audio/wav", wav_body, stored=True),
-            ProviderFile("manifest.json", "application/json", raw_manifest, stored=True),
+            ProviderFile("manifest.json", _JSON_CONTENT_TYPE, raw_manifest, stored=True),
         ),
     )
 
@@ -329,6 +393,6 @@ def _store_task_checkpoint(
     context.storage.put(
         f"{context.output_prefix}manifest.json",
         checkpoint,
-        "application/json",
+        _JSON_CONTENT_TYPE,
         context.abort,
     )

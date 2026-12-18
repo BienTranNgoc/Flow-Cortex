@@ -11,6 +11,7 @@ interface ProductBriefBannerProps {
   runId: string;
   brief: ProductBrief;
   workflowId?: string | undefined;
+  isMcTemplate?: boolean | undefined;
   showRetryAction?: boolean | undefined;
 }
 
@@ -28,6 +29,7 @@ export function ProductBriefBanner({
   runId,
   brief,
   workflowId,
+  isMcTemplate,
   showRetryAction,
 }: Readonly<ProductBriefBannerProps>) {
   const { t } = useTranslation();
@@ -72,6 +74,13 @@ export function ProductBriefBanner({
       </div>
       <div className="pv-brief-right">
         <div className="pv-brief-specs">
+          {isMcTemplate !== undefined && (
+            <span className="pv-spec-chip">
+              {isMcTemplate
+                ? t('workflow.adVideo.previewMetaTemplateMc')
+                : t('workflow.adVideo.previewMetaTemplateShowroom')}
+            </span>
+          )}
           <span className="pv-spec-chip">{t('workflow.adVideo.specAspectShort')}</span>
           <span className="pv-spec-chip">{t('workflow.adVideo.specDurationShort')}</span>
           <span className="pv-spec-chip">{t('workflow.adVideo.specFormatShort')}</span>

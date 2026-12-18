@@ -59,6 +59,7 @@ import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
+import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
@@ -209,6 +210,7 @@ export function App() {
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="notifications/preferences" element={<NotificationPreferencesPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
+              <Route path="check-cv/run" element={<CvCheckRunPage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="workflows" element={<WorkflowsListPage />} />
               <Route path="workflows/:id" element={<WorkflowDetailPage />} />

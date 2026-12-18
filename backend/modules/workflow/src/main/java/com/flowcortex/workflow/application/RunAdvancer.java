@@ -349,7 +349,11 @@ class RunAdvancer {
                 LOG.info("Run {} waiting for in-flight step(s)", runId);
             case ReadyStepSelector.Decision.CompleteRun ignored ->
                 transactions.completeRunIfDone(runId, clock.instant());
-            case ReadyStepSelector.Decision.PauseForApproval pause -> reviewOrFail(run, pause.step(), outputsByOrder);
+            case ReadyStepSelector.Decision.PauseForApproval pause -> {
+                if (reviewOrFail(run, pause.step(), outputsByOrder)) {
+                    return true;
+                }
+            }
             case ReadyStepSelector.Decision.Dispatch dispatch -> {
                 for (RunStep step : dispatch.steps()) {
                     Dispatched result = dispatch(run, step, outputsByOrder, assetOutputsByOrder);
@@ -373,7 +377,7 @@ class RunAdvancer {
      * A human step reads its content like any other step. A reference that cannot be read fails the
      * step through its claim, as {@link #dispatch} does, so the run ends in error with no review task.
      */
-    private void reviewOrFail(WorkflowRun run, RunStep step, Map<Integer, String> outputsByOrder) {
+    private boolean reviewOrFail(WorkflowRun run, RunStep step, Map<Integer, String> outputsByOrder) {
         String content;
         try {
             content = inputResolver.resolve(step.getStepOrder(), step.getInputRef(), run.getInput(), outputsByOrder);
@@ -390,9 +394,26 @@ class RunAdvancer {
                     default -> throw new IllegalStateException("Unexpected claim outcome " + outcome);
                 }
             }
-            return;
+            return false;
+        }
+        if (isAutoApprove(step)) {
+            return checkpointTransactions.autoApprove(run, step, content, clock.instant());
         }
         checkpointTransactions.pause(run, step, content, clock.instant());
+        return false;
+    }
+
+    private boolean isAutoApprove(RunStep step) {
+        if (!HumanSteps.APPROVAL_CHECKPOINT.equals(step.getType())
+                || step.getConfig() == null || step.getConfig().isBlank()) {
+            return false;
+        }
+        try {
+            JsonNode flag = objectMapper.readTree(step.getConfig()).get("autoApprove");
+            return flag != null && flag.isBoolean() && flag.booleanValue();
+        } catch (JsonProcessingException e) {
+            return false;
+        }
     }
 
     /** The claim body that fails the step with what its input resolution threw. */

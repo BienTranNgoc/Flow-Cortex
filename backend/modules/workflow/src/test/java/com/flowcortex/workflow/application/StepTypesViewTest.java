@@ -14,8 +14,10 @@ import com.flowcortex.credit.api.PriceTable;
 import com.flowcortex.credit.api.PricingUnit;
 import com.flowcortex.llm.api.CapabilityModels;
 import com.flowcortex.llm.api.ModelOption;
+import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.ParamField;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -148,6 +150,55 @@ class StepTypesViewTest {
 
         assertThat(view.list()).allSatisfy(entry -> assertThat(entry.prices()).isNull());
         verify(credits, never()).priceTables(any());
+    }
+
+    private List<StepTypesView.Entry> shippedEntries() {
+        StepExecutorRegistry shipped = new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
+        return new StepTypesView(shipped, capabilityModels, credits).list();
+    }
+
+    @Test
+    void remoteAndIngestStepsAreFileSourcesAndInlineStepsAreNot() {
+        StepExecutorRegistry withInline = new StepExecutorRegistry(List.of(
+                new EchoStepExecutor(), executorOf("tts"), executorOf("image.gen"),
+                new IngestStepExecutor("ingest_video", "video/", "video", mock(MediaJobs.class))));
+        List<StepTypesView.Entry> inline = new StepTypesView(withInline, capabilityModels, credits).list();
+        List<StepTypesView.Entry> shipped = shippedEntries();
+
+        assertThat(entry(shipped, "fetch_video").files().source()).isTrue();
+        assertThat(entry(shipped, "ingest_image").files().source()).isTrue();
+        assertThat(entry(shipped, "flip").files().source()).isTrue();
+        assertThat(entry(inline, "ingest_video").files().source()).isTrue();
+        assertThat(entry(inline, "tts").files().source()).isFalse();
+        assertThat(entry(inline, "image.gen").files().source()).isFalse();
+        assertThat(entry(inline, "echo").files().source()).isFalse();
+    }
+
+    @Test
+    void exactlyTheElevenFileReadingOpsReadOnlyFromSources() {
+        assertThat(shippedEntries().stream().filter(candidate -> candidate.files().remoteSourcesOnly())
+                .map(StepTypesView.Entry::type).toList())
+                .containsExactlyInAnyOrder("caption_burn", "clean_overlay", "concat_video", "contact_sheet",
+                        "derive", "detect_shots", "flip", "grade_match", "inspect", "reframe", "still");
+    }
+
+    @Test
+    void everyEntryCarriesTheDeclaredFilePorts() {
+        StepTypesView.Files still = entry(shippedEntries(), "still").files();
+        assertThat(still.inputs()).isEqualTo(StepFileInputs.declared("still").orElseThrow());
+        assertThat(still.outputs()).containsExactly(new StepTypesView.FileOutput("still.mp4", "video"));
+
+        StepTypesView.Files fetch = entry(shippedEntries(), "fetch_video").files();
+        assertThat(fetch.inputs()).isEmpty();
+        assertThat(fetch.outputs()).containsExactly(new StepTypesView.FileOutput("audio", "audio"),
+                new StepTypesView.FileOutput("video", "video"));
+
+        StepExecutorRegistry withLlm = new StepExecutorRegistry(List.of(new EchoStepExecutor(),
+                executorOf("llm.text")));
+        StepTypesView.Files llm = entry(new StepTypesView(withLlm, capabilityModels, credits).list(), "llm.text")
+                .files();
+        assertThat(llm.inputs()).isNull();
+        assertThat(llm.outputs()).isNull();
     }
 
     private static PriceRow row(PricingUnit unit, String provider, String model, Map<String, Object> dimensions) {

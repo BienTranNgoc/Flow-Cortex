@@ -1273,6 +1273,12 @@
       "fields" : [ ],
       "pinRequired" : false
     },
+    "evaluate_cv" : {
+      "declared" : true,
+      "closed" : false,
+      "fields" : [ ],
+      "pinRequired" : false
+    },
     "extract_audio" : {
       "declared" : true,
       "closed" : false,
@@ -2579,6 +2585,12 @@
         "closed" : null,
         "fields" : [ ]
       } ],
+      "pinRequired" : false
+    },
+    "recommend_jobs" : {
+      "declared" : true,
+      "closed" : false,
+      "fields" : [ ],
       "pinRequired" : false
     },
     "reframe" : {

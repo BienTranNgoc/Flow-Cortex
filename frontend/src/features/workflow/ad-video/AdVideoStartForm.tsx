@@ -19,14 +19,17 @@ import { PageHeading } from '../../../app/PageHeading';
 import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { invalidateBalance } from '../../credits/useBalance';
+import { newUuidV4 } from '../../support/uuid';
 import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartAdVideoRunMutation } from '../useWorkflows';
 import { AdVideoAudioVoiceFields } from './AdVideoOptionsFields';
 import { AdVideoPreviewPanel } from './AdVideoPreviewPanel';
 import { AdVideoStepper, type AdVideoWizardStep } from './AdVideoStepper';
+import { Toast } from '../../../app/Toast';
 import { AssetPickerField, type AssetMode } from './AssetPickerField';
 import { ProductImageDropzone, type ImageError } from './ProductImageDropzone';
+import { validateAdVideoForm, type AdVideoFieldErrors } from './adVideoValidation';
 import { TemplateChoiceStep } from './TemplateChoiceStep';
 import {
   backgroundPresetLabel,
@@ -37,17 +40,18 @@ import {
   type VoiceGender,
 } from './adVideoPresets';
 import {
+  classifyPickedImages,
   createMultiUpload,
   firstImageProblem,
+  MAX_IMAGES,
   MultiUploadError,
   type ImageProblem,
   type MultiUploadPhase,
+  type PickImagesResult,
 } from './adVideoUpload';
 import {
-  mergeUniqueFiles,
   readInitialDraft,
   TEXT_FIELDS,
-  useObjectUrl,
   useProductDraftImages,
   type TextFieldName,
 } from './useProductDraftImages';
@@ -80,28 +84,25 @@ function hasProductDraftState(state: unknown): boolean {
   return Boolean(draft && typeof draft === 'object');
 }
 
-function resolveMcPreview(
+function resolveMcLabel(
   templateId: AdVideoTemplateId,
   mcMode: AssetMode,
-  mcUploadPreviewUrl: string | null,
   mcFile: File | null,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (templateId !== 'mc-v1') return { url: null, label: null };
-  if (mcMode === 'upload') return { url: mcUploadPreviewUrl, label: mcFile?.name ?? null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (templateId !== 'mc-v1') return null;
+  return mcMode === 'upload' ? (mcFile?.name ?? null) : presetLabel;
 }
 
-function resolveBgPreview(
+function resolveBgLabel(
   bgMode: AssetMode,
-  bgUploadPreviewUrl: string | null,
   bgFile: File | null,
   sceneNote: string,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (bgMode === 'upload') return { url: bgUploadPreviewUrl, label: bgFile?.name ?? null };
-  if (bgMode === 'note') return { url: null, label: sceneNote.trim() || null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (bgMode === 'upload') return bgFile?.name ?? null;
+  if (bgMode === 'note') return sceneNote.trim() || null;
+  return presetLabel;
 }
 
 /** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
@@ -124,8 +125,9 @@ export function AdVideoStartForm({
   const { go } = useTransitionNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const [requestKey, setRequestKey] = useState(() => newUuidV4());
   const createUpload = useCreateUploadMutation();
-  const startRun = useStartAdVideoRunMutation();
+  const startRun = useStartAdVideoRunMutation(requestKey);
   const catalogQuery = useAdVideoTemplatesQuery();
   const catalog = catalogQuery.data;
   const uploadAll = useMemo(
@@ -143,6 +145,7 @@ export function AdVideoStartForm({
   const [templateId, setTemplateId] = useState<AdVideoTemplateId>(initialTemplateId);
   const [audioMode, setAudioMode] = useState<'voice_bgm' | 'music_only'>('voice_bgm');
   const [voiceGender, setVoiceGender] = useState<VoiceGender>('male');
+  const [autoApprove, setAutoApprove] = useState(false);
   const [mcMode, setMcMode] = useState<AssetMode>('preset');
   const [mcPresetId, setMcPresetId] = useState<string>('mc-nu-tre');
   const [mcFile, setMcFile] = useState<File | null>(null);
@@ -156,9 +159,11 @@ export function AdVideoStartForm({
   );
   const { files, setFiles, previewUrls, restoringImages, unrestoredImages } =
     useProductDraftImages(location.state);
-  const [blankFieldKey, setBlankFieldKey] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<AdVideoFieldErrors>({});
+  const [validationToastKeys, setValidationToastKeys] = useState<string[] | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [imageError, setImageError] = useState<ImageError | null>(null);
+  const [pickFeedback, setPickFeedback] = useState<PickImagesResult | null>(null);
   const [phase, setPhase] = useState<MultiUploadPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,9 +176,25 @@ export function AdVideoStartForm({
     };
   }, []);
 
+  useEffect(() => {
+    setRequestKey(newUuidV4());
+  }, [
+    templateId,
+    audioMode,
+    voiceGender,
+    autoApprove,
+    mcMode,
+    mcPresetId,
+    mcFile,
+    bgMode,
+    bgPresetId,
+    bgFile,
+    sceneNote,
+    text,
+    files,
+  ]);
+
   const previewUrl = previewUrls[0] ?? null;
-  const mcUploadPreviewUrl = useObjectUrl(mcFile);
-  const bgUploadPreviewUrl = useObjectUrl(bgFile);
 
   const selectedMcPreset = catalog?.mcPresets.find((p) => p.id === mcPresetId) ?? null;
   const selectedBgPreset = catalog?.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
@@ -189,25 +210,17 @@ export function AdVideoStartForm({
     [catalog],
   );
 
-  const { url: mcPreviewUrl, label: mcLabel } = resolveMcPreview(
+  const mcLabel = resolveMcLabel(
     templateId,
     mcMode,
-    mcUploadPreviewUrl,
     mcFile,
-    selectedMcPreset && {
-      imageUrl: selectedMcPreset.imageUrl,
-      label: mcPresetLabel(t, selectedMcPreset.id),
-    },
+    selectedMcPreset && mcPresetLabel(t, selectedMcPreset.id),
   );
-  const { url: bgPreviewUrl, label: bgLabel } = resolveBgPreview(
+  const bgLabel = resolveBgLabel(
     bgMode,
-    bgUploadPreviewUrl,
     bgFile,
     sceneNote,
-    selectedBgPreset && {
-      imageUrl: selectedBgPreset.imageUrl,
-      label: backgroundPresetLabel(t, selectedBgPreset.id),
-    },
+    selectedBgPreset && backgroundPresetLabel(t, selectedBgPreset.id),
   );
 
   const onChooseTemplate = (next: AdVideoTemplateId) => {
@@ -232,10 +245,14 @@ export function AdVideoStartForm({
 
   const applyPickedFiles = (fileList: FileList | null) => {
     if (phase || !fileList || fileList.length === 0) return;
-    const merged = mergeUniqueFiles(files, Array.from(fileList));
-    setFiles(merged);
+    const result = classifyPickedImages(files, Array.from(fileList), MAX_IMAGES);
+    setFiles(result.accepted);
     setFailure(null);
-    setImageError(asCheck(firstImageProblem(merged)));
+    if (result.addedCount > 0) {
+      setValidationToastKeys(null);
+    }
+    setPickFeedback(result.rejected.length > 0 ? result : null);
+    setImageError(result.accepted.length > 0 ? asCheck(firstImageProblem(result.accepted)) : null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -256,6 +273,7 @@ export function AdVideoStartForm({
     const next = files.filter((_, i) => i !== index);
     setFiles(next);
     setFailure(null);
+    setPickFeedback(null);
     setImageError(next.length > 0 ? asCheck(firstImageProblem(next)) : null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -266,6 +284,7 @@ export function AdVideoStartForm({
     if (phase) return;
     setFiles([]);
     setImageError(null);
+    setPickFeedback(null);
     setFailure(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -274,7 +293,13 @@ export function AdVideoStartForm({
 
   const onTextChange = (name: TextFieldName, value: string) => {
     setText((current) => ({ ...current, [name]: value }));
-    setBlankFieldKey(null);
+    setFieldErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+    setValidationToastKeys(null);
   };
 
   const showFailure = (error: unknown) => {
@@ -299,8 +324,10 @@ export function AdVideoStartForm({
 
   const clearProblems = () => {
     setFailure(null);
-    setBlankFieldKey(null);
+    setFieldErrors({});
+    setValidationToastKeys(null);
     setImageError(null);
+    setPickFeedback(null);
     onIncomplete(null);
   };
 
@@ -351,7 +378,7 @@ export function AdVideoStartForm({
       showFailure(error);
       return;
     }
-    const payload: AdVideoRunRequest & { audioMode?: 'voice_bgm' | 'music_only' } = {
+    const payload: AdVideoRunRequest = {
       productName: text.productName.trim(),
       description: text.description.trim(),
       uploadIds,
@@ -361,6 +388,9 @@ export function AdVideoStartForm({
     };
     if (templateId === 'showroom-v1' && audioMode === 'music_only') {
       payload.audioMode = 'music_only';
+    }
+    if (autoApprove) {
+      payload.autoApprove = true;
     }
     if (templateId === 'mc-v1') {
       if (mcUploadId) {
@@ -392,17 +422,27 @@ export function AdVideoStartForm({
     if (phase || startRun.isPending || restoringImages) {
       return;
     }
-    const blank = TEXT_FIELDS.find((field) => field.required && text[field.name].trim() === '');
-    if (blank) {
-      setBlankFieldKey(blank.labelKey);
+    const validation = validateAdVideoForm({
+      text,
+      files,
+      templateId,
+      mcMode,
+      mcFile,
+    });
+    if (!validation.valid) {
+      setFieldErrors(validation.fieldErrors);
+      setImageError(asCheck(validation.imageProblem));
+      setValidationToastKeys(validation.missingFieldLabelKeys);
+      if (validation.firstErrorId) {
+        const target = document.getElementById(validation.firstErrorId);
+        target?.focus();
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
-    setBlankFieldKey(null);
-    const listProblem = firstImageProblem(files);
-    if (listProblem) {
-      setImageError(asCheck(listProblem));
-      return;
-    }
+    setFieldErrors({});
+    setValidationToastKeys(null);
+    setImageError(null);
     void run();
   };
 
@@ -412,14 +452,16 @@ export function AdVideoStartForm({
 
   return (
     <div className="pv-wizard">
-      <div className="pv-wizard-topbar">
-        {title && <PageHeading title={title} actions={headerActions} />}
-        <AdVideoStepper
-          step={step}
-          onBackToChoose={() => setStep('choose')}
-          disabled={phase !== null}
-        />
-      </div>
+      {title && (
+        <div className="pv-wizard-header">
+          <PageHeading title={title} actions={headerActions} />
+        </div>
+      )}
+      <AdVideoStepper
+        step={step}
+        onBackToChoose={() => setStep('choose')}
+        disabled={phase !== null}
+      />
 
       {step === 'choose' ? (
         <TemplateChoiceStep
@@ -434,19 +476,15 @@ export function AdVideoStartForm({
       ) : (
         <div className="pv-setup-step">
           <div className="pv-setup-header">
-            <div className="pv-setup-header-left">
-              <button
-                type="button"
-                className="pv-back-btn"
-                disabled={phase !== null}
-                onClick={() => setStep('choose')}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span>{t('workflow.adVideo.wizard.back')}</span>
-              </button>
-              <span className="pv-setup-divider" aria-hidden="true" />
-              <h2 className="pv-setup-title">{t('workflow.adVideo.wizard.setupHeading')}</h2>
-            </div>
+            <button
+              type="button"
+              className="pv-back-btn"
+              disabled={phase !== null}
+              onClick={() => setStep('choose')}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t('workflow.adVideo.wizard.back')}</span>
+            </button>
             <span className="pv-pill pv-pill--accent">
               <FilmSlate size={14} aria-hidden="true" />
               <span>
@@ -466,58 +504,68 @@ export function AdVideoStartForm({
           >
             <div className="pv-studio-card pv-form">
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {t('workflow.adVideo.wizard.productSection')}
-                </h3>
-                {TEXT_FIELDS.map((field) => (
-                  <div className="pv-field" key={field.id}>
-                    <div className="pv-field-header">
-                      <label htmlFor={field.id}>
-                        {t(field.labelKey)}
-                        {field.required ? ' *' : ''}
-                      </label>
-                      <span className="pv-char-count">
-                        {t('workflow.adVideo.charCount', {
-                          count: text[field.name].length,
-                          max: field.maxLength,
-                        })}
-                      </span>
+                </h2>
+                {TEXT_FIELDS.map((field) => {
+                  const errorKey = fieldErrors[field.name];
+                  const errorId = errorKey ? `${field.id}-error` : undefined;
+                  return (
+                    <div className="pv-field" key={field.id}>
+                      <div className="pv-field-header">
+                        <label htmlFor={field.id}>
+                          {t(field.labelKey)}
+                          {field.required ? ' *' : ''}
+                        </label>
+                        <span className="pv-char-count">
+                          {t('workflow.adVideo.charCount', {
+                            count: text[field.name].length,
+                            max: field.maxLength,
+                          })}
+                        </span>
+                      </div>
+                      {'multiline' in field && field.multiline ? (
+                        <textarea
+                          id={field.id}
+                          className={errorKey ? 'pv-textarea pv-textarea--invalid' : 'pv-textarea'}
+                          value={text[field.name]}
+                          maxLength={field.maxLength}
+                          required={field.required}
+                          aria-invalid={errorKey ? true : undefined}
+                          aria-describedby={errorId}
+                          placeholder={t(field.placeholderKey)}
+                          onChange={(event) => onTextChange(field.name, event.target.value)}
+                        />
+                      ) : (
+                        <input
+                          id={field.id}
+                          className={errorKey ? 'pv-input pv-input--invalid' : 'pv-input'}
+                          type="text"
+                          value={text[field.name]}
+                          maxLength={field.maxLength}
+                          required={field.required}
+                          aria-invalid={errorKey ? true : undefined}
+                          aria-describedby={errorId}
+                          placeholder={t(field.placeholderKey)}
+                          onChange={(event) => onTextChange(field.name, event.target.value)}
+                        />
+                      )}
+                      {errorKey && (
+                        <div id={errorId} className="field-error" role="alert">
+                          <p>{t('workflow.adVideo.required', { field: t(errorKey) })}</p>
+                        </div>
+                      )}
                     </div>
-                    {'multiline' in field && field.multiline ? (
-                      <textarea
-                        id={field.id}
-                        className="pv-textarea"
-                        value={text[field.name]}
-                        maxLength={field.maxLength}
-                        required={field.required}
-                        placeholder={t(field.placeholderKey)}
-                        onChange={(event) => onTextChange(field.name, event.target.value)}
-                      />
-                    ) : (
-                      <input
-                        id={field.id}
-                        className="pv-input"
-                        type="text"
-                        value={text[field.name]}
-                        maxLength={field.maxLength}
-                        required={field.required}
-                        placeholder={t(field.placeholderKey)}
-                        onChange={(event) => onTextChange(field.name, event.target.value)}
-                      />
-                    )}
-                  </div>
-                ))}
-                {blankFieldKey && (
-                  <div className="field-error" role="alert">
-                    <p>{t('workflow.adVideo.required', { field: t(blankFieldKey) })}</p>
-                  </div>
-                )}
+                  );
+                })}
                 <ProductImageDropzone
                   files={files}
                   previewUrls={previewUrls}
                   dragOver={dragOver}
                   disabled={phase !== null}
                   imageError={imageError}
+                  pickFeedback={pickFeedback}
+                  onDismissFeedback={() => setPickFeedback(null)}
                   restoringImages={restoringImages}
                   unrestoredImages={unrestoredImages}
                   fileInputRef={fileInputRef}
@@ -532,11 +580,11 @@ export function AdVideoStartForm({
               <hr className="pv-section-rule" />
 
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {templateId === 'mc-v1'
                     ? t('workflow.adVideo.wizard.mcStyleSection')
                     : t('workflow.adVideo.wizard.showroomStyleSection')}
-                </h3>
+                </h2>
                 {templateId === 'mc-v1' && (
                   <AssetPickerField
                     id="pv-mc"
@@ -551,11 +599,31 @@ export function AdVideoStartForm({
                           : t('workflow.adVideo.voiceMale'),
                     }))}
                     mode={mcMode}
-                    onModeChange={setMcMode}
+                    onModeChange={(nextMode) => {
+                      setMcMode(nextMode);
+                      setFieldErrors((current) => {
+                        if (!current.mcUpload) return current;
+                        const next = { ...current };
+                        delete next.mcUpload;
+                        return next;
+                      });
+                    }}
                     selectedPresetId={mcPresetId}
                     onSelectPreset={onSelectMcPreset}
                     uploadedFile={mcFile}
-                    onUploadFile={setMcFile}
+                    onUploadFile={(nextFile) => {
+                      setMcFile(nextFile);
+                      if (nextFile) {
+                        setFieldErrors((current) => {
+                          if (!current.mcUpload) return current;
+                          const next = { ...current };
+                          delete next.mcUpload;
+                          return next;
+                        });
+                        setValidationToastKeys(null);
+                      }
+                    }}
+                    errorMessage={fieldErrors.mcUpload ? t(fieldErrors.mcUpload) : null}
                     disabled={phase !== null}
                   />
                 )}
@@ -584,9 +652,11 @@ export function AdVideoStartForm({
                   templateId={templateId}
                   audioMode={audioMode}
                   voiceGender={voiceGender}
+                  autoApprove={autoApprove}
                   disabled={phase !== null}
                   onAudioModeChange={setAudioMode}
                   onVoiceGenderChange={setVoiceGender}
+                  onAutoApproveChange={setAutoApprove}
                 />
               </section>
 
@@ -634,10 +704,9 @@ export function AdVideoStartForm({
               templateId={templateId}
               audioMode={audioMode}
               voiceGender={voiceGender}
+              autoApprove={autoApprove}
               mcLabel={mcLabel}
-              mcPreviewUrl={mcPreviewUrl}
               backgroundLabel={bgLabel}
-              backgroundPreviewUrl={bgPreviewUrl}
               imageCount={files.length}
               estimatedCredits={estimatedCredits}
               formId={FORM_ID}
@@ -646,6 +715,15 @@ export function AdVideoStartForm({
               submitBusy={submitBusy}
             />
           </form>
+          {validationToastKeys && validationToastKeys.length > 0 && (
+            <Toast
+              tone="error"
+              summary={t('workflow.adVideo.validationToastTitle')}
+              items={validationToastKeys.map((key) => ({ detail: t(key) }))}
+              dismissLabel={t('workflow.adVideo.validationToastDismiss')}
+              onDismiss={() => setValidationToastKeys(null)}
+            />
+          )}
         </div>
       )}
     </div>

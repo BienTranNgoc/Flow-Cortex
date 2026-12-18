@@ -29,18 +29,27 @@ public record AdVideoDraft(
         @Size(max = 64) String mcPresetId,
         @Size(max = 64) String backgroundPresetId,
         @Size(max = 500) String sceneNote,
-        @Pattern(regexp = "voice_bgm|music_only") String audioMode) {
+        @Pattern(regexp = "voice_bgm|music_only") String audioMode,
+        boolean autoApprove) {
 
     public AdVideoDraft(String productName, String description, String cta, String price,
             String promotion, String aspectRatio) {
-        this(productName, description, cta, price, promotion, aspectRatio, "showroom-v1", null, null, null, null, null);
+        this(productName, description, cta, price, promotion, aspectRatio, "showroom-v1", null, null, null, null, null,
+                false);
     }
 
     public AdVideoDraft(String productName, String description, String cta, String price,
             String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
             String backgroundPresetId, String sceneNote) {
         this(productName, description, cta, price, promotion, aspectRatio, templateId, voiceGender, mcPresetId,
-                backgroundPresetId, sceneNote, null);
+                backgroundPresetId, sceneNote, null, false);
+    }
+
+    public AdVideoDraft(String productName, String description, String cta, String price,
+            String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
+            String backgroundPresetId, String sceneNote, String audioMode) {
+        this(productName, description, cta, price, promotion, aspectRatio, templateId, voiceGender, mcPresetId,
+                backgroundPresetId, sceneNote, audioMode, false);
     }
 
     private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
@@ -65,19 +74,26 @@ public record AdVideoDraft(
     public static AdVideoDraft of(String productName, String description, String cta, String price,
             String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
             String backgroundPresetId, String sceneNote, String audioMode) {
+        return of(productName, description, cta, price, promotion, aspectRatio, templateId, voiceGender, mcPresetId,
+                backgroundPresetId, sceneNote, audioMode, false);
+    }
+
+    public static AdVideoDraft of(String productName, String description, String cta, String price,
+            String promotion, String aspectRatio, String templateId, String voiceGender, String mcPresetId,
+            String backgroundPresetId, String sceneNote, String audioMode, boolean autoApprove) {
         String resolvedTemplate = templateId == null || templateId.isBlank() ? "showroom-v1" : templateId.trim();
         String resolvedVoice = voiceGender == null || voiceGender.isBlank() ? null : voiceGender.trim();
         String resolvedAudioMode = audioMode == null || audioMode.isBlank() ? null : audioMode.trim();
         AdVideoDraft raw = new AdVideoDraft(productName, description, cta, price, promotion, aspectRatio,
                 resolvedTemplate, resolvedVoice, trimToNull(mcPresetId), trimToNull(backgroundPresetId),
-                trimToNull(sceneNote), resolvedAudioMode);
+                trimToNull(sceneNote), resolvedAudioMode, autoApprove);
         Set<ConstraintViolation<AdVideoDraft>> violations = VALIDATOR.validate(raw);
         if (!violations.isEmpty()) {
             throw new ConstraintViolationException(violations);
         }
         return new AdVideoDraft(productName.trim(), description.trim(), trimToNull(cta), trimToNull(price),
                 trimToNull(promotion), aspectRatio, resolvedTemplate, resolvedVoice, trimToNull(mcPresetId),
-                trimToNull(backgroundPresetId), trimToNull(sceneNote), resolvedAudioMode);
+                trimToNull(backgroundPresetId), trimToNull(sceneNote), resolvedAudioMode, autoApprove);
     }
 
     /** Ad Video takes 1 to 3 product images, and the same upload is never named twice. */

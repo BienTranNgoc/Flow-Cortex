@@ -4,6 +4,7 @@ import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
 import com.flowcortex.workflow.web.CurrentUserResolver;
+import com.flowcortex.workflow.web.IdempotencyKey;
 import com.flowcortex.workflow.web.RunResponse;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -64,11 +66,13 @@ class AdVideosController {
     @PostMapping(value = "/runs", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RunResponse> startAdVideoRun(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = IdempotencyKey.HEADER, required = false) String requestKey,
             @Valid @RequestBody AdVideoRunRequest request) {
         UUID ownerId = currentUserResolver.require(jwt);
+        String parsedKey = IdempotencyKey.parse(requestKey);
         return ResponseEntity.ok(RunResponse.from(adVideos.start(ownerId, request.draft(), request.uploadIds(),
                 request.mcUploadId(), request.backgroundUploadId(),
-                Boolean.TRUE.equals(request.acknowledgeCost()), null), creditAccounts));
+                Boolean.TRUE.equals(request.acknowledgeCost()), parsedKey), creditAccounts));
     }
 
     @PostMapping(value = "/runs/{runId}/keyframes/regenerate", consumes = MediaType.APPLICATION_JSON_VALUE,

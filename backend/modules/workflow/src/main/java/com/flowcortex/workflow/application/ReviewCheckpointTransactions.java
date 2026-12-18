@@ -96,6 +96,47 @@ class ReviewCheckpointTransactions {
         return true;
     }
 
+    /**
+     * Immediately approves a pending checkpoint step configured with {@code autoApprove: true}
+     * without transitioning the run to {@code waiting_approval}, preserving script revision
+     * provenance for downstream steps.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    boolean autoApprove(WorkflowRun runSnapshot, RunStep stepSnapshot, String payload, Instant now) {
+        workflowRunRepository.lockById(runSnapshot.getId());
+        WorkflowRun run = workflowRunRepository.findById(runSnapshot.getId()).orElse(null);
+        RunStep step = runStepRepository.findById(stepSnapshot.getId()).orElse(null);
+        if (run == null || step == null || run.getStatus() != RunStatus.RUNNING
+                || step.getStatus() != RunStepStatus.PENDING) {
+            return false;
+        }
+        if (reviewTaskRepository.findByRunStepId(step.getId()).isPresent()) {
+            return false;
+        }
+        boolean scriptReview = isScriptReviewCheckpoint(run, step);
+        String reviewPayload = scriptReview ? scriptFrom(payload) : payload;
+        UUID revisionId = scriptReview ? UUID.randomUUID() : null;
+        if (runStepRepository.completePendingApproval(step.getId(), run.getId(),
+                stepOutput(scriptReview, reviewPayload, revisionId), now) != 1) {
+            return false;
+        }
+        ReviewTask task = reviewTaskRepository.save(new ReviewTask(UUID.randomUUID(), run.getId(), step.getId(),
+                HumanSteps.reviewType(step.getType()), reviewPayload, now, now.plus(settings.expireAfter()),
+                null, null));
+        if (scriptReview) {
+            ScriptRevision revision = scriptRevisionRepository.save(new ScriptRevision(revisionId, run.getId(),
+                    task.getId(), 1, reviewPayload, null, now));
+            long version = task.getVersion() == null ? 0L : task.getVersion();
+            task.attachRevision(revision.getId(), version);
+            task.approveRevision(run.getOwnerId(), revision.getId(), version, now);
+        } else {
+            task.approve(run.getOwnerId(), null, now);
+        }
+        reviewTaskRepository.save(task);
+        runUpdates.touched(run.getId());
+        return true;
+    }
+
     private boolean isScriptReviewCheckpoint(WorkflowRun run, RunStep step) {
         return AdVideoWorkflow.isAdVideo(run.getWorkflowId()) && !isKeyframeReview(step);
     }

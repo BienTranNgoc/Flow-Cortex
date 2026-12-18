@@ -56,7 +56,7 @@ describe('TemplateSampleVideo', () => {
   });
 });
 
-describe('TemplateChoiceStep touch preview toggle', () => {
+describe('TemplateChoiceStep preview', () => {
   let playSpy: MockInstance<[], Promise<void>>;
   let pauseSpy: MockInstance<[], void>;
 
@@ -71,7 +71,7 @@ describe('TemplateChoiceStep touch preview toggle', () => {
     vi.unstubAllGlobals();
   });
 
-  it('activates and deactivates preview via the touch toggle without triggering onChoose', async () => {
+  it('plays on hover, pauses on leave, and selects on click', async () => {
     const user = userEvent.setup();
     const onChoose = vi.fn();
     render(
@@ -102,19 +102,52 @@ describe('TemplateChoiceStep touch preview toggle', () => {
       />,
     );
 
-    const toggle = screen.getByRole('button', { name: 'Preview sample' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(toggle.closest('.pv-choice-card')).toBeNull();
-
-    await user.click(toggle);
-    expect(onChoose).not.toHaveBeenCalled();
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    const card = screen.getByRole('button', { name: /Product showroom/ });
+    await user.hover(card);
     expect(playSpy).toHaveBeenCalledTimes(1);
-
-    await user.click(toggle);
     expect(onChoose).not.toHaveBeenCalled();
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(pauseSpy).toHaveBeenCalled();
+
+    pauseSpy.mockClear();
+    await user.unhover(card);
+    expect(pauseSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(card);
+    expect(onChoose).toHaveBeenCalledWith('showroom-v1');
+  });
+
+  it('plays and pauses on touch without selecting the template, even with reduced motion', async () => {
+    stubReducedMotion(true);
+    const user = userEvent.setup();
+    const onChoose = vi.fn();
+    render(
+      <TemplateChoiceStep
+        templates={[]}
+        loading={false}
+        failed={false}
+        onRetry={vi.fn()}
+        posterByTemplate={{}}
+        onChoose={onChoose}
+      />,
+    );
+
+    const preview = screen.getByRole('button', { name: 'Preview sample' });
+    expect(preview).toHaveAccessibleDescription('Product showroom');
+    expect(preview).toHaveAttribute('aria-pressed', 'false');
+    await user.pointer({ keys: '[TouchA]', target: preview });
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveAttribute('aria-pressed', 'true');
+
+    pauseSpy.mockClear();
+    await user.pointer({ keys: '[TouchA]', target: preview });
+    expect(pauseSpy).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveAttribute('aria-pressed', 'false');
+    expect(onChoose).not.toHaveBeenCalled();
+
+    await user.pointer({
+      keys: '[TouchA]',
+      target: screen.getByRole('button', { name: /Product showroom/ }),
+    });
+    expect(onChoose).toHaveBeenCalledWith('showroom-v1');
   });
 
   it('keeps mc-v1 disabled in fallback templates when catalog returns empty', () => {

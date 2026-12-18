@@ -8,6 +8,7 @@ import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobInput;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.application.HumanSteps;
 import com.flowcortex.workflow.domain.RunStep;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,6 +77,17 @@ final class AdVideoStepConfigSupport {
     }
 
     static String enrichStepConfig(String stepType, String rawConfig, AdVideoDraft draft) {
+        if (HumanSteps.APPROVAL_CHECKPOINT.equals(stepType) && draft.autoApprove()) {
+            try {
+                Map<String, Object> config = rawConfig == null || rawConfig.isBlank()
+                        ? new LinkedHashMap<>()
+                        : JSON.readValue(rawConfig, MAP_TYPE);
+                config.put("autoApprove", true);
+                return JSON.writeValueAsString(config);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Ad Video step config is not valid JSON", e);
+            }
+        }
         Map<String, Object> defaults = new LinkedHashMap<>();
         if (STEP_GENERATE_SPEECH.equals(stepType)) {
             if (draft.voiceGender() != null) {

@@ -64,6 +64,8 @@ const LABEL_KEYS: Record<string, string> = {
   concat_video: 'workflow.step.label.concat_video',
   caption_burn: 'workflow.step.label.caption_burn',
   clean_overlay: 'workflow.step.label.clean_overlay',
+  evaluate_cv: 'workflow.step.label.evaluate_cv',
+  recommend_jobs: 'workflow.step.label.recommend_jobs',
 };
 
 type StepIdentity = Pick<RunStepResponse, 'id' | 'stepOrder' | 'type'>;
@@ -153,7 +155,11 @@ export function stepState(
     case 'running':
       return step.pickedUpAt ? 'running' : 'waiting';
     case 'error':
-      return step.errorCode === 'sibling_failed' ? 'stopped' : 'error';
+      return step.errorCode === 'sibling_failed' ||
+        step.errorCode === 'run_cancelled' ||
+        runStatus === 'cancelled'
+        ? 'stopped'
+        : 'error';
     case 'completed':
     case 'skipped':
       return step.status;
@@ -169,7 +175,7 @@ export function edgeState(from: RunStepResponse, to: RunStepResponse): EdgeState
   if (to.status === 'running') {
     return 'active';
   }
-  return from.status === 'error' ? 'broken' : 'pending';
+  return from.status === 'error' && from.errorCode !== 'run_cancelled' ? 'broken' : 'pending';
 }
 
 export function defaultStep(
@@ -178,7 +184,12 @@ export function defaultStep(
 ): RunStepResponse | undefined {
   return (
     needsYouStep(steps, runStatus) ??
-    steps.find((step) => step.status === 'error' && step.errorCode !== 'sibling_failed') ??
+    steps.find(
+      (step) =>
+        step.status === 'error' &&
+        step.errorCode !== 'sibling_failed' &&
+        step.errorCode !== 'run_cancelled',
+    ) ??
     steps.find((step) => step.status === 'error') ??
     steps.find((step) => step.status === 'running') ??
     steps.filter((step) => step.status === 'completed').at(-1) ??

@@ -92,6 +92,23 @@ describe('runCanvasGraph', () => {
     expect(nodes[1]!.id).toBe(stepKey(noId));
   });
 
+  it('fits six completed steps in the result overview with no input node', () => {
+    const completed = Array.from({ length: 6 }, (_, i) =>
+      step({ id: `s${i + 1}`, stepOrder: i + 1, status: 'completed' }),
+    );
+    const { nodes, edges } = runCanvasGraph(run({ steps: completed }), true);
+    const end = nodes.at(-1)!;
+    const viewport = initialView(
+      { x: 0, y: 0, width: end.position.x + end.width, height: 64 },
+      { width: 920, height: 200 },
+      { x: end.position.x, y: 0, width: end.width, height: 64 },
+    );
+    expect(nodes.map((node) => node.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6']);
+    expect(edges).toHaveLength(5);
+    expect(viewport.x).toBeGreaterThan(0);
+    expect(viewport.zoom).toBeLessThan(1);
+  });
+
   it('returns no nodes for a run with no steps', () => {
     expect(runCanvasGraph(run({ steps: [] }))).toEqual({ nodes: [], edges: [] });
     expect(runCanvasGraph({ id: 'r1', insightPending: false })).toEqual({ nodes: [], edges: [] });

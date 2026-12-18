@@ -1,15 +1,40 @@
-import { Plus, UploadSimple, X } from '@phosphor-icons/react';
-import type { ChangeEvent, DragEvent, RefObject } from 'react';
+import { Info, Plus, UploadSimple, X } from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAX_IMAGES, type ImageProblem } from './adVideoUpload';
+import {
+  MAX_IMAGES,
+  type ImageProblem,
+  type ImageRejection,
+  type PickImagesResult,
+} from './adVideoUpload';
+import { ImageFeedbackToast } from './ImageFeedbackToast';
 
 export type ImageError =
   | { kind: 'check'; problem: ImageProblem }
   | { kind: 'server'; message: string };
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+export function rejectionReasonText(rejection: ImageRejection, maxImages: number, t: TFunction): string {
+  switch (rejection.reason) {
+    case 'invalid_type':
+      return t('workflow.adVideo.imageFeedback.reasonInvalidType');
+    case 'empty_file':
+      return t('workflow.adVideo.imageFeedback.reasonEmpty');
+    case 'too_large':
+      return t('workflow.adVideo.imageFeedback.reasonTooLarge', { max: rejection.maxMb ?? 10 });
+    case 'duplicate':
+      return t('workflow.adVideo.imageFeedback.reasonDuplicate');
+    case 'limit_exceeded':
+      return t('workflow.adVideo.imageFeedback.reasonLimit', { max: maxImages });
+  }
 }
 
 interface ProductImageDropzoneProps {
@@ -18,6 +43,8 @@ interface ProductImageDropzoneProps {
   dragOver: boolean;
   disabled: boolean;
   imageError: ImageError | null;
+  pickFeedback?: PickImagesResult | null;
+  onDismissFeedback?: () => void;
   restoringImages: boolean;
   unrestoredImages: number;
   fileInputRef: RefObject<HTMLInputElement>;
@@ -34,6 +61,8 @@ export function ProductImageDropzone({
   dragOver,
   disabled,
   imageError,
+  pickFeedback = null,
+  onDismissFeedback,
   restoringImages,
   unrestoredImages,
   fileInputRef,
@@ -44,12 +73,69 @@ export function ProductImageDropzone({
   onClearImage,
 }: Readonly<ProductImageDropzoneProps>) {
   const { t } = useTranslation();
-  const imageProblemId = imageError ? 'product-images-problem' : undefined;
+  const hasFeedback = Boolean(pickFeedback && pickFeedback.rejected.length > 0);
+  let imageProblemId: string | undefined;
+  if (imageError) {
+    imageProblemId = 'product-images-problem';
+  } else if (hasFeedback) {
+    imageProblemId = 'product-images-feedback';
+  }
+  const imageHelpId = useId();
+  const imageHelpRef = useRef<HTMLSpanElement>(null);
+  const [imageHelp, setImageHelp] = useState<'hover' | 'pinned' | null>(null);
+  const imageHelpOpen = imageHelp !== null;
+  const uploadHint = t('workflow.adVideo.dropzoneHint');
+  // The error already states the format rule, so it replaces the help note instead of repeating it.
+  const imageDescription = imageProblemId ?? imageHelpId;
+
+  useEffect(() => {
+    if (!imageHelpOpen) return;
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !imageHelpRef.current?.contains(event.target)) {
+        setImageHelp(null);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setImageHelp(null);
+    };
+
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [imageHelpOpen]);
 
   return (
     <div className="pv-field">
       <div className="pv-field-header">
-        <label htmlFor="product-images">{t('workflow.adVideo.image')}</label>
+        <div className="pv-image-label">
+          <label htmlFor="product-images">{t('workflow.adVideo.image')}</label>
+          <span
+            className="pv-image-help"
+            ref={imageHelpRef}
+            onPointerEnter={(event) => {
+              if (event.pointerType === 'mouse') setImageHelp((current) => current ?? 'hover');
+            }}
+            onPointerLeave={() => setImageHelp((current) => (current === 'hover' ? null : current))}
+          >
+            <button
+              type="button"
+              className="pv-image-help-button"
+              aria-label={t('workflow.adVideo.imageRequirements')}
+              aria-expanded={imageHelpOpen}
+              aria-controls={imageHelpId}
+              onClick={() => setImageHelp((current) => (current === 'pinned' ? null : 'pinned'))}
+            >
+              <Info size={18} aria-hidden="true" />
+            </button>
+            <span id={imageHelpId} className="pv-image-help-note" hidden={!imageHelpOpen}>
+              {uploadHint}
+            </span>
+          </span>
+        </div>
         <div className="pv-field-header-right">
           <span className="pv-char-count">
             {t('workflow.adVideo.imageCount', {
@@ -70,12 +156,22 @@ export function ProductImageDropzone({
         </div>
       </div>
       <div
-        className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
+        className={[
+          'pv-dropzone',
+          dragOver ? 'pv-dropzone--active' : '',
+          imageError ? 'pv-dropzone--invalid' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onDragOver={(event) => {
           event.preventDefault();
           onDragOverChange(true);
         }}
-        onDragLeave={() => onDragOverChange(false)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            onDragOverChange(false);
+          }
+        }}
         onDrop={onDrop}
       >
         <input
@@ -89,10 +185,11 @@ export function ProductImageDropzone({
           tabIndex={-1}
           onChange={onPick}
           aria-invalid={imageError ? true : undefined}
-          aria-describedby={imageProblemId}
+          aria-describedby={imageDescription}
         />
         {files.length === 0 ? (
           <button
+            id="product-images-trigger"
             type="button"
             className="pv-dropzone-empty"
             disabled={disabled}
@@ -103,7 +200,7 @@ export function ProductImageDropzone({
               <UploadSimple size={24} />
             </span>
             <span className="pv-dropzone-title">{t('workflow.adVideo.dropzoneTitle')}</span>
-            <span className="pv-dropzone-hint">{t('workflow.adVideo.dropzoneHint')}</span>
+            <span className="pv-dropzone-hint">{uploadHint}</span>
           </button>
         ) : (
           <ul className="pv-image-grid">
@@ -134,7 +231,6 @@ export function ProductImageDropzone({
                 </div>
                 <p className="pv-image-tile-caption" title={file.name}>
                   <span className="pv-image-tile-name">{file.name}</span>
-                  <span className="pv-image-tile-size">{formatBytes(file.size)}</span>
                 </p>
               </li>
             ))}
@@ -144,7 +240,7 @@ export function ProductImageDropzone({
                   type="button"
                   className="pv-image-add-btn"
                   disabled={disabled}
-                  aria-describedby={imageProblemId}
+                  aria-describedby={imageDescription}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Plus size={20} aria-hidden="true" />
@@ -155,6 +251,11 @@ export function ProductImageDropzone({
           </ul>
         )}
       </div>
+      <ImageFeedbackToast
+        id="product-images-feedback"
+        feedback={pickFeedback}
+        onDismiss={onDismissFeedback}
+      />
       {imageError && (
         <div id="product-images-problem" className="field-error" role="alert">
           <p>

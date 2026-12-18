@@ -6,7 +6,25 @@
 - **Điều kiện trước** — Thành viên đã đăng nhập, tính năng khả dụng và ảnh tham chiếu đã được tải lên theo yêu cầu của biểu mẫu.
 - **Luồng chính** — Thành viên gửi thông tin sản phẩm và theo dõi lượt chạy. Hệ thống sinh kịch bản và chờ duyệt. Sau khi thành viên duyệt, hệ thống sinh storyboard và lời đọc, điều phối hai tác vụ tạo clip rồi kết xuất.
 - **Luồng thay thế** — Thành viên có thể sửa kịch bản trước khi duyệt. Hệ thống lưu bản sửa mới và yêu cầu duyệt đúng bản hiện tại. Nếu thao tác duyệt dùng phiên bản đã cũ, API trả `409`. Nếu một clip lỗi, backend ghi lỗi gốc, yêu cầu hủy nhánh còn lại và bỏ qua kết quả đến muộn.
-- **Kết quả** — Thành viên xem video quảng cáo dài 10 giây khi kết xuất thành công. [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
+- **Duyệt tự động (tùy chọn)** — Thành viên có thể bật `autoApprove` khi khởi chạy. Khi đó bước duyệt kịch bản và bước duyệt keyframe được hệ thống duyệt ngay tại chỗ: lượt chạy không chuyển sang `waiting_approval`, bản kịch bản vẫn được lưu thành bản sửa số 1 để các bước sau dùng đúng bản đã duyệt. Khi `autoApprove` vắng mặt hoặc là `false`, hành vi duyệt thủ công giữ nguyên; bước `qa.review` không bao giờ tự duyệt. Nếu lượt chạy đã bị dừng hoặc bước đã được xử lý bởi luồng khác, hệ thống không tạo tác vụ duyệt.
+- **Dừng lượt chạy** — Khi thành viên dừng lượt chạy, lượt chạy chuyển sang `cancelling`, các bước chưa chạy bị bỏ qua và backend gửi quyết định `cancel_run` cho mọi clip video đang chạy. Worker hủy tác vụ ở nhà cung cấp, kể cả khi chưa xác nhận được việc hủy, và trả lỗi `run_cancelled`; lượt chạy chuyển sang `cancelled` khi các clip kết thúc. Clip đã hoàn tất trước khi lệnh hủy có hiệu lực vẫn được giữ. Hành vi cũ "để cả hai clip chạy tiếp tới khi xong" không còn áp dụng.
+- **Kiểm tra điều khiển có giới hạn** — Mọi tác vụ video đều hỏi backend một quyết định điều khiển ban đầu trước khi gửi tác vụ. Nếu bộ lắng nghe điều khiển của backend không phản hồi, worker thử lại tối đa `CONTROL_INITIAL_CHECK_TIMEOUT_SECONDS` (mặc định 180 giây) rồi trả tác vụ về hàng đợi như lỗi tạm thời; hết ngân sách thử lại, tác vụ kết thúc với `provider_request_failed` thay vì treo vô hạn.
+- **Khóa lặp lại** — `POST /api/v1/ad-videos/runs` nhận header `Idempotency-Key` tùy chọn (1–80 ký tự sau khi cắt khoảng trắng). Gửi lại cùng khóa trả về cùng lượt chạy mà không tạo lượt chạy mới; khóa rỗng hoặc dài hơn 80 ký tự bị từ chối `400` với lỗi theo trường `Idempotency-Key`.
+- **Kết quả** — Khi có tệp kết xuất, trang **Lượt chạy đã hoàn tất** hiển thị trạng thái, thời gian chạy nếu có, trình phát, thông số, nút tải và nút tạo video khác. Thành viên có thể đánh giá ngay trong khối video và đồng bộ lại khẩu hình nếu lượt chạy có bước phù hợp. Tùy chọn **Làm lại cảnh** mặc định ẩn. Đặt `VITE_AD_VIDEO_SCENE_REDO_ENABLED=true` khi build frontend để hiển thị lại. Mở **Chi tiết lượt chạy** để xem sơ đồ và đầu vào, rồi chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem trước hình và clip nếu có. Bấm lại bước đang xem để thu gọn. Các khóa xử lý nội bộ không xuất hiện trong khung kết quả. [Kiểm thử màn hình kết quả](testing.md#pv-ct-04) · [Định nghĩa thời lượng](../../../backend/modules/workflow/src/main/java/com/flowcortex/workflow/api/ProductVideoWorkflow.java)
+
+Thành viên có thể chọn phiên bản trong lịch sử. Khi có chỉnh sửa chưa lưu, nút **Khôi phục bản đã lưu** hiện cạnh **Lưu bản sửa**, kể cả khi lịch sử chỉ có một phiên bản. Hộp thoại xác nhận cho phép giữ bản nháp. Khi có bản mới từ tab khác, trình sửa đang sạch sẽ hiển thị bản mới. Nếu đang chỉnh bản hiện tại cũ, trình sửa giữ nội dung đã nhập và hiện **Nạp bản mới nhất** trước khi cho phép lưu hoặc duyệt. [Ca kiểm thử](testing.md#pv-ui-01)
+
+**Lưu & Duyệt** lưu nội dung đã gửi rồi duyệt đúng phiên bản vừa tạo. Nếu đã lưu thành công nhưng yêu cầu duyệt thất bại, thành viên có thể bấm **Duyệt** để thử lại trên phiên bản vừa lưu. Khi lưu thủ công, phần nhập thêm trong lúc chờ phản hồi vẫn nằm trong bản nháp. [Ca kiểm thử](testing.md#pv-ui-02)
+
+Trước khi nhập thông tin sản phẩm, thành viên có thể xem thử mẫu bằng cách rê chuột qua thẻ hoặc dùng nút **Xem thử mẫu** trên màn hình cảm ứng. Chạm lại nút để dừng. Chọn thẻ để tiếp tục. [Kiểm tra thao tác xem thử](testing.md#pv-ct-04)
+
+Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh xem trước. Tên vượt quá chiều rộng ô được rút gọn bằng dấu chấm lửng. Rê chuột lên tên để xem tên đầy đủ. [Kiểm tra chú thích ảnh](testing.md#pv-ct-06)
+
+Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
+
+## Thứ tự triển khai
+
+Triển khai worker trước backend. Worker cũ không phân tích được quyết định `cancel_run` và sẽ lỗi khi backend dừng một lượt chạy. Kiểm thử liên quan: [PV-UT-07](testing.md#pv-ut-07) đến [PV-UT-10](testing.md#pv-ut-10), [PV-IT-06](testing.md#pv-it-06).
 
 ## Sơ đồ use case
 

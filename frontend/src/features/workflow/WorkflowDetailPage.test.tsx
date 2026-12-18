@@ -137,6 +137,17 @@ describe('WorkflowDetailPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('opens a workflow with an evaluate_cv step like any other, with no redirect to the CV checker', async () => {
+    renderForm({
+      ...ECHO,
+      name: 'CV review',
+      steps: [{ id: 'ws1', stepOrder: 1, name: 'Evaluate CV', type: 'evaluate_cv', mode: 'inline' }],
+    });
+
+    expect(await screen.findByRole('heading', { name: 'CV review' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Steps' })).toBeInTheDocument();
+  });
+
   describe('the steps of a workflow', () => {
     const THREE: WorkflowResponse = {
       id: 'w1',
