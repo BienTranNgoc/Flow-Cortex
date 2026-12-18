@@ -1370,9 +1370,12 @@ describe('RunProgressPage', () => {
 
         await waitFor(() => expect(editor).toHaveValue(SECOND.content));
         expect(screen.getByRole('combobox', { name: 'Script revisions' })).toHaveValue('rev2');
-        expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
-          'aria-disabled',
-          'false',
+        // ScriptEditor reports its blocked state to ApprovalPanel via an effect, so it lands a render later.
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
+            'aria-disabled',
+            'false',
+          ),
         );
         expect(screen.queryByRole('button', { name: 'Save & Approve' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Load latest revision' })).not.toBeInTheDocument();
