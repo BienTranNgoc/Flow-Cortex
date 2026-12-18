@@ -43,6 +43,7 @@ from .contracts.provider_job import ProviderJob
 from .control import ControlClient, ControlConfig
 from .edge_adapter import PROVIDER_EDGE, EdgeSpeechAdapter, config_from_env
 from .fal_queue import probe_fal_queue, urllib_fetch
+from .h3_adapter import PROVIDER_H3, H3Adapter, H3Config
 from .keyframe_adapter import SeedreamConfig, SeedreamKeyframeAdapter
 from .lipsync_adapter import KlingLipsyncAdapter, KlingLipsyncConfig
 from .minimax_adapter import PROVIDER_MINIMAX, MinimaxAdapter, MinimaxConfig
@@ -284,6 +285,12 @@ def _resolve_video_credentials(
             os.environ.get("SEEDANCE_BASE_URL", "").strip() or generic_url,
             os.environ.get("SEEDANCE_MODEL", "").strip() or generic_model,
         )
+    if video_provider == PROVIDER_H3:
+        return (
+            os.environ.get("H3_API_KEY", "").strip() or generic_key,
+            os.environ.get("H3_BASE_URL", "").strip() or generic_url,
+            os.environ.get("H3_MODEL", "").strip() or generic_model,
+        )
     if video_provider == PROVIDER_VEO:
         return (
             os.environ.get("VEO_API_KEY", "").strip() or generic_key,
@@ -360,16 +367,17 @@ def _build_adapter(
     if video_enabled and parallel_clips_enabled and configured_video_provider not in {
         PROVIDER_WAN,
         PROVIDER_MINIMAX,
+        PROVIDER_H3,
         PROVIDER_FIXTURE,
     }:
         raise RuntimeError(
             "AD_VIDEO_PARALLEL_CLIPS_ENABLED only supports VIDEO_PROVIDER 'wan', "
-            f"'minimax' or 'fixture', got '{configured_video_provider}'"
+            f"'minimax', 'h3' or 'fixture', got '{configured_video_provider}'"
         )
     if video_enabled and configured_video_provider == PROVIDER_VEO:
         raise RuntimeError(
             "VIDEO_PROVIDER 'veo' cannot produce the 10 s Showroom clip (Veo offers 4, 6 or 8 s "
-            "only); use 'minimax', 'seedance', 'wan' or 'fixture'"
+            "only); use 'minimax', 'seedance', 'h3', 'wan' or 'fixture'"
         )
     video_provider = configured_video_provider if video_enabled else PROVIDER_FIXTURE
     legacy_openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
@@ -537,6 +545,34 @@ def _build_video_adapter(
                 ),
             )
         )
+    if provider == PROVIDER_H3:
+        if not api_key:
+            raise RuntimeError("H3 video provider requires H3_API_KEY")
+        if not base_url:
+            raise RuntimeError("H3 video provider requires H3_BASE_URL")
+        if urlparse(base_url).scheme != "https":
+            raise RuntimeError("H3_BASE_URL must be an https URL")
+        _require_public_endpoint(s3_public_endpoint)
+        # Default: the service host plus Xood's Mumbai S3 buckets, where H3 puts finished clips.
+        suffixes = tuple(
+            item.strip()
+            for item in os.environ.get("H3_VIDEO_HOST_SUFFIXES", "").split(",")
+            if item.strip()
+        ) or (urlparse(base_url).hostname or "", ".s3.ap-south-1.amazonaws.com")
+        return H3Adapter(
+            H3Config(
+                api_key=api_key,
+                base_url=base_url,
+                model=model or "minimax-h3",
+                allowed_video_host_suffixes=suffixes,
+                request_timeout_seconds=float(
+                    os.environ.get("VIDEO_PROVIDER_REQUEST_TIMEOUT_SECONDS", "60")
+                ),
+                poll_timeout_seconds=float(
+                    os.environ.get("VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS", "1800")
+                ),
+            )
+        )
     if provider == PROVIDER_VEO:
         if not api_key:
             raise RuntimeError("Veo video provider requires VEO_API_KEY")
@@ -611,7 +647,7 @@ def _build_video_adapter(
     raise RuntimeError(
         f"Unknown VIDEO_PROVIDER '{provider}'; accepted values: "
         f"{PROVIDER_FIXTURE}, {PROVIDER_SEEDANCE}, {PROVIDER_VEO}, {PROVIDER_WAN}, "
-        f"{PROVIDER_MINIMAX}"
+        f"{PROVIDER_MINIMAX}, {PROVIDER_H3}"
     )
 
 
