@@ -54,7 +54,12 @@ class CvCheckServiceTest {
             }
 
             @Override
-            public boolean configured() {
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
                 return true;
             }
         };
@@ -94,7 +99,12 @@ class CvCheckServiceTest {
             }
 
             @Override
-            public boolean configured() {
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
                 return true;
             }
         };
@@ -243,7 +253,12 @@ class CvCheckServiceTest {
             }
 
             @Override
-            public boolean configured() {
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
                 return true;
             }
         };

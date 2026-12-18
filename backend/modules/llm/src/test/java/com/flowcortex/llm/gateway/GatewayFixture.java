@@ -11,6 +11,8 @@ import com.flowcortex.llm.gemini.GeminiModelPort;
 import com.flowcortex.llm.gemini.GeminiProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
+import com.flowcortex.llm.ollama.OllamaModelPort;
+import com.flowcortex.llm.ollama.OllamaProperties;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
@@ -40,11 +42,13 @@ final class GatewayFixture {
     static final String ARK_KEY = "ark-key-77d1";
     static final String GEMINI_BASE = "https://gemini.test/v1beta";
     static final String ARK_BASE = "https://ark.test/api/v3";
+    static final String OLLAMA_BASE = "http://ollama.test/v1";
     static final String LITE = "gemini-3.5-flash-lite";
     static final String FLASH = "gemini-3.8-flash";
     static final String TTS = "gemini-3.8-flash-tts";
     static final String SEED = "seed-2-0-mini-260428";
     static final String DEEPSEEK = "deepseek-v4-1-flash-261017";
+    static final String QWEN = "ollama/qwen2.5:3b";
     static final String SCHEMA = "{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}}";
 
     final List<Duration> waits = new ArrayList<>();
@@ -53,6 +57,8 @@ final class GatewayFixture {
     final MockRestServiceServer gemini = MockRestServiceServer.bindTo(geminiBuilder).build();
     private final RestClient.Builder arkBuilder = RestClient.builder();
     final MockRestServiceServer ark = MockRestServiceServer.bindTo(arkBuilder).build();
+    private final RestClient.Builder ollamaBuilder = RestClient.builder();
+    final MockRestServiceServer ollama = MockRestServiceServer.bindTo(ollamaBuilder).build();
 
     static GeminiProperties geminiProperties(String key, String base) {
         return new GeminiProperties(key, URI.create(base), Duration.ofSeconds(5), Duration.ofSeconds(20),
@@ -72,14 +78,21 @@ final class GatewayFixture {
         return new GeminiSlotProperties(slots, null);
     }
 
-    /** Both vendors over their stub servers; a blank key leaves that vendor unkeyed. */
+    /** Gemini and Ark over their stub servers, Ollama unset; a blank key leaves that vendor unkeyed. */
     SlotGateway stubbed(GeminiSlotProperties slots, String geminiKey, String arkKey, CooldownGate cooldown,
             ArkFiles files) {
+        return stubbed(slots, geminiKey, arkKey, "", cooldown, files);
+    }
+
+    /** All three vendors over their stub servers; a blank key or base URL leaves that vendor unkeyed. */
+    SlotGateway stubbed(GeminiSlotProperties slots, String geminiKey, String arkKey, String ollamaBase,
+            CooldownGate cooldown, ArkFiles files) {
         ModelPort geminiPort = new GeminiModelPort(geminiProperties(geminiKey, GEMINI_BASE), slots,
                 timeout -> geminiBuilder.build());
         ModelPort arkPort = new ArkModelPort(new ArkProperties(arkKey, ARK_BASE, List.of()),
                 timeout -> arkBuilder.build());
-        return gateway(slots, geminiPort, arkPort, cooldown, files);
+        ModelPort ollamaPort = new OllamaModelPort(new OllamaProperties(ollamaBase), timeout -> ollamaBuilder.build());
+        return gateway(slots, geminiPort, arkPort, ollamaPort, cooldown, files);
     }
 
     /** Both vendors over real HTTP to one stub server; {@code readTimeout} is each client's own read bound. */
@@ -88,13 +101,15 @@ final class GatewayFixture {
         Function<Duration, RestClient> client = timeout -> realClient(readTimeout);
         ModelPort geminiPort = new GeminiModelPort(geminiProperties(KEY, base + "/v1beta"), slots, client);
         ModelPort arkPort = new ArkModelPort(new ArkProperties(ARK_KEY, base + "/api/v3", List.of()), client);
-        return gateway(slots, geminiPort, arkPort, cooldown, files);
+        ModelPort ollamaPort = new OllamaModelPort(new OllamaProperties(""), client);
+        return gateway(slots, geminiPort, arkPort, ollamaPort, cooldown, files);
     }
 
     private SlotGateway gateway(GeminiSlotProperties slots, ModelPort geminiPort, ModelPort arkPort,
-            CooldownGate cooldown, ArkFiles files) {
-        return new SlotGateway(slots, Map.of(ModelVendor.GEMINI, geminiPort, ModelVendor.ARK, arkPort), waits::add,
-                new SlotTelemetry(meters, ObservationRegistry.NOOP), models -> Map.of(), cooldown, files);
+            ModelPort ollamaPort, CooldownGate cooldown, ArkFiles files) {
+        return new SlotGateway(slots,
+                Map.of(ModelVendor.GEMINI, geminiPort, ModelVendor.ARK, arkPort, ModelVendor.OLLAMA, ollamaPort),
+                waits::add, new SlotTelemetry(meters, ObservationRegistry.NOOP), models -> Map.of(), cooldown, files);
     }
 
     static RestClient realClient(Duration readTimeout) {
@@ -112,6 +127,10 @@ final class GatewayFixture {
         return ark.expect(requestTo(ARK_BASE + "/chat/completions")).andExpect(method(HttpMethod.POST));
     }
 
+    ResponseActions expectOllama() {
+        return ollama.expect(requestTo(OLLAMA_BASE + "/chat/completions")).andExpect(method(HttpMethod.POST));
+    }
+
     static String geminiAnswer(String text) {
         return geminiAnswer(text, "STOP", 0, 0);
     }
@@ -124,6 +143,11 @@ final class GatewayFixture {
 
     static String arkAnswer(String content) {
         return "{\"model\":\"" + SEED + "\",\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":"
+                + quoted(content) + "}}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0}}";
+    }
+
+    static String ollamaAnswer(String content) {
+        return "{\"model\":\"qwen2.5:3b\",\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":"
                 + quoted(content) + "}}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0}}";
     }
 
