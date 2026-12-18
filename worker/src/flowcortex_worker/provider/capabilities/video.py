@@ -15,6 +15,7 @@ from ..contracts.provider_job import (
     VendorCandidate,
 )
 from ..control import JobControlSession, RunCancelledSignal, SiblingFailedSignal
+from ..h3_adapter import PROVIDER_H3
 from ..seedance_adapter import PROVIDER_SEEDANCE
 from ..vendor_jobs import (
     VendorJobEnded,
@@ -42,11 +43,13 @@ from .types import (
 )
 
 # Providers that fetch the reference image themselves from a URL instead of taking its bytes.
-_URL_REFERENCE_PROVIDERS = frozenset({PROVIDER_SEEDANCE})
+_URL_REFERENCE_PROVIDERS = frozenset({PROVIDER_SEEDANCE, PROVIDER_H3})
 
 # A clip length other than the adapter's default (the 10 s Showroom shot) needs the vendor to
 # accept it. Veo only offers 4/6/8 s, so it is refused when the video worker boots.
-_DURATION_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture", PROVIDER_SEEDANCE})
+_DURATION_OVERRIDE_PROVIDERS = frozenset(
+    {"minimax", "wan", "fixture", PROVIDER_SEEDANCE, PROVIDER_H3}
+)
 # Resolution and first-frame overrides (the MC clips) are narrower.
 _FULL_OVERRIDE_PROVIDERS = frozenset({"minimax", "wan", "fixture"})
 
