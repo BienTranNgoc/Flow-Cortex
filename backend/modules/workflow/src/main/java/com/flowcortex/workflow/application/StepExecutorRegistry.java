@@ -32,9 +32,10 @@ public class StepExecutorRegistry {
             VendorJobLedger vendorLedger, VendorJobsProperties vendorJobs, WorkflowCallStepExecutor workflowCall,
             LoadTemplateStepExecutor loadTemplate, ConnectorCallStepExecutor connectorCall,
             DriveReadStepExecutor driveRead, IterateStepExecutor iterate, ImageGenStepExecutor imageGen,
-            LlmTextStepExecutor llmText) {
+            LlmTextStepExecutor llmText, EvaluateCvStepExecutor evaluateCv, RecommendJobsStepExecutor recommendJobs) {
         this(withNestedSteps(withDubSteps(executors(mediaJobs, Clock.systemUTC(), vendorLedger, vendorJobs), translate,
-                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen, llmText));
+                tts, loadTemplate), workflowCall, connectorCall, driveRead, iterate, imageGen,
+                llmText, evaluateCv, recommendJobs));
     }
 
     public StepExecutorRegistry(MediaJobs mediaJobs, Clock clock) {
@@ -82,13 +83,15 @@ public class StepExecutorRegistry {
 
     private static List<StepExecutor> withNestedSteps(List<StepExecutor> executors, StepExecutor workflowCall,
             StepExecutor connectorCall, StepExecutor driveRead, StepExecutor iterate, StepExecutor imageGen,
-            StepExecutor llmText) {
+            StepExecutor llmText, StepExecutor evaluateCv, StepExecutor recommendJobs) {
         executors.add(workflowCall);
         executors.add(connectorCall);
         executors.add(driveRead);
         executors.add(iterate);
         executors.add(imageGen);
         executors.add(llmText);
+        executors.add(evaluateCv);
+        executors.add(recommendJobs);
         return executors;
     }
 

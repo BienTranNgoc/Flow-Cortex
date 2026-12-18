@@ -105,7 +105,9 @@
       "grade_match": "Match colour",
       "concat_video": "Join clips",
       "caption_burn": "Burn captions",
-      "clean_overlay": "Remove overlay"
+      "clean_overlay": "Remove overlay",
+      "evaluate_cv": "Evaluate CV",
+      "recommend_jobs": "Recommend jobs"
     },
     "fallback": "Step {{order}}",
     "progress": "Step {{order}} progress",
@@ -860,6 +862,8 @@
       "concat_video": "Join clips",
       "caption_burn": "Burn captions",
       "clean_overlay": "Remove overlay",
+      "evaluate_cv": "Evaluate CV",
+      "recommend_jobs": "Recommend jobs",
       "APPROVAL_CHECKPOINT": "Review",
       "qa_review": "QA review"
     }

@@ -49,6 +49,8 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('tts', 'ai'),
   entry('llm.text', 'ai'),
   entry('image.gen', 'ai'),
+  entry('evaluate_cv', 'ai'),
+  entry('recommend_jobs', 'ai'),
   entry('generate_script', 'ai', true),
   entry('generate_storyboard', 'ai', true),
   entry('generate_speech', 'ai', true),

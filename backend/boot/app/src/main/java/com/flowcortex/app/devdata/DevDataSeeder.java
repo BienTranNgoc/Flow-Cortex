@@ -133,6 +133,9 @@ class DevDataSeeder {
             seedWorkflowIfAbsent(workflowService, "Incomplete Demo (step 2 not configured)", List.of(
                     new NewWorkflowStep("Echo step 1", "echo", null),
                     new NewWorkflowStep("Echo step 2", "echo", "{step:5.output}")));
+            seedWorkflowIfAbsent(workflowService, "CV Checker (Evaluate & Recommend Jobs)", List.of(
+                    new NewWorkflowStep("Evaluate CV", "evaluate_cv", null),
+                    new NewWorkflowStep("Recommend Jobs", "recommend_jobs", "{step:1.output}")));
         };
     }
 

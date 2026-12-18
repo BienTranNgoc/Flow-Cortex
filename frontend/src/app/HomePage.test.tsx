@@ -363,6 +363,25 @@ describe('HomePage — launchpad cards', () => {
     expect(cardLinks[0]).toBe(cvLink);
   });
 
+  it('lists a workflow with an evaluate_cv step and links it to its own page', async () => {
+    stubApi({
+      'GET /api/v1/auth/me': { status: 200, body: ME },
+      'GET /api/v1/workflows': {
+        status: 200,
+        body: [
+          workflow('wf-cv', 'CV review flow', [
+            { id: 'c-1', stepOrder: 1, name: 'evaluate', type: 'evaluate_cv', mode: 'inline' },
+          ]),
+        ],
+      },
+    });
+
+    renderHome();
+
+    const link = await screen.findByRole('link', { name: 'Open CV review flow' });
+    expect(link).toHaveAttribute('href', '/workflows/wf-cv');
+  });
+
   it('offers the guide when the account has no workflows', async () => {
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },

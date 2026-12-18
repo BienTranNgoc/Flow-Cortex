@@ -55,6 +55,7 @@ class CvCheckController {
         String cv = clean(request.cvText(), CvCheckService.MAX_CV_CHARS, "cvText", true, "cv-too-long");
         String jd = clean(request.jobDescription(), CvCheckService.MAX_JD_CHARS, "jobDescription", false, "jd-too-long");
         requireCv(cv, 0);
+        requireJdIfPresent(jd);
         return evaluate(userId, cv, jd, 0, request.lang());
     }
 
@@ -90,6 +91,7 @@ class CvCheckController {
         }
 
         String cleanedJd = clean(jobDescription, CvCheckService.MAX_JD_CHARS, "jobDescription", false, "jd-too-long");
+        requireJdIfPresent(cleanedJd);
         return evaluate(userId, cv, cleanedJd, pageCount, lang);
     }
 
@@ -140,6 +142,12 @@ class CvCheckController {
         }
     }
 
+    private static void requireJdIfPresent(String jd) {
+        if (jd != null && !jd.isBlank() && !CvValidityGate.looksLikeJd(jd)) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "cv-invalid-jd");
+        }
+    }
+
     private JsonNode evaluate(UUID userId, String cv, String jd, int pageCount, String lang) {
         CvCheckMetering.Charge charge = metering.charge(userId, Capability.CHECK);
         Outcome outcome;
@@ -171,6 +179,8 @@ class CvCheckController {
         return switch (reason) {
             case NOT_A_CV -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
                     detail == null || detail.isBlank() ? "cv-not-a-cv" : "cv-not-a-cv: " + detail);
+            case INVALID_JD -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    detail == null || detail.isBlank() ? "cv-invalid-jd" : "cv-invalid-jd: " + detail);
             case BLOCKED -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "cv-check-blocked");
             case BUSY -> new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "cv-check-busy");
             case UNAVAILABLE -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "cv-check-unavailable");

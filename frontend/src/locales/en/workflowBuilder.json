@@ -30,6 +30,8 @@
     "generate_keyframe": "Generate keyframe",
     "generate_video": "Generate video clip",
     "lipsync_video": "Lip-sync video",
+    "evaluate_cv": "Evaluate CV",
+    "recommend_jobs": "Recommend jobs",
     "llm": {
       "text": "Generate text with AI"
     },

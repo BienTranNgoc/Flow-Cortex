@@ -55,7 +55,8 @@ final class StepParamSchemas {
         declare(table, LlmTextStepExecutor.TYPE, StepParamSchemas::llmText);
         declare(table, ImageGenStepExecutor.TYPE, StepParamSchemas::imageGen);
         for (String type : List.of("echo", "fail", "translate", "tts", "ingest_video", "ingest_image",
-                "load_template", HumanSteps.APPROVAL_CHECKPOINT)) {
+                "load_template", HumanSteps.APPROVAL_CHECKPOINT, EvaluateCvStepExecutor.TYPE,
+                RecommendJobsStepExecutor.TYPE)) {
             declare(table, type, StepParamSchema::open);
         }
         for (String type : List.of("generate_script", "generate_storyboard", "generate_keyframe", "generate_video")) {

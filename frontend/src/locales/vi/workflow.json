@@ -105,7 +105,9 @@
       "grade_match": "Đồng bộ màu",
       "concat_video": "Ghép clip",
       "caption_burn": "Chèn phụ đề",
-      "clean_overlay": "Xoá chữ chèn"
+      "clean_overlay": "Xoá chữ chèn",
+      "evaluate_cv": "Đánh giá CV",
+      "recommend_jobs": "Gợi ý việc làm"
     },
     "fallback": "Bước {{order}}",
     "progress": "Tiến độ bước {{order}}",
@@ -860,6 +862,8 @@
       "concat_video": "Ghép clip",
       "caption_burn": "Chèn phụ đề",
       "clean_overlay": "Xoá chữ chèn",
+      "evaluate_cv": "Đánh giá CV",
+      "recommend_jobs": "Gợi ý việc làm",
       "APPROVAL_CHECKPOINT": "Bước duyệt",
       "qa_review": "Duyệt bằng hỏi đáp"
     }

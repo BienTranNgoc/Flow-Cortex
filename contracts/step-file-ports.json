@@ -196,6 +196,12 @@
       "source" : false,
       "remoteSourcesOnly" : false
     },
+    "evaluate_cv" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "extract_audio" : {
       "inputs" : [ {
         "key" : "media",
@@ -428,6 +434,12 @@
     "qa.review" : {
       "inputs" : [ ],
       "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "recommend_jobs" : {
+      "inputs" : null,
+      "outputs" : null,
       "source" : false,
       "remoteSourcesOnly" : false
     },

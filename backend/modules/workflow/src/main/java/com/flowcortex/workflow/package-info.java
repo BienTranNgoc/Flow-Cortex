@@ -27,6 +27,7 @@
                 "connector :: api",
                 "settings :: api",
                 "notification :: api",
+                "cvcheck :: api",
                 "shared :: web",
                 "shared :: security",
                 "shared :: ratelimit"

@@ -64,6 +64,8 @@ const LABEL_KEYS: Record<string, string> = {
   concat_video: 'workflow.step.label.concat_video',
   caption_burn: 'workflow.step.label.caption_burn',
   clean_overlay: 'workflow.step.label.clean_overlay',
+  evaluate_cv: 'workflow.step.label.evaluate_cv',
+  recommend_jobs: 'workflow.step.label.recommend_jobs',
 };
 
 type StepIdentity = Pick<RunStepResponse, 'id' | 'stepOrder' | 'type'>;
