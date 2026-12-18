@@ -84,6 +84,11 @@ class WorkflowStepRenumberIT {
         CreditAccounts creditAccounts() {
             return mock(CreditAccounts.class);
         }
+
+        @Bean
+        com.flowcortex.workflow.api.WorkflowCostEstimator workflowCostEstimator() {
+            return mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class);
+        }
     }
 
     @Autowired

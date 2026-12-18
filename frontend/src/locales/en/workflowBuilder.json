@@ -370,6 +370,35 @@
     "failed": "Could not check if the workflow can run",
     "retry": "Retry"
   },
+  "pin": {
+    "group": "Model selection",
+    "default": "Default",
+    "byTier": "By tier",
+    "byModel": "Specific model",
+    "tier": "Tier",
+    "model": "Model",
+    "choose": "Choose a model",
+    "chooseTier": "Choose a tier",
+    "switchedOff": "{{value}} (switched off)",
+    "tierName": {
+      "cheap": "Cheap",
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "unused": "The pinned model is not used by this step type.",
+    "remove": "Remove"
+  },
+  "price": {
+    "step_one": "About {{count}} credit per run",
+    "step_other": "About {{count}} credits per run",
+    "tokenNote": "Charged by actual tokens, so the real cost may differ.",
+    "none": "No estimate yet",
+    "failed": "–",
+    "total_one": "Estimate per run: about {{count}} credit",
+    "total_other": "Estimate per run: about {{count}} credits",
+    "partial_one": "Estimate per run, in credits: at least {{credits}} + {{count}} step with no price yet",
+    "partial_other": "Estimate per run, in credits: at least {{credits}} + {{count}} steps with no price yet"
+  },
   "publish": {
     "publish": "Publish",
     "unpublish": "Unpublish",

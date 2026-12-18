@@ -1,13 +1,15 @@
 package com.flowcortex.workflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -24,7 +26,7 @@ class ChatCatalogTest {
 
     private final WorkflowRepository workflowRepository = mock(WorkflowRepository.class);
     private final WorkflowStepRepository workflowStepRepository = mock(WorkflowStepRepository.class);
-    private final CreditAccounts credits = mock(CreditAccounts.class);
+    private final WorkflowCostEstimator costs = mock(WorkflowCostEstimator.class);
     private final StepExecutorRegistry registry =
             new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
@@ -34,7 +36,7 @@ class ChatCatalogTest {
                     Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
                     CatalogFixtures.messages()),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
-            new ServedDefinitions(workflowStepRepository, versionRepository), credits,
+            new ServedDefinitions(workflowStepRepository, versionRepository), costs,
             mock(com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository.class));
     private final UUID memberId = UUID.randomUUID();
 
@@ -71,8 +73,8 @@ class ChatCatalogTest {
     @Test
     void estimatedCreditsMatchTheRunFormWhileCreditsAreOn() {
         visible(UUID.randomUUID(), "Echo", "echo", "fail");
-        when(credits.enabled()).thenReturn(true);
-        when(credits.estimate(List.of("echo", "fail"))).thenReturn(42L);
+        when(costs.estimatedCredits(argThat(steps -> steps.size() == 2
+                && "echo".equals(steps.get(0).type()) && "fail".equals(steps.get(1).type())))).thenReturn(42L);
 
         assertThat(service.listChatCatalog(memberId)).singleElement()
                 .satisfies(entry -> assertThat(entry.estimatedCredits()).isEqualTo(42L));
@@ -81,7 +83,7 @@ class ChatCatalogTest {
     @Test
     void estimatedCreditsAreNullWhileCreditsAreOff() {
         visible(UUID.randomUUID(), "Echo", "echo");
-        when(credits.enabled()).thenReturn(false);
+        when(costs.estimatedCredits(any())).thenReturn(null);
 
         assertThat(service.listChatCatalog(memberId)).singleElement()
                 .satisfies(entry -> assertThat(entry.estimatedCredits()).isNull());

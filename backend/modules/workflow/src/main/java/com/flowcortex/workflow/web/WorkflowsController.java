@@ -2,6 +2,7 @@ package com.flowcortex.workflow.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.RunOptions;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -48,12 +49,14 @@ class WorkflowsController {
     private final WorkflowRunService workflowRunService;
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
     private final WorkflowSharingService sharingService;
     private final WorkflowForkService workflowForkService;
 
     WorkflowsController(WorkflowService workflowService, WorkflowRunService workflowRunService,
-            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts,
+            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts, WorkflowCostEstimator costs,
             WorkflowSharingService sharingService, WorkflowForkService workflowForkService) {
+        this.costs = costs;
         this.sharingService = sharingService;
         this.workflowForkService = workflowForkService;
         this.workflowService = workflowService;
@@ -66,7 +69,7 @@ class WorkflowsController {
     ResponseEntity<List<WorkflowResponse>> listWorkflows(@AuthenticationPrincipal Jwt jwt) {
         UUID currentUserId = currentUserResolver.require(jwt);
         List<WorkflowResponse> body = workflowService.listVisibleWorkflows(currentUserId).stream()
-                .map(view -> WorkflowResponse.from(view, creditAccounts, currentUserId))
+                .map(view -> WorkflowResponse.from(view, costs, currentUserId))
                 .toList();
         return ResponseEntity.ok(body);
     }
@@ -83,7 +86,7 @@ class WorkflowsController {
         UUID currentUserId = currentUserResolver.require(jwt);
         admitWithKey(currentUserId, id, key, http);
         return ResponseEntity.ok(WorkflowResponse.from(workflowService.getVisibleWorkflow(currentUserId, id),
-                creditAccounts, currentUserId));
+                costs, currentUserId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -100,7 +103,7 @@ class WorkflowsController {
             @Valid @RequestBody CreateWorkflowRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         WorkflowView created = workflowService.createDraft(currentUserId, AuthoringRequests.name(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(created, creditAccounts, currentUserId));
+        return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(created, costs, currentUserId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -118,7 +121,7 @@ class WorkflowsController {
             @Valid @RequestBody UpdateWorkflowRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowService.updateWorkflow(currentUserId, id, AuthoringRequests.update(request)), creditAccounts,
+                workflowService.updateWorkflow(currentUserId, id, AuthoringRequests.update(request)), costs,
                 currentUserId));
     }
 
@@ -213,7 +216,7 @@ class WorkflowsController {
             @Valid @RequestBody ReorderStepsRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowService.reorderSteps(currentUserId, id, request.stepIds()), creditAccounts,
+                workflowService.reorderSteps(currentUserId, id, request.stepIds()), costs,
                 currentUserId));
     }
 
@@ -231,7 +234,7 @@ class WorkflowsController {
     ResponseEntity<WorkflowResponse> forkWorkflow(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID currentUserId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                WorkflowResponse.from(workflowForkService.fork(currentUserId, id), creditAccounts,
+                WorkflowResponse.from(workflowForkService.fork(currentUserId, id), costs,
                         currentUserId));
     }
 

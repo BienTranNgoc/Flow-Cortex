@@ -1,9 +1,9 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.security.authz.Permission;
 import com.flowcortex.shared.security.authz.RequirePermission;
 import com.flowcortex.shared.web.audit.AdminAudit;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.WorkflowTransferService;
 import com.flowcortex.workflow.application.WorkflowTransferService.Exported;
 import com.flowcortex.workflow.application.WorkflowTransferService.ImportResult;
@@ -46,16 +46,16 @@ class AdminWorkflowTransferController {
 
     private final WorkflowTransferService transferService;
     private final CurrentUserResolver currentUserResolver;
-    private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
     private final MessageSource messages;
     private final LocaleResolver localeResolver;
 
     AdminWorkflowTransferController(WorkflowTransferService transferService,
-            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts, MessageSource messages,
+            CurrentUserResolver currentUserResolver, WorkflowCostEstimator costs, MessageSource messages,
             LocaleResolver localeResolver) {
         this.transferService = transferService;
         this.currentUserResolver = currentUserResolver;
-        this.creditAccounts = creditAccounts;
+        this.costs = costs;
         this.messages = messages;
         this.localeResolver = localeResolver;
     }
@@ -130,7 +130,7 @@ class AdminWorkflowTransferController {
         ImportResult result = transferService.importReviewed(adminId, request.token(),
                 request.acknowledgeOutboundTargets());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(WorkflowResponse.from(result.view(), creditAccounts, adminId));
+                .body(WorkflowResponse.from(result.view(), costs, adminId));
     }
 
     /** One byte past the cap is enough for the service to refuse, so an unbounded body is never held. */

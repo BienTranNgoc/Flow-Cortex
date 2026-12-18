@@ -86,6 +86,11 @@ public final class WorkflowMapper {
 
     /** The same view with every step reduced to what a reader who does not own the workflow may see. */
     static WorkflowView withoutStepContent(WorkflowView view) {
+        return withoutStepContent(view, null);
+    }
+
+    /** As above, carrying the estimate priced from the full steps, which the stripped steps could not reproduce. */
+    static WorkflowView withoutStepContent(WorkflowView view, Long pricedBeforeStripping) {
         return new WorkflowView(view.id(), view.ownerId(), view.name(), view.visibility(), view.createdAt(),
                 view.updatedAt(),
                 view.steps().stream()
@@ -93,7 +98,8 @@ public final class WorkflowMapper {
                                 step.mode(), null, null))
                         .toList(),
                 view.available(), view.status(), view.publishedVersionId(), view.servedVersion(), view.allowFork(),
-                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked());
+                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked(),
+                pricedBeforeStripping);
     }
 
     static WorkflowStepView toStepView(WorkflowStep step, Predicate<String> isRemoteType) {

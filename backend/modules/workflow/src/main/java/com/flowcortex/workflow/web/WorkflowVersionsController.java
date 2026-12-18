@@ -1,7 +1,7 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.VersionSavedView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowVersionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -41,13 +41,13 @@ class WorkflowVersionsController {
 
     private final WorkflowVersionService versions;
     private final CurrentUserResolver currentUserResolver;
-    private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
 
     WorkflowVersionsController(WorkflowVersionService versions, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts) {
+            WorkflowCostEstimator costs) {
         this.versions = versions;
         this.currentUserResolver = currentUserResolver;
-        this.creditAccounts = creditAccounts;
+        this.costs = costs;
     }
 
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(
@@ -190,7 +190,7 @@ class WorkflowVersionsController {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
                 versions.setPublishedVersion(callerId, id, request == null ? null : request.versionId()),
-                creditAccounts, callerId));
+                costs, callerId));
     }
 
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(

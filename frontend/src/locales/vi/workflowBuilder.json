@@ -370,6 +370,35 @@
     "failed": "Không kiểm tra được quy trình có chạy được không",
     "retry": "Thử lại"
   },
+  "pin": {
+    "group": "Chọn model",
+    "default": "Mặc định",
+    "byTier": "Theo hạng",
+    "byModel": "Model cụ thể",
+    "tier": "Hạng",
+    "model": "Model",
+    "choose": "Chọn một model",
+    "chooseTier": "Chọn một hạng",
+    "switchedOff": "{{value}} (đã tắt)",
+    "tierName": {
+      "cheap": "Rẻ",
+      "standard": "Tiêu chuẩn",
+      "premium": "Cao cấp"
+    },
+    "unused": "Model đã ghim không được dùng cho loại bước này.",
+    "remove": "Gỡ bỏ"
+  },
+  "price": {
+    "step_one": "Khoảng {{count}} tín dụng mỗi lượt",
+    "step_other": "Khoảng {{count}} tín dụng mỗi lượt",
+    "tokenNote": "Tính theo token thực tế nên chi phí thật có thể khác.",
+    "none": "Chưa có giá ước tính",
+    "failed": "–",
+    "total_one": "Ước tính mỗi lượt chạy: khoảng {{count}} tín dụng",
+    "total_other": "Ước tính mỗi lượt chạy: khoảng {{count}} tín dụng",
+    "partial_one": "Ước tính mỗi lượt chạy: ít nhất {{credits}} tín dụng + {{count}} bước chưa rõ giá",
+    "partial_other": "Ước tính mỗi lượt chạy: ít nhất {{credits}} tín dụng + {{count}} bước chưa rõ giá"
+  },
   "publish": {
     "publish": "Xuất bản",
     "unpublish": "Hủy xuất bản",

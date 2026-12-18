@@ -6,7 +6,9 @@ import type { WorkflowReadinessResponse, WorkflowResponse } from '@flow-cortex/a
 import { useModalDialog } from '../../lib/useModalDialog';
 import { builderUpdateWorkflow } from './builderApi';
 import { invalidateWorkflow } from './builderKeys';
+import { totalText } from './estimateTotalText';
 import { READINESS_ID } from './ReadinessChecklist';
+import { useWorkflowEstimate, type EstimateRead } from './useWorkflowEstimate';
 import { draftChangeCount, pointerVersion, useDraftDiff } from './useDraftDiff';
 import { HalfPublishedError, useSaveAndPublish } from './useSaveAndPublish';
 import { UnsavedEditsError, UnsavedEditsList, type UnsavedLine } from './UnsavedEditsList';
@@ -125,6 +127,21 @@ function useRequest(onDone: () => void) {
   return { attempt, busy, action, failed, setFailed, savedVersion, unsaved };
 }
 
+/**
+ * What the dialog says a run costs: the builder's own estimate, so both show one number. A complete estimate
+ * reads "A run costs about N credits", a partial one as the builder total does (a lower bound). While the read
+ * is pending or failed the workflow's own `estimatedCredits` stands in; credits off says nothing.
+ */
+function costLine(t: TFunction, read: EstimateRead, fallback: number | null | undefined): string | null {
+  if (read.kind === 'off') return null;
+  if (read.kind === 'ready') {
+    return read.estimate.complete
+      ? t('workflowBuilder.publish.cost', { count: read.estimate.totalCredits })
+      : totalText(t, read.estimate);
+  }
+  return typeof fallback === 'number' ? t('workflowBuilder.publish.cost', { count: fallback }) : null;
+}
+
 interface DialogBodyProps {
   readonly published: boolean;
   readonly differs: boolean;
@@ -132,7 +149,8 @@ interface DialogBodyProps {
   readonly visibility: WorkflowResponse['visibility'];
   /** The line saying which version members will run. */
   readonly runs: string;
-  readonly credits: number | null | undefined;
+  /** The cost line, the same sentence the builder total shows; `null` when there is nothing to say (credits off). */
+  readonly cost: string | null;
 }
 
 /** What the dialog says before the buttons: the unpublish warning, or the visibility, the version and the cost. */
@@ -142,7 +160,7 @@ function DialogBody({
   pointed,
   visibility,
   runs,
-  credits,
+  cost,
 }: Readonly<DialogBodyProps>) {
   const { t } = useTranslation();
   if (published) {
@@ -161,9 +179,7 @@ function DialogBody({
         })}
       </p>
       <p>{runs}</p>
-      {typeof credits === 'number' && (
-        <p>{t('workflowBuilder.publish.cost', { count: credits })}</p>
-      )}
+      {cost !== null && <p>{cost}</p>}
     </>
   );
 }
@@ -276,7 +292,7 @@ export function PublishControl({
   const known = readiness.data !== undefined;
   const blocked = !published && !(known && readiness.data?.ready);
   const reason = published ? null : blockReason(t, readiness.isError || !known, faults);
-  const credits = workflow.estimatedCredits;
+  const cost = costLine(t, useWorkflowEstimate(workflow.id ?? ''), workflow.estimatedCredits);
   // A pointer and a draft that moved past it: the owner chooses between the saved version and a new one.
   const differs =
     pointed !== null && diff.data != null && (draftChangeCount(diff.data) > 0 || pending);
@@ -365,7 +381,7 @@ export function PublishControl({
           pointed={pointed}
           visibility={workflow.visibility}
           runs={runsText(t, hasPointer, pointed, diff.isPending)}
-          credits={credits}
+          cost={cost}
         />
         {failed && <PublishFailure stage={failed} unsaved={unsaved} version={savedVersion} />}
         <DialogActions

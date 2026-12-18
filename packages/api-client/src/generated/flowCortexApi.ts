@@ -4533,11 +4533,13 @@ export interface WorkflowEstimateStep {
   stepId: string;
   stepOrder: number;
   type: string;
-  credits: number;
+  /** @nullable */
+  credits: number | null;
 }
 
 export interface WorkflowEstimate {
   totalCredits: number;
+  complete: boolean;
   steps: WorkflowEstimateStep[];
 }
 

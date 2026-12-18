@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.WorkflowExamples;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -33,9 +34,11 @@ class WorkflowExamplesController {
     private final WorkflowExamples examples;
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
 
     WorkflowExamplesController(WorkflowExamples examples, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts) {
+            CreditAccounts creditAccounts, WorkflowCostEstimator costs) {
+        this.costs = costs;
         this.examples = examples;
         this.currentUserResolver = currentUserResolver;
         this.creditAccounts = creditAccounts;
@@ -66,6 +69,6 @@ class WorkflowExamplesController {
             @PathVariable String exampleId, Locale locale) {
         UUID ownerId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(
-                examples.instantiate(ownerId, exampleId, locale), creditAccounts, ownerId));
+                examples.instantiate(ownerId, exampleId, locale), costs, ownerId));
     }
 }

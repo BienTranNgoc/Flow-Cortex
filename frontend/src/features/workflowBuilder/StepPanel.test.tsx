@@ -2,7 +2,13 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { AUTOSAVE_DELAY_MS } from './useAutosave';
-import { problem, snapshotStepTypes, stubBuilderApi, writes } from './builderTestKit';
+import {
+  pinnableStepTypes,
+  problem,
+  snapshotStepTypes,
+  stubBuilderApi,
+  writes,
+} from './builderTestKit';
 import { WorkflowBuilderPage } from './WorkflowBuilderPage';
 
 const STEPS = [
@@ -371,5 +377,161 @@ describe('StepPanel settings form', () => {
     expect(configField()).toHaveValue(JSON.stringify({ profile: 'fast' }, null, 2));
     expect(screen.getByText('Advanced').closest('details')).toHaveAttribute('open');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('StepPanel pin control', () => {
+  const ask = (config?: Record<string, unknown>) => ({
+    id: 'l',
+    type: 'llm.text',
+    name: 'Write',
+    config: { prompt: 'Hi', ...config },
+  });
+  const field = (name: string) => screen.getByRole('textbox', { name });
+  const choices = () => screen.queryByRole('radiogroup', { name: 'Model selection' });
+  const choice = (name: string) => screen.getByRole('radio', { name });
+  const modelSelect = () => screen.getByRole('combobox', { name: 'Model' });
+
+  it('offers Default, By tier and Specific model for llm.text, Default selected without a pin', async () => {
+    stubBuilderApi({ steps: [ask()], stepTypes: pinnableStepTypes() });
+    await openPanel('Write');
+
+    expect(choices()).toBeInTheDocument();
+    expect(choice('Default')).toBeChecked();
+    expect(choice('By tier')).not.toBeChecked();
+    expect(choice('Specific model')).not.toBeChecked();
+    expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
+  });
+
+  it('shows a required model list for image.gen, without a Default choice', async () => {
+    stubBuilderApi({
+      steps: [{ id: 'i', type: 'image.gen', name: 'Draw', config: { prompt: 'A cat' } }],
+      stepTypes: pinnableStepTypes(),
+    });
+    await openPanel('Draw');
+
+    expect(choices()).toBeNull();
+    expect(modelSelect()).toBeRequired();
+    expect(
+      within(modelSelect())
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('value')),
+    ).toEqual(['', 'imagen-4', 'ideogram-v3-turbo']);
+    expect(screen.queryByRole('radio', { name: 'Default' })).toBeNull();
+  });
+
+  it('shows no control for a type without pin options', async () => {
+    stubBuilderApi({
+      steps: [{ id: 't', type: 'translate', name: 'Translate' }],
+      stepTypes: pinnableStepTypes(),
+    });
+    await openPanel('Translate');
+
+    expect(choices()).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
+    expect(screen.queryByText(/not used by this step type/)).toBeNull();
+  });
+
+  it('sends one save with the model and no tier when a model replaces a tier, keeping the other keys', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [ask({ tier: 'standard' })],
+      stepTypes: pinnableStepTypes(),
+    });
+    const user = await openPanel('Write');
+    expect(choice('By tier')).toBeChecked();
+
+    await user.click(choice('Specific model'));
+    await user.selectOptions(modelSelect(), 'gemini-flash');
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({ config: { prompt: 'Hi', model: 'gemini-flash' } });
+  });
+
+  it('sends the tier and no model when a tier replaces a model', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [ask({ model: 'gemini-pro' })],
+      stepTypes: pinnableStepTypes(),
+    });
+    const user = await openPanel('Write');
+
+    await user.click(choice('By tier'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tier' }), 'cheap');
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({ config: { prompt: 'Hi', tier: 'cheap' } });
+  });
+
+  it('removes both keys when Default is chosen', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [ask({ model: 'gemini-pro' })],
+      stepTypes: pinnableStepTypes(),
+    });
+    const user = await openPanel('Write');
+
+    await user.click(choice('Default'));
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({ config: { prompt: 'Hi' } });
+  });
+
+  it('keeps a pin the form edits would otherwise drop: a pin change then a field edit send both', async () => {
+    const { calls } = stubBuilderApi({ steps: [ask()], stepTypes: pinnableStepTypes() });
+    const user = await openPanel('Write');
+
+    await user.click(choice('Specific model'));
+    await user.selectOptions(modelSelect(), 'gemini-pro');
+    await user.click(save());
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({ config: { prompt: 'Hi', model: 'gemini-pro' } });
+
+    // The form was restarted from the new pin, so a field edit does not bring the old config back.
+    await user.type(field('Prompt'), '!');
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(2));
+    expect(writes(calls)[1]?.body).toEqual({ config: { prompt: 'Hi!', model: 'gemini-pro' } });
+  });
+
+  it('shows a switched-off model with the mark, and keeps it on an unrelated save', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [ask({ model: 'gemini-retired' })],
+      stepTypes: pinnableStepTypes(),
+    });
+    const user = await openPanel('Write');
+
+    expect(choice('Specific model')).toBeChecked();
+    expect(modelSelect()).toHaveValue('gemini-retired');
+    expect(
+      within(modelSelect()).getByRole('option', { name: 'gemini-retired (switched off)' }),
+    ).toBeInTheDocument();
+
+    await user.type(field('Prompt'), '!');
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]?.body).toEqual({
+      config: { prompt: 'Hi!', model: 'gemini-retired' },
+    });
+  });
+
+  it('explains a pin on a type that does not use one, and Remove sends one save without it', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [{ id: 't', type: 'translate', name: 'Translate', config: { model: 'gemini-pro' } }],
+      stepTypes: pinnableStepTypes(),
+    });
+    const user = await openPanel('Translate');
+
+    expect(screen.getByText('The pinned model is not used by this step type.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(save());
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(JSON.stringify(writes(calls)[0]?.body)).not.toMatch(/model|tier/);
+    await waitFor(() =>
+      expect(screen.queryByText('The pinned model is not used by this step type.')).toBeNull(),
+    );
   });
 });
