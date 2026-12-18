@@ -314,7 +314,7 @@ public class RunResumption {
         List<RunStep> reusedSteps = steps.stream().filter(step -> step.getStepOrder() < from).toList();
         List<RunStep> tail = steps.stream().filter(step -> step.getStepOrder() >= from).toList();
         requireAvailableToRun(tail);
-        runStartGuards.checkDefs(callerId, original.getWorkflowId(), tail.stream()
+        runStartGuards.checkNewRunDefs(callerId, original.getWorkflowId(), tail.stream()
                 .map(step -> new StepDef(step.getStepOrder(), step.getType(), step.getType(), step.getConfig(),
                         step.getInputRef()))
                 .toList(), new StartContext(acknowledgeCost));

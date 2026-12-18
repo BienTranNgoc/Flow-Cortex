@@ -313,6 +313,12 @@ services:
       FLOWCORTEX_AD_VIDEO_ENABLED: ${FLOWCORTEX_AD_VIDEO_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}}
       FLOWCORTEX_AD_VIDEO_MC_ENABLED: ${FLOWCORTEX_AD_VIDEO_MC_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}}
       AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
+      # Clip guard (only active when VIDEO_PROVIDER=h3): region block by client IP and a
+      # per-user daily run limit. Without the country file everyone is allowed.
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
+      FLOWCORTEX_GEOIP_DB_PATH: /geoip/country.mmdb
+      FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:-}
+      FLOWCORTEX_CLIP_GUARD_DAILY_RUNS: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:-5}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}
@@ -577,6 +583,9 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    # IP-to-country file for the clip guard; see .env.example. A missing file is not an error.
+    volumes:
+      - ${FLOWCORTEX_GEOIP_DIR:-./data/geoip}:/geoip:ro
     # The probe Docker uses to gate the frontend below. On 8080, not 8081: the
     # management port can answer while the API port is broken.
     healthcheck:

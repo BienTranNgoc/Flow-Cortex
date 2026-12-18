@@ -242,6 +242,7 @@ class WorkflowsController {
     // springdoc's undecorated default (runtime status is already 200 via ResponseEntity.ok).
     @ApiResponse(responseCode = "410", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(value = "/{id}/runs", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)

@@ -85,6 +85,7 @@ class RunsController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @PostMapping(value = "/{id}/steps/{stepId}/retry", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
     ResponseEntity<RunResponse> retryRunStep(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
@@ -125,6 +126,7 @@ class RunsController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @PostMapping(value = "/{id}/steps/{stepId}/execute", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
     ResponseEntity<RunResponse> executeRunStep(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
@@ -179,6 +181,7 @@ class RunsController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @PostMapping(value = "/{id}/retry", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
     ResponseEntity<RunResponse> retryRun(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,

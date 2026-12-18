@@ -1,8 +1,11 @@
 package com.flowcortex.workflow.web.advideo;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.ClipAvailability;
+import com.flowcortex.workflow.api.ClipAvailabilityReader;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
+import com.flowcortex.workflow.web.ClipGuardProblems;
 import com.flowcortex.workflow.web.CurrentUserResolver;
 import com.flowcortex.workflow.web.IdempotencyKey;
 import com.flowcortex.workflow.web.RunResponse;
@@ -11,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,27 +36,34 @@ class AdVideosController {
     private final AdVideoPresetCatalog presetCatalog;
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
+    private final ClipAvailabilityReader clipAvailability;
 
     AdVideosController(AdVideoService adVideos, AdVideoPresetCatalog presetCatalog,
-            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts) {
+            CurrentUserResolver currentUserResolver, CreditAccounts creditAccounts,
+            ClipAvailabilityReader clipAvailability) {
         this.adVideos = adVideos;
         this.presetCatalog = presetCatalog;
         this.currentUserResolver = currentUserResolver;
         this.creditAccounts = creditAccounts;
+        this.clipAvailability = clipAvailability;
     }
 
     record TemplatesResponse(
             List<AdVideoPresetCatalog.TemplateSpec> templates,
             List<AdVideoPresetCatalog.McPreset> mcPresets,
-            List<AdVideoPresetCatalog.BackgroundPreset> backgroundPresets) {
+            List<AdVideoPresetCatalog.BackgroundPreset> backgroundPresets,
+            ClipAvailability clipAvailability) {
     }
 
+    /** Public, so a caller without a token is judged by region alone. */
     @GetMapping(value = "/templates", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TemplatesResponse> listTemplates() {
+    ResponseEntity<TemplatesResponse> listTemplates(@AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = jwt == null ? null : currentUserResolver.require(jwt);
         return ResponseEntity.ok(new TemplatesResponse(
                 presetCatalog.templates(creditAccounts),
                 presetCatalog.mcPresets(),
-                presetCatalog.backgroundPresets()));
+                presetCatalog.backgroundPresets(),
+                clipAvailability.forOwner(ownerId)));
     }
 
     @GetMapping(value = "/presets/{category}/{id}", produces = MediaType.IMAGE_JPEG_VALUE)
@@ -63,6 +75,9 @@ class AdVideosController {
                 .body(bytes);
     }
 
+    // @ResponseStatus keeps the documented 200: a declared @ApiResponse otherwise suppresses springdoc's default one.
+    @ClipGuardProblems
+    @ResponseStatus(HttpStatus.OK)
     @PostMapping(value = "/runs", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RunResponse> startAdVideoRun(@AuthenticationPrincipal Jwt jwt,
@@ -96,6 +111,8 @@ class AdVideosController {
                 adVideos.reopenScriptReview(runId, ownerId), creditAccounts));
     }
 
+    @ClipGuardProblems
+    @ResponseStatus(HttpStatus.OK)
     @PostMapping(value = "/runs/{runId}/redo", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<RunResponse> redoAdVideoSteps(@AuthenticationPrincipal Jwt jwt,

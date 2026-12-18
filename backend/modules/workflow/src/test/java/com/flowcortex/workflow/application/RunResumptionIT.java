@@ -797,7 +797,7 @@ class RunResumptionIT {
         resumption.retryRun(seed.ownerId(), seed.runId(), null, true);
 
         ArgumentCaptor<List<StepDef>> defs = ArgumentCaptor.forClass(List.class);
-        verify(runStartGuards).checkDefs(eq(seed.ownerId()), eq(run(seed).getWorkflowId()), defs.capture(),
+        verify(runStartGuards).checkNewRunDefs(eq(seed.ownerId()), eq(run(seed).getWorkflowId()), defs.capture(),
                 eq(new StartContext(true)));
         assertThat(defs.getValue()).extracting(StepDef::order).containsExactly(2, 3);
     }

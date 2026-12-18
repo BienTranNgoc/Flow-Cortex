@@ -231,7 +231,7 @@ class BatchDispatcher {
         private boolean unavailableCleared(BatchRun batch) {
             try {
                 Workflow workflow = preflight.resolve(batch.getOwnerId(), batch.getWorkflowId());
-                preflight.checkSteps(batch.getOwnerId(), workflow, batch.isAcknowledgeCost());
+                preflight.checkStepsWithoutClaim(batch.getOwnerId(), workflow, batch.isAcknowledgeCost());
                 return true;
             } catch (RuntimeException refusal) {
                 BatchRefusals.Outcome outcome = BatchRefusals.classify(refusal, 0);

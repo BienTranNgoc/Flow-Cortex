@@ -31,7 +31,16 @@ public class RunStartGuards {
     }
 
     public void check(UUID ownerId, UUID workflowId, List<WorkflowStep> steps, StartContext context) {
-        checkDefs(ownerId, workflowId, defsOf(steps), context);
+        checkNewRunDefs(ownerId, workflowId, defsOf(steps), context);
+    }
+
+    /** Applies the clip region block alone, for a schedule being saved or enabled; takes no daily place. */
+    void checkRegion(UUID ownerId, List<WorkflowStep> steps) {
+        List<StepDef> defs = defsOf(steps);
+        guards.stream()
+                .filter(ClipProviderRunStartGuard.class::isInstance)
+                .map(ClipProviderRunStartGuard.class::cast)
+                .forEach(guard -> guard.checkRegion(ownerId, defs));
     }
 
     /** Runs only the readiness guard: whether the steps can start at all, with no cost or ownership check. */
@@ -43,8 +52,16 @@ public class RunStartGuards {
                 .forEach(guard -> guard.check(ownerId, workflowId, defs, context));
     }
 
-    /** Runs every guard over {@code defs}, which may be only the steps a run retry re-executes. */
+    /**
+     * Runs every guard over {@code defs}, the steps a retry re-executes inside a run that already holds its place of
+     * the daily clip allowance, so that guard only checks.
+     */
     void checkDefs(UUID ownerId, UUID workflowId, List<StepDef> defs, StartContext context) {
+        ClipClaimMode.CHECK_ONLY.around(() -> checkNewRunDefs(ownerId, workflowId, defs, context));
+    }
+
+    /** Runs every guard over {@code defs} for a run about to be created, which takes its place of the daily allowance. */
+    void checkNewRunDefs(UUID ownerId, UUID workflowId, List<StepDef> defs, StartContext context) {
         for (RunStartGuard guard : guards) {
             guard.check(ownerId, workflowId, defs, context);
         }
@@ -56,7 +73,8 @@ public class RunStartGuards {
      */
     public void checkSingleStep(UUID ownerId, UUID workflowId, List<WorkflowStep> allSteps, WorkflowStep targetStep,
             StartContext context) {
-        checkSubset(ownerId, workflowId, allSteps, List.of(targetStep), context);
+        ClipClaimMode.CHECK_ONLY.around(
+                () -> checkSubset(ownerId, workflowId, allSteps, List.of(targetStep), context));
     }
 
     /**
@@ -88,7 +106,7 @@ public class RunStartGuards {
                 .toList();
     }
 
-    private static List<StepDef> defsOf(List<WorkflowStep> steps) {
+    static List<StepDef> defsOf(List<WorkflowStep> steps) {
         return steps.stream()
                 .map(step -> new StepDef(step.getStepOrder(), step.getName(), step.getType(), step.getConfig(),
                         step.getInputRef()))

@@ -133,6 +133,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           content:
@@ -2366,6 +2372,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Created
           headers:
@@ -2410,6 +2422,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -2500,6 +2518,12 @@ paths:
       responses:
         "410":
           description: Gone
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -3687,6 +3711,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -3810,6 +3840,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -3955,6 +3991,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -8050,6 +8092,12 @@ paths:
               $ref: "#/components/schemas/AdVideoRunRequest"
         required: true
       responses:
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -8118,6 +8166,12 @@ paths:
               $ref: "#/components/schemas/RedoAdVideoRequest"
         required: true
       responses:
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -26200,6 +26254,22 @@ components:
           type: string
         resourcePath:
           type: string
+    ClipAvailability:
+      type: object
+      properties:
+        available:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - REGION
+          - DAILY_LIMIT
+        limit:
+          type: integer
+          format: int32
+        reopensAt:
+          type: string
+          format: date-time
     McPreset:
       type: object
       properties:
@@ -26250,6 +26320,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackgroundPreset"
+        clipAvailability:
+          $ref: "#/components/schemas/ClipAvailability"
     Metadata:
       type: object
       properties:
