@@ -1,4 +1,5 @@
 import { Info, Plus, UploadSimple, X } from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
 import {
   useEffect,
   useId,
@@ -9,10 +10,32 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAX_IMAGES, type ImageProblem } from './adVideoUpload';
+import {
+  MAX_IMAGES,
+  type ImageProblem,
+  type ImageRejection,
+  type PickImagesResult,
+} from './adVideoUpload';
+import { ImageFeedbackToast } from './ImageFeedbackToast';
 
 export type ImageError =
-  { kind: 'check'; problem: ImageProblem } | { kind: 'server'; message: string };
+  | { kind: 'check'; problem: ImageProblem }
+  | { kind: 'server'; message: string };
+
+export function rejectionReasonText(rejection: ImageRejection, maxImages: number, t: TFunction): string {
+  switch (rejection.reason) {
+    case 'invalid_type':
+      return t('workflow.adVideo.imageFeedback.reasonInvalidType');
+    case 'empty_file':
+      return t('workflow.adVideo.imageFeedback.reasonEmpty');
+    case 'too_large':
+      return t('workflow.adVideo.imageFeedback.reasonTooLarge', { max: rejection.maxMb ?? 10 });
+    case 'duplicate':
+      return t('workflow.adVideo.imageFeedback.reasonDuplicate');
+    case 'limit_exceeded':
+      return t('workflow.adVideo.imageFeedback.reasonLimit', { max: maxImages });
+  }
+}
 
 interface ProductImageDropzoneProps {
   files: File[];
@@ -20,6 +43,8 @@ interface ProductImageDropzoneProps {
   dragOver: boolean;
   disabled: boolean;
   imageError: ImageError | null;
+  pickFeedback?: PickImagesResult | null;
+  onDismissFeedback?: () => void;
   restoringImages: boolean;
   unrestoredImages: number;
   fileInputRef: RefObject<HTMLInputElement>;
@@ -36,6 +61,8 @@ export function ProductImageDropzone({
   dragOver,
   disabled,
   imageError,
+  pickFeedback = null,
+  onDismissFeedback,
   restoringImages,
   unrestoredImages,
   fileInputRef,
@@ -46,12 +73,18 @@ export function ProductImageDropzone({
   onClearImage,
 }: Readonly<ProductImageDropzoneProps>) {
   const { t } = useTranslation();
+  const hasFeedback = Boolean(pickFeedback && pickFeedback.rejected.length > 0);
+  let imageProblemId: string | undefined;
+  if (imageError) {
+    imageProblemId = 'product-images-problem';
+  } else if (hasFeedback) {
+    imageProblemId = 'product-images-feedback';
+  }
   const imageHelpId = useId();
   const imageHelpRef = useRef<HTMLSpanElement>(null);
   const [imageHelp, setImageHelp] = useState<'hover' | 'pinned' | null>(null);
   const imageHelpOpen = imageHelp !== null;
   const uploadHint = t('workflow.adVideo.dropzoneHint');
-  const imageProblemId = imageError ? 'product-images-problem' : undefined;
   // The error already states the format rule, so it replaces the help note instead of repeating it.
   const imageDescription = imageProblemId ?? imageHelpId;
 
@@ -123,12 +156,22 @@ export function ProductImageDropzone({
         </div>
       </div>
       <div
-        className={dragOver ? 'pv-dropzone pv-dropzone--active' : 'pv-dropzone'}
+        className={[
+          'pv-dropzone',
+          dragOver ? 'pv-dropzone--active' : '',
+          imageError ? 'pv-dropzone--invalid' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onDragOver={(event) => {
           event.preventDefault();
           onDragOverChange(true);
         }}
-        onDragLeave={() => onDragOverChange(false)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            onDragOverChange(false);
+          }
+        }}
         onDrop={onDrop}
       >
         <input
@@ -146,6 +189,7 @@ export function ProductImageDropzone({
         />
         {files.length === 0 ? (
           <button
+            id="product-images-trigger"
             type="button"
             className="pv-dropzone-empty"
             disabled={disabled}
@@ -207,6 +251,11 @@ export function ProductImageDropzone({
           </ul>
         )}
       </div>
+      <ImageFeedbackToast
+        id="product-images-feedback"
+        feedback={pickFeedback}
+        onDismiss={onDismissFeedback}
+      />
       {imageError && (
         <div id="product-images-problem" className="field-error" role="alert">
           <p>

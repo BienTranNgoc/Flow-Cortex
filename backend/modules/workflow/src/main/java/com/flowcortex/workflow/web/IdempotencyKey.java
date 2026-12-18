@@ -3,16 +3,16 @@ package com.flowcortex.workflow.web;
 import com.flowcortex.shared.web.LocalizedMessage;
 
 /** The optional {@code Idempotency-Key} header of a review decision: 1-80 characters once trimmed. */
-final class IdempotencyKey {
+public final class IdempotencyKey {
 
-    static final String HEADER = "Idempotency-Key";
+    public static final String HEADER = "Idempotency-Key";
     static final int MAX_CHARS = 80;
 
     private IdempotencyKey() {
     }
 
     /** The header trimmed, or null when none was sent; a blank or over-long one is refused. */
-    static String parse(String header) {
+    public static String parse(String header) {
         if (header == null) {
             return null;
         }

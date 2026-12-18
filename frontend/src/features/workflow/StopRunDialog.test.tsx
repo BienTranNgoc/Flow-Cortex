@@ -6,7 +6,7 @@ import { stubModalDialog } from '../../test/modalDialog';
 import { StopRunDialog } from './StopRunDialog';
 
 const TEXT =
-  "The current step will finish, then the run stops. Remaining steps won't run and won't be charged. Results of finished steps are kept.";
+  "The running step will be stopped as soon as possible. Remaining steps won't run and won't be charged. Results of finished steps are kept.";
 
 interface HarnessProps {
   chargedCredits?: number | null | undefined;
@@ -137,7 +137,7 @@ describe('StopRunDialog', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Dừng quy trình này?' });
 
       expect(dialog).toHaveTextContent(
-        'Bước hiện tại sẽ chạy xong, sau đó lượt chạy dừng lại. Các bước còn lại sẽ không chạy và không bị tính phí. Kết quả của các bước đã xong vẫn được giữ lại.',
+        'Bước đang chạy sẽ được yêu cầu dừng ngay khi có thể. Các bước còn lại sẽ không chạy và không bị tính phí. Kết quả của các bước đã xong vẫn được giữ lại.',
       );
       expect(dialog).toHaveTextContent('Đã tính cho lượt chạy này: 1.500 Credit');
       expect(screen.getByRole('button', { name: 'Tiếp tục chạy' })).toHaveFocus();

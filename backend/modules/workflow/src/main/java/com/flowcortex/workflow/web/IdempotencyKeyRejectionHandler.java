@@ -15,18 +15,19 @@ import org.springframework.web.servlet.LocaleResolver;
 
 /**
  * A malformed {@code Idempotency-Key} renders like a field validation failure naming the header.
- * Ordered first: the shared handler's catch-all would otherwise turn it into a 500.
+ * Ordered first: the shared handler's catch-all would otherwise turn it into a 500. Covers every
+ * controller under this package that parses the header (review decisions and the Ad Video start).
  */
-@RestControllerAdvice(assignableTypes = ReviewTasksController.class)
+@RestControllerAdvice(basePackages = "com.flowcortex.workflow.web")
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class IdempotencyKeyRejectionHandler {
+public class IdempotencyKeyRejectionHandler {
 
     private static final URI VALIDATION_FAILED = URI.create("https://flow-cortex.dev/problems/validation-failed");
 
     private final MessageSource messages;
     private final LocaleResolver localeResolver;
 
-    IdempotencyKeyRejectionHandler(MessageSource messages, LocaleResolver localeResolver) {
+    public IdempotencyKeyRejectionHandler(MessageSource messages, LocaleResolver localeResolver) {
         this.messages = messages;
         this.localeResolver = localeResolver;
     }

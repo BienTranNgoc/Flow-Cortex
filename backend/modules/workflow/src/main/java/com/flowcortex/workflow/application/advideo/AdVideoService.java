@@ -185,7 +185,8 @@ public class AdVideoService implements AdVideoRuns {
             UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
         AdVideoDraft validated = AdVideoDraft.of(draft.productName(), draft.description(), draft.cta(),
                 draft.price(), draft.promotion(), draft.aspectRatio(), draft.templateId(), draft.voiceGender(),
-                draft.mcPresetId(), draft.backgroundPresetId(), draft.sceneNote(), draft.audioMode());
+                draft.mcPresetId(), draft.backgroundPresetId(), draft.sceneNote(), draft.audioMode(),
+                draft.autoApprove());
         AdVideoDraft.requireUploads(uploadIds);
         return startRun(ownerId, validated, uploadIds, mcUploadId, backgroundUploadId, acknowledgeCost, requestKey);
     }

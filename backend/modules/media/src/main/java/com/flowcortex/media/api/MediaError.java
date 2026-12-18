@@ -23,6 +23,7 @@ public record MediaError(@NotNull Code code, @NotNull String message, @NotNull B
         NO_AUDIO_STREAM("no_audio_stream"),
         SPEECH_TOO_LONG("speech_too_long"),
         SIBLING_FAILED("sibling_failed"),
+        RUN_CANCELLED("run_cancelled"),
         SEPARATION_FAILED("separation_failed"),
         DIARIZATION_FAILED("diarization_failed"),
         BEAT_DETECTION_FAILED("beat_detection_failed"),

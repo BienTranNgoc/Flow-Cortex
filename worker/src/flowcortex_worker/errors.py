@@ -18,6 +18,7 @@ ErrorCode = Literal[
     "no_audio_stream",
     "speech_too_long",
     "sibling_failed",
+    "run_cancelled",
     "separation_failed",
     "diarization_failed",
     "beat_detection_failed",

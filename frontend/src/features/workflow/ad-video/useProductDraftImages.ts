@@ -74,19 +74,6 @@ function readInitialImages(state: unknown): DraftImage[] {
     .slice(0, MAX_IMAGES);
 }
 
-export function mergeUniqueFiles(current: File[], incoming: File[]): File[] {
-  const seen = new Set(current.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
-  const merged = [...current];
-  for (const file of incoming) {
-    const key = `${file.name}:${file.size}:${file.lastModified}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      merged.push(file);
-    }
-  }
-  return merged;
-}
-
 export function useObjectUrl(file: File | null): string | null {
   const url = useMemo(() => {
     if (!file || typeof URL.createObjectURL !== 'function') return null;

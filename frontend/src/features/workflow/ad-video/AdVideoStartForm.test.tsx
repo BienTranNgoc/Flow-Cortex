@@ -179,10 +179,12 @@ describe('AdVideoStartForm', () => {
     expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
 
     await user.upload(picker, [image('extra.png')]);
-    expect(screen.getByText('At most 3 images per run.')).toBeInTheDocument();
+    expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
+    expect(screen.getByText('extra.png')).toBeInTheDocument();
+    expect(screen.getByText('exceeds the maximum of 3 photo(s)')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove extra.png' }));
-    expect(screen.queryByText('At most 3 images per run.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Dismiss image notice' }));
+    expect(screen.queryByText('extra.png')).not.toBeInTheDocument();
     expect(screen.getByText('3 / 3 photos')).toBeInTheDocument();
   });
 
@@ -259,11 +261,8 @@ describe('AdVideoStartForm', () => {
 
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
-    const addPhoto = await screen.findByRole('button', { name: 'Add photo' });
-    // The error replaces the help note, so the format rule is announced once.
-    expect(addPhoto).toHaveAccessibleDescription('Use .jpg, .jpeg, .png or .webp.');
-    expect(screen.getByLabelText(/Product image/)).toHaveAccessibleDescription(
-      'Use .jpg, .jpeg, .png or .webp.',
+    expect(await screen.findByRole('button', { name: /Drag & drop|Choose photos/i })).toHaveAccessibleDescription(
+      /holiday\.avi.*unsupported format/,
     );
   });
 
@@ -300,6 +299,10 @@ describe('AdVideoStartForm', () => {
     await user.upload(screen.getByLabelText(/Product image/), [image('front.png')]);
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(await screen.findByText('Product name is required.')).toBeInTheDocument();
+    expect(screen.getByText('Description is required.')).toBeInTheDocument();
+    expect(screen.getByText('Missing required fields')).toBeInTheDocument();
+    expect(screen.getByLabelText('Product name *')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Description *')).toHaveAttribute('aria-invalid', 'true');
 
     await user.type(screen.getByLabelText('Product name *'), 'Bình giữ nhiệt');
     expect(screen.queryByText('Product name is required.')).not.toBeInTheDocument();
@@ -322,7 +325,10 @@ describe('AdVideoStartForm', () => {
 
     await user.upload(screen.getByLabelText(/Product image/), [image('holiday.avi')]);
 
-    expect(screen.getByText('Use .jpg, .jpeg, .png or .webp.')).toBeInTheDocument();
+    expect(screen.getByText('holiday.avi')).toBeInTheDocument();
+    expect(
+      screen.getByText('unsupported format (use .jpg, .jpeg, .png, or .webp)'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });
@@ -336,11 +342,8 @@ describe('AdVideoStartForm', () => {
       image('huge.png', 11 * 1024 * 1024),
     ]);
 
-    expect(
-      screen.getByText(
-        'Files of this type must be at most 10 MB. Accepted: .jpg, .jpeg, .png, .webp.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('huge.png')).toBeInTheDocument();
+    expect(screen.getByText('exceeds the 10 MB size limit')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create video' }));
     expect(sent(calls)).toEqual([]);
   });
@@ -369,6 +372,22 @@ describe('AdVideoStartForm', () => {
       templateId: 'showroom-v1',
       voiceGender: 'male',
     });
+  });
+
+  it('sends autoApprove: true when Auto-approve mode is selected', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm();
+    await fillRequired(user);
+
+    await user.click(screen.getByRole('radio', { name: 'Auto-approve' }));
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+
+    expect(await screen.findByText('Ad video run r1')).toBeInTheDocument();
+    const start = sent(calls).find((call) => call.path === '/api/v1/ad-videos/runs')!;
+    expect(start.body).toMatchObject({ autoApprove: true });
   });
 
   it('disables mc-v1 by default until enabled by catalog', async () => {

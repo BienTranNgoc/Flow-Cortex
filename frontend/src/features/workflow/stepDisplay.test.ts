@@ -512,4 +512,34 @@ describe('ad video step labels', () => {
     expect(stateWord('stopped', viT)).toBe('Đã dừng');
     expect(defaultStep(steps, 'error')?.id).toBe('s6');
   });
+
+  it('maps run_cancelled and error steps on a cancelled run to stopped state', () => {
+    const cancelledStep = step({
+      id: 's5',
+      stepOrder: 5,
+      type: 'generate_video',
+      status: 'error',
+      errorCode: 'run_cancelled',
+    });
+    const reapedOnCancelledRun = step({
+      id: 's5b',
+      stepOrder: 5,
+      type: 'generate_video',
+      status: 'error',
+      errorCode: 'lease_expired',
+    });
+    const nextStep = step({
+      id: 's6',
+      stepOrder: 6,
+      type: 'render_video',
+      status: 'skipped',
+    });
+
+    expect(stepState(cancelledStep, [cancelledStep, nextStep], 'cancelling')).toBe('stopped');
+    expect(stepState(cancelledStep, [cancelledStep, nextStep], 'cancelled')).toBe('stopped');
+    expect(stepState(reapedOnCancelledRun, [reapedOnCancelledRun, nextStep], 'cancelled')).toBe(
+      'stopped',
+    );
+    expect(edgeState(cancelledStep, nextStep)).toBe('pending');
+  });
 });

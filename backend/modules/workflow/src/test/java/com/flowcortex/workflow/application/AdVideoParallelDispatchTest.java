@@ -474,9 +474,9 @@ class AdVideoParallelDispatchTest {
         cancellation.cancelRun(ownerId, runId);
         assertThat(run.getStatus()).isEqualTo(RunStatus.CANCELLING);
         assertThat(orderedSteps.get(6).getStatus()).isEqualTo(RunStepStatus.SKIPPED);
-        // While neither clip failed, active clips continue to settle cleanly.
+        // Active clips are instructed to cancel once the run is stopping.
         assertThat(jobControl.decide(runId, orderedSteps.get(4).getId(), 1))
-                .isEqualTo(MediaControlResponse.Decision.CONTINUE);
+                .isEqualTo(MediaControlResponse.Decision.CANCEL_RUN);
 
         advancer.onRemoteCompleted(new MediaJobCompleted(clipSuccess(orderedSteps.get(4))));
         assertThat(run.getStatus()).isEqualTo(RunStatus.CANCELLING);

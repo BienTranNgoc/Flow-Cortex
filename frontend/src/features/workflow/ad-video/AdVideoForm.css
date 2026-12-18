@@ -1199,6 +1199,12 @@
   flex: 1 1 auto;
 }
 
+.pv-input--invalid,
+.pv-textarea--invalid,
+.pv-dropzone--invalid {
+  border-color: var(--red);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pv-choice-card,
   .pv-choice-action {

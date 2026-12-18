@@ -18,8 +18,77 @@ export type MultiUploadPhase =
 
 const MIN_IMAGES = 1;
 export const MAX_IMAGES = 3;
+const IMAGE_MAX_MB = IMAGE.maxBytes / (1024 * 1024);
 
 export type ImageProblem = FileProblem;
+
+export type ImageRejectionReason =
+  | 'invalid_type'
+  | 'empty_file'
+  | 'too_large'
+  | 'duplicate'
+  | 'limit_exceeded';
+
+export interface ImageRejection {
+  fileName: string;
+  reason: ImageRejectionReason;
+  maxMb?: number;
+}
+
+export interface PickImagesResult {
+  accepted: File[];
+  addedCount: number;
+  rejected: ImageRejection[];
+  maxImages: number;
+}
+
+function fileIdentityKey(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+/**
+ * Classifies incoming image files against current selection: keeps up to `maxImages` valid
+ * unique images and records every skipped file with its specific reason.
+ */
+export function classifyPickedImages(
+  current: readonly File[],
+  incoming: readonly File[],
+  maxImages = MAX_IMAGES,
+): PickImagesResult {
+  const accepted = [...current];
+  const seen = new Set(current.map(fileIdentityKey));
+  const rejected: ImageRejection[] = [];
+  let addedCount = 0;
+
+  for (const file of incoming) {
+    if (!IMAGE.extensions.includes(extensionOf(file.name))) {
+      rejected.push({ fileName: file.name, reason: 'invalid_type' });
+      continue;
+    }
+    if (file.size < 1) {
+      rejected.push({ fileName: file.name, reason: 'empty_file' });
+      continue;
+    }
+    if (file.size > IMAGE.maxBytes) {
+      rejected.push({ fileName: file.name, reason: 'too_large', maxMb: IMAGE_MAX_MB });
+      continue;
+    }
+    const key = fileIdentityKey(file);
+    if (seen.has(key)) {
+      rejected.push({ fileName: file.name, reason: 'duplicate' });
+      continue;
+    }
+    if (accepted.length >= maxImages) {
+      rejected.push({ fileName: file.name, reason: 'limit_exceeded' });
+      continue;
+    }
+    seen.add(key);
+    accepted.push(file);
+    addedCount += 1;
+  }
+
+  return { accepted, addedCount, rejected, maxImages };
+}
 
 /** Why a picked image cannot be checked, or `null` when it may be uploaded. */
 export function imageFileProblem(file: File): ImageProblem | null {

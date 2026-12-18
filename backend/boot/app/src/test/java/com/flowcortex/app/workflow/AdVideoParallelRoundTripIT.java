@@ -157,7 +157,7 @@ class AdVideoParallelRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
-    void stoppingRunKeepsBothRunningClipsGoingUntilBothFinish() throws Exception {
+    void stoppingRunSignalsCancelRunToBothRunningClipsUntilBothSettle() throws Exception {
         ParallelRun run = startAndAdvanceToParallelClips("pv-parallel-stop");
 
         ResponseEntity<RunResponseView> cancelled = post("/api/v1/runs/" + run.runId() + "/cancel",
@@ -168,9 +168,9 @@ class AdVideoParallelRoundTripIT extends AbstractWorkflowHttpIT {
         assertThat(cancelled.getBody().steps().get(9).status()).isEqualTo("skipped");
 
         assertThat(requestControl(run.runId(), run.clip7().jobId(), 1).decision())
-                .isEqualTo(MediaControlResponse.Decision.CONTINUE);
+                .isEqualTo(MediaControlResponse.Decision.CANCEL_RUN);
         assertThat(requestControl(run.runId(), run.clip8().jobId(), 1).decision())
-                .isEqualTo(MediaControlResponse.Decision.CONTINUE);
+                .isEqualTo(MediaControlResponse.Decision.CANCEL_RUN);
 
         publishVideoClipSuccess(run.runId(), run.clip7(), run.revisionId(), "pred-stop-7");
         var mid = workflowRunService.getRun(run.ownerId(), run.runId());
