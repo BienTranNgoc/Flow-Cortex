@@ -81,6 +81,11 @@ class WorkflowStepAppendConcurrencyIT {
         }
 
         @Bean
+        com.flowcortex.workflow.api.WorkflowCostEstimator workflowCostEstimator() {
+            return mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class);
+        }
+
+        @Bean
         CapabilityModels capabilityModels() {
             return capabilities -> Map.of();
         }

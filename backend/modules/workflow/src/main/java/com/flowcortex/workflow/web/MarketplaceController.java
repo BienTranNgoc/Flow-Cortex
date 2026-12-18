@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.MarketplaceQuery;
 import com.flowcortex.workflow.application.MarketplaceQuery.Browse;
 import com.flowcortex.workflow.application.MarketplaceService;
@@ -35,13 +35,13 @@ class MarketplaceController {
 
     private final MarketplaceService marketplace;
     private final CurrentUserResolver currentUserResolver;
-    private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
 
     MarketplaceController(MarketplaceService marketplace, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts) {
+            WorkflowCostEstimator costs) {
         this.marketplace = marketplace;
         this.currentUserResolver = currentUserResolver;
-        this.creditAccounts = creditAccounts;
+        this.costs = costs;
     }
 
     @Operation(operationId = "listMarketplaceWorkflows")
@@ -56,7 +56,7 @@ class MarketplaceController {
         Browse browse = MarketplaceQuery.browse(q, stepType, MarketplaceQuery.Sort.parse(sort).orElseThrow(), page,
                 size);
         return ResponseEntity.ok(MarketplaceResponses.Page.from(marketplace.browse(callerId, browse), page, size,
-                creditAccounts, callerId));
+                costs, callerId));
     }
 
     @Operation(operationId = "listRecommendedWorkflows")
@@ -65,7 +65,7 @@ class MarketplaceController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(MAX_LIMIT) int limit) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(new MarketplaceResponses.Items(
-                MarketplaceResponses.Item.from(marketplace.recommended(callerId, limit), creditAccounts, callerId)));
+                MarketplaceResponses.Item.from(marketplace.recommended(callerId, limit), costs, callerId)));
     }
 
     @Operation(operationId = "listSimilarWorkflows")
@@ -74,7 +74,7 @@ class MarketplaceController {
             @RequestParam(defaultValue = "8") @Min(1) @Max(MAX_LIMIT) int limit) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(new MarketplaceResponses.Items(
-                MarketplaceResponses.Item.from(marketplace.similar(callerId, id, limit), creditAccounts, callerId)));
+                MarketplaceResponses.Item.from(marketplace.similar(callerId, id, limit), costs, callerId)));
     }
 
     @Operation(operationId = "getMarketplaceFacets")

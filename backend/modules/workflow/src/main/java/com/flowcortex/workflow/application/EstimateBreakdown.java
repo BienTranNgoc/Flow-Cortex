@@ -1,47 +1,66 @@
 package com.flowcortex.workflow.application;
 
-import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.domain.WorkflowStep;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
 
-/** Splits a served definition's credit estimate into one line per step, from the prices of its step types. */
+/**
+ * Splits a served definition's credit estimate into one line per step, each priced by {@link StepPricer}
+ * the way the run start prices it: by its pins, with the per-run price of the step's type for what the pricer
+ * leaves to it. A step that cannot be priced gets no number and marks the estimate incomplete.
+ */
 final class EstimateBreakdown {
+
+    /** One step to price: the fields of a served step the pricer reads. */
+    record Item(UUID id, int order, String type, String config) {
+
+        static Item of(WorkflowStep step) {
+            return new Item(step.getId(), step.getStepOrder(), step.getType(), step.getConfig());
+        }
+    }
 
     private EstimateBreakdown() {
     }
 
-    /** The distinct step types a run of {@code steps} is priced by, so one price read covers them all. */
-    static Set<String> typesOf(List<WorkflowStep> steps) {
-        Set<String> types = new LinkedHashSet<>();
-        for (WorkflowStep step : steps) {
-            types.addAll(IterateStepConfig.effectiveTypes(step.getType(), step.getConfig()));
-        }
-        return types;
-    }
-
     /**
-     * One line per step in the given order, an iterate step priced as the run start guard prices it.
-     *
-     * @throws IllegalStateException when a type a step runs has no entry in {@code prices}
+     * One line per item in the given order. {@code typePrices} is asked once for the distinct step types the
+     * pricer left to a per-run price and answers the price of each type it can price; a type missing from the
+     * answer leaves its step unpriced.
      */
-    static WorkflowEstimateView of(List<WorkflowStep> steps, Map<String, Long> prices) {
-        List<WorkflowEstimateView.Line> lines = steps.stream()
-                .map(step -> new WorkflowEstimateView.Line(step.getId(), step.getStepOrder(), step.getType(),
-                        creditsOf(step, prices)))
-                .toList();
-        return new WorkflowEstimateView(lines.stream().mapToLong(WorkflowEstimateView.Line::credits).sum(), lines);
+    static WorkflowEstimateView of(List<Item> items, StepPricer pricer,
+            Function<Collection<String>, Map<String, Long>> typePrices) {
+        List<StepPricer.Priced> priced = items.stream()
+                .map(item -> pricer.price(item.order(), item.type(), item.config())).toList();
+        Set<String> types = new LinkedHashSet<>();
+        priced.forEach(step -> types.addAll(step.leftoverTypes()));
+        Map<String, Long> prices = types.isEmpty() ? Map.of() : typePrices.apply(types);
+        List<WorkflowEstimateView.Line> lines = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            Item item = items.get(i);
+            lines.add(new WorkflowEstimateView.Line(item.id(), item.order(), item.type(),
+                    creditsOf(priced.get(i), prices)));
+        }
+        long total = lines.stream().map(WorkflowEstimateView.Line::credits).filter(credits -> credits != null)
+                .mapToLong(Long::longValue).sum();
+        return new WorkflowEstimateView(total, lines);
     }
 
-    private static long creditsOf(WorkflowStep step, Map<String, Long> prices) {
-        long credits = 0;
-        for (String type : IterateStepConfig.effectiveTypes(step.getType(), step.getConfig())) {
+    private static Long creditsOf(StepPricer.Priced step, Map<String, Long> prices) {
+        if (!step.isPriced()) {
+            return null;
+        }
+        long credits = step.credits();
+        for (String type : step.leftoverTypes()) {
             Long price = prices.get(type);
             if (price == null) {
-                throw new IllegalStateException("no price for step type " + type);
+                return null;
             }
             credits += price;
         }

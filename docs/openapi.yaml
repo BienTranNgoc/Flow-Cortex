@@ -21496,11 +21496,14 @@ components:
         totalCredits:
           type: integer
           format: int64
+        complete:
+          type: boolean
         steps:
           type: array
           items:
             $ref: "#/components/schemas/WorkflowEstimateStep"
       required:
+      - complete
       - steps
       - totalCredits
     WorkflowEstimateStep:
@@ -21515,7 +21518,9 @@ components:
         type:
           type: string
         credits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
       required:
       - credits
