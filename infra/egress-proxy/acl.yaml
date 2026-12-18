@@ -19,10 +19,10 @@ default:
     - '*.bytepluses.com'
     - '*.volces.com'
     - '*.aliyuncs.com'
-    # Xood MiniMax H3 (Mumbai Lambda URL). Pattern from Xood's H3_BASE_URL_RE; replace with the
-    # exact host once known, since this matches every Lambda URL in ap-south-1.
+    # Xood MiniMax H3 (Mumbai Lambda URL) and its result clips (signed S3 links in ap-south-1,
+    # confirmed by a real clip). Wildcards on purpose: the exact hosts name company infrastructure
+    # and stay out of this public repository; a private deployment may list them instead.
     - '*.lambda-url.ap-south-1.on.aws'
-    # H3 result clips (Xood's tests show S3 ap-south-1); narrow to the exact bucket after the real smoke.
     - '*.s3.ap-south-1.amazonaws.com'
     - speech.platform.bing.com
     - '*.tts.speech.microsoft.com'
