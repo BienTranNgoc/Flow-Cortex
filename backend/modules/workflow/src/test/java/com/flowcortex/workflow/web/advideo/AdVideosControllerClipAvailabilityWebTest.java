@@ -75,6 +75,17 @@ class AdVideosControllerClipAvailabilityWebTest {
     }
 
     @Test
+    void theColdStartNoticeIsReportedAsABoolean() throws Exception {
+        when(clips.forOwner(owner)).thenReturn(ClipAvailability.open().withColdStartNotice(true));
+        mvc(true).perform(get("/api/v1/ad-videos/templates"))
+                .andExpect(jsonPath("$.clipAvailability.coldStartNotice").value(true));
+
+        when(clips.forOwner(owner)).thenReturn(ClipAvailability.open());
+        mvc(true).perform(get("/api/v1/ad-videos/templates"))
+                .andExpect(jsonPath("$.clipAvailability.coldStartNotice").value(false));
+    }
+
+    @Test
     void aBlockedRegionReportsTheReasonWithoutNumbers() throws Exception {
         when(clips.forOwner(owner)).thenReturn(ClipAvailability.regionBlocked());
 

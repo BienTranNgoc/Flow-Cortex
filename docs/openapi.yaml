@@ -17321,6 +17321,10 @@ components:
           description: "The step priced from the config the run stored for it, at\
             \ the current prices; null while credits are switched off or when the\
             \ step cannot be priced"
+        vendorWait:
+          $ref: "#/components/schemas/RunStepVendorWaitResponse"
+          description: Where the clip provider says this step waits; present only
+            while the step is running and the provider reported it
       required:
       - attempt
       - children
@@ -17330,6 +17334,32 @@ components:
       - editableFields
       - mode
       - outputs
+    RunStepVendorWaitResponse:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+          - in_queue
+          - starting_machine
+          - no_capacity
+          - rendering
+        queuePosition:
+          type: integer
+          format: int32
+          description: Jobs ahead of this one while queued
+        etaMinSeconds:
+          type: integer
+          format: int32
+        etaMaxSeconds:
+          type: integer
+          format: int32
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - phase
+      - reportedAt
     RunOptionsRequest:
       type: object
       properties:
@@ -26282,6 +26312,8 @@ components:
         reopensAt:
           type: string
           format: date-time
+        coldStartNotice:
+          type: boolean
     McPreset:
       type: object
       properties:

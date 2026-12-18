@@ -125,6 +125,12 @@ class ClipRunClaimsIT {
     }
 
     @Test
+    void aRunThatWasGivenUpForWantOfH3CapacityIsNotCounted() {
+        linkedRun("error", "error", "provider_no_capacity");
+        assertThat(counted()).isZero();
+    }
+
+    @Test
     void aRunThatEndedInErrorOnAMemberFaultIsCounted() {
         linkedRun("error", "error", "input_rejected");
         assertThat(counted()).isOne();

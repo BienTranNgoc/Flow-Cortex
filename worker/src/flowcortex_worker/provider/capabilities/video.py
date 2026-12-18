@@ -6,7 +6,7 @@ import json
 
 from ...contracts.media_progress import VendorTaskReport
 from ...errors import PermanentError, StaleDelivery
-from ..adapter import VideoAdapter, VideoIdentity, VideoRequest
+from ..adapter import VideoAdapter, VideoIdentity, VideoRequest, WaitReportingAbort
 from ..contracts.provider_job import (
     GenerateScriptJob,
     GenerateSpeechJob,
@@ -158,7 +158,10 @@ def _generate_video(
                     )
                 raise PermanentError("sibling_failed", "Sibling clip failed before submit")
             session.start_polling()
-        active_abort = session.wrapped_abort() if session is not None else context.abort
+        active_abort = WaitReportingAbort(
+            session.wrapped_abort() if session is not None else context.abort,
+            context.report_wait,
+        )
         attached: VendorCandidate | None = None
         if task_id is None:
             if ledger is not None and fingerprint is not None:

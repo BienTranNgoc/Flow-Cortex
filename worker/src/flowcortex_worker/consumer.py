@@ -29,7 +29,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import telemetry
 from .contracts.media_job import MediaJob, MediaJobInput
-from .contracts.media_progress import MediaProgress, VendorTaskReport
+from .contracts.media_progress import MediaProgress, VendorTaskReport, VendorWait
 from .contracts.media_result import CompletedResult, ErrorResult, MediaError, MediaOutput
 from .errors import (
     MAX_BACKOFF_SECONDS,
@@ -85,6 +85,9 @@ class Delivery:
     count: int
     runner: ProcessRunner = field(default_factory=ProcessRunner)
     settled: bool = False
+    # The latest vendor wait state of this delivery: the job thread sets it, the heartbeat reads it.
+    wait: VendorWait | None = None
+    wait_lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 def delivery_count(props: pika.BasicProperties, redelivered: bool) -> int:
@@ -111,7 +114,9 @@ class Consumer:
         queue: str = JOBS_QUEUE,
         exchange: str = EXCHANGE,
         parse_job: Callable[[bytes], Any] | None = None,
-        execute_job: Callable[[Any, ProcessRunner, Callable[[VendorTaskReport], None]], Any]
+        execute_job: Callable[
+            [Any, ProcessRunner, Callable[[VendorTaskReport | VendorWait], None]], Any
+        ]
         | None = None,
         wait: Callable[[float], Any] | None = None,
         max_transient_redeliveries: int | None = None,
@@ -412,7 +417,7 @@ class Consumer:
                 outcome = handler(job, inputs, runner)
             else:
                 outcome = self._execute_job(
-                    job, runner, lambda report: self._report_vendor_task(job, delivery, report)
+                    job, runner, lambda report: self._report(job, delivery, report)
                 )
             if runner.killed is not None:
                 raise ProcessKilled(runner.killed)
@@ -559,6 +564,8 @@ class Consumer:
     def _progress(
         self, job: MediaJob, delivery: Delivery, kind: Literal["started", "heartbeat"]
     ) -> MediaProgress:
+        with delivery.wait_lock:
+            wait = delivery.wait if kind == "heartbeat" else None
         return MediaProgress(
             schemaVersion="1",
             jobId=job.jobId,
@@ -567,7 +574,28 @@ class Consumer:
             deliveryCount=delivery.count,
             kind=kind,
             at=datetime.now(UTC),
+            vendorWait=wait,
         )
+
+    def _report(self, job: Any, delivery: Delivery, report: VendorTaskReport | VendorWait) -> None:
+        if isinstance(report, VendorWait):
+            self._report_vendor_wait(job, delivery, report)
+        else:
+            self._report_vendor_task(job, delivery, report)
+
+    def _report_vendor_wait(self, job: Any, delivery: Delivery, wait: VendorWait) -> None:
+        """Remembers the wait state for every later heartbeat and publishes one heartbeat now. A
+        lost one is caught up by the next periodic heartbeat, so a publish failure is logged; a
+        closed connection still abandons the delivery."""
+        with delivery.wait_lock:
+            delivery.wait = wait
+        try:
+            self._publish(job.runId, PROGRESS_KEY, self._progress(job, delivery, "heartbeat"))
+        except Abandoned:
+            raise
+        except Exception as exc:
+            error, reason = _describe(exc)
+            log.warning("vendor wait not published", extra={"error": error, "reason": reason})
 
     def _report_vendor_task(
         self, job: Any, delivery: Delivery, report: VendorTaskReport

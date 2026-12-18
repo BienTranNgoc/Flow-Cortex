@@ -77,6 +77,10 @@ class ClipProviderRunStartGuard implements RunStartGuard, ClipAvailabilityReader
 
     @Override
     public ClipAvailability forOwner(UUID ownerId) {
+        return verdictFor(ownerId).withColdStartNotice(properties.active());
+    }
+
+    private ClipAvailability verdictFor(UUID ownerId) {
         if (!properties.active()) {
             return ClipAvailability.open();
         }

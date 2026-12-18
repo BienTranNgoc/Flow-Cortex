@@ -54,6 +54,14 @@ class ClipServiceFailuresTest {
     }
 
     @Test
+    void noCapacityIsAServiceFailureOfTheProviderSourceInTheProviderErrorCategory() throws IOException {
+        assertThat(ClipServiceFailures.CODES).contains("provider_no_capacity");
+        JsonNode row = contractCodes().path("provider_no_capacity");
+        assertThat(row.path("category").asString()).isEqualTo("provider_error");
+        assertThat(row.path("source").asString()).isEqualTo("provider");
+    }
+
+    @Test
     void aContentRefusalCodeIsNotSpecial() {
         assertThat(ClipServiceFailures.CODES).doesNotContain("input_rejected", "INSUFFICIENT_CREDITS");
     }

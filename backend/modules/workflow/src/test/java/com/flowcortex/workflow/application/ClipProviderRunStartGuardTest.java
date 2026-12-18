@@ -222,7 +222,7 @@ class ClipProviderRunStartGuardTest {
         requestFrom("203.0.113.9", "KR");
         when(claims.count(eq(owner), any(), any())).thenReturn(5);
 
-        assertThat(guard("h3", 5).forOwner(owner)).isEqualTo(ClipAvailability.regionBlocked());
+        assertThat(guard("h3", 5).forOwner(owner)).isEqualTo(ClipAvailability.regionBlocked().withColdStartNotice(true));
     }
 
     @Test
@@ -230,14 +230,15 @@ class ClipProviderRunStartGuardTest {
         requestFrom("192.0.2.1", "VN");
         when(claims.count(owner, DAY_START, NOW)).thenReturn(5);
 
-        assertThat(guard("h3", 5).forOwner(owner)).isEqualTo(ClipAvailability.dailyLimit(5, REOPENS_AT));
+        assertThat(guard("h3", 5).forOwner(owner))
+                .isEqualTo(ClipAvailability.dailyLimit(5, REOPENS_AT).withColdStartNotice(true));
     }
 
     @Test
     void anAnonymousCallerIsJudgedByRegionAloneAndNeverCounted() {
         requestFrom("192.0.2.1", "VN");
 
-        assertThat(guard("h3", 5).forOwner(null)).isEqualTo(ClipAvailability.open());
+        assertThat(guard("h3", 5).forOwner(null)).isEqualTo(ClipAvailability.open().withColdStartNotice(true));
         verify(claims, never()).count(any(), any(), any());
     }
 
@@ -246,7 +247,17 @@ class ClipProviderRunStartGuardTest {
         requestFrom("192.0.2.1", "VN");
         when(claims.count(owner, DAY_START, NOW)).thenReturn(4);
 
-        assertThat(guard("h3", 5).forOwner(owner)).isEqualTo(ClipAvailability.open());
+        assertThat(guard("h3", 5).forOwner(owner)).isEqualTo(ClipAvailability.open().withColdStartNotice(true));
         verify(claims, never()).claimIfBelow(any(), anyInt(), any(), any());
+    }
+
+    @Test
+    void theColdStartNoticeIsOnForH3AndOffForAnyOtherProvider() {
+        requestFrom("192.0.2.1", "VN");
+
+        assertThat(guard("h3", 5).forOwner(owner).coldStartNotice()).isTrue();
+        assertThat(guard(" H3 ", 0).forOwner(owner).coldStartNotice()).isTrue();
+        assertThat(guard("fixture", 5).forOwner(owner).coldStartNotice()).isFalse();
+        assertThat(guard("seedance", 5).forOwner(owner).coldStartNotice()).isFalse();
     }
 }

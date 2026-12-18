@@ -30,6 +30,7 @@ import com.flowcortex.media.api.MediaLimits;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
+import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.RateLine;
 import com.flowcortex.credit.api.TextCall;
@@ -1611,6 +1612,41 @@ class RunAdvancerTest {
         verify(runStepRepository, never()).recordPickup(any(), anyShort(), any(), any(), any(), anyShort());
         assertThat(output).contains("Job progress: runId=" + runId + " jobId=" + step.getId()
                 + " capability=probe attempt=1 deliveryCount=2 percent=40");
+    }
+
+    @Test
+    void aHeartbeatCarryingAVendorWaitStoresItForItsAttemptAndDelivery() {
+        givenMediaEnabled();
+        RunStep step = pending(1, "probe");
+        step.markRunning(NOW, NOW.plus(PROBE_QUEUE));
+        when(runStepRepository.findById(step.getId())).thenReturn(Optional.of(step));
+        when(runStepRepository.extendLease(any(), anyShort(), any(), any(), any(), anyShort(), any())).thenReturn(1);
+        VendorWait wait = new VendorWait(VendorWait.Phase.STARTING_MACHINE, null, 420, 660);
+
+        advancer.onRemoteProgress(new MediaJobProgressed(new MediaProgress("1", step.getId(), runId, 1, 2,
+                MediaProgress.Kind.HEARTBEAT, null, null, NOW.minusSeconds(1), null, wait)));
+
+        verify(runStepRepository).recordVendorWait(step.getId(), (short) 1, (short) 2, "starting_machine", null, 420,
+                660, NOW);
+    }
+
+    @Test
+    void aHeartbeatWithoutAVendorWaitOrForAClosedStepStoresNoWaitState() {
+        givenMediaEnabled();
+        RunStep step = pending(1, "probe");
+        step.markRunning(NOW, NOW.plus(PROBE_QUEUE));
+        when(runStepRepository.findById(step.getId())).thenReturn(Optional.of(step));
+        when(runStepRepository.extendLease(any(), anyShort(), any(), any(), any(), anyShort(), any()))
+                .thenReturn(1, 0);
+        VendorWait wait = new VendorWait(VendorWait.Phase.IN_QUEUE, 1, null, null);
+
+        advancer.onRemoteProgress(new MediaJobProgressed(progress(step, MediaProgress.Kind.HEARTBEAT, 0, null,
+                NOW.minusSeconds(1))));
+        advancer.onRemoteProgress(new MediaJobProgressed(new MediaProgress("1", step.getId(), runId, 1, 0,
+                MediaProgress.Kind.HEARTBEAT, null, null, NOW.minusSeconds(1), null, wait)));
+
+        verify(runStepRepository, never()).recordVendorWait(any(), anyShort(), anyShort(), any(), any(), any(),
+                any(), any());
     }
 
     /** An inline type that records the context it was handed, to read what a fan-out child ran with. */

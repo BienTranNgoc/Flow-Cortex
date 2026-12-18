@@ -22,6 +22,8 @@ interface AdVideoPreviewPanelProps {
   submitBusy?: boolean;
   /** Why the start button is closed; shown above it and referenced by `aria-describedby`. */
   submitReason?: { id: string; text: string } | null;
+  /** A heads-up beside the start button (not a refusal); also referenced by `aria-describedby`. */
+  submitNote?: { id: string; text: string } | null;
 }
 
 /** Sticky 9:16 live preview, dynamic summary, and primary CTA footer. */
@@ -42,6 +44,7 @@ export function AdVideoPreviewPanel({
   submitDisabled = false,
   submitBusy = false,
   submitReason = null,
+  submitNote = null,
 }: Readonly<AdVideoPreviewPanelProps>) {
   const { t } = useTranslation();
   const isMc = templateId === 'mc-v1';
@@ -155,12 +158,19 @@ export function AdVideoPreviewPanel({
               form={formId}
               className="primary-button pv-preview-cta"
               aria-busy={submitBusy}
-              aria-describedby={submitReason?.id}
+              aria-describedby={
+                [submitReason?.id, submitNote?.id].filter(Boolean).join(' ') || undefined
+              }
               disabled={submitDisabled}
             >
               <FilmSlate size={17} aria-hidden="true" />
               <span>{submitLabel}</span>
             </button>
+            {submitNote && (
+              <p id={submitNote.id} className="pv-preview-note">
+                {submitNote.text}
+              </p>
+            )}
           </div>
         )}
       </section>

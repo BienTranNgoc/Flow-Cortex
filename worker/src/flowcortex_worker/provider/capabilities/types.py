@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from ...contracts.media_progress import VendorTaskReport
+from ...contracts.media_progress import VendorTaskReport, VendorWait
 from ..adapter import (
     KeyframeAdapter,
     LipsyncAdapter,
@@ -60,6 +60,10 @@ def _discard_report(report: VendorTaskReport) -> None:
     return None
 
 
+def _discard_wait(wait: VendorWait) -> None:
+    return None
+
+
 @dataclass(frozen=True)
 class ExecutionContext:
     storage: ObjectStore
@@ -67,6 +71,8 @@ class ExecutionContext:
     output_prefix: str
     abort: Any
     report: Callable[[VendorTaskReport], None] = _discard_report
+    # Where a video adapter says its vendor job waits (queue place, machine start, rendering).
+    report_wait: Callable[[VendorWait], None] = _discard_wait
     probes: ProbeRegistry = field(default_factory=dict)
     control: ControlClient | None = None
     deadline_monotonic: float | None = None

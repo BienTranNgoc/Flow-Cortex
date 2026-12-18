@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.flowcortex.media.api.MediaJobCompleted;
@@ -12,6 +13,7 @@ import com.flowcortex.media.api.MediaJobProgressed;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
+import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.media.application.MediaInbound;
 import com.flowcortex.media.application.MediaProperties;
 import jakarta.validation.Validation;
@@ -197,5 +199,40 @@ class MediaResultListenerTest {
         verify(events).publishEvent(event.capture());
         assertThat(event.getValue().progress().kind()).isEqualTo(MediaProgress.Kind.HEARTBEAT);
         assertThat(event.getValue().progress().percent()).isEqualTo(40);
+    }
+
+    private String heartbeat(String extra) {
+        return "{\"schemaVersion\":\"1\",\"jobId\":\"" + jobId + "\",\"runId\":\"" + runId + "\","
+                + "\"attempt\":1,\"deliveryCount\":0,\"kind\":\"heartbeat\","
+                + "\"at\":\"2026-09-30T10:00:00Z\"" + extra + "}";
+    }
+
+    @Test
+    void aHeartbeatWithAVendorWaitParsesAndOneWithoutStillDoes() {
+        progress.onProgress(message(heartbeat(",\"vendorWait\":{\"phase\":\"starting_machine\","
+                + "\"etaMinSeconds\":420,\"etaMaxSeconds\":660}")));
+        progress.onProgress(message(heartbeat("")));
+
+        ArgumentCaptor<MediaJobProgressed> event = ArgumentCaptor.forClass(MediaJobProgressed.class);
+        verify(events, times(2)).publishEvent(event.capture());
+        VendorWait wait = event.getAllValues().get(0).progress().vendorWait();
+        assertThat(wait.phase()).isEqualTo(VendorWait.Phase.STARTING_MACHINE);
+        assertThat(wait.queuePosition()).isNull();
+        assertThat(wait.etaMinSeconds()).isEqualTo(420);
+        assertThat(wait.etaMaxSeconds()).isEqualTo(660);
+        assertThat(event.getAllValues().get(1).progress().vendorWait()).isNull();
+    }
+
+    @Test
+    void theInboundParserIsStrictSoAVendorWaitWithAnUnknownFieldOrOnAStartedMessageIsRejected() {
+        assertThatThrownBy(() -> progress.onProgress(message(heartbeat(
+                ",\"vendorWait\":{\"phase\":\"in_queue\",\"surprise\":1}"))))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        assertThatThrownBy(() -> progress.onProgress(message(heartbeat(",\"vendorWait\":{\"phase\":\"nope\"}"))))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        String started = heartbeat(",\"vendorWait\":{\"phase\":\"in_queue\"}").replace("heartbeat", "started");
+        assertThatThrownBy(() -> progress.onProgress(message(started)))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        verify(events, never()).publishEvent(any(MediaJobProgressed.class));
     }
 }
