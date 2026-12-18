@@ -10,14 +10,15 @@ interface TemplateSampleVideoProps {
   posterUrl?: string | undefined;
   alt: string;
   active?: boolean;
+  manualPlayback?: boolean;
 }
 
-/** Hover-to-play silent 9:16 sample video: rests on a clear frame until hovered/focused, zero controls. */
 export function TemplateSampleVideo({
   templateId,
   posterUrl,
   alt,
   active = false,
+  manualPlayback = false,
 }: Readonly<TemplateSampleVideoProps>) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -33,12 +34,12 @@ export function TemplateSampleVideo({
     el.muted = true;
     el.playbackRate = SAMPLE_PLAYBACK_RATE;
 
-    if (active) {
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion) return;
+    const reducedMotion =
+      active &&
+      !manualPlayback &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (active && !reducedMotion) {
       const playPromise = typeof el.play === 'function' ? el.play() : undefined;
       if (playPromise && typeof playPromise.catch === 'function') {
         void playPromise.catch(() => undefined);
@@ -52,7 +53,7 @@ export function TemplateSampleVideo({
     if (el.readyState >= 1) {
       el.currentTime = REST_FRAME_SECONDS;
     }
-  }, [active, sampleSrc, videoFailed]);
+  }, [active, manualPlayback, sampleSrc, videoFailed]);
 
   if (!videoFailed) {
     return (

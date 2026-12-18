@@ -12,3 +12,15 @@ dependencies {
     // The activation listener runs through the persistent publication registry.
     implementation("org.springframework.modulith:spring-modulith-starter-jpa")
 }
+
+tasks.jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.90".toBigDecimal()
+            }
+        }
+    }
+}

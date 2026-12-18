@@ -1,14 +1,10 @@
-import { Pause, Play } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { ArrowRight, Pause, Play } from '@phosphor-icons/react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { Skeleton } from '../../../app/Skeleton';
 import { StatusBlock } from '../../../app/StatusBlock';
-import {
-  templateName,
-  type AdVideoTemplateId,
-  type AdVideoTemplateSpec,
-} from './adVideoPresets';
+import { templateName, type AdVideoTemplateId, type AdVideoTemplateSpec } from './adVideoPresets';
 import { TemplateSampleVideo } from './TemplateSampleVideo';
 
 interface TemplateChoiceStepProps {
@@ -50,6 +46,7 @@ export function TemplateChoiceStep({
   onChoose,
 }: Readonly<TemplateChoiceStepProps>) {
   const { t } = useTranslation();
+  const titleId = useId();
   const [hoveredId, setHoveredId] = useState<AdVideoTemplateId | null>(null);
   const [previewedId, setPreviewedId] = useState<AdVideoTemplateId | null>(null);
   const list = templates.length > 0 ? templates : FALLBACK_TEMPLATES;
@@ -80,6 +77,7 @@ export function TemplateChoiceStep({
             {list.map((tpl) => {
               const unavailable = !tpl.available;
               const title = templateName(t, tpl.id);
+              const templateTitleId = `${titleId}-${tpl.id}`;
               const previewing = previewedId === tpl.id;
               return (
                 <div key={tpl.id} className="pv-choice-card-shell">
@@ -92,24 +90,30 @@ export function TemplateChoiceStep({
                       setHoveredId((current) => (current === tpl.id ? null : current))
                     }
                     onFocus={() => setHoveredId(tpl.id)}
-                    onBlur={() =>
-                      setHoveredId((current) => (current === tpl.id ? null : current))
-                    }
+                    onBlur={() => setHoveredId((current) => (current === tpl.id ? null : current))}
                     onClick={() => onChoose(tpl.id)}
                   >
                     <TemplateSampleVideo
                       templateId={tpl.id}
                       posterUrl={posterByTemplate[tpl.id]}
                       alt={title}
-                      active={!disabled && !unavailable && (hoveredId === tpl.id || previewing)}
+                      active={!disabled && !unavailable && (previewedId ?? hoveredId) === tpl.id}
+                      manualPlayback={previewing}
                     />
                     <span className="pv-choice-overlay">
-                      <span className="pv-choice-title">{title}</span>
-                      <span className="pv-choice-cta" aria-hidden="true">
-                        {unavailable
-                          ? t('workflow.adVideo.templateComingSoon')
-                          : t('workflow.adVideo.wizard.chooseAction')}
+                      <span id={templateTitleId} className="pv-choice-title">
+                        {title}
                       </span>
+                      {unavailable ? (
+                        <span className="pv-choice-status" aria-hidden="true">
+                          {t('workflow.adVideo.templateComingSoon')}
+                        </span>
+                      ) : (
+                        <span className="pv-choice-action" aria-hidden="true">
+                          <span>{t('workflow.adVideo.wizard.chooseAction')}</span>
+                          <ArrowRight size={12} weight="bold" />
+                        </span>
+                      )}
                     </span>
                   </button>
                   {!unavailable && (
@@ -117,21 +121,18 @@ export function TemplateChoiceStep({
                       type="button"
                       className="pv-choice-preview-toggle"
                       disabled={disabled}
+                      aria-describedby={templateTitleId}
                       aria-pressed={previewing}
-                      aria-label={
-                        previewing
-                          ? t('workflow.adVideo.wizard.stopPreview')
-                          : t('workflow.adVideo.wizard.previewSample')
-                      }
                       onClick={() =>
                         setPreviewedId((current) => (current === tpl.id ? null : tpl.id))
                       }
                     >
                       {previewing ? (
-                        <Pause size={15} weight="fill" aria-hidden="true" />
+                        <Pause size={12} weight="fill" aria-hidden="true" />
                       ) : (
-                        <Play size={15} weight="fill" aria-hidden="true" />
+                        <Play size={12} weight="fill" aria-hidden="true" />
                       )}
+                      {t('workflow.adVideo.wizard.previewSample')}
                     </button>
                   )}
                 </div>

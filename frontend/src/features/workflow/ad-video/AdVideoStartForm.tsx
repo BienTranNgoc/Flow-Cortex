@@ -47,7 +47,6 @@ import {
   mergeUniqueFiles,
   readInitialDraft,
   TEXT_FIELDS,
-  useObjectUrl,
   useProductDraftImages,
   type TextFieldName,
 } from './useProductDraftImages';
@@ -80,28 +79,25 @@ function hasProductDraftState(state: unknown): boolean {
   return Boolean(draft && typeof draft === 'object');
 }
 
-function resolveMcPreview(
+function resolveMcLabel(
   templateId: AdVideoTemplateId,
   mcMode: AssetMode,
-  mcUploadPreviewUrl: string | null,
   mcFile: File | null,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (templateId !== 'mc-v1') return { url: null, label: null };
-  if (mcMode === 'upload') return { url: mcUploadPreviewUrl, label: mcFile?.name ?? null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (templateId !== 'mc-v1') return null;
+  return mcMode === 'upload' ? (mcFile?.name ?? null) : presetLabel;
 }
 
-function resolveBgPreview(
+function resolveBgLabel(
   bgMode: AssetMode,
-  bgUploadPreviewUrl: string | null,
   bgFile: File | null,
   sceneNote: string,
-  preset: { imageUrl: string; label: string } | null,
-): { url: string | null; label: string | null } {
-  if (bgMode === 'upload') return { url: bgUploadPreviewUrl, label: bgFile?.name ?? null };
-  if (bgMode === 'note') return { url: null, label: sceneNote.trim() || null };
-  return { url: preset?.imageUrl ?? null, label: preset?.label ?? null };
+  presetLabel: string | null,
+): string | null {
+  if (bgMode === 'upload') return bgFile?.name ?? null;
+  if (bgMode === 'note') return sceneNote.trim() || null;
+  return presetLabel;
 }
 
 /** Two-step Ad-Video creation wizard: Step 1 choose Showroom/MC, Step 2 product setup & preview. */
@@ -172,8 +168,6 @@ export function AdVideoStartForm({
   }, []);
 
   const previewUrl = previewUrls[0] ?? null;
-  const mcUploadPreviewUrl = useObjectUrl(mcFile);
-  const bgUploadPreviewUrl = useObjectUrl(bgFile);
 
   const selectedMcPreset = catalog?.mcPresets.find((p) => p.id === mcPresetId) ?? null;
   const selectedBgPreset = catalog?.backgroundPresets.find((p) => p.id === bgPresetId) ?? null;
@@ -189,25 +183,17 @@ export function AdVideoStartForm({
     [catalog],
   );
 
-  const { url: mcPreviewUrl, label: mcLabel } = resolveMcPreview(
+  const mcLabel = resolveMcLabel(
     templateId,
     mcMode,
-    mcUploadPreviewUrl,
     mcFile,
-    selectedMcPreset && {
-      imageUrl: selectedMcPreset.imageUrl,
-      label: mcPresetLabel(t, selectedMcPreset.id),
-    },
+    selectedMcPreset && mcPresetLabel(t, selectedMcPreset.id),
   );
-  const { url: bgPreviewUrl, label: bgLabel } = resolveBgPreview(
+  const bgLabel = resolveBgLabel(
     bgMode,
-    bgUploadPreviewUrl,
     bgFile,
     sceneNote,
-    selectedBgPreset && {
-      imageUrl: selectedBgPreset.imageUrl,
-      label: backgroundPresetLabel(t, selectedBgPreset.id),
-    },
+    selectedBgPreset && backgroundPresetLabel(t, selectedBgPreset.id),
   );
 
   const onChooseTemplate = (next: AdVideoTemplateId) => {
@@ -412,14 +398,16 @@ export function AdVideoStartForm({
 
   return (
     <div className="pv-wizard">
-      <div className="pv-wizard-topbar">
-        {title && <PageHeading title={title} actions={headerActions} />}
-        <AdVideoStepper
-          step={step}
-          onBackToChoose={() => setStep('choose')}
-          disabled={phase !== null}
-        />
-      </div>
+      {title && (
+        <div className="pv-wizard-header">
+          <PageHeading title={title} actions={headerActions} />
+        </div>
+      )}
+      <AdVideoStepper
+        step={step}
+        onBackToChoose={() => setStep('choose')}
+        disabled={phase !== null}
+      />
 
       {step === 'choose' ? (
         <TemplateChoiceStep
@@ -434,19 +422,15 @@ export function AdVideoStartForm({
       ) : (
         <div className="pv-setup-step">
           <div className="pv-setup-header">
-            <div className="pv-setup-header-left">
-              <button
-                type="button"
-                className="pv-back-btn"
-                disabled={phase !== null}
-                onClick={() => setStep('choose')}
-              >
-                <ArrowLeft size={16} aria-hidden="true" />
-                <span>{t('workflow.adVideo.wizard.back')}</span>
-              </button>
-              <span className="pv-setup-divider" aria-hidden="true" />
-              <h2 className="pv-setup-title">{t('workflow.adVideo.wizard.setupHeading')}</h2>
-            </div>
+            <button
+              type="button"
+              className="pv-back-btn"
+              disabled={phase !== null}
+              onClick={() => setStep('choose')}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t('workflow.adVideo.wizard.back')}</span>
+            </button>
             <span className="pv-pill pv-pill--accent">
               <FilmSlate size={14} aria-hidden="true" />
               <span>
@@ -466,9 +450,9 @@ export function AdVideoStartForm({
           >
             <div className="pv-studio-card pv-form">
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {t('workflow.adVideo.wizard.productSection')}
-                </h3>
+                </h2>
                 {TEXT_FIELDS.map((field) => (
                   <div className="pv-field" key={field.id}>
                     <div className="pv-field-header">
@@ -532,11 +516,11 @@ export function AdVideoStartForm({
               <hr className="pv-section-rule" />
 
               <section className="pv-section">
-                <h3 className="pv-section-title">
+                <h2 className="pv-section-title">
                   {templateId === 'mc-v1'
                     ? t('workflow.adVideo.wizard.mcStyleSection')
                     : t('workflow.adVideo.wizard.showroomStyleSection')}
-                </h3>
+                </h2>
                 {templateId === 'mc-v1' && (
                   <AssetPickerField
                     id="pv-mc"
@@ -635,9 +619,7 @@ export function AdVideoStartForm({
               audioMode={audioMode}
               voiceGender={voiceGender}
               mcLabel={mcLabel}
-              mcPreviewUrl={mcPreviewUrl}
               backgroundLabel={bgLabel}
-              backgroundPreviewUrl={bgPreviewUrl}
               imageCount={files.length}
               estimatedCredits={estimatedCredits}
               formId={FORM_ID}
