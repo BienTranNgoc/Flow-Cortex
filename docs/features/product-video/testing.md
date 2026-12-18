@@ -44,6 +44,25 @@ Chọn tệp AVI hoặc ảnh PNG 11 MiB rồi bấm khởi chạy. Kỳ vọng 
 
 ### PV-CT-04
 
+Chạm **Xem thử mẫu** để phát, chạm lần nữa để dừng, rồi chạm thẻ để chọn mẫu. Kỳ vọng chỉ thao tác cuối chọn mẫu để tiếp tục, kể cả khi thiết bị bật giảm chuyển động. [Kiểm tra thao tác cảm ứng](../../../frontend/src/features/workflow/ad-video/TemplateSampleVideo.test.tsx#L118)
+
+### PV-CT-05
+
+Sau khi đã thêm ảnh, rê chuột hoặc mở nút **Yêu cầu ảnh sản phẩm** bằng cảm ứng hay bàn phím. Kỳ vọng ghi chú nêu số lượng, định dạng và giới hạn dung lượng mà không mở trình chọn tệp. Nút **Thêm ảnh** đọc hướng dẫn khi không có lỗi; khi có lỗi, nút chỉ đọc thông báo lỗi để quy tắc định dạng không bị đọc hai lần. [Kiểm tra ghi chú tải ảnh](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L195)
+
+### PV-CT-06
+
+Chọn hai ảnh có tên ngắn và dài. Mỗi chú thích chỉ chứa tên tệp và giữ tên đầy đủ trong thuộc tính `title`. [Kiểm tra nội dung chú thích](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L173)
+
+**Chưa tự động hóa.** Kiểm tra trên trình duyệt rằng tên dài rút gọn bằng dấu chấm lửng trên một dòng, các ô ảnh cao bằng nhau và lưới có ba cột từ 520 px.
+
+### PV-CT-07
+
+Chọn ảnh sản phẩm, chuyển sang mẫu MC và chọn bối cảnh có sẵn. Ảnh sản phẩm là ảnh duy nhất trong phần xem trước. Bảng tóm tắt hiển thị tên MC và bối cảnh. [Kiểm tra phần xem trước](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L461)
+
+**Chưa tự động hóa trong bộ kiểm thử.** Trên trình duyệt, thử ảnh sản phẩm nằm ngang với cả mẫu Showroom và MC. Kiểm tra ảnh sản phẩm hiển thị trọn vẹn. Chọn ảnh MC và bối cảnh từ mẫu có sẵn rồi chuyển sang tải tệp để kiểm tra tên hiển thị cập nhật đúng.
+### PV-CT-08
+
 Mở lượt Video quảng cáo có video kết xuất. Kỳ vọng thấy tiêu đề **Lượt chạy đã hoàn tất**, nhãn trạng thái, thời gian chạy, trình phát, một nút tải thành phẩm, nút tạo video khác và đánh giá gọn. Mở **Chi tiết lượt chạy** và xác nhận chưa có bước nào được chọn, đầu vào được thu gọn. Chọn bước để đọc kịch bản, xem phân cảnh, nghe giọng đọc hoặc xem clip. Khi chuyển thẳng giữa hai cảnh có tệp cùng tên, trình phát của cảnh cũ đóng và nút xem trước tải đúng clip của cảnh mới. Các mã nội bộ phải được ẩn, kể cả khi chứa trong dữ liệu cũ hoặc xuất hiện cùng nội dung hợp lệ. Dùng phím Enter để mở rồi thu gọn bước. [Màn hình kết quả](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2465) · [Sơ đồ trên desktop](../../../frontend/src/features/workflow/RunProgressPage.test.tsx#L2644)
 
 Kiểm tra khi cờ làm lại cảnh tắt, lượt chỉ có cảnh phải ẩn nút **Làm lại**, còn lượt có bước khớp khẩu hình vẫn cho chọn **Đồng bộ lại khẩu hình**. Khi bật cờ, chọn cảnh và kiểm tra yêu cầu làm lại cùng thao tác xác nhận credit. [Mặc định tắt](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L58) · [Khớp khẩu hình](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L70) · [Bật làm lại cảnh](../../../frontend/src/features/workflow/ad-video/AdVideoShowcaseCard.test.tsx#L82)
