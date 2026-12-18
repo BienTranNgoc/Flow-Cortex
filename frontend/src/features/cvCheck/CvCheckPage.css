@@ -124,6 +124,10 @@
   outline-offset: 2px;
 }
 
+.cv-check-jd-textarea.is-invalid {
+  border-color: var(--warning);
+}
+
 .cv-check-jd-foot {
   display: flex;
   align-items: center;
@@ -1290,6 +1294,186 @@
   border-radius: var(--radius-full);
   background: var(--primary);
   animation: cv-check-indeterminate 1.4s ease-in-out infinite;
+}
+
+/* Dedicated Run Page Header (modeled after RunProgressPage) */
+.cv-check-run-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cv-check-run-header__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.cv-check-run-header__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cv-check-run-header__title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.cv-check-run-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cv-check-run-status.is-running {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cv-check-run-status.is-completed {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-text);
+}
+
+.cv-check-run-status.is-failed {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-text);
+}
+
+.cv-check-run-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.cv-check-run-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-check-run-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cv-check-run-progress__meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.cv-check-run-progress__track {
+  height: 5px;
+  width: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.cv-check-run-progress__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  transition: width 0.35s ease;
+}
+
+.cv-check-run-progress__fill.is-completed {
+  background: var(--success);
+}
+
+.cv-check-run-progress__fill.is-failed {
+  background: var(--warning);
+}
+
+.cv-check-run-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.cv-check-run-summary__file {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.cv-check-run-summary__file svg {
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.cv-check-run-summary__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-check-run-summary__tags {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Live Run Canvas Section (reuses workflow RunCanvas / Pipeline) */
+.cv-check-run-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.cv-check-run-canvas__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cv-check-run-canvas__title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cv-check-run-canvas__body .run-canvas__stage {
+  height: 280px;
+  min-height: 260px;
 }
 
 .cv-check-warning-banner {

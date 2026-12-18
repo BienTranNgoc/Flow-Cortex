@@ -76,6 +76,8 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("tts", "generate/generate"),
             Map.entry("image.gen", "generate/generate"),
             Map.entry("llm.text", "generate/generate"),
+            Map.entry("evaluate_cv", "analyze/analyze"),
+            Map.entry("recommend_jobs", "analyze/analyze"),
             Map.entry("probe", "analyze/analyze"),
             Map.entry("extract_audio", "transform/edit"),
             Map.entry("align_audio", "transform/edit"),
@@ -214,7 +216,7 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             assertThat(row.get("ui_icon")).isNull();
         });
 
-        assertThat(stored).hasSize(39).containsExactlyInAnyOrderEntriesOf(SEEDED);
+        assertThat(stored).hasSize(SEEDED.size()).containsExactlyInAnyOrderEntriesOf(SEEDED);
     }
 
     @Test

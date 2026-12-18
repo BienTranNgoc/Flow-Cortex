@@ -197,6 +197,15 @@ describe('WorkflowCard save toggle', () => {
     await waitFor(() => expect(busy).toHaveAttribute('aria-busy', 'false'));
   });
 
+  it('links a workflow with an evaluate_cv step to its own page like any other', () => {
+    renderCard({
+      ...AD_VIDEO,
+      steps: [{ id: 's1', stepOrder: 1, name: 'cv', type: 'evaluate_cv', mode: 'inline' }],
+    });
+
+    expect(screen.getByRole('link', { name: 'Open Ad Video' })).toHaveAttribute('href', '/workflows/wf-pv');
+  });
+
   it('still renders the toggle for a workflow the member owns', () => {
     renderCard({ ...AD_VIDEO, owned: true });
 
