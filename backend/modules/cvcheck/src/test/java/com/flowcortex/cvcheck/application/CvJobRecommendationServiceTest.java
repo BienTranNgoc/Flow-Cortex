@@ -339,4 +339,97 @@ class CvJobRecommendationServiceTest {
         verify(syncJob, times(1)).fetchAndStoreForRole(eq("java developer"), any(), any());
         verify(repo, times(2)).findAllFresh(any(), anyInt());
     }
+
+    @Test
+    void handlesLlmRankingEdgeCasesBlankMetadataAndEnglishFallback() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(syncJob.providerConfigured()).thenReturn(true);
+
+        String longDesc = "d".repeat(250);
+        List<JobPosting> pool = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            pool.add(new JobPosting("TopCV", "id-" + i, "Role " + i, "Co " + i, "HCMC",
+                    i == 0 ? "" : "$1000", i == 0 ? "" : "Remote",
+                    List.of("Java"), i == 0 ? "" : longDesc, "https://ex/" + i, SYNCED_AT));
+        }
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(pool);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        String picksJson = """
+                {
+                  "picks": [
+                    {"index": -1, "matchScore": 90, "matchedSkills": ["Java"], "summary": "bad"},
+                    {"index": 99, "matchScore": 90, "matchedSkills": ["Java"], "summary": "bad"},
+                    {"index": 0, "matchScore": 150, "matchedSkills": ["Java", "", 123], "summary": "ok"},
+                    {"index": 0, "matchScore": 80, "matchedSkills": ["Java"], "summary": "dup"},
+                    {"index": 1, "matchScore": 85, "matchedSkills": ["Java"], "summary": "ok"},
+                    {"index": 2, "matchScore": 84, "matchedSkills": ["Java"], "summary": "ok"},
+                    {"index": 3, "matchScore": 83, "matchedSkills": ["Java"], "summary": "ok"},
+                    {"index": 4, "matchScore": 82, "matchedSkills": ["Java"], "summary": "ok"},
+                    {"index": 5, "matchScore": 81, "matchedSkills": ["Java"], "summary": "ok"},
+                    {"index": 6, "matchScore": 80, "matchedSkills": ["Java"], "summary": "over-limit"}
+                  ]
+                }
+                """;
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Answered(picksJson, "m", 1, 1), new AtomicInteger()), repo, syncJob);
+
+        Outcome ranked = service.recommend("日本語", null, null, null, "en");
+        JsonNode rankedPayload = ((Outcome.Found) ranked).payload();
+        assertThat(rankedPayload.path("jobs")).hasSize(6);
+        assertThat(rankedPayload.path("jobs").get(0).path("matchScore").asInt()).isEqualTo(100);
+        assertThat(rankedPayload.path("jobs").get(0).path("matchedSkills")).hasSize(1);
+        assertThat(rankedPayload.path("searchLinks").get(0).path("url").asString()).contains("%E6%97%A5");
+
+        CvJobRecommendationService invalidJsonService = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Answered("not-json", "m", 1, 1), new AtomicInteger()), repo, syncJob);
+        JsonNode enFallback = ((Outcome.Found) invalidJsonService.recommend("Backend", " ", List.of(), " ", "en")).payload();
+        assertThat(enFallback.path("jobs").get(0).path("summary").asString()).contains("Role 0 at Co 0");
+        assertThat(enFallback.path("jobs").get(1).path("summary").asString()).endsWith("...");
+
+        CvJobRecommendationService emptyPicksService = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Answered("{\"picks\":[]}", "m", 1, 1), new AtomicInteger()), repo, syncJob);
+        JsonNode viFallback = ((Outcome.Found) emptyPicksService.recommend("Backend", "Middle", List.of(), "VN", "vi")).payload();
+        assertThat(viFallback.path("jobs").get(0).path("summary").asString()).contains("Vị trí Role 0 tại Co 0");
+
+        CvJobRecommendationService outOfBoundsOnlyService = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Answered("{\"picks\":[{\"index\":99}]}", "m", 1, 1), new AtomicInteger()), repo, syncJob);
+        assertThat(((Outcome.Found) outOfBoundsOnlyService.recommend("Backend", "Middle", List.of(), "VN", "vi")).payload()
+                .path("jobs")).hasSize(6);
+    }
+
+    @Test
+    void evictsCacheWhenMaxEntriesReachedAndHandlesEmptyAllFreshPool() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(List.of());
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        LlmEmbeddingClient embeddingClient = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.of(new float[]{1.0f, 0.0f});
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embeddingClient);
+
+        for (int i = 0; i < 205; i++) {
+            service.recommend("Role " + i, "Middle", List.of("Java"), "Hanoi", "vi");
+        }
+
+        Outcome.Refused refused = new Outcome.Refused(CvCheckService.Refusal.BUSY);
+        assertThat(refused.reason()).isEqualTo(CvCheckService.Refusal.BUSY);
+    }
 }

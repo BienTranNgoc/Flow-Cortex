@@ -97,8 +97,28 @@ class MediaControlListenerTest {
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
         assertThatThrownBy(() -> listener.onControlRequest(message(validBody(1), "provider.control.reply.w1", null)))
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        assertThatThrownBy(() -> listener.onControlRequest(message(validBody(1), "provider.control.reply.w1", "   ")))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        assertThatThrownBy(() -> listener.onControlRequest(message(validBody(1), null, "c1")))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
 
         verify(jobControl, never()).decide(any(), any(), anyInt());
         verify(template, never()).send(anyString(), anyString(), any(Message.class));
+    }
+
+    @Test
+    void throwsIllegalStateWhenJobControlBeanIsAbsentAndInboundMessagesHandlesEdgeCases() {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<MediaJobControl> empty =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        MediaControlListener noBean = new MediaControlListener(empty, validation.getValidator(), template);
+
+        assertThatThrownBy(() -> noBean.onControlRequest(message(validBody(1), "provider.control.reply.w1", "c1")))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(InboundMessages.reject("control", null, null))
+                .hasMessageContaining("unreadable");
+        assertThat(InboundMessages.jobIdOf("{\"jobId\":123}".getBytes(StandardCharsets.UTF_8))).isNull();
+        assertThat(InboundMessages.jobIdOf("{}".getBytes(StandardCharsets.UTF_8))).isNull();
     }
 }

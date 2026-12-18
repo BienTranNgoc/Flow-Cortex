@@ -230,4 +230,41 @@ class CvJobFeedSyncJobTest {
         assertThat(stored.subList(0, 2)).allSatisfy(p -> assertThat(p.embedding()).isNotNull());
         assertThat(stored.subList(2, 6)).allSatisfy(p -> assertThat(p.embedding()).isNull());
     }
+
+    @Test
+    void exposesMetadataAndHandlesUnconfiguredOrEmptyFetchAndExistingEmbeddings() {
+        assertThat(job.name()).isEqualTo("cvcheck.job-feed-sync");
+        assertThat(job.interval()).isEqualTo(INTERVAL);
+
+        when(feed.configured()).thenReturn(false);
+        assertThat(job.providerConfigured()).isFalse();
+        assertThat(job.fetchAndStoreForRole("java", "Java", "Hanoi")).isEmpty();
+
+        when(feed.configured()).thenReturn(true);
+        assertThat(job.providerConfigured()).isTrue();
+        when(repository.findFreshByRoleKey(eq("java"), any(), anyInt())).thenReturn(List.of());
+        when(feed.searchVietnamJobs("Java", "Hanoi")).thenReturn(List.of());
+        assertThat(job.fetchAndStoreForRole("java", "Java", "Hanoi")).isEmpty();
+        verify(repository, never()).upsertForRole(eq("java"), any(), any());
+
+        JobPosting preEmbedded = new JobPosting("TopCV", "e-1", "Java", "VNG", "Hanoi",
+                "", "", List.of("Java"), "Backend", "https://ex/1", Instant.now(), new float[]{0.5f});
+        LlmEmbeddingClient emptyEmbedder = new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+        };
+        CvJobFeedSyncJob withEmbedder = new CvJobFeedSyncJob(feed, repository, emptyEmbedder, INTERVAL);
+        when(feed.searchVietnamJobs("Java", "Hanoi")).thenReturn(List.of(preEmbedded, POSTING));
+        List<JobPosting> result = withEmbedder.fetchAndStoreForRole("java", "Java", "Hanoi");
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).embedding()).containsExactly(0.5f);
+        assertThat(result.get(1).embedding()).isNull();
+    }
 }

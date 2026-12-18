@@ -343,4 +343,85 @@ class S3MediaStoreTest {
         assertThat(put.toString()).doesNotContain("X-Amz-", "localhost:9000", "owner-1/upload-1")
                 .contains("Content-Type");
     }
+
+    @Test
+    void presignGetIncludesContentDispositionAndRedactsToString() {
+        S3MediaStore.PresignedGet get = store.presignGet("flowcortex-media", "runs/r/out.mp4",
+                "attachment; filename=\"out.mp4\"", Duration.ofMinutes(10));
+
+        URI url = URI.create(get.url());
+        assertThat(url.getPath()).isEqualTo("/flowcortex-media/runs/r/out.mp4");
+        assertThat(query(url)).containsEntry("response-content-disposition", "attachment; filename=\"out.mp4\"");
+        assertThat(get.toString()).doesNotContain("X-Amz-", "localhost:9000", "runs/r/out.mp4");
+    }
+
+    @Test
+    void openReadHeadAndReadPrefixWorkAgainstStoreAndHandleMissingKeys() throws IOException {
+        HttpServer ok = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        ok.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] bytes = "hello-world".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/xml");
+            if ("HEAD".equals(exchange.getRequestMethod())) {
+                exchange.getResponseHeaders().add("Content-Length", String.valueOf(bytes.length));
+                exchange.sendResponseHeaders(200, -1);
+            } else {
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+            exchange.close();
+        });
+        ok.start();
+        try (S3MediaStore local = storeAt(ok)) {
+            try (var in = local.open("flowcortex-media", "k")) {
+                assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("hello-world");
+            }
+            assertThat(new String(local.read("flowcortex-media", "k", 10), StandardCharsets.UTF_8))
+                    .isEqualTo("hello-world");
+            assertThat(local.head("flowcortex-media", "k")).hasValueSatisfying(meta -> {
+                assertThat(meta.size()).isEqualTo(11L);
+                assertThat(meta.contentType()).isEqualTo("application/xml");
+            });
+            assertThat(local.readPrefix("flowcortex-media", "k", 5))
+                    .hasValueSatisfying(bytes -> assertThat(new String(bytes, StandardCharsets.UTF_8))
+                            .isEqualTo("hello-world"));
+        } finally {
+            ok.stop(0);
+        }
+
+        HttpServer missing = fakeStore(404, "<Error><Code>NoSuchKey</Code></Error>", new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(missing)) {
+            assertThat(local.head("flowcortex-media", "missing")).isEmpty();
+            assertThat(local.readPrefix("flowcortex-media", "missing", 5)).isEmpty();
+            assertThatThrownBy(() -> local.read("flowcortex-media", "missing", 5))
+                    .isInstanceOf(UploadRejectedException.class);
+            assertThatThrownBy(() -> local.copyWithoutTags("flowcortex-media", "missing", "flowcortex-media", "dst"))
+                    .isInstanceOf(UploadRejectedException.class);
+        } finally {
+            missing.stop(0);
+        }
+    }
+
+    @Test
+    void non403CopyFailureRethrowsS3ExceptionAndBlankCredentialsOrEndpointConstruct() throws IOException {
+        HttpServer serverError = fakeStore(500, "<Error><Code>InternalError</Code></Error>", new ConcurrentHashMap<>());
+        try (S3MediaStore local = storeAt(serverError)) {
+            assertThatThrownBy(() -> local.copy("flowcortex-uploads", "src", "flowcortex-media", "dst"))
+                    .isInstanceOf(S3Exception.class);
+        } finally {
+            serverError.stop(0);
+        }
+
+        MediaProperties base = properties("http://minio:9000", Duration.ofSeconds(5), Duration.ofSeconds(2));
+        MediaProperties blankCreds = new MediaProperties(true, Duration.ofMinutes(30), base.maxRuntime(),
+                Duration.ofMinutes(20), Duration.ofMinutes(2), Duration.ofMinutes(5),
+                Duration.ofMinutes(10), Duration.ofMinutes(15), Duration.ofMinutes(15),
+                base.upload(),
+                new MediaProperties.S3("", "  ", "us-east-1", true,
+                        "flowcortex-uploads", "flowcortex-media", "", "",
+                        Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofSeconds(10)));
+        try (S3MediaStore local = new S3MediaStore(blankCreds)) {
+            assertThat(local).isNotNull();
+        }
+    }
 }

@@ -30,4 +30,14 @@ class EmailLinkRateLimiterTest {
         assertThat(limiter.tryAcquire("other-token-hash", "203.0.113.7")).isEmpty();
         assertThat(limiter.tryAcquire("token-hash", "203.0.113.8")).isEmpty();
     }
+
+    @Test
+    void constructsFromMailProperties() {
+        MailProperties props = new MailProperties("no-reply@flow-cortex.dev", "Nodi", "",
+                new MailProperties.Links(new MailProperties.RateLimit(1, Duration.ofSeconds(60))));
+        EmailLinkRateLimiter configured = new EmailLinkRateLimiter(props);
+
+        assertThat(configured.tryAcquire("tok", "198.51.100.1")).isEmpty();
+        assertThat(configured.tryAcquire("tok", "198.51.100.1")).isPresent();
+    }
 }

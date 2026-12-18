@@ -70,6 +70,18 @@ class InboxSignalsTest {
         verify(realtime).publish("user:" + member, "notifications.changed", Map.of());
     }
 
+    @Test
+    void ignoresOtherSynchronizationsWhenRegisteringPendingMembers() {
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.registerSynchronization(mock(TransactionSynchronization.class));
+        new InboxSignals(realtime).changed(member);
+
+        signals.changed(member);
+        commit();
+
+        verify(realtime, times(2)).publish("user:" + member, "notifications.changed", Map.of());
+    }
+
     private static void commit() {
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
     }

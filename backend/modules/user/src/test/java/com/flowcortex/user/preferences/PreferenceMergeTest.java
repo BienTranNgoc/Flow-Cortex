@@ -82,4 +82,24 @@ class PreferenceMergeTest {
         assertThat(UiPreferences.fromMap(Map.of("theme", "sepia", "sidebarMode", "pinned")))
                 .isEqualTo(new UiPreferences(null, SidebarMode.PINNED));
     }
+
+    @Test
+    void mergeAndToMapCoverAllNullAndNonNullBranches() {
+        UiPreferences uiFull = new UiPreferences(Theme.LIGHT, SidebarMode.PINNED);
+        assertThat(PreferenceMerge.mergeUi(UiPreferences.EMPTY, uiFull)).isEqualTo(uiFull);
+        assertThat(PreferenceMerge.mergeUi(uiFull, UiPreferences.EMPTY)).isEqualTo(uiFull);
+        assertThat(uiFull.toMap()).containsEntry("theme", "light").containsEntry("sidebarMode", "pinned");
+        assertThat(UiPreferences.EMPTY.toMap()).isEmpty();
+
+        PrivacySettings privFull = new PrivacySettings(Visibility.ONLY_ME, Visibility.EVERYONE,
+                Visibility.FOLLOWERS, StatsVisibility.HIDE);
+        assertThat(PreferenceMerge.storedOver(PrivacySettings.EMPTY, privFull)).isEqualTo(privFull);
+        assertThat(PreferenceMerge.storedOver(privFull, PrivacySettings.EMPTY)).isEqualTo(privFull);
+        assertThat(PreferenceMerge.withDefaults(privFull)).isEqualTo(privFull);
+        assertThat(privFull.toMap()).containsEntry("profile", "only_me")
+                .containsEntry("activity", "everyone")
+                .containsEntry("message", "followers")
+                .containsEntry("stats", "hide");
+        assertThat(PrivacySettings.EMPTY.toMap()).isEmpty();
+    }
 }

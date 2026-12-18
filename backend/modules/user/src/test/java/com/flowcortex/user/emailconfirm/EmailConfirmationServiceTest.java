@@ -365,4 +365,55 @@ class EmailConfirmationServiceTest {
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
     }
+
+    @Test
+    void reissueAndNoticesAndPasswordResetHelpers() {
+        EmailConfirmationService service = service(true, "https://app.example.com", "mailpit");
+        UUID userId = UUID.randomUUID();
+        AppUser user = resetAccount();
+
+        runCommitting(() -> {
+            service.reissue(userId, "an@example.com");
+            String setupTok = service.issuePasswordSetupToken(userId);
+            assertThat(setupTok).isNotBlank();
+            service.mailPasswordSetNotice(userId, "an@example.com");
+            service.mailGoogleSignInNotice(user);
+            service.mailPasswordChangedNotice(user);
+        });
+
+        sentMails(4);
+
+        AppUser suspended = new AppUser(userId, userId, "s@example.com", "h", "S", Role.MEMBER,
+                UserStatus.SUSPENDED);
+        when(users.findIdByEmail("s@example.com")).thenReturn(Optional.of(userId));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(suspended));
+        service.resend("s@example.com");
+
+        when(tokens.findOne(any())).thenReturn(Optional.empty());
+        assertThat(service.isOpenPasswordReset("missing")).isFalse();
+
+        EmailConfirmationToken openToken = new EmailConfirmationToken(UUID.randomUUID(), userId,
+                EmailLinkPurpose.PASSWORD_RESET, "h", NOW, NOW.plusSeconds(60));
+        when(tokens.findOne(any())).thenReturn(Optional.of(openToken));
+        assertThat(service.isOpenPasswordReset("open")).isTrue();
+
+        EmailConfirmationToken expiredToken = new EmailConfirmationToken(UUID.randomUUID(), userId,
+                EmailLinkPurpose.PASSWORD_RESET, "h", NOW.minusSeconds(120), NOW.minusSeconds(1));
+        when(tokens.findOne(any())).thenReturn(Optional.of(expiredToken));
+        assertThat(service.isOpenPasswordReset("expired")).isFalse();
+
+        when(tokens.findUserIdByTokenHash(anyString(), eq(EmailLinkPurpose.PASSWORD_RESET)))
+                .thenReturn(Optional.of(user.getId()));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(tokens.consume(anyString(), eq(EmailLinkPurpose.PASSWORD_RESET), eq(user.getId()), eq(NOW))).thenReturn(1);
+        assertThat(service.spendPasswordReset("raw")).contains(user);
+
+        AppUser passwordless = new AppUser(userId, userId, "p@example.com", "", "P", Role.MEMBER,
+                UserStatus.ACTIVE, false);
+        when(tokens.findUserIdByTokenHash(anyString(), eq(EmailLinkPurpose.PASSWORD_LINK)))
+                .thenReturn(Optional.of(userId));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(passwordless));
+        when(tokens.consume(anyString(), eq(EmailLinkPurpose.PASSWORD_LINK), eq(userId), eq(NOW))).thenReturn(1);
+        assertThat(service.openPasswordLink("pw-link")).contains(passwordless);
+    }
 }

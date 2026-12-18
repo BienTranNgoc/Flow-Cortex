@@ -91,6 +91,13 @@ class SmtpMailerTest {
                 values))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> mailer.send(new OutgoingMail(MailKey.RESET_PASSWORD, null, ADDRESS, Locale.ENGLISH,
                 values))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> mailer.send(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> mailer.send(new OutgoingMail(null, memberId, ADDRESS, Locale.ENGLISH, values)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> mailer.send(new OutgoingMail(MailKey.RESET_PASSWORD, memberId, null, Locale.ENGLISH,
+                values))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> mailer.send(new OutgoingMail(MailKey.RESET_PASSWORD, memberId, ADDRESS, null,
+                values))).isInstanceOf(IllegalArgumentException.class);
         verify(transport, never()).send(any(MimeMessage.class));
     }
 
