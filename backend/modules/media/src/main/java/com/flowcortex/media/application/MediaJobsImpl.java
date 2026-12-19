@@ -1,5 +1,6 @@
 package com.flowcortex.media.application;
 
+import com.flowcortex.media.api.CheckedUploadImage;
 import com.flowcortex.media.api.KeptImage;
 import com.flowcortex.media.api.MediaCapability;
 import com.flowcortex.media.api.MediaAssetInput;
@@ -31,8 +32,12 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -249,39 +254,110 @@ class MediaJobsImpl implements MediaJobs {
     @Override
     @Transactional(propagation = Propagation.NEVER)
     public List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs) {
+        return copyRunInputs(runId, inputs, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public List<MediaAssetInput> copyDistinctImageRunInputs(UUID runId, List<MediaAssetInput> inputs) {
+        return copyRunInputs(runId, inputs, new HashSet<>());
+    }
+
+    @Override
+    public CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId) {
+        String bucket = properties.s3().uploadBucket();
+        String key = purposes.objectKey(UploadPurpose.RUN_INPUT, ownerId, uploadId);
+        S3MediaStore.StoredObject stored = store.head(bucket, key)
+                .orElseThrow(() -> refused(bucket, key, "no object", new LocalizedMessage("upload.again")));
+        long maxBytes = purposes.maxBytes(UploadPurpose.RUN_INPUT, "image");
+        if (stored.contentType() == null || !Set.of("image/jpeg", "image/png", "image/webp").contains(stored.contentType())
+                || stored.size() < 1 || stored.size() > maxBytes) {
+            throw new UploadRejectedException("uploadIds", invalidContentDetail("image"));
+        }
+        HardenedImage image = hardenedImage(new MediaJobInput("image", bucket, key), stored.contentType(),
+                maxBytes, "uploadIds", reason -> new UploadRejectedException("uploadIds", invalidContentDetail("image")));
+        return new CheckedUploadImage(image.contentType(), image.bytes(), image.fingerprint());
+    }
+
+    private List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs, Set<String> fingerprints) {
         requireBindable(inputs);
-        List<MediaAssetInput> copies = new java.util.ArrayList<>();
+        String bucket = properties.s3().bucket();
+        if (fingerprints == null) {
+            List<MediaAssetInput> copies = new java.util.ArrayList<>(inputs.size());
+            for (MediaAssetInput input : inputs) {
+                MediaJobInput source = input.input();
+                String targetKey = runInputKey(runId, source.key());
+                MediaAsset asset = assets.findById(input.assetId())
+                        .orElseThrow(() -> new IllegalStateException("Bound asset is not registered: " + input.assetId()));
+                if ("image".equals(asset.getKind())) {
+                    HardenedImage image = hardenedImage(source, asset.getMimeType(),
+                            purposes.maxBytes(UploadPurpose.RUN_INPUT, "image"), "uploadIds", reason -> {
+                                LOG.info("Upload refused at run start: bucket={} key={} reason={}", source.bucket(),
+                                        source.objectKey(), reason);
+                                return new UploadRejectedException("uploadIds", invalidContentDetail("image"));
+                            });
+                    store.put(bucket, targetKey, image.contentType(), image.bytes(), S3MediaStore.RUN_INPUT_RETENTION);
+                } else {
+                    copyNonImageInput(source, bucket, targetKey);
+                }
+                if (properties.upload().contentCheck().enabled()) {
+                    checkContent(input.assetId(), bucket, targetKey);
+                }
+                copies.add(new MediaAssetInput(input.assetId(),
+                        new MediaJobInput(source.key(), bucket, targetKey)));
+            }
+            return List.copyOf(copies);
+        }
+        record PreparedInput(MediaAssetInput input, String targetKey, HardenedImage image) { }
+        List<PreparedInput> prepared = new java.util.ArrayList<>(inputs.size());
         for (MediaAssetInput input : inputs) {
             MediaJobInput source = input.input();
             String targetKey = runInputKey(runId, source.key());
             MediaAsset asset = assets.findById(input.assetId())
                     .orElseThrow(() -> new IllegalStateException("Bound asset is not registered: " + input.assetId()));
+            HardenedImage image = null;
             if ("image".equals(asset.getKind())) {
-                String bucket = properties.s3().bucket();
-                HardenedImage image = hardenedImage(source, asset.getMimeType(),
+                image = hardenedImage(source, asset.getMimeType(),
                         purposes.maxBytes(UploadPurpose.RUN_INPUT, "image"), "uploadIds", reason -> {
                             LOG.info("Upload refused at run start: bucket={} key={} reason={}", source.bucket(),
                                     source.objectKey(), reason);
                             return new UploadRejectedException("uploadIds", invalidContentDetail("image"));
                         });
-                store.put(bucket, targetKey, image.contentType(), image.bytes(), S3MediaStore.RUN_INPUT_RETENTION);
-            } else {
-                try {
-                    store.copy(source.bucket(), source.objectKey(), properties.s3().bucket(), targetKey);
-                } catch (UploadRejectedException e) {
-                    if (UPLOAD_INPUT_KEY.equals(source.key())) {
-                        throw new UploadRejectedException("uploadId", e.detail());
-                    }
-                    throw e;
+                if (!fingerprints.add(image.fingerprint())) {
+                    throw new UploadRejectedException("uploadIds", new LocalizedMessage("workflow.adVideo.duplicateImage"));
                 }
             }
+            prepared.add(new PreparedInput(input, targetKey, image));
+        }
+        List<MediaAssetInput> copies = new java.util.ArrayList<>(prepared.size());
+        for (PreparedInput entry : prepared) {
+            MediaAssetInput input = entry.input();
+            MediaJobInput source = input.input();
+            String targetKey = entry.targetKey();
+            if (entry.image() != null) {
+                store.put(bucket, targetKey, entry.image().contentType(), entry.image().bytes(),
+                        S3MediaStore.RUN_INPUT_RETENTION);
+            } else {
+                copyNonImageInput(source, bucket, targetKey);
+            }
             if (properties.upload().contentCheck().enabled()) {
-                checkContent(input.assetId(), properties.s3().bucket(), targetKey);
+                checkContent(input.assetId(), bucket, targetKey);
             }
             copies.add(new MediaAssetInput(input.assetId(),
-                    new MediaJobInput(source.key(), properties.s3().bucket(), targetKey)));
+                    new MediaJobInput(source.key(), bucket, targetKey)));
         }
         return List.copyOf(copies);
+    }
+
+    private void copyNonImageInput(MediaJobInput source, String bucket, String targetKey) {
+        try {
+            store.copy(source.bucket(), source.objectKey(), bucket, targetKey);
+        } catch (UploadRejectedException e) {
+            if (UPLOAD_INPUT_KEY.equals(source.key())) {
+                throw new UploadRejectedException("uploadId", e.detail());
+            }
+            throw e;
+        }
     }
 
     @Override
@@ -690,7 +766,8 @@ class MediaJobsImpl implements MediaJobs {
     }
 
     /** An image ready to be written: its metadata stripped, typed by what its bytes are. */
-    private record HardenedImage(byte[] bytes, String contentType, ImageHardening.Dimensions dimensions) {
+    private record HardenedImage(byte[] bytes, String contentType, ImageHardening.Dimensions dimensions,
+            String fingerprint) {
     }
 
     /**
@@ -719,7 +796,15 @@ class MediaJobsImpl implements MediaJobs {
         }
         byte[] stripped = ImageHardening.strip(format, bytes)
                 .orElseThrow(() -> notAnImage.apply("unreadable " + format + " body"));
-        return new HardenedImage(stripped, format.mimeType(), dimensions);
+        return new HardenedImage(stripped, format.mimeType(), dimensions, sha256(bytes));
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
     }
 
     /** The MIME type of an image prefix {@link ContentSniffer} already accepted as an image. */
