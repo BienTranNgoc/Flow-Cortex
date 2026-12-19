@@ -356,7 +356,7 @@ class OpenAIProviderAdapter:
                 "If a background/environment photo is attached alongside the product photos, "
                 "incorporate its setting, lighting, and surface textures into both scenes."
             )
-        user_content = self._storyboard_user_content(script_text, images)
+        user_content = self._storyboard_user_content(script_text, images, request.reference_roles)
         return self._run_with_fallback(
             operation="generate_storyboard",
             system_prompt=system_prompt,
@@ -621,7 +621,10 @@ class OpenAIProviderAdapter:
 
     @classmethod
     def _storyboard_user_content(
-        cls, script: str, reference_images: tuple[bytes, ...]
+        cls,
+        script: str,
+        reference_images: tuple[bytes, ...],
+        reference_roles: tuple[str, ...] = (),
     ) -> str | list[dict[str, Any]]:
         text = f"Approved Vietnamese voice-over:\n{script}"
         if not reference_images:
@@ -638,7 +641,14 @@ class OpenAIProviderAdapter:
             "NEVER mention text, captions, CTA, overlays, or audio."
         )
         content: list[dict[str, Any]] = [{"type": "text", "text": instruction}]
-        for image_bytes in reference_images:
+        for index, image_bytes in enumerate(reference_images):
+            if index < len(reference_roles):
+                role = (
+                    "Background environment reference"
+                    if reference_roles[index] == "background"
+                    else "Product reference"
+                )
+                content.append({"type": "text", "text": role})
             mime = _image_mime(image_bytes)
             encoded = base64.b64encode(image_bytes).decode("ascii")
             content.append(
