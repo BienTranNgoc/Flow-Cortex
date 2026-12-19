@@ -72,6 +72,10 @@ Backend không tin kết quả `data` mà nhà cung cấp trả về chỉ vì w
 - Các bước media khác (`probe`, `extract_audio`, `render_video` và tương tự) được kiểm tra theo hợp đồng ở [contracts](../contracts/README.md), không đi qua nhánh này.
 - Khi bước được đánh dấu thất bại vì lý do này, bộ đếm `media.late_result_discarded` không tăng, vì đây là lỗi thật chứ không phải kết quả đến muộn.
 
+## Kiểm tra ảnh đầu vào bằng AI
+
+`image.inspect` được khai báo trong AI Catalog để Admin bật hoặc tắt. Catalog hợp nhất các capability do dịch vụ và workflow khai báo khi khởi động. Ad Video gọi capability đồng bộ trước khi tạo lượt chạy. Bộ tiêu chí ở tầng LLM định nghĩa prompt, danh sách mã và vai trò hợp lệ. LLM slot phụ trách chọn model và giới hạn thời gian. Giao diện quyết định cách xử lý cảnh báo. [Luồng kiểm tra Ad Video](features/product-video/README.md#kiểm-tra-ảnh-trước-khi-tạo-video)
+
 ## Căn chỉnh lời đọc với timeline (`align_audio`)
 
 `align_audio` là năng lực media đã đăng ký ở worker, nhưng chưa có workflow nào được seed dùng nó. Bước này đưa track lời đọc từ `generate_speech` về đúng thời lượng đích `params.targetDurationSeconds`. Nếu không khớp được, bước thất bại thay vì xuất ra video lệch: một track ngắn hơn đích chỉ được đệm im lặng, một track dài hơn đích được tăng tốc, và lời đọc không bao giờ bị cắt đuôi.

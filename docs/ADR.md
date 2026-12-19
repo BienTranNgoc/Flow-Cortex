@@ -1371,3 +1371,9 @@ whichever change merges first takes it.
   - The cipher follows ADR-0012's keyring pattern as a second copy, because the
     connector one is package-private to its module; the two merge when a shared
     home exists.
+
+## ADR-0044 — Kiểm tra ảnh trước khi tạo lượt chạy
+
+`image.inspect` là capability do Admin quản trị. Ad Video gọi service kiểm tra ảnh qua API trước khi tạo lượt chạy. Các tính năng khác có thể thêm bộ tiêu chí và dùng cùng service. LLM slot quản lý model và giới hạn thời gian. API khởi chạy giữ hợp đồng cũ và kiểm tra dữ liệu tệp một lần nữa trên chính ảnh dùng để tạo bản sao.
+
+Lỗi tệp chặn khởi chạy. Nhận xét AI là cảnh báo có thể bỏ qua sau khi xác nhận. Capability mặc định tắt để có thể đo chất lượng trên môi trường thử nghiệm trước khi bật rộng. [Kiến trúc](ARCHITECTURE.md#kiểm-tra-ảnh-đầu-vào-bằng-ai)

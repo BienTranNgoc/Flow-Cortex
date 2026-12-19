@@ -22,6 +22,12 @@ Mỗi ảnh đã chọn hiển thị một dòng tên tệp bên dưới ảnh x
 
 Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên. Bảng tóm tắt hiển thị tên MC và bối cảnh đã chọn. [Kiểm tra khung xem trước](testing.md#pv-ct-07)
 
+## Kiểm tra ảnh trước khi tạo video
+
+- Khi bấm **Tạo video**, giao diện gọi `POST /api/v1/ad-videos/input-checks` sau khi tải ảnh lên. Backend xác minh quyền truy cập ảnh và phát hiện các tệp cùng dữ liệu, kể cả khi chúng thuộc hai vai trò khác nhau. API tạo lượt chạy kiểm tra lại dữ liệu dùng cho bản sao của lượt chạy.
+- Khi Admin bật `image.inspect`, AI xem ảnh theo vai trò và đối chiếu thông tin sản phẩm hoặc bối cảnh. Cảnh báo mở dialog Nodi, cho phép quay về ảnh hoặc **Vẫn tiếp tục**. Nếu AI chưa kiểm tra được, thành viên có thể **Thử lại**. Lỗi tệp phải được sửa trước khi tạo. Bước kiểm tra không tạo lượt chạy hoặc trừ tín dụng tạo video. [Ca kiểm thử](testing.md#pv-input-01)
+- Migration `V2026.12.19.201` bật `image.inspect` trên cả cơ sở dữ liệu mới và cơ sở dữ liệu đã áp dụng `V2026.12.19.200`. Sau đó, quản trị viên có thể tắt trong AI Catalog và kiểm tra tệp vẫn hoạt động. LLM slot `image-inspection` dùng model Gemini và cần `GEMINI_API_KEY` để kiểm tra bằng AI.
+
 ## Thứ tự triển khai
 
 Triển khai worker trước backend. Worker cũ không phân tích được quyết định `cancel_run` và sẽ lỗi khi backend dừng một lượt chạy. Kiểm thử liên quan: [PV-UT-07](testing.md#pv-ut-07) đến [PV-UT-10](testing.md#pv-ut-10), [PV-IT-06](testing.md#pv-it-06).
