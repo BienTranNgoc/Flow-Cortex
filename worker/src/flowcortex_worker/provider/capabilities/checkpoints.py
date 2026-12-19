@@ -119,6 +119,31 @@ def _cancel_on_sibling_failed(
     )
 
 
+def _cancel_on_no_capacity(
+    adapter: VideoAdapter,
+    identity: VideoIdentity,
+    ledger: VendorLedger | None,
+    task_id: str,
+    context: ExecutionContext,
+    job: GenerateVideoJob,
+    reason: str,
+    *,
+    attached: VendorCandidate | None = None,
+) -> Any:
+    return _cancel_video_task(
+        adapter,
+        identity,
+        ledger,
+        task_id,
+        context,
+        job,
+        reason,
+        error_code="provider_no_capacity",
+        outcome_name="no_capacity",
+        attached=attached,
+    )
+
+
 def _cancel_on_run_cancelled(
     adapter: VideoAdapter,
     identity: VideoIdentity,

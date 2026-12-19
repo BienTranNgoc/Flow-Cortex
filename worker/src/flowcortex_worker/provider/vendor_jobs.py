@@ -52,6 +52,21 @@ class VendorJobEnded(PermanentError):
         self.status: EndedStatus = status
 
 
+class VendorNoCapacity(PermanentError):
+    """The vendor had no free machine for the give-up period; the adapter only signals this.
+
+    The capability layer cancels the task through the shared cancel helper (which reports the
+    ledger verdict). It stays a PermanentError so a caller outside that layer cannot take it for
+    success.
+    """
+
+    def __init__(self, give_up_seconds: float) -> None:
+        super().__init__(
+            "provider_no_capacity", f"H3 had no free machine for {give_up_seconds:.0f} s"
+        )
+        self.give_up_seconds = give_up_seconds
+
+
 class VendorResultGone(PermanentError):
     """The vendor no longer serves the job (HTTP 404) or its clip (download 403, 404 or 410)."""
 
