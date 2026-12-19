@@ -141,7 +141,7 @@ class AdVideoServiceTest {
         List<MediaAssetInput> copies = List.of(
                 new MediaAssetInput(firstUpload, new MediaJobInput("image_1", "media", "runs/x/inputs/image_1")),
                 new MediaAssetInput(secondUpload, new MediaJobInput("image_2", "media", "runs/x/inputs/image_2")));
-        when(media.copyRunInputs(any(), eq(assets))).thenReturn(copies);
+        when(media.copyDistinctImageRunInputs(any(), eq(assets))).thenReturn(copies);
         when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(runSteps.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -155,7 +155,7 @@ class AdVideoServiceTest {
                 .doesNotContain("claim");
         verify(inputs).save(any(AdVideoInput.class));
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(media, runs);
-        order.verify(media).copyRunInputs(run.getValue().getId(), assets);
+        order.verify(media).copyDistinctImageRunInputs(run.getValue().getId(), assets);
         order.verify(runs).save(any());
         order.verify(media).bindRunInputs(run.getValue().getId(), copies);
         ArgumentCaptor<List<RunStep>> steps = ArgumentCaptor.forClass(List.class);
@@ -257,7 +257,7 @@ class AdVideoServiceTest {
                 .thenReturn(List.of(mcAsset));
         when(media.resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(bgUpload)))
                 .thenReturn(List.of(bgAsset));
-        when(media.copyRunInputs(any(), eq(List.of(pAsset, mcRekeyed, bgRekeyed))))
+        when(media.copyDistinctImageRunInputs(any(), eq(List.of(pAsset, mcRekeyed, bgRekeyed))))
                 .thenReturn(List.of(pAsset, mcRekeyed, bgRekeyed));
         when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(runSteps.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -307,7 +307,7 @@ class AdVideoServiceTest {
         when(workflowSteps.findByWorkflowIdOrderByStepOrderAsc(AdVideoWorkflow.MC_ID)).thenReturn(definitions);
         when(media.resolveImageUploads(UploadPurpose.RUN_INPUT, ownerId, List.of(productUpload)))
                 .thenReturn(List.of(pAsset));
-        when(media.copyRunInputs(any(), eq(List.of(pAsset)))).thenReturn(List.of(pCopy));
+        when(media.copyDistinctImageRunInputs(any(), eq(List.of(pAsset)))).thenReturn(List.of(pCopy));
         when(media.putRunInputImageObject(any(), eq("mc"), any())).thenReturn(mcObj);
         when(media.putRunInputImageObject(any(), eq("background"), any())).thenReturn(bgObj);
         when(runs.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
