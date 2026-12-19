@@ -145,7 +145,7 @@ public final class OllamaModelPort implements ModelPort {
                 raw.status(), "answered", " input_tokens=" + inputTokens + " output_tokens=" + outputTokens);
     }
 
-    private static JsonNode parse(byte[] body) {
+    static JsonNode parse(byte[] body) {
         try {
             return JSON.readTree(body);
         } catch (JacksonException ex) {
@@ -153,7 +153,7 @@ public final class OllamaModelPort implements ModelPort {
         }
     }
 
-    private static String text(JsonNode node) {
+    static String text(JsonNode node) {
         return node.isString() && !node.asString().isBlank() ? node.asString() : null;
     }
 
@@ -166,7 +166,7 @@ public final class OllamaModelPort implements ModelPort {
         }
     }
 
-    private static Kind statusKind(int status) {
+    static Kind statusKind(int status) {
         if (status >= 200 && status < 300) {
             return null;
         }
@@ -176,7 +176,7 @@ public final class OllamaModelPort implements ModelPort {
         return status >= 400 && status < 500 ? Kind.REJECTED : Kind.UPSTREAM;
     }
 
-    private static Kind ioKind(Throwable failure) {
+    static Kind ioKind(Throwable failure) {
         Throwable cause = failure;
         for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++, cause = cause.getCause()) {
             if (cause instanceof HttpConnectTimeoutException || cause instanceof ConnectException
@@ -190,7 +190,7 @@ public final class OllamaModelPort implements ModelPort {
         return Kind.UPSTREAM;
     }
 
-    private static String outcome(Kind kind) {
+    static String outcome(Kind kind) {
         return kind == Kind.REJECTED ? "config_error" : kind.name().toLowerCase(Locale.ROOT);
     }
 }

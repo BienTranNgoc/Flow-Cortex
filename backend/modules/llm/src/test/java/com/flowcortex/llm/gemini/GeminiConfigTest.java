@@ -5,6 +5,8 @@ import static org.mockito.Mockito.mock;
 
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
+import com.flowcortex.llm.api.ModelDescriptors;
+import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.flowcortex.llm.ark.ArkConfig;
 import com.flowcortex.llm.ark.ArkFiles;
 import com.flowcortex.llm.ark.ArkModelPort;
@@ -29,6 +31,7 @@ class GeminiConfigTest {
             .withBean(ModelActivity.class, () -> mock(ModelActivity.class))
             .withBean(CooldownGate.class, () -> mock(CooldownGate.class))
             .withBean(ArkFiles.class, () -> mock(ArkFiles.class))
+            .withBean(ModelDescriptors.class, SeededModelDescriptors::new)
             .withUserConfiguration(GeminiConfig.class, ArkConfig.class, OllamaConfig.class);
 
     @Test

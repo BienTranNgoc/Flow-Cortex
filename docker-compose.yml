@@ -358,6 +358,7 @@ services:
       # Ollama for slot calls (a model id starting ollama/): off while the base URL is empty. The slot variables
       # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_TEXT_TIMEOUT:
       FLOWCORTEX_DUB_TRANSLATE_MODELS:
       FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
       FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
