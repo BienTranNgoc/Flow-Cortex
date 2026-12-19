@@ -1,6 +1,5 @@
 package com.flowcortex.workflow.api;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -22,7 +21,19 @@ public record WorkflowView(
         UUID id, UUID ownerId, String name, WorkflowVisibility visibility, Instant createdAt, Instant updatedAt,
         List<WorkflowStepView> steps, boolean available, String status, UUID publishedVersionId,
         Integer servedVersion, boolean allowFork, int forkCount, UUID forkedFromId, String startInput,
-        boolean generateInsight, boolean bookmarked) {
+        boolean generateInsight, boolean bookmarked, Long pricedBeforeStripping) {
+
+    /**
+     * {@code pricedBeforeStripping} is the estimate computed from the full served steps for a reader who may not see
+     * their config; null when {@code steps} are the full ones and are priced as they are.
+     */
+    public WorkflowView(UUID id, UUID ownerId, String name, WorkflowVisibility visibility, Instant createdAt,
+            Instant updatedAt, List<WorkflowStepView> steps, boolean available, String status, UUID publishedVersionId,
+            Integer servedVersion, boolean allowFork, int forkCount, UUID forkedFromId, String startInput,
+            boolean generateInsight, boolean bookmarked) {
+        this(id, ownerId, name, visibility, createdAt, updatedAt, steps, available, status, publishedVersionId,
+                servedVersion, allowFork, forkCount, forkedFromId, startInput, generateInsight, bookmarked, null);
+    }
 
     public WorkflowView(UUID id, UUID ownerId, String name, WorkflowVisibility visibility, Instant createdAt,
             Instant updatedAt, List<WorkflowStepView> steps, boolean available, String status, UUID publishedVersionId,
@@ -32,12 +43,10 @@ public record WorkflowView(
     }
 
     /**
-     * Sum of the steps' configured costs, an iterate step counted as its {@code maxItems} child steps;
-     * {@code null} while credits are switched off.
+     * Sum of the steps' costs priced by their pins, an iterate step counted as its {@code maxItems} child steps,
+     * the number the estimate endpoint totals; {@code null} while credits are switched off.
      */
-    public Long estimatedCredits(CreditAccounts credits) {
-        return credits.enabled() ? credits.estimate(steps.stream()
-                .flatMap(step -> IterateStepConfig.effectiveTypes(step.type(), step.config()).stream()).toList())
-                : null;
+    public Long estimatedCredits(WorkflowCostEstimator costs) {
+        return pricedBeforeStripping != null ? pricedBeforeStripping : costs.estimatedCredits(steps);
     }
 }

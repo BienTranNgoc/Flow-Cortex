@@ -7,6 +7,7 @@ import {
   deleteWorkflowStep,
   diffWorkflowVersions,
   getStepTypes,
+  getWorkflowEstimate,
   getWorkflowGraph,
   getWorkflowReadiness,
   reorderWorkflowSteps,
@@ -19,6 +20,7 @@ import type {
   CreateWorkflowRequest,
   UpdateStepRequest,
   UpdateWorkflowRequest,
+  WorkflowEstimate,
   WorkflowVersionDiffResponse,
 } from '@flow-cortex/api-client';
 
@@ -162,6 +164,19 @@ export function builderGetStepTypes() {
 /** What stops the live draft from running now, and the step types this server cannot run. */
 export function builderGetReadiness(id: string) {
   return unwrap(getWorkflowReadiness(id, authHeaders()));
+}
+
+/**
+ * What one run of the live draft costs, step by step; `null` while credits are off (the server answers 503).
+ * Other failures are thrown.
+ */
+export async function builderGetWorkflowEstimate(id: string): Promise<WorkflowEstimate | null> {
+  try {
+    return await unwrap(getWorkflowEstimate(id, authHeaders()));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 503) return null;
+    throw error;
+  }
 }
 
 /** The published version against the live draft (the server's default sides); 404 means no version exists. */

@@ -435,3 +435,46 @@ describe('publish a draft', () => {
     expect(within(publish).queryByText(/your draft as it is now/)).toBeNull();
   });
 });
+
+describe('publish dialog cost', () => {
+  const TWO_STEPS = [
+    { id: 'a', type: 'echo', name: 'A' },
+    { id: 'b', type: 'echo', name: 'B' },
+  ];
+  let restoreDialog: () => void;
+  beforeEach(() => {
+    restoreDialog = stubModalDialog();
+  });
+  afterEach(() => {
+    restoreDialog();
+    vi.unstubAllGlobals();
+  });
+
+  async function openDialog() {
+    renderRoute('/workflows/:id/edit', '/workflows/w1/edit', <WorkflowBuilderPage />);
+    const user = userEvent.setup();
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    return screen.findByRole('dialog', { name: 'Publish this workflow?' });
+  }
+
+  it('costs the same number the builder total shows', async () => {
+    stubBuilderApi({ steps: TWO_STEPS, estimate: () => [10, 13] });
+    const dialog = await openDialog();
+
+    expect(await screen.findByText('Estimate per run: about 23 credits')).toBeInTheDocument();
+    expect(await within(dialog).findByText('A run costs about 23 credits')).toBeInTheDocument();
+  });
+
+  it('reads as a lower bound when a step has no price', async () => {
+    stubBuilderApi({ steps: TWO_STEPS, estimate: () => [22, null] });
+    const dialog = await openDialog();
+
+    expect(
+      await within(dialog).findByText(
+        'Estimate per run, in credits: at least 22 + 1 step with no price yet',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText('A run costs about 22 credits')).toBeNull();
+  });
+});

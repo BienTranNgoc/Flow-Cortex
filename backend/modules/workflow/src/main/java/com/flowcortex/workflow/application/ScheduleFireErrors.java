@@ -6,6 +6,8 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedProblem;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.ClipDailyLimitException;
+import com.flowcortex.workflow.api.ClipRegionBlockedException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +33,13 @@ final class ScheduleFireErrors {
     static Described describe(Throwable failure) {
         if (failure instanceof InsufficientCreditsException e) {
             return described(InsufficientCreditsException.CODE, e.getDetail());
+        }
+        if (failure instanceof ClipDailyLimitException e) {
+            return new Described(ClipDailyLimitException.CODE, ClipDailyLimitException.MESSAGE_KEY,
+                    List.of(e.limit()));
+        }
+        if (failure instanceof ClipRegionBlockedException) {
+            return new Described(ClipRegionBlockedException.CODE, ClipRegionBlockedException.MESSAGE_KEY, List.of());
         }
         if (failure instanceof UnprocessableEntityException e) {
             return described(e.getCode() == null ? e.getDetail().code() : e.getCode(), e.getDetail());

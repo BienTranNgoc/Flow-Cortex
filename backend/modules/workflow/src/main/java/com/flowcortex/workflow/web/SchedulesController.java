@@ -2,6 +2,7 @@ package com.flowcortex.workflow.web;
 
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.PageView;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.schedule.ScheduleService;
 import com.flowcortex.workflow.web.ScheduleRequests.SetScheduleRequest;
 import com.flowcortex.workflow.web.ScheduleResponses.ScheduleFireResponse;
@@ -48,9 +49,11 @@ class SchedulesController {
     private final ScheduleService schedules;
     private final CurrentUserResolver currentUserResolver;
     private final CreditAccounts creditAccounts;
+    private final RunStepCredits stepCredits;
 
     SchedulesController(ScheduleService schedules, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts) {
+            CreditAccounts creditAccounts, RunStepCredits stepCredits) {
+        this.stepCredits = stepCredits;
         this.schedules = schedules;
         this.currentUserResolver = currentUserResolver;
         this.creditAccounts = creditAccounts;
@@ -64,6 +67,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "setWorkflowSchedule", summary = "Create or replace the caller's schedule")
     @ResponseStatus(HttpStatus.OK)
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -115,6 +119,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "resumeWorkflowSchedule", summary = "Resume the caller's schedule")
     @ResponseStatus(HttpStatus.OK)
     @PostMapping(value = "/resume", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -131,6 +136,7 @@ class SchedulesController {
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
+    @ClipGuardProblems
     @Operation(operationId = "runWorkflowScheduleNow",
             summary = "Start one run with the schedule's input now, without changing the schedule")
     @ResponseStatus(HttpStatus.CREATED)
@@ -138,7 +144,7 @@ class SchedulesController {
     ResponseEntity<RunResponse> runNow(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(RunResponse.from(schedules.runNow(callerId, id), creditAccounts));
+                .body(RunResponse.from(schedules.runNow(callerId, id), creditAccounts, stepCredits));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

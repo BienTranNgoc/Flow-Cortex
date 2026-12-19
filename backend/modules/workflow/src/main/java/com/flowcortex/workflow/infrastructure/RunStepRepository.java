@@ -35,6 +35,9 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
     @Query("SELECT r FROM RunStep r WHERE r.runId = :runId AND r.parentStepId IS NULL ORDER BY r.stepOrder ASC")
     List<RunStep> findByRunIdOrderByStepOrderAsc(@Param("runId") UUID runId);
 
+    /** Every row of the run: top-level steps and the items of every attempt of every iterate step. */
+    List<RunStep> findByRunId(UUID runId);
+
     /**
      * The items of every iterate step of the run in the attempt their parent is in now, by parent
      * order and then item index.
@@ -204,6 +207,8 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
             + "r.attempt = r.attempt + 1, r.output = NULL, r.outputs = NULL, r.errorCode = NULL, "
             + "r.errorMessage = NULL, r.startedAt = NULL, r.finishedAt = NULL, r.pickedUpAt = NULL, "
             + "r.leaseUntil = NULL, r.queueDeadline = NULL, r.runDeadline = NULL, r.progressPercent = NULL, "
+            + "r.vendorWaitPhase = NULL, r.vendorWaitQueuePosition = NULL, r.vendorWaitEtaMinSeconds = NULL, "
+            + "r.vendorWaitEtaMaxSeconds = NULL, r.vendorWaitReportedAt = NULL, "
             + "r.deliveryCount = 0, r.input = :input "
             + "WHERE r.id = :id AND r.runId = :runId AND r.attempt = :attempt AND r.attempt < 32767 "
             + "AND r.status = com.flowcortex.workflow.domain.RunStepStatus.ERROR")
@@ -268,6 +273,8 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
             + "r.attempt = r.attempt + 1, r.output = NULL, r.outputs = NULL, r.errorCode = NULL, "
             + "r.errorMessage = NULL, r.startedAt = NULL, r.finishedAt = NULL, r.pickedUpAt = NULL, "
             + "r.leaseUntil = NULL, r.queueDeadline = NULL, r.runDeadline = NULL, r.progressPercent = NULL, "
+            + "r.vendorWaitPhase = NULL, r.vendorWaitQueuePosition = NULL, r.vendorWaitEtaMinSeconds = NULL, "
+            + "r.vendorWaitEtaMaxSeconds = NULL, r.vendorWaitReportedAt = NULL, "
             + "r.deliveryCount = 0 "
             + "WHERE r.id = :id AND r.parentStepId IS NOT NULL AND r.attempt = :attempt AND r.attempt < 32767 "
             + "AND r.status IN (com.flowcortex.workflow.domain.RunStepStatus.COMPLETED, "
@@ -296,12 +303,41 @@ public interface RunStepRepository extends JpaRepository<RunStep, UUID> {
     @Query("UPDATE RunStep r SET r.pickedUpAt = COALESCE(r.pickedUpAt, :at), "
             + "r.leaseUntil = GREATEST(COALESCE(r.leaseUntil, :leaseUntil), :leaseUntil), "
             + "r.runDeadline = CASE WHEN :deliveryCount >= r.deliveryCount THEN :runDeadline ELSE r.runDeadline END, "
+            + "r.vendorWaitPhase = CASE WHEN :deliveryCount >= r.deliveryCount THEN NULL ELSE r.vendorWaitPhase END, "
+            + "r.vendorWaitQueuePosition = CASE WHEN :deliveryCount >= r.deliveryCount THEN NULL "
+            + "ELSE r.vendorWaitQueuePosition END, "
+            + "r.vendorWaitEtaMinSeconds = CASE WHEN :deliveryCount >= r.deliveryCount THEN NULL "
+            + "ELSE r.vendorWaitEtaMinSeconds END, "
+            + "r.vendorWaitEtaMaxSeconds = CASE WHEN :deliveryCount >= r.deliveryCount THEN NULL "
+            + "ELSE r.vendorWaitEtaMaxSeconds END, "
+            + "r.vendorWaitReportedAt = CASE WHEN :deliveryCount >= r.deliveryCount THEN NULL "
+            + "ELSE r.vendorWaitReportedAt END, "
             + "r.deliveryCount = GREATEST(r.deliveryCount, :deliveryCount) "
             + "WHERE r.id = :id AND r.attempt = :attempt "
             + "AND r.status = com.flowcortex.workflow.domain.RunStepStatus.RUNNING")
     int recordPickup(@Param("id") UUID id, @Param("attempt") short attempt, @Param("at") Instant at,
             @Param("leaseUntil") Instant leaseUntil, @Param("runDeadline") Instant runDeadline,
             @Param("deliveryCount") short deliveryCount);
+
+    /**
+     * A heartbeat's vendor wait state, kept only for the step's current attempt and delivery while it runs, and only
+     * when it differs from the stored one: the row count tells the caller whether anything changed. A null phase,
+     * position or estimate part is a value too, so the comparison treats null as equal to null.
+     */
+    @Modifying
+    @Query("UPDATE RunStep r SET r.vendorWaitPhase = :phase, r.vendorWaitQueuePosition = :queuePosition, "
+            + "r.vendorWaitEtaMinSeconds = :etaMin, r.vendorWaitEtaMaxSeconds = :etaMax, "
+            + "r.vendorWaitReportedAt = :now "
+            + "WHERE r.id = :id AND r.attempt = :attempt AND r.deliveryCount <= :deliveryCount "
+            + "AND r.status = com.flowcortex.workflow.domain.RunStepStatus.RUNNING "
+            + "AND (r.vendorWaitPhase IS DISTINCT FROM :phase "
+            + "OR r.vendorWaitQueuePosition IS DISTINCT FROM :queuePosition "
+            + "OR r.vendorWaitEtaMinSeconds IS DISTINCT FROM :etaMin "
+            + "OR r.vendorWaitEtaMaxSeconds IS DISTINCT FROM :etaMax)")
+    int recordVendorWait(@Param("id") UUID id, @Param("attempt") short attempt,
+            @Param("deliveryCount") short deliveryCount, @Param("phase") String phase,
+            @Param("queuePosition") Integer queuePosition, @Param("etaMin") Integer etaMin,
+            @Param("etaMax") Integer etaMax, @Param("now") Instant now);
 
     /**
      * A heartbeat: extends the lease (never backwards); a {@code null} percent keeps the last one.

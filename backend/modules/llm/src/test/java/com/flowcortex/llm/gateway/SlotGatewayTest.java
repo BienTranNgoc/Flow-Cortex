@@ -629,7 +629,8 @@ class SlotGatewayTest {
                 slots(WAITS, Duration.ofSeconds(60)), timeout -> builder.build(), waits::add,
                 new SlotTelemetry(meters, ObservationRegistry.NOOP), NO_ENTRIES);
 
-        assertThat(unconfigured.configured()).isFalse();
+        assertThat(unconfigured.canServe(TRANSLATE)).isFalse();
+        assertThat(unconfigured.canSpeak(SPEECH)).isFalse();
         assertThat(unconfigured.generateJson(TRANSLATE, "translate these", SCHEMA))
                 .isEqualTo(new LlmJsonResult.Failed(Kind.REJECTED));
         assertThat(unconfigured.speak(SPEECH, TEXT, "Kore")).isEqualTo(new LlmSpeechResult.Failed(Kind.REJECTED));
@@ -640,7 +641,8 @@ class SlotGatewayTest {
     void anUnknownSlotIsAnIllegalArgumentAndTheWorstCasesComeFromTheSlot() {
         SlotGateway client = client();
 
-        assertThat(client.configured()).isTrue();
+        assertThat(client.canServe(TRANSLATE)).isTrue();
+        assertThat(client.canSpeak(SPEECH)).isTrue();
         assertThat(client.jsonWorstCase(TRANSLATE)).isEqualTo(Duration.ofSeconds(440));
         assertThat(client.speechWorstCase(SPEECH)).isEqualTo(Duration.ofSeconds(280));
         assertThatIllegalArgumentException().isThrownBy(() -> client.generateJson("nope", "x", SCHEMA))

@@ -8,9 +8,10 @@ import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from ..contracts.media_progress import VendorWait
 from ..errors import PermanentError
 from .contracts.provider_job import AdVideoPayload
 
@@ -148,6 +149,24 @@ class ScriptAbort(Protocol):
 
 class VideoAbort(Protocol):
     def check(self) -> None: ...
+
+
+class WaitReportingAbort:
+    """A VideoAbort that also carries where the adapter reports its vendor job's wait state.
+
+    Every other attribute (`wait`, `run`, ...) is the wrapped abort's, so an adapter that has no
+    wait state to report works with it unchanged.
+    """
+
+    def __init__(self, abort: VideoAbort, report_wait: Callable[[VendorWait], None]) -> None:
+        self._abort = abort
+        self.report_wait = report_wait
+
+    def check(self) -> None:
+        self._abort.check()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._abort, name)
 
 
 class ScriptAdapter(Protocol):

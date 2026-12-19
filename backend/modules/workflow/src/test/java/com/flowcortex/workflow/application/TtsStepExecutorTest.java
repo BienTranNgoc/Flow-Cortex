@@ -248,6 +248,13 @@ class TtsStepExecutorTest {
     }
 
     @Test
+    void itIsAvailableOnlyWhenTheVendorThatVoicesIsUsable() {
+        assertThat(new TtsStepExecutor(slots(true, false), mediaJobs, dub()).available()).isFalse();
+        assertThat(new TtsStepExecutor(slots(false, true), mediaJobs, dub()).available()).isTrue();
+        assertThat(new TtsStepExecutor(slots(true, true), mediaJobs, dub(false, 13)).available()).isFalse();
+    }
+
+    @Test
     void whenTheVoiceModelStaysDownTheLiteVoiceModelVoicesTheRunAndTheManifestRecordsIt() {
         when(llm.speak(eq(SPEECH), anyString(), anyString()))
                 .thenReturn(new LlmSpeechResult.Spoken(WAV, LITE_VOICE_MODEL));

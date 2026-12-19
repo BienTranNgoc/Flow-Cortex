@@ -70,7 +70,7 @@ class TranslateStepExecutor implements StepExecutor {
 
     @Override
     public boolean available() {
-        return dub.enabled() && llm.configured();
+        return dub.enabled() && llm.canServe(DubSlots.TRANSLATE);
     }
 
     @Override

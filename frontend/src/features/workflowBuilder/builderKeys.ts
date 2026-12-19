@@ -5,6 +5,7 @@ export const builderKeys = {
   workflow: (id: string) => ['workflows', id] as const,
   graph: (id: string) => ['workflows', id, 'graph'] as const,
   readiness: (id: string) => ['workflows', id, 'readiness'] as const,
+  estimate: (id: string) => ['workflows', id, 'estimate'] as const,
   diff: (id: string) => ['workflows', id, 'diff'] as const,
 };
 

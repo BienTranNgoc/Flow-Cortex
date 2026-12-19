@@ -1588,6 +1588,25 @@ export interface RunStepFailureResponse {
   recovery: RunStepFailureResponseRecovery;
 }
 
+export type RunStepVendorWaitResponsePhase =
+  (typeof RunStepVendorWaitResponsePhase)[keyof typeof RunStepVendorWaitResponsePhase];
+
+export const RunStepVendorWaitResponsePhase = {
+  in_queue: 'in_queue',
+  starting_machine: 'starting_machine',
+  no_capacity: 'no_capacity',
+  rendering: 'rendering',
+} as const;
+
+export interface RunStepVendorWaitResponse {
+  phase: RunStepVendorWaitResponsePhase;
+  /** Jobs ahead of this one while queued */
+  queuePosition?: number;
+  etaMinSeconds?: number;
+  etaMaxSeconds?: number;
+  reportedAt: string;
+}
+
 export interface RunStepResponse {
   id?: string;
   stepOrder?: number;
@@ -1618,6 +1637,12 @@ export interface RunStepResponse {
   editDiffPct?: number;
   /** The token an edit must send back */
   editRevision: number;
+  /** What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off */
+  chargedCredits?: number;
+  /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
+  estimatedCredits?: number;
+  /** Where the clip provider says this step waits; present only while the step is running and the provider reported it */
+  vendorWait?: RunStepVendorWaitResponse;
 }
 
 export interface RunResponse {
@@ -4545,11 +4570,13 @@ export interface WorkflowEstimateStep {
   stepId: string;
   stepOrder: number;
   type: string;
-  credits: number;
+  /** @nullable */
+  credits: number | null;
 }
 
 export interface WorkflowEstimate {
   totalCredits: number;
+  complete: boolean;
   steps: WorkflowEstimateStep[];
 }
 
@@ -7048,6 +7075,22 @@ export interface BackgroundPreset {
   resourcePath?: string;
 }
 
+export type ClipAvailabilityReason =
+  (typeof ClipAvailabilityReason)[keyof typeof ClipAvailabilityReason];
+
+export const ClipAvailabilityReason = {
+  REGION: 'REGION',
+  DAILY_LIMIT: 'DAILY_LIMIT',
+} as const;
+
+export interface ClipAvailability {
+  available?: boolean;
+  reason?: ClipAvailabilityReason;
+  limit?: number;
+  reopensAt?: string;
+  coldStartNotice?: boolean;
+}
+
 export interface McPreset {
   id?: string;
   voiceGender?: string;
@@ -7069,6 +7112,7 @@ export interface TemplatesResponse {
   templates?: TemplateSpec[];
   mcPresets?: McPreset[];
   backgroundPresets?: BackgroundPreset[];
+  clipAvailability?: ClipAvailability;
 }
 
 export interface Metadata {
@@ -8680,6 +8724,11 @@ export type setWorkflowScheduleResponse400 = {
   status: 400;
 };
 
+export type setWorkflowScheduleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type setWorkflowScheduleResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -8705,6 +8754,7 @@ export type setWorkflowScheduleResponseSuccess = setWorkflowScheduleResponse200 
 };
 export type setWorkflowScheduleResponseError = (
   | setWorkflowScheduleResponse400
+  | setWorkflowScheduleResponse403
   | setWorkflowScheduleResponse404
   | setWorkflowScheduleResponse422
   | setWorkflowScheduleResponse429
@@ -12486,6 +12536,11 @@ export type runWorkflowScheduleNowResponse402 = {
   status: 402;
 };
 
+export type runWorkflowScheduleNowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type runWorkflowScheduleNowResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -12517,6 +12572,7 @@ export type runWorkflowScheduleNowResponseSuccess = runWorkflowScheduleNowRespon
 export type runWorkflowScheduleNowResponseError = (
   | runWorkflowScheduleNowResponse400
   | runWorkflowScheduleNowResponse402
+  | runWorkflowScheduleNowResponse403
   | runWorkflowScheduleNowResponse404
   | runWorkflowScheduleNowResponse409
   | runWorkflowScheduleNowResponse422
@@ -12556,6 +12612,11 @@ export type resumeWorkflowScheduleResponse400 = {
   status: 400;
 };
 
+export type resumeWorkflowScheduleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type resumeWorkflowScheduleResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -12586,6 +12647,7 @@ export type resumeWorkflowScheduleResponseSuccess = resumeWorkflowScheduleRespon
 };
 export type resumeWorkflowScheduleResponseError = (
   | resumeWorkflowScheduleResponse400
+  | resumeWorkflowScheduleResponse403
   | resumeWorkflowScheduleResponse404
   | resumeWorkflowScheduleResponse409
   | resumeWorkflowScheduleResponse422
@@ -12694,6 +12756,11 @@ export type startRunResponse400 = {
   status: 400;
 };
 
+export type startRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type startRunResponse409 = {
   data: IdempotencyInProgressResponse;
   status: 409;
@@ -12719,6 +12786,7 @@ export type startRunResponseSuccess = startRunResponse200 & {
 };
 export type startRunResponseError = (
   | startRunResponse400
+  | startRunResponse403
   | startRunResponse409
   | startRunResponse410
   | startRunResponse422
@@ -14500,6 +14568,11 @@ export type retryRunStepResponse402 = {
   status: 402;
 };
 
+export type retryRunStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type retryRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14532,6 +14605,7 @@ export type retryRunStepResponseError = (
   | retryRunStepResponse400
   | retryRunStepResponse401
   | retryRunStepResponse402
+  | retryRunStepResponse403
   | retryRunStepResponse404
   | retryRunStepResponse409
   | retryRunStepResponse422
@@ -14666,6 +14740,11 @@ export type executeRunStepResponse402 = {
   status: 402;
 };
 
+export type executeRunStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type executeRunStepResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14698,6 +14777,7 @@ export type executeRunStepResponseError = (
   | executeRunStepResponse400
   | executeRunStepResponse401
   | executeRunStepResponse402
+  | executeRunStepResponse403
   | executeRunStepResponse404
   | executeRunStepResponse409
   | executeRunStepResponse422
@@ -14845,6 +14925,11 @@ export type retryRunResponse402 = {
   status: 402;
 };
 
+export type retryRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type retryRunResponse404 = {
   data: ProblemDetail;
   status: 404;
@@ -14877,6 +14962,7 @@ export type retryRunResponseError = (
   | retryRunResponse400
   | retryRunResponse401
   | retryRunResponse402
+  | retryRunResponse403
   | retryRunResponse404
   | retryRunResponse409
   | retryRunResponse422
@@ -21710,6 +21796,11 @@ export type startAdVideoRunResponse400 = {
   status: 400;
 };
 
+export type startAdVideoRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type startAdVideoRunResponse409 = {
   data: IdempotencyInProgressResponse;
   status: 409;
@@ -21730,6 +21821,7 @@ export type startAdVideoRunResponseSuccess = startAdVideoRunResponse200 & {
 };
 export type startAdVideoRunResponseError = (
   | startAdVideoRunResponse400
+  | startAdVideoRunResponse403
   | startAdVideoRunResponse409
   | startAdVideoRunResponse422
   | startAdVideoRunResponse429
@@ -21838,6 +21930,11 @@ export type redoAdVideoStepsResponse400 = {
   status: 400;
 };
 
+export type redoAdVideoStepsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
 export type redoAdVideoStepsResponse409 = {
   data: IdempotencyInProgressResponse;
   status: 409;
@@ -21858,6 +21955,7 @@ export type redoAdVideoStepsResponseSuccess = redoAdVideoStepsResponse200 & {
 };
 export type redoAdVideoStepsResponseError = (
   | redoAdVideoStepsResponse400
+  | redoAdVideoStepsResponse403
   | redoAdVideoStepsResponse409
   | redoAdVideoStepsResponse422
   | redoAdVideoStepsResponse429

@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
-import { problem, stubBuilderApi, WORKFLOW_PATH, writes } from './builderTestKit';
+import {
+  pinnableStepTypes,
+  problem,
+  stubBuilderApi,
+  WORKFLOW_PATH,
+  writes,
+} from './builderTestKit';
 import { WorkflowBuilderPage } from './WorkflowBuilderPage';
 
 const STEPS = [
@@ -253,5 +259,115 @@ describe('WorkflowBuilderPage: add and configure without JSON', () => {
 
     expect(screen.getByRole('dialog', { name: 'Add a step' })).toHaveAttribute('open');
     expect(writes(calls)).toHaveLength(0);
+  });
+});
+
+describe('WorkflowBuilderPage estimate', () => {
+  const ASK = { id: 'a', type: 'llm.text', name: 'Ask' };
+  const SAY = { id: 'b', type: 'echo', name: 'Say' };
+  const ESTIMATE_PATH = `${WORKFLOW_PATH}/estimate`;
+  const total = (text: string) => screen.findByText(text);
+
+  async function openPanel(name: string) {
+    open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: `Edit ${name}` }));
+    return user;
+  }
+
+  it('shows each step its own estimate, with the token note for a token-priced step', async () => {
+    stubBuilderApi({ steps: [ASK, SAY], stepTypes: pinnableStepTypes(), estimate: () => [4, 1] });
+    const user = await openPanel('Ask');
+
+    expect(await screen.findByText('About 4 credits per run')).toBeInTheDocument();
+    expect(screen.getByText(/charged by actual tokens/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Say' }));
+    expect(await screen.findByText('About 1 credit per run')).toBeInTheDocument();
+    expect(screen.queryByText(/charged by actual tokens/i)).toBeNull();
+  });
+
+  it('says "No estimate yet" for a step the server cannot price, never a number', async () => {
+    stubBuilderApi({ steps: [ASK], stepTypes: pinnableStepTypes(), estimate: () => [null] });
+    await openPanel('Ask');
+
+    expect(await screen.findByText('No estimate yet')).toBeInTheDocument();
+    expect(screen.queryByText(/About \d+ credit/)).toBeNull();
+  });
+
+  it('shows the workflow total in a polite live region beside the readiness block', async () => {
+    stubBuilderApi({ steps: [ASK, SAY], stepTypes: pinnableStepTypes(), estimate: () => [22, 1] });
+    open();
+
+    const line = await total('Estimate per run: about 23 credits');
+    expect(line).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('reads a partial total as at least N plus the steps without a price, never N alone', async () => {
+    stubBuilderApi({ steps: [ASK, SAY], stepTypes: pinnableStepTypes(), estimate: () => [22, null] });
+    open();
+
+    // The publish dialog repeats the sentence; the live region is the page total.
+    await waitFor(() =>
+      expect(document.querySelector('p.wb-total')).toHaveTextContent(
+        'Estimate per run, in credits: at least 22 + 1 step with no price yet',
+      ),
+    );
+    expect(screen.queryByText('Estimate per run: about 22 credits')).toBeNull();
+  });
+
+  it('hides the total when the workflow has no steps', async () => {
+    stubBuilderApi({ steps: [], stepTypes: pinnableStepTypes(), estimate: () => [] });
+    open();
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(screen.queryByText(/Estimate per run/)).toBeNull();
+  });
+
+  it('shows no price text anywhere when credits are off, and no error for it', async () => {
+    const restoreDialog = stubModalDialog();
+    stubBuilderApi({ steps: [ASK], stepTypes: pinnableStepTypes(), estimate: () => 'off' });
+    const user = await openPanel('Ask');
+    await screen.findByRole('textbox', { name: 'Name' });
+    await waitFor(() => expect(screen.queryByText(/per run/)).toBeNull());
+
+    expect(screen.queryByText('No estimate yet')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await screen.findByText('Ready to run');
+    await user.click(await screen.findByRole('button', { name: 'Publish' }));
+    await screen.findByRole('dialog', { name: 'Publish this workflow?' });
+    expect(screen.queryByText(/A run costs about/)).toBeNull();
+    restoreDialog();
+  });
+
+  it('shows a dash for the step when the estimate read fails, and keeps the panel usable', async () => {
+    stubBuilderApi({
+      steps: [ASK],
+      stepTypes: pinnableStepTypes(),
+      override: (call) => (call.path === ESTIMATE_PATH ? problem(500) : undefined),
+    });
+    await openPanel('Ask');
+
+    expect(await screen.findByText('–')).toBeInTheDocument();
+    expect(screen.queryByText(/Estimate per run/)).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeEnabled();
+  });
+
+  it('reads the estimate again after a write, so a pin change moves the line and the total', async () => {
+    const { calls } = stubBuilderApi({
+      steps: [{ ...ASK, config: { prompt: 'Hi', model: 'gemini-lite' } }],
+      stepTypes: pinnableStepTypes(),
+      estimate: (steps) => steps.map((step) => (step.config?.['model'] === 'gemini-pro' ? 8 : 1)),
+    });
+    const user = await openPanel('Ask');
+    expect(await screen.findByText('About 1 credit per run')).toBeInTheDocument();
+    const region = await total('Estimate per run: about 1 credit');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Model' }), 'gemini-pro');
+    await user.click(screen.getByRole('button', { name: 'Save now' }));
+
+    expect(await screen.findByText('About 8 credits per run')).toBeInTheDocument();
+    expect(region).toHaveTextContent('Estimate per run: about 8 credits');
+    expect(writes(calls)).toHaveLength(1);
   });
 });

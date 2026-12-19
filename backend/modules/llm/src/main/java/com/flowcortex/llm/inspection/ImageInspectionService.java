@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 class ImageInspectionService implements ImageInspection {
+    private static final String SLOT = "image-inspection";
     private static final int MAX_BATCH_BYTES = 12 * 1024 * 1024;
     private static final Duration DEADLINE = Duration.ofSeconds(16);
     private static final String AD_VIDEO_PROMPT = """
@@ -64,7 +65,7 @@ class ImageInspectionService implements ImageInspection {
         if (capability == CapabilityState.OFF) {
             return new Result(Status.SKIPPED, List.of());
         }
-        if (capability != CapabilityState.ON || !slots.configured()) {
+        if (capability != CapabilityState.ON || !slots.canServe(SLOT)) {
             return new Result(Status.UNAVAILABLE, List.of());
         }
         String prompt = switch (request.profile()) {
@@ -88,7 +89,7 @@ class ImageInspectionService implements ImageInspection {
             if (reviewNote) {
                 targets.add("sceneNote");
             }
-            LlmJsonResult answer = slots.generateJson(new LlmSlotRequest("image-inspection", prompt,
+            LlmJsonResult answer = slots.generateJson(new LlmSlotRequest(SLOT, prompt,
                     "Allowed targets: " + String.join(", ", targets) + "\nBrief: " + text,
                     SCHEMA, 0.0, remaining, null, batch));
             List<Finding> parsed = answer instanceof LlmJsonResult.Answered accepted

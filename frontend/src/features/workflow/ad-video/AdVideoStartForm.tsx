@@ -20,6 +20,7 @@ import { activeLocale } from '../../../lib/i18n';
 import { CreditsRefusal } from '../../credits/CreditsRefusal';
 import { invalidateBalance } from '../../credits/useBalance';
 import { newUuidV4 } from '../../support/uuid';
+import { CLIP_COLD_START_ID, CLIP_REASON_ID, clipUnavailableText } from '../clipGuard';
 import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartAdVideoRunMutation } from '../useWorkflows';
@@ -132,6 +133,7 @@ export function AdVideoStartForm({
   const startRun = useStartAdVideoRunMutation(requestKey);
   const catalogQuery = useAdVideoTemplatesQuery();
   const catalog = catalogQuery.data;
+  const clipReason = clipUnavailableText(t, catalog?.clipAvailability);
   const uploadAll = useMemo(
     () =>
       createMultiUpload({
@@ -510,7 +512,7 @@ export function AdVideoStartForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (phase || checking || inspection || startRun.isPending || restoringImages) {
+    if (phase || checking || inspection || startRun.isPending || restoringImages || clipReason !== null) {
       return;
     }
     const validation = validateAdVideoForm({
@@ -802,7 +804,13 @@ export function AdVideoStartForm({
               estimatedCredits={estimatedCredits}
               formId={FORM_ID}
               submitLabel={checking ? t('workflow.adVideo.inspection.checking') : startButtonLabel(phase, t)}
-              submitDisabled={disabled || restoringImages}
+              submitDisabled={disabled || restoringImages || clipReason !== null}
+              submitReason={clipReason === null ? null : { id: CLIP_REASON_ID, text: clipReason }}
+              submitNote={
+                catalog?.clipAvailability?.coldStartNotice
+                  ? { id: CLIP_COLD_START_ID, text: t('workflow.clipGuard.coldStart') }
+                  : null
+              }
               submitBusy={submitBusy}
             />
           </form>

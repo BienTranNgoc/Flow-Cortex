@@ -58,6 +58,7 @@
     "lease_expired": { "category": "timeout", "source": "system" },
     "run_timeout": { "category": "timeout", "source": "system" },
     "provider_timeout": { "category": "timeout", "source": "system" },
+    "provider_no_capacity": { "category": "provider_error", "source": "provider" },
     "provider_request_failed": { "category": "provider_error", "source": "provider" },
     "provider_response_invalid": { "category": "provider_error", "source": "provider" },
     "provider_capability_unavailable": { "category": "provider_error", "source": "provider" },

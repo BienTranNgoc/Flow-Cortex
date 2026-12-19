@@ -17,7 +17,7 @@ import pika
 from flowcortex_worker import telemetry
 from flowcortex_worker.config import Settings
 from flowcortex_worker.consumer import Consumer
-from flowcortex_worker.contracts.media_progress import VendorTaskReport
+from flowcortex_worker.contracts.media_progress import VendorTaskReport, VendorWait
 from flowcortex_worker.errors import PermanentError
 from flowcortex_worker.healthcheck import prepare_state_dir
 from flowcortex_worker.runtime import ProcessRunner, Supervisor
@@ -203,7 +203,7 @@ def make_execute_job(
     adapter: ScriptAdapter | SpeechAdapter | VideoAdapter,
     *,
     control: ControlClient | None = None,
-) -> Callable[[Any, ProcessRunner, Callable[[VendorTaskReport], None]], Any]:
+) -> Callable[[Any, ProcessRunner, Callable[[VendorTaskReport | VendorWait], None]], Any]:
     """Runs one job; a job that reached the other pool's queue is answered, never executed.
 
     A clip job an older backend left on provider.jobs would otherwise get the fixture clip from
@@ -211,7 +211,7 @@ def make_execute_job(
     """
 
     def execute_job(
-        job: Any, runner: ProcessRunner, report: Callable[[VendorTaskReport], None]
+        job: Any, runner: ProcessRunner, report: Callable[[VendorTaskReport | VendorWait], None]
     ) -> Any:
         runner.check()
         request = job.root if hasattr(job, "root") else job
@@ -237,6 +237,7 @@ def make_execute_job(
             output_prefix=request.outputPrefix,
             abort=runner,
             report=report,
+            report_wait=report,
             probes=build_probe_registry(adapter, os.environ) if probes_needed else {},
             control=control if is_video else None,
             deadline_monotonic=runner.deadline_monotonic,
@@ -570,6 +571,9 @@ def _build_video_adapter(
                 ),
                 poll_timeout_seconds=float(
                     os.environ.get("VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS", "1800")
+                ),
+                no_capacity_give_up_seconds=float(
+                    os.environ.get("H3_NO_CAPACITY_GIVE_UP_SECONDS", "600")
                 ),
             )
         )

@@ -3,8 +3,9 @@
 import json
 from typing import Any, get_args
 
+import jsonschema
 import pytest
-from conftest import CONTRACTS
+from conftest import CONTRACTS, assert_valid
 from pydantic import ValidationError
 
 from flowcortex_worker.contracts.media_job import MediaJob
@@ -496,6 +497,56 @@ def test_provider_timeout_error_code_validates() -> None:
             "error": {"code": "provider_timeout", "message": "slow", "retryable": True},
         }
     )
+
+
+def heartbeat_with_wait(**wait: Any) -> dict[str, Any]:
+    return progress() | {
+        "kind": "heartbeat",
+        "vendorWait": {"phase": "starting_machine", "etaMinSeconds": 420, "etaMaxSeconds": 660}
+        | wait,
+    }
+
+
+def schema_check(message: dict[str, Any], schema: str) -> None:
+    assert_valid(json.dumps(message).encode(), schema)
+
+
+def test_heartbeat_validates_with_and_without_a_vendor_wait() -> None:
+    plain = progress() | {"kind": "heartbeat"}
+    for message in (plain, heartbeat_with_wait()):
+        schema_check(message, "media-progress")
+        MediaProgress.model_validate(message)
+    parsed = MediaProgress.model_validate(heartbeat_with_wait(queuePosition=0))
+    assert parsed.vendorWait is not None and parsed.vendorWait.phase == "starting_machine"
+
+
+def test_vendor_wait_on_a_started_message_is_rejected_by_the_schema() -> None:
+    message = heartbeat_with_wait() | {"kind": "started"}
+    with pytest.raises(jsonschema.ValidationError):
+        schema_check(message, "media-progress")
+
+
+@pytest.mark.parametrize(
+    "wait",
+    [{"phase": "paused"}, {"queuePosition": -1}, {"etaMinSeconds": -1}, {"extra": 1}],
+)
+def test_a_malformed_vendor_wait_is_rejected(wait: dict[str, Any]) -> None:
+    message = heartbeat_with_wait(**wait)
+    with pytest.raises(ValidationError):
+        MediaProgress.model_validate(message)
+    with pytest.raises(jsonschema.ValidationError):
+        schema_check(message, "media-progress")
+
+
+def test_provider_no_capacity_error_code_validates() -> None:
+    message = result() | {
+        "status": "error",
+        "outputs": [],
+        "error": {"code": "provider_no_capacity", "message": "none", "retryable": False},
+    }
+    MediaResult.model_validate(message)
+    schema_check(message, "media-result")
+    assert "provider_no_capacity" in get_args(ErrorCode)
 
 
 def test_sibling_failed_and_control_contracts_validate() -> None:

@@ -211,8 +211,13 @@ class ChatTestConfig {
         }
 
         @Override
-        public boolean configured() {
-            return real.configured();
+        public boolean canServe(String slot) {
+            return real.canServe(slot);
+        }
+
+        @Override
+        public boolean canSpeak(String slot) {
+            return real.canSpeak(slot);
         }
     }
 

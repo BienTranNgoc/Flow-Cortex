@@ -14,7 +14,7 @@ import tools.jackson.databind.node.StringNode;
  * {@code propertyOrdering}) into the JSON Schema an OpenAI-compatible {@code json_schema} format takes.
  * Property names, enum values and every key it does not know are copied as they are.
  */
-final class ArkJsonSchema {
+public final class ArkJsonSchema {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -32,7 +32,7 @@ final class ArkJsonSchema {
     private ArkJsonSchema() {
     }
 
-    static JsonNode of(JsonNode schema) {
+    public static JsonNode of(JsonNode schema) {
         return convert(schema);
     }
 

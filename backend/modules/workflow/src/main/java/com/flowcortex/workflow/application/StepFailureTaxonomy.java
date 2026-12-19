@@ -135,7 +135,8 @@ final class StepFailureTaxonomy {
         add(rows, Category.TIMEOUT, Source.SYSTEM, "queue_timeout", "lease_expired", "run_timeout", "provider_timeout");
         add(rows, Category.PROVIDER_ERROR, Source.PROVIDER, "provider_request_failed", "provider_response_invalid",
                 "provider_capability_unavailable", "provider_unavailable", "translation_invalid",
-                "connector_upstream_error", "connector_upstream_unavailable", "connector_refused");
+                "connector_upstream_error", "connector_upstream_unavailable", "connector_refused",
+                "provider_no_capacity");
         add(rows, Category.QUOTA_EXCEEDED, Source.PROVIDER, "provider_quota_exceeded", "connector_rate_limited");
         add(rows, Category.UNAVAILABLE, Source.SYSTEM, "media_disabled", "dub_disabled", "provider_busy",
                 "workflow_call_unavailable", "workflow_call_child_model_unresolved", "connector_member_suspended", "connector_turned_off",

@@ -2,8 +2,16 @@ import type { RunStepResponse } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
+import { formatCredits } from '../credits/formatCredits';
 import './Pipeline.css';
-import { edgeState, stateWord, stepDuration, stepNameId, stepState, type StepState } from './stepDisplay';
+import {
+  edgeState,
+  stateWord,
+  stepDuration,
+  stepNameId,
+  stepState,
+  type StepState,
+} from './stepDisplay';
 import { outputFields, parseReport } from './stepOutputFields';
 import { StatusGlyph, TypeGlyph } from './stepGlyphs';
 
@@ -41,6 +49,30 @@ function metaLine(step: RunStepResponse, t: TFunction): string {
   return first ? `${first.label}: ${first.value}` : '';
 }
 
+/**
+ * "Charged N / estimate M credits" for a step; "no estimate" in place of M when the step cannot be priced; null
+ * while credits are off (the API then sends null, or nothing, for the charge).
+ */
+function creditsLine(step: RunStepResponse, t: TFunction): string | null {
+  const charged = step.chargedCredits;
+  if (typeof charged !== 'number') {
+    return null;
+  }
+  const locale = activeLocale();
+  const estimate = step.estimatedCredits;
+  if (typeof estimate !== 'number') {
+    return t('workflow.runStep.creditsNoEstimate', {
+      count: charged,
+      charged: formatCredits(charged, locale),
+    });
+  }
+  return t('workflow.runStep.creditsBoth', {
+    count: estimate,
+    charged: formatCredits(charged, locale),
+    estimate: formatCredits(estimate, locale),
+  });
+}
+
 export interface PipelineNodeProps {
   step: PipelineStep;
   order: number;
@@ -74,6 +106,7 @@ export function PipelineNode({
   const durationTitle = finished
     ? t('workflow.step.timing.timeTaken')
     : t('workflow.canvas.elapsed', { time: elapsed });
+  const credits = step.run ? creditsLine(step.run, t) : null;
   const content = (
     <>
       <span className="pipeline-order">{order}</span>
@@ -116,6 +149,7 @@ export function PipelineNode({
         </span>
       )}
       {step.run && <span className="pipeline-meta">{metaLine(step.run, t)}</span>}
+      {credits && <span className="pipeline-credits">{credits}</span>}
     </>
   );
 
@@ -125,6 +159,7 @@ export function PipelineNode({
         className="pipeline-node"
         data-state={state}
         data-problem={problem ? 'true' : undefined}
+        data-credits={credits ? '' : undefined}
         aria-current={problem ? 'step' : undefined}
       >
         {content}
@@ -137,6 +172,7 @@ export function PipelineNode({
       type="button"
       className="pipeline-node"
       data-state={state}
+      data-credits={credits ? '' : undefined}
       aria-pressed={selected}
       aria-current={CURRENT_STATES.has(state) ? 'step' : undefined}
       aria-controls={panelId}

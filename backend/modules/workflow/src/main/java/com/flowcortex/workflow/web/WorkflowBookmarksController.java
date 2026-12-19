@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.WorkflowBookmarkService;
 import com.flowcortex.workflow.application.WorkflowBookmarkService.BookmarkPage;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,13 +39,13 @@ class WorkflowBookmarksController {
 
     private final WorkflowBookmarkService bookmarks;
     private final CurrentUserResolver currentUserResolver;
-    private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
 
     WorkflowBookmarksController(WorkflowBookmarkService bookmarks, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts) {
+            WorkflowCostEstimator costs) {
         this.bookmarks = bookmarks;
         this.currentUserResolver = currentUserResolver;
-        this.creditAccounts = creditAccounts;
+        this.costs = costs;
     }
 
     @Operation(operationId = "setWorkflowBookmark")
@@ -71,7 +71,7 @@ class WorkflowBookmarksController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
         UUID callerId = currentUserResolver.require(jwt);
         BookmarkPage found = bookmarks.page(callerId, page, size);
-        return ResponseEntity.ok(BookmarkedWorkflowPageResponse.from(found, page, size, creditAccounts, callerId));
+        return ResponseEntity.ok(BookmarkedWorkflowPageResponse.from(found, page, size, costs, callerId));
     }
 
     record BookmarkRequest(@NotNull Boolean bookmarked) {
@@ -96,11 +96,11 @@ class WorkflowBookmarksController {
                 @Schema(requiredMode = RequiredMode.REQUIRED) int size) {
         }
 
-        static BookmarkedWorkflowPageResponse from(BookmarkPage found, int page, int size, CreditAccounts credits,
+        static BookmarkedWorkflowPageResponse from(BookmarkPage found, int page, int size, WorkflowCostEstimator costs,
                 UUID viewerId) {
             return new BookmarkedWorkflowPageResponse(
                     found.data().stream()
-                            .map(item -> new Item(WorkflowResponse.from(item.workflow(), credits, viewerId),
+                            .map(item -> new Item(WorkflowResponse.from(item.workflow(), costs, viewerId),
                                     item.bookmarkedAt()))
                             .toList(),
                     new Meta(found.total(), page, size));

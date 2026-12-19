@@ -1,9 +1,9 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.security.authz.Permission;
 import com.flowcortex.shared.security.authz.RequirePermission;
 import com.flowcortex.shared.web.audit.AdminAudit;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.Caller;
 import com.flowcortex.workflow.application.WorkflowAuthoring;
 import com.flowcortex.workflow.application.WorkflowSharingService;
@@ -40,15 +40,15 @@ class AdminWorkflowsController {
 
     private final WorkflowAuthoring workflowAuthoring;
     private final CurrentUserResolver currentUserResolver;
-    private final CreditAccounts creditAccounts;
+    private final WorkflowCostEstimator costs;
     private final WorkflowSharingService sharingService;
 
     AdminWorkflowsController(WorkflowAuthoring workflowAuthoring, CurrentUserResolver currentUserResolver,
-            CreditAccounts creditAccounts, WorkflowSharingService sharingService) {
+            WorkflowCostEstimator costs, WorkflowSharingService sharingService) {
         this.sharingService = sharingService;
         this.workflowAuthoring = workflowAuthoring;
         this.currentUserResolver = currentUserResolver;
-        this.creditAccounts = creditAccounts;
+        this.costs = costs;
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -89,7 +89,7 @@ class AdminWorkflowsController {
             @Valid @RequestBody CreateWorkflowRequest request) {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.status(HttpStatus.CREATED).body(WorkflowResponse.from(
-                workflowAuthoring.createDraft(adminId, AuthoringRequests.name(request)), creditAccounts,
+                workflowAuthoring.createDraft(adminId, AuthoringRequests.name(request)), costs,
                 adminId));
     }
 
@@ -112,7 +112,7 @@ class AdminWorkflowsController {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
                 workflowAuthoring.updateWorkflow(Caller.admin(adminId), id, AuthoringRequests.update(request)),
-                creditAccounts, adminId));
+                costs, adminId));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -211,7 +211,7 @@ class AdminWorkflowsController {
             @Valid @RequestBody ReorderStepsRequest request) {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(WorkflowResponse.from(
-                workflowAuthoring.reorderSteps(Caller.admin(adminId), id, request.stepIds()), creditAccounts,
+                workflowAuthoring.reorderSteps(Caller.admin(adminId), id, request.stepIds()), costs,
                 adminId));
     }
 }

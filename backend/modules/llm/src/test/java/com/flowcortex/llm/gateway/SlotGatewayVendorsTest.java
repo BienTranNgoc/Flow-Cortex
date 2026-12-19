@@ -5,11 +5,14 @@ import static com.flowcortex.llm.gateway.GatewayFixture.DEEPSEEK;
 import static com.flowcortex.llm.gateway.GatewayFixture.FLASH;
 import static com.flowcortex.llm.gateway.GatewayFixture.KEY;
 import static com.flowcortex.llm.gateway.GatewayFixture.LITE;
+import static com.flowcortex.llm.gateway.GatewayFixture.OLLAMA_BASE;
+import static com.flowcortex.llm.gateway.GatewayFixture.QWEN;
 import static com.flowcortex.llm.gateway.GatewayFixture.SCHEMA;
 import static com.flowcortex.llm.gateway.GatewayFixture.SEED;
 import static com.flowcortex.llm.gateway.GatewayFixture.TTS;
 import static com.flowcortex.llm.gateway.GatewayFixture.arkAnswer;
 import static com.flowcortex.llm.gateway.GatewayFixture.geminiAnswer;
+import static com.flowcortex.llm.gateway.GatewayFixture.ollamaAnswer;
 import static com.flowcortex.llm.gateway.GatewayFixture.slot;
 import static com.flowcortex.llm.gateway.GatewayFixture.slots;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +58,103 @@ class SlotGatewayVendorsTest {
     private SlotGateway stubbed(String geminiKey, String arkKey, String... models) {
         return fx.stubbed(slots(Map.of("s", slot(1, CALL, false, models), "voice", slot(1, CALL, false, models))),
                 geminiKey, arkKey, null, null);
+    }
+
+    private SlotGateway withOllama(String geminiKey, String arkKey, String ollamaBase, String... models) {
+        return fx.stubbed(slots(Map.of("s", slot(1, CALL, false, models), "voice", slot(1, CALL, false, models))),
+                geminiKey, arkKey, ollamaBase, null, null);
+    }
+
+    @Test
+    void anUnkeyedGeminiAndAnUrlSetOllamaMakeTheOllamaModelTheCandidate() {
+        fx.expectOllama().andExpect(jsonPath("$.model").value("qwen2.5:3b"))
+                .andExpect(jsonPath("$.response_format.type").value("json_schema"))
+                .andRespond(withSuccess(ollamaAnswer("[\"ok\"]"), MediaType.APPLICATION_JSON));
+
+        LlmJsonResult result = withOllama("", "", OLLAMA_BASE, QWEN, FLASH).generateJson(request(null, null));
+
+        assertThat(result).isEqualTo(new LlmJsonResult.Answered("[\"ok\"]", "qwen2.5:3b", 0, 0));
+        fx.ollama.verify();
+        fx.gemini.verify();
+    }
+
+    @Test
+    void anOllamaModelWithABlankBaseUrlIsSkippedAndGeminiAnswers() {
+        fx.expectGemini(FLASH).andRespond(withSuccess(geminiAnswer("[\"ok\"]"), MediaType.APPLICATION_JSON));
+
+        LlmJsonResult result = withOllama(KEY, "", "  ", QWEN, FLASH).generateJson(request(null, null));
+
+        assertThat(result).isInstanceOf(LlmJsonResult.Answered.class);
+        fx.ollama.verify();
+        fx.gemini.verify();
+    }
+
+    @Test
+    void anOllamaChainWithNoBaseUrlAndNoOtherVendorFailsRejectedWithoutARequest() {
+        LlmJsonResult result = withOllama("", "", "", QWEN).generateJson(request(null, null));
+
+        assertThat(result).isEqualTo(new LlmJsonResult.Failed(Kind.REJECTED));
+        fx.ollama.verify();
+    }
+
+    @Test
+    void ollamaDownFallsThroughToGemini() {
+        fx.expectOllama().andRespond(
+                org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withException(new java.net.ConnectException("refused")));
+        fx.expectGemini(FLASH).andRespond(withSuccess(geminiAnswer("[\"ok\"]"), MediaType.APPLICATION_JSON));
+
+        LlmJsonResult result = withOllama(KEY, "", OLLAMA_BASE, QWEN, FLASH).generateJson(request(null, null));
+
+        assertThat(result).isInstanceOfSatisfying(LlmJsonResult.Answered.class,
+                answered -> assertThat(answered.model()).isEqualTo(FLASH));
+        fx.ollama.verify();
+        fx.gemini.verify();
+    }
+
+    @Test
+    void aSpeechCallNeverPicksAnOllamaModel() {
+        fx.gemini.expect(org.springframework.test.web.client.match.MockRestRequestMatchers
+                .requestTo(GatewayFixture.GEMINI_BASE + "/interactions"))
+                .andExpect(jsonPath("$.model").value(TTS))
+                .andRespond(withSuccess("{\"steps\":[{\"content\":[{\"type\":\"audio\",\"data\":\"UklGRg==\"}]}]}",
+                        MediaType.APPLICATION_JSON));
+
+        LlmSpeechResult result = withOllama(KEY, "", OLLAMA_BASE, QWEN, TTS).speak("voice", "Xin chào", "Kore");
+
+        assertThat(result).isInstanceOf(LlmSpeechResult.Spoken.class);
+        fx.ollama.verify();
+        fx.gemini.verify();
+    }
+
+    @Test
+    void aSpeechCallWithOnlyOllamaModelsFailsRejectedWithoutARequest() {
+        LlmSpeechResult result = withOllama("", "", OLLAMA_BASE, QWEN).speak("voice", "Xin chào", "Kore");
+
+        assertThat(result).isEqualTo(new LlmSpeechResult.Failed(Kind.REJECTED));
+        fx.ollama.verify();
+    }
+
+    @Test
+    void anArkOnlyKeyDoesNotServeAGeminiOnlySlot() {
+        assertThat(withOllama("", ARK_KEY, "", FLASH).canServe("s")).isFalse();
+        assertThat(withOllama("", "", "", FLASH).canServe("s")).isFalse();
+        assertThat(withOllama(KEY, "", "", FLASH).canServe("s")).isTrue();
+    }
+
+    @Test
+    void anOllamaBaseUrlServesASlotOnlyWhenItListsAnOllamaModel() {
+        assertThat(withOllama("", "", OLLAMA_BASE, QWEN).canServe("s")).isTrue();
+        assertThat(withOllama("", "", OLLAMA_BASE, FLASH).canServe("s")).isFalse();
+        assertThat(withOllama("", "", " ", QWEN).canServe("s")).isFalse();
+    }
+
+    @Test
+    void onlyAGeminiKeyServesSpeech() {
+        assertThat(withOllama(KEY, "", "", TTS).canSpeak("voice")).isTrue();
+        assertThat(withOllama("", "", OLLAMA_BASE, QWEN, TTS).canSpeak("voice")).isFalse();
+        assertThat(withOllama("", ARK_KEY, "", SEED, TTS).canSpeak("voice")).isFalse();
+        assertThat(withOllama(KEY, "", "", QWEN).canSpeak("voice")).isFalse();
     }
 
     @Test

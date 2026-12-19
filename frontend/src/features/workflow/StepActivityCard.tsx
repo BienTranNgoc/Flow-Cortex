@@ -3,6 +3,7 @@ import { Clock } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useElapsedClock } from './useElapsedClock';
+import { describeVendorWait, type VendorWaitText } from './vendorWaitText';
 
 interface StepActivityCardProps {
   step: RunStepResponse;
@@ -33,6 +34,10 @@ function runningSentence(
   }
 }
 
+function vendorWaitSentence(wait: VendorWaitText, t: TFunction): string {
+  return wait.params ? t(wait.sentenceKey, wait.params) : t(wait.sentenceKey);
+}
+
 /** Minimalist activity panel shown while a Ad Video step is actively running or queued. */
 export function StepActivityCard({
   step,
@@ -45,7 +50,11 @@ export function StepActivityCard({
 
   if (isRunning) {
     const waitingPickup = !step.pickedUpAt;
-    const hasPercent = typeof step.progressPercent === 'number' && !waitingPickup;
+    const vendorWait =
+      step.type === 'generate_video' && step.vendorWait ? describeVendorWait(step.vendorWait) : null;
+    // The provider's estimate is a range, not a measure of progress: the bar stays indeterminate.
+    const hasPercent =
+      typeof step.progressPercent === 'number' && !waitingPickup && vendorWait === null;
     const heading = step.stepOrder !== undefined ? `${step.stepOrder}. ${stepTitle}` : stepTitle;
 
     return (
@@ -79,11 +88,36 @@ export function StepActivityCard({
           </div>
         )}
 
-        <p className="pv-activity-line">
-          {waitingPickup
-            ? t('workflow.step.activity.waitingPickup')
-            : runningSentence(step.type, productName, t)}
-        </p>
+        {/* The live region is mounted for the whole running clip step (empty until vendorWait
+            arrives) so the first wait text is an update to an existing live region and gets
+            announced. It holds the phase sentence only: the estimate counts down every minute and
+            sits beside it, outside the region, so it is read on demand and never announced. */}
+        {step.type === 'generate_video' && (
+          <div className={vendorWait ? 'pv-activity-line pv-activity-wait' : 'pv-activity-wait--idle'}>
+            <div className="pv-activity-live" aria-live="polite">
+              {vendorWait && vendorWaitSentence(vendorWait, t)}
+            </div>
+            {vendorWait?.eta != null && (
+              <>
+                {' '}
+                <span>{t('workflow.step.activity.wait.etaSuffix', { range: vendorWait.eta })}</span>
+              </>
+            )}
+          </div>
+        )}
+        {vendorWait ? (
+          vendorWait.closeHint && (
+            <p className="pv-activity-line pv-activity-hint">
+              {t('workflow.step.activity.wait.closeHint')}
+            </p>
+          )
+        ) : (
+          <p className="pv-activity-line">
+            {waitingPickup
+              ? t('workflow.step.activity.waitingPickup')
+              : runningSentence(step.type, productName, t)}
+          </p>
+        )}
       </div>
     );
   }

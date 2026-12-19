@@ -38,6 +38,15 @@ public interface LlmSlots {
     /** The longest {@link #speak} may take: every attempt on the first model, one call on each later one. */
     Duration speechWorstCase(String slot);
 
-    /** Whether a provider key is set; with none, every call fails {@code REJECTED}. */
-    boolean configured();
+    /**
+     * Whether {@link #generateJson} on {@code slot} can reach a model: the slot lists one whose vendor has a key
+     * (or an Ollama base URL). With none, every call fails {@code REJECTED}.
+     */
+    boolean canServe(String slot);
+
+    /**
+     * Whether {@link #speak} on {@code slot} can reach a model: only Gemini voices, so the slot must list a
+     * Gemini model and the Gemini key must be set.
+     */
+    boolean canSpeak(String slot);
 }

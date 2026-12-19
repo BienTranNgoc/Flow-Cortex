@@ -51,3 +51,8 @@ docker-compose.override.yml
 *.uv-cache/
 .tmp-secrets.json
 .env.bak
+
+# IP-to-country file of the clip guard (downloaded, never committed); the generated test fixture stays tracked
+data/geoip/
+*.mmdb
+!backend/**/src/test/resources/geoip/*.mmdb

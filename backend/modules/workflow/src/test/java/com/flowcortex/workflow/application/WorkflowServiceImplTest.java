@@ -62,11 +62,13 @@ class WorkflowServiceImplTest {
             Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
             CatalogFixtures.messages());
     private final WorkflowBookmarkRepository bookmarkRepository = mock(WorkflowBookmarkRepository.class);
+    private final com.flowcortex.workflow.api.WorkflowCostEstimator costs =
+            mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class);
     private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
             registry, writeAccess,
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository),
-            mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+            costs, bookmarkRepository);
 
     {
         when(versionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -392,6 +394,24 @@ class WorkflowServiceImplTest {
     }
 
     @Test
+    void aNonOwnersEstimateIsPricedFromTheServedConfigThatTheViewHides() {
+        Workflow workflow = published(ANA, true);
+        WorkflowStep step = new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "s", "echo", null,
+                "{\"model\":\"pinned\"}");
+        when(workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(List.of(step));
+        when(workflowRepository.findVisibleTo(workflow.getId(), BEN)).thenReturn(Optional.of(workflow));
+        when(costs.estimatedCredits(any())).thenAnswer(call -> {
+            List<WorkflowStepView> priced = call.getArgument(0);
+            return "{\"model\":\"pinned\"}".equals(priced.getFirst().config()) ? 42L : 1L;
+        });
+
+        WorkflowView seenByBen = service.getVisibleWorkflow(BEN, workflow.getId());
+
+        assertThat(seenByBen.steps().getFirst().config()).isNull();
+        assertThat(seenByBen.estimatedCredits(costs)).isEqualTo(42L);
+    }
+
+    @Test
     void aDeletedWorkflowIsNotFound() {
         UUID deletedId = UUID.randomUUID();
         when(workflowRepository.findByIdAndDeletedAtIsNull(deletedId)).thenReturn(Optional.empty());
@@ -479,7 +499,7 @@ class WorkflowServiceImplTest {
                         CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+                mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class), bookmarkRepository);
     }
 
     private List<WorkflowStep> withEchoThenConnectorStep(Workflow workflow) {
@@ -706,7 +726,7 @@ class WorkflowServiceImplTest {
                         CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+                mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class), bookmarkRepository);
         Workflow workflow = stored(draft(ANA, false));
         withSteps(workflow, "probe", "mystery_capability");
 
@@ -1093,7 +1113,7 @@ class WorkflowServiceImplTest {
                         CatalogFixtures.messages(), imageModels),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+                mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class), bookmarkRepository);
     }
 
     private static final String IMAGE_FROM_STEP_1 = "{\"model\":\"nano-banana\",\"aspectRatio\":\"auto\","
@@ -1579,7 +1599,7 @@ class WorkflowServiceImplTest {
                     CatalogFixtures.messages(), models),
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository),
-            mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+            mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class), bookmarkRepository);
 
     private void echoOffers(String... modelKeys) {
         when(models.runnable(any())).thenReturn(Map.of("echo", java.util.Arrays.stream(modelKeys)
@@ -1682,7 +1702,7 @@ class WorkflowServiceImplTest {
                         CatalogFixtures.messages()),
                 new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
                 new ServedDefinitions(workflowStepRepository, versionRepository),
-                mock(com.flowcortex.credit.api.CreditAccounts.class), bookmarkRepository);
+                mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class), bookmarkRepository);
         Workflow workflow = stored(draft(ANA, false));
         List<WorkflowStep> steps = List.of(new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Loop",
                 "iterate", null, "{\"child\":{\"type\":\"echo\"},\"concurrency\":3}"));

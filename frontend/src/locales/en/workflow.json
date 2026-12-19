@@ -23,6 +23,7 @@
     "provider_quota_exceeded": "The AI service has reached its rate limit right now. Try running again in a few minutes.",
     "provider_unavailable": "The AI service is temporarily unreachable. Try running again in a few minutes.",
     "provider_busy": "Too many videos are being processed right now. Try running again in a few minutes.",
+    "provider_no_capacity": "No clip machine was free, so this run stopped and no credits were charged. Try again in a few minutes.",
     "sibling_failed": "Stopped because the other video clip failed.",
     "run_cancelled": "Stopped at your request.",
     "APPROVAL_REJECTED": "You rejected this content, so the run stopped.",
@@ -118,6 +119,15 @@
     "activity": {
       "elapsed": "Elapsed {{time}}",
       "waitingPickup": "Waiting to start…",
+      "wait": {
+        "in_queue": "Waiting in line — {{n}} ahead of you",
+        "in_queue_plain": "Waiting in line",
+        "starting_machine": "Starting a machine… usually 5–10 minutes",
+        "no_capacity": "All machines are busy right now, still waiting",
+        "rendering": "Creating the clip",
+        "etaSuffix": "· expected to finish in {{range}} min",
+        "closeHint": "You can close this page, the run keeps going"
+      },
       "running": {
         "generate_script_named": "Writing script for \"{{name}}\"…",
         "generate_script": "Writing script…",
@@ -224,6 +234,12 @@
     "position": "Step {{current}} of {{total}} · {{name}}",
     "credits_one": "{{amount}} credit",
     "credits_other": "{{amount}} credits"
+  },
+  "runStep": {
+    "creditsBoth_one": "Charged {{charged}} / estimate {{estimate}} credit",
+    "creditsBoth_other": "Charged {{charged}} / estimate {{estimate}} credits",
+    "creditsNoEstimate_one": "Charged {{charged}} credit · no estimate",
+    "creditsNoEstimate_other": "Charged {{charged}} credits · no estimate"
   },
   "inputPanel": {
     "title": "Input",
@@ -439,6 +455,11 @@
     "uploadProgress": "Upload progress",
     "uploadUnfinished": "The upload didn't finish. Try again.",
     "retry": "Retry"
+  },
+  "clipGuard": {
+    "regionBlocked": "Clip creation is not available in your region yet.",
+    "dailyLimit": "You have used all {{limit}} clip runs for today. It reopens at {{time}}.",
+    "coldStart": "The first run may wait an extra 5–10 minutes for a machine to start"
   },
   "adVideo": {
     "formLabel": "Start an ad video run",

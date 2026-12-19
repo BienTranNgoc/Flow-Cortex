@@ -26,10 +26,12 @@ import {
   type RefusalText,
   type Refusal,
 } from './builderErrors';
+import { StepPriceLine } from './EstimateText';
 import { FieldConflict } from './FieldConflict';
 import { slotsOf, type FileEnv } from './fileRefs';
 import { FileRefsSection, type FileReport } from './FileRefsSection';
 import { ParamForm, type ParamFormResult } from './ParamForm';
+import { PinControl } from './PinControl';
 import { checkConfig } from './paramRules';
 import { ProblemLines } from './ProblemLines';
 import { ReferencePicker, type PickerStep } from './ReferencePicker';
@@ -58,6 +60,8 @@ const EMPTY_FILES: StepFiles = {
 
 interface StepPanelProps {
   readonly step: WorkflowStepResponse;
+  /** The workflow the step belongs to; with it the panel shows the step's estimated credits. */
+  readonly workflowId?: string;
   readonly order: number;
   readonly onSave: (stepId: string, body: StepEditBody) => Promise<unknown>;
   readonly onClose: () => void;
@@ -108,6 +112,7 @@ const isDrawn = (path: string, declared: ReadonlySet<string>) => {
 /** Name, input reference and raw settings of one step; Save sends only what changed. */
 export function StepPanel({
   step,
+  workflowId,
   order,
   onSave,
   onClose,
@@ -192,6 +197,8 @@ export function StepPanel({
     setText(configText(next));
     setFormBad(!ok);
   };
+  /** A pin change rewrites the text and restarts the form from it, so a later form edit cannot bring the old pin back. */
+  const onPinChange = (next: StepConfig) => setTextFromOutside(configText(next));
   const onFileChange = useCallback((report: FileReport) => {
     setFileReport(report);
     if (!report.touched) return;
@@ -566,6 +573,17 @@ export function StepPanel({
           />
         )}
       </div>
+      {entry && settingsView !== 'pending' && (
+        <PinControl
+          entry={entry}
+          config={lastParsed.current}
+          readOnly={gone}
+          onChange={onPinChange}
+        />
+      )}
+      {workflowId && step.id && (
+        <StepPriceLine workflowId={workflowId} stepId={step.id} type={step.type ?? ''} />
+      )}
       {settingsView === 'pending' && (
         <BusyRegion label={t('workflowBuilder.form.loading')}>
           <Skeleton shape="row" count={3} />

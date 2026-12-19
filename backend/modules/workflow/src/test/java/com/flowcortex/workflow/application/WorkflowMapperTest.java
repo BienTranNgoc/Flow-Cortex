@@ -7,6 +7,7 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.RunStepChildView;
 import com.flowcortex.workflow.api.RunStepFailure;
 import com.flowcortex.workflow.api.RunStepOutputView;
+import com.flowcortex.workflow.api.RunStepVendorWaitView;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -167,6 +168,30 @@ class WorkflowMapperTest {
         assertThat(view.attempt()).isEqualTo(1);
         assertThat(view.errorCode()).isNull();
         assertThat(view.outputs()).containsExactly(new RunStepOutputView("video-details.json", "application/json", 42L));
+    }
+
+    @Test
+    void aRunningStepWithAStoredWaitStateShowsItAndAFinishedStepDoesNot() {
+        WorkflowRun run = new WorkflowRun(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "in",
+                Instant.now());
+        Instant reportedAt = Instant.parse("2026-12-19T10:00:00Z");
+        RunStep waiting = new RunStep(UUID.randomUUID(), run.getId(), (short) 1, "generate_video");
+        waiting.markRunning(reportedAt);
+        waiting.recordVendorWait("starting_machine", null, 420, 660, reportedAt);
+        RunStep plain = new RunStep(UUID.randomUUID(), run.getId(), (short) 2, "generate_video");
+        plain.markRunning(reportedAt);
+        RunStep finished = new RunStep(UUID.randomUUID(), run.getId(), (short) 3, "generate_video");
+        finished.markRunning(reportedAt);
+        finished.recordVendorWait("rendering", null, 30, 50, reportedAt);
+        finished.markCompleted("in", "{}", reportedAt.plusSeconds(60));
+
+        List<RunStepView> steps = runView(run, List.of(waiting, plain, finished), List.of(), type -> false,
+                DOWNLOADABLE).steps();
+
+        assertThat(steps.get(0).vendorWait()).isEqualTo(
+                new RunStepVendorWaitView("starting_machine", null, 420, 660, reportedAt));
+        assertThat(steps.get(1).vendorWait()).isNull();
+        assertThat(steps.get(2).vendorWait()).isNull();
     }
 
     @Test

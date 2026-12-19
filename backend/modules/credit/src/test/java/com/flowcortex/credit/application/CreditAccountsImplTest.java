@@ -486,6 +486,22 @@ class CreditAccountsImplTest {
     }
 
     @Test
+    void chargedForRunStepsMapsTheGroupedRowsByStep() {
+        UUID step1 = UUID.randomUUID();
+        UUID step2 = UUID.randomUUID();
+        CreditLedgerRepository.StepCharge s1 = mock(CreditLedgerRepository.StepCharge.class);
+        when(s1.getRunStepId()).thenReturn(step1);
+        when(s1.getCharged()).thenReturn(25L);
+        CreditLedgerRepository.StepCharge s2 = mock(CreditLedgerRepository.StepCharge.class);
+        when(s2.getRunStepId()).thenReturn(step2);
+        when(s2.getCharged()).thenReturn(10L);
+        when(ledger.sumChargedForRunSteps(runId)).thenReturn(List.of(s1, s2));
+
+        assertThat(accounts(true).chargedForRunSteps(runId)).containsOnly(Map.entry(step1, 25L),
+                Map.entry(step2, 10L));
+    }
+
+    @Test
     void requirePricedEmptyAndEstimateAndPriceTableEdgeCases() {
         CreditAccountsImpl svc = accounts(true);
         svc.requirePriced(List.of());

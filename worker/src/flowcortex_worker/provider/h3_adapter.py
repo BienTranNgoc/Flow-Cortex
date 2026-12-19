@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import time
 import urllib.error
 import urllib.parse
@@ -11,6 +12,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, NoReturn
 
+from ..contracts.media_progress import VendorWait
 from ..errors import PermanentError, TransientError
 from .adapter import (
     Abort,
@@ -25,6 +27,7 @@ from .adapter import (
     VideoArtifact,
     VideoIdentity,
     VideoRequest,
+    WaitReportingAbort,
 )
 from .contracts.provider_job import AdVideoPayload
 from .vendor_jobs import (
@@ -50,6 +53,7 @@ _MAX_DURATION_SECONDS = 15
 _HIGH_RES_MAX_DURATION_SECONDS = 8
 _WAITING = {"queued", "running"}
 _FAILED = {"failed", "cancelled"}
+_WAIT_PHASES = frozenset({"in_queue", "starting_machine", "no_capacity", "rendering"})
 
 
 class H3KeyRejected(PermanentError):
@@ -73,6 +77,8 @@ class H3Config:
     request_timeout_seconds: float = 60.0
     poll_interval_seconds: float = 12.0
     poll_timeout_seconds: float = 1800.0
+    # A pool that reports no capacity this long without a break is given up; a cold start is not.
+    no_capacity_give_up_seconds: float = 600.0
 
     def __post_init__(self) -> None:
         if urllib.parse.urlparse(self.base_url).scheme != "https":
@@ -155,6 +161,9 @@ class H3Adapter:
     def await_video(self, task_id: str, abort: VideoAbort) -> VideoArtifact:
         deadline = time.monotonic() + self.config.poll_timeout_seconds
         task_url = self._task_url(task_id)
+        report_wait = abort.report_wait if isinstance(abort, WaitReportingAbort) else None
+        last_key: tuple[str, int | None, tuple[int, int] | None] | None = None
+        no_capacity_since: float | None = None
         while True:
             abort.check()
             response = self._json_request(task_url, method="GET", task_lookup=True)
@@ -179,6 +188,24 @@ class H3Adapter:
                 raise PermanentError(
                     "provider_response_invalid", "H3 returned an unknown task status"
                 )
+            wait = _wait_state(response)
+            key = _wait_key(wait) if wait is not None else None
+            if wait is not None and key != last_key:
+                last_key = key
+                if report_wait is not None:
+                    report_wait(wait)
+            if wait is not None and wait.phase == "no_capacity":
+                now = time.monotonic()
+                no_capacity_since = now if no_capacity_since is None else no_capacity_since
+                if now - no_capacity_since >= self.config.no_capacity_give_up_seconds:
+                    self.cancel_video(task_id)
+                    raise PermanentError(
+                        "provider_no_capacity",
+                        "H3 had no free machine for "
+                        f"{self.config.no_capacity_give_up_seconds:.0f} s",
+                    )
+            else:
+                no_capacity_since = None
             if time.monotonic() >= deadline:
                 raise VendorJobTimeout(PROVIDER_H3, task_id)
             remaining = max(0.0, deadline - time.monotonic())
@@ -315,6 +342,47 @@ def _nested_string(value: dict[str, Any], parent: str, child: str) -> str | None
     nested = value.get(parent)
     result = nested.get(child) if isinstance(nested, dict) else None
     return result if isinstance(result, str) and result else None
+
+
+def _count(value: Any) -> int | None:
+    """A whole number of at least 0, else None (the service's own numbers are never trusted)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return int(value) if math.isfinite(value) and value >= 0 else None
+
+
+def _wait_key(wait: VendorWait) -> tuple[str, int | None, tuple[int, int] | None]:
+    """What the run card shows of a wait: phase, queue position and the rounded minutes.
+
+    Mirrors the card's rounding (frontend etaMinutesText), so a poll that only counts the
+    seconds down inside the same minutes is not reported again.
+    """
+    high_s = wait.etaMaxSeconds
+    if not high_s:
+        return wait.phase, wait.queuePosition, None
+    high = max(1, math.ceil(high_s / 60))
+    low_s = wait.etaMinSeconds if wait.etaMinSeconds is not None else high_s
+    low = min(high, max(1, math.ceil(low_s / 60)))
+    return wait.phase, wait.queuePosition, (low, high)
+
+
+def _wait_state(response: dict[str, Any]) -> VendorWait | None:
+    """Where the service says the task stands; None when it says nothing usable."""
+    h3 = response.get("h3")
+    phase = h3.get("phase") if isinstance(h3, dict) else None
+    if phase not in _WAIT_PHASES or not isinstance(h3, dict):
+        return None
+    eta = h3.get("eta_seconds")
+    low = _count(eta.get("min")) if isinstance(eta, dict) else None
+    high = _count(eta.get("max")) if isinstance(eta, dict) else None
+    if low is None or high is None:
+        low = high = None
+    return VendorWait(
+        phase=phase,
+        queuePosition=_count(h3.get("queue_position")),
+        etaMinSeconds=low,
+        etaMaxSeconds=high,
+    )
 
 
 def _string(value: dict[str, Any], field: str) -> str | None:

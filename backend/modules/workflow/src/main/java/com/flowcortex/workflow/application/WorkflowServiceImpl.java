@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
@@ -17,6 +16,7 @@ import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.StepEdit;
 import com.flowcortex.workflow.api.UpdateWorkflow;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowStepView;
 import com.flowcortex.workflow.api.WorkflowView;
@@ -58,14 +58,14 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     private final WorkflowWriteAccess writeAccess;
     private final VersionWriter versionWriter;
     private final ServedDefinitions servedDefinitions;
-    private final CreditAccounts credits;
+    private final WorkflowCostEstimator costs;
     private final WorkflowBookmarkRepository bookmarks;
 
     WorkflowServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
             StepExecutorRegistry registry, WorkflowWriteAccess writeAccess, VersionWriter versionWriter,
-            ServedDefinitions servedDefinitions, CreditAccounts credits,
+            ServedDefinitions servedDefinitions, WorkflowCostEstimator costs,
             WorkflowBookmarkRepository bookmarks) {
-        this.credits = credits;
+        this.costs = costs;
         this.bookmarks = bookmarks;
         this.workflowRepository = workflowRepository;
         this.workflowStepRepository = workflowStepRepository;
@@ -101,7 +101,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         return listVisibleWorkflows(userId).stream()
                 .map(view -> new ChatWorkflowView(view.id(), view.name(),
                         view.steps().stream().map(WorkflowStepView::type).toList(), inputKind(view),
-                        view.estimatedCredits(credits)))
+                        view.estimatedCredits(costs)))
                 .toList();
     }
 
@@ -133,7 +133,8 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
                 registry::isAvailable, registry::snapshotsRunInputs, workflow.getPublishedVersionId(),
                 served.version(), bookmarked);
         boolean ownerOrBuiltIn = workflow.isSystemOwned() || workflow.getOwnerId().equals(viewerId);
-        return ownerOrBuiltIn ? view : WorkflowMapper.withoutStepContent(view);
+        // Priced from the full served steps (equals the estimate endpoint's total) before they are stripped.
+        return ownerOrBuiltIn ? view : WorkflowMapper.withoutStepContent(view, view.estimatedCredits(costs));
     }
 
     @Override

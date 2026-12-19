@@ -203,7 +203,7 @@ class BatchRunServiceImpl implements BatchRunService {
      * its workflow's first step must take text, and a member holds a bounded number of unfinished batches.
      */
     private void checkCanStart(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
-        List<WorkflowStep> steps = preflight.checkSteps(ownerId, workflow, acknowledgeCost);
+        List<WorkflowStep> steps = preflight.checkStepsWithoutClaim(ownerId, workflow, acknowledgeCost);
         if (!steps.isEmpty() && registry.isRemote(steps.getFirst().getType())) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.batch.textInputOnly"),
                     "workflow.batch.textInputOnly");

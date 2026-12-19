@@ -20,6 +20,23 @@
     "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
     "message": { "type": "string" },
     "at": { "type": "string", "format": "date-time" },
+    "vendorWait": {
+      "title": "VendorWait",
+      "description": "Where the vendor job stands while the worker waits for it; only on a heartbeat. The eta is a range in seconds until done.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phase"],
+      "properties": {
+        "phase": {
+          "title": "VendorWaitPhase",
+          "type": "string",
+          "enum": ["in_queue", "starting_machine", "no_capacity", "rendering"]
+        },
+        "queuePosition": { "type": "integer", "minimum": 0 },
+        "etaMinSeconds": { "type": "integer", "minimum": 0 },
+        "etaMaxSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
     "vendorTask": {
       "title": "VendorTaskReport",
       "description": "A vendor job the worker submitted (status running, no vendorTaskId; it also needs fingerprint, requestKey, handle and vendorCreatedAt) or a verdict on a ledger row (any other status), named by vendorTaskId or by vendor and vendorJobId.",
@@ -54,6 +71,12 @@
       }
     }
   },
+  "allOf": [
+    {
+      "if": { "required": ["vendorWait"] },
+      "then": { "properties": { "kind": { "const": "heartbeat" } } }
+    }
+  ],
   "if": { "properties": { "kind": { "const": "vendor_task" } }, "required": ["kind"] },
   "then": { "required": ["vendorTask"] },
   "else": { "not": { "required": ["vendorTask"] } }

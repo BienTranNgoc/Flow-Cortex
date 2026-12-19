@@ -76,6 +76,20 @@ public interface CreditLedgerRepository extends JpaRepository<CreditLedgerEntry,
             nativeQuery = true)
     List<RunCharge> sumChargedForRuns(@Param("runIds") Collection<UUID> runIds);
 
+    /** One run step's net charge over all its attempts: debits minus refunds. */
+    interface StepCharge {
+
+        UUID getRunStepId();
+
+        long getCharged();
+    }
+
+    @Query(value = "SELECT run_step_id AS runStepId, "
+            + "SUM(CASE WHEN kind = 'debit' THEN amount ELSE -amount END) AS charged "
+            + "FROM credit_ledger WHERE run_id = :runId AND run_step_id IS NOT NULL AND kind IN ('debit', 'refund') "
+            + "GROUP BY run_step_id", nativeQuery = true)
+    List<StepCharge> sumChargedForRunSteps(@Param("runId") UUID runId);
+
     @Query(value = "SELECT run_id AS runId, SUM(CASE WHEN kind = 'debit' THEN amount ELSE -amount END) AS charged "
             + "FROM credit_ledger WHERE user_id = :userId AND created_at >= :since AND run_id IS NOT NULL "
             + "AND kind IN ('debit', 'refund') GROUP BY run_id", nativeQuery = true)

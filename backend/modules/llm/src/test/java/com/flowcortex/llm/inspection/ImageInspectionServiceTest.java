@@ -42,7 +42,7 @@ class ImageInspectionServiceTest {
     @Test
     void bindsImageLabelsToTypedFindingsAndRejectsAnInventedTarget() {
         when(catalog.capabilityState(ImageInspection.CAPABILITY)).thenReturn(CapabilityState.ON);
-        when(slots.configured()).thenReturn(true);
+        when(slots.canServe("image-inspection")).thenReturn(true);
         when(slots.generateJson(any())).thenReturn(
                 new LlmJsonResult.Answered("""
                         {"findings":[{"target":"mc","code":"MC_FACE_UNCLEAR"}]}
