@@ -104,7 +104,8 @@ class ModelCatalogAdminIT extends AbstractPostgresBootTest {
             Map.entry("grade_match", "transform/edit"),
             Map.entry("concat_video", "transform/edit"),
             Map.entry("caption_burn", "transform/edit"),
-            Map.entry("clean_overlay", "transform/edit"));
+            Map.entry("clean_overlay", "transform/edit"),
+            Map.entry("image.inspect", "analyze/analyze"));
 
     /** A descriptor the vendor has retired, so a text row naming it is refused unless it is being switched off. */
     @TestConfiguration
