@@ -761,6 +761,12 @@ flowcortex:
           retry-waits:
           call-timeout: 9s
           thinking: "off"
+        image-inspection:
+          models: gemini-3.5-flash-lite
+          attempts: 1
+          retry-waits:
+          call-timeout: 6s
+          thinking: "off"
         dub-speech:
           models: gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts
           attempts: 3

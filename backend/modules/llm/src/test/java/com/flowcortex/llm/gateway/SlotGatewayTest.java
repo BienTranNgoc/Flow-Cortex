@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.flowcortex.llm.api.LlmImage;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSlotRequest;
@@ -183,6 +184,21 @@ class SlotGatewayTest {
                 .andExpect(jsonPath("$.safetySettings[2].threshold").value("BLOCK_ONLY_HIGH"))
                 .andExpect(jsonPath("$.safetySettings[3].category").value("HARM_CATEGORY_DANGEROUS_CONTENT"))
                 .andExpect(jsonPath("$.safetySettings[3].threshold").value("BLOCK_ONLY_HIGH"));
+    }
+
+    @Test
+    void sendsLabelledInlineImagesBesideTheSystemInstruction() {
+        server.expect(requestTo(BASE + "/models/" + LITE + ":generateContent"))
+                .andExpect(jsonPath("$.systemInstruction.parts[0].text").value("review images"))
+                .andExpect(jsonPath("$.contents[0].parts[1].text").value("product_1"))
+                .andExpect(jsonPath("$.contents[0].parts[2].inlineData.mimeType").value("image/jpeg"))
+                .andExpect(jsonPath("$.contents[0].parts[2].inlineData.data").value("AQID"))
+                .andRespond(withSuccess(candidate("[]"), MediaType.APPLICATION_JSON));
+
+        var request = new LlmSlotRequest(ASSISTANT, "review images", "product", SCHEMA,
+                null, null, null, List.of(new LlmImage("product_1", "image/jpeg", new byte[]{1, 2, 3})));
+        assertThat(client().generateJson(request)).isInstanceOf(LlmJsonResult.Answered.class);
+        server.verify();
     }
 
     private static LlmSlotRequest assistantQuestion() {

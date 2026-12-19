@@ -180,7 +180,8 @@ public final class SlotGateway implements LlmSlots {
         Slot slot = slots.slot(slotName);
         JsonNode schema = checkedSchema(request.responseSchemaJson());
         Call call = new Call(request.deadline(), System.nanoTime());
-        Candidates candidates = candidates(slotName, slot, Mode.JSON, request.video() != null);
+        Candidates candidates = candidates(slotName, slot, Mode.JSON, request.video() != null,
+                !request.images().isEmpty());
         if (candidates.failure() != null) {
             return new LlmJsonResult.Failed(candidates.failure());
         }
@@ -197,7 +198,7 @@ public final class SlotGateway implements LlmSlots {
         if (text == null || text.isBlank() || voice == null || voice.isBlank()) {
             throw new IllegalArgumentException("text and voice must not be blank");
         }
-        Candidates candidates = candidates(slotName, slot, Mode.SPEECH, false);
+        Candidates candidates = candidates(slotName, slot, Mode.SPEECH, false, false);
         if (candidates.failure() != null) {
             return new LlmSpeechResult.Failed(candidates.failure());
         }
@@ -233,11 +234,11 @@ public final class SlotGateway implements LlmSlots {
      * left out for its input is logged as {@code input_unsupported}; with none left the call fails
      * {@code REJECTED}, as it does when every fitting model lacks its key.
      */
-    private Candidates candidates(String slotName, Slot slot, Mode mode, boolean hasVideo) {
+    private Candidates candidates(String slotName, Slot slot, Mode mode, boolean hasVideo, boolean hasImages) {
         List<String> fitting = new ArrayList<>();
         for (String model : slot.models()) {
             ModelVendor vendor = ModelVendor.of(model);
-            boolean reads = mode == Mode.SPEECH ? vendor == ModelVendor.GEMINI
+            boolean reads = mode == Mode.SPEECH || hasImages ? vendor == ModelVendor.GEMINI
                     : !hasVideo || vendor == ModelVendor.ARK;
             if (reads) {
                 fitting.add(model);
@@ -544,7 +545,7 @@ public final class SlotGateway implements LlmSlots {
         public AttemptResult<LlmJsonResult> sendReask(String model, ModelState state, Unparsed previous) {
             LlmSlotRequest asked = new LlmSlotRequest(slotName, request.systemInstruction(),
                     reaskPrompt(request.userText(), previous.text()), request.responseSchemaJson(),
-                    request.temperature(), request.deadline(), request.video());
+                    request.temperature(), request.deadline(), request.video(), request.images());
             AttemptResult<LlmJsonResult> second = repaired(model, portOf(model).sendJson(
                     new JsonAttempt(slotName, model, asked, schema, slot, state.fileId)));
             if (second.result() instanceof LlmJsonResult.Answered answered) {

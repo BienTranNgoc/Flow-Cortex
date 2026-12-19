@@ -1,6 +1,7 @@
 package com.flowcortex.llm.api;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
  * One JSON-mode call on a slot. Everything here is sent to the provider, so it must never carry a
@@ -12,11 +13,15 @@ import java.time.Duration;
  * @param video one video the answer is about, or {@code null}; only the models of the Ark family can read it
  */
 public record LlmSlotRequest(String slot, String systemInstruction, String userText, String responseSchemaJson,
-        Double temperature, Duration deadline, LlmVideo video) {
+        Double temperature, Duration deadline, LlmVideo video, List<LlmImage> images) {
 
     private static final double MAX_TEMPERATURE = 2.0;
 
     public LlmSlotRequest {
+        images = List.copyOf(images);
+        if (video != null && !images.isEmpty()) {
+            throw new IllegalArgumentException("a slot request takes video or images");
+        }
         if (slot == null || slot.isBlank()) {
             throw new IllegalArgumentException("slot must not be blank");
         }
@@ -29,6 +34,11 @@ public record LlmSlotRequest(String slot, String systemInstruction, String userT
         if (deadline != null && (deadline.isZero() || deadline.isNegative())) {
             throw new IllegalArgumentException("deadline must be positive, got " + deadline);
         }
+    }
+
+    public LlmSlotRequest(String slot, String systemInstruction, String userText, String responseSchemaJson,
+            Double temperature, Duration deadline, LlmVideo video) {
+        this(slot, systemInstruction, userText, responseSchemaJson, temperature, deadline, video, List.of());
     }
 
     /** A call with no deadline and no video. */
