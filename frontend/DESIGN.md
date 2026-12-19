@@ -174,6 +174,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - A running step shows a ring that pulses in `opacity` and `scale`; the connector into it carries a short bright segment travelling along the line. The detail panel enters with `opacity` and an 8px rise when the selected step changes.
 - A form error shakes once, 6px each way.
 - Starting a run cross-fades the page where the browser supports view transitions and navigates at once elsewhere.
+- Switching themes expands the new theme in a 500ms circular view transition from the toggle button where supported, and switches at once elsewhere or under reduced motion.
 - Reduced motion removes every transition and animation above. Colour, icon, word, selected border and focus outline stay.
 
 ## Components
