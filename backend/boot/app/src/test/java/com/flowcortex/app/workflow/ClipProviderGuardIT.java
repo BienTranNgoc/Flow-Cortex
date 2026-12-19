@@ -38,6 +38,8 @@ import software.amazon.awssdk.services.s3.S3Client;
                 "flowcortex.clip-guard.provider=h3",
                 "flowcortex.clip-guard.geoip-db-path=${user.dir}/../../modules/workflow/src/test/resources/geoip/test-country.mmdb",
                 "flowcortex.workflow.reaper-interval-ms=3600000",
+                // Live rows other test classes leave in the shared database must not fill the cluster cap; this class does not test that cap.
+                "flowcortex.workflow.batch.max-live-rows=1000",
                 "flowcortex.workflow.batch.dispatch-enabled=true",
                 "flowcortex.workflow.batch.dispatch-interval=PT0.2S",
                 "flowcortex.jobs.runner.enabled=true",
