@@ -558,6 +558,37 @@
     "bgAuto": "Automatic",
     "bgCustomize": "Customize",
     "bgCollapse": "Collapse",
+    "inspection": {
+      "checking": "Checking images…",
+      "warning_one": "{{count}} item to review",
+      "warning_other": "{{count}} items to review",
+      "imageWarning_one": "{{count}} image to review",
+      "imageWarning_other": "{{count}} images to review",
+      "warningHint": "You can update the images or continue creating the video.",
+      "unavailable": "AI could not check the images",
+      "unavailableHint": "You can retry or continue creating the video.",
+      "edit": "Back to editing",
+      "continue": "Continue anyway",
+      "blocked": "The image files could not be verified. Try choosing the images again.",
+      "targets": {
+        "product_1": "Product image 1",
+        "product_2": "Product image 2",
+        "product_3": "Product image 3",
+        "mc": "Presenter image",
+        "background": "Background image",
+        "sceneNote": "Background description"
+      },
+      "issues": {
+        "invalid_image": "{{target}} is invalid or has expired. Choose the image again.",
+        "duplicate_image": "{{target}} duplicates {{related}}.",
+        "product_mismatch": "The image appears to show a different kind of product.",
+        "product_unclear": "The product is hard to identify in the image. Consider using a clearer photo.",
+        "mc_face_unclear": "AI could not see a clear main face.",
+        "mc_multiple_faces": "Several faces are prominent. Consider using a single-person photo.",
+        "mc_mouth_obscured": "The presenter's mouth appears covered, which may affect lip sync.",
+        "background_conflict": "The background appears to conflict with the product brief or requested setting."
+      }
+    },
     "wizard": {
       "stepperLabel": "Ad video creation steps",
       "step1": "Choose format",

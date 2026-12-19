@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from '../../../lib/i18n';
 import { renderRoute, stubApi, type Handler, type RecordedCall } from '../../../test/fakeApi';
 import { FakeXhr } from '../../../test/fakeXhr';
+import { stubModalDialog } from '../../../test/modalDialog';
 import { WorkflowDetailPage } from '../WorkflowDetailPage';
 
 const AD_VIDEO_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14301';
@@ -100,6 +101,7 @@ function renderForm(routes: Record<string, Handler> = {}) {
     },
     [`GET /api/v1/workflows/${AD_VIDEO_ID}`]: { status: 200, body: AD_VIDEO },
     'POST /api/v1/uploads': { status: 201, body: GRANT },
+    'POST /api/v1/ad-videos/input-checks': { status: 200, body: { status: 'skipped', issues: [] } },
     'POST /api/v1/ad-videos/runs': { status: 200, body: { id: 'r1', status: 'running' } },
     ...routes,
   });
@@ -113,7 +115,7 @@ function renderForm(routes: Record<string, Handler> = {}) {
 }
 
 function sent(calls: RecordedCall[]) {
-  return calls.filter((call) => call.method !== 'GET');
+  return calls.filter((call) => call.method !== 'GET' && call.path !== '/api/v1/ad-videos/input-checks');
 }
 
 async function enterShowroom(user: ReturnType<typeof userEvent.setup>) {
@@ -129,15 +131,38 @@ async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('AdVideoStartForm', () => {
+  let restoreDialog: () => void;
   beforeEach(() => {
+    restoreDialog = stubModalDialog();
     setToken('t', false);
     FakeXhr.instances.length = 0;
     vi.stubGlobal('XMLHttpRequest', FakeXhr);
     vi.stubGlobal('scrollTo', vi.fn());
   });
   afterEach(() => {
+    restoreDialog();
     setToken(null);
     vi.unstubAllGlobals();
+  });
+
+  it('waits for confirmation after an image warning and reuses the uploaded image', async () => {
+    const user = userEvent.setup();
+    const calls = renderForm({
+      'POST /api/v1/ad-videos/input-checks': {
+        status: 200,
+        body: { status: 'warning', issues: [{ target: 'product_1', code: 'product_unclear' }] },
+      },
+    });
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create video' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    act(() => FakeXhr.instances[0]!.respond(200));
+    const dialog = await screen.findByRole('dialog', { name: /image to review/ });
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Continue anyway' }));
+    await screen.findByText('Ad video run r1');
+    expect(calls.filter((call) => call.path === '/api/v1/uploads')).toHaveLength(1);
+    expect(calls.filter((call) => call.path === '/api/v1/ad-videos/runs')).toHaveLength(1);
   });
 
   it('renders Step 1 minimalist video cards first, then product inputs on Step 2', async () => {

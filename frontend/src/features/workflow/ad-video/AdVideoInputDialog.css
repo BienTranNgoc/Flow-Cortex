@@ -1,0 +1,123 @@
+﻿.pv-input-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow-y: auto;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: 0 14px 48px #0c162038;
+}
+
+.pv-input-dialog::backdrop {
+  background: #0c162066;
+}
+.pv-input-dialog-header {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.pv-input-dialog-mascot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+}
+.pv-input-dialog-mascot .nodi-peek {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pv-input-dialog-mascot :is(.nodi-peek__worried, .nodi-peek__happy, .nodi-peek__shy) {
+  display: none;
+}
+.pv-input-dialog-mascot [data-pose='worried'] .nodi-peek__worried {
+  display: inline;
+}
+.pv-input-dialog-mascot [data-pose='worried'] .nodi-peek__mouth {
+  display: none;
+}
+.pv-input-dialog-header h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+.pv-input-dialog-header p,
+.pv-input-dialog-issues p {
+  margin: 0.25rem 0 0;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.pv-input-dialog-issues {
+  margin: 1rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  list-style: none;
+  background: var(--paper);
+}
+.pv-input-dialog-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 0;
+  padding: 4px 0;
+  color: var(--primary);
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pv-input-dialog-link:hover {
+  color: var(--primary-hover);
+}
+.pv-input-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 1.125rem;
+}
+.pv-input-dialog-actions [aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+.pv-input-dialog-actions .primary-button {
+  width: auto;
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .pv-input-dialog {
+    font-size: 0.875rem;
+  }
+  .pv-input-dialog-header {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .pv-input-dialog-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pv-input-dialog[open] .pv-input-dialog-mascot .nodi-peek {
+    animation: review-nodi-greeting 0.32s ease-out both;
+  }
+}
+
+@keyframes review-nodi-greeting {
+  from {
+    opacity: 0.6;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
