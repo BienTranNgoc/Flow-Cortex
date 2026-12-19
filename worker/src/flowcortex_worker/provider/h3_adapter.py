@@ -35,6 +35,7 @@ from .vendor_jobs import (
     WORKER_USER_AGENT,
     VendorJobEnded,
     VendorJobTimeout,
+    VendorNoCapacity,
     VendorResultGone,
     probe_json,
     probe_media,
@@ -198,12 +199,8 @@ class H3Adapter:
                 now = time.monotonic()
                 no_capacity_since = now if no_capacity_since is None else no_capacity_since
                 if now - no_capacity_since >= self.config.no_capacity_give_up_seconds:
-                    self.cancel_video(task_id)
-                    raise PermanentError(
-                        "provider_no_capacity",
-                        "H3 had no free machine for "
-                        f"{self.config.no_capacity_give_up_seconds:.0f} s",
-                    )
+                    # Only signal: the capability layer cancels through the shared helper.
+                    raise VendorNoCapacity(self.config.no_capacity_give_up_seconds)
             else:
                 no_capacity_since = None
             if time.monotonic() >= deadline:

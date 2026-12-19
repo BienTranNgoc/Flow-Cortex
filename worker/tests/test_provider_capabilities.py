@@ -36,6 +36,7 @@ from flowcortex_worker.provider.contracts.provider_video_result import ProviderV
 from flowcortex_worker.provider.vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
+    VendorNoCapacity,
     VendorResultGone,
     vendor_fingerprint,
     vendor_scope,
@@ -545,6 +546,8 @@ class LedgerVideoAdapter:
         self.failures = failures or {}
         self.submitted: list[str] = []
         self.awaited: list[str] = []
+        self.cancelled: list[str] = []
+        self.cancel_result = CancelResult(confirmed=False, reason="not implemented")
 
     def video_identity(self) -> VideoIdentity:
         return VideoIdentity("seedance", "seedance-1.5-pro", 5, "9:16", "480p", False)
@@ -562,7 +565,8 @@ class LedgerVideoAdapter:
         raise AssertionError("probes come from the context registry")
 
     def cancel_video(self, task_id: str) -> CancelResult:
-        return CancelResult(confirmed=False, reason="not implemented")
+        self.cancelled.append(task_id)
+        return self.cancel_result
 
     def await_video(self, task_id: str, abort: Any) -> VideoArtifact:
         self.events.append(f"await:{task_id}")
@@ -704,6 +708,71 @@ def test_a_new_job_the_vendor_ended_is_reported_by_its_vendor_job_id() -> None:
         None,
     )
     assert verdict.fingerprint is None
+
+
+@pytest.mark.usefixtures("skip_ffmpeg")
+@pytest.mark.parametrize(
+    "cancel_result",
+    [
+        CancelResult(confirmed=True),
+        CancelResult(confirmed=False, reason="already rendering"),
+    ],
+)
+def test_a_no_capacity_give_up_on_an_attached_job_cancels_once_and_reports_failed(
+    cancel_result: CancelResult,
+) -> None:
+    events: list[str] = []
+    adapter = LedgerVideoAdapter(events, {"cgt-1": VendorNoCapacity(600.0)})
+    adapter.cancel_result = cancel_result
+    context, reports = video_context(events)
+
+    with pytest.raises(PermanentError) as failure:
+        execute(video_job([row(adapter)]), adapter, context)
+
+    assert failure.value.code == "provider_no_capacity"
+    assert adapter.cancelled == ["cgt-1"]
+    assert [(r.vendorTaskId, r.status) for r in reports] == [(UUID(LEDGER_ROW), "failed")]
+
+
+@pytest.mark.usefixtures("skip_ffmpeg")
+@pytest.mark.parametrize(
+    "cancel_result",
+    [
+        CancelResult(confirmed=True),
+        CancelResult(confirmed=False, reason="already rendering"),
+    ],
+)
+def test_a_no_capacity_give_up_on_a_new_job_cancels_once_and_reports_failed(
+    cancel_result: CancelResult,
+) -> None:
+    events: list[str] = []
+    adapter = LedgerVideoAdapter(events, {"new-1": VendorNoCapacity(600.0)})
+    adapter.cancel_result = cancel_result
+    context, reports = video_context(events)
+
+    with pytest.raises(PermanentError) as failure:
+        execute(video_job([]), adapter, context)
+
+    assert failure.value.code == "provider_no_capacity"
+    assert adapter.cancelled == ["new-1"]
+    assert events == ["submit:new-1", "report:running:new", "await:new-1", "report:failed:new"]
+    assert reports[-1].vendorJobId == "new-1" and reports[-1].status == "failed"
+
+
+@pytest.mark.usefixtures("skip_ffmpeg")
+def test_a_no_capacity_give_up_on_the_replacement_job_is_cancelled_too() -> None:
+    events: list[str] = []
+    adapter = LedgerVideoAdapter(
+        events, {"cgt-1": VendorResultGone("gone"), "new-1": VendorNoCapacity(600.0)}
+    )
+    context, reports = video_context(events)
+
+    with pytest.raises(PermanentError) as failure:
+        execute(video_job([row(adapter)]), adapter, context)
+
+    assert failure.value.code == "provider_no_capacity"
+    assert adapter.cancelled == ["new-1"]
+    assert [r.status for r in reports] == ["gone", "running", "failed"]
 
 
 @pytest.mark.usefixtures("skip_ffmpeg")

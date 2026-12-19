@@ -20,11 +20,13 @@ from ..seedance_adapter import PROVIDER_SEEDANCE
 from ..vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
+    VendorNoCapacity,
     VendorResultGone,
     select_attach,
     vendor_fingerprint,
 )
 from .checkpoints import (
+    _cancel_on_no_capacity,
     _cancel_on_run_cancelled,
     _cancel_on_sibling_failed,
     _guard_post_submit,
@@ -202,6 +204,17 @@ def _generate_video(
                 "Sibling clip failed while polling video",
                 attached=attached,
             )
+        except VendorNoCapacity as exc:
+            _cancel_on_no_capacity(
+                adapter,
+                identity,
+                ledger,
+                task_id,
+                context,
+                job,
+                f"Vendor had no free machine for {exc.give_up_seconds:.0f} s",
+                attached=attached,
+            )
         except VendorJobEnded as exc:
             if attached is not None:
                 _report_verdict(context, attached, exc.status)
@@ -249,6 +262,16 @@ def _generate_video(
                     context,
                     job,
                     "Sibling clip failed while polling video",
+                )
+            except VendorNoCapacity as exc:
+                _cancel_on_no_capacity(
+                    adapter,
+                    identity,
+                    ledger,
+                    task_id,
+                    context,
+                    job,
+                    f"Vendor had no free machine for {exc.give_up_seconds:.0f} s",
                 )
     finally:
         if session is not None:
