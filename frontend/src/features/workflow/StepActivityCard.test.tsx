@@ -1,5 +1,6 @@
 import type { RunStepResponse } from '@flow-cortex/api-client';
 import { act, render, screen } from '@testing-library/react';
+import i18n from '../../lib/i18n';
 import viWorkflow from '../../locales/vi/workflow.json';
 import { StepActivityCard } from './StepActivityCard';
 
@@ -28,6 +29,21 @@ function clip(overrides: Partial<RunStepResponse> = {}): RunStepResponse {
 const renderCard = (step: RunStepResponse) =>
   render(<StepActivityCard step={step} stepTitle="Video clip" />);
 
+/** The visible wait line: the live sentence plus the estimate that sits beside it. */
+const waitLine = (container: HTMLElement) =>
+  container.querySelector('.pv-activity-wait')?.textContent;
+const liveText = (container: HTMLElement) =>
+  container.querySelector('[aria-live="polite"]')?.textContent;
+const coldStart = (etaMinSeconds: number, etaMaxSeconds: number): RunStepResponse =>
+  clip({
+    vendorWait: {
+      phase: 'starting_machine',
+      etaMinSeconds,
+      etaMaxSeconds,
+      reportedAt: NOW.toISOString(),
+    },
+  });
+
 describe('StepActivityCard clip waiting line', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -42,11 +58,11 @@ describe('StepActivityCard clip waiting line', () => {
 
     expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe('');
     expect(screen.getByText('Generating 9:16 video clip…')).toBeInTheDocument();
-    expect(container.innerHTML).toMatchInlineSnapshot(`"<div class="pv-activity-card"><div class="pv-activity-head"><h3 class="pv-activity-title">2. Video clip</h3><span class="pv-activity-elapsed"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"></path></svg>Elapsed 00:05</span></div><div class="pv-indeterminate-track" role="progressbar" aria-label="Step 2 progress"><div class="pv-indeterminate-bar"></div></div><div class="pv-activity-live" aria-live="polite"></div><p class="pv-activity-line">Generating 9:16 video clip…</p></div>"`);
+    expect(container.innerHTML).toMatchInlineSnapshot(`"<div class="pv-activity-card"><div class="pv-activity-head"><h3 class="pv-activity-title">2. Video clip</h3><span class="pv-activity-elapsed"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z"></path></svg>Elapsed 00:05</span></div><div class="pv-indeterminate-track" role="progressbar" aria-label="Step 2 progress"><div class="pv-indeterminate-bar"></div></div><div class="pv-activity-wait--idle"><div class="pv-activity-live" aria-live="polite"></div></div><p class="pv-activity-line">Generating 9:16 video clip…</p></div>"`);
   });
 
   it('shows the cold start sentence with the estimate in minutes and the close-page hint', () => {
-    renderCard(
+    const { container } = renderCard(
       clip({
         vendorWait: {
           phase: 'starting_machine',
@@ -57,11 +73,9 @@ describe('StepActivityCard clip waiting line', () => {
       }),
     );
 
-    expect(
-      screen.getByText(
-        'Starting a machine… usually 5–10 minutes · expected to finish in 7–11 min',
-      ),
-    ).toBeInTheDocument();
+    expect(waitLine(container)).toBe(
+      'Starting a machine… usually 5–10 minutes · expected to finish in 7–11 min',
+    );
     expect(screen.queryByText('Generating 9:16 video clip…')).toBeNull();
     expect(screen.getByText('You can close this page, the run keeps going')).toBeInTheDocument();
   });
@@ -88,9 +102,7 @@ describe('StepActivityCard clip waiting line', () => {
       }),
     );
 
-    expect(
-      screen.getByText('Creating the clip · expected to finish in 1 min'),
-    ).toBeInTheDocument();
+    expect(waitLine(container)).toBe('Creating the clip · expected to finish in 1 min');
     expect(screen.queryByText('You can close this page, the run keeps going')).toBeNull();
     expect(container.querySelector('progress')).toBeNull();
     expect(container.querySelector('.pv-indeterminate-bar')).not.toBeNull();
@@ -113,6 +125,41 @@ describe('StepActivityCard clip waiting line', () => {
 
     expect(container.querySelector('[aria-live="polite"]')).toBe(region);
     expect(region?.textContent).toBe('Waiting in line — 2 ahead of you');
+  });
+
+  it('announces only the phase sentence, never the estimate', () => {
+    const { container } = renderCard(coldStart(364, 537));
+
+    expect(liveText(container)).toBe('Starting a machine… usually 5–10 minutes');
+    expect(waitLine(container)).toBe(
+      'Starting a machine… usually 5–10 minutes · expected to finish in 7–9 min',
+    );
+  });
+
+  it('keeps the live text unchanged when only the estimate changes', () => {
+    const { container, rerender } = renderCard(coldStart(364, 537));
+    const region = container.querySelector('[aria-live="polite"]');
+    const before = liveText(container);
+
+    rerender(<StepActivityCard step={coldStart(243, 358)} stepTitle="Video clip" />);
+
+    expect(container.querySelector('[aria-live="polite"]')).toBe(region);
+    expect(liveText(container)).toBe(before);
+    expect(waitLine(container)).toContain('expected to finish in 5–6 min');
+  });
+
+  it('shows the same visible line in Vietnamese, with the estimate outside the live region', async () => {
+    await i18n.changeLanguage('vi');
+    try {
+      const { container } = renderCard(coldStart(364, 537));
+
+      expect(waitLine(container)).toBe(
+        'Đang khởi động máy… thường mất 5–10 phút · dự kiến xong sau 7–9 phút',
+      );
+      expect(liveText(container)).toBe('Đang khởi động máy… thường mất 5–10 phút');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('words the vi waiting sentences as the spec fixes them', () => {
