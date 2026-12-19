@@ -308,7 +308,9 @@ class MediaJobsImpl implements MediaJobs {
             }
             return List.copyOf(copies);
         }
+
         record PreparedInput(MediaAssetInput input, String targetKey, HardenedImage image) { }
+
         List<PreparedInput> prepared = new java.util.ArrayList<>(inputs.size());
         for (MediaAssetInput input : inputs) {
             MediaJobInput source = input.input();
