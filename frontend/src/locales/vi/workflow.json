@@ -125,7 +125,7 @@
         "starting_machine": "Đang khởi động máy… thường mất 5–10 phút",
         "no_capacity": "Máy tạo clip đang bận hết, đang chờ máy trống",
         "rendering": "Đang tạo clip",
-        "withEta": "{{sentence}} · dự kiến xong sau {{range}} phút",
+        "etaSuffix": "· dự kiến xong sau {{range}} phút",
         "closeHint": "Bạn có thể đóng trang, lượt chạy vẫn tiếp tục"
       },
       "running": {

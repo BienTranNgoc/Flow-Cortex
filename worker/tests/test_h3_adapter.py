@@ -286,6 +286,103 @@ def test_await_reports_only_when_the_wait_state_changes(monkeypatch: pytest.Monk
     assert [w.phase for w in waits] == ["in_queue", "starting_machine", "rendering"]
 
 
+def _poll(phase: str, low: int, high: int, position: int | None = None) -> dict[str, Any]:
+    h3: dict[str, Any] = {"phase": phase, "eta_seconds": {"min": low, "max": high}}
+    if position is not None:
+        h3["queue_position"] = position
+    return _waiting(h3, "running" if phase == "rendering" else "queued")
+
+
+def test_await_reports_a_live_countdown_once_per_shown_minutes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cold = [
+        (364, 537), (354, 522), (343, 505), (333, 490), (322, 474), (311, 459), (300, 443),
+        (290, 428), (279, 412), (243, 358), (232, 342), (221, 327), (210, 310), (200, 295),
+        (198, 292), (187, 277), (176, 260), (166, 245), (155, 229), (145, 214),
+    ]  # fmt: skip
+    render = [(83, 123), (73, 108), (62, 92), (51, 77), (40, 60), (30, 45), (19, 29), (9, 14)]
+    steps = [
+        *(_poll("starting_machine", lo, hi, 0) for lo, hi in cold),
+        *(_poll("rendering", lo, hi) for lo, hi in render),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, _ = _await_with_waits(monkeypatch, steps)
+
+    keys = [(w.phase, w.queuePosition, _minutes(w)) for w in waits]
+    assert keys == [
+        ("starting_machine", 0, (7, 9)),
+        ("starting_machine", 0, (6, 9)),
+        ("starting_machine", 0, (6, 8)),
+        ("starting_machine", 0, (5, 8)),
+        ("starting_machine", 0, (5, 7)),
+        ("starting_machine", 0, (5, 6)),
+        ("starting_machine", 0, (4, 6)),
+        ("starting_machine", 0, (4, 5)),
+        ("starting_machine", 0, (3, 5)),
+        ("starting_machine", 0, (3, 4)),
+        ("rendering", None, (2, 3)),
+        ("rendering", None, (2, 2)),
+        ("rendering", None, (1, 2)),
+        ("rendering", None, (1, 1)),
+    ]
+    assert len(waits) == 14  # not 28: one report per distinct consecutive key
+    assert (waits[0].etaMinSeconds, waits[0].etaMaxSeconds) == (364, 537)
+
+
+def _minutes(wait: VendorWait) -> tuple[int, int] | None:
+    if not wait.etaMaxSeconds:
+        return None
+    high = max(1, -(-wait.etaMaxSeconds // 60))
+    low = min(high, max(1, -(-(wait.etaMinSeconds or wait.etaMaxSeconds) // 60)))
+    return low, high
+
+
+def test_await_countdown_within_the_same_minutes_reports_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    steps = [
+        _poll("in_queue", 70, 120, 2),
+        _poll("in_queue", 62, 110, 2),
+        _poll("in_queue", 61, 101, 2),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, _ = _await_with_waits(monkeypatch, steps)
+
+    assert len(waits) == 1
+    assert (waits[0].etaMinSeconds, waits[0].etaMaxSeconds) == (70, 120)
+
+
+def test_await_phase_change_with_the_same_minutes_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    steps = [
+        _poll("in_queue", 100, 110),
+        _poll("starting_machine", 90, 100),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, _ = _await_with_waits(monkeypatch, steps)
+
+    assert [w.phase for w in waits] == ["in_queue", "starting_machine"]
+
+
+def test_await_queue_position_change_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    steps = [
+        _poll("in_queue", 100, 110, 3),
+        _poll("in_queue", 100, 110, 2),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, _ = _await_with_waits(monkeypatch, steps)
+
+    assert [w.queuePosition for w in waits] == [3, 2]
+
+
 def test_await_ignores_an_unknown_phase_and_a_missing_h3_object(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

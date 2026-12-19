@@ -141,6 +141,18 @@
   position: absolute;
 }
 
+/* The sentence (live region) and the estimate share one visible line. */
+.pv-activity-wait {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25em;
+}
+
+/* No wait yet: the wrapper adds no box, so the card lays out as without it. */
+.pv-activity-wait--idle {
+  display: contents;
+}
+
 .pv-activity-hint {
   color: var(--ink-3);
 }

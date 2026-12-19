@@ -125,7 +125,7 @@
         "starting_machine": "Starting a machine… usually 5–10 minutes",
         "no_capacity": "All machines are busy right now, still waiting",
         "rendering": "Creating the clip",
-        "withEta": "{{sentence}} · expected to finish in {{range}} min",
+        "etaSuffix": "· expected to finish in {{range}} min",
         "closeHint": "You can close this page, the run keeps going"
       },
       "running": {

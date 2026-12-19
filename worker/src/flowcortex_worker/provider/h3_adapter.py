@@ -162,7 +162,7 @@ class H3Adapter:
         deadline = time.monotonic() + self.config.poll_timeout_seconds
         task_url = self._task_url(task_id)
         report_wait = abort.report_wait if isinstance(abort, WaitReportingAbort) else None
-        last_wait: VendorWait | None = None
+        last_key: tuple[str, int | None, tuple[int, int] | None] | None = None
         no_capacity_since: float | None = None
         while True:
             abort.check()
@@ -189,8 +189,9 @@ class H3Adapter:
                     "provider_response_invalid", "H3 returned an unknown task status"
                 )
             wait = _wait_state(response)
-            if wait is not None and wait != last_wait:
-                last_wait = wait
+            key = _wait_key(wait) if wait is not None else None
+            if wait is not None and key != last_key:
+                last_key = key
                 if report_wait is not None:
                     report_wait(wait)
             if wait is not None and wait.phase == "no_capacity":
@@ -348,6 +349,21 @@ def _count(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return int(value) if math.isfinite(value) and value >= 0 else None
+
+
+def _wait_key(wait: VendorWait) -> tuple[str, int | None, tuple[int, int] | None]:
+    """What the run card shows of a wait: phase, queue position and the rounded minutes.
+
+    Mirrors the card's rounding (frontend etaMinutesText), so a poll that only counts the
+    seconds down inside the same minutes is not reported again.
+    """
+    high_s = wait.etaMaxSeconds
+    if not high_s:
+        return wait.phase, wait.queuePosition, None
+    high = max(1, math.ceil(high_s / 60))
+    low_s = wait.etaMinSeconds if wait.etaMinSeconds is not None else high_s
+    low = min(high, max(1, math.ceil(low_s / 60)))
+    return wait.phase, wait.queuePosition, (low, high)
 
 
 def _wait_state(response: dict[str, Any]) -> VendorWait | None:

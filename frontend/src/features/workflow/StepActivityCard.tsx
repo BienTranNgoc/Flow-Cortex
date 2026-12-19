@@ -35,8 +35,7 @@ function runningSentence(
 }
 
 function vendorWaitSentence(wait: VendorWaitText, t: TFunction): string {
-  const sentence = wait.params ? t(wait.sentenceKey, wait.params) : t(wait.sentenceKey);
-  return wait.eta === null ? sentence : t('workflow.step.activity.wait.withEta', { sentence, range: wait.eta });
+  return wait.params ? t(wait.sentenceKey, wait.params) : t(wait.sentenceKey);
 }
 
 /** Minimalist activity panel shown while a Ad Video step is actively running or queued. */
@@ -89,12 +88,21 @@ export function StepActivityCard({
           </div>
         )}
 
-        {/* Mounted for the whole running clip step (empty until vendorWait arrives) so the first
-            wait text is an update to an existing live region and gets announced. Its text depends on
-            vendorWait alone, so the ticking clock above is never announced. */}
+        {/* The live region is mounted for the whole running clip step (empty until vendorWait
+            arrives) so the first wait text is an update to an existing live region and gets
+            announced. It holds the phase sentence only: the estimate counts down every minute and
+            sits beside it, outside the region, so it is read on demand and never announced. */}
         {step.type === 'generate_video' && (
-          <div className="pv-activity-live" aria-live="polite">
-            {vendorWait && <p className="pv-activity-line">{vendorWaitSentence(vendorWait, t)}</p>}
+          <div className={vendorWait ? 'pv-activity-line pv-activity-wait' : 'pv-activity-wait--idle'}>
+            <div className="pv-activity-live" aria-live="polite">
+              {vendorWait && vendorWaitSentence(vendorWait, t)}
+            </div>
+            {vendorWait?.eta != null && (
+              <>
+                {' '}
+                <span>{t('workflow.step.activity.wait.etaSuffix', { range: vendorWait.eta })}</span>
+              </>
+            )}
           </div>
         )}
         {vendorWait ? (
