@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
  * leaves unstated is not filled in. Pages per model: {@code https://ai.google.dev/gemini-api/docs/models/<id>}
  * plus {@code /docs/deprecations} and {@code /docs/thinking}; the thinking and sampling cells also cite
  * {@code /docs/whats-new-gemini-3.6} (3.5 Flash-Lite) and {@code /docs/whats-new-gemini-3.8} (3.8 Flash).
+ * The Ollama model is the exception: its limits are operator-side values, not vendor-published ones.
  * The set is checked on construction, so an invalid edit stops the application from starting.
  */
 @Component
@@ -31,7 +32,7 @@ public class SeededModelDescriptors implements ModelDescriptors {
     private final List<ModelDescriptor> descriptors;
 
     public SeededModelDescriptors() {
-        List<ModelDescriptor> seeded = List.of(flashLite35(), flash38()).stream()
+        List<ModelDescriptor> seeded = List.of(flashLite35(), flash38(), qwen25Local()).stream()
                 .sorted(Comparator.comparing(ModelDescriptor::id))
                 .toList();
         List<String> violations = DescriptorRules.violations(seeded);
@@ -58,6 +59,17 @@ public class SeededModelDescriptors implements ModelDescriptors {
                 StructuredOutput.RESPONSE_SCHEMA,
                 new Thinking(Knob.LEVEL, List.of("minimal", "low", "medium", "high"), "minimal"),
                 false, Status.STABLE, null, null, "gemini-3.5-flash-lite:text");
+    }
+
+    /**
+     * A model served by the operator's own Ollama server, free to run. Unlike the Gemini ones, its limits are
+     * conservative operator-side values (the context window is set per server), not vendor-published ones.
+     */
+    private static ModelDescriptor qwen25Local() {
+        return new ModelDescriptor(
+                "ollama/qwen2.5:3b", "ollama", "qwen2.5", List.of(Modality.TEXT), new Limits(32_768, 8_192), false,
+                StructuredOutput.RESPONSE_SCHEMA, new Thinking(Knob.NONE, List.of(), null),
+                true, Status.STABLE, null, null, null);
     }
 
     /** Thinking {@code level}; {@code minimal} is rejected by the vendor, so it is not an admissible value. */
