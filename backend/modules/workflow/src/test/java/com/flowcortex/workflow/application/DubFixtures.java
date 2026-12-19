@@ -29,8 +29,14 @@ final class DubFixtures {
 
     /** A slot port holding the shipped slot numbers: 440 s for a JSON call, 280 s for a voice call. */
     static LlmSlots slots(boolean configured) {
+        return slots(configured, configured);
+    }
+
+    /** As {@link #slots(boolean)}, with the translate slot and the speech slot served or not apart. */
+    static LlmSlots slots(boolean translateServed, boolean speechServed) {
         LlmSlots slots = mock(LlmSlots.class);
-        when(slots.configured()).thenReturn(configured);
+        when(slots.canServe(DubSlots.TRANSLATE)).thenReturn(translateServed);
+        when(slots.canSpeak(DubSlots.SPEECH)).thenReturn(speechServed);
         when(slots.jsonWorstCase(DubSlots.TRANSLATE)).thenReturn(Duration.ofSeconds(440));
         when(slots.speechWorstCase(DubSlots.SPEECH)).thenReturn(Duration.ofSeconds(280));
         return slots;

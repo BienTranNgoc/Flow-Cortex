@@ -288,7 +288,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
         -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
-        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
@@ -355,6 +355,23 @@ services:
       ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
       ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
       LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
+      # Ollama for slot calls (a model id starting ollama/): off while the base URL is empty. The slot variables
+      # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      FLOWCORTEX_DUB_TRANSLATE_MODELS:
+      FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
+      FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
+      GEMINI_ANSWER_TIMEOUT:
+      FLOWCORTEX_CV_CHECK_MODELS:
+      FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:
+      FLOWCORTEX_CV_RANK_MODEL:
+      FLOWCORTEX_CV_RANK_CALL_TIMEOUT:
+      FLOWCORTEX_QA_QUESTIONS_MODELS:
+      FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:
+      FLOWCORTEX_RUN_INSIGHT_MODELS:
+      FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:
+      FLOWCORTEX_CHAT_MEMORY_MODELS:
+      FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
       # false forces role and permission edits off; empty lets the super admin decide.

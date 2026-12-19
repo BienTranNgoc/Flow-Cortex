@@ -8,13 +8,17 @@ import com.flowcortex.llm.cooldown.CooldownProperties;
 import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
+import com.flowcortex.llm.ollama.OllamaProperties;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
@@ -27,19 +31,35 @@ class ShippedGeminiSlotsTest {
 
     private static StandardEnvironment environment;
 
+    private static List<PropertySource<?>> shipped;
+
     @BeforeAll
     static void loadShippedConfig() throws IOException {
         environment = new StandardEnvironment();
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-        for (PropertySource<?> source : new YamlPropertySourceLoader()
-                .load("application", new ClassPathResource("application.yml"))) {
+        shipped = new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml"));
+        for (PropertySource<?> source : shipped) {
             environment.getPropertySources().addLast(source);
         }
     }
 
     private static GeminiSlotProperties bind() {
         return Binder.get(environment).bind("flowcortex.llm.gemini", GeminiSlotProperties.class).get();
+    }
+
+    private static GeminiSlotProperties bindWith(Map<String, Object> variables) {
+        return Binder.get(environmentWith(variables)).bind("flowcortex.llm.gemini", GeminiSlotProperties.class).get();
+    }
+
+    /** The shipped file read with {@code variables} as the process environment. */
+    private static StandardEnvironment environmentWith(Map<String, Object> variables) {
+        StandardEnvironment withVariables = new StandardEnvironment();
+        withVariables.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        withVariables.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        withVariables.getPropertySources().addFirst(new MapPropertySource("variables", variables));
+        shipped.forEach(source -> withVariables.getPropertySources().addLast(source));
+        return withVariables;
     }
 
     @Test
@@ -71,6 +91,77 @@ class ShippedGeminiSlotsTest {
     void noShippedSlotListsAnArkModel() {
         assertThat(bind().slots().values()).allSatisfy(slot -> assertThat(slot.models())
                 .noneMatch(model -> ModelVendor.of(model) == ModelVendor.ARK));
+    }
+
+    @Test
+    void noShippedSlotListsAnOllamaModel() {
+        assertThat(bind().slots().values()).allSatisfy(slot -> assertThat(slot.models())
+                .noneMatch(model -> ModelVendor.of(model) == ModelVendor.OLLAMA));
+    }
+
+    @Test
+    void theShippedModelsAndTimeoutsAreUnchangedWhenNothingIsSet() {
+        Map<String, Slot> slots = bind().slots();
+        List<String> lite = List.of("gemini-3.5-flash-lite");
+        List<String> liteAndFlash = List.of("gemini-3.5-flash-lite", "gemini-3.8-flash");
+
+        assertThat(slots.get("dub-translate").models()).isEqualTo(liteAndFlash);
+        assertThat(slots.get("dub-translate").callTimeout()).isEqualTo(Duration.ofSeconds(60));
+        assertThat(slots.get("support-assistant").models()).isEqualTo(liteAndFlash);
+        assertThat(slots.get("support-assistant").callTimeout()).isEqualTo(Duration.ofSeconds(9));
+        assertThat(slots.get("cv-check").models()).isEqualTo(liteAndFlash);
+        assertThat(slots.get("cv-check").callTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(slots.get("cv-rank").models()).isEqualTo(lite);
+        assertThat(slots.get("cv-rank").callTimeout()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(slots.get("qa-questions").models()).isEqualTo(lite);
+        assertThat(slots.get("qa-questions").callTimeout()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(slots.get("run-insight").models()).isEqualTo(lite);
+        assertThat(slots.get("run-insight").callTimeout()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(slots.get("chat-memory").models()).isEqualTo(List.of("gemini-3.8-flash", "gemini-3.5-flash-lite"));
+        assertThat(slots.get("chat-memory").callTimeout()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(slots.get("dub-speech").models())
+                .isEqualTo(List.of("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"));
+    }
+
+    @Test
+    void everyJsonSlotTakesItsModelsAndCallTimeoutFromTheEnvironmentAndSpeechDoesNot() {
+        Map<String, Object> env = new HashMap<>();
+        // The three model variables that existed before keep their names.
+        env.put("FLOWCORTEX_DUB_TRANSLATE_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_SUPPORT_ASSISTANT_MODEL", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_CV_CHECK_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_CV_RANK_MODEL", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_QA_QUESTIONS_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_RUN_INSIGHT_MODELS", "ollama/qwen2.5:3b");
+        env.put("FLOWCORTEX_CHAT_MEMORY_MODELS", "ollama/qwen2.5:3b");
+        for (String slot : List.of("DUB_TRANSLATE", "SUPPORT_ASSISTANT", "CV_CHECK", "CV_RANK", "QA_QUESTIONS",
+                "RUN_INSIGHT", "CHAT_MEMORY")) {
+            env.put("FLOWCORTEX_" + slot + "_CALL_TIMEOUT", "180s");
+        }
+
+        Map<String, Slot> slots = bindWith(env).slots();
+
+        assertThat(slots).hasSize(8);
+        slots.forEach((name, slot) -> {
+            if ("dub-speech".equals(name)) {
+                assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");
+                assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(60));
+            } else {
+                assertThat(slot.models()).as(name).containsExactly("ollama/qwen2.5:3b");
+                assertThat(slot.callTimeout()).as(name).isEqualTo(Duration.ofSeconds(180));
+            }
+        });
+    }
+
+    @Test
+    void theOllamaBlockIsOffByDefaultAndTakesItsBaseUrlFromTheEnvironment() {
+        assertThat(Binder.get(environment).bind("flowcortex.llm.ollama", OllamaProperties.class).get().baseUrl())
+                .isEmpty();
+
+        StandardEnvironment set = environmentWith(Map.<String, Object>of("OLLAMA_BASE_URL", "http://ollama:11434/v1"));
+
+        assertThat(Binder.get(set).bind("flowcortex.llm.ollama", OllamaProperties.class).get().baseUrl())
+                .isEqualTo("http://ollama:11434/v1");
     }
 
     @Test

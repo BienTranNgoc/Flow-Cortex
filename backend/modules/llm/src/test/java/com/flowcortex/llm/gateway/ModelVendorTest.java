@@ -29,5 +29,34 @@ class ModelVendorTest {
     void theTagIsTheLowerCaseVendorName() {
         assertThat(ModelVendor.GEMINI.tag()).isEqualTo("gemini");
         assertThat(ModelVendor.ARK.tag()).isEqualTo("ark");
+        assertThat(ModelVendor.OLLAMA.tag()).isEqualTo("ollama");
+    }
+
+    @Test
+    void theOllamaPrefixSelectsOllamaInAnyCase() {
+        assertThat(ModelVendor.of("ollama/qwen2.5:3b")).isEqualTo(ModelVendor.OLLAMA);
+        assertThat(ModelVendor.of("Ollama/qwen2.5:3b")).isEqualTo(ModelVendor.OLLAMA);
+        assertThat(ModelVendor.of("OLLAMA/x")).isEqualTo(ModelVendor.OLLAMA);
+    }
+
+    @Test
+    void ollamaWithoutASlashIsNotOllama() {
+        assertThat(ModelVendor.of("ollama")).isEqualTo(ModelVendor.GEMINI);
+        assertThat(ModelVendor.of("ollama-x")).isEqualTo(ModelVendor.GEMINI);
+        assertThat(ModelVendor.of("qwen2.5:3b")).isEqualTo(ModelVendor.GEMINI);
+    }
+
+    @Test
+    void arkAndGeminiIdsKeepTheirRouting() {
+        assertThat(ModelVendor.of("seed-2-0-mini-260428")).isEqualTo(ModelVendor.ARK);
+        assertThat(ModelVendor.of("gemini-3.8-flash")).isEqualTo(ModelVendor.GEMINI);
+    }
+
+    @Test
+    void wireModelStripsOnlyTheOllamaPrefix() {
+        assertThat(ModelVendor.wireModel("ollama/x")).isEqualTo("x");
+        assertThat(ModelVendor.wireModel("Ollama/qwen2.5:3b")).isEqualTo("qwen2.5:3b");
+        assertThat(ModelVendor.wireModel("seed-2-0-mini-260428")).isEqualTo("seed-2-0-mini-260428");
+        assertThat(ModelVendor.wireModel("gemini-3.8-flash")).isEqualTo("gemini-3.8-flash");
     }
 }

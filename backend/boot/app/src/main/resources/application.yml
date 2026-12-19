@@ -729,6 +729,10 @@ flowcortex:
       base-url: ${ARK_BASE_URL:https://ark.ap-southeast.bytepluses.com/api/v3}
       # Ark model ids that validate a strict response schema; any other Ark model gets a non-strict one.
       strict-schema-models: ${ARK_STRICT_SCHEMA_MODELS:}
+    # Ollama for slot calls, chosen by an ollama/ prefix on a slot model id (for example ollama/qwen2.5:3b).
+    # Off while the base URL is empty: such a model is left out of every call. No key; speech never uses it.
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:}
     # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
     # by every instance for duration. One shared store read per call, bounded to store-timeout; any
     # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.
@@ -754,10 +758,10 @@ flowcortex:
       # repair; that adds one call-timeout to the slot's worst case, so none of these set it.
       slots:
         dub-translate:
-          models: gemini-3.5-flash-lite,gemini-3.8-flash
+          models: ${FLOWCORTEX_DUB_TRANSLATE_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
           attempts: 3
           retry-waits: 10s,30s
-          call-timeout: 60s
+          call-timeout: ${FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:60s}
           # Quoted: unquoted off/OFF load as the boolean false.
           thinking: "off"
           # Mature dialogue in a member's film must not end a paid dub run.
@@ -767,7 +771,7 @@ flowcortex:
           models: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:gemini-3.5-flash-lite,gemini-3.8-flash}
           attempts: 1
           retry-waits:
-          call-timeout: 9s
+          call-timeout: ${FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:9s}
           thinking: "off"
         dub-speech:
           models: gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts
@@ -779,7 +783,7 @@ flowcortex:
           models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
           attempts: 2
           retry-waits: 2s
-          call-timeout: 30s
+          call-timeout: ${FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:30s}
         # Ranking job postings for a CV: one attempt, so with the job feed's 30 s budget the recommendation
         # endpoint's worst case (about 60 s) stays well under the 150 s proxy read timeout. A failed
         # ranking falls back to the keyword order.
@@ -787,27 +791,27 @@ flowcortex:
           models: ${FLOWCORTEX_CV_RANK_MODEL:gemini-3.5-flash-lite}
           attempts: 1
           retry-waits:
-          call-timeout: 20s
+          call-timeout: ${FLOWCORTEX_CV_RANK_CALL_TIMEOUT:20s}
           thinking: "off"
         # Questions for a QA review; its worst case (about 42 s) stays under qa-review.generating-timeout.
         qa-questions:
-          models: gemini-3.5-flash-lite
+          models: ${FLOWCORTEX_QA_QUESTIONS_MODELS:gemini-3.5-flash-lite}
           attempts: 2
           retry-waits: 2s
-          call-timeout: 20s
+          call-timeout: ${FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:20s}
         # The insight of a table result; the same values as qa-questions, nothing waits on it.
         run-insight:
-          models: gemini-3.5-flash-lite
+          models: ${FLOWCORTEX_RUN_INSIGHT_MODELS:gemini-3.5-flash-lite}
           attempts: 2
           retry-waits: 2s
-          call-timeout: 20s
+          call-timeout: ${FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:20s}
         # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
         # floor of flowcortex.chat.memory.lease, which must be at least twice that.
         chat-memory:
-          models: gemini-3.8-flash,gemini-3.5-flash-lite
+          models: ${FLOWCORTEX_CHAT_MEMORY_MODELS:gemini-3.8-flash,gemini-3.5-flash-lite}
           attempts: 2
           retry-waits: 5s
-          call-timeout: 20s
+          call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:20s}
           thinking: "off"
   # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
   # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).

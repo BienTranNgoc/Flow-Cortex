@@ -9,6 +9,8 @@ import com.flowcortex.llm.ark.ArkConfig;
 import com.flowcortex.llm.ark.ArkFiles;
 import com.flowcortex.llm.ark.ArkModelPort;
 import com.flowcortex.llm.cooldown.CooldownGate;
+import com.flowcortex.llm.ollama.OllamaConfig;
+import com.flowcortex.llm.ollama.OllamaModelPort;
 import com.flowcortex.llm.registry.ModelActivity;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -27,7 +29,7 @@ class GeminiConfigTest {
             .withBean(ModelActivity.class, () -> mock(ModelActivity.class))
             .withBean(CooldownGate.class, () -> mock(CooldownGate.class))
             .withBean(ArkFiles.class, () -> mock(ArkFiles.class))
-            .withUserConfiguration(GeminiConfig.class, ArkConfig.class);
+            .withUserConfiguration(GeminiConfig.class, ArkConfig.class, OllamaConfig.class);
 
     @Test
     void theAnswerTimeoutDefaultsToTwentySecondsAndIsConfigurable() {
@@ -48,7 +50,7 @@ class GeminiConfigTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(LlmSlots.class).jsonWorstCase("dub-translate"))
                             .isEqualTo(Duration.ofSeconds(440));
-                    assertThat(context.getBean(LlmSlots.class).configured()).isFalse();
+                    assertThat(context.getBean(LlmSlots.class).canServe("dub-translate")).isFalse();
                     assertThat(context.getBean("geminiHttpClient")).isInstanceOf(java.net.http.HttpClient.class);
                     assertThat(context.getBean(ArkModelPort.class).keyed()).isFalse();
                 });
@@ -100,6 +102,41 @@ class GeminiConfigTest {
                     assertThat(context).hasNotFailed();
                     assertThat(output.getAll()).doesNotContain("llm.ark.unkeyed").doesNotContain("k-ark");
                     assertThat(context.getBean(ArkModelPort.class).keyed()).isTrue();
+                });
+    }
+
+    @Test
+    void withoutAnOllamaBaseUrlThePortIsUnkeyedAndStartupWarnsOncePerSlotListingAnOllamaModel(
+            CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.gemini.slots.mixed.models=ollama/qwen2.5:3b,gemini-3.8-flash",
+                "flowcortex.llm.gemini.slots.mixed.attempts=1",
+                "flowcortex.llm.gemini.slots.mixed.call-timeout=10s",
+                "flowcortex.llm.gemini.slots.gemini-only.models=gemini-3.8-flash",
+                "flowcortex.llm.gemini.slots.gemini-only.attempts=1",
+                "flowcortex.llm.gemini.slots.gemini-only.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(OllamaModelPort.class).keyed()).isFalse();
+                    String log = output.getAll();
+                    assertThat(log.split("llm.ollama.unconfigured", -1)).hasSize(2);
+                    assertThat(log).contains("slot=mixed").contains("ollama/qwen2.5:3b")
+                            .doesNotContain("slot=gemini-only");
+                });
+    }
+
+    @Test
+    void withAnOllamaBaseUrlThePortIsKeyedAndStartupNamesOnlyTheHost(CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.ollama.base-url=http://ollama:11434/v1",
+                "flowcortex.llm.gemini.slots.mixed.models=ollama/qwen2.5:3b,gemini-3.8-flash",
+                "flowcortex.llm.gemini.slots.mixed.attempts=1",
+                "flowcortex.llm.gemini.slots.mixed.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(OllamaModelPort.class).keyed()).isTrue();
+                    assertThat(context.getBean(LlmSlots.class).canServe("mixed")).isTrue();
+                    assertThat(context.getBean(LlmSlots.class).canSpeak("mixed")).isFalse();
+                    assertThat(output.getAll()).contains("llm.ollama.enabled host=ollama")
+                            .doesNotContain("llm.ollama.unconfigured").doesNotContain("11434");
                 });
     }
 
