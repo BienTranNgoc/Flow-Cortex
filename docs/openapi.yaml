@@ -8171,6 +8171,47 @@ paths:
           $ref: "#/components/responses/IdempotencyKeyReused"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/ad-videos/input-checks:
+    post:
+      tags:
+      - ad-video-input-checks-controller
+      operationId: checkAdVideoInputs
+      parameters:
+      - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdVideoRunRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+        "400":
+          description: Invalid request payload or Idempotency-Key header.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: "Ad Video, workflow, or media service is disabled."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          $ref: "#/components/responses/IdempotencyInProgress"
+        "422":
+          $ref: "#/components/responses/IdempotencyKeyReused"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}:
     get:
       tags:
@@ -20688,6 +20729,26 @@ components:
           minLength: 0
         acknowledgeCost:
           type: boolean
+    Issue:
+      type: object
+      properties:
+        target:
+          type: string
+        code:
+          type: string
+        relatedTarget:
+          type:
+          - string
+          - "null"
+    Result:
+      type: object
+      properties:
+        status:
+          type: string
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
     UpdateWorkflowRequest:
       type: object
       properties:
