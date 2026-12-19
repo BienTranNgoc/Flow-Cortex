@@ -5,6 +5,8 @@ interface ViewTransitionLike {
 
 type StartViewTransition = (update: () => void) => ViewTransitionLike;
 
+let activeTransitionId = 0;
+
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -44,20 +46,23 @@ export function runThemeReveal(trigger: HTMLElement | null, apply: () => void): 
   );
 
   const root = document.documentElement;
+  const transitionId = ++activeTransitionId;
   root.classList.add('theme-transitioning');
 
   let transition: ViewTransitionLike;
   try {
     transition = startViewTransition.call(document, apply);
   } catch {
-    root.classList.remove('theme-transitioning');
+    if (transitionId === activeTransitionId) {
+      root.classList.remove('theme-transitioning');
+    }
     apply();
     return;
   }
 
   transition.ready
     .then(() => {
-      if (typeof root.animate !== 'function') return;
+      if (transitionId !== activeTransitionId || typeof root.animate !== 'function') return;
       root.animate(
         {
           clipPath: [
@@ -79,6 +84,8 @@ export function runThemeReveal(trigger: HTMLElement | null, apply: () => void): 
   transition.finished
     .catch(() => {})
     .finally(() => {
-      root.classList.remove('theme-transitioning');
+      if (transitionId === activeTransitionId) {
+        root.classList.remove('theme-transitioning');
+      }
     });
 }

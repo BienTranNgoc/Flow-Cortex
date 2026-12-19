@@ -9,8 +9,8 @@ export function formatCredits(amount: number, locale: Locale): string {
   return formatNumber(amount, locale);
 }
 
-function formatTruncated(value: number, locale: Locale): string {
-  const truncated = Math.floor(value * 100) / 100;
+function formatTruncated(abs: number, scale: number, locale: Locale): string {
+  const truncated = Math.floor(abs / (scale / 100)) / 100;
   return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
@@ -28,8 +28,8 @@ export function formatCompactCredits(amount: number, locale: Locale): string {
   const sign = amount < 0 ? '-' : '';
   if (abs >= BILLION) {
     const unit = locale === 'vi' ? ' tỷ' : 'B';
-    return `${sign}${formatTruncated(abs / BILLION, locale)}${unit}`;
+    return `${sign}${formatTruncated(abs, BILLION, locale)}${unit}`;
   }
   const unit = locale === 'vi' ? ' Tr' : 'M';
-  return `${sign}${formatTruncated(abs / MILLION, locale)}${unit}`;
+  return `${sign}${formatTruncated(abs, MILLION, locale)}${unit}`;
 }

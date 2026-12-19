@@ -155,4 +155,68 @@ describe('ThemeToggle', () => {
       });
     }
   });
+
+  it('keeps theme-transitioning active until the latest overlapping transition finishes', async () => {
+    const controllers: Array<{
+      resolveReady: () => void;
+      resolveFinished: () => void;
+    }> = [];
+    const animate = vi.fn();
+    const startViewTransition = vi.fn((update: () => void) => {
+      update();
+      let resolveReady!: () => void;
+      let resolveFinished!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        resolveReady = resolve;
+      });
+      const finished = new Promise<void>((resolve) => {
+        resolveFinished = resolve;
+      });
+      controllers.push({ resolveReady, resolveFinished });
+      return { ready, finished };
+    });
+
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    });
+    Object.defineProperty(document.documentElement, 'animate', {
+      configurable: true,
+      value: animate,
+    });
+
+    try {
+      render(<ThemeToggle theme="light" onToggle={() => {}} labels={LABELS} />);
+      const button = screen.getByRole('button');
+
+      fireEvent.click(button);
+      fireEvent.click(button);
+
+      expect(startViewTransition).toHaveBeenCalledTimes(2);
+      expect(document.documentElement).toHaveClass('theme-transitioning');
+
+      // First transition resolves/finishes while second is still running.
+      controllers[0]!.resolveReady();
+      controllers[0]!.resolveFinished();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(animate).not.toHaveBeenCalled();
+      expect(document.documentElement).toHaveClass('theme-transitioning');
+
+      // Second transition now finishes.
+      controllers[1]!.resolveReady();
+      await Promise.resolve();
+      expect(animate).toHaveBeenCalledTimes(1);
+
+      controllers[1]!.resolveFinished();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(document.documentElement).not.toHaveClass('theme-transitioning');
+    } finally {
+      Reflect.deleteProperty(document, 'startViewTransition');
+      Reflect.deleteProperty(document.documentElement, 'animate');
+    }
+  });
 });

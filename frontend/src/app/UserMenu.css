@@ -183,6 +183,14 @@
   box-shadow: var(--shadow-sm);
 }
 
+@media (any-pointer: coarse), (max-width: 1023px) {
+  .cortex-user-menu__prefs .language-toggle__option {
+    min-width: var(--hit-min);
+    min-height: var(--hit-min);
+    height: var(--hit-min);
+  }
+}
+
 .cortex-user-menu__quota {
   display: flex;
   flex-direction: column;
