@@ -55,17 +55,20 @@ describe('Topbar', () => {
     vi.unstubAllGlobals();
   });
 
-  it('holds the language toggle beside the theme toggle in the banner', () => {
+  it('holds the theme toggle beside the account menu, with language inside the menu', async () => {
+    const user = userEvent.setup();
     stubApi({});
 
     renderTopbar();
 
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('group', { name: 'Language' })).toBeInTheDocument();
+    expect(within(banner).queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
     expect(
       within(banner).getByRole('button', { name: /^Switch to (dark|light) theme$/ }),
     ).toBeInTheDocument();
-    expect(within(banner).getByRole('button', { name: /open account menu/i })).toBeInTheDocument();
+    const menuTrigger = within(banner).getByRole('button', { name: /open account menu/i });
+    await user.click(menuTrigger);
+    expect(within(banner).getByRole('group', { name: 'Language' })).toBeInTheDocument();
   });
 
   describe('in Vietnamese', () => {
@@ -76,16 +79,18 @@ describe('Topbar', () => {
       await i18n.changeLanguage('en');
     });
 
-    it('labels the theme switch, the language group and the account menu', () => {
+    it('labels the theme switch, the account menu and the language group inside it', async () => {
+      const user = userEvent.setup();
       stubApi({});
 
       renderTopbar();
 
-      expect(screen.getByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /^Chuyển sang giao diện (tối|sáng)$/ }),
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Mở menu tài khoản' })).toBeInTheDocument();
+      const trigger = screen.getByRole('button', { name: 'Mở menu tài khoản' });
+      await user.click(trigger);
+      expect(screen.getByRole('group', { name: 'Ngôn ngữ' })).toBeInTheDocument();
     });
 
     it('names the menu button in Vietnamese', () => {
@@ -162,6 +167,22 @@ describe('Topbar credits', () => {
       renderTopbar();
 
       expect(await screen.findByText('1.000 Credit')).toBeInTheDocument();
+    });
+
+    it('truncates large balances while keeping the exact amount in aria-label and title', async () => {
+      stubWithMe({
+        'GET /api/v1/features': { status: 200, body: FEATURES },
+        'GET /api/v1/credits/balance': {
+          status: 200,
+          body: { balance: 9_999_979_754, granted: 10_000_000_000 },
+        },
+      });
+
+      renderTopbar();
+
+      expect(await screen.findByText('9,99 tỷ Credit')).toBeInTheDocument();
+      const badge = screen.getByRole('link', { name: /^9\.999\.979\.754 Credit/ });
+      expect(badge).toHaveAttribute('title', 'Đã dùng 20.246 / 10.000.000.000 Credit');
     });
   });
 

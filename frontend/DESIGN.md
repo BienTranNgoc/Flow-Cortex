@@ -112,7 +112,7 @@ The member app has two themes. Light is the default (`:root` in `tokens.css`); d
 - Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
 - Links use `primary`; the header navigation uses `nav-ink` on `paper-2`.
 - Translucent fills are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token (`primary`, `ink`, `red-strong`, `green-bright`), never an `rgba()` literal.
-- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), and `focus-ring` is a 2px `primary` ring. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
+- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
 - Primary button: `primary` fill with `primary-foreground` text, `primary-hover` on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
 - Workflow categories each pair a `tone-*-text` with its `tone-*-bg`.
 
@@ -174,6 +174,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - A running step shows a ring that pulses in `opacity` and `scale`; the connector into it carries a short bright segment travelling along the line. The detail panel enters with `opacity` and an 8px rise when the selected step changes.
 - A form error shakes once, 6px each way.
 - Starting a run cross-fades the page where the browser supports view transitions and navigates at once elsewhere.
+- Switching themes expands the new theme in a 500ms circular view transition from the toggle button where supported, and switches at once elsewhere or under reduced motion.
 - Reduced motion removes every transition and animation above. Colour, icon, word, selected border and focus outline stay.
 
 ## Components

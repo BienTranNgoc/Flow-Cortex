@@ -11,12 +11,16 @@ import i18n from '../lib/i18n';
 import { stubApi } from '../test/fakeApi';
 import { UserMenu } from './UserMenu';
 
-function renderMenu() {
+function renderMenu(onSwitchLocale?: (locale: 'vi' | 'en') => void) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <UserMenu name="Member One" email="member1@flowcortex.dev" />
+        <UserMenu
+          name="Member One"
+          email="member1@flowcortex.dev"
+          {...(onSwitchLocale ? { onSwitchLocale } : {})}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -54,6 +58,16 @@ describe('UserMenu', () => {
     expect(screen.queryByRole('link', { name: 'Account settings' })).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+
+  it('switches language inside the menu and notifies the caller', async () => {
+    const user = userEvent.setup();
+    const onSwitchLocale = vi.fn();
+    renderMenu(onSwitchLocale);
+    await user.click(screen.getByRole('button', { name: /open account menu/i }));
+    await user.click(screen.getByRole('button', { name: /VI/ }));
+    expect(onSwitchLocale).toHaveBeenCalledWith('vi');
+    await i18n.changeLanguage('en');
   });
 
   it('links Invoice details to the profiles page and closes the menu when it is chosen', async () => {
