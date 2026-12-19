@@ -579,6 +579,37 @@
     "bgAuto": "Tự động",
     "bgCustomize": "Tùy chỉnh",
     "bgCollapse": "Thu gọn",
+    "inspection": {
+      "checking": "Đang kiểm tra ảnh…",
+      "warning_one": "{{count}} mục cần xem lại",
+      "warning_other": "{{count}} mục cần xem lại",
+      "imageWarning_one": "{{count}} ảnh cần xem lại",
+      "imageWarning_other": "{{count}} ảnh cần xem lại",
+      "warningHint": "Bạn có thể chỉnh ảnh hoặc tiếp tục tạo video.",
+      "unavailable": "AI chưa kiểm tra được ảnh",
+      "unavailableHint": "Bạn có thể thử lại hoặc tiếp tục tạo video.",
+      "edit": "Quay lại chỉnh sửa",
+      "continue": "Vẫn tiếp tục",
+      "blocked": "Không thể xác minh các tệp ảnh. Hãy thử chọn lại ảnh.",
+      "targets": {
+        "product_1": "Ảnh sản phẩm 1",
+        "product_2": "Ảnh sản phẩm 2",
+        "product_3": "Ảnh sản phẩm 3",
+        "mc": "Ảnh MC",
+        "background": "Ảnh bối cảnh",
+        "sceneNote": "Mô tả bối cảnh"
+      },
+      "issues": {
+        "invalid_image": "{{target}} không hợp lệ hoặc đã hết hạn. Hãy chọn lại ảnh.",
+        "duplicate_image": "{{target}} trùng với {{related}}.",
+        "product_mismatch": "Ảnh có vẻ không khớp với loại sản phẩm đã mô tả.",
+        "product_unclear": "Sản phẩm khó nhận ra trong ảnh. Cân nhắc dùng ảnh rõ hơn.",
+        "mc_face_unclear": "AI chưa thấy rõ một khuôn mặt chính.",
+        "mc_multiple_faces": "Có nhiều khuôn mặt nổi bật. Cân nhắc dùng ảnh một người.",
+        "mc_mouth_obscured": "Miệng MC có vẻ bị che, có thể ảnh hưởng đến khớp khẩu hình.",
+        "background_conflict": "Bối cảnh có vẻ mâu thuẫn với thông tin sản phẩm hoặc yêu cầu đã nhập."
+      }
+    },
     "wizard": {
       "stepperLabel": "Các bước tạo video quảng cáo",
       "step1": "Chọn dạng video",

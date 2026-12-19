@@ -60,6 +60,9 @@ public interface MediaJobs {
      */
     List<MediaAssetInput> resolveImageUploads(UploadPurpose purpose, UUID ownerId, List<UUID> uploadIds);
 
+    /** Validates an owner-scoped run image without registering or copying it. */
+    CheckedUploadImage inspectRunImage(UUID ownerId, UUID uploadId);
+
     /**
      * Copies already owner-verified assets into {@code runs/<runId>/inputs/<bindingKey>} of the media bucket,
      * for a run that does not exist yet: call it outside any transaction, before the run's own opens, since a
@@ -76,6 +79,9 @@ public interface MediaJobs {
      * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
      */
     List<MediaAssetInput> copyRunInputs(UUID runId, List<MediaAssetInput> inputs);
+
+    /** Copies Ad Video images and refuses duplicate original bytes across their binding keys. */
+    List<MediaAssetInput> copyDistinctImageRunInputs(UUID runId, List<MediaAssetInput> inputs);
 
     /**
      * Uploads a built-in server-side preset image (JPEG) under {@code runs/<runId>/inputs/<bindingKey>} with

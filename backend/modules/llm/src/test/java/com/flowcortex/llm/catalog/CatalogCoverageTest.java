@@ -44,13 +44,14 @@ class CatalogCoverageTest {
     }
 
     @Test
-    void declaredCapabilitiesAreEmptyUntilTheEngineDeclaresThem() {
+    void declaredCapabilitiesAccumulateAcrossCallers() {
         DeclaredCapabilities declared = new DeclaredCapabilities();
         assertThat(declared.declared()).isEmpty();
 
         declared.declare(List.of("echo", "echo", "translate"));
 
-        assertThat(declared.declared()).containsExactlyInAnyOrder("echo", "translate");
+        declared.declare(List.of("image.inspect", "echo"));
+        assertThat(declared.declared()).containsExactlyInAnyOrder("echo", "translate", "image.inspect");
     }
 
     @Test

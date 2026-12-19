@@ -205,20 +205,25 @@ public class AdVideoService implements AdVideoRuns {
         return redoService.redoSteps(runId, ownerId, requestedOrders, rawSceneNote, acknowledgeCost);
     }
 
-    private RunView startRun(UUID ownerId, AdVideoDraft draft, List<UUID> uploadIds,
-            UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
+    static void requireAvailable(boolean enabled, boolean workflowEnabled, boolean mediaEnabled,
+            boolean mcEnabled, String templateId) {
         if (!enabled || !workflowEnabled) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.adVideo.disabled"));
         }
-        if (!mediaJobs.isEnabled()) {
+        if (!mediaEnabled) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE, new LocalizedMessage("media.disabled"));
         }
-        boolean isMc = TEMPLATE_MC.equals(draft.templateId());
-        if (isMc && !mcEnabled) {
+        if (TEMPLATE_MC.equals(templateId) && !mcEnabled) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.adVideo.mcDisabled"));
         }
+    }
+
+    private RunView startRun(UUID ownerId, AdVideoDraft draft, List<UUID> uploadIds,
+            UUID mcUploadId, UUID backgroundUploadId, boolean acknowledgeCost, String requestKey) {
+        requireAvailable(enabled, workflowEnabled, mediaJobs.isEnabled(), mcEnabled, draft.templateId());
+        boolean isMc = TEMPLATE_MC.equals(draft.templateId());
         if (isMc && mcUploadId == null && draft.mcPresetId() == null) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.adVideo.mcRequired"));
@@ -268,7 +273,7 @@ public class AdVideoService implements AdVideoRuns {
         String productJson = AdVideoStepConfigSupport.productJson(draft);
         // Copied before the run's transaction opens, so no database transaction waits on the object store.
         UUID runId = UUID.randomUUID();
-        List<MediaAssetInput> copies = mediaJobs.copyRunInputs(runId, assets);
+        List<MediaAssetInput> copies = mediaJobs.copyDistinctImageRunInputs(runId, assets);
         List<StagedPresetImage> stagedPresets = new ArrayList<>();
         if (mcUploadId == null && draft.mcPresetId() != null) {
             byte[] mcBytes = presetCatalog.loadPresetImage("mc", draft.mcPresetId());

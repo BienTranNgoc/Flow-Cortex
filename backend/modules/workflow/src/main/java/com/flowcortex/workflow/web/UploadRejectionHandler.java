@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.web;
 
 import com.flowcortex.media.api.UploadRejectedException;
+import com.flowcortex.workflow.web.advideo.AdVideoRunRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Locale;
@@ -19,7 +20,7 @@ import org.springframework.web.servlet.LocaleResolver;
  * field it names. Ordered first: the shared handler's catch-all would otherwise turn it into a 500.
  */
 @RestControllerAdvice(assignableTypes = {UploadsController.class, WorkflowsController.class,
-        WorkflowReviewImageUploadsController.class})
+        WorkflowReviewImageUploadsController.class}, basePackageClasses = AdVideoRunRequest.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class UploadRejectionHandler {
 

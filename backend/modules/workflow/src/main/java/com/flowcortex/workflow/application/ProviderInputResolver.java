@@ -97,9 +97,11 @@ final class ProviderInputResolver {
                 .filter(input -> input.bucket() != null && !input.bucket().isBlank()
                         && input.objectKey() != null && MediaJob.isBelow(runScope, input.objectKey()))
                 .toList();
-        int maxRefs = "generate_keyframe".equals(capability)
-                ? 5
-                : "generate_video".equals(capability) ? 4 : 3;
+        int maxRefs = switch (capability) {
+            case "generate_keyframe" -> 5;
+            case "generate_video", "generate_storyboard" -> 4;
+            default -> 3;
+        };
         if (references.isTextual() && "all".equals(references.textValue())) {
             List<ProviderInput> resolved;
             if (firstFrameKey != null) {
@@ -118,6 +120,7 @@ final class ProviderInputResolver {
                 resolved = List.copyOf(combined);
             } else {
                 resolved = available.stream()
+                        .filter(input -> !"generate_storyboard".equals(capability) || !"mc".equals(input.key()))
                         .limit(maxRefs)
                         .map(input -> new ProviderInput(input.key(), input.bucket(), input.objectKey()))
                         .toList();

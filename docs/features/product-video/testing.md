@@ -4,6 +4,10 @@ Danh mục ca tiêu biểu cho [UC-PV-01](README.md#uc-pv-01--tạo-video-từ-t
 
 ## Unit test
 
+### PV-INPUT-01
+
+Hai upload ID khác nhau chứa cùng dữ liệu bị chặn ở bước kiểm tra ảnh và khi gọi thẳng API tạo lượt chạy. Migration mặc định bật `image.inspect`. Khi thiếu khóa Gemini, API kiểm tra ảnh trả `unavailable` và API tạo lượt chạy vẫn xử lý được ảnh hợp lệ. Khi Admin tắt AI, service bỏ qua Gemini. Với cảnh báo AI, Ad Video chờ xác nhận và dùng lại ID ảnh đã tải. [Trạng thái mặc định trong AI Catalog](../../../backend/boot/app/src/test/java/com/flowcortex/app/llm/ModelCatalogCoverageIT.java#L73) · [Kiểm tra HTTP và lượt chạy](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/AdVideoRoundTripIT.java#L54) · [Kiểm tra khi tắt AI](../../../backend/modules/llm/src/test/java/com/flowcortex/llm/inspection/ImageInspectionServiceTest.java#L34) · [Kiểm tra dialog](../../../frontend/src/features/workflow/ad-video/AdVideoStartForm.test.tsx#L145)
+
 ### PV-UT-01
 
 Đọc thời lượng từ hợp đồng dùng chung. Kỳ vọng khớp hằng số của workflow. [Kiểm tra thời lượng](../../../backend/modules/workflow/src/test/java/com/flowcortex/workflow/api/AdVideoDurationLimitTest.java#L18)

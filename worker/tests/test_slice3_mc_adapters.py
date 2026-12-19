@@ -135,6 +135,7 @@ def test_seedream_keyframe_submit_and_await(monkeypatch: pytest.MonkeyPatch) -> 
             body = json.loads(req.data.decode())  # type: ignore[union-attr]
             assert body["input"]["aspect_ratio"] == "9:16"
             assert len(body["input"]["image_input"]) == 2
+            assert "Studio nền trắng" in body["input"]["prompt"]
             return _FakeResp(json.dumps({"id": "pred-kf-1", "status": "starting"}).encode())
         if req.full_url.endswith("/predictions/pred-kf-1"):
             return _FakeResp(
@@ -156,7 +157,10 @@ def test_seedream_keyframe_submit_and_await(monkeypatch: pytest.MonkeyPatch) -> 
 
     adapter = SeedreamKeyframeAdapter(SeedreamConfig(api_key="tok", poll_interval_seconds=0.01))
     task_id = adapter.submit_keyframe(
-        KeyframeRequest("MC holding watch", REV_ID, reference_images=(TINY_JPEG, TINY_JPEG))
+        KeyframeRequest(
+            "MC holding watch", REV_ID, reference_images=(TINY_JPEG, TINY_JPEG),
+            scene_note="Studio nền trắng",
+        )
     )
     assert task_id == "pred-kf-1"
     artifact = adapter.await_keyframe(task_id, _NoAbort())

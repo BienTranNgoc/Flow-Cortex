@@ -7,6 +7,16 @@ participant "Backend" as API
 queue "RabbitMQ" as MQ
 participant "Worker" as Worker
 User -> UI : Gửi thông tin và ảnh đã tải lên
+UI -> API : POST /api/v1/ad-videos/input-checks
+API -> API : Kiểm tra tệp, dữ liệu trùng và gọi AI nếu bật
+API --> UI : Lỗi tệp, cảnh báo hoặc kết quả kiểm tra
+alt Có cảnh báo hoặc AI gián đoạn
+  UI --> User : Mở dialog Nodi
+  User -> UI : Vẫn tiếp tục
+else Tệp không hợp lệ
+  UI --> User : Báo ảnh cần sửa
+end
+note over UI, API : Chỉ khởi chạy sau khi qua kiểm tra tệp và xử lý dialog
 UI -> API : POST /api/v1/ad-videos/runs
 API --> UI : Trả lượt chạy
 API -> MQ : Gửi tác vụ sinh kịch bản
