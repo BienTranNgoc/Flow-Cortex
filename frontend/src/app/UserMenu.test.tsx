@@ -53,7 +53,7 @@ describe('UserMenu', () => {
     expect(within(panel).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
 
     await user.tab();
-    expect(within(panel).getByRole('button', { name: /VI/ })).toHaveFocus();
+    expect(within(panel).getByRole('link', { name: 'Account settings' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('link', { name: 'Account settings' })).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');

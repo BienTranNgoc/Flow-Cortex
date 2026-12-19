@@ -47,6 +47,8 @@
 }
 
 .topbar .cortex-theme-toggle--compact svg {
+  width: 20px;
+  height: 20px;
   transition: transform var(--dur-quick) var(--ease-standard);
 }
 

@@ -70,9 +70,9 @@
 
 .notification-bell__badge {
   position: absolute;
-  top: 0;
-  right: 0;
-  transform: translate(18%, -12%);
+  top: 2px;
+  right: 1px;
+  transform: translate(4%, 2%);
   min-width: 17px;
   height: 17px;
   padding-inline: 4px;
@@ -91,7 +91,7 @@
 }
 
 .notification-bell__trigger:hover .notification-bell__badge {
-  transform: translate(20%, -18%) scale(1.1);
+  transform: translate(6%, -4%) scale(1.08);
 }
 
 .notification-bell__panel {
@@ -234,6 +234,6 @@
   }
 
   .notification-bell__trigger:hover .notification-bell__badge {
-    transform: translate(18%, -12%);
+    transform: translate(4%, 2%);
   }
 }

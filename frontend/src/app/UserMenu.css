@@ -148,40 +148,38 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.35rem 0.55rem 0.55rem;
-  margin-bottom: 0.25rem;
-  border-bottom: 1px solid var(--chrome-border);
+  padding: 0.35rem 0.65rem;
 }
 
 .cortex-user-menu__pref-label {
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   font-weight: 500;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .cortex-user-menu__prefs .language-toggle {
-  padding: 2px;
+  padding: 3px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: var(--paper-3);
   gap: 2px;
 }
 
 .cortex-user-menu__prefs .language-toggle__option {
-  min-width: 34px;
+  min-width: 36px;
   min-height: 26px;
   height: 26px;
-  padding: 0 0.55rem;
+  padding: 0 0.6rem;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   color: var(--ink-4);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
 }
 
 .cortex-user-menu__prefs .language-toggle__option[aria-pressed='true'],
 .cortex-user-menu__prefs .language-toggle__option[aria-pressed='true']:hover {
   background: var(--paper-2);
-  color: var(--primary);
+  color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
 

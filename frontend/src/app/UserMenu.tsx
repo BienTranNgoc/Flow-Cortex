@@ -127,13 +127,6 @@ export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps
             </div>
           </div>
 
-          <div className="cortex-user-menu__prefs">
-            <span className="cortex-user-menu__pref-label">{t('common.language.groupLabel')}</span>
-            <AppLanguageToggle
-              {...(onSwitchLocale ? { onSwitch: onSwitchLocale } : {})}
-            />
-          </div>
-
           {showStats && (
             <div className="cortex-user-menu__quota" aria-label={t('common.userMenu.quotas')}>
               <div className="cortex-user-menu__quota-row">
@@ -195,6 +188,15 @@ export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps
           <Link to="/docs" className="cortex-user-menu__item" onClick={() => setOpen(false)}>
             <span>{t('common.userMenu.helpDocs')}</span>
           </Link>
+
+          <div className="cortex-user-menu__divider" aria-hidden="true" />
+
+          <div className="cortex-user-menu__prefs">
+            <span className="cortex-user-menu__pref-label">{t('common.language.groupLabel')}</span>
+            <AppLanguageToggle
+              {...(onSwitchLocale ? { onSwitch: onSwitchLocale } : {})}
+            />
+          </div>
 
           <div className="cortex-user-menu__divider" aria-hidden="true" />
 
