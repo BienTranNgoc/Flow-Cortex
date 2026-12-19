@@ -66,7 +66,7 @@ export function NotificationBell() {
         aria-label={t('notifications.bell.label', { unread })}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <Bell size={20} aria-hidden="true" />
+        <Bell size={18} aria-hidden="true" />
         {unread > 0 && (
           <span className="notification-bell__badge" aria-hidden="true">
             {badge}

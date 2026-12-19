@@ -1,20 +1,23 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { setToken, signOut } from '@flow-cortex/api-client';
+import { CaretDown } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { requestReplay } from '../features/onboarding/onboardingSession';
 import { useOnboardingStatus } from '../features/onboarding/useOnboarding';
 import { useImageFailure } from '../features/profile/useImageFailure';
 import { useProfileImagesQuery } from '../features/profile/useProfileImages';
+import { AppLanguageToggle } from '../lib/AppLanguageToggle';
 import { formatNumber } from '../lib/format';
-import { activeLocale } from '../lib/i18n';
+import { activeLocale, type Locale } from '../lib/i18n';
 import { accountStatsEnabled, demoPagesEnabled } from './featureFlags';
 import './UserMenu.css';
 
 interface UserMenuProps {
   readonly name: string | string[] | null | undefined;
   readonly email: string | null | undefined;
+  readonly onSwitchLocale?: ((locale: Locale) => void) | undefined;
 }
 
 // Placeholder quota figures shown only behind the demo account-stats flag.
@@ -34,7 +37,7 @@ function initialsFrom(
 }
 
 /** Round-avatar trigger in the top-right header that opens account / quota / sign-out. */
-export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
+export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const [open, setOpen] = useState(false);
@@ -101,9 +104,10 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
         aria-label={email ? t('common.userMenu.openFor', { email }) : t('common.userMenu.open')}
         onClick={() => setOpen((prev) => !prev)}
       >
-        <span className="cortex-user-menu__avatar" aria-hidden="true">
-          {avatarContent}
+        <span className="cortex-user-menu__ring" aria-hidden="true">
+          <span className="cortex-user-menu__avatar">{avatarContent}</span>
         </span>
+        <CaretDown size={12} weight="bold" className="cortex-user-menu__chevron" aria-hidden="true" />
       </button>
 
       {open && (
@@ -121,6 +125,13 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
               )}
               {email && <span className="cortex-user-menu__email">{email}</span>}
             </div>
+          </div>
+
+          <div className="cortex-user-menu__prefs">
+            <span className="cortex-user-menu__pref-label">{t('common.language.groupLabel')}</span>
+            <AppLanguageToggle
+              {...(onSwitchLocale ? { onSwitch: onSwitchLocale } : {})}
+            />
           </div>
 
           {showStats && (

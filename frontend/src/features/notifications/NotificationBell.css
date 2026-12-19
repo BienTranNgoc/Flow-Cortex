@@ -2,29 +2,61 @@
   position: relative;
 }
 
+@keyframes notification-bell-ring {
+  0% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(14deg);
+  }
+  55% {
+    transform: rotate(-11deg);
+  }
+  80% {
+    transform: rotate(6deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
 .notification-bell__trigger {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-h);
-  min-width: 0;
+  width: 38px;
+  min-width: 38px;
   height: var(--control-h);
-  min-height: 0;
+  min-height: var(--control-h);
   margin: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-3);
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard),
+    color var(--dur-quick) var(--ease-standard);
 }
 
 .notification-bell__trigger:hover {
   background: var(--chrome-hover);
-  transform: none;
+  color: var(--primary);
+  transform: translateY(-1px);
 }
 
-.notification-bell__trigger:active,
+.notification-bell__trigger:hover svg {
+  animation: notification-bell-ring 420ms var(--ease-standard);
+}
+
+.notification-bell__trigger:active {
+  background: var(--chrome-active);
+  color: var(--primary);
+  transform: translateY(0) scale(0.94);
+}
+
 .notification-bell__trigger[aria-expanded='true'] {
   background: var(--chrome-active);
   color: var(--primary);
@@ -40,18 +72,26 @@
   position: absolute;
   top: 0;
   right: 0;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  padding-inline: 0.25rem;
+  transform: translate(18%, -12%);
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 4px;
+  border: 2px solid var(--paper-2);
   border-radius: var(--radius-full);
   background: var(--red);
   color: var(--paper-2);
-  font-size: 0.68rem;
+  font-size: 0.625rem;
   font-weight: 700;
-  line-height: 1.1rem;
+  line-height: 13px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
   box-sizing: border-box;
+  transition: transform var(--dur-quick) var(--ease-standard);
+}
+
+.notification-bell__trigger:hover .notification-bell__badge {
+  transform: translate(20%, -18%) scale(1.1);
 }
 
 .notification-bell__panel {
@@ -169,9 +209,31 @@
   }
 }
 
+@media (any-pointer: coarse), (max-width: 1023px) {
+  .notification-bell__trigger {
+    width: var(--hit-min);
+    min-width: var(--hit-min);
+    min-height: var(--hit-min);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .notification-bell__trigger,
+  .notification-bell__badge,
   .notification-bell__action {
     transition: none;
+  }
+
+  .notification-bell__trigger:hover,
+  .notification-bell__trigger:active {
+    transform: none;
+  }
+
+  .notification-bell__trigger:hover svg {
+    animation: none;
+  }
+
+  .notification-bell__trigger:hover .notification-bell__badge {
+    transform: translate(18%, -12%);
   }
 }

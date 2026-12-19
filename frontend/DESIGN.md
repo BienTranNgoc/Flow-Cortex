@@ -112,7 +112,7 @@ The member app has two themes. Light is the default (`:root` in `tokens.css`); d
 - Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
 - Links use `primary`; the header navigation uses `nav-ink` on `paper-2`.
 - Translucent fills are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token (`primary`, `ink`, `red-strong`, `green-bright`), never an `rgba()` literal.
-- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), and `focus-ring` is a 2px `primary` ring. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
+- Shadows: `shadow-sm`, `shadow` and `shadow-lg` are ink-tinted (black in dark), `focus-ring` is a 2px `primary` ring, and `shadow-ring-soft` is a 3px `primary-soft` halo for the avatar trigger hover state. A stylesheet takes every `box-shadow` from these tokens; raw shadow values live only in `tokens.css`.
 - Primary button: `primary` fill with `primary-foreground` text, `primary-hover` on hover and press; disabled is flat `paper-3` with `ink-4`; success is `green-soft` with `green` text.
 - Workflow categories each pair a `tone-*-text` with its `tone-*-bg`.
 
