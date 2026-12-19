@@ -14,7 +14,8 @@ import java.util.UUID;
 
 /**
  * The progress message, shape of {@code contracts/media-progress.schema.json}: {@code started} once
- * per delivery, then heartbeats. {@code percent} and {@code message} are optional.
+ * per delivery, then heartbeats. {@code percent} and {@code message} are optional; a heartbeat may
+ * also carry {@code vendorWait}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MediaProgress(
@@ -27,11 +28,23 @@ public record MediaProgress(
         @Min(0) @Max(100) Integer percent,
         String message,
         @NotNull Instant at,
-        @Valid VendorTaskReport vendorTask) {
+        @Valid VendorTaskReport vendorTask,
+        @Valid VendorWait vendorWait) {
 
     public MediaProgress(String schemaVersion, UUID jobId, UUID runId, Integer attempt, Integer deliveryCount,
             Kind kind, Integer percent, String message, Instant at) {
-        this(schemaVersion, jobId, runId, attempt, deliveryCount, kind, percent, message, at, null);
+        this(schemaVersion, jobId, runId, attempt, deliveryCount, kind, percent, message, at, null, null);
+    }
+
+    public MediaProgress(String schemaVersion, UUID jobId, UUID runId, Integer attempt, Integer deliveryCount,
+            Kind kind, Integer percent, String message, Instant at, VendorTaskReport vendorTask) {
+        this(schemaVersion, jobId, runId, attempt, deliveryCount, kind, percent, message, at, vendorTask, null);
+    }
+
+    @AssertTrue(message = "vendorWait is allowed only when kind is heartbeat")
+    @JsonIgnore
+    public boolean isVendorWaitOnAHeartbeat() {
+        return kind == null || vendorWait == null || kind == Kind.HEARTBEAT;
     }
 
     @AssertTrue(message = "vendorTask must be present exactly when kind is vendor_task")

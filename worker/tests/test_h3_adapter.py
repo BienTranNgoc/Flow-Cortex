@@ -12,6 +12,7 @@ from uuid import UUID
 
 import pytest
 
+from flowcortex_worker.contracts.media_progress import VendorWait
 from flowcortex_worker.errors import PermanentError
 from flowcortex_worker.provider import h3_adapter
 from flowcortex_worker.provider.__main__ import (
@@ -19,7 +20,7 @@ from flowcortex_worker.provider.__main__ import (
     _build_video_adapter,
     _resolve_video_credentials,
 )
-from flowcortex_worker.provider.adapter import VideoRequest
+from flowcortex_worker.provider.adapter import VideoRequest, WaitReportingAbort
 from flowcortex_worker.provider.vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
@@ -91,8 +92,7 @@ def _h3(**overrides: Any) -> h3_adapter.H3Adapter:
         api_key=API_KEY,
         base_url=BASE_URL,
         allowed_video_host_suffixes=("h3-files.example.com",),
-        poll_interval_seconds=0.0,
-        **overrides,
+        **({"poll_interval_seconds": 0.0} | overrides),
     )
     return h3_adapter.H3Adapter(config)
 
@@ -208,6 +208,184 @@ def test_await_times_out_with_vendor_job_kept(monkeypatch: pytest.MonkeyPatch) -
     _fake_http(monkeypatch, [{"status": "queued"}])
     with pytest.raises(VendorJobTimeout):
         _h3(poll_timeout_seconds=0.0).await_video("task-1", _Abort())
+
+
+class _Clock:
+    """Stands in for the `time` module of the adapter: sleeping only moves the clock."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def _waiting(h3: dict[str, Any] | None, status: str = "queued") -> dict[str, Any]:
+    return {"status": status} | ({} if h3 is None else {"h3": h3})
+
+
+_DONE = [{"status": "succeeded", "content": {"video_url": VIDEO_URL}}]
+
+
+def _await_with_waits(
+    monkeypatch: pytest.MonkeyPatch,
+    steps: list[Any],
+    **config: Any,
+) -> tuple[list[VendorWait], list[dict[str, Any]]]:
+    clock = _Clock()
+    monkeypatch.setattr(h3_adapter, "time", clock)
+    calls = _fake_http(monkeypatch, steps)
+    waits: list[VendorWait] = []
+    adapter = _h3(poll_interval_seconds=12.0, poll_timeout_seconds=3600.0, **config)
+    adapter.await_video("task-1", WaitReportingAbort(_Abort(), waits.append))
+    return waits, calls
+
+
+@pytest.mark.parametrize(
+    ("h3", "expected"),
+    [
+        (
+            {"phase": "in_queue", "queue_position": 2, "eta_seconds": {"min": 60, "max": 120}},
+            VendorWait(phase="in_queue", queuePosition=2, etaMinSeconds=60, etaMaxSeconds=120),
+        ),
+        (
+            {"phase": "starting_machine", "eta_seconds": {"min": 420, "max": 660}},
+            VendorWait(phase="starting_machine", etaMinSeconds=420, etaMaxSeconds=660),
+        ),
+        ({"phase": "no_capacity"}, VendorWait(phase="no_capacity")),
+        (
+            {"phase": "rendering", "eta_seconds": {"min": 0, "max": 0}},
+            VendorWait(phase="rendering", etaMinSeconds=0, etaMaxSeconds=0),
+        ),
+    ],
+)
+def test_await_reports_each_phase_with_its_position_and_estimate(
+    monkeypatch: pytest.MonkeyPatch, h3: dict[str, Any], expected: VendorWait
+) -> None:
+    waits, _ = _await_with_waits(monkeypatch, [_waiting(h3), *_DONE, _mp4()])
+
+    assert waits == [expected]
+
+
+def test_await_reports_only_when_the_wait_state_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    queue = {"phase": "in_queue", "queue_position": 2}
+    steps = [
+        _waiting(queue),
+        _waiting(queue),
+        _waiting({"phase": "starting_machine"}),
+        _waiting({"phase": "rendering"}, "running"),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, _ = _await_with_waits(monkeypatch, steps)
+
+    assert [w.phase for w in waits] == ["in_queue", "starting_machine", "rendering"]
+
+
+def test_await_ignores_an_unknown_phase_and_a_missing_h3_object(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    steps = [
+        _waiting({"phase": "warming_up", "queue_position": 1}),
+        _waiting(None, "running"),
+        _waiting({"queue_position": "x", "eta_seconds": "soon"}),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, calls = _await_with_waits(monkeypatch, steps)
+
+    assert waits == []
+    assert len(calls) == 5
+
+
+def test_await_without_a_wait_reporting_abort_still_polls(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_http(monkeypatch, [_waiting({"phase": "in_queue"}), *_DONE, _mp4()])
+
+    assert _h3().await_video("task-1", _Abort()).provider_task_id == "task-1"
+
+
+def test_no_capacity_for_the_give_up_period_cancels_once_and_fails_permanently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(h3_adapter, "time", clock)
+    stuck = _waiting({"phase": "no_capacity"})
+    calls = _fake_http(monkeypatch, [stuck] * 51 + [{}])
+    adapter = _h3(poll_interval_seconds=12.0, poll_timeout_seconds=3600.0)
+
+    with pytest.raises(PermanentError) as info:
+        adapter.await_video("task-1", _Abort())
+
+    assert info.value.code == "provider_no_capacity"
+    methods = [c["method"] for c in calls]
+    assert methods.count("DELETE") == 1 and methods[-1] == "DELETE"
+    assert methods.count("GET") == 51  # first poll at 0 s, the 51st at 600 s
+    assert clock.now - 1000.0 == 600.0
+
+
+def test_the_give_up_period_is_configurable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(h3_adapter, "time", _Clock())
+    _fake_http(monkeypatch, [_waiting({"phase": "no_capacity"})] * 3 + [{}])
+    adapter = _h3(poll_interval_seconds=12.0, no_capacity_give_up_seconds=24.0)
+
+    with pytest.raises(PermanentError) as info:
+        adapter.await_video("task-1", _Abort())
+
+    assert info.value.code == "provider_no_capacity"
+
+
+def test_a_cold_start_is_never_cut_however_long_it_takes(monkeypatch: pytest.MonkeyPatch) -> None:
+    steps = [_waiting({"phase": "starting_machine"})] * 76 + [*_DONE, _mp4()]
+
+    waits, calls = _await_with_waits(monkeypatch, steps)
+
+    assert [w.phase for w in waits] == ["starting_machine"]
+    assert "DELETE" not in [c["method"] for c in calls]
+
+
+def test_another_phase_restarts_the_no_capacity_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    no_capacity = _waiting({"phase": "no_capacity"})
+    steps = [
+        *[no_capacity] * 42,  # 0..492 s
+        _waiting({"phase": "in_queue"}),
+        *[no_capacity] * 42,  # another 492 s from the restart
+        _waiting({"phase": "rendering"}, "running"),
+        *_DONE,
+        _mp4(),
+    ]
+
+    waits, calls = _await_with_waits(monkeypatch, steps)
+
+    assert [w.phase for w in waits] == ["no_capacity", "in_queue", "no_capacity", "rendering"]
+    assert "DELETE" not in [c["method"] for c in calls]
+
+
+def test_a_poll_without_a_phase_restarts_the_no_capacity_period(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    no_capacity = _waiting({"phase": "no_capacity"})
+    steps = [*[no_capacity] * 42, _waiting(None), *[no_capacity] * 42, *_DONE, _mp4()]
+
+    _, calls = _await_with_waits(monkeypatch, steps)
+
+    assert "DELETE" not in [c["method"] for c in calls]
+
+
+def test_boot_reads_the_no_capacity_give_up_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("H3_NO_CAPACITY_GIVE_UP_SECONDS", raising=False)
+    adapter = _build_video_adapter("h3", API_KEY, BASE_URL, "", "https://media.example.com")
+    assert isinstance(adapter, h3_adapter.H3Adapter)
+    assert adapter.config.no_capacity_give_up_seconds == 600.0
+
+    monkeypatch.setenv("H3_NO_CAPACITY_GIVE_UP_SECONDS", "300")
+    adapter = _build_video_adapter("h3", API_KEY, BASE_URL, "", "https://media.example.com")
+    assert isinstance(adapter, h3_adapter.H3Adapter)
+    assert adapter.config.no_capacity_give_up_seconds == 300.0
 
 
 def test_await_honours_abort(monkeypatch: pytest.MonkeyPatch) -> None:

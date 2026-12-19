@@ -3,6 +3,7 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.credit.api.RateLine;
+import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.IterateStepConfig;
@@ -204,6 +205,24 @@ class RunStepTransactions {
         if (percent != null) {
             runUpdates.touched(runId);
         }
+        return true;
+    }
+
+    /**
+     * What a heartbeat says about the step's wait at the provider. Stored for the current attempt and delivery of a
+     * running step only, and signalled to the run page only when it differs from what is stored, so the identical
+     * state every periodic heartbeat repeats publishes nothing.
+     *
+     * @return whether the stored state changed
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    boolean recordVendorWait(UUID runId, UUID stepId, short attempt, short deliveryCount, VendorWait wait,
+            Instant now) {
+        if (runStepRepository.recordVendorWait(stepId, attempt, deliveryCount, wait.phase().value(),
+                wait.queuePosition(), wait.etaMinSeconds(), wait.etaMaxSeconds(), now) != 1) {
+            return false;
+        }
+        runUpdates.touched(runId);
         return true;
     }
 

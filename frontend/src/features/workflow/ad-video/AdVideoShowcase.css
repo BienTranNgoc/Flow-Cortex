@@ -136,6 +136,15 @@
   color: var(--ink-2);
 }
 
+/* Empty live region: out of the flex flow so it adds no gap while it waits for text. */
+.pv-activity-live:empty {
+  position: absolute;
+}
+
+.pv-activity-hint {
+  color: var(--ink-3);
+}
+
 .pv-activity-card--pending .pv-activity-line {
   color: var(--ink-3);
 }

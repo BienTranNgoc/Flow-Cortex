@@ -12,6 +12,7 @@ import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
 import com.flowcortex.media.api.VendorTaskReport;
+import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.media.api.provider.ProviderJob;
 import com.flowcortex.media.api.provider.ProviderScriptData;
 import com.flowcortex.media.api.provider.ProviderSpeechData;
@@ -381,6 +382,45 @@ class MediaContractSchemaTest {
         assertThat(VALIDATOR.validate(progress)).isNotEmpty();
     }
 
+    private static MediaProgress progressWithWait(MediaProgress.Kind kind, VendorWait wait) {
+        return new MediaProgress("1", JOB_ID, RUN_ID, 1, 0, kind, null, null, AT, null, wait);
+    }
+
+    @Test
+    void heartbeatWithAVendorWaitConformsToSchemaAndRecord() {
+        for (VendorWait wait : List.of(
+                new VendorWait(VendorWait.Phase.STARTING_MACHINE, null, 420, 660),
+                new VendorWait(VendorWait.Phase.IN_QUEUE, 0, null, null),
+                new VendorWait(VendorWait.Phase.NO_CAPACITY, null, null, null))) {
+            MediaProgress progress = progressWithWait(MediaProgress.Kind.HEARTBEAT, wait);
+
+            assertThat(errors(progressSchema, progress)).isEmpty();
+            assertThat(VALIDATOR.validate(progress)).isEmpty();
+        }
+    }
+
+    @Test
+    void startedOrVendorTaskMessageCarryingAVendorWaitIsRejectedBySchemaAndRecord() {
+        VendorWait wait = new VendorWait(VendorWait.Phase.RENDERING, null, null, null);
+        MediaProgress started = progressWithWait(MediaProgress.Kind.STARTED, wait);
+
+        assertThat(errors(progressSchema, started)).isNotEmpty();
+        assertThat(VALIDATOR.validate(started)).isNotEmpty();
+    }
+
+    @Test
+    void vendorWaitWithoutAPhaseOrWithANegativeNumberIsRejectedBySchemaAndRecord() {
+        for (VendorWait wait : List.of(new VendorWait(null, null, null, null),
+                new VendorWait(VendorWait.Phase.IN_QUEUE, -1, null, null),
+                new VendorWait(VendorWait.Phase.IN_QUEUE, null, -1, null),
+                new VendorWait(VendorWait.Phase.IN_QUEUE, null, null, -1))) {
+            MediaProgress progress = progressWithWait(MediaProgress.Kind.HEARTBEAT, wait);
+
+            assertThat(errors(progressSchema, progress)).isNotEmpty();
+            assertThat(VALIDATOR.validate(progress)).isNotEmpty();
+        }
+    }
+
     @Test
     void newSubmitReportWithoutAFingerprintIsRejectedByTheRecord() {
         VendorTaskReport report = new VendorTaskReport(null, "seedance", "seedance-1", null, REQUEST_KEY, "job-1",
@@ -645,6 +685,8 @@ class MediaContractSchemaTest {
                 Arguments.of("progress", propertyNames(progressTree), MediaProgress.class),
                 Arguments.of("vendor task report",
                         propertyNames(progressTree.path("properties").path("vendorTask")), VendorTaskReport.class),
+                Arguments.of("vendor wait", propertyNames(progressTree.path("properties").path("vendorWait")),
+                        VendorWait.class),
                 Arguments.of("vendor ledger", propertyNames(providerJobTree.path("$defs").path("vendorLedger")),
                         VendorLedger.class),
                 Arguments.of("vendor candidate",
@@ -681,6 +723,8 @@ class MediaContractSchemaTest {
                         MediaProgress.Kind.class),
                 Arguments.of("vendor task status", strings(progressTree.path("properties").path("vendorTask")
                         .path("properties").path("status").path("enum")), VendorTaskReport.Status.class),
+                Arguments.of("vendor wait phase", strings(progressTree.path("properties").path("vendorWait")
+                        .path("properties").path("phase").path("enum")), VendorWait.Phase.class),
                 Arguments.of("control decision", strings(controlResponseTree.path("properties").path("decision")
                         .path("enum")), MediaControlResponse.Decision.class));
     }

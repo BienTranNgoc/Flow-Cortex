@@ -129,6 +129,7 @@ describe('stepErrorSentence', () => {
       'provider_quota_exceeded',
       'provider_unavailable',
       'provider_busy',
+      'provider_no_capacity',
       'INSUFFICIENT_CREDITS',
       'APPROVAL_REJECTED',
       'load_template_invalid_input',
@@ -149,6 +150,17 @@ describe('stepErrorSentence', () => {
     expect(stepErrorSentence('provider_busy', fromServer, false, vi, 'vi')).toBe(
       viWorkflow.stepError.provider_busy,
     );
+  });
+
+  it('tells the member a pool with no free machine stopped the run without a charge, in both languages', () => {
+    const fromServer = 'H3 had no free machine for 600 s';
+
+    expect(stepErrorSentence('provider_no_capacity', fromServer, false, vi, 'vi')).toBe(
+      'Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ credit. Thử lại sau ít phút.',
+    );
+    const english = stepErrorSentence('provider_no_capacity', fromServer, false, en, 'en');
+    expect(english).toBe(enWorkflow.stepError.provider_no_capacity);
+    expect(english).not.toContain('H3');
   });
 
   it('uses AI-step context copy instead of file/media-engine copy for AI and Ad Video steps', () => {

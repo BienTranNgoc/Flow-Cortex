@@ -1588,6 +1588,25 @@ export interface RunStepFailureResponse {
   recovery: RunStepFailureResponseRecovery;
 }
 
+export type RunStepVendorWaitResponsePhase =
+  (typeof RunStepVendorWaitResponsePhase)[keyof typeof RunStepVendorWaitResponsePhase];
+
+export const RunStepVendorWaitResponsePhase = {
+  in_queue: 'in_queue',
+  starting_machine: 'starting_machine',
+  no_capacity: 'no_capacity',
+  rendering: 'rendering',
+} as const;
+
+export interface RunStepVendorWaitResponse {
+  phase: RunStepVendorWaitResponsePhase;
+  /** Jobs ahead of this one while queued */
+  queuePosition?: number;
+  etaMinSeconds?: number;
+  etaMaxSeconds?: number;
+  reportedAt: string;
+}
+
 export interface RunStepResponse {
   id?: string;
   stepOrder?: number;
@@ -1622,6 +1641,8 @@ export interface RunStepResponse {
   chargedCredits?: number;
   /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
   estimatedCredits?: number;
+  /** Where the clip provider says this step waits; present only while the step is running and the provider reported it */
+  vendorWait?: RunStepVendorWaitResponse;
 }
 
 export interface RunResponse {
@@ -7055,6 +7076,7 @@ export interface ClipAvailability {
   reason?: ClipAvailabilityReason;
   limit?: number;
   reopensAt?: string;
+  coldStartNotice?: boolean;
 }
 
 export interface McPreset {

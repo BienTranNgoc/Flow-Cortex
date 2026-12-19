@@ -23,6 +23,7 @@ const SENTENCE_KEYS: Record<string, string> = {
   provider_quota_exceeded: 'workflow.stepError.provider_quota_exceeded',
   provider_unavailable: 'workflow.stepError.provider_unavailable',
   provider_busy: 'workflow.stepError.provider_busy',
+  provider_no_capacity: 'workflow.stepError.provider_no_capacity',
   sibling_failed: 'workflow.stepError.sibling_failed',
   run_cancelled: 'workflow.stepError.run_cancelled',
   APPROVAL_REJECTED: 'workflow.stepError.APPROVAL_REJECTED',

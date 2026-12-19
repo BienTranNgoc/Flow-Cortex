@@ -17,9 +17,10 @@ from conftest import (
     published,
     run_consumer,
     settled,
+    wait_for,
 )
 
-from flowcortex_worker.contracts.media_progress import VendorTaskReport
+from flowcortex_worker.contracts.media_progress import VendorTaskReport, VendorWait
 from flowcortex_worker.errors import PermanentError, StaleDelivery, TransientError
 from flowcortex_worker.provider.__main__ import (
     MAX_TRANSIENT_REDELIVERIES,
@@ -153,7 +154,7 @@ def test_a_job_on_the_other_pool_s_queue_is_answered_with_a_contract_violation(
 
 
 def run_with(
-    conn: FakeConnection, execute_job: Any, *, redeliveries: int | None = None
+    conn: FakeConnection, execute_job: Any, *, redeliveries: int | None = None, **extra: Any
 ) -> None:
     def parse_job(body: bytes) -> Any:
         return ProviderJob.model_validate_json(body).root
@@ -168,6 +169,7 @@ def run_with(
         max_transient_redeliveries=redeliveries,
         wait=lambda seconds: None,
         until=settled,
+        **extra,
     )
 
 
@@ -278,6 +280,69 @@ def test_a_vendor_task_report_is_published_as_progress_with_the_jobs_ids() -> No
     assert report["deliveryCount"] == 2
     assert report["vendorTask"]["vendorJobId"] == "cgt-1"
     assert "vendorTaskId" not in report["vendorTask"]
+
+
+def _heartbeats(conn: FakeConnection) -> list[dict[str, Any]]:
+    return [
+        assert_valid(item.body, "media-progress")
+        for item in published(conn, "progress")
+        if json.loads(item.body)["kind"] == "heartbeat"
+    ]
+
+
+def _clip_conn() -> FakeConnection:
+    conn = FakeConnection()
+    conn.deliver(provider_job("generate_video", "vertical_ad_clip_v1", VIDEO_PAYLOAD))
+    return conn
+
+
+def test_a_wait_report_publishes_a_heartbeat_carrying_it_at_once() -> None:
+    conn = _clip_conn()
+
+    def wait_then_fail(job: Any, runner: Any, report: Any) -> Any:
+        report(VendorWait(phase="starting_machine", etaMinSeconds=420, etaMaxSeconds=660))
+        raise PermanentError("provider_request_failed", "ended")
+
+    run_with(conn, wait_then_fail)  # periodic heartbeat is 30 s away: this one is the immediate one
+
+    [beat] = _heartbeats(conn)
+    assert beat["vendorWait"] == {
+        "phase": "starting_machine",
+        "etaMinSeconds": 420,
+        "etaMaxSeconds": 660,
+    }
+    assert beat["deliveryCount"] == 0
+
+
+def test_the_next_periodic_heartbeat_carries_the_same_wait_state() -> None:
+    conn = _clip_conn()
+
+    def wait_for_beats(job: Any, runner: Any, report: Any) -> Any:
+        report(VendorWait(phase="in_queue", queuePosition=2))
+        wait_for(lambda: len(_heartbeats(conn)) >= 3)
+        raise PermanentError("provider_request_failed", "ended")
+
+    run_with(conn, wait_for_beats, heartbeat_seconds=0.02)
+
+    beats = _heartbeats(conn)
+    assert len(beats) >= 3
+    assert {json.dumps(beat["vendorWait"], sort_keys=True) for beat in beats} == {
+        json.dumps({"phase": "in_queue", "queuePosition": 2})
+    }
+
+
+def test_a_delivery_without_wait_reports_sends_heartbeats_without_vendor_wait() -> None:
+    conn = _clip_conn()
+
+    def just_wait(job: Any, runner: Any, report: Any) -> Any:
+        wait_for(lambda: len(_heartbeats(conn)) >= 2)
+        raise PermanentError("provider_request_failed", "ended")
+
+    run_with(conn, just_wait, heartbeat_seconds=0.02)
+
+    beats = _heartbeats(conn)
+    assert len(beats) >= 2
+    assert all("vendorWait" not in beat for beat in beats)
 
 
 @pytest.mark.parametrize(

@@ -24,6 +24,7 @@ export function clipRegionText(t: TFunction): string {
 }
 
 export const CLIP_REASON_ID = 'ad-video-clip-reason';
+export const CLIP_COLD_START_ID = 'ad-video-clip-cold-start';
 
 /** The sentence for a catalogue answer that closes clips; `null` when open or the data is unusable. */
 export function clipUnavailableText(

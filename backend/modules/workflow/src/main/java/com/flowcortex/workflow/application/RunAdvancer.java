@@ -1073,6 +1073,10 @@ class RunAdvancer {
             Short percent = progress.percent() == null ? null : progress.percent().shortValue();
             applied = transactions.extendLease(step.getRunId(), step.getId(), attempt, now, now.plus(lease), percent,
                     deliveryCount, now.plus(maxRuntime));
+            if (applied && progress.vendorWait() != null) {
+                transactions.recordVendorWait(step.getRunId(), step.getId(), attempt, deliveryCount,
+                        progress.vendorWait(), now);
+            }
         }
         if (!applied) {
             LOG.debug("{} for closed step {} (attempt {}) ignored", progress.kind().value(), step.getId(), attempt);

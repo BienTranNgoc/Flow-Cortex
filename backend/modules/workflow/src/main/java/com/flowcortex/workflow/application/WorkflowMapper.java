@@ -11,6 +11,7 @@ import com.flowcortex.workflow.api.RunFeedbackView;
 import com.flowcortex.workflow.api.RunInsightView;
 import com.flowcortex.workflow.api.RunStepChildView;
 import com.flowcortex.workflow.api.RunStepOutputView;
+import com.flowcortex.workflow.api.RunStepVendorWaitView;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -159,7 +160,17 @@ public final class WorkflowMapper {
                 children.stream().map(child -> toRunStepChildView(child, isDownloadable)).toList(),
                 step.getStatus() == RunStepStatus.ERROR ? StepFailureTaxonomy.recordFor(step.getErrorCode()) : null,
                 edit.editable(), edit.fields(), step.getEditedOutput(), step.getEditedAt(), step.getEditDiffPct(),
-                edit.revision());
+                edit.revision(), vendorWait(step));
+    }
+
+    /** Only a running step is waiting; what a finished step once reported is no longer true. */
+    private static RunStepVendorWaitView vendorWait(RunStep step) {
+        if (step.getStatus() != RunStepStatus.RUNNING || step.getVendorWaitPhase() == null) {
+            return null;
+        }
+        return new RunStepVendorWaitView(step.getVendorWaitPhase(), step.getVendorWaitQueuePosition(),
+                step.getVendorWaitEtaMinSeconds(), step.getVendorWaitEtaMaxSeconds(),
+                step.getVendorWaitReportedAt());
     }
 
     private static RunStepChildView toRunStepChildView(RunStep child, Predicate<String> isDownloadable) {

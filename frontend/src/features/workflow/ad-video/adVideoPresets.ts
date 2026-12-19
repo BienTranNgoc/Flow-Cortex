@@ -34,6 +34,7 @@ export const AdVideoTemplatesCatalogSchema = z.object({
       reason: z.enum(['REGION', 'DAILY_LIMIT']).optional(),
       limit: z.number().int().optional(),
       reopensAt: z.string().optional(),
+      coldStartNotice: z.boolean().optional(),
     })
     .optional(),
 });

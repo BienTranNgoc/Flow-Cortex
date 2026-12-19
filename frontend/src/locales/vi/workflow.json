@@ -23,6 +23,7 @@
     "provider_quota_exceeded": "Dịch vụ AI hiện đang vượt giới hạn xử lý. Hãy thử chạy lại sau ít phút.",
     "provider_unavailable": "Dịch vụ AI hiện tạm thời không phản hồi. Hãy thử chạy lại sau ít phút.",
     "provider_busy": "Hiện có quá nhiều video đang được xử lý. Hãy thử chạy lại sau ít phút.",
+    "provider_no_capacity": "Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ credit. Thử lại sau ít phút.",
     "sibling_failed": "Đã dừng do cảnh quay còn lại gặp lỗi.",
     "run_cancelled": "Đã dừng theo yêu cầu của bạn.",
     "APPROVAL_REJECTED": "Bạn đã từ chối nội dung này nên lượt chạy đã dừng.",
@@ -118,6 +119,15 @@
     "activity": {
       "elapsed": "Đã chạy {{time}}",
       "waitingPickup": "Đang chờ tiếp nhận…",
+      "wait": {
+        "in_queue": "Đang xếp hàng — còn {{n}} video trước bạn",
+        "in_queue_plain": "Đang xếp hàng",
+        "starting_machine": "Đang khởi động máy… thường mất 5–10 phút",
+        "no_capacity": "Máy tạo clip đang bận hết, đang chờ máy trống",
+        "rendering": "Đang tạo clip",
+        "withEta": "{{sentence}} · dự kiến xong sau {{range}} phút",
+        "closeHint": "Bạn có thể đóng trang, lượt chạy vẫn tiếp tục"
+      },
       "running": {
         "generate_script_named": "Đang viết kịch bản cho «{{name}}»…",
         "generate_script": "Đang viết kịch bản…",
@@ -448,7 +458,8 @@
   },
   "clipGuard": {
     "regionBlocked": "Tính năng tạo clip chưa hỗ trợ khu vực của bạn",
-    "dailyLimit": "Bạn đã dùng hết {{limit}} lượt tạo clip hôm nay, mở lại lúc {{time}}"
+    "dailyLimit": "Bạn đã dùng hết {{limit}} lượt tạo clip hôm nay, mở lại lúc {{time}}",
+    "coldStart": "Lượt đầu tiên có thể chờ thêm 5–10 phút để khởi động máy"
   },
   "adVideo": {
     "formLabel": "Bắt đầu lượt chạy video quảng cáo",

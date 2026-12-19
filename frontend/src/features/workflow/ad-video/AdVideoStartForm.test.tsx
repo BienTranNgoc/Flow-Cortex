@@ -1038,4 +1038,53 @@ describe('AdVideoStartForm clip availability', () => {
     expect(button).not.toHaveAttribute('aria-describedby');
     expect(document.getElementById('ad-video-clip-reason')).toBeNull();
   });
+
+  const COLD_START = 'The first run may wait an extra 5–10 minutes for a machine to start';
+
+  it('shows the cold start line and links it to the start button', async () => {
+    const user = userEvent.setup();
+    renderForm(withAvailability({ available: true, coldStartNotice: true }));
+    await enterShowroom(user);
+
+    const button = screen.getByRole('button', { name: 'Create video' });
+    expect(button).toBeEnabled();
+    const notice = screen.getByText(COLD_START);
+    expect(notice.id).not.toBe('');
+    expect(button.getAttribute('aria-describedby')?.split(' ')).toEqual([notice.id]);
+    expect(button.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/ahead of you|queue/i)).toBeNull();
+  });
+
+  it('links both the refusal reason and the cold start line to the start button', async () => {
+    const user = userEvent.setup();
+    renderForm(
+      withAvailability({
+        available: false,
+        reason: 'DAILY_LIMIT',
+        limit: 5,
+        reopensAt: '2026-12-18T17:00:00Z',
+        coldStartNotice: true,
+      }),
+    );
+    await enterShowroom(user);
+
+    const button = screen.getByRole('button', { name: 'Create video' });
+    expect(button).toBeDisabled();
+    const described = button.getAttribute('aria-describedby')?.split(' ') ?? [];
+    expect(described).toEqual(['ad-video-clip-reason', screen.getByText(COLD_START).id]);
+    for (const id of described) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+
+  it('shows no cold start line when the catalogue does not ask for it', async () => {
+    const user = userEvent.setup();
+    renderForm(withAvailability({ available: true, coldStartNotice: false }));
+    await enterShowroom(user);
+
+    expect(screen.queryByText(COLD_START)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create video' })).not.toHaveAttribute(
+      'aria-describedby',
+    );
+  });
 });
