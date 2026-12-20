@@ -48,6 +48,9 @@ class CvCheckController {
     record RecommendJobsRequest(String primaryRole, String seniority, List<String> topSkills, String location, String lang) {
     }
 
+    record TranslateReportRequest(JsonNode report, String lang) {
+    }
+
     @Operation(operationId = "checkCv")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     JsonNode check(@AuthenticationPrincipal Jwt jwt, @RequestBody CheckRequest request) {
@@ -126,6 +129,19 @@ class CvCheckController {
                 metering.refundCredits(charge);
                 throw mapRefusal(refused.reason());
             }
+        };
+    }
+
+    @Operation(operationId = "translateCvReport")
+    @PostMapping(value = "/translate", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    JsonNode translateReport(@AuthenticationPrincipal Jwt jwt, @RequestBody TranslateReportRequest request) {
+        admit(jwt);
+        if (request == null || request.report() == null || !request.report().isObject()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "report must be a JSON object");
+        }
+        return switch (service.translateReport(request.report(), request.lang())) {
+            case Outcome.Report ok -> ok.report();
+            case Outcome.Refused refused -> throw mapRefusal(refused.reason(), refused.detail());
         };
     }
 

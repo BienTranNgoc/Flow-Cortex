@@ -58,7 +58,11 @@
     "backToEdit": "Quay lại chỉnh sửa",
     "newCheck": "Đánh giá CV mới",
     "stepCounter": "Bước {{current}} / {{total}}",
-    "standaloneBadge": "Đánh giá CV độc lập"
+    "standaloneBadge": "Đánh giá CV độc lập",
+    "showPdf": "Hiện CV PDF đối chiếu",
+    "hidePdf": "Ẩn CV PDF",
+    "pdfPreviewTitle": "Xem trước CV PDF đối chiếu",
+    "openPdfNewTab": "Mở tab mới"
   },
   "form": {
     "cvTitle": "Hồ sơ CV (Định dạng PDF)",
@@ -164,18 +168,6 @@
     "original": "[Bản gốc]:",
     "improved": "[Đề xuất STAR]:",
     "reason": "Lý do sửa:",
-    "accept": "Chấp thuận",
-    "accepted": "Đã chấp thuận",
-    "dismiss": "Bỏ qua",
-    "dismissed": "Đã bỏ qua",
-    "edit": "Chỉnh sửa",
-    "editLabel": "Chỉnh sửa câu mô tả đề xuất",
-    "save": "Lưu",
-    "cancel": "Hủy",
-    "copy": "Sao chép",
-    "copied": "Đã sao chép",
-    "copyAccepted": "Sao chép các mục đã chấp thuận",
-    "acceptedCount": "Đã chấp thuận {{accepted}} / {{total}} đề xuất",
     "empty": "Không có gợi ý viết lại nào."
   },
   "interview": {

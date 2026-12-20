@@ -302,6 +302,27 @@ class CvCheckControllerTest {
         verify(metering).refund(jobsCharge);
     }
 
+    @Test
+    void translateReportTranslatesWithoutChargingCreditsAndValidatesPayload() {
+        ObjectNode original = report();
+        ObjectNode translated = json.createObjectNode().put("overallScore", 80).put("lang", "en");
+        when(service.translateReport(original, "en")).thenReturn(new Outcome.Report(translated));
+
+        var result = controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(original, "en"));
+
+        assertThat(result).isEqualTo(translated);
+        verify(metering).requireEnabled();
+        verify(metering).acquireMinute(member);
+        verify(metering, never()).charge(any(), any());
+
+        assertThatThrownBy(() -> controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(null, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        when(service.translateReport(original, "vi")).thenReturn(new Outcome.Refused(Refusal.BUSY));
+        assertThatThrownBy(() -> controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(original, "vi")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+    }
+
     private static byte[] densePdf() throws IOException {
         try (PDDocument document = new PDDocument()) {
             int line = 0;

@@ -327,6 +327,7 @@ describe('CvCheckPage', () => {
     };
     const calls = stubApi({
       'POST /api/v1/cv-check': { status: 200, body: reportWithChecks },
+      'POST /api/v1/cv-check/translate': { status: 200, body: reportWithChecks },
       'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
     });
     const user = userEvent.setup();
@@ -349,15 +350,16 @@ describe('CvCheckPage', () => {
       expect(await screen.findByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
       expect(screen.getByText('Phát hiện 6 chỉ số định lượng (tốt)')).toBeInTheDocument();
 
-      const cvCheckCallsBeforeBack = calls.filter((c) => c.path === '/api/v1/cv-check').length;
-      expect(cvCheckCallsBeforeBack).toBe(2);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(1);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check/translate').length).toBe(1);
 
       await act(async () => {
         await i18n.changeLanguage('en');
       });
       await settled(queryClient);
       expect(await screen.findByText('1 page (meets 1–2 page standard)')).toBeInTheDocument();
-      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(2);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(1);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check/translate').length).toBe(1);
     } finally {
       await act(async () => {
         await i18n.changeLanguage('en');

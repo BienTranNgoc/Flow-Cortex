@@ -438,6 +438,118 @@ class CvCheckServiceTest {
         });
     }
 
+    @Test
+    void translatesReportProseWhilePreservingScoresAndOriginalBulletText() throws Exception {
+        List<LlmSlotRequest> requests = new ArrayList<>();
+        String translatedJson = """
+                {
+                  "jdFit": {
+                    "summary": "Strong backend fit.",
+                    "matchedRequirements": ["Java"],
+                    "missingRequirements": ["Kafka"]
+                  },
+                  "strengths": ["Strong Spring Boot delivery"],
+                  "weaknesses": ["Missing Kafka experience"],
+                  "bulletMeta": [
+                    {
+                      "section": "Work Experience",
+                      "reason": "Highlights measurable release quality."
+                    }
+                  ],
+                  "interviewQuestions": [
+                    {
+                      "question": "How did you organize release testing?",
+                      "suggestedAnswer": "Reference your 11 consecutive Desktop releases."
+                    }
+                  ]
+                }
+                """;
+        LlmSlots capturing = new LlmSlots() {
+            @Override
+            public LlmJsonResult generateJson(LlmSlotRequest request) {
+                requests.add(request);
+                return new LlmJsonResult.Answered(translatedJson, "m", 1, 1);
+            }
+
+            @Override
+            public com.flowcortex.llm.api.LlmSpeechResult speak(String slot, String text, String voice) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Duration jsonWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public Duration speechWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
+                return true;
+            }
+        };
+
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var originalReport = mapper.readTree("""
+                {
+                  "overallScore": 81,
+                  "jdFit": {
+                    "level": "STRONG_FIT",
+                    "summary": "Phù hợp tốt với vị trí backend.",
+                    "matchedRequirements": ["Java"],
+                    "missingRequirements": ["Kafka"]
+                  },
+                  "strengths": ["Kinh nghiệm Spring Boot tốt"],
+                  "weaknesses": ["Thiếu kinh nghiệm Kafka"],
+                  "rewrittenBullets": [
+                    {
+                      "section": "Kinh nghiệm làm việc",
+                      "original": "Tested 11 consecutive Desktop releases end to end.",
+                      "improved": "Executed end-to-end verification across 11 consecutive Desktop releases.",
+                      "reason": "Làm rõ quy mô phát hành."
+                    }
+                  ],
+                  "interviewQuestions": [
+                    {
+                      "question": "Bạn tổ chức kiểm thử phát hành như thế nào?",
+                      "suggestedAnswer": "Nêu quy trình 11 bản phát hành Desktop liên tiếp."
+                    }
+                  ]
+                }
+                """);
+
+        CvCheckService service = new CvCheckService(capturing);
+        Outcome outcome = service.translateReport(originalReport, "en");
+
+        assertThat(requests).hasSize(1);
+        assertThat(requests.getFirst().temperature()).isEqualTo(0.0);
+        assertThat(outcome).isInstanceOfSatisfying(Outcome.Report.class, r -> {
+            var rep = r.report();
+            assertThat(rep.path("overallScore").asInt()).isEqualTo(81);
+            assertThat(rep.path("jdFit").path("level").asString()).isEqualTo("STRONG_FIT");
+            assertThat(rep.path("jdFit").path("summary").asString()).isEqualTo("Strong backend fit.");
+            assertThat(rep.path("strengths").get(0).asString()).isEqualTo("Strong Spring Boot delivery");
+            var b = rep.path("rewrittenBullets").get(0);
+            assertThat(b.path("section").asString()).isEqualTo("Work Experience");
+            assertThat(b.path("reason").asString()).isEqualTo("Highlights measurable release quality.");
+            assertThat(b.path("original").asString())
+                    .isEqualTo("Tested 11 consecutive Desktop releases end to end.");
+            assertThat(b.path("improved").asString())
+                    .isEqualTo("Executed end-to-end verification across 11 consecutive Desktop releases.");
+            assertThat(rep.path("interviewQuestions").get(0).path("question").asString())
+                    .isEqualTo("How did you organize release testing?");
+        });
+        assertThat(service.translateReport(null, "en")).isEqualTo(new Outcome.Refused(Refusal.UNAVAILABLE));
+    }
+
     @org.junit.jupiter.api.Nested
     class RedTeamingAndSecurity {
 

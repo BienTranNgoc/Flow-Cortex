@@ -1,10 +1,12 @@
 package com.flowcortex.cvcheck.application;
 
 import com.flowcortex.llm.api.LlmJsonResult;
+import com.flowcortex.llm.api.LlmSlotRequest;
 import com.flowcortex.llm.api.LlmSlots;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Service
@@ -46,20 +48,21 @@ public class CvCheckService {
             overallScore: Weighted score (0-100) using
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
-            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses,
-              rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
+            OUTPUT LANGUAGE REQUIREMENT: Write ALL explanatory text fields (strengths, weaknesses,
+              rewrittenBullets[].section, rewrittenBullets[].reason,
               interviewQuestions[].question, interviewQuestions[].suggestedAnswer) strictly in %s.
             strengths: 3-5 concrete strong points backed by evidence in the CV.
             weaknesses: 3-5 specific weaknesses or gaps referencing the international standards above.
             missingKeywords: 4-8 important industry keywords or certifications that would elevate this CV.
-            rewrittenBullets: Select up to 5 weak, passive, or vague bullets in the CV and propose
-              actionable CV revisions. Each item must have:
-              - section: The CV section where this bullet belongs (e.g. "Kinh nghiệm làm việc",
-                "Dự án", "Tóm tắt năng lực" or English equivalent).
-              - original: The original bullet or sentence from the CV.
-              - improved: Rewritten in Google XYZ / STAR style with strong action verbs (never
-                fabricate fake numbers; use placeholders like [X%%] if a metric is missing).
-              - reason: 1 concise sentence explaining what was weak and how this revision helps.
+            rewrittenBullets: Select up to 5 weak, passive, or vague bullets in the CV (in top-to-bottom
+              order of appearance) and propose actionable CV revisions. Each item must have:
+              - section: The CV section where this bullet belongs (written in the UI output language).
+              - original: The exact original bullet or sentence copied verbatim from the CV.
+              - improved: Rewritten in Google XYZ / STAR style with strong action verbs, STRICTLY in
+                the SAME language as original (English CV -> English; Vietnamese CV -> Vietnamese).
+                Never fabricate fake numbers; use placeholders like [X%%] if a metric is missing.
+              - reason: 1 concise sentence (in the UI output language) explaining what was weak and how
+                this revision helps.
             interviewQuestions: 5-8 insightful technical and behavioral interview questions hiring
               managers will likely ask based on this CV. Each item must have:
               - question: The interview question.
@@ -74,11 +77,11 @@ public class CvCheckService {
             CANDIDATE CV:
             %s
 
-            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in strengths, weaknesses,
-            rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
-            interviewQuestions[].question, and interviewQuestions[].suggestedAnswer MUST be written
-            strictly in %s.
-            Do NOT reply in English if %s is Vietnamese.
+            FINAL REMINDER — OUTPUT LANGUAGE: Every prose item in strengths, weaknesses,
+            rewrittenBullets[].section, rewrittenBullets[].reason, interviewQuestions[].question,
+            and interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
+            Keep rewrittenBullets[].original and rewrittenBullets[].improved in the CV's own language.
+            Do NOT reply in English for explanatory fields if %s is Vietnamese.
             """;
 
     private static final String JD_PROMPT = """
@@ -118,8 +121,8 @@ public class CvCheckService {
             overallScore: Weighted JD-fit score (0-100) using
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
-            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses,
-              rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
+            OUTPUT LANGUAGE REQUIREMENT: Write ALL explanatory text fields (strengths, weaknesses,
+              rewrittenBullets[].section, rewrittenBullets[].reason,
               interviewQuestions[].question, interviewQuestions[].suggestedAnswer, jdFit.summary,
               jdFit.matchedRequirements, jdFit.missingRequirements) strictly in %s.
             jdFit: Direct hiring verdict for this CV against the JD:
@@ -131,13 +134,15 @@ public class CvCheckService {
             strengths: 3-5 strong points from the CV that support applying to this JD.
             weaknesses: 3-5 specific gaps compared to the JD and international standards.
             missingKeywords: 4-8 important keywords from the JD missing in the CV.
-            rewrittenBullets: Select up to 5 CV bullets and propose revisions tailored to this JD.
-              Each item must have:
-              - section: The CV section where this bullet belongs.
-              - original: The original bullet or sentence from the CV.
-              - improved: Rewritten in Google XYZ / STAR style tailored to this JD (never fabricate
-                fake numbers; use placeholders like [X%%] if a metric is missing).
-              - reason: 1 concise sentence explaining how this revision closes a JD gap or improves impact.
+            rewrittenBullets: Select up to 5 CV bullets (in top-to-bottom order of appearance) and
+              propose revisions tailored to this JD. Each item must have:
+              - section: The CV section where this bullet belongs (written in the UI output language).
+              - original: The exact original bullet or sentence copied verbatim from the CV.
+              - improved: Rewritten in Google XYZ / STAR style tailored to this JD, STRICTLY in the
+                SAME language as original (English CV -> English; Vietnamese CV -> Vietnamese).
+                Never fabricate fake numbers; use placeholders like [X%%] if a metric is missing.
+              - reason: 1 concise sentence (in the UI output language) explaining how this revision
+                closes a JD gap or improves impact.
             interviewQuestions: 5-8 targeted technical and behavioral questions probing JD fit and gaps.
               Each item must have:
               - question: The interview question.
@@ -154,12 +159,12 @@ public class CvCheckService {
             %s
             <<<END_JOB_DESCRIPTION>>>
 
-            FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in notCvReason, notJdReason,
+            FINAL REMINDER — OUTPUT LANGUAGE: Every prose item in notCvReason, notJdReason,
             jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
-            rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
-            interviewQuestions[].question, and interviewQuestions[].suggestedAnswer MUST be written
-            strictly in %s.
-            Do NOT reply in English if %s is Vietnamese.
+            rewrittenBullets[].section, rewrittenBullets[].reason, interviewQuestions[].question,
+            and interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
+            Keep rewrittenBullets[].original and rewrittenBullets[].improved in the CV's own language.
+            Do NOT reply in English for explanatory fields if %s is Vietnamese.
             """;
 
     private static final String SCHEMA = """
@@ -216,6 +221,30 @@ public class CvCheckService {
             "topSkills":{"type":"array","items":{"type":"string"}},"location":{"type":"string"}}}}}
             """;
 
+    private static final String TRANSLATE_PROMPT = """
+            Translate the following CV evaluation fields 1-to-1 into %s.
+            Keep the exact same array lengths, ordering, meaning, and technical terms/metrics.
+            Do NOT add, remove, or invent any items.
+
+            INPUT JSON:
+            %s
+            """;
+
+    private static final String TRANSLATE_SCHEMA = """
+            {"type":"object","required":["strengths","weaknesses","bulletMeta","interviewQuestions"],
+            "properties":{
+            "jdFit":{"type":"object","required":["summary","matchedRequirements","missingRequirements"],
+            "properties":{"summary":{"type":"string"},
+            "matchedRequirements":{"type":"array","items":{"type":"string"}},
+            "missingRequirements":{"type":"array","items":{"type":"string"}}}},
+            "strengths":{"type":"array","items":{"type":"string"}},
+            "weaknesses":{"type":"array","items":{"type":"string"}},
+            "bulletMeta":{"type":"array","items":{"type":"object","required":["section","reason"],
+            "properties":{"section":{"type":"string"},"reason":{"type":"string"}}}},
+            "interviewQuestions":{"type":"array","items":{"type":"object","required":["question","suggestedAnswer"],
+            "properties":{"question":{"type":"string"},"suggestedAnswer":{"type":"string"}}}}}}
+            """;
+
     private final LlmSlots llm;
     private final ObjectMapper json = new ObjectMapper();
 
@@ -253,8 +282,9 @@ public class CvCheckService {
         String outputLang = CvDeterministicAuditor.isEnglish(lang)
                 ? "English"
                 : "Vietnamese (Tiếng Việt — even if the CV and JD are written in English, every summary, "
-                        + "matched/missing requirement, strength, weakness, rewritten bullet, interview question, "
-                        + "and suggested answer MUST be in natural Vietnamese)";
+                        + "matched/missing requirement, strength, weakness, revision section/reason, interview "
+                        + "question, and suggested answer MUST be in natural Vietnamese, while keeping "
+                        + "rewrittenBullets[].original and rewrittenBullets[].improved in the CV's own language)";
         String promptCv = neutraliseMarkers(CvPiiMasker.mask(cvText));
         String prompt = hasJd
                 ? JD_PROMPT.formatted(outputLang, outputLang, outputLang, promptCv,
@@ -268,6 +298,124 @@ public class CvCheckService {
             case LlmJsonResult.Failed failed -> new Outcome.Refused(failed.kind() == LlmJsonResult.Kind.QUOTA_EXCEEDED
                     ? Refusal.BUSY : Refusal.UNAVAILABLE);
         };
+    }
+
+    public Outcome translateReport(JsonNode report, String targetLang) {
+        if (report == null || !report.isObject() || !report.hasNonNull("overallScore")) {
+            return new Outcome.Refused(Refusal.UNAVAILABLE);
+        }
+        String languageName = CvDeterministicAuditor.isEnglish(targetLang)
+                ? "English"
+                : "natural Vietnamese (Tiếng Việt)";
+        ObjectNode payload = extractTranslatableFields(report);
+        String prompt = TRANSLATE_PROMPT.formatted(languageName, payload.toString());
+        LlmJsonResult result = llm.generateJson(
+                new LlmSlotRequest(SLOT, null, prompt, TRANSLATE_SCHEMA, 0.0));
+        return switch (result) {
+            case LlmJsonResult.Answered answered -> mergeTranslation(report, answered.json());
+            case LlmJsonResult.Blocked blocked -> new Outcome.Refused(Refusal.BLOCKED);
+            case LlmJsonResult.Failed failed -> new Outcome.Refused(failed.kind() == LlmJsonResult.Kind.QUOTA_EXCEEDED
+                    ? Refusal.BUSY : Refusal.UNAVAILABLE);
+        };
+    }
+
+    private ObjectNode extractTranslatableFields(JsonNode report) {
+        ObjectNode payload = json.createObjectNode();
+        if (report.path("jdFit").isObject()) {
+            JsonNode jd = report.path("jdFit");
+            ObjectNode jdOut = payload.putObject("jdFit");
+            jdOut.put("summary", jd.path("summary").asString(""));
+            jdOut.set("matchedRequirements", copyStringArray(jd.path("matchedRequirements")));
+            jdOut.set("missingRequirements", copyStringArray(jd.path("missingRequirements")));
+        }
+        payload.set("strengths", copyStringArray(report.path("strengths")));
+        payload.set("weaknesses", copyStringArray(report.path("weaknesses")));
+        ArrayNode bulletMeta = payload.putArray("bulletMeta");
+        JsonNode bullets = report.path("rewrittenBullets");
+        if (bullets.isArray()) {
+            for (JsonNode b : bullets) {
+                ObjectNode item = bulletMeta.addObject();
+                item.put("section", b.path("section").asString(""));
+                item.put("reason", b.path("reason").asString(""));
+            }
+        }
+        ArrayNode questionsOut = payload.putArray("interviewQuestions");
+        JsonNode questions = report.path("interviewQuestions");
+        if (questions.isArray()) {
+            for (JsonNode q : questions) {
+                ObjectNode item = questionsOut.addObject();
+                if (q.isString()) {
+                    item.put("question", q.asString(""));
+                    item.put("suggestedAnswer", "");
+                } else {
+                    item.put("question", q.path("question").asString(""));
+                    item.put("suggestedAnswer", q.path("suggestedAnswer").asString(""));
+                }
+            }
+        }
+        return payload;
+    }
+
+    private ArrayNode copyStringArray(JsonNode node) {
+        ArrayNode arr = json.createArrayNode();
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                arr.add(item.asString(""));
+            }
+        }
+        return arr;
+    }
+
+    private Outcome mergeTranslation(JsonNode originalReport, String translatedJson) {
+        try {
+            JsonNode translated = json.readTree(translatedJson);
+            if (!translated.isObject()) {
+                return new Outcome.Refused(Refusal.UNAVAILABLE);
+            }
+            ObjectNode merged = (ObjectNode) originalReport.deepCopy();
+            if (translated.path("strengths").isArray()) {
+                merged.set("strengths", translated.path("strengths"));
+            }
+            if (translated.path("weaknesses").isArray()) {
+                merged.set("weaknesses", translated.path("weaknesses"));
+            }
+            if (merged.path("jdFit") instanceof ObjectNode mergedJd && translated.path("jdFit").isObject()) {
+                JsonNode tJd = translated.path("jdFit");
+                if (tJd.has("summary")) {
+                    mergedJd.put("summary", tJd.path("summary").asString(""));
+                }
+                if (tJd.path("matchedRequirements").isArray()) {
+                    mergedJd.set("matchedRequirements", tJd.path("matchedRequirements"));
+                }
+                if (tJd.path("missingRequirements").isArray()) {
+                    mergedJd.set("missingRequirements", tJd.path("missingRequirements"));
+                }
+            }
+            if (merged.path("rewrittenBullets") instanceof ArrayNode origBullets
+                    && translated.path("bulletMeta").isArray()) {
+                JsonNode metaList = translated.path("bulletMeta");
+                int count = Math.min(origBullets.size(), metaList.size());
+                for (int i = 0; i < count; i++) {
+                    if (origBullets.get(i) instanceof ObjectNode bulletObj) {
+                        JsonNode meta = metaList.get(i);
+                        String section = meta.path("section").asString("");
+                        String reason = meta.path("reason").asString("");
+                        if (!section.isEmpty()) {
+                            bulletObj.put("section", section);
+                        }
+                        if (!reason.isEmpty()) {
+                            bulletObj.put("reason", reason);
+                        }
+                    }
+                }
+            }
+            if (translated.path("interviewQuestions").isArray()) {
+                merged.set("interviewQuestions", translated.path("interviewQuestions"));
+            }
+            return new Outcome.Report(merged);
+        } catch (RuntimeException e) {
+            return new Outcome.Refused(Refusal.UNAVAILABLE);
+        }
     }
 
     private static String tooLong(String reason, String field, int max) {

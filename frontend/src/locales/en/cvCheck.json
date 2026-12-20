@@ -58,7 +58,11 @@
     "backToEdit": "Back to edit",
     "newCheck": "New CV check",
     "stepCounter": "Step {{current}} / {{total}}",
-    "standaloneBadge": "Standalone CV review"
+    "standaloneBadge": "Standalone CV review",
+    "showPdf": "Show PDF CV",
+    "hidePdf": "Hide PDF CV",
+    "pdfPreviewTitle": "CV PDF reference preview",
+    "openPdfNewTab": "Open in new tab"
   },
   "form": {
     "cvTitle": "Resume (PDF Format)",
@@ -164,18 +168,6 @@
     "original": "[Original]:",
     "improved": "[Suggested STAR]:",
     "reason": "Why revise:",
-    "accept": "Accept",
-    "accepted": "Accepted",
-    "dismiss": "Dismiss",
-    "dismissed": "Dismissed",
-    "edit": "Edit",
-    "editLabel": "Edit suggested bullet",
-    "save": "Save",
-    "cancel": "Cancel",
-    "copy": "Copy",
-    "copied": "Copied",
-    "copyAccepted": "Copy accepted revisions",
-    "acceptedCount": "Accepted {{accepted}} / {{total}} revisions",
     "empty": "No rewritten bullet suggestions available."
   },
   "interview": {
