@@ -166,6 +166,7 @@
     "empty": "No rewritten bullet suggestions available."
   },
   "interview": {
+    "suggestedAnswer": "Suggested answer",
     "empty": "No interview questions predicted."
   },
   "error": {

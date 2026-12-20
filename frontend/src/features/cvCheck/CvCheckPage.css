@@ -798,20 +798,31 @@
 .cv-check-questions-list {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.875rem;
 }
 
 .cv-check-question-card {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.65rem;
   background: var(--paper-3);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
-  padding: 0.875rem 1.25rem;
+  padding: 0.95rem 1.25rem;
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink-2);
+}
+
+.cv-check-question-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cv-check-question-text {
+  font-weight: 600;
+  color: var(--ink-1);
 }
 
 .cv-check-question-num {
@@ -826,6 +837,30 @@
   font-weight: 700;
   font-size: 0.75rem;
   flex-shrink: 0;
+}
+
+.cv-check-answer-box {
+  margin-left: 2.25rem;
+  background: color-mix(in srgb, var(--green-soft) 28%, var(--paper-2));
+  border: 1px solid color-mix(in srgb, var(--green) 24%, var(--line-soft));
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.9rem;
+}
+
+.cv-check-answer-summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green);
+  user-select: none;
+}
+
+.cv-check-answer-body {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  white-space: pre-line;
 }
 
 /* Recommended Jobs Tab */

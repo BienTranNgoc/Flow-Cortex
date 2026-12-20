@@ -47,14 +47,17 @@ public class CvCheckService {
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
             OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses, rewrittenBullets,
-              interviewQuestions) strictly in %s.
+              interviewQuestions[].question, interviewQuestions[].suggestedAnswer) strictly in %s.
             strengths: 3-5 concrete strong points backed by evidence in the CV.
             weaknesses: 3-5 specific weaknesses or gaps referencing the international standards above.
             missingKeywords: 4-8 important industry keywords or certifications that would elevate this CV.
             rewrittenBullets: Select up to 5 weak, passive, or vague bullets in the CV and rewrite them
               in Google XYZ / STAR style with strong action verbs (never fabricate fake numbers).
             interviewQuestions: 5-8 insightful technical and behavioral interview questions hiring
-              managers will likely ask based on this CV.
+              managers will likely ask based on this CV. Each item must have:
+              - question: The interview question.
+              - suggestedAnswer: Concise, practical answer guidance (2-4 sentences or STAR talking points)
+                grounded strictly in the candidate's actual CV experience (never fabricate fake metrics).
             jobProfile: Extract the candidate's target job search profile from the CV:
             - primaryRole: Concise standard job title (e.g. "Java Backend Developer", "Frontend React Engineer").
             - seniority: Estimated level ("Intern", "Fresher", "Junior", "Middle", "Senior", or "Lead").
@@ -65,7 +68,8 @@ public class CvCheckService {
             %s
 
             FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in strengths, weaknesses,
-            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            rewrittenBullets[].improved, interviewQuestions[].question, and
+            interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
             Do NOT reply in English if %s is Vietnamese.
             """;
 
@@ -107,8 +111,8 @@ public class CvCheckService {
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
             OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses, rewrittenBullets,
-              interviewQuestions, jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements)
-              strictly in %s.
+              interviewQuestions[].question, interviewQuestions[].suggestedAnswer, jdFit.summary,
+              jdFit.matchedRequirements, jdFit.missingRequirements) strictly in %s.
             jdFit: Direct hiring verdict for this CV against the JD:
             - level: "STRONG_FIT" (overallScore >= 75 and meets must-haves), "MODERATE_FIT" (60-74 or minor
               gaps), or "WEAK_FIT" (< 60 or missing core must-have requirements).
@@ -121,6 +125,11 @@ public class CvCheckService {
             rewrittenBullets: Rewrite up to 5 CV bullets in Google XYZ / STAR style tailored to this JD
               (never fabricate fake numbers).
             interviewQuestions: 5-8 targeted technical and behavioral questions probing JD fit and gaps.
+              Each item must have:
+              - question: The interview question.
+              - suggestedAnswer: Concise, practical answer guidance (2-4 sentences or STAR talking points)
+                grounded in the candidate's actual CV experience and addressing any JD gap constructively
+                (never fabricate fake experience or metrics).
             jobProfile: Extract primaryRole, seniority, topSkills (4-6 skills), and location from the CV.
 
             <<<CANDIDATE_CV>>>
@@ -133,7 +142,8 @@ public class CvCheckService {
 
             FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in notCvReason, notJdReason,
             jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
-            rewrittenBullets[].improved, and interviewQuestions MUST be written strictly in %s.
+            rewrittenBullets[].improved, interviewQuestions[].question, and
+            interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
             Do NOT reply in English if %s is Vietnamese.
             """;
 
@@ -151,7 +161,8 @@ public class CvCheckService {
             "missingKeywords":{"type":"array","items":{"type":"string"}},
             "rewrittenBullets":{"type":"array","items":{"type":"object","required":["original","improved"],
             "properties":{"original":{"type":"string"},"improved":{"type":"string"}}}},
-            "interviewQuestions":{"type":"array","items":{"type":"string"}},
+            "interviewQuestions":{"type":"array","items":{"type":"object","required":["question","suggestedAnswer"],
+            "properties":{"question":{"type":"string"},"suggestedAnswer":{"type":"string"}}}},
             "jobProfile":{"type":"object","required":["primaryRole","seniority","topSkills","location"],
             "properties":{"primaryRole":{"type":"string"},"seniority":{"type":"string"},
             "topSkills":{"type":"array","items":{"type":"string"}},"location":{"type":"string"}}}}}
@@ -179,7 +190,8 @@ public class CvCheckService {
             "missingKeywords":{"type":"array","items":{"type":"string"}},
             "rewrittenBullets":{"type":"array","items":{"type":"object","required":["original","improved"],
             "properties":{"original":{"type":"string"},"improved":{"type":"string"}}}},
-            "interviewQuestions":{"type":"array","items":{"type":"string"}},
+            "interviewQuestions":{"type":"array","items":{"type":"object","required":["question","suggestedAnswer"],
+            "properties":{"question":{"type":"string"},"suggestedAnswer":{"type":"string"}}}},
             "jobProfile":{"type":"object","required":["primaryRole","seniority","topSkills","location"],
             "properties":{"primaryRole":{"type":"string"},"seniority":{"type":"string"},
             "topSkills":{"type":"array","items":{"type":"string"}},"location":{"type":"string"}}}}}
@@ -222,8 +234,8 @@ public class CvCheckService {
         String outputLang = CvDeterministicAuditor.isEnglish(lang)
                 ? "English"
                 : "Vietnamese (Tiếng Việt — even if the CV and JD are written in English, every summary, "
-                        + "matched/missing requirement, strength, weakness, rewritten bullet, and interview question "
-                        + "MUST be in natural Vietnamese)";
+                        + "matched/missing requirement, strength, weakness, rewritten bullet, interview question, "
+                        + "and suggested answer MUST be in natural Vietnamese)";
         String promptCv = neutraliseMarkers(CvPiiMasker.mask(cvText));
         String prompt = hasJd
                 ? JD_PROMPT.formatted(outputLang, outputLang, outputLang, promptCv,

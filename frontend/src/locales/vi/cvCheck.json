@@ -166,6 +166,7 @@
     "empty": "Không có gợi ý viết lại nào."
   },
   "interview": {
+    "suggestedAnswer": "Gợi ý trả lời",
     "empty": "Không có câu hỏi phỏng vấn nào."
   },
   "error": {

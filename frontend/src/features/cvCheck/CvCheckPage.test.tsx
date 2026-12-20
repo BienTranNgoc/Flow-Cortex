@@ -36,7 +36,13 @@ const MOCK_REPORT: CvCheckReport = {
       improved: 'Thiết kế cơ chế caching đa tầng với Redis, giảm độ trễ API từ 450ms xuống 120ms (giảm 73%)',
     },
   ],
-  interviewQuestions: ['Bạn đã giải quyết vấn đề cache stampede hoặc cache invalidation trong Redis như thế nào?'],
+  interviewQuestions: [
+    {
+      question: 'Bạn đã giải quyết vấn đề cache stampede hoặc cache invalidation trong Redis như thế nào?',
+      suggestedAnswer:
+        'Trình bày cách bạn thiết kế TTL kèm cơ chế mutex/singleflight hoặc cache-aside cho danh mục sản phẩm giúp giảm độ trễ từ 450ms xuống 120ms.',
+    },
+  ],
   jobProfile: {
     primaryRole: 'Java Backend Developer',
     seniority: 'Middle',
@@ -160,6 +166,13 @@ describe('CvCheckPage', () => {
     expect(screen.getByText('Google XYZ · Harvard OCS · SHRM ATS')).toBeInTheDocument();
     expect(screen.getByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
     expect(screen.getByText(/Thành thạo Java và Spring Boot/i)).toBeInTheDocument();
+
+    const interviewTab = screen.getByRole('button', {
+      name: /Dự đoán câu hỏi phỏng vấn|Predicted Interview Questions/i,
+    });
+    await user.click(interviewTab);
+    expect(await screen.findByText(/cache stampede/i)).toBeInTheDocument();
+    expect(screen.getByText(/450ms xuống 120ms/i)).toBeInTheDocument();
 
     const jobsTab = screen.getByRole('button', { name: /Việc làm phù hợp|Matching Jobs/i });
     await user.click(jobsTab);

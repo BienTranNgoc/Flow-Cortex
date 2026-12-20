@@ -301,6 +301,73 @@ class CvCheckServiceTest {
                 .isEqualTo(new Outcome.Refused(Refusal.INVALID_JD, null));
     }
 
+    @Test
+    void requestsAndPreservesInterviewQuestionsWithSuggestedAnswers() {
+        List<LlmSlotRequest> requests = new ArrayList<>();
+        String structuredAnswer = """
+                {
+                  "isCv": true,
+                  "overallScore": 84,
+                  "interviewQuestions": [
+                    {
+                      "question": "How did you cut API latency by 50%?",
+                      "suggestedAnswer": "Walk through the Redis caching layer and PostgreSQL indexing you built at ABC Corp."
+                    }
+                  ]
+                }
+                """;
+        LlmSlots capturing = new LlmSlots() {
+            @Override
+            public LlmJsonResult generateJson(LlmSlotRequest request) {
+                requests.add(request);
+                return new LlmJsonResult.Answered(structuredAnswer, "m", 1, 1);
+            }
+
+            @Override
+            public com.flowcortex.llm.api.LlmSpeechResult speak(String slot, String text, String voice) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Duration jsonWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public Duration speechWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
+                return true;
+            }
+        };
+
+        CvCheckService service = new CvCheckService(capturing);
+        Outcome standalone = service.check(SAMPLE_CV);
+        Outcome withJd = service.check(SAMPLE_CV, SAMPLE_JD);
+
+        assertThat(requests).hasSize(2).allSatisfy(req -> {
+            assertThat(req.responseSchemaJson()).contains("\"question\"", "\"suggestedAnswer\"");
+            assertThat(req.userText()).contains("suggestedAnswer");
+        });
+        assertThat(standalone).isInstanceOfSatisfying(Outcome.Report.class, r -> {
+            var q = r.report().path("interviewQuestions").get(0);
+            assertThat(q.path("question").asString()).isEqualTo("How did you cut API latency by 50%?");
+            assertThat(q.path("suggestedAnswer").asString()).contains("Redis caching");
+        });
+        assertThat(withJd).isInstanceOfSatisfying(Outcome.Report.class, r -> {
+            var q = r.report().path("interviewQuestions").get(0);
+            assertThat(q.path("suggestedAnswer").asString()).contains("PostgreSQL indexing");
+        });
+    }
+
     @org.junit.jupiter.api.Nested
     class RedTeamingAndSecurity {
 

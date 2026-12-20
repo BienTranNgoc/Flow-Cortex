@@ -19,6 +19,7 @@ import {
 } from './cvCheckFormat';
 import type {
   CvCheckReport,
+  CvInterviewQuestionItem,
   CvJdFit,
   JobRecommendationsResponse,
 } from './cvCheckTypes';
@@ -437,6 +438,19 @@ function CvJobsTab({
   );
 }
 
+function normalizeInterviewQuestion(item: CvInterviewQuestionItem): {
+  question: string;
+  suggestedAnswer: string;
+} {
+  if (typeof item === 'string') {
+    return { question: item, suggestedAnswer: '' };
+  }
+  return {
+    question: item.question,
+    suggestedAnswer: item.suggestedAnswer ?? '',
+  };
+}
+
 export function CvDetailedTabs({
   report,
   activeTab,
@@ -577,12 +591,25 @@ export function CvDetailedTabs({
           <div className="cv-check-tab-panel">
             <div className="cv-check-questions-list">
               {report.interviewQuestions?.length ? (
-                report.interviewQuestions.map((q, idx) => (
-                  <div key={q} className="cv-check-question-card">
-                    <span className="cv-check-question-num">{idx + 1}</span>
-                    <span>{q}</span>
-                  </div>
-                ))
+                report.interviewQuestions.map((raw, idx) => {
+                  const item = normalizeInterviewQuestion(raw);
+                  return (
+                    <div key={item.question} className="cv-check-question-card">
+                      <div className="cv-check-question-head">
+                        <span className="cv-check-question-num">{idx + 1}</span>
+                        <span className="cv-check-question-text">{item.question}</span>
+                      </div>
+                      {item.suggestedAnswer && (
+                        <details className="cv-check-answer-box" open>
+                          <summary className="cv-check-answer-summary">
+                            {t('cvCheck.interview.suggestedAnswer', 'Gợi ý trả lời')}
+                          </summary>
+                          <p className="cv-check-answer-body">{item.suggestedAnswer}</p>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 <p>{t('cvCheck.interview.empty', 'Không có câu hỏi phỏng vấn nào.')}</p>
               )}

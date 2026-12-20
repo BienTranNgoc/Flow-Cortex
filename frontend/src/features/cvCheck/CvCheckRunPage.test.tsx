@@ -137,7 +137,13 @@ describe('CvCheckRunPage', () => {
             strengths: ['Strong Spring Boot experience'],
             weaknesses: ['Add more metrics'],
             rewrittenBullets: [],
-            interviewQuestions: ['Explain PostgreSQL MVCC'],
+            interviewQuestions: [
+              {
+                question: 'Explain PostgreSQL MVCC',
+                suggestedAnswer: 'Describe snapshot isolation and how you tuned queries in your Java services.',
+              },
+              'Legacy plain-string question',
+            ],
             jobProfile: {
               primaryRole: 'Java Backend Engineer',
               seniority: 'Senior',
@@ -158,6 +164,10 @@ describe('CvCheckRunPage', () => {
 
     await user.click(screen.getByRole('button', { name: /phỏng vấn|interview/i }));
     expect(await screen.findByText('Explain PostgreSQL MVCC')).toBeInTheDocument();
+    expect(
+      screen.getByText('Describe snapshot isolation and how you tuned queries in your Java services.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Legacy plain-string question')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /việc làm|jobs/i }));
     expect(await screen.findByText('Senior Java Engineer')).toBeInTheDocument();
