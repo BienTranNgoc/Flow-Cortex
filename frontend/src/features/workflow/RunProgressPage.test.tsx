@@ -2571,9 +2571,10 @@ describe('RunProgressPage', () => {
 
       await user.click(details);
       expect(details).toHaveAttribute('aria-expanded', 'true');
-      const inputs = screen.getByText('Input', { selector: 'summary' });
-      expect(inputs.closest('details')).not.toHaveAttribute('open');
+      const inputs = screen.getByRole('button', { name: 'Input' });
+      expect(inputs).toHaveAttribute('aria-expanded', 'false');
       await user.click(inputs);
+      expect(inputs).toHaveAttribute('aria-expanded', 'true');
       const briefBanner = screen.getByRole('region', { name: 'Product brief' });
       expect(await within(briefBanner).findByAltText('Input image 1')).toHaveAttribute(
         'src',
@@ -2604,7 +2605,11 @@ describe('RunProgressPage', () => {
       ).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: /Write script/ }));
-      expect(within(screen.getByRole('region', { name: 'Write script' })).getByText('Short catchy opening for the bottle.')).toBeInTheDocument();
+      const scriptRegion = screen.getByRole('region', { name: 'Write script' });
+      expect(within(scriptRegion).getByText('Short catchy opening for the bottle.')).toBeInTheDocument();
+      expect(
+        within(scriptRegion).queryByRole('button', { name: /Edit result/i }),
+      ).not.toBeInTheDocument();
 
       // Step 3 displays 2-scene storyboard prompts cleanly.
       await user.click(screen.getByRole('button', { name: /Storyboard/ }));

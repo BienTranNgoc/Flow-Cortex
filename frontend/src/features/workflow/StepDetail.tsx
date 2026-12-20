@@ -268,7 +268,6 @@ export function CompletedAdVideoStepDetail({
         {!isApproval && !isRender && !script && !storyboard && artifacts.length === 0 && (
           <p className="step-result-pending">{t('workflow.run.noStepPreview')}</p>
         )}
-        <StepEditPanel runId={runId} step={step} />
       </div>
     </section>
   );
@@ -404,7 +403,9 @@ export function StepDetail({
           isAdVideo &&
           shownOutput && <StepOutput output={shownOutput} hideRaw />
         )}
-        <StepEditPanel runId={runId} step={step} />
+        {!(isAdVideo && runStatus === 'completed') && (
+          <StepEditPanel runId={runId} step={step} />
+        )}
         {status === 'completed' && !isAdVideo && details && stepOrder !== undefined && (
           <StepDownloads
             runId={runId}

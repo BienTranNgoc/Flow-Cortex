@@ -21,6 +21,11 @@ import { useRefreshOnboardingOnCompletion } from '../onboarding/useFirstResultCl
 import './WorkflowPages.css';
 import './ad-video/AdVideoStudio.css';
 import { Pipeline } from './Pipeline';
+import { AdVideoCompletedInputs } from './ad-video/AdVideoCompletedInputs';
+import {
+  AD_VIDEO_COMPLETION_DELAY_MS,
+  AdVideoCompletionBanner,
+} from './ad-video/AdVideoCompletionBanner';
 import { ProductBriefBanner } from './ad-video/ProductBriefBanner';
 import { AdVideoRunHeader } from './ad-video/AdVideoRunHeader';
 import { AdVideoShowcaseCard } from './ad-video/AdVideoShowcaseCard';
@@ -264,6 +269,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const panelRef = useRef<HTMLElement>(null);
   const inputPanelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const completionBannerRef = useRef<HTMLElement>(null);
+  const focusAfterTransitionRef = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useRunCanvasWide();
@@ -271,9 +278,14 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const [choice, setChoice] = useState<StepChoice>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [completedStepId, setCompletedStepId] = useState<string>();
+  const [sawActiveRun, setSawActiveRun] = useState(() => run.status !== 'completed');
+  const [completionTransitionDone, setCompletionTransitionDone] = useState(false);
   const steps = run.steps ?? [];
   if (choice && choiceTakenBack(steps, run.status, choice)) {
     setChoice(undefined);
+  }
+  if (run.status && run.status !== 'completed' && !sawActiveRun) {
+    setSawActiveRun(true);
   }
 
   const asksForFocus = isFocusRequest(location.state);
@@ -297,7 +309,30 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const isAdVideo = isAdVideoRun(run, capabilitiesQuery.data?.adVideoWorkflowId);
   const finalVideo =
     isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
-  const selected = finalVideo
+  const celebratingCompletion = Boolean(finalVideo) && sawActiveRun && !completionTransitionDone;
+  const showFinalShowcase = Boolean(finalVideo) && !celebratingCompletion;
+
+  useEffect(() => {
+    if (!celebratingCompletion) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (completionBannerRef.current?.contains(document.activeElement)) {
+        focusAfterTransitionRef.current = true;
+      }
+      setCompletionTransitionDone(true);
+    }, AD_VIDEO_COMPLETION_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [celebratingCompletion]);
+
+  useEffect(() => {
+    if (showFinalShowcase && focusAfterTransitionRef.current) {
+      focusAfterTransitionRef.current = false;
+      headingRef.current?.focus();
+    }
+  }, [showFinalShowcase]);
+
+  const selected = showFinalShowcase
     ? steps.find((step) => stepKey(step) === completedStepId)
     : selectedStep(steps, run.status, choice);
   const isMcTemplate = isMcAdVideoRun(run);
@@ -343,7 +378,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   });
 
   const onSelect = (stepId: string) => {
-    if (finalVideo) {
+    if (showFinalShowcase) {
       const opening = shownKey !== stepId;
       scrollPending.current = opening;
       setCompletedStepId(opening ? stepId : undefined);
@@ -420,9 +455,9 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       steps={pipelineSteps}
       selectedId={shownKey}
       onSelect={onSelect}
-      panelId={finalVideo && !selected ? undefined : panelId}
+      panelId={showFinalShowcase && !selected ? undefined : panelId}
       inputSelectable={!isAdVideo}
-      compact={Boolean(finalVideo)}
+      compact={showFinalShowcase}
     />
   );
   const pipeline = (
@@ -431,8 +466,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       runStatus={run.status}
       selectedId={selected && stepKey(selected)}
       onSelect={onSelect}
-      panelId={finalVideo && !selected ? undefined : panelId}
-      showHint={!finalVideo}
+      panelId={showFinalShowcase && !selected ? undefined : panelId}
+      showHint={!showFinalShowcase}
     />
   );
 
@@ -453,11 +488,11 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       isAdVideo={isAdVideo}
       headingRef={headingRef}
       stopButton={stopButton}
-      showAdVideoProgress={!finalVideo}
+      showAdVideoProgress={!showFinalShowcase}
     />
   );
 
-  if (finalVideo) {
+  if (showFinalShowcase && finalVideo) {
     return (
       <div className="pv-run-shell">
         {header}
@@ -509,11 +544,13 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
                   ) : (
                     <p className="run-canvas__hint pv-completed-step-hint">{t('workflow.pipeline.hint')}</p>
                   )}
-                  <details className="pv-completed-inputs">
-                    <summary>{t('workflow.inputPanel.title')}</summary>
-                    {fileName && <p className="run-file">{t('workflow.file', { name: fileName })}</p>}
-                    {inputs}
-                  </details>
+                  <AdVideoCompletedInputs
+                    runId={runId}
+                    brief={brief}
+                    isMcTemplate={isMcTemplate}
+                    steps={steps}
+                    fileName={fileName}
+                  />
                 </>
               )}
             </div>
@@ -527,6 +564,16 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   return (
     <div className={isAdVideo ? 'pv-run-shell' : undefined}>
       {header}
+      {celebratingCompletion && (
+        <AdVideoCompletionBanner
+          bannerRef={completionBannerRef}
+          stepCount={steps.length}
+          onViewNow={() => {
+            focusAfterTransitionRef.current = true;
+            setCompletionTransitionDone(true);
+          }}
+        />
+      )}
       <div role="status" className="visually-hidden">
         {announced}
       </div>
@@ -611,5 +658,5 @@ export function RunProgressPage() {
       />
     );
   }
-  return <RunView run={runQuery.data} runId={runId} workflowId={workflowId} />;
+  return <RunView key={runId} run={runQuery.data} runId={runId} workflowId={workflowId} />;
 }
