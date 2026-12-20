@@ -68,7 +68,6 @@ describe('batches accessibility and layout', () => {
 
   it('lets the rows table container scroll sideways, focusable by keyboard and named', async () => {
     expect(ruleOf(css, '.batch-rows__scroll')).toContain('overflow-x: auto;');
-    expect(ruleOf(css, '.batch-page__scroll')).toContain('overflow-x: auto;');
     stubApi({
       [`GET ${ONE_URL}`]: { status: 200, body: batch() },
       [`GET ${ROWS_URL}`]: pageOf([row(0)], 1, 0, 50),
@@ -90,8 +89,7 @@ describe('batches accessibility and layout', () => {
       '.batch-entry',
       '.batch-actions',
       '.batch-tabs',
-      '.batch-page__row',
-      '.batch-page__filters',
+      '.batch-page__main',
       '.batch-pager',
       '.batch-detail__head',
       '.batch-counts',

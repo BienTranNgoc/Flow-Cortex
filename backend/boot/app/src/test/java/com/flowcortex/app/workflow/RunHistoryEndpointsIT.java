@@ -60,8 +60,8 @@ class RunHistoryEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     record UsageView(
-            int days, String from, String to, long runs, long failed, double failureRate, Long creditsSpent,
-            Long balance, List<DayView> series, List<TopView> topWorkflows) {
+            int days, String from, String to, long runs, long completed, long failed, double failureRate,
+            Long creditsSpent, Long balance, List<DayView> series, List<TopView> topWorkflows) {
     }
 
     record ProblemView(int status, String detail, Map<String, String> errors) {
@@ -303,6 +303,7 @@ class RunHistoryEndpointsIT extends AbstractWorkflowHttpIT {
 
         assertThat(usage.days()).isEqualTo(30);
         assertThat(usage.runs()).as("the deleted run still counts, the 60-day-old one is outside").isEqualTo(4);
+        assertThat(usage.completed()).as("the deleted completed run still counts").isEqualTo(3);
         assertThat(usage.failed()).isEqualTo(1);
         assertThat(usage.failureRate()).isEqualTo(25.0);
         assertThat(usage.creditsSpent()).isNull();

@@ -32,7 +32,7 @@ Slice này bổ sung ở backend cờ `schedules` (cuối thân `FeaturesRespons
 ## UC-WF-SCH-04 — Xem mọi lịch của mình
 
 - **Tác nhân** — Thành viên.
-- **Luồng chính** — Trang `/runs/schedules` (qua `SchedulesFeatureGate`, cờ tắt thì chuyển về `/runs`) gửi `GET /api/v1/schedules?status=&page=&size=20`. Bộ lọc trạng thái gồm tất cả, `active`, `paused`. Mỗi dòng có tên workflow, tần suất, lần chạy tới, trạng thái, liên kết tới workflow và "Pause" hoặc "Resume". Liên kết tới trang nằm ở tiêu đề trang Run history, chỉ khi cờ bật; không có mục trong thanh bên.
+- **Luồng chính** — Chọn tab **Lịch chạy** trong thanh điều hướng **Lượt chạy & Vận hành** để mở `/runs/schedules`. Tab chỉ hiện khi cờ `schedules` bật. `SchedulesFeatureGate` chuyển về `/runs` nếu truy cập trực tiếp khi cờ tắt. Trang gửi `GET /api/v1/schedules?status=&page=&size=20`. Bộ lọc trạng thái gồm tất cả, `active`, `paused`. Mỗi thẻ có tên và liên kết tới workflow, giờ và tần suất chạy, lần chạy tới, trạng thái, lý do tạm dừng nếu có và nút **Tạm dừng** hoặc **Tiếp tục**.
 - **Quy tắc backend** — Chỉ trả lịch của người gọi mà workflow vẫn hiện với họ: workflow đã xóa hoặc không còn thấy bị ẩn khỏi danh sách và tổng, lịch vẫn được giữ và xuất hiện lại khi workflow hiện lại. Thứ tự: `active` theo lần chạy tới sớm nhất trước, rồi `paused`. `status` sai trả `400` với `errors.status`. Không có token trả `401`.
 
 ## Máy chủ chạy lịch

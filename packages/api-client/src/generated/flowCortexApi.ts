@@ -5158,6 +5158,7 @@ export interface UsageSummaryResponse {
   from: string;
   to: string;
   runs: number;
+  completed?: number;
   failed: number;
   failureRate: number;
   creditsSpent?: number;

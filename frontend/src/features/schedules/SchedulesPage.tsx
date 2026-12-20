@@ -4,13 +4,21 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
-import { PageHeading } from '../../app/PageHeading';
+import { PageContainer } from '../../app/layout/PageContainer';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
+import { formatNumber } from '../../lib/format';
+import { activeLocale } from '../../lib/i18n';
+import { RunsHubHeader } from '../runHistory/RunsHubHeader';
 import { scheduleProblem } from './errorMap';
 import { PauseReasonLine } from './PauseReasonLine';
 import { formatNextRun } from './schedulePanelRules';
-import { SCHEDULES_PAGE_SIZE, scheduleKeys, useMySchedules, useToggleScheduleStatus } from './useSchedules';
+import {
+  SCHEDULES_PAGE_SIZE,
+  scheduleKeys,
+  useMySchedules,
+  useToggleScheduleStatus,
+} from './useSchedules';
 import './schedules.css';
 
 type Filter = 'all' | ListSchedulesStatus;
@@ -74,9 +82,9 @@ export function SchedulesPage() {
   }
 
   return (
-    <div className="sched-page">
-      <PageHeading title={t('schedules.page.title')} lede={t('schedules.page.lede')} />
-      <div className="sched-page__filters">
+    <PageContainer variant="directory" className="sched-page">
+      <RunsHubHeader page="schedules" />
+      <div className="page-toolbar runs-hub-toolbar">
         <div className="sched-field">
           <label htmlFor={filterId}>{t('schedules.page.filter')}</label>
           <select
@@ -98,6 +106,11 @@ export function SchedulesPage() {
             ))}
           </select>
         </div>
+        {data && (
+          <p className="runs-hub-toolbar__count">
+            {t('runHistory.page.total', { n: formatNumber(data.total, activeLocale()) })}
+          </p>
+        )}
       </div>
       {problem && (
         <p role="alert" className="sched-error">
@@ -129,13 +142,13 @@ export function SchedulesPage() {
           />
         )}
         {data && data.items.length > 0 && (
-          <div className="sched-page__scroll">
-            <ul className="sched-page__list">
-              {data.items.map((item) => {
-                const next = formatNextRun(item.nextRunLocal);
-                const paused = item.status === 'paused';
-                return (
-                  <li key={item.id} className="sched-page__row">
+          <ul className="sched-page__list">
+            {data.items.map((item) => {
+              const next = formatNextRun(item.nextRunLocal);
+              const paused = item.status === 'paused';
+              return (
+                <li key={item.id} className="page-card sched-page__row">
+                  <div className="sched-page__content">
                     <div className="sched-page__main">
                       <Link
                         className="sched-link sched-page__name"
@@ -148,29 +161,35 @@ export function SchedulesPage() {
                         {t(`schedules.status.${item.status}`)}
                       </span>
                     </div>
-                    <p className="sched-page__when">{whenText(item, t)}</p>
-                    <p className="sched-page__next">
-                      {paused || !next
-                        ? t('schedules.page.noNextRun')
-                        : t('schedules.summary.nextRun', { when: next, timezone: item.timezone })}
-                    </p>
-                    <PauseReasonLine status={item.status} reason={item.pauseReason} className="sched-pause-reason" />
-                    <div className="sched-actions">
-                      <button
-                        type="button"
-                        className="sched-btn"
-                        disabled={pendingId === item.id}
-                        aria-busy={pendingId === item.id}
-                        onClick={() => flip(item)}
-                      >
-                        {t(paused ? 'schedules.summary.resume' : 'schedules.summary.pause')}
-                      </button>
+                    <div className="sched-page__timing">
+                      <p>{whenText(item, t)}</p>
+                      <p>
+                        {paused || !next
+                          ? t('schedules.page.noNextRun')
+                          : t('schedules.summary.nextRun', { when: next, timezone: item.timezone })}
+                      </p>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                    <PauseReasonLine
+                      status={item.status}
+                      reason={item.pauseReason}
+                      className="sched-pause-reason"
+                    />
+                  </div>
+                  <div className="sched-actions">
+                    <button
+                      type="button"
+                      className={paused ? 'sched-btn sched-btn--primary' : 'sched-btn'}
+                      disabled={pendingId === item.id}
+                      aria-busy={pendingId === item.id}
+                      onClick={() => flip(item)}
+                    >
+                      {t(paused ? 'schedules.summary.resume' : 'schedules.summary.pause')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
       {data && pages > 1 && (
@@ -194,6 +213,6 @@ export function SchedulesPage() {
           </button>
         </nav>
       )}
-    </div>
+    </PageContainer>
   );
 }

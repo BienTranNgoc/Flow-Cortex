@@ -22762,6 +22762,9 @@ components:
         runs:
           type: integer
           format: int64
+        completed:
+          type: integer
+          format: int64
         failed:
           type: integer
           format: int64
