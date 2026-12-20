@@ -163,6 +163,19 @@
   "bullets": {
     "original": "[Original]:",
     "improved": "[Suggested STAR]:",
+    "reason": "Why revise:",
+    "accept": "Accept",
+    "accepted": "Accepted",
+    "dismiss": "Dismiss",
+    "dismissed": "Dismissed",
+    "edit": "Edit",
+    "editLabel": "Edit suggested bullet",
+    "save": "Save",
+    "cancel": "Cancel",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyAccepted": "Copy accepted revisions",
+    "acceptedCount": "Accepted {{accepted}} / {{total}} revisions",
     "empty": "No rewritten bullet suggestions available."
   },
   "interview": {

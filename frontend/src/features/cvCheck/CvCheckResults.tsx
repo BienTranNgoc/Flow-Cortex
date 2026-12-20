@@ -3,13 +3,18 @@ import {
   ArrowsClockwise,
   Briefcase,
   Buildings,
+  Check,
   CheckCircle,
+  Copy,
   FileText,
   MapPin,
+  PencilSimple,
   Sparkle,
   WarningCircle,
+  X,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
+import { useEffect, useRef, useState } from 'react';
 import {
   type ActiveTab,
   DEFAULT_RUBRIC_NAME,
@@ -18,6 +23,7 @@ import {
   specificErrorMessage,
 } from './cvCheckFormat';
 import type {
+  CvCheckBullet,
   CvCheckReport,
   CvInterviewQuestionItem,
   CvJdFit,
@@ -438,6 +444,243 @@ function CvJobsTab({
   );
 }
 
+type BulletDecision = 'accepted' | 'dismissed';
+
+const BULLET_CARD_STATE_CLASS: Readonly<Record<BulletDecision, string>> = {
+  accepted: 'cv-check-bullet-card--accepted',
+  dismissed: 'cv-check-bullet-card--dismissed',
+};
+
+function CvBulletsTab({
+  bullets,
+  t,
+}: Readonly<{ bullets: readonly CvCheckBullet[]; t: TFunction }>) {
+  const [drafts, setDrafts] = useState<Readonly<Record<number, string>>>({});
+  const [decisions, setDecisions] = useState<Readonly<Record<number, BulletDecision>>>({});
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editValue, setEditValue] = useState('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setDrafts({});
+    setDecisions({});
+    setEditingIdx(null);
+    setEditValue('');
+  }, [bullets]);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const copyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {
+      return;
+    }
+    setCopiedKey(key);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1800);
+  };
+
+  const toggleDecision = (idx: number, next: BulletDecision) => {
+    setDecisions((prev) => {
+      if (prev[idx] === next) {
+        const copy = { ...prev };
+        delete copy[idx];
+        return copy;
+      }
+      return { ...prev, [idx]: next };
+    });
+  };
+
+  const startEdit = (idx: number, current: string) => {
+    setEditingIdx(idx);
+    setEditValue(current);
+  };
+
+  const saveEdit = (idx: number) => {
+    const trimmed = editValue.trim();
+    if (trimmed) {
+      setDrafts((prev) => ({ ...prev, [idx]: trimmed }));
+    }
+    setEditingIdx(null);
+  };
+
+  const acceptedTexts = bullets
+    .map((bullet, idx) => (decisions[idx] === 'accepted' ? (drafts[idx] ?? bullet.improved) : null))
+    .filter((value): value is string => value !== null);
+
+  if (!bullets.length) {
+    return (
+      <div className="cv-check-tab-panel">
+        <p>{t('cvCheck.bullets.empty', 'Không có gợi ý viết lại nào.')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cv-check-tab-panel">
+      <div className="cv-check-bullets-toolbar">
+        <span className="cv-check-bullets-count">
+          {t('cvCheck.bullets.acceptedCount', 'Đã chấp thuận {{accepted}} / {{total}} đề xuất', {
+            accepted: acceptedTexts.length,
+            total: bullets.length,
+          })}
+        </span>
+        <button
+          type="button"
+          className="cortex-btn cortex-btn--ghost cv-check-bullet-btn"
+          disabled={acceptedTexts.length === 0}
+          onClick={() => void copyText(acceptedTexts.map((line) => `- ${line}`).join('\n'), 'all')}
+        >
+          {copiedKey === 'all' ? (
+            <>
+              <Check size={14} aria-hidden="true" />
+              {t('cvCheck.bullets.copied', 'Đã sao chép')}
+            </>
+          ) : (
+            <>
+              <Copy size={14} aria-hidden="true" />
+              {t('cvCheck.bullets.copyAccepted', 'Sao chép các mục đã chấp thuận')}
+            </>
+          )}
+        </button>
+      </div>
+
+      <div className="cv-check-bullets-list">
+        {bullets.map((bullet, idx) => {
+          const decision = decisions[idx];
+          const currentText = drafts[idx] ?? bullet.improved;
+          const isEditing = editingIdx === idx;
+          const copyId = `bullet-${idx}`;
+          const cardStateClass = decision ? BULLET_CARD_STATE_CLASS[decision] : '';
+
+          return (
+            <div key={bullet.original} className={`cv-check-bullet-card ${cardStateClass}`}>
+              <div className="cv-check-bullet-card__head">
+                <div className="cv-check-bullet-meta">
+                  {bullet.section && (
+                    <span className="cv-check-bullet-section">{bullet.section}</span>
+                  )}
+                  {decision === 'accepted' && (
+                    <span className="cv-check-bullet-status cv-check-bullet-status--accepted">
+                      {t('cvCheck.bullets.accepted', 'Đã chấp thuận')}
+                    </span>
+                  )}
+                  {decision === 'dismissed' && (
+                    <span className="cv-check-bullet-status cv-check-bullet-status--dismissed">
+                      {t('cvCheck.bullets.dismissed', 'Đã bỏ qua')}
+                    </span>
+                  )}
+                </div>
+
+                <div className="cv-check-bullet-actions">
+                  <button
+                    type="button"
+                    className={`cv-check-bullet-action ${decision === 'accepted' ? 'is-active-accept' : ''}`}
+                    aria-pressed={decision === 'accepted'}
+                    onClick={() => toggleDecision(idx, 'accepted')}
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    {t('cvCheck.bullets.accept', 'Chấp thuận')}
+                  </button>
+                  <button
+                    type="button"
+                    className="cv-check-bullet-action"
+                    onClick={() => startEdit(idx, currentText)}
+                  >
+                    <PencilSimple size={14} aria-hidden="true" />
+                    {t('cvCheck.bullets.edit', 'Chỉnh sửa')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`cv-check-bullet-action ${decision === 'dismissed' ? 'is-active-dismiss' : ''}`}
+                    aria-pressed={decision === 'dismissed'}
+                    onClick={() => toggleDecision(idx, 'dismissed')}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    {t('cvCheck.bullets.dismiss', 'Bỏ qua')}
+                  </button>
+                  <button
+                    type="button"
+                    className="cv-check-bullet-action"
+                    onClick={() => void copyText(currentText, copyId)}
+                  >
+                    {copiedKey === copyId ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        {t('cvCheck.bullets.copied', 'Đã sao chép')}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} aria-hidden="true" />
+                        {t('cvCheck.bullets.copy', 'Sao chép')}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="cv-check-bullet-row cv-check-bullet-row--orig">
+                <strong>{t('cvCheck.bullets.original', '[Bản gốc]:')}</strong>
+                {bullet.original}
+              </div>
+
+              <div className="cv-check-bullet-row cv-check-bullet-row--improved">
+                <strong>{t('cvCheck.bullets.improved', '[Đề xuất STAR]:')}</strong>
+                {isEditing ? (
+                  <div className="cv-check-bullet-editor">
+                    <textarea
+                      className="cv-check-bullet-textarea"
+                      rows={3}
+                      aria-label={t('cvCheck.bullets.editLabel', 'Chỉnh sửa câu mô tả đề xuất')}
+                      value={editValue}
+                      onChange={(e) => setEditValue(e.target.value)}
+                    />
+                    <div className="cv-check-bullet-editor__actions">
+                      <button
+                        type="button"
+                        className="cortex-btn cortex-btn--primary cv-check-bullet-btn"
+                        onClick={() => saveEdit(idx)}
+                      >
+                        {t('cvCheck.bullets.save', 'Lưu')}
+                      </button>
+                      <button
+                        type="button"
+                        className="cortex-btn cortex-btn--ghost cv-check-bullet-btn"
+                        onClick={() => setEditingIdx(null)}
+                      >
+                        {t('cvCheck.bullets.cancel', 'Hủy')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  currentText
+                )}
+              </div>
+
+              {bullet.reason && (
+                <div className="cv-check-bullet-reason">
+                  <strong>{t('cvCheck.bullets.reason', 'Lý do sửa:')}</strong> {bullet.reason}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function normalizeInterviewQuestion(item: CvInterviewQuestionItem): {
   question: string;
   suggestedAnswer: string;
@@ -565,26 +808,7 @@ export function CvDetailedTabs({
         )}
 
         {activeTab === 'bullets' && (
-          <div className="cv-check-tab-panel">
-            <div className="cv-check-bullets-list">
-              {report.rewrittenBullets?.length ? (
-                report.rewrittenBullets.map((bullet) => (
-                  <div key={bullet.original} className="cv-check-bullet-card">
-                    <div className="cv-check-bullet-row cv-check-bullet-row--orig">
-                      <strong>{t('cvCheck.bullets.original', '[Bản gốc]:')}</strong>
-                      {bullet.original}
-                    </div>
-                    <div className="cv-check-bullet-row cv-check-bullet-row--improved">
-                      <strong>{t('cvCheck.bullets.improved', '[Đề xuất STAR]:')}</strong>
-                      {bullet.improved}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p>{t('cvCheck.bullets.empty', 'Không có gợi ý viết lại nào.')}</p>
-              )}
-            </div>
-          </div>
+          <CvBulletsTab bullets={report.rewrittenBullets ?? []} t={t} />
         )}
 
         {activeTab === 'interview' && (

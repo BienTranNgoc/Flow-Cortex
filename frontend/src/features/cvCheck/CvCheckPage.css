@@ -754,6 +754,31 @@
 }
 
 /* Bullet STAR Rewriting */
+.cv-check-bullets-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.65rem 1rem;
+  background: var(--paper-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.cv-check-bullets-count {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.cv-check-bullet-btn {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  gap: 0.35rem;
+}
+
 .cv-check-bullets-list {
   display: flex;
   flex-direction: column;
@@ -765,6 +790,102 @@
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--paper-2);
+  transition: border-color var(--dur-quick) ease, opacity var(--dur-quick) ease;
+}
+
+.cv-check-bullet-card--accepted {
+  border-color: var(--green);
+}
+
+.cv-check-bullet-card--dismissed {
+  opacity: 0.6;
+}
+
+.cv-check-bullet-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.cv-check-bullet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cv-check-bullet-section {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cv-check-bullet-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.cv-check-bullet-status--accepted {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.cv-check-bullet-status--dismissed {
+  background: var(--paper-3);
+  color: var(--ink-4);
+}
+
+.cv-check-bullet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cv-check-bullet-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  color: var(--ink-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-quick) ease, border-color var(--dur-quick) ease, color var(--dur-quick) ease;
+}
+
+.cv-check-bullet-action:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.cv-check-bullet-action.is-active-accept {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.cv-check-bullet-action.is-active-dismiss {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .cv-check-bullet-row {
@@ -792,6 +913,51 @@
 .cv-check-bullet-row--improved strong {
   color: var(--green);
   margin-right: 0.5rem;
+}
+
+.cv-check-bullet-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.cv-check-bullet-textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.7rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--input-text);
+  background: var(--input-bg);
+}
+
+.cv-check-bullet-textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.cv-check-bullet-editor__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cv-check-bullet-reason {
+  padding: 0.65rem 1.25rem;
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper-2);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.cv-check-bullet-reason strong {
+  color: var(--ink-2);
 }
 
 /* Interview Questions */

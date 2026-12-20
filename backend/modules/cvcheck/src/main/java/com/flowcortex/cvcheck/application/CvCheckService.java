@@ -46,13 +46,20 @@ public class CvCheckService {
             overallScore: Weighted score (0-100) using
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
-            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses, rewrittenBullets,
+            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses,
+              rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
               interviewQuestions[].question, interviewQuestions[].suggestedAnswer) strictly in %s.
             strengths: 3-5 concrete strong points backed by evidence in the CV.
             weaknesses: 3-5 specific weaknesses or gaps referencing the international standards above.
             missingKeywords: 4-8 important industry keywords or certifications that would elevate this CV.
-            rewrittenBullets: Select up to 5 weak, passive, or vague bullets in the CV and rewrite them
-              in Google XYZ / STAR style with strong action verbs (never fabricate fake numbers).
+            rewrittenBullets: Select up to 5 weak, passive, or vague bullets in the CV and propose
+              actionable CV revisions. Each item must have:
+              - section: The CV section where this bullet belongs (e.g. "Kinh nghiệm làm việc",
+                "Dự án", "Tóm tắt năng lực" or English equivalent).
+              - original: The original bullet or sentence from the CV.
+              - improved: Rewritten in Google XYZ / STAR style with strong action verbs (never
+                fabricate fake numbers; use placeholders like [X%%] if a metric is missing).
+              - reason: 1 concise sentence explaining what was weak and how this revision helps.
             interviewQuestions: 5-8 insightful technical and behavioral interview questions hiring
               managers will likely ask based on this CV. Each item must have:
               - question: The interview question.
@@ -68,8 +75,9 @@ public class CvCheckService {
             %s
 
             FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in strengths, weaknesses,
-            rewrittenBullets[].improved, interviewQuestions[].question, and
-            interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
+            rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
+            interviewQuestions[].question, and interviewQuestions[].suggestedAnswer MUST be written
+            strictly in %s.
             Do NOT reply in English if %s is Vietnamese.
             """;
 
@@ -110,7 +118,8 @@ public class CvCheckService {
             overallScore: Weighted JD-fit score (0-100) using
               0.30*experienceImpact + 0.25*hardSkills + 0.20*atsCompliance
               + 0.15*domainRelevance + 0.10*softSkills.
-            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses, rewrittenBullets,
+            OUTPUT LANGUAGE REQUIREMENT: Write ALL text fields (strengths, weaknesses,
+              rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
               interviewQuestions[].question, interviewQuestions[].suggestedAnswer, jdFit.summary,
               jdFit.matchedRequirements, jdFit.missingRequirements) strictly in %s.
             jdFit: Direct hiring verdict for this CV against the JD:
@@ -122,8 +131,13 @@ public class CvCheckService {
             strengths: 3-5 strong points from the CV that support applying to this JD.
             weaknesses: 3-5 specific gaps compared to the JD and international standards.
             missingKeywords: 4-8 important keywords from the JD missing in the CV.
-            rewrittenBullets: Rewrite up to 5 CV bullets in Google XYZ / STAR style tailored to this JD
-              (never fabricate fake numbers).
+            rewrittenBullets: Select up to 5 CV bullets and propose revisions tailored to this JD.
+              Each item must have:
+              - section: The CV section where this bullet belongs.
+              - original: The original bullet or sentence from the CV.
+              - improved: Rewritten in Google XYZ / STAR style tailored to this JD (never fabricate
+                fake numbers; use placeholders like [X%%] if a metric is missing).
+              - reason: 1 concise sentence explaining how this revision closes a JD gap or improves impact.
             interviewQuestions: 5-8 targeted technical and behavioral questions probing JD fit and gaps.
               Each item must have:
               - question: The interview question.
@@ -142,8 +156,9 @@ public class CvCheckService {
 
             FINAL REMINDER — OUTPUT LANGUAGE: Every single prose item in notCvReason, notJdReason,
             jdFit.summary, jdFit.matchedRequirements, jdFit.missingRequirements, strengths, weaknesses,
-            rewrittenBullets[].improved, interviewQuestions[].question, and
-            interviewQuestions[].suggestedAnswer MUST be written strictly in %s.
+            rewrittenBullets[].section, rewrittenBullets[].improved, rewrittenBullets[].reason,
+            interviewQuestions[].question, and interviewQuestions[].suggestedAnswer MUST be written
+            strictly in %s.
             Do NOT reply in English if %s is Vietnamese.
             """;
 
@@ -159,8 +174,10 @@ public class CvCheckService {
             "strengths":{"type":"array","items":{"type":"string"}},
             "weaknesses":{"type":"array","items":{"type":"string"}},
             "missingKeywords":{"type":"array","items":{"type":"string"}},
-            "rewrittenBullets":{"type":"array","items":{"type":"object","required":["original","improved"],
-            "properties":{"original":{"type":"string"},"improved":{"type":"string"}}}},
+            "rewrittenBullets":{"type":"array","items":{"type":"object",
+            "required":["section","original","improved","reason"],
+            "properties":{"section":{"type":"string"},"original":{"type":"string"},
+            "improved":{"type":"string"},"reason":{"type":"string"}}}},
             "interviewQuestions":{"type":"array","items":{"type":"object","required":["question","suggestedAnswer"],
             "properties":{"question":{"type":"string"},"suggestedAnswer":{"type":"string"}}}},
             "jobProfile":{"type":"object","required":["primaryRole","seniority","topSkills","location"],
@@ -188,8 +205,10 @@ public class CvCheckService {
             "strengths":{"type":"array","items":{"type":"string"}},
             "weaknesses":{"type":"array","items":{"type":"string"}},
             "missingKeywords":{"type":"array","items":{"type":"string"}},
-            "rewrittenBullets":{"type":"array","items":{"type":"object","required":["original","improved"],
-            "properties":{"original":{"type":"string"},"improved":{"type":"string"}}}},
+            "rewrittenBullets":{"type":"array","items":{"type":"object",
+            "required":["section","original","improved","reason"],
+            "properties":{"section":{"type":"string"},"original":{"type":"string"},
+            "improved":{"type":"string"},"reason":{"type":"string"}}}},
             "interviewQuestions":{"type":"array","items":{"type":"object","required":["question","suggestedAnswer"],
             "properties":{"question":{"type":"string"},"suggestedAnswer":{"type":"string"}}}},
             "jobProfile":{"type":"object","required":["primaryRole","seniority","topSkills","location"],

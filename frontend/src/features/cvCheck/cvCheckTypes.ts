@@ -7,8 +7,10 @@ export interface CvCheckDimensions {
 }
 
 export interface CvCheckBullet {
+  readonly section?: string;
   readonly original: string;
   readonly improved: string;
+  readonly reason?: string;
 }
 
 export interface CvInterviewQuestion {

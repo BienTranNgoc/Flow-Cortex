@@ -32,8 +32,10 @@ const MOCK_REPORT: CvCheckReport = {
   missingKeywords: ['Kafka', 'Fraud Detection'],
   rewrittenBullets: [
     {
+      section: 'Kinh nghiệm làm việc',
       original: 'Sử dụng Redis cache để lưu dữ liệu danh mục',
       improved: 'Thiết kế cơ chế caching đa tầng với Redis, giảm độ trễ API từ 450ms xuống 120ms (giảm 73%)',
+      reason: 'Bổ sung động từ hành động mạnh và định lượng kết quả theo chuẩn Google XYZ.',
     },
   ],
   interviewQuestions: [
@@ -166,6 +168,13 @@ describe('CvCheckPage', () => {
     expect(screen.getByText('Google XYZ · Harvard OCS · SHRM ATS')).toBeInTheDocument();
     expect(screen.getByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
     expect(screen.getByText(/Thành thạo Java và Spring Boot/i)).toBeInTheDocument();
+
+    const bulletsTab = screen.getByRole('button', {
+      name: /Tối ưu câu mô tả|STAR Bullet Optimization/i,
+    });
+    await user.click(bulletsTab);
+    expect(await screen.findByText('Kinh nghiệm làm việc')).toBeInTheDocument();
+    expect(screen.getByText(/định lượng kết quả theo chuẩn Google XYZ/i)).toBeInTheDocument();
 
     const interviewTab = screen.getByRole('button', {
       name: /Dự đoán câu hỏi phỏng vấn|Predicted Interview Questions/i,

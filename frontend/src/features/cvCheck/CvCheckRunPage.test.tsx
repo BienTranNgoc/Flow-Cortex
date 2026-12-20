@@ -136,7 +136,18 @@ describe('CvCheckRunPage', () => {
             atsChecks: [],
             strengths: ['Strong Spring Boot experience'],
             weaknesses: ['Add more metrics'],
-            rewrittenBullets: [],
+            rewrittenBullets: [
+              {
+                section: 'Work Experience',
+                original: 'Built REST APIs',
+                improved: 'Architected 15+ REST APIs, reducing latency by 40%',
+                reason: 'Quantifies scope and measurable impact.',
+              },
+              {
+                original: 'Maintained legacy module',
+                improved: 'Refactored legacy module to cut bug rate by 30%',
+              },
+            ],
             interviewQuestions: [
               {
                 question: 'Explain PostgreSQL MVCC',
@@ -161,6 +172,30 @@ describe('CvCheckRunPage', () => {
 
     expect(await screen.findByText('87')).toBeInTheDocument();
     expect(screen.getByText('Strong Spring Boot experience')).toBeInTheDocument();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    await user.click(screen.getByRole('button', { name: /STAR|câu mô tả/i }));
+    expect(await screen.findByText('Work Experience')).toBeInTheDocument();
+    expect(screen.getByText('Quantifies scope and measurable impact.')).toBeInTheDocument();
+    expect(screen.getByText('Refactored legacy module to cut bug rate by 30%')).toBeInTheDocument();
+
+    const editButtons = screen.getAllByRole('button', { name: /^Chỉnh sửa$|^Edit$/i });
+    await user.click(editButtons[0]!);
+    const editor = screen.getByRole('textbox', { name: /Chỉnh sửa câu mô tả|Edit suggested bullet/i });
+    await user.clear(editor);
+    await user.type(editor, 'Architected 20+ REST APIs, cutting latency by 55%');
+    await user.click(screen.getByRole('button', { name: /^Lưu$|^Save$/i }));
+    expect(screen.getByText('Architected 20+ REST APIs, cutting latency by 55%')).toBeInTheDocument();
+
+    const acceptButtons = screen.getAllByRole('button', { name: /^Chấp thuận$|^Accept$/i });
+    await user.click(acceptButtons[0]!);
+    await user.click(screen.getByRole('button', { name: /Sao chép các mục đã chấp thuận|Copy accepted/i }));
+    expect(writeText).toHaveBeenCalledWith('- Architected 20+ REST APIs, cutting latency by 55%');
 
     await user.click(screen.getByRole('button', { name: /phỏng vấn|interview/i }));
     expect(await screen.findByText('Explain PostgreSQL MVCC')).toBeInTheDocument();

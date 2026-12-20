@@ -163,6 +163,19 @@
   "bullets": {
     "original": "[Bản gốc]:",
     "improved": "[Đề xuất STAR]:",
+    "reason": "Lý do sửa:",
+    "accept": "Chấp thuận",
+    "accepted": "Đã chấp thuận",
+    "dismiss": "Bỏ qua",
+    "dismissed": "Đã bỏ qua",
+    "edit": "Chỉnh sửa",
+    "editLabel": "Chỉnh sửa câu mô tả đề xuất",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "copyAccepted": "Sao chép các mục đã chấp thuận",
+    "acceptedCount": "Đã chấp thuận {{accepted}} / {{total}} đề xuất",
     "empty": "Không có gợi ý viết lại nào."
   },
   "interview": {

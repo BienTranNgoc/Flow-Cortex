@@ -368,6 +368,76 @@ class CvCheckServiceTest {
         });
     }
 
+    @Test
+    void requestsAndPreservesBulletRevisionsWithSectionAndReason() {
+        List<LlmSlotRequest> requests = new ArrayList<>();
+        String structuredAnswer = """
+                {
+                  "isCv": true,
+                  "overallScore": 86,
+                  "rewrittenBullets": [
+                    {
+                      "section": "Work Experience",
+                      "original": "Built REST APIs with Spring Boot",
+                      "improved": "Architected 15+ Spring Boot REST APIs, cutting latency by 50%",
+                      "reason": "Quantifies scope and latency impact under Google XYZ."
+                    }
+                  ]
+                }
+                """;
+        LlmSlots capturing = new LlmSlots() {
+            @Override
+            public LlmJsonResult generateJson(LlmSlotRequest request) {
+                requests.add(request);
+                return new LlmJsonResult.Answered(structuredAnswer, "m", 1, 1);
+            }
+
+            @Override
+            public com.flowcortex.llm.api.LlmSpeechResult speak(String slot, String text, String voice) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Duration jsonWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public Duration speechWorstCase(String slot) {
+                return Duration.ZERO;
+            }
+
+            @Override
+            public boolean canServe(String slot) {
+                return true;
+            }
+
+            @Override
+            public boolean canSpeak(String slot) {
+                return true;
+            }
+        };
+
+        CvCheckService service = new CvCheckService(capturing);
+        Outcome standalone = service.check(SAMPLE_CV);
+        Outcome withJd = service.check(SAMPLE_CV, SAMPLE_JD);
+
+        assertThat(requests).hasSize(2).allSatisfy(req -> {
+            assertThat(req.responseSchemaJson())
+                    .contains("\"section\"", "\"original\"", "\"improved\"", "\"reason\"");
+            assertThat(req.userText()).contains("section", "reason");
+        });
+        assertThat(standalone).isInstanceOfSatisfying(Outcome.Report.class, r -> {
+            var b = r.report().path("rewrittenBullets").get(0);
+            assertThat(b.path("section").asString()).isEqualTo("Work Experience");
+            assertThat(b.path("reason").asString()).contains("Google XYZ");
+        });
+        assertThat(withJd).isInstanceOfSatisfying(Outcome.Report.class, r -> {
+            var b = r.report().path("rewrittenBullets").get(0);
+            assertThat(b.path("improved").asString()).contains("cutting latency by 50%");
+        });
+    }
+
     @org.junit.jupiter.api.Nested
     class RedTeamingAndSecurity {
 
