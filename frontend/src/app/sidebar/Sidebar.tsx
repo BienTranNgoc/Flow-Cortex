@@ -54,8 +54,14 @@ function Drawer({ open, onOpenChange }: Readonly<DrawerProps>) {
   // A drawer unmounted while open (the viewport grew) must leave the top layer; its owner moves focus.
   useEffect(() => {
     const dialog = dialogRef.current;
+    if (!dialog) return;
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+    dialog.addEventListener('click', onBackdropClick);
     return () => {
-      if (dialog?.open) {
+      dialog.removeEventListener('click', onBackdropClick);
+      if (dialog.open) {
         restoreFocusRef.current = false;
         dialog.close();
       }
@@ -83,9 +89,6 @@ function Drawer({ open, onOpenChange }: Readonly<DrawerProps>) {
       className="nav-drawer"
       aria-label={t('common.nav.menu')}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dialogRef.current?.close();
-      }}
     >
       <div className="nav-drawer__panel">
         <div className="nav-drawer__head">

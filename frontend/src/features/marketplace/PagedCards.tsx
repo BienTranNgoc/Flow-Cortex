@@ -51,11 +51,8 @@ export function PagedCards<T>({
           {heading}
         </h2>
         {onViewModeChange && (
-          <div
-            className="mp-view-toggle"
-            role="group"
-            aria-label={t('common.home.viewMode.label')}
-          >
+          <fieldset className="mp-view-toggle">
+            <legend className="visually-hidden">{t('common.home.viewMode.label')}</legend>
             <button
               type="button"
               className="mp-view-toggle__btn"
@@ -74,7 +71,7 @@ export function PagedCards<T>({
               <List size={15} aria-hidden="true" />
               <span>{t('common.home.viewMode.list')}</span>
             </button>
-          </div>
+          </fieldset>
         )}
       </div>
       {query.isPending && (

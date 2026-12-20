@@ -1,7 +1,7 @@
 import type { RunHistoryRowResponse, WorkflowResponse } from '@flow-cortex/api-client';
 import { NodiMark } from '@flow-cortex/ui-kit';
 import { ArrowRight, ChatsCircle, Plus } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../features/auth/useAuth';
@@ -215,17 +215,20 @@ export function HomePage() {
   const name = meQuery.data.name?.trim();
   const greeting = name ? t('common.home.greeting', { name }) : t('common.home.greetingNoName');
   const workflowsReady = !workflowsQuery.isLoading && !workflowsQuery.isError;
-  const trayStatus = trayQuery.data ? null : trayQuery.isError ? (
-    <StatusBlock
-      kind="error"
-      message={t('runHistory.tray.loadError')}
-      action={{ label: t('runHistory.tray.retry'), onClick: () => void trayQuery.refetch() }}
-    />
-  ) : (
-    <BusyRegion label={t('common.home.loading')}>
-      <Skeleton shape="row" />
-    </BusyRegion>
-  );
+  let trayStatus: ReactNode = null;
+  if (!trayQuery.data) {
+    trayStatus = trayQuery.isError ? (
+      <StatusBlock
+        kind="error"
+        message={t('runHistory.tray.loadError')}
+        action={{ label: t('runHistory.tray.retry'), onClick: () => void trayQuery.refetch() }}
+      />
+    ) : (
+      <BusyRegion label={t('common.home.loading')}>
+        <Skeleton shape="row" />
+      </BusyRegion>
+    );
+  }
 
   return (
     <PageContainer variant="launchpad" className="launchpad">
@@ -287,11 +290,8 @@ export function HomePage() {
             <h2 id="launchpad-cards-title" className="launchpad-section-title">
               {t('common.home.popularTitle')}
             </h2>
-            <div
-              className="launchpad-pill-tabs"
-              role="group"
-              aria-label={t('common.home.tabs.label')}
-            >
+            <fieldset className="launchpad-pill-tabs">
+              <legend className="visually-hidden">{t('common.home.tabs.label')}</legend>
               {HOME_WORKFLOW_TABS.map((tab) => (
                 <button
                   key={tab}
@@ -305,7 +305,7 @@ export function HomePage() {
                   {t(`common.home.tabs.${tab}`)}
                 </button>
               ))}
-            </div>
+            </fieldset>
           </div>
           <Link to="/workflows" className="launchpad-section-link">
             {t('common.home.viewAll')}
@@ -418,11 +418,12 @@ export function HomePage() {
               {continueRuns.map((run) => {
                 const isReview = run.status === 'waiting_approval';
                 const isCompleted = run.status === 'completed';
-                const ctaLabel = isReview
-                  ? t('common.home.recentAction.review')
-                  : isCompleted
-                    ? t('common.home.recentAction.completed')
-                    : t('common.home.recentAction.inspect');
+                let ctaLabel = t('common.home.recentAction.inspect');
+                if (isReview) {
+                  ctaLabel = t('common.home.recentAction.review');
+                } else if (isCompleted) {
+                  ctaLabel = t('common.home.recentAction.completed');
+                }
                 const metaParts = [formatStart(run.startedAt)];
                 if (typeof run.creditsCharged === 'number' && run.creditsCharged > 0) {
                   metaParts.push(formatCredits(run.creditsCharged, locale));

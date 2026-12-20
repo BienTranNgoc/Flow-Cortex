@@ -70,6 +70,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.125rem;
+  margin: 0;
   padding: 0.125rem;
   border: 1px solid var(--chrome-border);
   border-radius: var(--radius-md);

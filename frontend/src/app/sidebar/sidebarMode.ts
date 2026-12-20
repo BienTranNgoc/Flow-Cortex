@@ -20,17 +20,20 @@ function readStoredMode(): SidebarMode {
 }
 
 export function useSidebarMode() {
-  const [mode, setModeState] = useState<SidebarMode>(readStoredMode);
-  const setMode = useCallback((next: SidebarMode) => {
+  const [mode, setMode] = useState<SidebarMode>(readStoredMode);
+  const updateMode = useCallback((next: SidebarMode) => {
     try {
       localStorage.setItem(SIDEBAR_MODE_KEY, next);
     } catch {
       // Not persisted; the choice still applies until reload.
     }
-    setModeState(next);
+    setMode(next);
   }, []);
-  const toggle = useCallback(() => setMode(mode === 'pinned' ? 'rail' : 'pinned'), [mode, setMode]);
-  return { mode, setMode, toggle };
+  const toggle = useCallback(
+    () => updateMode(mode === 'pinned' ? 'rail' : 'pinned'),
+    [mode, updateMode],
+  );
+  return { mode, setMode: updateMode, toggle };
 }
 
 function canMatchMedia(): boolean {
