@@ -1,32 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="Flow-Cortex CV Check API Tests" tests="8" time="10.109">
-  <testsuite name="1. Auth / 01. Login Member (200)" id="32a0f099-694a-42d4-bd4a-9106ada6a1a5" timestamp="2026-12-20T09:09:15.190Z" tests="2" failures="0" errors="0" time="0.398">
-    <testcase name="Status code is 200" time="0.398" classname="FlowCortexCvCheckApiTests"/>
-    <testcase name="Response contains accessToken" time="0.398" classname="FlowCortexCvCheckApiTests"/>
+<testsuites name="Flow-Cortex CV Check API Tests" tests="9" time="9.036">
+  <testsuite name="1. Auth / 01. Login Member (200)" id="ebbf0fe0-aa7f-48cb-831d-64ff625f817c" timestamp="2026-12-20T09:32:02.417Z" tests="2" failures="0" errors="0" time="0.417">
+    <testcase name="Status code is 200" time="0.417" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="Response contains accessToken" time="0.417" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="2. Security &amp; Auth (401) / 02. Evaluate CV without Token (401)" id="7d9a0a61-5217-4516-8323-ec6abba53687" timestamp="2026-12-20T09:09:15.190Z" tests="1" failures="0" errors="0" time="0.030">
-    <testcase name="Unauthenticated /cv-check returns 401" time="0.030" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="2. Security &amp; Auth (401) / 02. Evaluate CV without Token (401)" id="4b733288-7452-4eb5-8345-a06b3bbb64cf" timestamp="2026-12-20T09:32:02.417Z" tests="1" failures="0" errors="0" time="0.039">
+    <testcase name="Unauthenticated /cv-check returns 401" time="0.039" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="2. Security &amp; Auth (401) / 03. Recommend Jobs without Token (401)" id="102405e5-7f63-4a5c-a28d-75606774c835" timestamp="2026-12-20T09:09:15.190Z" tests="1" failures="0" errors="0" time="0.055">
-    <testcase name="Unauthenticated /cv-check/jobs returns 401" time="0.055" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="2. Security &amp; Auth (401) / 03. Recommend Jobs without Token (401)" id="6a308333-b981-4e85-8768-b7b11684946c" timestamp="2026-12-20T09:32:02.417Z" tests="1" failures="0" errors="0" time="0.022">
+    <testcase name="Unauthenticated /cv-check/jobs returns 401" time="0.022" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 04. Evaluate CV with Blank cvText (400)" id="99dff334-7013-48f0-b893-ac6e05e677bd" timestamp="2026-12-20T09:09:15.190Z" tests="1" failures="0" errors="0" time="0.050">
-    <testcase name="Blank cvText returns 400 Bad Request" time="0.050" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 04. Evaluate CV with Blank cvText (400)" id="5e063e05-5daa-4b16-955c-6fdbb8097c96" timestamp="2026-12-20T09:32:02.417Z" tests="1" failures="0" errors="0" time="0.059">
+    <testcase name="Blank cvText returns 400 Bad Request" time="0.059" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 05. Evaluate CV with Invalid JD (422 cv-invalid-jd)" id="97a9ba10-3a90-46d9-bbe2-fff9604d68a2" timestamp="2026-12-20T09:09:15.190Z" tests="2" failures="0" errors="0" time="0.038">
-    <testcase name="Invalid JD returns 422 Unprocessable Entity" time="0.038" classname="FlowCortexCvCheckApiTests"/>
-    <testcase name="Problem detail identifies cv-invalid-jd" time="0.038" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 05. Evaluate CV with Invalid JD (422 cv-invalid-jd)" id="c25379f1-35d6-441e-839c-9663fa94fb0b" timestamp="2026-12-20T09:32:02.417Z" tests="2" failures="0" errors="0" time="0.035">
+    <testcase name="Invalid JD returns 422 Unprocessable Entity" time="0.035" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="Problem detail identifies cv-invalid-jd" time="0.035" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 06. Recommend Jobs with Blank primaryRole (400)" id="98268918-6141-47ef-bfd5-c328571ba1bc" timestamp="2026-12-20T09:09:15.190Z" tests="1" failures="0" errors="0" time="0.030">
-    <testcase name="Blank primaryRole returns 400 Bad Request" time="0.030" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="3. Validation &amp; Boundary (400 / 422) / 06. Recommend Jobs with Blank primaryRole (400)" id="d8c5b99e-d44b-4ae3-ac46-1334c4f9f689" timestamp="2026-12-20T09:32:02.417Z" tests="1" failures="0" errors="0" time="0.023">
+    <testcase name="Blank primaryRole returns 400 Bad Request" time="0.023" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="4. Happy Path (200) / 07. Recommend Jobs Valid Request (200)" id="4b66d829-3d84-4379-8afe-78b0d26358d2" timestamp="2026-12-20T09:09:15.190Z" tests="2" failures="0" errors="0" time="1.330">
-    <testcase name="Status code is 200" time="1.330" classname="FlowCortexCvCheckApiTests"/>
-    <testcase name="Response contains jobs array and search links" time="1.330" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="4. Happy Path (200) / 07. Recommend Jobs Valid Request (200)" id="9bed8f05-6678-45a2-bd6a-13d670343101" timestamp="2026-12-20T09:32:02.417Z" tests="2" failures="0" errors="0" time="1.731">
+    <testcase name="Status code is 200" time="1.731" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="Response contains jobs array and search links" time="1.731" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
-  <testsuite name="4. Happy Path (200) / 08. Evaluate CV Valid Text + Valid JD (200)" id="8b72dde1-0a23-46f8-aaec-71b0ad7eaeb1" timestamp="2026-12-20T09:09:15.190Z" tests="3" failures="0" errors="0" time="8.178">
-    <testcase name="Status code is 200" time="8.178" classname="FlowCortexCvCheckApiTests"/>
-    <testcase name="overallScore is bounded in [0, 100]" time="8.178" classname="FlowCortexCvCheckApiTests"/>
-    <testcase name="Report contains deterministic atsChecks and strengths" time="8.178" classname="FlowCortexCvCheckApiTests"/>
+  <testsuite name="4. Happy Path (200) / 08. Evaluate CV Valid Text + Valid JD (200)" id="5c0dab68-eddb-4bd1-a59b-a06321531545" timestamp="2026-12-20T09:32:02.417Z" tests="3" failures="0" errors="0" time="4.282">
+    <testcase name="Status code is 200" time="4.282" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="overallScore is bounded in [0, 100]" time="4.282" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="Report contains deterministic atsChecks and strengths" time="4.282" classname="FlowCortexCvCheckApiTests"/>
+  </testsuite>
+  <testsuite name="4. Happy Path (200) / 09. Recommend Jobs Semantic RAG Cross-Lingual Hit (200)" id="4afe1dd7-979c-4226-8d7f-d9a0104dad2b" timestamp="2026-12-20T09:32:02.417Z" tests="2" failures="0" errors="0" time="2.428">
+    <testcase name="Status code is 200" time="2.428" classname="FlowCortexCvCheckApiTests"/>
+    <testcase name="Semantic RAG returns jobs array with valid match scores" time="2.428" classname="FlowCortexCvCheckApiTests"/>
   </testsuite>
 </testsuites>

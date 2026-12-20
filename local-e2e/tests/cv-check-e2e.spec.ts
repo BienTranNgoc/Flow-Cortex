@@ -49,17 +49,33 @@ function sampleCvPdf(): Buffer {
 const MOCK_REPORT = {
   overallScore: 88,
   summary: 'Strong Java Backend profile matching Spring Boot and PostgreSQL requirements.',
-  rubric: { name: 'Google XYZ · Harvard OCS · SHRM ATS' },
-  dimensions: [
-    { key: 'impact', score: 86 },
-    { key: 'skills', score: 90 },
-  ],
+  mode: 'jd',
+  rubric: {
+    id: 'google-xyz-harvard-shrm-v1',
+    name: 'Google XYZ · Harvard OCS · SHRM ATS',
+    tier: 'TIER_2',
+    weights: {
+      experienceImpact: 30,
+      hardSkills: 25,
+      atsCompliance: 20,
+      domainRelevance: 15,
+      softSkills: 10,
+    },
+    capsApplied: [],
+  },
+  dimensions: {
+    experienceImpact: 86,
+    hardSkills: 90,
+    atsCompliance: 90,
+    domainRelevance: 88,
+    softSkills: 84,
+  },
   atsChecks: [
-    { code: 'page_count_ok', status: 'PASS', standard: 'Harvard OCS', params: { pages: 1 } },
+    { id: 'page_count', code: 'page_count_ok', status: 'PASS', standard: 'Harvard OCS', detail: '1 page', params: { pages: 1 } },
   ],
   strengths: ['Strong Spring Boot & PostgreSQL production experience.'],
   weaknesses: ['Add more quantified latency metrics.'],
-  bulletRewrites: [],
+  rewrittenBullets: [],
   interviewQuestions: ['How do you tune PostgreSQL indexes for high write throughput?'],
   jobProfile: {
     primaryRole: 'Java Backend Engineer',

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
 import com.flowcortex.user.api.UserView;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -13,9 +14,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
@@ -130,5 +138,77 @@ class CvCheckEndpointsIT extends AbstractWorkflowHttpIT {
                 "SELECT count FROM cv_check_quota_usage WHERE subject_key = ?",
                 Integer.class, "jobs:" + user.id());
         assertThat(quota).isEqualTo(1);
+    }
+
+    @Test
+    void multipartPdfUploadRejectsCorruptedPdfAndInvalidJdWithoutChargingQuota() {
+        UserView user = newUser("cv-ep-pdf");
+        createdUserId = user.id();
+        String token = loginAs(user);
+
+        ResponseEntity<String> badPdf = postMultipartPdf(
+                token, "corrupted.pdf", "not-a-valid-pdf".getBytes(StandardCharsets.UTF_8), null);
+        assertThat(badPdf.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(badPdf.getBody()).contains("cv-file-invalid");
+
+        ResponseEntity<String> validPdfBadJd = postMultipartPdf(
+                token, "candidate.pdf", minimalValidCvPdf(), "lam game thu lien quan");
+        assertThat(validPdfBadJd.getStatusCode().value()).isEqualTo(422);
+        assertThat(validPdfBadJd.getBody()).contains("cv-invalid-jd");
+
+        Integer quota = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(count), 0) FROM cv_check_quota_usage WHERE subject_key LIKE ?",
+                Integer.class, "%:" + user.id());
+        assertThat(quota).isZero();
+    }
+
+    private ResponseEntity<String> postMultipartPdf(String token, String filename, byte[] bytes, String jd) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("cvFile", new ByteArrayResource(bytes) {
+            @Override
+            public String getFilename() {
+                return filename;
+            }
+        });
+        body.add("lang", "vi");
+        if (jd != null) {
+            body.add("jobDescription", jd);
+        }
+        return restTemplate.exchange("/api/v1/cv-check", HttpMethod.POST, new HttpEntity<>(body, headers),
+                String.class);
+    }
+
+    private static byte[] minimalValidCvPdf() {
+        String stream = "BT\n/F1 11 Tf\n50 750 Td\n16 TL\n"
+                + "(Nguyen Van A - Senior Java Backend Engineer) Tj T*\n"
+                + "(Email: nguyenvana@example.com | Phone: +84 912 345 678) Tj T*\n"
+                + "(EXPERIENCE: Backend Engineer at Acme 2022 - Present, Spring Boot, PostgreSQL, Docker) Tj T*\n"
+                + "(EDUCATION: B.S. Computer Science, UTC2 2018 - 2022) Tj T*\n"
+                + "(SKILLS: Java, Spring Boot, PostgreSQL, Redis, Docker, JUnit 5) Tj T*\nET";
+        List<String> objs = List.of(
+                "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+                "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+                "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R"
+                        + " /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+                "4 0 obj\n<< /Length " + stream.getBytes(StandardCharsets.UTF_8).length + " >>\nstream\n"
+                        + stream + "\nendstream\nendobj\n",
+                "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+        StringBuilder pdf = new StringBuilder("%PDF-1.4\n");
+        int[] offsets = new int[objs.size() + 1];
+        for (int i = 0; i < objs.size(); i++) {
+            offsets[i + 1] = pdf.toString().getBytes(StandardCharsets.UTF_8).length;
+            pdf.append(objs.get(i));
+        }
+        int xref = pdf.toString().getBytes(StandardCharsets.UTF_8).length;
+        pdf.append("xref\n0 ").append(objs.size() + 1).append("\n0000000000 65535 f \n");
+        for (int i = 1; i <= objs.size(); i++) {
+            pdf.append(String.format("%010d 00000 n \n", offsets[i]));
+        }
+        pdf.append("trailer\n<< /Size ").append(objs.size() + 1).append(" /Root 1 0 R >>\nstartxref\n")
+                .append(xref).append("\n%%EOF\n");
+        return pdf.toString().getBytes(StandardCharsets.UTF_8);
     }
 }

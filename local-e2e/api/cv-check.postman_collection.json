@@ -266,6 +266,42 @@
             },
             "url": "{{baseUrl}}/api/v1/cv-check"
           }
+        },
+        {
+          "name": "09. Recommend Jobs Semantic RAG Cross-Lingual Hit (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Semantic RAG returns jobs array with valid match scores', function () {",
+                  "  pm.expect(body).to.have.property('jobs').that.is.an('array');",
+                  "  for (const job of body.jobs) {",
+                  "    pm.expect(job.matchScore).to.be.a('number').within(0, 100);",
+                  "    pm.expect(job.applyUrl).to.be.a('string').and.not.empty;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primaryRole\": \"Thuc tap sinh kiem thu phan mem Manual Tester\",\n  \"seniority\": \"Intern\",\n  \"topSkills\": [\"Manual Testing\", \"Test Case\", \"Postman\", \"SQL\"],\n  \"location\": \"Ho Chi Minh City\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/jobs"
+          }
         }
       ]
     }
