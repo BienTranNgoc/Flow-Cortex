@@ -262,8 +262,10 @@ public class CvCheckService {
             if (!report.hasNonNull("overallScore")) {
                 return new Outcome.Refused(Refusal.UNAVAILABLE);
             }
-            if (report instanceof ObjectNode obj && obj.path("dimensions").isObject()) {
-                obj.put("mode", hasJd ? "jd" : "standalone");
+            if (report instanceof ObjectNode obj) {
+                if (obj.path("dimensions").isObject()) {
+                    obj.put("mode", hasJd ? "jd" : "standalone");
+                }
                 CvDeterministicAuditor.AuditResult audit = CvDeterministicAuditor.audit(cvText, pageCount, lang);
                 CvScoringArbiter.arbitrate(obj, audit);
             }

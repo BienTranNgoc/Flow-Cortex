@@ -1,0 +1,196 @@
+{
+    "root_group": {
+        "groups": {
+            "setup": {
+                "name": "setup",
+                "path": "::setup",
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                    "setup login 200": {
+                        "path": "::setup::setup login 200",
+                        "id": "043b52a0a235f588292aaaf237cf0961",
+                        "passes": 1,
+                        "fails": 0,
+                        "name": "setup login 200"
+                    },
+                    "setup login has token": {
+                        "path": "::setup::setup login has token",
+                        "id": "569b4071aa812e423a3fdb8558dccf17",
+                        "passes": 1,
+                        "fails": 0,
+                        "name": "setup login has token"
+                    }
+                }
+            },
+            "CV Check - Auth Gate (401)": {
+                "name": "CV Check - Auth Gate (401)",
+                "path": "::CV Check - Auth Gate (401)",
+                "id": "f17e316465e2a67bd0552fd8bebf122f",
+                "groups": {},
+                "checks": {
+                    "unauthenticated returns 401": {
+                        "name": "unauthenticated returns 401",
+                        "path": "::CV Check - Auth Gate (401)::unauthenticated returns 401",
+                        "id": "3b9eb2001caf1e182cd6d8f4128a090f",
+                        "passes": 266,
+                        "fails": 0
+                    }
+                }
+            },
+            "CV Check - Fast Validation Gate (400 / 422)": {
+                "name": "CV Check - Fast Validation Gate (400 / 422)",
+                "path": "::CV Check - Fast Validation Gate (400 / 422)",
+                "id": "edeee9d71d6218a0f1421c29ce11855b",
+                "groups": {},
+                "checks": {
+                    "blank cvText returns 400 or 429": {
+                        "path": "::CV Check - Fast Validation Gate (400 / 422)::blank cvText returns 400 or 429",
+                        "id": "a42e786b0e836c017fe59d63cdd6589f",
+                        "passes": 266,
+                        "fails": 0,
+                        "name": "blank cvText returns 400 or 429"
+                    },
+                    "invalid JD returns 422 or 429": {
+                        "passes": 266,
+                        "fails": 0,
+                        "name": "invalid JD returns 422 or 429",
+                        "path": "::CV Check - Fast Validation Gate (400 / 422)::invalid JD returns 422 or 429",
+                        "id": "aa3f2b25e17332f4cad94726476cdabe"
+                    }
+                }
+            }
+        },
+        "checks": {},
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "metrics": {
+        "vus_max": {
+            "value": 15,
+            "min": 15,
+            "max": 15
+        },
+        "http_req_waiting": {
+            "min": 5.222791,
+            "med": 15.461592,
+            "max": 225.17091,
+            "p(90)": 26.1729072,
+            "p(95)": 33.25760199999999,
+            "avg": 17.179708130162712
+        },
+        "iterations": {
+            "count": 266,
+            "rate": 6.477553624598022
+        },
+        "http_req_duration": {
+            "min": 5.578455,
+            "med": 57.505477,
+            "max": 225.630503,
+            "p(90)": 69.76041040000001,
+            "p(95)": 76.05742109999994,
+            "avg": 45.916924971214065,
+            "thresholds": {
+                "p(95)<800": false
+            }
+        },
+        "http_req_sending": {
+            "min": 0.014139,
+            "med": 0.054684,
+            "max": 0.509639,
+            "p(90)": 0.08900720000000001,
+            "p(95)": 0.10017999999999999,
+            "avg": 0.055749265331664605
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_failed": {
+            "fails": 799,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_reqs": {
+            "count": 799,
+            "rate": 19.457012579149694
+        },
+        "http_req_connecting": {
+            "min": 0,
+            "med": 0,
+            "max": 4.577594,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.0885598948685857
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 5.578455,
+            "med": 57.505477,
+            "max": 225.630503,
+            "p(90)": 69.76041040000001,
+            "p(95)": 76.05742109999994,
+            "avg": 45.916924971214065
+        },
+        "http_req_receiving": {
+            "med": 41.224207,
+            "max": 72.727174,
+            "p(90)": 45.638908400000005,
+            "p(95)": 47.0990202,
+            "avg": 28.68146757571966,
+            "min": 0.093477
+        },
+        "iteration_duration": {
+            "avg": 1139.031380695489,
+            "min": 1030.578433,
+            "med": 1134.7870515,
+            "max": 1275.570743,
+            "p(90)": 1165.715953,
+            "p(95)": 1182.6126587499998
+        },
+        "http_req_blocked": {
+            "p(95)": 0.012502999999999972,
+            "avg": 0.10253288110137683,
+            "min": 0.003675,
+            "med": 0.007536,
+            "max": 5.088289,
+            "p(90)": 0.010159000000000001
+        },
+        "group_duration": {
+            "p(90)": 135.22408320000002,
+            "p(95)": 146.1410397,
+            "avg": 69.11107526879698,
+            "min": 5.799541,
+            "med": 55.5777435,
+            "max": 252.349169
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 15
+        },
+        "checks": {
+            "passes": 800,
+            "fails": 0,
+            "value": 1
+        },
+        "data_sent": {
+            "rate": 9546.623402273635,
+            "count": 392031
+        },
+        "data_received": {
+            "count": 499648,
+            "rate": 12167.280877530648
+        }
+    },
+    "setup_data": {
+        "accessToken": "eyJraWQiOiJ4WGNaN3BTd3dwcW5Zbm9NMEhCMUwtZ3dmMmMxLVNNNzBXVjJMMzJPWGE0IiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJpc3MiOiJmbG93LWNvcnRleCIsInN1YiI6IjQ1NDNmMjE4LTY2YzYtNDU1NS1hYTI3LThjMjJiODhlNmZiZSIsInJvbGUiOiJNRU1CRVIiLCJleHAiOjE3OTc3NTg0ODAsImlhdCI6MTc5Nzc1NzU4MH0.Yzojb4k1wpWElhqH7iafpiDqaQCPEvsuJnAn32Q7KlQ"
+    }
+}

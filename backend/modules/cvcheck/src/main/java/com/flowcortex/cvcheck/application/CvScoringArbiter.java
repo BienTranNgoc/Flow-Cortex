@@ -30,6 +30,9 @@ public final class CvScoringArbiter {
     public static ObjectNode arbitrate(ObjectNode report, AuditResult audit) {
         JsonNode rawDims = report.path("dimensions");
         if (!rawDims.isObject()) {
+            if (report.has("overallScore")) {
+                report.put("overallScore", clamp(report.path("overallScore").asInt(0)));
+            }
             return report;
         }
         ObjectNode dims = (ObjectNode) rawDims;
