@@ -135,6 +135,36 @@
     "greeting": "Hello, {{name}}",
     "greetingNoName": "Hello",
     "start": "Start a workflow",
+    "openAssistant": "Ask Nodi Assistant",
+    "attentionTitle": "Needs your attention",
+    "attentionEmpty": "No active runs or review checkpoints right now.",
+    "attentionDesc": "Track active runs and review checkpoints waiting for approval.",
+    "openRuns": "Go to Runs",
+    "exploreTemplates": "Explore templates",
+    "popularTitle": "Featured workflows",
+    "tabs": {
+      "label": "Home workflow filters",
+      "popular": "Featured",
+      "recent": "Recently used",
+      "saved": "Saved"
+    },
+    "badgePopular": "Featured",
+    "cardCta": "Start",
+    "emptyRecentWorkflows": "You have not run any workflows recently.",
+    "emptySavedWorkflows": "No saved workflows yet.",
+    "recentRunsTitle": "Continue recent work",
+    "viewAllHistory": "View all history",
+    "emptyRecentRuns": "No recent runs yet. Pick a workflow above to get started.",
+    "recentAction": {
+      "review": "Review checkpoint now",
+      "completed": "View & download output",
+      "inspect": "Inspect run details"
+    },
+    "viewMode": {
+      "label": "View mode",
+      "grid": "Cards",
+      "list": "List"
+    },
     "readGuide": "Read the guide"
   },
   "docs": {

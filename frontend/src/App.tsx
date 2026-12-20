@@ -7,7 +7,7 @@ import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
 import { DocsPage } from './app/DocsPage';
-import { HomePage } from './app/HomePage';
+import { HomePage } from './app/home/HomePage';
 import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';

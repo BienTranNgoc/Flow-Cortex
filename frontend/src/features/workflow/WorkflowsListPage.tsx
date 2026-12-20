@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { WorkflowResponse } from '@flow-cortex/api-client';
+import { coverForWorkflow } from '../../app/home/workflowCover';
+import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
@@ -19,7 +21,6 @@ import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
 import { OwnerCell } from './OwnerCell';
-import { WorkflowExamples } from './WorkflowExamples';
 import './WorkflowsListPage.css';
 
 type PillTone = 'active' | 'failed' | 'attention';
@@ -70,7 +71,7 @@ export function WorkflowsListPage() {
 
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<ScopeFilter>('all');
-  const [layout, setLayout] = useState<LayoutMode>('list');
+  const [layout, setLayout] = useState<LayoutMode>('grid');
   const [savedOnly, setSavedOnly] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -112,7 +113,7 @@ export function WorkflowsListPage() {
   const locale = activeLocale();
 
   return (
-    <div className="wf-list">
+    <PageContainer variant="directory" className="wf-list">
       <PageHeading
         ref={headingRef}
         title={t('workflow.list.heading')}
@@ -132,8 +133,6 @@ export function WorkflowsListPage() {
           </>
         }
       />
-
-      <WorkflowExamples />
 
       <div className="wf-list__toolbar">
         <label className="wf-list__search" aria-label={t('workflow.list.searchLabel')}>
@@ -373,8 +372,19 @@ export function WorkflowsListPage() {
                 const status = statusFromMeta(workflow, t);
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
+                const cover = coverForWorkflow(workflow);
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
+                    {cover && (
+                      <div className="wf-list__grid-cover" aria-hidden="true">
+                        <img
+                          src={cover.src}
+                          alt=""
+                          className="wf-list__grid-cover-img"
+                          loading="lazy"
+                        />
+                      </div>
+                    )}
                     <div className="wf-list__name">
                       <span className="wf-list__icon" aria-hidden="true">
                         <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
@@ -433,6 +443,6 @@ export function WorkflowsListPage() {
         </>
       )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

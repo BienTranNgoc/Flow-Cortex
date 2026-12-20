@@ -272,6 +272,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Home
+
+- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L153) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L259)
+- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L275)
+
 ### Explore
 
 - Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.

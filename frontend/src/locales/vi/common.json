@@ -134,7 +134,37 @@
     },
     "greeting": "Xin chào, {{name}}",
     "greetingNoName": "Xin chào",
-    "start": "Bắt đầu workflow",
+    "start": "Bắt đầu quy trình mới",
+    "openAssistant": "Mở Trợ lý Nodi",
+    "attentionTitle": "Cần bạn chú ý",
+    "attentionEmpty": "Không có lượt chạy nào đang chờ duyệt hoặc xử lý.",
+    "attentionDesc": "Theo dõi lượt chạy đang xử lý và các bước chờ bạn duyệt.",
+    "openRuns": "Mở Lượt chạy",
+    "exploreTemplates": "Khám phá mẫu",
+    "popularTitle": "Quy trình nổi bật",
+    "tabs": {
+      "label": "Bộ lọc quy trình trên trang chủ",
+      "popular": "Nổi bật",
+      "recent": "Dùng gần đây",
+      "saved": "Đã lưu"
+    },
+    "badgePopular": "Nổi bật",
+    "cardCta": "Bắt đầu",
+    "emptyRecentWorkflows": "Bạn chưa chạy quy trình nào gần đây.",
+    "emptySavedWorkflows": "Chưa có quy trình nào được lưu.",
+    "recentRunsTitle": "Tiếp tục làm việc gần đây",
+    "viewAllHistory": "Xem toàn bộ lịch sử",
+    "emptyRecentRuns": "Chưa có lượt chạy nào gần đây. Hãy chọn một quy trình phía trên để bắt đầu.",
+    "recentAction": {
+      "review": "Duyệt phân cảnh ngay",
+      "completed": "Xem & tải kết quả",
+      "inspect": "Xem chi tiết lượt chạy"
+    },
+    "viewMode": {
+      "label": "Chế độ hiển thị",
+      "grid": "Thẻ",
+      "list": "Danh sách"
+    },
     "readGuide": "Đọc hướng dẫn"
   },
   "docs": {

@@ -9,7 +9,7 @@ import { stubApi } from './test/fakeApi';
 const loginPage = vi.hoisted(() => ({ throws: false }));
 const pages = vi.hoisted(() => ({ homeThrows: true }));
 
-vi.mock('./app/HomePage', () => ({
+vi.mock('./app/home/HomePage', () => ({
   HomePage: () => {
     if (pages.homeThrows) throw new TypeError('Home exploded');
     return (
