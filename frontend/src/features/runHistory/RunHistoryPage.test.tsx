@@ -392,4 +392,24 @@ describe('RunHistoryPage', () => {
       expect(container.querySelector('.run-row__workflow')).toHaveTextContent('Dub');
     });
   });
+
+  it('moves focus with arrow keys in the run actions menu and restores it on Escape', async () => {
+    stubHistory([COMPLETED]);
+    const user = userEvent.setup();
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Actions for Launch cut' });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    const remove = screen.getByRole('menuitem', { name: 'Delete' });
+    expect(rename).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(remove).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(rename).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
 });

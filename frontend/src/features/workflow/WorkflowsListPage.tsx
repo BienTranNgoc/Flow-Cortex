@@ -288,7 +288,7 @@ export function WorkflowsListPage() {
             <section
               className="wf-list__table-wrap"
               aria-label={t('workflow.list.tableLabel')}
-              tabIndex={0}
+              tabIndex={0} // NOSONAR: keyboard focus enables horizontal scrolling.
             >
               <table className="wf-list__table">
                 <thead>

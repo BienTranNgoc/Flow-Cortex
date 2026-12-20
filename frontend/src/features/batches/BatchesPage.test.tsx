@@ -30,8 +30,9 @@ describe('BatchesPage', () => {
     expect(within(row).getByText('3 of 10 completed')).toBeInTheDocument();
     expect(within(row).getByText('Workflow: Echo')).toBeInTheDocument();
     const progress = within(row).getByRole('progressbar', { name: 'Rows completed' });
-    expect(progress).toHaveAttribute('aria-valuenow', '3');
-    expect(progress).toHaveAttribute('aria-valuemax', '10');
+    expect(progress).toHaveAttribute('value', '3');
+    expect(progress).toHaveAttribute('max', '10');
+    expect(progress).toHaveAttribute('aria-valuetext', '3 of 10 completed');
     expect(screen.getByRole('link', { name: 'Batches' })).toHaveAttribute('aria-current', 'page');
   });
 

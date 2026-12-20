@@ -52,17 +52,13 @@ function BatchRow({ item }: Readonly<{ item: BatchResponse }>) {
         <span>{progressText}</span>{' '}
         <span>({formattedPercentage})</span>
       </p>
-      <div
+      <progress
         className="batch-progress batch-page__progress"
-        role="progressbar"
         aria-label={t('batches.list.rowsFinished')}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={completed}
         aria-valuetext={progressText}
-      >
-        <div className="batch-progress__fill" style={{ width: `${percentage * 100}%` }} />
-      </div>
+        max={Math.max(1, total)}
+        value={completed}
+      />
     </li>
   );
 }
@@ -133,7 +129,7 @@ export function BatchesPage() {
             action={{ label: t('batches.page.retry'), onClick: () => void list.refetch() }}
           />
         )}
-        {data && data.items.length === 0 && (
+        {data?.items.length === 0 && (
           <StatusBlock kind="empty" message={emptyMessage} action={emptyAction} />
         )}
         {data && data.items.length > 0 && (

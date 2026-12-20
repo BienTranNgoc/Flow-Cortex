@@ -1,7 +1,7 @@
 import { ApiError } from '@flow-cortex/api-client';
 import type { RunHistoryRowResponse } from '@flow-cortex/api-client';
 import { DotsThreeVertical, DownloadSimple, Star } from '@phosphor-icons/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../../app/layout/PageContainer';
@@ -101,24 +101,22 @@ function RowMenu({ run, onRename, onDelete }: Readonly<RowMenuProps>) {
     items[(at + step + items.length) % items.length]?.focus();
   };
 
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      move(-1);
+    }
+  };
+
   return (
-    <div
-      ref={rootRef}
-      className="run-menu"
-      onKeyDown={(event) => {
-        if (!open) return;
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          close();
-        } else if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          move(1);
-        } else if (event.key === 'ArrowUp') {
-          event.preventDefault();
-          move(-1);
-        }
-      }}
-    >
+    <div ref={rootRef} className="run-menu">
       <button
         ref={buttonRef}
         type="button"
@@ -128,11 +126,12 @@ function RowMenu({ run, onRename, onDelete }: Readonly<RowMenuProps>) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={handleKeyDown}
       >
         <DotsThreeVertical size={20} weight="bold" aria-hidden="true" />
       </button>
       {open && (
-        <div id={menuId} role="menu" className="run-menu__list">
+        <div id={menuId} role="menu" className="run-menu__list" onKeyDown={handleKeyDown}>
           <button
             type="button"
             role="menuitem"
@@ -206,7 +205,7 @@ export function RunHistoryPage() {
 
   // A delete can empty the last page: land on the new last one rather than on "nothing".
   useEffect(() => {
-    if (page && page.items.length === 0 && page.total > 0 && filters.page > lastPage) {
+    if (page?.items.length === 0 && page.total > 0 && filters.page > lastPage) {
       setSearch(serialize({ ...filters, page: lastPage }), { replace: true });
     }
   }, [page, lastPage, filters, setSearch]);
@@ -252,6 +251,43 @@ export function RunHistoryPage() {
         })
       : null;
 
+  function renderListPlaceholder() {
+    if (listQuery.isError && !page) {
+      return (
+        <StatusBlock
+          kind="error"
+          message={t('runHistory.page.loadError')}
+          action={{
+            label: t('runHistory.page.retry'),
+            onClick: () => void listQuery.refetch(),
+          }}
+        />
+      );
+    }
+    if (!page) return <Skeleton shape="row" count={5} />;
+
+    if (hasFilters(filters)) {
+      return (
+        <StatusBlock
+          kind="empty"
+          message={t('runHistory.page.emptyNoMatch')}
+          action={{
+            label: t('runHistory.page.emptyNoMatchAction'),
+            onClick: () => setSearch(new URLSearchParams()),
+          }}
+        />
+      );
+    }
+
+    return (
+      <StatusBlock
+        kind="empty"
+        message={t('runHistory.page.emptyNone')}
+        action={{ label: t('runHistory.page.emptyNoneAction'), to: '/workflows' }}
+      />
+    );
+  }
+
   return (
     <PageContainer variant="directory" className="run-history">
       <RunsHubHeader page="runs" />
@@ -263,9 +299,9 @@ export function RunHistoryPage() {
         </p>
       )}
       {exportNote && (
-        <p className="run-history__notice" role="status">
+        <output className="run-history__notice">
           {exportNote}
-        </p>
+        </output>
       )}
       {starFailed && (
         <p className="run-history__notice run-history__notice--error" role="alert">
@@ -356,42 +392,14 @@ export function RunHistoryPage() {
         aria-label={t('runHistory.page.listLabel')}
         aria-busy={listQuery.isFetching}
       >
-        {listQuery.isError && !page ? (
-          <StatusBlock
-            kind="error"
-            message={t('runHistory.page.loadError')}
-            action={{
-              label: t('runHistory.page.retry'),
-              onClick: () => void listQuery.refetch(),
-            }}
-          />
-        ) : !page ? (
-          <Skeleton shape="row" count={5} />
-        ) : page.items.length === 0 ? (
-          hasFilters(filters) ? (
-            <StatusBlock
-              kind="empty"
-              message={t('runHistory.page.emptyNoMatch')}
-              action={{
-                label: t('runHistory.page.emptyNoMatchAction'),
-                onClick: () => setSearch(new URLSearchParams()),
-              }}
-            />
-          ) : (
-            <StatusBlock
-              kind="empty"
-              message={t('runHistory.page.emptyNone')}
-              action={{ label: t('runHistory.page.emptyNoneAction'), to: '/workflows' }}
-            />
-          )
-        ) : (
+        {page && page.items.length > 0 ? (
           <div className="page-table-wrap run-history__table-wrap">
             <table
               className="page-table run-history__table"
               role="table"
               aria-label={t('runHistory.page.listLabel')}
             >
-              <thead role="rowgroup">
+              <thead>
                 <tr role="row">
                   <th role="columnheader" scope="col" colSpan={2}>
                     {t('runHistory.columns.run')}
@@ -410,12 +418,12 @@ export function RunHistoryPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody role="rowgroup">
+              <tbody>
                 {page.items.map((run) => {
                   const name = runName(run);
                   return (
                     <tr key={run.id} className="run-row" role="row">
-                      <td className="run-row__favorite" role="cell">
+                      <td className="run-row__favorite">
                         <button
                           type="button"
                           className="run-row__star"
@@ -433,7 +441,7 @@ export function RunHistoryPage() {
                           />
                         </button>
                       </td>
-                      <td className="run-row__main" role="cell">
+                      <td className="run-row__main">
                         <div className="run-row__titles">
                           <Link
                             to={`/runs/${run.id}`}
@@ -448,12 +456,12 @@ export function RunHistoryPage() {
                         </div>
                         <RunResultSummary result={resultsByRun.get(run.id)} />
                       </td>
-                      <td className="run-row__status" role="cell">
+                      <td className="run-row__status">
                         <span className={`run-pill run-pill--${STATUS_TONE[run.status]}`}>
                           {t(`runHistory.status.${run.status}`)}
                         </span>
                       </td>
-                      <td className="run-row__timing" role="cell">
+                      <td className="run-row__timing">
                         <span>
                           {t('runHistory.row.started', { time: formatStart(run.startedAt) })}
                         </span>
@@ -465,14 +473,14 @@ export function RunHistoryPage() {
                           </span>
                         )}
                       </td>
-                      <td className="run-row__credits" role="cell">
+                      <td className="run-row__credits">
                         {run.creditsCharged == null
-                      ? '—'
+                          ? '—'
                           : t('runHistory.row.credits', {
                               amount: formatCredits(run.creditsCharged, locale),
                             })}
                       </td>
-                      <td className="run-row__actions" role="cell">
+                      <td className="run-row__actions">
                         <RowMenu
                           run={run}
                           onRename={() => {
@@ -491,6 +499,8 @@ export function RunHistoryPage() {
               </tbody>
             </table>
           </div>
+        ) : (
+          renderListPlaceholder()
         )}
       </section>
 

@@ -23,7 +23,11 @@ import './schedules.css';
 
 type Filter = 'all' | ListSchedulesStatus;
 
-const FILTERS: readonly Filter[] = ['all', 'active', 'paused'];
+const FILTER_LABELS = {
+  all: 'schedules.page.filterAll',
+  active: 'schedules.page.filterActive',
+  paused: 'schedules.page.filterPaused',
+} as const satisfies Record<Filter, string>;
 
 function whenText(item: ScheduleListItem, t: ReturnType<typeof useTranslation>['t']): string {
   const frequency = t(`schedules.frequency.${item.frequency}`);
@@ -93,15 +97,9 @@ export function SchedulesPage() {
             value={filter}
             onChange={(event) => change(event.target.value as Filter)}
           >
-            {FILTERS.map((value) => (
+            {Object.entries(FILTER_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
-                {t(
-                  value === 'all'
-                    ? 'schedules.page.filterAll'
-                    : value === 'active'
-                      ? 'schedules.page.filterActive'
-                      : 'schedules.page.filterPaused',
-                )}
+                {t(label)}
               </option>
             ))}
           </select>
@@ -130,7 +128,7 @@ export function SchedulesPage() {
             action={{ label: t('schedules.page.retry'), onClick: () => void list.refetch() }}
           />
         )}
-        {data && data.items.length === 0 && (
+        {data?.items.length === 0 && (
           <StatusBlock
             kind="empty"
             message={t(filter === 'all' ? 'schedules.page.empty' : 'schedules.page.emptyFiltered')}
