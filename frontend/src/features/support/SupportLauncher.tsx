@@ -77,17 +77,26 @@ export const SupportLauncher = forwardRef<HTMLButtonElement, SupportLauncherProp
     });
     const dragRef = useRef<{ startY: number; startTop: number; moved: boolean } | null>(null);
     const suppressClickRef = useRef(false);
+    const suppressTimerRef = useRef<number | null>(null);
 
     useEffect(() => {
       const onResize = () => {
         setTopY((prev) => (prev === null ? null : clampSupportLauncherY(prev, window.innerHeight)));
       };
       window.addEventListener('resize', onResize);
-      return () => window.removeEventListener('resize', onResize);
+      return () => {
+        window.removeEventListener('resize', onResize);
+        if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+      };
     }, []);
 
     const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0) return;
+      suppressClickRef.current = false;
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
       const rect = event.currentTarget.getBoundingClientRect();
       dragRef.current = { startY: event.clientY, startTop: rect.top, moved: false };
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -109,6 +118,10 @@ export const SupportLauncher = forwardRef<HTMLButtonElement, SupportLauncherProp
       event.currentTarget.releasePointerCapture?.(event.pointerId);
       if (drag.moved) {
         suppressClickRef.current = true;
+        suppressTimerRef.current = window.setTimeout(() => {
+          suppressClickRef.current = false;
+          suppressTimerRef.current = null;
+        }, 0);
         const finalY = clampSupportLauncherY(
           drag.startTop + (event.clientY - drag.startY),
           window.innerHeight,
