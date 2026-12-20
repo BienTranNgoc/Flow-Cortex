@@ -454,8 +454,8 @@ describe('AssetsPage selection and bulk', () => {
     await user.keyboard(' ');
 
     expect(box).toBeChecked();
-    const count = screen.getByText('1 asset selected');
-    expect(count).toHaveAttribute('role', 'status');
+    const bulkActions = screen.getByRole('region', { name: 'Actions for selected assets' });
+    expect(within(bulkActions).getByRole('status')).toHaveTextContent('1 asset selected');
   });
 
   it('selects a range with Shift-click', async () => {

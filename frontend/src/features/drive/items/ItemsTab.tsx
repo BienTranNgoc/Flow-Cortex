@@ -25,10 +25,10 @@ import './DriveItems.css';
 export function ItemsTab({
   kept,
   onKept,
-}: {
+}: Readonly<{
   kept: ReadonlySet<string>;
   onKept: (suggestionId: string) => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const ids = useId();
   const locale = activeLocale();

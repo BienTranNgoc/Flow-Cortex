@@ -290,6 +290,11 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-inline-size: 0;
+  margin-block: 0;
+  margin-inline-end: 0;
+  padding: 0;
+  border: 0;
 }
 
 .assets-segmented__option {
@@ -373,6 +378,7 @@
 }
 
 .assets-notice {
+  display: block;
   margin: 0;
   color: var(--ink-2);
 }

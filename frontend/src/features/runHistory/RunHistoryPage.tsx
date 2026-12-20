@@ -131,7 +131,13 @@ function RowMenu({ run, onRename, onDelete }: Readonly<RowMenuProps>) {
         <DotsThreeVertical size={20} weight="bold" aria-hidden="true" />
       </button>
       {open && (
-        <div id={menuId} role="menu" className="run-menu__list" onKeyDown={handleKeyDown}>
+        <div
+          id={menuId}
+          role="menu"
+          tabIndex={-1}
+          className="run-menu__list"
+          onKeyDown={handleKeyDown}
+        >
           <button
             type="button"
             role="menuitem"

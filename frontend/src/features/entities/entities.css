@@ -191,6 +191,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .entities-filters__primary {
@@ -267,6 +271,7 @@
 }
 
 .entities-notice {
+  display: block;
   margin: 0;
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--card-edge);
@@ -331,7 +336,6 @@
   line-height: 1.35;
   text-decoration: none;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .entities-card__title:hover {
@@ -343,7 +347,6 @@
   color: var(--ink-3);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -434,7 +437,6 @@
   color: var(--ink-2);
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .entities-chip__remove {
@@ -866,7 +868,6 @@
   margin: 0.125rem 0 0;
   color: var(--ink);
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .entities-versions__list {
@@ -1045,7 +1046,6 @@
 .entities-picker__title {
   font-weight: 600;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .entities-picker__meta {

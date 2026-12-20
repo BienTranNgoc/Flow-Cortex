@@ -68,11 +68,8 @@ export function EntityFiltersBar({
   return (
     <div className="entities-filters" role="search" aria-label={t('entities.filters.label')}>
       <div className="entities-filters__primary">
-        <div
-          className="entities-kind-tabs"
-          role="group"
-          aria-label={t('entities.filters.kindLabel')}
-        >
+        <fieldset className="entities-kind-tabs">
+          <legend className="visually-hidden">{t('entities.filters.kindLabel')}</legend>
           {KIND_TABS.map((kind) => {
             const count = countForKind(counts, kind);
             const kindLabel = t(`entities.kind.${kind}`);
@@ -92,7 +89,7 @@ export function EntityFiltersBar({
               </button>
             );
           })}
-        </div>
+        </fieldset>
 
         <div className="entities-filter-field entities-filter-field--search">
           <label className="visually-hidden" htmlFor={searchId}>

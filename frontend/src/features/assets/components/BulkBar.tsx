@@ -58,9 +58,9 @@ export function BulkBar({
   return (
     <section className="assets-bulk" data-selected={count > 0} aria-label={t('assets.bulk.label')}>
       <div className="assets-bulk__row">
-        <p role="status" className="assets-bulk__count assets-num">
+        <output className="assets-bulk__count assets-num">
           {count > 0 ? t('assets.bulk.selected', { count }) : ''}
-        </p>
+        </output>
         <button ref={selectAll} type="button" className="assets-button" onClick={onSelectAll}>
           {t('assets.bulk.selectAll')}
         </button>

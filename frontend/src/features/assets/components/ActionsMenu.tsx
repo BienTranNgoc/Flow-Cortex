@@ -98,6 +98,7 @@ export function ActionsMenu({ label, actions }: Readonly<ActionsMenuProps>) {
           id={menuId}
           ref={menuRef}
           role="menu"
+          tabIndex={-1}
           aria-label={label}
           className="assets-menu__list"
           onKeyDown={onKeyDown}

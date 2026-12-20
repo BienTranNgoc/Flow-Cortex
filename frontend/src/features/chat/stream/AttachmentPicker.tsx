@@ -27,7 +27,7 @@ function ItemLine({ item, onRemove }: Readonly<{ item: AttachmentItem; onRemove:
   return (
     <li className="chat-attachment">
       <span className="chat-attachment__name">{item.fileName}</span>
-      {item.status === 'uploading' && <span role="status">{t('chat.attach.uploading')}</span>}
+      {item.status === 'uploading' && <output>{t('chat.attach.uploading')}</output>}
       {item.status === 'ready' && (
         <span className="chat-attachment__ok">{t('chat.attach.ready')}</span>
       )}

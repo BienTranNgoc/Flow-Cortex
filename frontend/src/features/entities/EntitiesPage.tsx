@@ -106,9 +106,9 @@ export function EntitiesPage() {
       />
 
       <div className="entities-notices">
-        <p role="status" className="entities-notice">
+        <output className="entities-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
-        </p>
+        </output>
         {notice?.tone === 'error' && (
           <p role="alert" className="entities-notice entities-notice--error">
             {notice.text}

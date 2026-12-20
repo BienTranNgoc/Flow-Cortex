@@ -74,9 +74,9 @@ export function MemoryPage() {
     if (facts.isPending) {
       return (
         <div aria-busy="true">
-          <p role="status" className="chat-sr-only">
+          <output className="chat-sr-only">
             {t('chat.memory.loading')}
-          </p>
+          </output>
           <Skeleton shape="row" count={SKELETON_ROWS} />
         </div>
       );
@@ -164,9 +164,9 @@ export function MemoryPage() {
       <ChatSectionNav />
       <p className="chat-memory__intro">{t('chat.memory.intro')}</p>
       {facts.data?.enabled === false && (
-        <p role="status" className="chat-memory__off">
+        <output className="chat-memory__off">
           {t('chat.memory.off')}
-        </p>
+        </output>
       )}
       {body()}
       <DeleteAllMemoryDialog

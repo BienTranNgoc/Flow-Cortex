@@ -210,9 +210,9 @@ export function AssetDetailPage() {
         </p>
       )}
       <div className="assets-notices">
-        <p role="status" className="assets-notice">
+        <output className="assets-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
-        </p>
+        </output>
         {notice?.tone === 'error' && (
           <p role="alert" className="assets-notice assets-notice--error">
             {notice.text}

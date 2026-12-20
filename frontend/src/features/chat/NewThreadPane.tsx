@@ -26,9 +26,9 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
         <p className="chat-opening">{t(greeting ?? 'chat.opening.description')}</p>
       </div>
       {chatOff ? (
-        <p className="chat-off" role="status">
+        <output className="chat-off">
           {t('chat.problems.off')}
-        </p>
+        </output>
       ) : (
         <Composer
           focusOnMount
