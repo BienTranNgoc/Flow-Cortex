@@ -246,12 +246,204 @@ function findMcKeyframeStep(
 }
 
 function isSingleShotAdVideo(
-  steps: NonNullable<RunResponse['steps']>,
+  steps: readonly RunStepResponse[],
   isAdVideo: boolean,
   isMcTemplate: boolean,
 ): boolean {
   return (
     isAdVideo && !isMcTemplate && steps.filter((s) => s.type === 'generate_video').length === 1
+  );
+}
+
+function useAdVideoCompletionTransition(
+  hasFinalVideo: boolean,
+  runStatus: string | undefined,
+  headingRef: RefObject<HTMLHeadingElement>,
+) {
+  const [sawActiveRun, setSawActiveRun] = useState(() => runStatus !== 'completed');
+  const [transitionDone, setTransitionDone] = useState(false);
+  const completionBannerRef = useRef<HTMLElement>(null);
+  const focusAfterTransitionRef = useRef(false);
+
+  if (runStatus && runStatus !== 'completed' && !sawActiveRun) {
+    setSawActiveRun(true);
+  }
+
+  const celebratingCompletion = hasFinalVideo && sawActiveRun && !transitionDone;
+  const showFinalShowcase = hasFinalVideo && !celebratingCompletion;
+
+  useEffect(() => {
+    if (!celebratingCompletion) return;
+    const timer = window.setTimeout(() => {
+      if (completionBannerRef.current?.contains(document.activeElement)) {
+        focusAfterTransitionRef.current = true;
+      }
+      setTransitionDone(true);
+    }, AD_VIDEO_COMPLETION_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [celebratingCompletion]);
+
+  useEffect(() => {
+    if (showFinalShowcase && focusAfterTransitionRef.current) {
+      focusAfterTransitionRef.current = false;
+      headingRef.current?.focus();
+    }
+  }, [showFinalShowcase, headingRef]);
+
+  const viewNow = () => {
+    focusAfterTransitionRef.current = true;
+    setTransitionDone(true);
+  };
+
+  return { celebratingCompletion, showFinalShowcase, completionBannerRef, viewNow };
+}
+
+function buildAnnouncement(
+  inputShown: boolean,
+  selected: RunStepResponse | undefined,
+  selectedState: ReturnType<typeof stepState> | undefined,
+  steps: readonly RunStepResponse[],
+  isAdVideo: boolean,
+  t: TFunction,
+): string {
+  if (inputShown) return t('workflow.inputPanel.title');
+  if (selected && selectedState) {
+    return `${stepLabel(selected, t, steps, isAdVideo)}, ${stateWord(selectedState, t)}`;
+  }
+  return '';
+}
+
+function resolveStopControl(
+  run: RunResponse,
+  runId: string,
+  backTo: string | undefined,
+  steps: readonly RunStepResponse[],
+  isAdVideo: boolean,
+  onStopped: () => void,
+): ReactNode {
+  if (STOPPABLE.has(run.status ?? '')) {
+    return (
+      <StopControl runId={runId} chargedCredits={run.chargedCredits} onStopped={onStopped} />
+    );
+  }
+  if (!isAdVideo && FINISHED.has(run.status ?? '')) {
+    return <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />;
+  }
+  return null;
+}
+
+interface CompletedAdVideoViewProps {
+  header: ReactNode;
+  showcaseId: string;
+  detailsId: string;
+  panelId: string;
+  panelRef: RefObject<HTMLElement>;
+  run: RunResponse;
+  runId: string;
+  backTo: string | undefined;
+  finalVideo: NonNullable<ReturnType<typeof findFinalVideoArtifact>>;
+  steps: readonly RunStepResponse[];
+  brief: ReturnType<typeof parseProductBrief>;
+  announced: string;
+  detailsOpen: boolean;
+  onToggleDetails: () => void;
+  wide: boolean;
+  canvas: ReactNode;
+  pipeline: ReactNode;
+  selected: RunStepResponse | undefined;
+  selectedState: ReturnType<typeof stepState> | undefined;
+  isAdVideo: boolean;
+  isMcTemplate: boolean;
+  fileName: string | undefined;
+}
+
+function CompletedAdVideoView({
+  header,
+  showcaseId,
+  detailsId,
+  panelId,
+  panelRef,
+  run,
+  runId,
+  backTo,
+  finalVideo,
+  steps,
+  brief,
+  announced,
+  detailsOpen,
+  onToggleDetails,
+  wide,
+  canvas,
+  pipeline,
+  selected,
+  selectedState,
+  isAdVideo,
+  isMcTemplate,
+  fileName,
+}: Readonly<CompletedAdVideoViewProps>) {
+  const { t } = useTranslation();
+  return (
+    <div className="pv-run-shell">
+      {header}
+      <div className="pv-completed-run">
+        <AdVideoShowcaseCard
+          id={showcaseId}
+          runId={runId}
+          workflowId={backTo}
+          renderStep={finalVideo.step}
+          artifact={finalVideo.artifact}
+          steps={steps}
+          productName={brief?.productName}
+          feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
+        />
+        <output className="visually-hidden">{announced}</output>
+        {run.insight && <RunInsightCard insight={run.insight} />}
+        <section className="run-log" aria-labelledby={`${detailsId}-title`}>
+          <h2 className="run-log-title" id={`${detailsId}-title`}>
+            <button
+              type="button"
+              className="run-log-toggle"
+              aria-expanded={detailsOpen}
+              aria-controls={detailsId}
+              onClick={onToggleDetails}
+            >
+              {t('workflow.run.details')}
+            </button>
+          </h2>
+          <div id={detailsId} className="run-log-body pv-run-details" hidden={!detailsOpen}>
+            {detailsOpen && (
+              <>
+                {wide ? canvas : pipeline}
+                {selected && selectedState ? (
+                  <CompletedAdVideoStepDetail
+                    id={panelId}
+                    panelRef={panelRef}
+                    runId={runId}
+                    step={selected}
+                    name={stepLabel(selected, t, steps, isAdVideo)}
+                    state={selectedState}
+                    isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
+                    showcaseId={showcaseId}
+                  />
+                ) : (
+                  <p className="run-canvas__hint pv-completed-step-hint">
+                    {t('workflow.pipeline.hint')}
+                  </p>
+                )}
+                <AdVideoCompletedInputs
+                  runId={runId}
+                  brief={brief}
+                  isMcTemplate={isMcTemplate}
+                  steps={steps}
+                  fileName={fileName}
+                />
+              </>
+            )}
+          </div>
+        </section>
+        <RunLogPanel runId={runId} />
+      </div>
+    </div>
   );
 }
 
@@ -269,8 +461,6 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const panelRef = useRef<HTMLElement>(null);
   const inputPanelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const completionBannerRef = useRef<HTMLElement>(null);
-  const focusAfterTransitionRef = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
   const wide = useRunCanvasWide();
@@ -278,14 +468,9 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const [choice, setChoice] = useState<StepChoice>();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [completedStepId, setCompletedStepId] = useState<string>();
-  const [sawActiveRun, setSawActiveRun] = useState(() => run.status !== 'completed');
-  const [completionTransitionDone, setCompletionTransitionDone] = useState(false);
   const steps = run.steps ?? [];
   if (choice && choiceTakenBack(steps, run.status, choice)) {
     setChoice(undefined);
-  }
-  if (run.status && run.status !== 'completed' && !sawActiveRun) {
-    setSawActiveRun(true);
   }
 
   const asksForFocus = isFocusRequest(location.state);
@@ -309,28 +494,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const isAdVideo = isAdVideoRun(run, capabilitiesQuery.data?.adVideoWorkflowId);
   const finalVideo =
     isAdVideo && run.status === 'completed' ? findFinalVideoArtifact(steps) : null;
-  const celebratingCompletion = Boolean(finalVideo) && sawActiveRun && !completionTransitionDone;
-  const showFinalShowcase = Boolean(finalVideo) && !celebratingCompletion;
-
-  useEffect(() => {
-    if (!celebratingCompletion) {
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      if (completionBannerRef.current?.contains(document.activeElement)) {
-        focusAfterTransitionRef.current = true;
-      }
-      setCompletionTransitionDone(true);
-    }, AD_VIDEO_COMPLETION_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [celebratingCompletion]);
-
-  useEffect(() => {
-    if (showFinalShowcase && focusAfterTransitionRef.current) {
-      focusAfterTransitionRef.current = false;
-      headingRef.current?.focus();
-    }
-  }, [showFinalShowcase]);
+  const { celebratingCompletion, showFinalShowcase, completionBannerRef, viewNow } =
+    useAdVideoCompletionTransition(Boolean(finalVideo), run.status, headingRef);
 
   const selected = showFinalShowcase
     ? steps.find((step) => stepKey(step) === completedStepId)
@@ -341,12 +506,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const selectedState = selected ? stepState(selected, steps, run.status) : undefined;
   // The run input is shown only where the canvas is, and never on a Ad Video run.
   const inputShown = wide && !isAdVideo && inputPicked(steps, run.status, choice);
-  let announcement = '';
-  if (inputShown) {
-    announcement = t('workflow.inputPanel.title');
-  } else if (selected && selectedState) {
-    announcement = `${stepLabel(selected, t, steps, isAdVideo)}, ${stateWord(selectedState, t)}`;
-  }
+  const announcement = buildAnnouncement(inputShown, selected, selectedState, steps, isAdVideo, t);
 
   const shownKey = inputShown ? RUN_INPUT_KEY : selected && stepKey(selected);
   const [announced, setAnnounced] = useState('');
@@ -471,15 +631,9 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
     />
   );
 
-  const stopButton = STOPPABLE.has(run.status ?? '') ? (
-    <StopControl
-      runId={runId}
-      chargedCredits={run.chargedCredits}
-      onStopped={() => setStopped(true)}
-    />
-  ) : !isAdVideo && FINISHED.has(run.status ?? '') ? (
-    <RetryRunControl runId={runId} workflowId={backTo} steps={steps} />
-  ) : null;
+  const stopButton = resolveStopControl(run, runId, backTo, steps, isAdVideo, () =>
+    setStopped(true),
+  );
 
   const header = (
     <RunHeader
@@ -494,70 +648,33 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
 
   if (showFinalShowcase && finalVideo) {
     return (
-      <div className="pv-run-shell">
-        {header}
-        <div className="pv-completed-run">
-          <AdVideoShowcaseCard
-            id={showcaseId}
-            runId={runId}
-            workflowId={backTo}
-            renderStep={finalVideo.step}
-            artifact={finalVideo.artifact}
-            steps={steps}
-            productName={brief?.productName}
-            feedback={<RunEvalBar runId={runId} feedback={run.feedback} compact />}
-          />
-          <div role="status" className="visually-hidden">
-            {announced}
-          </div>
-          {run.insight && <RunInsightCard insight={run.insight} />}
-          <section className="run-log" aria-labelledby={`${detailsId}-title`}>
-            <h2 className="run-log-title" id={`${detailsId}-title`}>
-              <button
-                type="button"
-                className="run-log-toggle"
-                aria-expanded={detailsOpen}
-                aria-controls={detailsId}
-                onClick={() => {
-                  if (detailsOpen) setCompletedStepId(undefined);
-                  setDetailsOpen(!detailsOpen);
-                }}
-              >
-                {t('workflow.run.details')}
-              </button>
-            </h2>
-            <div id={detailsId} className="run-log-body pv-run-details" hidden={!detailsOpen}>
-              {detailsOpen && (
-                <>
-                  {wide ? canvas : pipeline}
-                  {selected && selectedState ? (
-                    <CompletedAdVideoStepDetail
-                      id={panelId}
-                      panelRef={panelRef}
-                      runId={runId}
-                      step={selected}
-                      name={stepLabel(selected, t, steps, isAdVideo)}
-                      state={selectedState}
-                      isSingleShot={isSingleShotAdVideo(steps, isAdVideo, isMcTemplate)}
-                      showcaseId={showcaseId}
-                    />
-                  ) : (
-                    <p className="run-canvas__hint pv-completed-step-hint">{t('workflow.pipeline.hint')}</p>
-                  )}
-                  <AdVideoCompletedInputs
-                    runId={runId}
-                    brief={brief}
-                    isMcTemplate={isMcTemplate}
-                    steps={steps}
-                    fileName={fileName}
-                  />
-                </>
-              )}
-            </div>
-          </section>
-          <RunLogPanel runId={runId} />
-        </div>
-      </div>
+      <CompletedAdVideoView
+        header={header}
+        showcaseId={showcaseId}
+        detailsId={detailsId}
+        panelId={panelId}
+        panelRef={panelRef}
+        run={run}
+        runId={runId}
+        backTo={backTo}
+        finalVideo={finalVideo}
+        steps={steps}
+        brief={brief}
+        announced={announced}
+        detailsOpen={detailsOpen}
+        onToggleDetails={() => {
+          if (detailsOpen) setCompletedStepId(undefined);
+          setDetailsOpen(!detailsOpen);
+        }}
+        wide={wide}
+        canvas={canvas}
+        pipeline={pipeline}
+        selected={selected}
+        selectedState={selectedState}
+        isAdVideo={isAdVideo}
+        isMcTemplate={isMcTemplate}
+        fileName={fileName}
+      />
     );
   }
 
@@ -568,15 +685,10 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         <AdVideoCompletionBanner
           bannerRef={completionBannerRef}
           stepCount={steps.length}
-          onViewNow={() => {
-            focusAfterTransitionRef.current = true;
-            setCompletionTransitionDone(true);
-          }}
+          onViewNow={viewNow}
         />
       )}
-      <div role="status" className="visually-hidden">
-        {announced}
-      </div>
+      <output className="visually-hidden">{announced}</output>
       {failedWithoutStep && (
         <p role="alert" className="run-step-error">
           {t(NO_MESSAGE)}

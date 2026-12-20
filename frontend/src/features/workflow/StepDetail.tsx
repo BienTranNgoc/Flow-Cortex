@@ -95,7 +95,7 @@ function StepWorking({ step, state, runStatus, runStartedAt }: Readonly<StepWork
         <span className="step-result-skeleton-line" />
         <span className="step-result-skeleton-line" />
       </div>
-      <div role="status">
+      <output>
         <p className="step-result-working-line">{t('workflow.result.working')}</p>
         {advice.saved && <p className="step-result-note">{t('workflow.result.savedNote')}</p>}
         {advice.longRun === 1 && (
@@ -106,7 +106,7 @@ function StepWorking({ step, state, runStatus, runStartedAt }: Readonly<StepWork
             {t('workflow.result.veryLongRunNote')}
           </p>
         )}
-      </div>
+      </output>
       {percent !== undefined && percent !== null && (
         <p className="run-step-progress">
           <progress
@@ -273,6 +273,142 @@ export function CompletedAdVideoStepDetail({
   );
 }
 
+interface StepRunningSectionProps {
+  step: RunStepResponse;
+  status: string;
+  state: StepState;
+  needsYou: boolean;
+  isAdVideo: boolean;
+  runStatus: string | undefined;
+  runStartedAt: string | undefined;
+  stepTitle: string | undefined;
+  productName: string | undefined;
+}
+
+function StepRunningSection({
+  step,
+  status,
+  state,
+  needsYou,
+  isAdVideo,
+  runStatus,
+  runStartedAt,
+  stepTitle,
+  productName,
+}: Readonly<StepRunningSectionProps>) {
+  const { t } = useTranslation();
+  if (isAdVideo && !needsYou && (status === 'running' || status === 'pending')) {
+    return (
+      <StepActivityCard
+        step={step}
+        stepTitle={stepTitle ?? t('workflow.step.fallback', { order: step.stepOrder })}
+        productName={productName}
+      />
+    );
+  }
+  if (isAdVideo) {
+    return <StepProgress step={step} />;
+  }
+  if (status === 'running') {
+    return (
+      <StepWorking
+        step={step}
+        state={state}
+        runStatus={runStatus}
+        runStartedAt={runStartedAt}
+      />
+    );
+  }
+  return null;
+}
+
+interface StepErrorSectionProps {
+  runId: string;
+  step: RunStepResponse;
+  steps: readonly RunStepResponse[];
+  runStatus: string | undefined;
+  workflowId: string | undefined;
+  isAdVideo: boolean;
+  locale: ReturnType<typeof activeLocale>;
+  onReopenScript: (() => void) | undefined;
+}
+
+function StepErrorSection({
+  runId,
+  step,
+  steps,
+  runStatus,
+  workflowId,
+  isAdVideo,
+  locale,
+  onReopenScript,
+}: Readonly<StepErrorSectionProps>) {
+  const { t } = useTranslation();
+  const reopenScript = useReopenAdVideoScriptMutation(runId);
+  if (step.errorCode === 'run_cancelled' || runStatus === 'cancelled') {
+    return <p className="result-note run-step-stopped">{t('workflow.stepError.run_cancelled')}</p>;
+  }
+  const advice = recoveryKey(step.failure?.recovery);
+  const canReopenScript =
+    isAdVideo &&
+    step.type === 'generate_speech' &&
+    (step.errorCode === 'speech_too_long' || step.errorCode === 'provider_request_failed');
+
+  return (
+    <div className="run-step-failure">
+      <p role="alert" className="run-step-error">
+        {stepErrorSentence(
+          step.errorCode,
+          step.errorMessage,
+          step.mode === 'remote',
+          t,
+          locale,
+          step.type,
+          step.failure?.category,
+        )}
+        {advice && (
+          <>
+            <br />
+            {t(advice)}
+          </>
+        )}
+      </p>
+      <StepFailureActions
+        runId={runId}
+        step={step}
+        steps={steps}
+        runStatus={runStatus}
+        workflowId={workflowId}
+        isAdVideo={isAdVideo}
+      />
+      {canReopenScript && (
+        <div className="run-step-failure-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={reopenScript.isPending}
+            onClick={() => {
+              reopenScript.mutate(undefined, {
+                onSuccess: () => onReopenScript?.(),
+              });
+            }}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden="true" />{' '}
+            {reopenScript.isPending
+              ? t('workflow.step.reopeningScript')
+              : t('workflow.step.reopenScript')}
+          </button>
+          {reopenScript.isError && (
+            <p role="alert" className="run-step-error">
+              {t('workflow.step.reopenScriptFailed')}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The details of the selected step: progress, output, downloads, or the failure and its code. */
 export function StepDetail({
   id,
@@ -299,9 +435,7 @@ export function StepDetail({
 }: Readonly<StepDetailProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const reopenScript = useReopenAdVideoScriptMutation(runId);
   const status = step.status ?? 'pending';
-  const advice = recoveryKey(step.failure?.recovery);
   const outputs = step.outputs ?? [];
   const details = outputs.find((output) => output.mime === 'application/json');
   const artifacts = outputs.filter((output) => output.mime !== 'application/json');
@@ -318,6 +452,11 @@ export function StepDetail({
   const duration = stepDuration(step, t, locale);
   const started = formatTime(step.startedAt, locale);
   const finished = formatTime(step.finishedAt, locale);
+  const showCompletedAdVideoOutput = status === 'completed' && isAdVideo;
+  const downloadLabelFor = (artifactName: string) =>
+    isAdVideo && step.type === 'render_video'
+      ? t('workflow.download.downloadFinalStepVideo', { name: artifactName })
+      : undefined;
 
   return (
     <section
@@ -359,24 +498,17 @@ export function StepDetail({
         </div>
       )}
       <div key={stepKey(step)} className="step-detail-body">
-        {isAdVideo && !needsYou && (status === 'running' || status === 'pending') ? (
-          <StepActivityCard
-            step={step}
-            stepTitle={stepTitle ?? t('workflow.step.fallback', { order: step.stepOrder })}
-            productName={productName}
-          />
-        ) : isAdVideo ? (
-          <StepProgress step={step} />
-        ) : (
-          status === 'running' && (
-            <StepWorking
-              step={step}
-              state={state}
-              runStatus={runStatus}
-              runStartedAt={runStartedAt}
-            />
-          )
-        )}
+        <StepRunningSection
+          step={step}
+          status={status}
+          state={state}
+          needsYou={needsYou}
+          isAdVideo={isAdVideo}
+          runStatus={runStatus}
+          runStartedAt={runStartedAt}
+          stepTitle={stepTitle}
+          productName={productName}
+        />
         {!isAdVideo && status === 'pending' && !needsYou && (
           <p className="step-result-pending">{t('workflow.result.noResultYet')}</p>
         )}
@@ -396,12 +528,11 @@ export function StepDetail({
         {status === 'completed' && !isAdVideo && (
           <StepOutcome step={step} text={shownOutput} />
         )}
-        {status === 'completed' && isAdVideo && storyboard ? (
+        {showCompletedAdVideoOutput && storyboard && (
           <StoryboardOutputView storyboard={storyboard} isSingleShot={isSingleShot} />
-        ) : (
-          status === 'completed' &&
-          isAdVideo &&
-          shownOutput && <StepOutput output={shownOutput} hideRaw />
+        )}
+        {showCompletedAdVideoOutput && !storyboard && shownOutput && (
+          <StepOutput output={shownOutput} hideRaw />
         )}
         {!(isAdVideo && runStatus === 'completed') && (
           <StepEditPanel runId={runId} step={step} />
@@ -424,72 +555,21 @@ export function StepDetail({
               stepOrder={stepOrder}
               output={artifact}
               allowDownload={allowDownloadForStep}
-              downloadLabel={
-                isAdVideo && step.type === 'render_video'
-                  ? t('workflow.download.downloadFinalStepVideo', { name: artifact.name })
-                  : undefined
-              }
+              downloadLabel={downloadLabelFor(artifact.name)}
             />
           ))}
-        {status === 'error' &&
-          (step.errorCode === 'run_cancelled' || runStatus === 'cancelled' ? (
-            <p className="result-note run-step-stopped">{t('workflow.stepError.run_cancelled')}</p>
-          ) : (
-            <div className="run-step-failure">
-              <p role="alert" className="run-step-error">
-                {stepErrorSentence(
-                  step.errorCode,
-                  step.errorMessage,
-                  step.mode === 'remote',
-                  t,
-                  locale,
-                  step.type,
-                  step.failure?.category,
-                )}
-                {advice && (
-                  <>
-                    <br />
-                    {t(advice)}
-                  </>
-                )}
-              </p>
-              <StepFailureActions
-                runId={runId}
-                step={step}
-                steps={steps}
-                runStatus={runStatus}
-                workflowId={workflowId}
-                isAdVideo={isAdVideo}
-              />
-              {isAdVideo &&
-                step.type === 'generate_speech' &&
-                (step.errorCode === 'speech_too_long' ||
-                  step.errorCode === 'provider_request_failed') && (
-                  <div className="run-step-failure-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={reopenScript.isPending}
-                      onClick={() => {
-                        reopenScript.mutate(undefined, {
-                          onSuccess: () => onReopenScript?.(),
-                        });
-                      }}
-                    >
-                      <ArrowCounterClockwise size={16} aria-hidden="true" />{' '}
-                      {reopenScript.isPending
-                        ? t('workflow.step.reopeningScript')
-                        : t('workflow.step.reopenScript')}
-                    </button>
-                    {reopenScript.isError && (
-                      <p role="alert" className="run-step-error">
-                        {t('workflow.step.reopenScriptFailed')}
-                      </p>
-                    )}
-                  </div>
-                )}
-            </div>
-          ))}
+        {status === 'error' && (
+          <StepErrorSection
+            runId={runId}
+            step={step}
+            steps={steps}
+            runStatus={runStatus}
+            workflowId={workflowId}
+            isAdVideo={isAdVideo}
+            locale={locale}
+            onReopenScript={onReopenScript}
+          />
+        )}
       </div>
     </section>
   );
