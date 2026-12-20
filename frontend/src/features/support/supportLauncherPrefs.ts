@@ -63,6 +63,6 @@ export function setSupportLauncherY(y: number): void {
 
 export function clampSupportLauncherY(y: number, viewportHeight: number): number {
   const minTop = 72;
-  const maxTop = Math.max(minTop, viewportHeight - 66);
+  const maxTop = Math.max(minTop, viewportHeight - 72);
   return Math.min(Math.max(y, minTop), maxTop);
 }

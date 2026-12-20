@@ -22,8 +22,8 @@ function HeadsetMascot() {
   return (
     <svg
       className="support-mascot"
-      width="42"
-      height="42"
+      width="46"
+      height="46"
       viewBox="0 0 56 56"
       aria-hidden="true"
       focusable="false"
