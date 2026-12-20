@@ -255,7 +255,7 @@ export function WorkflowsListPage() {
           action={{ label: t('common.state.retry'), onClick: () => void workflowsQuery.refetch() }}
         />
       )}
-      {filtered && filtered.length === 0 && !showLoading && !workflowsQuery.isError && (
+      {filtered?.length === 0 && !showLoading && !workflowsQuery.isError && (
         total === 0 ? (
           <StatusBlock
             kind="empty"
