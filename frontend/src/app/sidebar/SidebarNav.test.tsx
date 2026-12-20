@@ -2,11 +2,11 @@ import { House } from '@phosphor-icons/react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import i18n from '../lib/i18n';
+import i18n from '../../lib/i18n';
 import { SidebarNav } from './SidebarNav';
 
 const features = vi.hoisted(() => ({ chat: false, drive: false }));
-vi.mock('./useFeatures', () => ({ useFeatures: () => features }));
+vi.mock('../useFeatures', () => ({ useFeatures: () => features }));
 
 function renderNav(path: string, rail = false) {
   return render(
@@ -28,7 +28,7 @@ describe('SidebarNav', () => {
     features.drive = false;
   });
 
-  it('lists Chat after Entities while the chat switch is on', () => {
+  it('lists Chat in the Workspace group while the chat switch is on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
 
@@ -38,11 +38,11 @@ describe('SidebarNav', () => {
     expect(names(nav)).toEqual([
       'Home',
       'Explore',
+      'Chat',
       'Workflows',
       'Runs',
       'Assets',
       'Entities',
-      'Chat',
       'Integrations',
     ]);
     expect(within(nav).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat');
@@ -68,7 +68,7 @@ describe('SidebarNav', () => {
     expect(within(nav).getByRole('link', { name: 'Drive' })).toHaveAttribute('href', '/drive');
   });
 
-  it('lists Drive after Chat while both switches are on', () => {
+  it('lists Chat in Workspace and Drive in Data while both switches are on', () => {
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'false');
     features.chat = true;
     features.drive = true;
@@ -79,11 +79,11 @@ describe('SidebarNav', () => {
     expect(names(nav)).toEqual([
       'Home',
       'Explore',
+      'Chat',
       'Workflows',
       'Runs',
       'Assets',
       'Entities',
-      'Chat',
       'Drive',
       'Integrations',
     ]);

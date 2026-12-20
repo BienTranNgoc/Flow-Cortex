@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { accountChoiceToApply } from '../features/auth/accountChoice';
 import { useAccountPreferencesQuery } from '../features/auth/useAccountPreferences';
-import type { SidebarMode } from './sidebarMode';
+import type { SidebarMode } from './sidebar/sidebarMode';
 import type { Theme } from './useTheme';
 
 const THEMES: readonly Theme[] = ['light', 'dark'];

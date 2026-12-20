@@ -6,7 +6,7 @@ import type {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAccountLeft } from '../../app/AccountCacheReset';
-import { useIsDesktop } from '../../app/sidebarMode';
+import { useIsDesktop } from '../../app/sidebar/sidebarMode';
 import { useFeatures } from '../../app/useFeatures';
 import { DoneDialog } from './DoneDialog';
 import {

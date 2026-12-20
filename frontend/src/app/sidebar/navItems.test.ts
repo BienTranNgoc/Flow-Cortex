@@ -7,8 +7,8 @@ import {
   House,
   IdentificationCard,
   Images,
+  PlayCircle,
   PlugsConnected,
-  Play,
 } from '@phosphor-icons/react';
 import { DOCS_ICON, primaryNavItems } from './navItems';
 
@@ -42,7 +42,7 @@ describe('primaryNavItems', () => {
       ['Home', House],
       ['Explore', Compass],
       ['Workflows', FlowArrow],
-      ['Runs', Play],
+      ['Runs', PlayCircle],
       ['Assets', Images],
       ['Entities', IdentificationCard],
       ['Integrations', PlugsConnected],
@@ -50,16 +50,16 @@ describe('primaryNavItems', () => {
     expect(DOCS_ICON).toBe(BookOpen);
   });
 
-  it('adds Chat after Entities only while the chat switch is on', () => {
+  it('adds Chat in the Workspace group only while the chat switch is on', () => {
     const withChat = primaryNavItems(undefined, { chat: true });
     expect(withChat.map((item) => item.label)).toEqual([
       'Home',
       'Explore',
+      'Chat',
       'Workflows',
       'Runs',
       'Assets',
       'Entities',
-      'Chat',
       'Integrations',
     ]);
     expect(withChat.find((item) => item.label === 'Chat')?.to).toBe('/chat');
@@ -69,12 +69,13 @@ describe('primaryNavItems', () => {
     );
   });
 
-  it('adds Drive after Entities, and after Chat when both switches are on', () => {
+  it('adds Drive in the Data group after Entities when the drive switch is on', () => {
     const labelsOf = (options: { chat?: boolean; drive?: boolean }) =>
       primaryNavItems(undefined, options).map((item) => item.label);
 
     const both = labelsOf({ chat: true, drive: true });
-    expect(both[both.indexOf('Chat') + 1]).toBe('Drive');
+    expect(both[both.indexOf('Explore') + 1]).toBe('Chat');
+    expect(both[both.indexOf('Entities') + 1]).toBe('Drive');
 
     const driveOnly = labelsOf({ drive: true });
     expect(driveOnly[driveOnly.indexOf('Entities') + 1]).toBe('Drive');

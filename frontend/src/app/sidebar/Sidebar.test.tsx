@@ -2,15 +2,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import i18n from '../lib/i18n';
-import { renderRoute, stubApi } from '../test/fakeApi';
-import { stubMatchMedia } from '../test/matchMedia';
-import { stubModalDialog } from '../test/modalDialog';
-import { Layout } from './Layout';
+import i18n from '../../lib/i18n';
+import { renderRoute, stubApi } from '../../test/fakeApi';
+import { stubMatchMedia } from '../../test/matchMedia';
+import { stubModalDialog } from '../../test/modalDialog';
+import { Layout } from '../Layout';
 import { Sidebar } from './Sidebar';
 import type { SidebarMode } from './sidebarMode';
 
-vi.mock('./useFeatures', () => ({ useFeatures: () => ({ chat: false }) }));
+vi.mock('../useFeatures', () => ({ useFeatures: () => ({ chat: false }) }));
 
 let restoreDialog: () => void;
 beforeEach(() => {
@@ -60,7 +60,7 @@ describe('Sidebar brand and collapse control', () => {
     const brand = screen.getByRole('link', { name: 'FlowCortex home' });
     expect(brand).toHaveAttribute('href', '/');
     expect(brand.querySelector('svg.nodi-mark')).not.toBeNull();
-    expect(brand).toHaveTextContent('nodi');
+    expect(brand).toHaveTextContent('Nodi');
     expect(document.querySelector('aside.sidebar')).toHaveAttribute('data-mode', 'pinned');
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));

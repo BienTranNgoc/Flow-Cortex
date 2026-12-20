@@ -45,7 +45,13 @@
     "integrations": "Integrations",
     "docs": "Docs",
     "docsGroup": "Docs sections",
-    "brand": "nodi",
+    "groups": {
+      "workspace": "Workspace",
+      "build": "Build & Run",
+      "data": "Data",
+      "system": "System"
+    },
+    "brand": "Nodi",
     "menu": "Menu",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
@@ -62,6 +68,10 @@
     "quotaUsage": "{{used}} / {{total}}",
     "tokenBalance": "Token balance",
     "accountSettings": "Account settings",
+    "billing": "Billing & invoices",
+    "notificationPreferences": "Notification preferences",
+    "supportButton": "Help button",
+    "hideSupportButton": "Hide help button",
     "connectedServices": "Connected services",
     "helpDocs": "Help & docs",
     "signingOut": "Signing out…"

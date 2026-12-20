@@ -9,7 +9,7 @@ import { NotificationBell } from '../features/notifications/NotificationBell';
 import { AppLanguageToggle } from '../lib/AppLanguageToggle';
 import { useSaveLocale } from '../features/auth/useAccountPreferences';
 import type { Theme } from './useTheme';
-import { UserMenu } from './UserMenu';
+import { UserMenu } from './user-menu/UserMenu';
 import './Topbar.css';
 
 interface TopbarProps {

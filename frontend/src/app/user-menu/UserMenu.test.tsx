@@ -6,9 +6,9 @@ import { MemoryRouter } from 'react-router-dom';
 import {
   resetOnboardingSession,
   useOnboardingSession,
-} from '../features/onboarding/onboardingSession';
-import i18n from '../lib/i18n';
-import { stubApi } from '../test/fakeApi';
+} from '../../features/onboarding/onboardingSession';
+import i18n from '../../lib/i18n';
+import { stubApi } from '../../test/fakeApi';
 import { UserMenu } from './UserMenu';
 
 function renderMenu() {
@@ -56,37 +56,37 @@ describe('UserMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('links Invoice details to the profiles page and closes the menu when it is chosen', async () => {
+  it('links Billing & invoices and Notification preferences and closes the menu when chosen', async () => {
     const user = userEvent.setup();
     renderMenu();
     const trigger = screen.getByRole('button', { name: /open account menu/i });
     await user.click(trigger);
 
-    const link = screen.getByRole('link', { name: 'Invoice details' });
-    expect(link).toHaveAttribute('href', '/billing/profiles');
-    await user.click(link);
+    const billing = screen.getByRole('link', { name: 'Billing & invoices' });
+    expect(billing).toHaveAttribute('href', '/billing/transactions');
+    expect(screen.getByRole('link', { name: 'Notification preferences' })).toHaveAttribute(
+      'href',
+      '/notifications/preferences',
+    );
+    await user.click(billing);
 
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('hides Connected services while the demo pages are off and shows it when on', async () => {
+  it('toggles the floating Help button switch and omits duplicate sidebar links', async () => {
     const user = userEvent.setup();
-    const { unmount } = renderMenu();
+    renderMenu();
     await user.click(screen.getByRole('button', { name: /open account menu/i }));
-    expect(screen.queryByRole('link', { name: 'Connected services' })).not.toBeInTheDocument();
-    unmount();
 
-    vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
-    try {
-      renderMenu();
-      await user.click(screen.getByRole('button', { name: /open account menu/i }));
-      expect(screen.getByRole('link', { name: 'Connected services' })).toHaveAttribute(
-        'href',
-        '/integrations',
-      );
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    expect(screen.queryByRole('link', { name: 'Connected services' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Help & docs' })).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole('switch', { name: 'Help button' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
   });
 
   it('shows the GPU and token quota when the account-stats flag is on', async () => {
@@ -125,10 +125,9 @@ describe('UserMenu', () => {
         const panel = panelOf(trigger);
 
         expect(within(panel).getByRole('link', { name: 'Cài đặt tài khoản' })).toBeInTheDocument();
-        expect(within(panel).getByRole('link', { name: 'Dịch vụ đã kết nối' })).toBeInTheDocument();
-        expect(
-          within(panel).getByRole('link', { name: 'Trợ giúp và tài liệu' }),
-        ).toBeInTheDocument();
+        expect(within(panel).getByRole('link', { name: 'Thanh toán & Hóa đơn' })).toBeInTheDocument();
+        expect(within(panel).getByRole('link', { name: 'Tùy chọn thông báo' })).toBeInTheDocument();
+        expect(within(panel).getByRole('switch', { name: 'Nút Trợ giúp' })).toBeInTheDocument();
         expect(within(panel).getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
         expect(within(panel).getByText('Phút GPU')).toBeInTheDocument();
         expect(within(panel).getByText('84.500')).toBeInTheDocument();

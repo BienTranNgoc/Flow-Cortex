@@ -1,15 +1,24 @@
+import {
+  BellRinging,
+  Headset,
+  Receipt,
+  SignOut,
+  Sparkle,
+  UserCircle,
+} from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { setToken, signOut } from '@flow-cortex/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { requestReplay } from '../features/onboarding/onboardingSession';
-import { useOnboardingStatus } from '../features/onboarding/useOnboarding';
-import { useImageFailure } from '../features/profile/useImageFailure';
-import { useProfileImagesQuery } from '../features/profile/useProfileImages';
-import { formatNumber } from '../lib/format';
-import { activeLocale } from '../lib/i18n';
-import { accountStatsEnabled, demoPagesEnabled } from './featureFlags';
+import { requestReplay } from '../../features/onboarding/onboardingSession';
+import { useOnboardingStatus } from '../../features/onboarding/useOnboarding';
+import { useImageFailure } from '../../features/profile/useImageFailure';
+import { useProfileImagesQuery } from '../../features/profile/useProfileImages';
+import { useSupportLauncherVisible } from '../../features/support/supportLauncherPrefs';
+import { formatNumber } from '../../lib/format';
+import { activeLocale } from '../../lib/i18n';
+import { accountStatsEnabled } from '../featureFlags';
 import './UserMenu.css';
 
 interface UserMenuProps {
@@ -33,12 +42,13 @@ function initialsFrom(
   return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
 }
 
-/** Round-avatar trigger in the top-right header that opens account / quota / sign-out. */
+/** Round-avatar trigger in the top-right header that opens account, billing, preferences and sign-out. */
 export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [supportVisible, setSupportVisible] = useSupportLauncherVisible();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
@@ -144,6 +154,7 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
           )}
 
           <Link to="/profile" className="cortex-user-menu__item" onClick={() => setOpen(false)}>
+            <UserCircle className="cortex-user-menu__icon" size={18} aria-hidden="true" />
             <span>{t('common.userMenu.accountSettings')}</span>
           </Link>
           <Link
@@ -151,24 +162,17 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
             className="cortex-user-menu__item"
             onClick={() => setOpen(false)}
           >
-            <span>{t('billing.menu.paymentHistory')}</span>
+            <Receipt className="cortex-user-menu__icon" size={18} aria-hidden="true" />
+            <span>{t('common.userMenu.billing')}</span>
           </Link>
           <Link
-            to="/billing/profiles"
+            to="/notifications/preferences"
             className="cortex-user-menu__item"
             onClick={() => setOpen(false)}
           >
-            <span>{t('billing.menu.invoiceDetails')}</span>
+            <BellRinging className="cortex-user-menu__icon" size={18} aria-hidden="true" />
+            <span>{t('common.userMenu.notificationPreferences')}</span>
           </Link>
-          {demoPagesEnabled() && (
-            <Link
-              to="/integrations"
-              className="cortex-user-menu__item"
-              onClick={() => setOpen(false)}
-            >
-              <span>{t('common.userMenu.connectedServices')}</span>
-            </Link>
-          )}
           {canReplay && (
             <button
               type="button"
@@ -178,12 +182,28 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
                 requestReplay();
               }}
             >
+              <Sparkle className="cortex-user-menu__icon" size={18} aria-hidden="true" />
               <span>{t('onboarding.menu.replay')}</span>
             </button>
           )}
-          <Link to="/docs" className="cortex-user-menu__item" onClick={() => setOpen(false)}>
-            <span>{t('common.userMenu.helpDocs')}</span>
-          </Link>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={supportVisible}
+            className="cortex-user-menu__item cortex-user-menu__item--toggle"
+            onClick={() => setSupportVisible(!supportVisible)}
+          >
+            <Headset className="cortex-user-menu__icon" size={18} aria-hidden="true" />
+            <span>{t('common.userMenu.supportButton')}</span>
+            <span
+              className={
+                supportVisible
+                  ? 'cortex-user-menu__switch is-on'
+                  : 'cortex-user-menu__switch'
+              }
+              aria-hidden="true"
+            />
+          </button>
 
           <div className="cortex-user-menu__divider" aria-hidden="true" />
 
@@ -193,7 +213,8 @@ export function UserMenu({ name, email }: Readonly<UserMenuProps>) {
             onClick={onSignOut}
             disabled={signingOut}
           >
-            {signingOut ? t('common.userMenu.signingOut') : t('common.nav.signOut')}
+            <SignOut className="cortex-user-menu__icon" size={18} aria-hidden="true" />
+            <span>{signingOut ? t('common.userMenu.signingOut') : t('common.nav.signOut')}</span>
           </button>
         </div>
       )}

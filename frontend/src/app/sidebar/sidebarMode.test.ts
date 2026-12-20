@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { stubMatchMedia } from '../test/matchMedia';
+import { stubMatchMedia } from '../../test/matchMedia';
 import { parseSidebarMode, SIDEBAR_MODE_KEY, useIsDesktop, useSidebarMode } from './sidebarMode';
 
 describe('parseSidebarMode', () => {

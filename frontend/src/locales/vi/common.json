@@ -45,7 +45,13 @@
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
     "docsGroup": "Các mục tài liệu",
-    "brand": "nodi",
+    "groups": {
+      "workspace": "Không gian",
+      "build": "Xây dựng & Chạy",
+      "data": "Dữ liệu",
+      "system": "Hệ thống"
+    },
+    "brand": "Nodi",
     "menu": "Menu",
     "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",
@@ -62,6 +68,10 @@
     "quotaUsage": "{{used}} / {{total}}",
     "tokenBalance": "Số dư token",
     "accountSettings": "Cài đặt tài khoản",
+    "billing": "Thanh toán & Hóa đơn",
+    "notificationPreferences": "Tùy chọn thông báo",
+    "supportButton": "Nút Trợ giúp",
+    "hideSupportButton": "Ẩn nút Trợ giúp",
     "connectedServices": "Dịch vụ đã kết nối",
     "helpDocs": "Trợ giúp và tài liệu",
     "signingOut": "Đang đăng xuất…"
