@@ -27,6 +27,7 @@
     }
   },
   "filters": {
+    "results": "Showing {{shown}} / {{total}} entities",
     "label": "Filters",
     "kindLabel": "Kind",
     "kindOption": "{{kind}} ({{count}})",
@@ -39,6 +40,7 @@
     "clear": "Clear filters"
   },
   "list": {
+    "cardActions": "Actions for {{name}}",
     "emptyTitle": "No entities yet. Create a brand, product, character or voice to reuse across runs.",
     "emptyAction": "Create your first entity",
     "noMatch": "No entities match these filters.",

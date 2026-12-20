@@ -9649,6 +9649,40 @@ export const deleteChatFolder = async (
   });
 };
 
+export type getChatConversationResponse200 = {
+  data: ChatConversation;
+  status: 200;
+};
+
+export type getChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getChatConversationResponseSuccess = getChatConversationResponse200 & {
+  headers: Headers;
+};
+export type getChatConversationResponseError = getChatConversationResponse404 & {
+  headers: Headers;
+};
+
+export type getChatConversationResponse =
+  getChatConversationResponseSuccess | getChatConversationResponseError;
+
+export const getGetChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}`;
+};
+
+export const getChatConversation = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatConversationResponse> => {
+  return customFetch<getChatConversationResponse>(getGetChatConversationUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type renameChatConversationResponse200 = {
   data: ChatConversation;
   status: 200;

@@ -39,7 +39,9 @@ export function ConversationRow({
   const check = validateTitle(draft);
   // The time helper names keys of the chat locale tree, which `t` addresses under `chat.`.
   const tChat: Translate = (key, options) => t(`chat.${key}`, options ?? {});
-  const preview = conversation.preview ? flattenPreview(conversation.preview, conversation.previewTruncated === true) : '';
+  const preview = conversation.preview
+    ? flattenPreview(conversation.preview, conversation.previewTruncated === true)
+    : '';
 
   const startEdit = () => {
     rename.reset();
@@ -102,7 +104,10 @@ export function ConversationRow({
             </span>
           )}
           {rename.isError && (
-            <span role="alert"> {chatProblem(rename.error, t).message || t('chat.row.renameFailed')}</span>
+            <span role="alert">
+              {' '}
+              {chatProblem(rename.error, t).message || t('chat.row.renameFailed')}
+            </span>
           )}
         </p>
         <div className="chat-row__actions">

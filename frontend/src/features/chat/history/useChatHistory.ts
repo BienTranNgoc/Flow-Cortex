@@ -48,7 +48,11 @@ export function usePin() {
   return useMutation({
     mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
       unwrapChat(pinChatConversation(id, { pinned }, requestInit())),
-    onSettled: () => invalidateConversationViews(queryClient),
+    onSettled: (_data, _error, { id }) =>
+      Promise.all([
+        invalidateConversationViews(queryClient),
+        queryClient.invalidateQueries({ queryKey: chatKeys.detail(id) }),
+      ]),
   });
 }
 
@@ -58,7 +62,11 @@ export function useMoveToFolder() {
   return useMutation({
     mutationFn: ({ id, folderId }: { id: string; folderId: string | null }) =>
       unwrapChat(moveChatConversation(id, { folderId }, requestInit())),
-    onSettled: () => invalidateConversationViews(queryClient, { folders: true }),
+    onSettled: (_data, _error, { id }) =>
+      Promise.all([
+        invalidateConversationViews(queryClient, { folders: true }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.detail(id) }),
+      ]),
   });
 }
 
@@ -84,6 +92,10 @@ export function useDeleteFolder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => unwrapChat(deleteChatFolder(id, requestInit())),
-    onSettled: () => invalidateConversationViews(queryClient, { folders: true }),
+    onSettled: () =>
+      Promise.all([
+        invalidateConversationViews(queryClient, { folders: true }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.details }),
+      ]),
   });
 }

@@ -80,7 +80,7 @@ export function AssetTile({
 
   return (
     <li className={selected ? 'assets-tile assets-tile--selected' : 'assets-tile'}>
-      <div className="assets-tile__media">
+      <div className="assets-tile__media" data-kind={asset.kind}>
         <Link to={to} className="assets-tile__thumb" tabIndex={-1} aria-hidden="true">
           {showThumb ? (
             <img
@@ -116,7 +116,9 @@ export function AssetTile({
         >
           <Star aria-hidden="true" weight={asset.favorite ? 'fill' : 'regular'} />
         </button>
-        {asset.missing && <span className="assets-tile__badge">{t('assets.tile.missing')}</span>}
+        <span className="assets-tile__badge">
+          {t(asset.missing ? 'assets.tile.missing' : `assets.kind.${asset.kind}`)}
+        </span>
       </div>
       <div className="assets-tile__body">
         <div className="assets-tile__heading">
@@ -125,13 +127,22 @@ export function AssetTile({
           </Link>
           <ActionsMenu label={t('assets.tile.actions', { title: asset.title })} actions={actions} />
         </div>
-        <p className="assets-tile__meta">
-          {t(`assets.kind.${asset.kind}`)}
-          {' · '}
-          <span className="assets-num">{formatBytes(asset.bytes, locale)}</span>
-          {' · '}
-          <time dateTime={asset.createdAt}>{formatDay(asset.createdAt, locale)}</time>
-        </p>
+        <div className="assets-tile__footer">
+          <p className="assets-tile__meta">
+            <span className="assets-num">{formatBytes(asset.bytes, locale)}</span>
+            {' · '}
+            <time dateTime={asset.createdAt}>{formatDay(asset.createdAt, locale)}</time>
+          </p>
+          {asset.tags.length > 0 && (
+            <ul className="assets-chips">
+              {asset.tags.slice(0, 3).map((tag) => (
+                <li key={tag} className="assets-chip">
+                  #{tag}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </li>
   );

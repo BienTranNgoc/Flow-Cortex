@@ -49,7 +49,25 @@ export function FiltersBar({
   return (
     <div className="assets-filters" role="search" aria-label={t('assets.filters.label')}>
       <div className="assets-filters__row">
-        <div className="assets-segmented" role="group" aria-label={t('assets.filters.kindLabel')}>
+        <div className="assets-field assets-field--search">
+          <label className="visually-hidden" htmlFor={`${ids}-q`}>
+            {t('assets.filters.searchLabel')}
+          </label>
+          <input
+            id={`${ids}-q`}
+            type="search"
+            className="assets-input"
+            value={searchInput}
+            maxLength={SEARCH_MAX}
+            placeholder={t('assets.filters.searchPlaceholder')}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </div>
+        <div
+          className="assets-segmented assets-kind-options"
+          role="group"
+          aria-label={t('assets.filters.kindLabel')}
+        >
           {KIND_OPTIONS.map((kind) => (
             <button
               key={kind}
@@ -78,18 +96,6 @@ export function FiltersBar({
       </div>
 
       <div className="assets-filters__row">
-        <div className="assets-field assets-field--search">
-          <label htmlFor={`${ids}-q`}>{t('assets.filters.searchLabel')}</label>
-          <input
-            id={`${ids}-q`}
-            type="search"
-            className="assets-input"
-            value={searchInput}
-            maxLength={SEARCH_MAX}
-            placeholder={t('assets.filters.searchPlaceholder')}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </div>
         <div className="assets-field">
           <label htmlFor={`${ids}-source`}>{t('assets.filters.sourceLabel')}</label>
           <select
@@ -171,10 +177,11 @@ export function FiltersBar({
             ))}
           </select>
         </div>
-      </div>
-
-      <div className="assets-filters__row">
-        <div className="assets-segmented" role="group" aria-label={t('assets.filters.viewLabel')}>
+        <div
+          className="assets-segmented assets-view-options"
+          role="group"
+          aria-label={t('assets.filters.viewLabel')}
+        >
           <button
             type="button"
             className="assets-segmented__option"

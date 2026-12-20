@@ -661,6 +661,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/conversations/{id}:
+    get:
+      tags:
+      - conversation-controller
+      operationId: getChatConversation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatConversation"
+        "404":
+          description: chat-conversation-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     put:
       tags:
       - conversation-controller

@@ -1,5 +1,6 @@
 import { DotsThreeVertical } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import '../assets.css';
 
 export interface MenuAction {
   readonly key: string;

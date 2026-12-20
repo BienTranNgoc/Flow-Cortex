@@ -156,44 +156,42 @@ export function EntityDetailPage() {
     <div className="entities-page">
       {backLink}
 
-      <PageHeading
-        title={entity.name}
-        actions={
-          <div className="entities-inline">
-            <Link
-              to={`/entities/${entity.id}/edit`}
-              state={fromSearch ? { fromSearch } : undefined}
-              className="entities-button"
-            >
-              <PencilSimple size={16} aria-hidden="true" />
-              {t('entities.detail.edit')}
-            </Link>
-            <button
-              type="button"
-              className="entities-button entities-button--danger"
-              onClick={() => {
-                setTrashError(null);
-                setTrashOpen(true);
-              }}
-            >
-              <Trash size={16} aria-hidden="true" />
-              {t('entities.detail.delete')}
-            </button>
-          </div>
-        }
-      />
+      <div className="entities-detail__heading">
+        <PageHeading
+          title={entity.name}
+          actions={
+            <div className="entities-inline">
+              <Link
+                to={`/entities/${entity.id}/edit`}
+                state={fromSearch ? { fromSearch } : undefined}
+                className="entities-button entities-button--primary"
+              >
+                <PencilSimple size={16} aria-hidden="true" />
+                {t('entities.detail.edit')}
+              </Link>
+              <button
+                type="button"
+                className="entities-button entities-button--danger"
+                onClick={() => {
+                  setTrashError(null);
+                  setTrashOpen(true);
+                }}
+              >
+                <Trash size={16} aria-hidden="true" />
+                {t('entities.detail.delete')}
+              </button>
+            </div>
+          }
+        />
 
-      <div className="entities-detail__meta">
-        <span className={`entities-badge entities-badge--${entity.kind}`}>
-          {t(`entities.kind.${entity.kind}`)}
-        </span>
-        <span>{t('entities.common.handle', { handle: entity.handle })}</span>
-        <span className="entities-badge entities-badge--neutral entities-num">
-          {t('entities.list.versionBadge', { version: entity.version })}
-        </span>
-        <time dateTime={entity.updatedAt} className="entities-num">
-          {formatWhen(entity.updatedAt, locale)}
-        </time>
+        <div className="entities-detail__meta">
+          <span className={`entities-badge entities-badge--${entity.kind}`}>
+            {t(`entities.kind.${entity.kind}`)}
+          </span>
+          <span className="entities-badge entities-badge--neutral entities-num">
+            {t('entities.list.versionBadge', { version: entity.version })}
+          </span>
+        </div>
       </div>
 
       <div className="entities-notices">
@@ -207,11 +205,7 @@ export function EntityDetailPage() {
         )}
       </div>
 
-      <div
-        className="entities-tabs"
-        role="tablist"
-        aria-label={t('entities.detail.tabs.label')}
-      >
+      <div className="entities-tabs" role="tablist" aria-label={t('entities.detail.tabs.label')}>
         {TABS.map((tab, index) => {
           const selected = activeTab === tab;
           return (
@@ -231,6 +225,9 @@ export function EntityDetailPage() {
               onKeyDown={(event) => handleTabKeyDown(event, index)}
             >
               {t(`entities.detail.tabs.${tab}`)}
+              {tab === 'runs' && runsQuery.data && (
+                <span aria-hidden="true"> ({linkedRunsCount})</span>
+              )}
             </button>
           );
         })}
@@ -243,18 +240,41 @@ export function EntityDetailPage() {
           aria-labelledby={`${tabBaseId}-tab-overview`}
           className="entities-detail__grid"
         >
-          <div className="entities-page">
+          <div className="entities-detail__content">
             <section className="entities-section">
-              <h2 className="entities-section__title">{t('entities.detail.overview.fieldsTitle')}</h2>
+              <h2 className="entities-section__title">
+                {t('entities.detail.overview.fieldsTitle')}
+              </h2>
+              {entity.categoryLabel && (
+                <dl className="entities-dl">
+                  <div>
+                    <dt>{t('entities.detail.overview.category')}</dt>
+                    <dd>{entity.categoryLabel}</dd>
+                  </div>
+                </dl>
+              )}
               <EntityKindFields kind={entity.kind} fields={draft.fields} readOnly />
+              {entity.tags.length > 0 && (
+                <ul className="entities-chips" aria-label={t('entities.detail.overview.tagsTitle')}>
+                  {entity.tags.map((tag) => (
+                    <li key={tag} className="entities-chip">
+                      {tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
+          </div>
 
+          <aside className="entities-section entities-detail__aside">
             <section className="entities-section">
-              <h2 className="entities-section__title">{t('entities.detail.overview.partsTitle')}</h2>
+              <h2 className="entities-section__title">
+                {t('entities.detail.overview.partsTitle')} ({sortedParts.length})
+              </h2>
               {sortedParts.length === 0 ? (
                 <p className="entities-field__hint">{t('entities.detail.overview.noParts')}</p>
               ) : (
-                <ul className="entities-grid">
+                <ul className="entities-grid entities-detail__parts">
                   {sortedParts.map((part) => (
                     <li key={part.id} className="entities-card">
                       <div className="entities-card__head">
@@ -276,10 +296,7 @@ export function EntityDetailPage() {
                 </ul>
               )}
             </section>
-          </div>
-
-          <aside className="entities-page">
-            <section className="entities-section">
+            <section className="entities-section entities-detail__facts">
               <h2 className="entities-section__title">{t('entities.detail.overview.metaTitle')}</h2>
               <dl className="entities-dl">
                 <div>
@@ -289,10 +306,6 @@ export function EntityDetailPage() {
                 <div>
                   <dt>{t('entities.detail.overview.handle')}</dt>
                   <dd>{t('entities.common.handle', { handle: entity.handle })}</dd>
-                </div>
-                <div>
-                  <dt>{t('entities.detail.overview.category')}</dt>
-                  <dd>{entity.categoryLabel ?? t('entities.detail.overview.noCategory')}</dd>
                 </div>
                 <div>
                   <dt>{t('entities.detail.overview.version')}</dt>
@@ -312,22 +325,13 @@ export function EntityDetailPage() {
                     <time dateTime={entity.updatedAt}>{formatWhen(entity.updatedAt, locale)}</time>
                   </dd>
                 </div>
+                {runsQuery.data && (
+                  <div>
+                    <dt>{t('entities.detail.tabs.runs')}</dt>
+                    <dd>{linkedRunsCount}</dd>
+                  </div>
+                )}
               </dl>
-            </section>
-
-            <section className="entities-section">
-              <h2 className="entities-section__title">{t('entities.detail.overview.tagsTitle')}</h2>
-              {entity.tags.length === 0 ? (
-                <p className="entities-field__hint">{t('entities.detail.overview.noTags')}</p>
-              ) : (
-                <ul className="entities-chips">
-                  {entity.tags.map((tag) => (
-                    <li key={tag} className="entities-chip">
-                      {tag}
-                    </li>
-                  ))}
-                </ul>
-              )}
             </section>
           </aside>
         </div>

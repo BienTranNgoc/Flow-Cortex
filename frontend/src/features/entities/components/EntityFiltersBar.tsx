@@ -9,6 +9,7 @@ import { useEntityCategories, useEntityTags } from '../hooks/useEntityQueries';
 interface EntityFiltersBarProps {
   readonly filters: EntityFilters;
   readonly counts?: EntityKindCounts | undefined;
+  readonly result?: { shown: number; total: number } | undefined;
   readonly hasActiveFilters: boolean;
   readonly onKindChange: (kind: 'all' | EntityKind) => void;
   readonly onQueryChange: (q: string) => void;
@@ -33,6 +34,7 @@ function countForKind(
 export function EntityFiltersBar({
   filters,
   counts,
+  result,
   hasActiveFilters,
   onKindChange,
   onQueryChange,
@@ -65,35 +67,37 @@ export function EntityFiltersBar({
 
   return (
     <div className="entities-filters" role="search" aria-label={t('entities.filters.label')}>
-      <div
-        className="entities-kind-tabs"
-        role="group"
-        aria-label={t('entities.filters.kindLabel')}
-      >
-        {KIND_TABS.map((kind) => {
-          const count = countForKind(counts, kind);
-          const kindLabel = t(`entities.kind.${kind}`);
-          const label =
-            count !== undefined
-              ? t('entities.filters.kindOption', { kind: kindLabel, count })
-              : kindLabel;
-          return (
-            <button
-              key={kind}
-              type="button"
-              className="entities-kind-tab entities-num"
-              aria-pressed={filters.kind === kind}
-              onClick={() => onKindChange(kind)}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <div className="entities-filters__primary">
+        <div
+          className="entities-kind-tabs"
+          role="group"
+          aria-label={t('entities.filters.kindLabel')}
+        >
+          {KIND_TABS.map((kind) => {
+            const count = countForKind(counts, kind);
+            const kindLabel = t(`entities.kind.${kind}`);
+            const label =
+              count !== undefined
+                ? t('entities.filters.kindOption', { kind: kindLabel, count })
+                : kindLabel;
+            return (
+              <button
+                key={kind}
+                type="button"
+                className="entities-kind-tab entities-num"
+                aria-pressed={filters.kind === kind}
+                onClick={() => onKindChange(kind)}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
-      <div className="entities-toolbar">
         <div className="entities-filter-field entities-filter-field--search">
-          <label htmlFor={searchId}>{t('entities.filters.searchLabel')}</label>
+          <label className="visually-hidden" htmlFor={searchId}>
+            {t('entities.filters.searchLabel')}
+          </label>
           <input
             id={searchId}
             type="search"
@@ -108,7 +112,9 @@ export function EntityFiltersBar({
             }}
           />
         </div>
+      </div>
 
+      <div className="entities-toolbar">
         <div className="entities-filter-field">
           <label htmlFor={tagId}>{t('entities.filters.tagLabel')}</label>
           <select
@@ -151,6 +157,9 @@ export function EntityFiltersBar({
           >
             {t('entities.filters.clear')}
           </button>
+        )}
+        {result && (
+          <p className="entities-total entities-num">{t('entities.filters.results', result)}</p>
         )}
       </div>
     </div>

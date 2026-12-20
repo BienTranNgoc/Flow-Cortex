@@ -110,8 +110,11 @@ export function AssetsPage() {
 
   return (
     <div className="assets-page">
-      <PageHeading title={t('assets.page.title')} lede={t('assets.page.lede')} />
-      <UsageMeter />
+      <PageHeading
+        title={t('assets.page.title')}
+        lede={t('assets.page.lede')}
+        actions={<UsageMeter />}
+      />
       <FiltersBar
         filters={filters}
         searchInput={searchInput}
@@ -166,9 +169,7 @@ export function AssetsPage() {
             {list.items.length > 0 && (
               <>
                 {total !== undefined && (
-                  <p className="assets-total assets-num">
-                    {t('assets.page.total', { count: total })}
-                  </p>
+                  <p className="visually-hidden">{t('assets.page.total', { count: total })}</p>
                 )}
                 <AssetGrid
                   items={list.items}
@@ -192,7 +193,7 @@ export function AssetsPage() {
                     >
                       {list.isFetchingNextPage
                         ? t('assets.page.loadingMore')
-                        : t('assets.list.loadMore')}
+                        : `${t('assets.list.loadMore')}${total === undefined ? '' : ` (${list.items.length} / ${total})`}`}
                     </button>
                   </div>
                 )}

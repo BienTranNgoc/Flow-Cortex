@@ -1,3 +1,4 @@
+import { ImageSquare } from '@phosphor-icons/react';
 import { useId, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentItem, AttachmentProblem, Attachments } from './useAttachments';
@@ -12,7 +13,10 @@ interface AttachmentPickerProps {
   disabled?: boolean;
 }
 
-function problemText(problem: AttachmentProblem | undefined, t: ReturnType<typeof useTranslation>['t']) {
+function problemText(
+  problem: AttachmentProblem | undefined,
+  t: ReturnType<typeof useTranslation>['t'],
+) {
   if (problem?.kind === 'key') return t(problem.messageKey, problem.values ?? {});
   if (problem?.kind === 'text') return problem.message;
   return t('chat.attach.failed');
@@ -24,7 +28,9 @@ function ItemLine({ item, onRemove }: Readonly<{ item: AttachmentItem; onRemove:
     <li className="chat-attachment">
       <span className="chat-attachment__name">{item.fileName}</span>
       {item.status === 'uploading' && <span role="status">{t('chat.attach.uploading')}</span>}
-      {item.status === 'ready' && <span className="chat-attachment__ok">{t('chat.attach.ready')}</span>}
+      {item.status === 'ready' && (
+        <span className="chat-attachment__ok">{t('chat.attach.ready')}</span>
+      )}
       {item.status === 'problem' && (
         <span role="alert" className="chat-attachment__problem">
           {problemText(item.problem, t)}
@@ -38,7 +44,12 @@ function ItemLine({ item, onRemove }: Readonly<{ item: AttachmentItem; onRemove:
 }
 
 /** Picks images and lists them with their upload state; the uploads themselves live in `attachments`. */
-export function AttachmentPicker({ attachments, max, label, disabled }: Readonly<AttachmentPickerProps>) {
+export function AttachmentPicker({
+  attachments,
+  max,
+  label,
+  disabled,
+}: Readonly<AttachmentPickerProps>) {
   const { t } = useTranslation();
   const inputId = useId();
 
@@ -50,6 +61,7 @@ export function AttachmentPicker({ attachments, max, label, disabled }: Readonly
   return (
     <div className="chat-attach">
       <label className="chat-button chat-attach__button" htmlFor={inputId}>
+        <ImageSquare size={16} aria-hidden="true" />
         {label}
       </label>
       <input
@@ -69,7 +81,11 @@ export function AttachmentPicker({ attachments, max, label, disabled }: Readonly
       {attachments.items.length > 0 && (
         <ul className="chat-attachments">
           {attachments.items.map((item) => (
-            <ItemLine key={item.localId} item={item} onRemove={() => attachments.remove(item.localId)} />
+            <ItemLine
+              key={item.localId}
+              item={item}
+              onRemove={() => attachments.remove(item.localId)}
+            />
           ))}
         </ul>
       )}
