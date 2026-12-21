@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Literal, NoReturn
 
 from pydantic import ValidationError
 
@@ -27,6 +28,15 @@ from .types import ExecutionContext, ProviderFile, ProviderOutcome
 
 log = logging.getLogger("flowcortex_provider_worker.vendor_jobs")
 _JSON_CONTENT_TYPE = "application/json"
+
+
+@dataclass(frozen=True, slots=True)
+class _VideoTaskContext:
+    adapter: VideoAdapter
+    identity: VideoIdentity
+    ledger: VendorLedger | None
+    context: ExecutionContext
+    job: GenerateVideoJob
 
 
 def _submit_recorded(
@@ -63,55 +73,29 @@ def _submit_recorded(
 
 def _guard_post_submit(
     session: JobControlSession,
-    adapter: VideoAdapter,
-    identity: VideoIdentity,
-    ledger: VendorLedger | None,
+    task: _VideoTaskContext,
     task_id: str,
-    context: ExecutionContext,
-    job: GenerateVideoJob,
 ) -> None:
     if session.is_stale():
-        raise StaleDelivery(f"Job {job.jobId} attempt {job.attempt} became stale during submit")
+        raise StaleDelivery(
+            f"Job {task.job.jobId} attempt {task.job.attempt} became stale during submit"
+        )
     if session.is_run_cancelled():
-        _cancel_on_run_cancelled(
-            adapter,
-            identity,
-            ledger,
-            task_id,
-            context,
-            job,
-            "Run was cancelled during submit",
-        )
+        _cancel_on_run_cancelled(task, task_id, "Run was cancelled during submit")
     if session.is_sibling_failed():
-        _cancel_on_sibling_failed(
-            adapter,
-            identity,
-            ledger,
-            task_id,
-            context,
-            job,
-            "Sibling clip failed during submit",
-        )
+        _cancel_on_sibling_failed(task, task_id, "Sibling clip failed during submit")
 
 
 def _cancel_on_sibling_failed(
-    adapter: VideoAdapter,
-    identity: VideoIdentity,
-    ledger: VendorLedger | None,
+    task: _VideoTaskContext,
     task_id: str,
-    context: ExecutionContext,
-    job: GenerateVideoJob,
     reason: str,
     *,
     attached: VendorCandidate | None = None,
-) -> Any:
-    return _cancel_video_task(
-        adapter,
-        identity,
-        ledger,
+) -> NoReturn:
+    _cancel_video_task(
+        task,
         task_id,
-        context,
-        job,
         reason,
         error_code="sibling_failed",
         outcome_name="cancelled_sibling_failed",
@@ -120,23 +104,15 @@ def _cancel_on_sibling_failed(
 
 
 def _cancel_on_no_capacity(
-    adapter: VideoAdapter,
-    identity: VideoIdentity,
-    ledger: VendorLedger | None,
+    task: _VideoTaskContext,
     task_id: str,
-    context: ExecutionContext,
-    job: GenerateVideoJob,
     reason: str,
     *,
     attached: VendorCandidate | None = None,
-) -> Any:
-    return _cancel_video_task(
-        adapter,
-        identity,
-        ledger,
+) -> NoReturn:
+    _cancel_video_task(
+        task,
         task_id,
-        context,
-        job,
         reason,
         error_code="provider_no_capacity",
         outcome_name="no_capacity",
@@ -145,23 +121,15 @@ def _cancel_on_no_capacity(
 
 
 def _cancel_on_run_cancelled(
-    adapter: VideoAdapter,
-    identity: VideoIdentity,
-    ledger: VendorLedger | None,
+    task: _VideoTaskContext,
     task_id: str,
-    context: ExecutionContext,
-    job: GenerateVideoJob,
     reason: str,
     *,
     attached: VendorCandidate | None = None,
-) -> Any:
-    return _cancel_video_task(
-        adapter,
-        identity,
-        ledger,
+) -> NoReturn:
+    _cancel_video_task(
+        task,
         task_id,
-        context,
-        job,
         reason,
         error_code="run_cancelled",
         outcome_name="cancelled_run",
@@ -170,26 +138,22 @@ def _cancel_on_run_cancelled(
 
 
 def _cancel_video_task(
-    adapter: VideoAdapter,
-    identity: VideoIdentity,
-    ledger: VendorLedger | None,
+    task: _VideoTaskContext,
     task_id: str,
-    context: ExecutionContext,
-    job: GenerateVideoJob,
     reason: str,
     *,
     error_code: ErrorCode,
     outcome_name: str,
     attached: VendorCandidate | None = None,
-) -> Any:
-    cancel_result: CancelResult = adapter.cancel_video(task_id)
+) -> NoReturn:
+    cancel_result: CancelResult = task.adapter.cancel_video(task_id)
     if attached is not None:
-        _report_verdict(context, attached, "failed")
-    elif ledger is not None:
-        context.report(
+        _report_verdict(task.context, attached, "failed")
+    elif task.ledger is not None:
+        task.context.report(
             VendorTaskReport(
-                vendor=identity.provider,
-                model=identity.model,
+                vendor=task.identity.provider,
+                model=task.identity.model,
                 vendorJobId=task_id,
                 status="failed",
             )
@@ -199,21 +163,21 @@ def _cancel_video_task(
             "vendor_job outcome=%s vendor=%s "
             "vendorTaskId=%s runId=%s jobId=%s attempt=%s",
             outcome_name,
-            identity.provider,
+            task.identity.provider,
             task_id,
-            job.runId,
-            job.jobId,
-            job.attempt,
+            task.job.runId,
+            task.job.jobId,
+            task.job.attempt,
         )
         raise PermanentError(error_code, f"{reason} (cancelled provider task {task_id})")
     log.warning(
         "vendor_job outcome=cancel_unconfirmed vendor=%s "
         "vendorTaskId=%s runId=%s jobId=%s attempt=%s detail=%s",
-        identity.provider,
+        task.identity.provider,
         task_id,
-        job.runId,
-        job.jobId,
-        job.attempt,
+        task.job.runId,
+        task.job.jobId,
+        task.job.attempt,
         cancel_result.reason,
     )
     raise PermanentError(

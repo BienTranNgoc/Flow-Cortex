@@ -62,7 +62,7 @@ class VendorNoCapacity(PermanentError):
 
     def __init__(self, give_up_seconds: float) -> None:
         super().__init__(
-            "provider_no_capacity", f"H3 had no free machine for {give_up_seconds:.0f} s"
+            "provider_no_capacity", f"Vendor had no free machine for {give_up_seconds:.0f} s"
         )
         self.give_up_seconds = give_up_seconds
 

@@ -421,6 +421,7 @@ def test_no_capacity_for_the_give_up_period_signals_without_cancelling_itself(
 
     assert info.value.code == "provider_no_capacity"
     assert info.value.give_up_seconds == 600.0
+    assert info.value.message == "Vendor had no free machine for 600 s"
     methods = [c["method"] for c in calls]
     # the capability layer cancels through the shared helper, not the adapter
     assert "DELETE" not in methods

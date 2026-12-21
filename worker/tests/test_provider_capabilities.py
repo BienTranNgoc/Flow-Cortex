@@ -730,6 +730,7 @@ def test_a_no_capacity_give_up_on_an_attached_job_cancels_once_and_reports_faile
         execute(video_job([row(adapter)]), adapter, context)
 
     assert failure.value.code == "provider_no_capacity"
+    assert "Vendor had no free machine for 600 s" in failure.value.message
     assert adapter.cancelled == ["cgt-1"]
     assert [(r.vendorTaskId, r.status) for r in reports] == [(UUID(LEDGER_ROW), "failed")]
 
@@ -754,6 +755,7 @@ def test_a_no_capacity_give_up_on_a_new_job_cancels_once_and_reports_failed(
         execute(video_job([]), adapter, context)
 
     assert failure.value.code == "provider_no_capacity"
+    assert "Vendor had no free machine for 600 s" in failure.value.message
     assert adapter.cancelled == ["new-1"]
     assert events == ["submit:new-1", "report:running:new", "await:new-1", "report:failed:new"]
     assert reports[-1].vendorJobId == "new-1" and reports[-1].status == "failed"
@@ -771,6 +773,7 @@ def test_a_no_capacity_give_up_on_the_replacement_job_is_cancelled_too() -> None
         execute(video_job([row(adapter)]), adapter, context)
 
     assert failure.value.code == "provider_no_capacity"
+    assert "Vendor had no free machine for 600 s" in failure.value.message
     assert adapter.cancelled == ["new-1"]
     assert [r.status for r in reports] == ["gone", "running", "failed"]
 
