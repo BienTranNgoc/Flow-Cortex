@@ -15,9 +15,18 @@ export function isHiddenAdVideoWorkflow(
   );
 }
 
+const optionalTrimmed = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v && v.length > 0 ? v : undefined));
+
 export const ProductBriefSchema = z.object({
   productName: z.string().trim().min(1),
   description: z.string().trim().min(1),
+  templateId: optionalTrimmed,
+  scenePreset: optionalTrimmed,
+  sceneNote: optionalTrimmed,
 });
 
 export type ProductBrief = z.infer<typeof ProductBriefSchema>;
