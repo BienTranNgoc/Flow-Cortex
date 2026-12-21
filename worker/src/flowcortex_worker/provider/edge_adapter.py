@@ -13,9 +13,7 @@ import asyncio
 import logging
 import os
 import random
-import tempfile
 from dataclasses import dataclass
-from pathlib import Path
 
 import edge_tts
 from aiohttp import ClientError, WSServerHandshakeError
@@ -28,18 +26,24 @@ from edge_tts.exceptions import (
 )
 
 from ..errors import PermanentError, TransientError
-from ..storage import TEMP_PREFIX
 from .adapter import Abort, SpeechArtifact, SpeechIdentity, SpeechRequest
 from .contracts.provider_job import AdVideoPayload
 from .speech_wav import (
-    concat_aligned_wav as _concat_aligned_wav,
-)
-from .speech_wav import (
+    MAX_SPEECH_MS,
+    MC_SEGMENT_MS,
+    MC_SOFT_FIT_CEILING_MS,
+    MC_TARGET_FIT_MS,
+    SOFT_FIT_CEILING_MS,
+    TARGET_FIT_MS,
     extract_audio_mode,
     extract_mc_end_ms,
     make_music_only_wav,
     split_mc_script_segments,
+    to_wav,
     trim_wav,
+)
+from .speech_wav import (
+    concat_aligned_wav as _concat_aligned_wav,
 )
 from .speech_wav import (
     validate_wav as _validate_wav,
@@ -81,9 +85,9 @@ def resolve_edge_voice(request: SpeechRequest, default_voice: str) -> str:
     if request.voice_gender == "male":
         return MALE_EDGE_VOICE
     return default_voice
-_MAX_SPEECH_MS = 10_000
-_SOFT_FIT_CEILING_MS = 11_500
-_TARGET_FIT_MS = 9_850
+_MAX_SPEECH_MS = MAX_SPEECH_MS
+_SOFT_FIT_CEILING_MS = SOFT_FIT_CEILING_MS
+_TARGET_FIT_MS = TARGET_FIT_MS
 _MAX_DOWNLOAD_ATTEMPTS = 4
 _RETRY_DELAYS_SECONDS: tuple[float, ...] = (0.5, 1.0, 1.5)
 _TRANSPORT_ERRORS = (
@@ -141,21 +145,26 @@ class EdgeSpeechAdapter:
             sp_wav = _to_wav(sp_mp3, abort, atempo=atempo)
             mc_ms = _validate_wav(mc_wav)
             sp_ms = _validate_wav(sp_wav)
-            if 5_000 < mc_ms <= 5_750:
-                mc_wav = _to_wav(mc_mp3, abort, atempo=min(2.0, base_tempo * (mc_ms / 4_850)))
-                mc_ms = _validate_wav(mc_wav)
-            if mc_ms > 5_000:
-                raise PermanentError(
-                    "speech_too_long",
-                    f"MC hook speech is {mc_ms} ms, exceeding the 5000 ms scene limit",
+            if MC_SEGMENT_MS < mc_ms <= MC_SOFT_FIT_CEILING_MS:
+                mc_wav = _to_wav(
+                    mc_mp3, abort, atempo=min(2.0, base_tempo * (mc_ms / MC_TARGET_FIT_MS))
                 )
-            if 5_000 < sp_ms <= 5_750:
-                sp_wav = _to_wav(sp_mp3, abort, atempo=min(2.0, base_tempo * (sp_ms / 4_850)))
-                sp_ms = _validate_wav(sp_wav)
-            if sp_ms > 5_000:
+                mc_ms = _validate_wav(mc_wav)
+            if mc_ms > MC_SEGMENT_MS:
                 raise PermanentError(
                     "speech_too_long",
-                    f"Product close speech is {sp_ms} ms, exceeding the 5000 ms scene limit",
+                    f"MC hook speech is {mc_ms} ms, exceeding the {MC_SEGMENT_MS} ms scene limit",
+                )
+            if MC_SEGMENT_MS < sp_ms <= MC_SOFT_FIT_CEILING_MS:
+                sp_wav = _to_wav(
+                    sp_mp3, abort, atempo=min(2.0, base_tempo * (sp_ms / MC_TARGET_FIT_MS))
+                )
+                sp_ms = _validate_wav(sp_wav)
+            if sp_ms > MC_SEGMENT_MS:
+                raise PermanentError(
+                    "speech_too_long",
+                    f"Product close speech is {sp_ms} ms, "
+                    f"exceeding the {MC_SEGMENT_MS} ms scene limit",
                 )
             wav = _concat_aligned_wav(mc_wav, sp_wav, abort)
             duration_ms = _validate_wav(wav)
@@ -285,46 +294,8 @@ async def _download_mp3(script: str, config: EdgeConfig) -> bytes:
 
 
 def _to_wav(mp3: bytes, abort: Abort, *, atempo: float | None = None) -> bytes:
-    if not mp3:
-        raise PermanentError("provider_response_invalid", "Edge TTS produced empty audio")
-    with tempfile.TemporaryDirectory(prefix=TEMP_PREFIX) as directory:
-        root = Path(directory)
-        source = root / "speech.mp3"
-        output = root / "speech.wav"
-        source.write_bytes(mp3)
-        command = [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-y",
-            "-i",
-            str(source),
-        ]
-        if atempo is not None:
-            command.extend(["-filter:a", f"atempo={atempo:.6f}"])
-        command.extend(
-            [
-                "-ac",
-                "1",
-                "-ar",
-                "24000",
-                "-c:a",
-                "pcm_s16le",
-                str(output),
-            ]
-        )
-        try:
-            completed = abort.run(command)
-        except OSError as exc:
-            raise PermanentError(
-                "provider_response_invalid", "Edge TTS audio could not be normalized"
-            ) from exc
-        if completed.returncode != 0:
-            raise PermanentError(
-                "provider_response_invalid", "Edge TTS audio could not be normalized"
-            )
-        return output.read_bytes()
+    # Kept under this name: azure_adapter imports it and tests patch it here.
+    return to_wav(mp3, abort, atempo=atempo, source="Edge TTS")
 
 
 def _rate_factor(rate: str) -> float:
