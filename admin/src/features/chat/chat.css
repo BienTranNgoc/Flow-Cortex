@@ -27,6 +27,19 @@
   opacity: 0.6;
 }
 
+.chat-readonly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--admin-control-h);
+}
+
+.chat-readonly__label {
+  font-weight: 600;
+  color: var(--admin-ink);
+}
+
 .chat-settings-change {
   margin: 0;
   color: var(--admin-ink-4);

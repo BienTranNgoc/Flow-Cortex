@@ -120,7 +120,13 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+    dialog.addEventListener('click', onBackdropClick);
+    return () => dialog.removeEventListener('click', onBackdropClick);
   }, []);
 
   const serverErrors = serverFieldErrors(mutation.error);
@@ -202,9 +208,6 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
       className="cortex-admin-account-dialog providers-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dialogRef.current?.close();
-      }}
     >
       <form className="providers-dialog__body" onSubmit={submit} noValidate>
         <h2 id={titleId}>

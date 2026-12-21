@@ -10,6 +10,7 @@
     "title": "Cài đặt trò chuyện",
     "description": "Tắt trò chuyện có hiệu lực ngay: thành viên không gửi được tin nhắn mới cho đến khi bật lại.",
     "toggle": "Trò chuyện",
+    "readOnly": "Thay đổi cài đặt này cần quyền cập nhật cài đặt nền tảng.",
     "stateOn": "Bật",
     "stateOff": "Tắt",
     "changedBy": "{{state}} bởi {{who}} lúc {{at}}",

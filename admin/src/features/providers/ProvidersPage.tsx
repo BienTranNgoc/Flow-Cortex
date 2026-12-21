@@ -40,7 +40,9 @@ export function ProvidersPage() {
     event.preventDefault();
     const next = TABS[target]!;
     setActive(next);
-    tabRefs.current[next]?.focus();
+    const nextTab = tabRefs.current[next];
+    nextTab?.focus();
+    nextTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   return (
