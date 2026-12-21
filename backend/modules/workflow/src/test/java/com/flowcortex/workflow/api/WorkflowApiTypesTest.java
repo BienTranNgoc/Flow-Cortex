@@ -200,7 +200,7 @@ class WorkflowApiTypesTest {
                 null, null, now, now, now);
         AdminRunDetailView adminDetail = new AdminRunDetailView(id, wfId, "WF", userId, "a@b.com", "completed",
                 null, now, now, 5L, List.of(adminStep));
-        AdminWorkflowFilter wfFilter = new AdminWorkflowFilter("published", "test");
+        AdminWorkflowFilter wfFilter = new AdminWorkflowFilter("published", "test", false);
         RunInsightView insight = new RunInsightView("Headline", List.of("h1"));
         MediaJobView mediaJob = new MediaJobView(id, id, 1, "video", "running", 1, 1, now, now, now, now,
                 50, null, null, now, null);

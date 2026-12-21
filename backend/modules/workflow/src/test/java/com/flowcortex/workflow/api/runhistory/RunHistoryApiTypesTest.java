@@ -66,7 +66,7 @@ class RunHistoryApiTypesTest {
 
         UsageDay usageDay = new UsageDay(day, 5, 1, 20L);
         TopWorkflowView top = new TopWorkflowView(wfId, "WF", 5, 20L, 4.0);
-        UsageSummaryView summary = new UsageSummaryView(7, day, day, 5, 1, 20.0, 20L, 100L,
+        UsageSummaryView summary = new UsageSummaryView(7, day, day, 5, 4, 1, 20.0, 20L, 100L,
                 List.of(usageDay), List.of(top));
         assertThat(summary.days()).isEqualTo(7);
         assertThat(summary.series()).containsExactly(usageDay);
