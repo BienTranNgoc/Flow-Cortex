@@ -13,4 +13,5 @@ export { LanguageToggle, type LanguageToggleLabels, type ToggleLocale } from './
 export { PasswordRevealButton, type PasswordRevealButtonProps } from './PasswordRevealButton';
 export { configureClientErrorReporting, reportClientError } from './reportClientError';
 export { Pagination, type PaginationLabels, type PaginationProps } from './Pagination';
+export { runThemeReveal } from './themeReveal';
 export { ThemeToggle, type ThemeToggleLabels, type ThemeToggleProps } from './ThemeToggle';

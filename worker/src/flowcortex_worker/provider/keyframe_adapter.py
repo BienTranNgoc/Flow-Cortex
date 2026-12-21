@@ -12,6 +12,7 @@ from typing import Any
 
 from ..errors import PermanentError, TransientError
 from .adapter import Abort, KeyframeArtifact, KeyframeRequest, VendorProbe, VideoAbort
+from .prompts.templates import scene_setting_instruction
 from .replicate_client import (
     extract_output_url,
     is_replicate_delivery,
@@ -70,8 +71,15 @@ class SeedreamKeyframeAdapter:
             )
             for idx, img in enumerate(request.reference_images, start=1)
         ]
+        setting = scene_setting_instruction(request.scene_preset, request.scene_note)
+        prompt = request.prompt
+        if setting:
+            prompt = (
+                f"{prompt}\n\nUse these instructions for the background, "
+                f"overriding any earlier setting: {setting}"
+            )
         input_body: dict[str, Any] = {
-            "prompt": request.prompt,
+            "prompt": prompt,
             "aspect_ratio": "9:16",
             "size": self.config.size,
             "max_images": 1,

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Theme } from './createUseTheme';
+import { runThemeReveal } from './themeReveal';
 
 export interface ThemeToggleLabels {
   readonly switchToLight: string;
@@ -35,7 +36,7 @@ export function ThemeToggle({ theme, onToggle, compact = false, labels }: ThemeT
     <button
       type="button"
       className={`cortex-theme-toggle${compact ? ' cortex-theme-toggle--compact' : ''}`}
-      onClick={onToggle}
+      onClick={(event) => runThemeReveal(event.currentTarget, onToggle)}
       aria-label={actionLabel}
       title={actionLabel}
     >

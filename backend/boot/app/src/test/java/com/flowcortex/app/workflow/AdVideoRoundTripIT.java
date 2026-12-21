@@ -27,7 +27,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
-        "flowcortex.ad-video.enabled=true"
+        "flowcortex.ad-video.enabled=true",
+        "flowcortex.llm.gemini.api-key="
 })
 @AutoConfigureTestRestTemplate
 class AdVideoRoundTripIT extends AbstractWorkflowHttpIT {
@@ -50,10 +51,32 @@ class AdVideoRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void duplicateUploadBytesAreRefusedByBothCheckAndDirectStart() {
+        UserView owner = newUser("duplicate-ad-images");
+        String token = loginAs(owner);
+        var body = new AdVideoView("Product", "Description", null,
+                List.of(uploadImage(owner), uploadImage(owner)), new VideoConfigView("9:16"));
+        var check = post("/api/v1/ad-videos/input-checks", token, body, JsonNode.class);
+        assertThat(check.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(check.getBody().path("status").asString()).isEqualTo("blocked");
+        JsonNode issue = check.getBody().path("issues").get(0);
+        assertThat(issue.path("code").asString()).isEqualTo("duplicate_image");
+        assertThat(issue.path("target").asString()).isEqualTo("product_2");
+        assertThat(issue.path("relatedTarget").asString()).isEqualTo("product_1");
+        assertThat(post("/api/v1/ad-videos/runs", token, body, JsonNode.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(rabbit.receive("provider.jobs", 200)).isNull();
+    }
+
+    @Test
     void fixtureArtifactsCarryAAdVideoThroughSingleContinuousShot() throws Exception {
         UserView owner = newUser("product-round-trip");
         String token = loginAs(owner);
         List<UUID> uploads = List.of(uploadImage(owner));
+        var check = post("/api/v1/ad-videos/input-checks", token,
+                new AdVideoView("Product", "Description", null, uploads, new VideoConfigView("9:16")), JsonNode.class);
+        assertThat(check.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(check.getBody().path("status").asString()).isEqualTo("unavailable");
 
         ResponseEntity<RunResponseView> started = post("/api/v1/ad-videos/runs", token,
                 new AdVideoView("Bình giữ nhiệt", "Giữ đồ uống tiện lợi", "Đặt mua ngay", uploads,

@@ -1,13 +1,12 @@
 import { ThemeToggle } from '@flow-cortex/ui-kit';
 import { List } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import { useSaveLocale } from '../features/auth/useAccountPreferences';
 import { useMeQuery } from '../features/auth/useAuth';
 import { useBalance } from '../features/credits/useBalance';
 import { WalletBadge } from '../features/credits/WalletBadge';
-import { RunTray } from '../features/runHistory/RunTray';
 import { NotificationBell } from '../features/notifications/NotificationBell';
-import { AppLanguageToggle } from '../lib/AppLanguageToggle';
-import { useSaveLocale } from '../features/auth/useAccountPreferences';
+import { RunTray } from '../features/runHistory/RunTray';
 import type { Theme } from './useTheme';
 import { UserMenu } from './user-menu/UserMenu';
 import './Topbar.css';
@@ -52,7 +51,7 @@ export function Topbar({
         {credits !== undefined && <WalletBadge wallet={credits} />}
         <RunTray />
         <NotificationBell />
-        <AppLanguageToggle onSwitch={saveLocale.mutate} />
+        <span className="topbar__divider" aria-hidden="true" />
         <ThemeToggle
           theme={theme}
           onToggle={onToggleTheme}
@@ -64,7 +63,11 @@ export function Topbar({
             dark: t('common.theme.dark'),
           }}
         />
-        <UserMenu name={meQuery.data?.name} email={meQuery.data?.email} />
+        <UserMenu
+          name={meQuery.data?.name}
+          email={meQuery.data?.email}
+          onSwitchLocale={saveLocale.mutate}
+        />
       </div>
     </header>
   );

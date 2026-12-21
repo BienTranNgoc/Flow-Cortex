@@ -49,6 +49,7 @@ def _generate_storyboard(
             scene_note=payload.sceneNote,
             mc_hook_script=payload.mcHookScript,
             product_close_script=payload.productCloseScript,
+            reference_roles=tuple(item.key for item in job.inputs or ()),
         ),
         reference_image=reference_images[0] if reference_images else None,
         reference_images=reference_images,
