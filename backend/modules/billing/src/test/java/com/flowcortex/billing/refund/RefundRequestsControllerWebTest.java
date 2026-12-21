@@ -181,4 +181,39 @@ class RefundRequestsControllerWebTest {
         verify(refunds, times(5)).request(any(), any(), any());
         verify(refunds, times(5)).cancel(any(), any());
     }
+
+    @Test
+    void changeOfMindEligibilityAndLatestSuccessRoutesWork() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(refunds.changeOfMind(UUID.fromString(MEMBER)))
+                .thenReturn(new RefundResponses.ChangeOfMindResponse(true, true, null,
+                        new TurnsView(true, 0, 2, 6, null)));
+        when(refunds.eligibility(UUID.fromString(MEMBER), id))
+                .thenReturn(new RefundResponses.RefundEligibilityResponse(refused(Refusal.NOT_SETTLED),
+                        new TurnsView(true, 0, 2, 6, null), null, null, null, false));
+        when(refunds.latest(UUID.fromString(MEMBER), id))
+                .thenReturn(new RefundResponses.LatestRefundRequestResponse(view()));
+        MockMvc mvc = mvc();
+
+        mvc.perform(get("/api/v1/billing/change-of-mind").principal(() -> MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.surfaceEnabled").value(true));
+        mvc.perform(get(BASE + id + "/refund-eligibility").principal(() -> MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellable").value(false));
+        mvc.perform(get(BASE + id + "/refund-request").principal(() -> MEMBER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.request.code").value("HT-000001"));
+    }
+
+    @Test
+    void turnLimitRefusalWithNullNextTurnAtAnswersNullProperty() throws Exception {
+        when(refunds.request(any(), any(), any())).thenThrow(new RefundNotEligibleException(
+                refused(Refusal.TURN_LIMIT_REACHED), new TurnsView(true, 2, 2, 6, null)));
+
+        mvc().perform(post(BASE + UUID.randomUUID() + "/refund-request").principal(() -> MEMBER))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.refusal").value("turn_limit_reached"))
+                .andExpect(jsonPath("$.nextTurnAt").isEmpty());
+    }
 }

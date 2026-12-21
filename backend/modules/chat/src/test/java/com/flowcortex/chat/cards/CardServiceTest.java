@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -16,17 +18,26 @@ import com.flowcortex.chat.cards.CardService.Edits;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
 import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.chat.web.ChatProblemException;
+import com.flowcortex.media.api.UploadRejectedException;
+import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowRunService;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,9 +55,10 @@ class CardServiceTest {
 
     private final CardStore cards = mock(CardStore.class);
     private final WorkflowRunService runs = mock(WorkflowRunService.class);
+    private final AdVideoRuns adVideoRuns = mock(AdVideoRuns.class);
     private final WorkflowEstimates estimates = mock(WorkflowEstimates.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final CardService service = new CardService(cards, runs, mock(AdVideoRuns.class), estimates, events,
+    private final CardService service = new CardService(cards, runs, adVideoRuns, estimates, events,
             JSON, Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class));
 
     private final UUID owner = UUID.randomUUID();
@@ -192,5 +204,158 @@ class CardServiceTest {
         assertThatThrownBy(() -> service.confirm(owner, conversation, message, NO_EDITS))
                 .isInstanceOfSatisfying(ChatProblemException.class,
                         problem -> assertThat(problem.status()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void missingCardOrInvalidJsonPayloadFailsAsExpected() {
+        when(cards.conversationOwned(owner, conversation)).thenReturn(true);
+        when(cards.card(conversation, message)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.confirm(owner, conversation, message, NO_EDITS))
+                .isInstanceOfSatisfying(ChatProblemException.class,
+                        e -> assertThat(e.code()).isEqualTo("chat-message-not-found"));
+
+        storedCard("{not-json");
+        assertThatThrownBy(() -> service.confirm(owner, conversation, message, NO_EDITS))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void adVideoCardWithEditsAmendsStartsAdVideoRunAndHandlesRaceLost() {
+        UUID upload1 = UUID.randomUUID();
+        UUID upload2 = UUID.randomUUID();
+        String adPayload = "{\"type\":\"ad_video\",\"workflowId\":\"" + workflow + "\",\"state\":\"pending\","
+                + "\"uploads\":[{\"uploadId\":\"" + upload1 + "\",\"fileName\":\"a.png\",\"contentType\":\"image/png\"}],"
+                + "\"adVideo\":{\"productName\":\"Old\",\"description\":\"Old desc\",\"cta\":\"Buy\","
+                + "\"price\":\"100k\",\"promotion\":\"10%\"}}";
+        storedCard(adPayload);
+        when(cards.amendOpen(eq(message), anyString())).thenReturn(1);
+        when(adVideoRuns.start(eq(owner), any(AdVideoDraft.class), eq(List.of(upload2)), eq(true),
+                eq("chat-card:" + message))).thenReturn(new RunView(runId, workflow, owner, "running", null, null,
+                        NOW, null, List.of()));
+        when(cards.markStarted(eq(message), eq(runId), anyString())).thenReturn(1);
+        when(cards.append(eq(owner), eq(conversation), eq("run"), anyString())).thenReturn(Optional.of(
+                new StoredMessage(UUID.randomUUID(), 4, "assistant", "run", null, "{}", "done", NOW)));
+
+        Edits edits = new Edits(true,
+                new ProductFields("New Prod", "New Desc", "Shop", "200k", "20%"),
+                List.of(new Attachment(upload2, "b.png")));
+        CardService.Confirmation result = service.confirm(owner, conversation, message, edits);
+
+        assertThat(result.runId()).isEqualTo(runId);
+        verify(adVideoRuns).start(eq(owner), any(AdVideoDraft.class), eq(List.of(upload2)), eq(true),
+                eq("chat-card:" + message));
+
+        // When amendOpen returns 0, a concurrent confirm already started the card
+        StoredMessage alreadyStarted = new StoredMessage(message, 3, "assistant", "card", null,
+                payload("started", ""), "done", NOW);
+        when(cards.card(conversation, message)).thenReturn(
+                Optional.of(new StoredMessage(message, 3, "assistant", "card", null, adPayload, "done", NOW)),
+                Optional.of(alreadyStarted));
+        when(cards.amendOpen(eq(message), anyString())).thenReturn(0);
+
+        assertThat(service.confirm(owner, conversation, message, edits).runId()).isEqualTo(runId);
+    }
+
+    @Test
+    void imageRunCardStartsWithUploadIdsAndHandlesUploadRejectedAndPublishError() {
+        UUID upload1 = UUID.randomUUID();
+        String imgPayload = "{\"type\":\"run\",\"workflowId\":\"" + workflow + "\",\"state\":\"pending\","
+                + "\"uploads\":[{\"uploadId\":\"" + upload1 + "\",\"fileName\":\"pic.png\",\"contentType\":\"image/png\"}]}";
+        storedCard(imgPayload);
+        when(runs.startRun(eq(owner), eq(workflow), isNull(), isNull(), eq(List.of(upload1)), eq("pic.png"),
+                eq(false), eq("chat-card:" + message)))
+                .thenReturn(new RunView(runId, workflow, owner, "running", null, null, NOW, null, List.of()));
+        when(cards.markStarted(eq(message), eq(runId), anyString())).thenReturn(1);
+        when(cards.append(eq(owner), eq(conversation), eq("run"), anyString())).thenReturn(Optional.of(
+                new StoredMessage(UUID.randomUUID(), 4, "assistant", "run", null, "{}", "done", NOW)));
+        doThrow(new RuntimeException("realtime down")).when(events).updated(any(), any());
+
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
+
+        // When markStarted returns 0 (race lost during recording), nothing is appended or announced
+        when(cards.markStarted(eq(message), eq(runId), anyString())).thenReturn(0);
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
+
+        // When upload is rejected, card is marked images-expired
+        when(runs.startRun(eq(owner), eq(workflow), isNull(), isNull(), eq(List.of(upload1)), eq("pic.png"),
+                eq(false), eq("chat-card:" + message)))
+                .thenThrow(new UploadRejectedException("uploads", new LocalizedMessage("media.expired")));
+        when(cards.markImagesExpired(message)).thenReturn(1, 0);
+
+        assertThat(refusal().code()).isEqualTo("chat-card-images-expired");
+        assertThat(refusal().code()).isEqualTo("chat-card-images-expired");
+    }
+
+    @Test
+    void validationErrorsCoverInvalidAttachmentsDraftFieldsAndStartViolations() {
+        UUID upload1 = UUID.randomUUID();
+        String adPayload = "{\"type\":\"ad_video\",\"workflowId\":\"" + workflow + "\",\"state\":\"pending\","
+                + "\"uploads\":[{\"uploadId\":\"" + upload1 + "\",\"fileName\":\"a.png\",\"contentType\":\"image/png\"}],"
+                + "\"adVideo\":{\"productName\":\"Prod\",\"description\":\"Desc\"}}";
+        storedCard(adPayload);
+
+        Edits badEdits = new Edits(false,
+                new ProductFields(" ", "", "   ", "   ", "   "),
+                List.of());
+        ChatProblemException bad = (ChatProblemException) org.assertj.core.api.Assertions.catchThrowable(
+                () -> service.confirm(owner, conversation, message, badEdits));
+        assertThat(bad.code()).isEqualTo("chat-card-invalid");
+        assertThat(bad.fieldErrors()).containsKeys("attachments", "productName", "description", "cta", "price",
+                "promotion");
+
+        // Non-video image card with invalid attachments (too many / empty)
+        String imgPayload = "{\"type\":\"run\",\"workflowId\":\"" + workflow + "\",\"state\":\"pending\","
+                + "\"uploads\":[{\"uploadId\":\"" + upload1 + "\",\"fileName\":\"a.png\",\"contentType\":\"image/png\"}]}";
+        storedCard(imgPayload);
+        ChatProblemException badImg = (ChatProblemException) org.assertj.core.api.Assertions.catchThrowable(
+                () -> service.confirm(owner, conversation, message, new Edits(false, null, List.of())));
+        assertThat(badImg.fieldErrors()).containsOnlyKeys("attachments");
+
+        // ConstraintViolationException thrown by adVideoRuns.start with unknown path and empty violations
+        storedCard(adPayload);
+        ConstraintViolation<?> uploadViolation = mockViolation("uploadIds");
+        ConstraintViolation<?> unknownViolation = mockViolation("somethingElse");
+        ConstraintViolationException withViolations = new ConstraintViolationException(
+                Set.of(uploadViolation, unknownViolation));
+        ConstraintViolationException noViolations = new ConstraintViolationException(Set.of());
+        when(adVideoRuns.start(eq(owner), any(AdVideoDraft.class), anyList(), eq(false), anyString()))
+                .thenThrow(withViolations)
+                .thenThrow(noViolations);
+
+        ChatProblemException fromStart = refusal();
+        assertThat(fromStart.fieldErrors()).containsKeys("attachments", "somethingElse");
+
+        ChatProblemException emptyViolations = refusal();
+        assertThat(emptyViolations.fieldErrors()).containsOnlyKeys("card");
+    }
+
+    @Test
+    void cardFieldsAndCardEstimateCoverRemainingBranches() {
+        ConstraintViolation<?> vDistinct = mockViolation("distinctUploads");
+        ConstraintViolation<?> vOptional = mockViolation("noBlankOptionalClaims");
+        List<String> refused = CardFields.refused(
+                new ConstraintViolationException(Set.of(vDistinct, vOptional)), "valid", null, "  ");
+        assertThat(refused).containsExactly("promotion", "attachments");
+
+        JsonNode badExpiry = JSON.readTree("{\"expiresAt\":\"not-a-timestamp\"}");
+        assertThat(CardEstimate.expiresAt(badExpiry)).isEmpty();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ConstraintViolation<?> mockViolation(String propertyPath) {
+        ConstraintViolation<Object> violation = mock(ConstraintViolation.class);
+        Path path = new Path() {
+            @Override
+            public Iterator<Node> iterator() {
+                return Collections.emptyIterator();
+            }
+
+            @Override
+            public String toString() {
+                return propertyPath;
+            }
+        };
+        when(violation.getPropertyPath()).thenReturn(path);
+        return violation;
     }
 }

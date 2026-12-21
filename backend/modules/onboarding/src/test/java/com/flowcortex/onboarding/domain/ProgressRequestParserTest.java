@@ -95,5 +95,9 @@ class ProgressRequestParserTest {
     @Test
     void aNonObjectBodyIsRefused() {
         assertThat(refused("[]").errors()).containsKey("body");
+        assertThat(catchThrowableOfType(InvalidOnboardingRequest.class,
+                () -> ProgressRequestParser.parse(null)).errors()).containsEntry("body", "onboarding.field.wrongType");
+        assertThat(refused("{\"question\":9999999999999999999}").errors())
+                .containsEntry("question", "onboarding.field.outOfRange");
     }
 }

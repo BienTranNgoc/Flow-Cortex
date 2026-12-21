@@ -11,6 +11,7 @@ import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.domain.RunStatus;
 import com.flowcortex.workflow.domain.RunStep;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,47 @@ class AdVideoRedoRulesTest {
         assertThatThrownBy(() -> AdVideoRedoRules.resolve(
                 AdVideoWorkflow.MC_ID, RunStatus.RUNNING, steps, List.of(7)))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void handlesErrorRunMalformedConfigsAndInvalidRequests() {
+        List<RunStep> steps = completedMcSteps();
+
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                UUID.randomUUID(), RunStatus.COMPLETED, steps, List.of(7)))
+                .isInstanceOf(LocalizedStatusException.class);
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                AdVideoWorkflow.MC_ID, RunStatus.COMPLETED, steps, null))
+                .isInstanceOf(LocalizedStatusException.class);
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                AdVideoWorkflow.MC_ID, RunStatus.COMPLETED, steps, List.of()))
+                .isInstanceOf(LocalizedStatusException.class);
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                AdVideoWorkflow.MC_ID, RunStatus.COMPLETED, steps, Collections.singletonList(null)))
+                .isInstanceOf(LocalizedStatusException.class);
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                AdVideoWorkflow.MC_ID, RunStatus.COMPLETED, steps, List.of(99)))
+                .isInstanceOf(LocalizedStatusException.class);
+
+        UUID runId = UUID.randomUUID();
+        RunStep pendingStep = new RunStep(UUID.randomUUID(), runId, (short) 1, "generate_script", null, "  ", null);
+        RunStep badJson = completed(runId, 2, "generate_storyboard", "{bad");
+        RunStep nonArray = completed(runId, 3, "generate_speech", "{\"outputInputs\":\"nope\"}");
+        RunStep missingOrder = completed(runId, 4, "generate_keyframe",
+                "{\"outputInputs\":[{},{\"stepOrder\":\"x\"}]}");
+        RunStep redoTarget = completed(runId, 5, "generate_video", null);
+
+        assertThatThrownBy(() -> AdVideoRedoRules.resolve(
+                AdVideoWorkflow.ID, RunStatus.ERROR, List.of(pendingStep, badJson, nonArray, missingOrder, redoTarget),
+                List.of(5)))
+                .isInstanceOf(ConflictException.class);
+
+        pendingStep.markRunning(NOW);
+        pendingStep.markCompleted(null, "{}", NOW);
+        AdVideoRedoRules.Plan plan = AdVideoRedoRules.resolve(
+                AdVideoWorkflow.ID, RunStatus.ERROR, List.of(pendingStep, badJson, nonArray, missingOrder, redoTarget),
+                List.of(5));
+        assertThat(plan.rerunOrders()).containsExactly(5);
     }
 
     private static List<RunStep> completedMcSteps() {

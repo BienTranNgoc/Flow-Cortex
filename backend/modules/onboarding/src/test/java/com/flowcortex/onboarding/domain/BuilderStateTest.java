@@ -84,5 +84,6 @@ class BuilderStateTest {
         assertThat(BuilderState.withReason(object("{\"a\":1}"),
                 BuilderState.reason(object("{\"reason\":null}"))).toString())
                 .isEqualTo("{\"a\":1}");
+        assertThat(BuilderState.reason(null)).isNull();
     }
 }

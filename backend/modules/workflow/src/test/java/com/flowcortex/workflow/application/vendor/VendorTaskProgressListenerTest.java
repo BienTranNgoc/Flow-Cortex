@@ -89,6 +89,15 @@ class VendorTaskProgressListenerTest {
         verifyNoInteractions(ledger);
     }
 
+    @Test
+    void reportIgnoredWhenStepLookupReturnsNull() {
+        when(jdbc.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Integer.class))).thenReturn(null);
+
+        listener.on(event(null, VendorTaskReport.Status.FAILED));
+
+        verifyNoInteractions(ledger);
+    }
+
     private void stepBelongsToRun(int count) {
         when(jdbc.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Integer.class))).thenReturn(count);
     }

@@ -19,5 +19,8 @@ class WorkflowStepTest {
         assertThat(step.getInputRef()).isEqualTo("{step:1.value}");
         assertThat(step.getType()).isEqualTo("echo");
         assertThat(step.getStepOrder()).isEqualTo((short) 2);
+        assertThat(step.getId()).isNotNull();
+        assertThat(step.getWorkflowId()).isNotNull();
+        assertThat(new WorkflowStep().getId()).isNull();
     }
 }

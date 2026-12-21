@@ -425,4 +425,59 @@ class FalClientTest {
         assertThat(output.getAll()).contains("vendor call failed");
         assertThat(failure.detail() + output.getAll()).doesNotContain(API_KEY);
     }
+
+    @Test
+    void coversConstructorValidationMalformedResponsesStatesAndInterrupts() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new FalClient(new VendorHttp(), null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new FalClient(new VendorHttp(), "   "));
+        assertThat(new FalClient(new VendorHttp(), API_KEY)).isNotNull();
+        assertThatIllegalArgumentException().isThrownBy(() -> fal.submit(null, BODY));
+
+        route("POST /fal-ai/nano-banana", hit -> switch (hit) {
+            case 1 -> Reply.of(200, "not-json");
+            case 2 -> Reply.of(200, "[1,2]");
+            case 3 -> Reply.of(200, "{\"request_id\":\"r1\",\"status_url\":\"\"}");
+            default -> Reply.of(200, "{\"request_id\":\"r1\",\"status_url\":\"http://127.0.0.1/s\",\"response_url\":\"\"}");
+        });
+        assertThat(failure(fal.submit(MODEL, BODY)).reason()).isEqualTo(Reason.VENDOR_REJECTED);
+        assertThat(failure(fal.submit(MODEL, BODY)).reason()).isEqualTo(Reason.VENDOR_REJECTED);
+        assertThat(failure(fal.submit(MODEL, BODY)).reason()).isEqualTo(Reason.VENDOR_REJECTED);
+        assertThat(failure(fal.submit(MODEL, BODY)).reason()).isEqualTo(Reason.VENDOR_REJECTED);
+
+        route(STATUS_ROUTE, hit -> switch (hit) {
+            case 1 -> Reply.of(200, status("IN_QUEUE"));
+            default -> Reply.of(200, "{\"status\":\"FAILED\",\"error\":\"boom details\"}");
+        });
+        assertThat(ok(fal.status(job))).isEqualTo(JobState.IN_QUEUE);
+        VendorFailure failedWithError = failure(fal.status(job));
+        assertThat(failedWithError.detail()).contains("boom details");
+
+        route(RESULT_ROUTE, hit -> Reply.of(422, "{not-json"));
+        assertThat(failure(fal.result(job, 1)).reason()).isEqualTo(Reason.NO_RESULT);
+
+        FalResult emptyHeaders = new FalResult(null, Map.of("x-empty", List.of()));
+        assertThat(emptyHeaders.header("x-empty")).isEmpty();
+        assertThat(emptyHeaders.header("x-missing")).isEmpty();
+
+        VendorHttp http = new VendorHttp(Set.of("http"), this::sleep);
+        FalClient interrupting = new FalClient(http, API_KEY, new Settings(base, base, Duration.ofSeconds(30)),
+                clock, wait -> {
+                    throw new InterruptedException("stop");
+                });
+        assertThat(failure(interrupting.poll(job, POLL, FAR)).reason()).isEqualTo(Reason.VENDOR_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+
+        route(RESULT_ROUTE, hit -> Reply.of(422, "{\"detail\":\"not ready\"}"));
+        assertThat(failure(interrupting.result(job, 1)).reason()).isEqualTo(Reason.VENDOR_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+
+        route("POST /fal-ai/nano-banana", hit -> Reply.of(422, "{\"detail\":\"plain\"}"));
+        assertThat(failure(fal.submit(MODEL, BODY, 1)).reason()).isEqualTo(Reason.VENDOR_REJECTED);
+
+        route(STATUS_ROUTE, hit -> {
+            clock.advance(Duration.ofSeconds(5));
+            return Reply.of(200, status("IN_PROGRESS"));
+        });
+        assertThat(failure(fal.poll(job, POLL, Duration.ofSeconds(6), 1)).reason()).isEqualTo(Reason.TIMEOUT);
+    }
 }

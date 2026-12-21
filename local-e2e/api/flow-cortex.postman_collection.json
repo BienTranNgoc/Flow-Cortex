@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a7f3c9d1-4e2b-4c8a-9b10-1234567890ab",
     "name": "Flow-Cortex API Tests",
-    "description": "API test suite covering 2xx Happy Path and 4xx Negative/Boundary scenarios for Flow-Cortex (user & workflow modules).",
+    "description": "API test suite covering 2xx Happy Path, 4xx Negative/Boundary, and 5xx Resilience/Server Error Guard scenarios for Flow-Cortex (user & workflow modules).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -501,6 +501,99 @@
               "raw": "{{baseUrl}}/api/v1/workflows/{{nonExistentWorkflowId}}",
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "workflows", "{{nonExistentWorkflowId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5xx - Resilience & Server Error Guard",
+      "item": [
+        {
+          "name": "13. Auth - Malformed JSON Body (5xx Guard -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is not 5xx (no unhandled server crash)', function () {",
+                  "    pm.expect(pm.response.code).to.be.below(500);",
+                  "});",
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Response time is less than 1000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});",
+                  "pm.test('Error response is structured ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('object');",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.title || json.detail).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{invalid-json"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "14. Workflow - Invalid UUID Path Param (5xx Guard -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is not 5xx (no unhandled server crash)', function () {",
+                  "    pm.expect(pm.response.code).to.be.below(500);",
+                  "});",
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Response time is less than 1000ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});",
+                  "pm.test('Error response is structured ProblemDetail JSON', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('object');",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.title || json.detail).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/workflows/not-a-valid-uuid",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "workflows", "not-a-valid-uuid"]
             }
           }
         }

@@ -190,4 +190,27 @@ class GoogleTokensTest {
 
         assertThat(tokens.forUse(member).toString()).doesNotContain(OLD_ACCESS);
     }
+
+    @Test
+    void missingOrBlankRefreshTokenMarksRevokedAndNullFaultStillClassifies() {
+        Instant expiring = NOW.plusSeconds(30);
+        ConnectorConnection conn = new ConnectorConnection("google", List.of(), Map.of(), expiring, true, true,
+                null, NOW, NOW);
+
+        when(access.use(member, "google", true))
+                .thenReturn(new Granted(conn, new ConnectorTokens(OLD_ACCESS, null, expiring, List.of())));
+        assertThatThrownBy(() -> tokens.forUse(member))
+                .isInstanceOfSatisfying(ConnectorException.class, e -> assertThat(e.providerReason()).isEqualTo("reconnect"));
+
+        when(access.use(member, "google", true))
+                .thenReturn(new Granted(conn, new ConnectorTokens(OLD_ACCESS, "   ", expiring, List.of())));
+        assertThatThrownBy(() -> tokens.forUse(member))
+                .isInstanceOfSatisfying(ConnectorException.class, e -> assertThat(e.providerReason()).isEqualTo("reconnect"));
+
+        when(access.use(member, "google", true)).thenReturn(granted(Duration.ofSeconds(30)));
+        when(api.refresh(REFRESH)).thenReturn(new RefreshResult(503, null, null, 0, null, null, null));
+        assertThatThrownBy(() -> tokens.forUse(member))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.UPSTREAM_UNAVAILABLE));
+    }
 }

@@ -1,6 +1,7 @@
 package com.flowcortex.content.legal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.flowcortex.content.api.ContentDocumentDefinition;
 import com.flowcortex.content.section.DocumentRegistry;
@@ -46,5 +47,13 @@ class LegalCatalogueTest {
                 .filter(slug -> !slug.equals(LegalCatalogue.INDEX_SLUG)).toList();
 
         assertThat(beanSlugs).containsExactlyElementsOf(LegalCatalogue.slugs());
+    }
+
+    @Test
+    void rejectsNonLegalSlugsAndNull() {
+        assertThat(LegalCatalogue.isLegalDocument(null)).isFalse();
+        assertThat(LegalCatalogue.isLegalDocument(LegalCatalogue.INDEX_SLUG)).isFalse();
+        assertThatThrownBy(() -> LegalCatalogue.pathOf("not-legal"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

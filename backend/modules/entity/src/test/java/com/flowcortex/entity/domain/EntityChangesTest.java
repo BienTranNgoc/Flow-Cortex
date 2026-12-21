@@ -117,5 +117,37 @@ class EntityChangesTest {
         Change restored = Change.restored(2);
         assertThat(restored.code()).isEqualTo("restored");
         assertThat(restored.from()).isEqualTo(2);
+
+        Change withNullLists = new Change("custom", null, null, null);
+        assertThat(withNullLists.added()).isEmpty();
+        assertThat(withNullLists.removed()).isEmpty();
+    }
+
+    @Test
+    void canonicalFieldsHandlePrimitivesNullsAndEscapedCharacters() {
+        Map<String, Object> beforeFields = new LinkedHashMap<>();
+        beforeFields.put("nullVal", null);
+        beforeFields.put("num", 42);
+        beforeFields.put("flag", true);
+        beforeFields.put("text", "a\"b\\c\nd\re\tf\u0007");
+
+        Map<String, Object> afterFields = new LinkedHashMap<>();
+        afterFields.put("text", "a\"b\\c\nd\re\tf\u0008");
+        afterFields.put("flag", false);
+        afterFields.put("num", 42);
+        afterFields.put("nullVal", null);
+
+        assertThat(EntityChanges.diff(base().withFields(beforeFields), base().withFields(beforeFields))).isEmpty();
+        assertThat(codes(EntityChanges.diff(base().withFields(beforeFields), base().withFields(afterFields))))
+                .containsExactly("fieldsChanged");
+    }
+
+    @Test
+    void tagsOnlyRemovedStillProducesTagsChanged() {
+        List<Change> changes = EntityChanges.diff(base(), base().withTags(List.of()));
+
+        assertThat(changes).hasSize(1);
+        assertThat(changes.getFirst().added()).isEmpty();
+        assertThat(changes.getFirst().removed()).containsExactly("Mùa Hè");
     }
 }
