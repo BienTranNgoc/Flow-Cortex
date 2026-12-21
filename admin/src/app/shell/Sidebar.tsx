@@ -3,10 +3,10 @@ import { SidebarSimple, X } from '@phosphor-icons/react';
 import { useEffect, useRef, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
-import { NODI_WORDMARK } from './brand';
+import { NODI_WORDMARK } from '../brand';
 import { isVisible, NAV, type NavGroup, type NavItem, type NavLiveCount } from './nav';
-import type { Caller } from './permissions';
-import { useIsDesktop } from './useIsDesktop';
+import type { Caller } from '../permissions';
+import { useIsDesktop } from '../useIsDesktop';
 
 interface SidebarProps {
   readonly me: Caller | undefined;
@@ -77,6 +77,18 @@ export function Sidebar({
   }, [drawerOpen, isDesktop]);
 
   const closeDrawer = () => dialogRef.current?.close();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const handleBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    };
+    dialog.addEventListener('click', handleBackdropClick);
+    return () => dialog.removeEventListener('click', handleBackdropClick);
+  }, [isDesktop]);
 
   const content = (
     <>
@@ -216,9 +228,6 @@ export function Sidebar({
       className="cortex-admin-nav cortex-admin-nav--drawer"
       aria-label={t('common.shell.nav.label')}
       onClose={onDrawerClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) closeDrawer();
-      }}
     >
       {content}
     </dialog>

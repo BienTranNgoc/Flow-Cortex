@@ -1,6 +1,6 @@
-import { useOpenCount } from '../features/support/useOpenCount';
+import { useOpenCount } from '../../features/support/useOpenCount';
 import { NAV, type NavGroup, type NavLiveCount } from './nav';
-import { can, type Caller } from './permissions';
+import { can, type Caller } from '../permissions';
 
 /** `NAV` with each `liveCount` entry's `badge` filled from its live source. */
 export function useLiveNav(me: Caller | undefined): NavGroup[] {

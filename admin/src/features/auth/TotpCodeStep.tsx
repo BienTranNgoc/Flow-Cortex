@@ -73,7 +73,7 @@ export function TotpCodeStep({ onBack }: Readonly<{ onBack: () => void }>) {
               autoCapitalize="characters"
               spellCheck={false}
               autoFocus
-              className={`auth-form__input${errors.code ? ' is-invalid' : ''}`}
+              className={`auth-form__input auth-form__input--code${errors.code ? ' is-invalid' : ''}`}
               aria-invalid={errors.code ? true : undefined}
               aria-describedby={errors.code ? 'totp-code-error' : undefined}
               {...register('code')}

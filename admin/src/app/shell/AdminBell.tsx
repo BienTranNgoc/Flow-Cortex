@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { RequestTime } from '../features/support/requests/RequestTime';
+import { RequestTime } from '../../features/support/requests/RequestTime';
 import './adminBell.css';
 import {
   ADMIN_NOTIFICATIONS_KEY,

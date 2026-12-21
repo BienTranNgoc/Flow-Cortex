@@ -1,11 +1,19 @@
+import { SignOut, WarningCircle } from '@phosphor-icons/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
-import { TwoFactorSetupPage } from '../features/auth/TwoFactorSetupPage';
-import { logout, useAuthToken, useMeQuery, useSessionReady } from '../features/auth/useAuth';
+import { AuthShell } from '../../features/auth/AuthShell';
+import { TwoFactorSetupPage } from '../../features/auth/TwoFactorSetupPage';
+import {
+  consumeSignedOutReason,
+  logout,
+  useAuthToken,
+  useMeQuery,
+  useSessionReady,
+} from '../../features/auth/useAuth';
 import { AdminDisabledPage } from './AdminDisabledPage';
 import { NoAccessPage } from './NoAccessPage';
-import { canEnterConsole } from './permissions';
+import { canEnterConsole } from '../permissions';
 import { SessionStatus } from './SessionStatus';
 import { totpGate } from './totpGate';
 
@@ -26,19 +34,31 @@ export function RequireAdminApp({ children }: Readonly<{ children: ReactNode }>)
     return <SessionStatus>{t('common.shell.session.checkingSession')}</SessionStatus>;
   }
   if (!token) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    const reason = consumeSignedOutReason();
+    return <Navigate to="/login" replace state={reason ? { reason } : { from: location.pathname }} />;
   }
   if (meQuery.isPending) {
     return <SessionStatus>{t('common.shell.session.checkingAccount')}</SessionStatus>;
   }
   if (meQuery.isError) {
     return (
-      <main className="auth-page">
-        <p role="alert">{t('common.shell.session.accountError')}</p>
-        <button type="button" onClick={() => meQuery.refetch()}>
-          {t('common.shell.session.retry')}
-        </button>
-      </main>
+      <AuthShell>
+        <div className="auth-gate">
+          <span className="auth-gate__icon auth-gate__icon--danger" aria-hidden="true">
+            <WarningCircle size={24} />
+          </span>
+          <p role="alert">{t('common.shell.session.accountError')}</p>
+          <div className="auth-gate__actions">
+            <button type="button" className="auth-form__submit" onClick={() => meQuery.refetch()}>
+              {t('common.shell.session.retry')}
+            </button>
+            <button type="button" className="cortex-admin-btn" onClick={() => void logout()}>
+              <SignOut aria-hidden="true" size={16} />
+              {t('common.account.signOut')}
+            </button>
+          </div>
+        </div>
+      </AuthShell>
     );
   }
   if (meQuery.data.adminDisabled) {

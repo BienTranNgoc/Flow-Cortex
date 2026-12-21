@@ -29,7 +29,7 @@ import {
   Waveform,
   type Icon,
 } from '@phosphor-icons/react';
-import { can, type Caller, type PermissionKey } from './permissions';
+import { can, type Caller, type PermissionKey } from '../permissions';
 
 /** A live source `useLiveNav` reads into an entry's `badge`; it also picks the count's wording. */
 export type NavLiveCount = 'openSupportRequests';

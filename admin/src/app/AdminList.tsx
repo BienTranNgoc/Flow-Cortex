@@ -1,4 +1,5 @@
 import { ApiError } from '@flow-cortex/api-client';
+import { Pagination } from '@flow-cortex/ui-kit';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -155,37 +156,25 @@ export function Pager({
   const locale = activeLocale();
   // A page past the end (rows removed since the last page was read) still counts as a page.
   const pages = Math.max(1, Math.ceil(total / size), page + 1);
-  const hasPrevious = page > 0;
-  const hasNext = page + 1 < pages;
 
-  // aria-disabled rather than disabled, so focus stays on the button when the last page is reached.
   return (
-    <div className="cortex-admin-pager">
-      <button
-        type="button"
-        className="cortex-admin-btn"
-        aria-disabled={!hasPrevious}
-        onClick={() => hasPrevious && onPageChange(page - 1)}
-      >
-        {t('common.shell.list.previousPage')}
-      </button>
-      <span>
-        {t('common.shell.list.pager', {
-          page: formatNumber(page + 1, locale),
-          pages: formatNumber(pages, locale),
+    <Pagination
+      className="cortex-admin-pager"
+      page={page + 1}
+      totalPages={pages}
+      onPageChange={(nextPage) => onPageChange(nextPage - 1)}
+      labels={{
+        nav: t('common.shell.list.paginationNav'),
+        summary: t('common.shell.list.paginationSummary', {
           total: formatNumber(total, locale),
           noun: t(nounKey, { count: total }),
-        })}
-      </span>
-      <button
-        type="button"
-        className="cortex-admin-btn"
-        aria-disabled={!hasNext}
-        onClick={() => hasNext && onPageChange(page + 1)}
-      >
-        {t('common.shell.list.nextPage')}
-      </button>
-    </div>
+        }),
+        previous: t('common.shell.list.previousPage'),
+        next: t('common.shell.list.nextPage'),
+        pagePrefix: t('common.shell.list.paginationPagePrefix'),
+        pageInput: t('common.shell.list.paginationPageInput'),
+      }}
+    />
   );
 }
 

@@ -7,8 +7,8 @@ import {
   type NotificationPage,
 } from '@flow-cortex/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { unwrapSupport } from '../features/support/unwrapSupport';
-import { activeLocale } from '../lib/i18n';
+import { unwrapSupport } from '../../features/support/unwrapSupport';
+import { activeLocale } from '../../lib/i18n';
 
 export const ADMIN_NOTIFICATIONS_KEY = ['admin', 'notifications'] as const;
 export const ADMIN_UNREAD_POLL_MS = 60_000;

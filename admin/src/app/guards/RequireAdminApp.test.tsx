@@ -3,9 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { App } from '../App';
-import { ADMIN_ME, MEMBER_ME, settled, staffMe, stubApi, testQueryClient } from '../test/fakeApi';
-import { queryClient } from './queryClient';
+import { App } from '../../App';
+import { ADMIN_ME, MEMBER_ME, settled, staffMe, stubApi, testQueryClient } from '../../test/fakeApi';
+import { queryClient } from '../queryClient';
 import { RequireAdminApp } from './RequireAdminApp';
 
 const EMPTY_PAGE = { items: [], page: 0, size: 20, total: 0 };
@@ -189,6 +189,7 @@ describe('RequireAdminApp', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(queryClient.getQueryCache().findAll({ queryKey: ['admin'] })).toHaveLength(0);

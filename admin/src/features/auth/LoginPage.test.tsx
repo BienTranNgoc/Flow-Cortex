@@ -280,9 +280,7 @@ describe('LoginPage', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(viAuth.login.title);
       expect(screen.getByText(viAuth.login.eyebrow)).toBeInTheDocument();
       expect(screen.getByText(viAuth.login.subtitle)).toBeInTheDocument();
-      expect(screen.getByText(viAuth.login.pitch.title)).toBeInTheDocument();
-      expect(screen.getByText(viAuth.login.pitch.mediaJobs)).toBeInTheDocument();
-      expect(screen.getByText(viAuth.login.asideFoot)).toBeInTheDocument();
+      expect(screen.getByText(viAuth.shell.copyright)).toBeInTheDocument();
       expect(screen.getByRole('form', { name: viAuth.login.title })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: viAuth.login.contactOwner })).toBeInTheDocument();
       expect(screen.getByRole('group', { name: viCommon.language.groupLabel })).toBeInTheDocument();

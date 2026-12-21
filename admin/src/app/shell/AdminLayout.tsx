@@ -1,4 +1,4 @@
-import { ErrorBoundary, ThemeToggle } from '@flow-cortex/ui-kit';
+import { ConfirmDialog, ErrorBoundary, ThemeToggle } from '@flow-cortex/ui-kit';
 import {
   CaretDown,
   Copy,
@@ -6,20 +6,21 @@ import {
   List,
   ShieldCheck,
   SignOut,
-  Trash,
   UserCircle,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
-import { logout, useMeQuery } from '../features/auth/useAuth';
-import { roleLabel } from '../features/users/enumLabels';
-import { AppLanguageToggle } from '../lib/AppLanguageToggle';
+import '../../features/auth/authShell.css';
+import { logout, useMeQuery } from '../../features/auth/useAuth';
+import { roleLabel } from '../../features/users/enumLabels';
+import { AppLanguageToggle } from '../../lib/AppLanguageToggle';
 import { AdminBell } from './AdminBell';
+import { resolveBreadcrumb } from './breadcrumb';
 import { Sidebar } from './Sidebar';
-import { useIsDesktop } from './useIsDesktop';
+import { useIsDesktop } from '../useIsDesktop';
 import { useLiveNav } from './useLiveNav';
-import { useTheme } from './useTheme';
+import { useTheme } from '../useTheme';
 
 const SIDEBAR_COLLAPSED_KEY = 'flow-cortex:admin:sidebar:collapsed';
 
@@ -42,6 +43,8 @@ export function AdminLayout() {
   const { t } = useTranslation();
   const { theme, toggle: toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() =>
     typeof window === 'undefined' ? false : readCollapsed(),
   );
@@ -54,6 +57,7 @@ export function AdminLayout() {
   const mainRef = useRef<HTMLElement>(null);
   const displayName = me?.name?.trim() || me?.email || t('common.account.fallbackName');
   const avatarInitial = displayName.trim().charAt(0).toLocaleUpperCase();
+  const breadcrumb = resolveBreadcrumb(pathname, nav);
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
@@ -152,6 +156,20 @@ export function AdminLayout() {
           >
             <List aria-hidden="true" size={20} />
           </button>
+          {breadcrumb && (
+            <nav
+              className="cortex-admin-breadcrumb"
+              aria-label={t('common.shell.breadcrumb')}
+            >
+              <span className="cortex-admin-breadcrumb__group">{t(breadcrumb.groupLabelKey)}</span>
+              <span className="cortex-admin-breadcrumb__sep" aria-hidden="true">
+                ›
+              </span>
+              <span className="cortex-admin-breadcrumb__current" aria-current="page">
+                {t(breadcrumb.itemLabelKey)}
+              </span>
+            </nav>
+          )}
           <div className="cortex-admin-header__actions">
             {me && <AdminBell />}
             <AppLanguageToggle />
@@ -246,7 +264,7 @@ export function AdminLayout() {
                       className="cortex-admin-user-menu__item cortex-admin-user-menu__item--danger"
                       onClick={() => {
                         setMenuOpen(false);
-                        void logout();
+                        setLogoutConfirmOpen(true);
                       }}
                     >
                       <SignOut aria-hidden="true" size={20} />
@@ -312,7 +330,7 @@ export function AdminLayout() {
                   type="button"
                   className="cortex-admin-account-dialog__copy"
                   onClick={() => {
-                    if (me.email) void navigator.clipboard.writeText(me.email);
+                    if (me.email) void navigator.clipboard?.writeText(me.email).catch(() => {});
                   }}
                   aria-label={t('common.account.copyEmail')}
                   title={t('common.account.copyEmailShort')}
@@ -331,23 +349,67 @@ export function AdminLayout() {
             </button>
           </header>
 
-          <section className="cortex-admin-account-dialog__section cortex-admin-account-dialog__section--danger" aria-labelledby="cortex-admin-account-dialog-danger">
-            <h3 id="cortex-admin-account-dialog-danger">{t('common.account.dangerZone')}</h3>
+          <dl className="cortex-admin-account-dialog__info">
+            <div className="cortex-admin-account-dialog__info-row">
+              <dt>{t('common.account.roleLabel')}</dt>
+              <dd>{roleLabel(t, me.role, me.roleName)}</dd>
+            </div>
+            <div className="cortex-admin-account-dialog__info-row">
+              <dt>{t('common.account.twoFactorLabel')}</dt>
+              <dd>
+                <span
+                  className={`cortex-admin-pill ${me.totp?.enabled ? 'cortex-admin-pill--success' : 'cortex-admin-pill--warning'}`}
+                >
+                  {me.totp?.enabled ? t('common.account.twoFactorOn') : t('common.account.twoFactorOff')}
+                </span>
+              </dd>
+            </div>
+            <div className="cortex-admin-account-dialog__info-row">
+              <dt>{t('common.account.sessionLabel')}</dt>
+              <dd>{t('common.account.sessionActive')}</dd>
+            </div>
+          </dl>
+
+          <footer className="cortex-admin-account-dialog__footer">
             <button
               type="button"
-              className="cortex-admin-account-dialog__danger"
-              disabled
-              title={t('common.account.deleteHint')}
+              className="cortex-admin-btn"
+              onClick={() => accountDialogRef.current?.close()}
             >
-              <Trash aria-hidden="true" size={15} />
-              <span>{t('common.account.delete')}</span>
-              <span className="cortex-admin-account-dialog__action-meta">
-                {t('common.account.deleteDisabled')}
-              </span>
+              {t('common.account.closeButton')}
             </button>
-          </section>
+            <button
+              type="button"
+              className="cortex-admin-account-dialog__signout"
+              onClick={() => {
+                accountDialogRef.current?.close();
+                setLogoutConfirmOpen(true);
+              }}
+            >
+              <SignOut aria-hidden="true" size={16} />
+              {t('common.account.signOut')}
+            </button>
+          </footer>
         </dialog>
       )}
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title={t('common.account.logoutConfirmTitle')}
+        description={t('common.account.logoutConfirmDescription')}
+        confirmLabel={t('common.account.signOut')}
+        cancelLabel={t('common.account.logoutConfirmCancel')}
+        tone="danger"
+        busy={loggingOut}
+        icon={<SignOut size={20} />}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setLoggingOut(true);
+          void logout().finally(() => {
+            setLoggingOut(false);
+            setLogoutConfirmOpen(false);
+          });
+        }}
+      />
     </div>
   );
 }

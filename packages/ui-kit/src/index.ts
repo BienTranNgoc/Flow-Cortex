@@ -1,3 +1,4 @@
+export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { ErrorBoundary, type ErrorBoundaryLabels } from './ErrorBoundary';
 export { NodiMark } from './NodiMark';
 export {
@@ -9,5 +10,7 @@ export {
 export { javaStrip, strippedLength } from './javaStrip';
 export { Markdown, type MarkdownProps } from './Markdown';
 export { LanguageToggle, type LanguageToggleLabels, type ToggleLocale } from './LanguageToggle';
+export { PasswordRevealButton, type PasswordRevealButtonProps } from './PasswordRevealButton';
 export { configureClientErrorReporting, reportClientError } from './reportClientError';
+export { Pagination, type PaginationLabels, type PaginationProps } from './Pagination';
 export { ThemeToggle, type ThemeToggleLabels, type ThemeToggleProps } from './ThemeToggle';
