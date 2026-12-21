@@ -294,7 +294,10 @@ INSERT INTO capability_pricing (capability, cost_cents, credit_units) VALUES
 ON CONFLICT (capability) DO NOTHING;
 ```
 
-> **Module `cvcheck` (standalone):** hai endpoint thu cước theo đúng hai năng lực này qua `capability_pricing` + `rate_card` hiện có (migration `V2026.12.03.473`): `evaluate_cv` = 3 credit mỗi lần chấm CV, `recommend_jobs` = 1 credit mỗi lần gợi ý việc làm. Credit chỉ bị trừ sau khi request qua các bước kiểm tra nội dung, và được hoàn lại khi không có kết quả trả về. Ngoài ra mỗi thành viên bị giới hạn theo phút và theo ngày, và có công tắc `FLOWCORTEX_CV_CHECK_ENABLED` (xem `.env.example`).
+> **Module `cvcheck` (standalone):**
+> - Thu cước qua `capability_pricing` + `rate_card` (migration `V2026.12.03.473`): `evaluate_cv` = 3 credit mỗi lần chấm CV, `recommend_jobs` = 1 credit mỗi lần gợi ý việc làm. Credit chỉ bị trừ sau khi request qua kiểm tra nội dung và được hoàn lại khi không có kết quả.
+> - **Dịch báo cáo tại chỗ (`POST /api/v1/cv-check/translate`):** không trừ credit; yêu cầu JWT, kiểm tra `report` là JSON object có `overallScore` với kích thước UTF-8 tối đa `65,536` bytes (64 KB) và `lang` thuộc danh sách cho phép `en` / `vi` (trả `400` nếu sai); áp dụng cùng công tắc `FLOWCORTEX_CV_CHECK_ENABLED`, giới hạn theo phút (`member-per-minute`, mặc định 6) và hạn mức ngày riêng (`FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA`, mặc định 30 lượt/thành viên/ngày, trả `429 cv-check-quota`, hoàn lượt khi upstream lỗi). Trước khi gửi LLM, payload được che PII (`CvPiiMasker`), trung hòa delimiter và bọc trong `<report_json>...</report_json>`; bước gộp kết quả kiểm tra kích thước mảng và kiểu dữ liệu để không làm mất nội dung gốc.
+> - **Cấu trúc báo cáo standalone bổ sung:** `rewrittenBullets[]` gồm `{section, original, improved, reason}` (giữ nguyên ngôn ngữ CV cho `original`/`improved`, dịch `section`/`reason` theo ngôn ngữ UI); `interviewQuestions[]` gồm `{question, suggestedAnswer}` (tương thích ngược chuỗi thuần cũ).
 
 ### 6.2. JSON Schema Kết quả Đánh giá (`contracts/cv-evaluation.schema.json`)
 ```json
@@ -392,12 +395,11 @@ ON CONFLICT (capability) DO NOTHING;
 - Menu chọn Cấp bậc Ứng tuyển: `Intern` / `Fresher` / `Junior` / `Mid` / `Senior` / `Lead`.
 - Công tắc bật/tắt: `[x] Tự động tìm kiếm và gợi ý việc làm phù hợp (Hybrid RAG)`.
 
-### 7.2. Màn hình Báo cáo Tương tác (`CheckCvReportView.tsx`)
+### 7.2. Màn hình Báo cáo Tương tác (`CheckCvReportView.tsx` / `CvCheckRunPage.tsx`)
 - **Bố cục Split-View (Chia đôi màn hình):**
   - **Khung bên trái (Tài liệu CV trực quan):**
-    - Hiển thị từng trang CV dưới dạng ảnh sắc nét.
-    - Công tắc chuyển đổi: **Chế độ Gốc ↔ Chế độ ATS X-Ray** (hiển thị văn bản dạng thô mà robot ATS thu nhận).
-    - Tương tác thông minh: Khi ứng viên nhấp vào bất kỳ nhận xét nào ở bảng bên phải, khung bên trái tự động cuộn đến trang tương ứng và vẽ khung nổi bật (highlight bounding box) xung quanh đoạn văn bản liên quan.
+    - Trong luồng standalone `/check-cv/run`, hiển thị trực tiếp PDF đã tải lên qua `iframe` (`blob:` URL) với nút bật/tắt đối chiếu (`aria-pressed`) và liên kết mở tab mới. Khi đổi ngôn ngữ giao diện `VI` ↔ `EN`, frontend gọi `POST /api/v1/cv-check/translate` để dịch báo cáo đã có mà không trừ credit, hiển thị trạng thái đang dịch / cảnh báo lỗi nếu thất bại và giữ nguyên báo cáo hiện tại.
+    - Trong luồng workflow đầy đủ: hiển thị từng trang CV dưới dạng ảnh sắc nét, công tắc **Chế độ Gốc ↔ Chế độ ATS X-Ray**, và highlight bounding box khi nhấp vào nhận xét.
   - **Khung bên phải (Bảng Phân tích 5 Tabs):**
     - **Tab 1: Điểm số & Tổng quan:** Hiển thị điểm tổng 100, biểu đồ radar 5 tiêu chí, chỉ số tương đồng ConFit v2, cảnh báo giới hạn điểm nếu trượt yêu cầu bắt buộc, và công cụ mô phỏng điểm số `What-If Simulator` khi hoàn thành các khuyến nghị.
     - **Tab 2: Lỗ hổng & Must-Haves:** Danh sách chi tiết các tiêu chuẩn chưa đạt cùng báo cáo khoảng trống thời gian (timeline gaps).

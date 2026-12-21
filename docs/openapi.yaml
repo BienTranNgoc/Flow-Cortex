@@ -5424,6 +5424,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JsonNode"
+  /api/v1/cv-check/translate:
+    post:
+      tags:
+      - cv-check-controller
+      operationId: translateCvReport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranslateReportRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonNode"
   /api/v1/cv-check/jobs:
     post:
       tags:
@@ -19112,6 +19130,13 @@ components:
           type: string
         jobDescription:
           type: string
+        lang:
+          type: string
+    TranslateReportRequest:
+      type: object
+      properties:
+        report:
+          $ref: "#/components/schemas/JsonNode"
         lang:
           type: string
     RecommendJobsRequest:
