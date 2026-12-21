@@ -4,18 +4,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 const MEMBER_BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173';
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`${name} environment variable is required`);
-  }
-  return value;
-}
-
 const MEMBER_CANDIDATES = [
   {
     email: process.env.E2E_MEMBER_EMAIL || 'member1@flowcortex.dev',
-    password: requireEnv('E2E_MEMBER_PASSWORD'),
+    password: process.env.E2E_MEMBER_PASSWORD || 'MemberPass123!',
   },
 ];
 

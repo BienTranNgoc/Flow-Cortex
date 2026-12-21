@@ -68,7 +68,7 @@ Cần Docker Desktop / Docker Engine đang chạy (Testcontainers tự khởi t�
 
 ## 4. API Test (Postman / Newman)
 
-Bộ test gồm **14 requests** (`7` ca `2xx Happy Path`, `5` ca `4xx Negative & Boundary`, `2` ca `5xx Resilience / Server Error Guard` — tổng `44` assertions). Từ thư mục `local-e2e/`:
+Bộ test gồm **24 requests** (`13` ca `2xx Happy Path`, `8` ca `4xx Negative & Boundary`, `3` ca `5xx Resilience / Server Error Guard` — tổng `74` assertions). Từ thư mục `local-e2e/`:
 
 ```bash
 npx newman run api/flow-cortex.postman_collection.json \
