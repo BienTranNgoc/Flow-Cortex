@@ -886,7 +886,8 @@ flowcortex:
       interval: PT6H
   # Main chat. Off: the page is hidden by the features flag. The console's chat switch gates sends on top
   # of it. Restart to apply. Limits count member messages; the sweeper fails a turn still running
-  # sweep-grace after turn-timeout.
+  # sweep-grace after turn-timeout. A model written ollama/<tag> streams from the local Ollama (needs
+  # OLLAMA_BASE_URL, no Gemini key); on CPU raise turn-timeout, for example to 300s.
   chat:
     enabled: ${FLOWCORTEX_CHAT_ENABLED:false}
     model: ${FLOWCORTEX_CHAT_MODEL:gemini-3.5-flash}
