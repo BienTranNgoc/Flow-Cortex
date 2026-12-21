@@ -1,3 +1,4 @@
+import { NodiAvatar } from '@flow-cortex/ui-kit';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { chatProblem } from './chatProblem';
@@ -17,8 +18,11 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
 
   return (
     <>
-      <div className="chat-thread">
-        {greeting && <p className="chat-opening">{t(greeting)}</p>}
+      <div className="chat-thread chat-thread--opening">
+        <div className="chat-opening-hero">
+          <NodiAvatar size={96} mood="idle" decorative className="chat-opening__mascot" />
+          {greeting && <p className="chat-opening">{t(greeting)}</p>}
+        </div>
       </div>
       {chatOff ? (
         <p className="chat-off" role="status">

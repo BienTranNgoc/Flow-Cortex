@@ -227,8 +227,16 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
   else if (card.state === 'images-expired') shownImages = [];
   const editable = !started && !cardExpired;
 
+  let cardTone: 'active' | 'done' | 'error' = 'active';
+  if (started) cardTone = 'done';
+  else if (cardExpired || expired || problem !== null) cardTone = 'error';
+
   return (
-    <section className="chat-card" aria-label={t('chat.card.label', { name: card.workflowName })}>
+    <section
+      className="chat-card"
+      data-tone={cardTone}
+      aria-label={t('chat.card.label', { name: card.workflowName })}
+    >
       <h3 className="chat-card__title">{card.workflowName}</h3>
       {isVideo ? (
         <ProductForm

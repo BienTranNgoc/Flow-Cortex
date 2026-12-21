@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@flow-cortex/api-client';
-import { Markdown } from '@flow-cortex/ui-kit';
+import { Markdown, NodiAvatar, type NodiAvatarMood } from '@flow-cortex/ui-kit';
 import { useTranslation } from 'react-i18next';
 import { readCard, readRunId } from './cards/cardModel';
 import { ConfirmCard } from './cards/ConfirmCard';
@@ -76,8 +76,13 @@ export function MessageItem({ conversationId, message, liveText, isLast }: Reado
     if (card === null) return null;
     return (
       <li className="chat-message chat-message--assistant">
-        <Speaker role="assistant" />
-        <ConfirmCard conversationId={conversationId} messageId={message.id} card={card} />
+        <div className="chat-message__gutter" aria-hidden="true">
+          <NodiAvatar size={36} mood="idle" decorative />
+        </div>
+        <div className="chat-message__content">
+          <Speaker role="assistant" />
+          <ConfirmCard conversationId={conversationId} messageId={message.id} card={card} />
+        </div>
       </li>
     );
   }
@@ -86,8 +91,13 @@ export function MessageItem({ conversationId, message, liveText, isLast }: Reado
     if (runId === null) return null;
     return (
       <li className="chat-message chat-message--assistant">
-        <Speaker role="assistant" />
-        <RunCard runId={runId} />
+        <div className="chat-message__gutter" aria-hidden="true">
+          <NodiAvatar size={36} mood="idle" decorative />
+        </div>
+        <div className="chat-message__content">
+          <Speaker role="assistant" />
+          <RunCard runId={runId} />
+        </div>
       </li>
     );
   }
@@ -98,12 +108,20 @@ export function MessageItem({ conversationId, message, liveText, isLast }: Reado
   const status = failed ? null : notice(message.status, t);
   // A turn that only produced a card ends done with an empty body: nothing to bubble.
   if (body.trim() === '' && status === null && !failed) return null;
+  let mood: NodiAvatarMood = 'idle';
+  if (failed) mood = 'error';
+  else if (message.status === 'streaming') mood = 'thinking';
   return (
     <li className="chat-message chat-message--assistant">
-      <Speaker role="assistant" />
-      {body.trim() !== '' && <Markdown mode="answer">{body}</Markdown>}
-      {failed && <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />}
-      {status !== null && <p className="chat-message__notice">{status}</p>}
+      <div className="chat-message__gutter" aria-hidden="true">
+        <NodiAvatar size={36} mood={mood} decorative />
+      </div>
+      <div className="chat-message__content">
+        <Speaker role="assistant" />
+        {body.trim() !== '' && <Markdown mode="answer">{body}</Markdown>}
+        {failed && <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />}
+        {status !== null && <p className="chat-message__notice">{status}</p>}
+      </div>
     </li>
   );
 }

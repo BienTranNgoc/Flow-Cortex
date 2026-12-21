@@ -8,12 +8,33 @@
 .home-prompt {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin: 0 0 2.5rem;
-  max-width: 40rem;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-6);
+  padding: var(--sp-4);
+  max-width: 46rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--card-surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--dur-quick) var(--ease-standard);
+}
+
+.home-prompt:focus-within {
+  border-color: var(--primary);
+}
+
+.home-prompt__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.home-prompt__avatar {
+  flex-shrink: 0;
 }
 
 .home-prompt__label {
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--ink);
 }
@@ -21,15 +42,16 @@
 .home-prompt__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: flex-end;
+  gap: var(--sp-2);
 }
 
 .home-prompt__input {
-  flex: 1 1 14rem;
+  flex: 1 1 16rem;
   min-height: var(--target-min);
-  padding: 0.5rem 0.75rem;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font: inherit;
@@ -47,25 +69,29 @@
 
 .home-prompt__send {
   min-height: var(--target-min);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-pill);
 }
 
 .home-prompt__send:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  background: var(--paper-3);
+  color: var(--ink-4);
+  border-color: var(--border-subtle);
 }
 
 /* ===== Cards section =================================================== */
 
 .launchpad-cards {
-  margin: 0 0 2.5rem;
+  margin: 0 0 var(--sp-7);
 }
 
 .launchpad-cards__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 1.1rem;
+  gap: var(--sp-4);
+  margin: 0 0 var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -81,26 +107,29 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--ink-2);
   text-decoration: none;
   min-height: var(--control-h);
-  padding: 0.35rem 0.7rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--card-edge);
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--card-surface);
+  transition: border-color var(--dur-quick) var(--ease-standard);
 }
 
 .launchpad-cards__see-all:hover {
   color: var(--ink);
-  border-color: var(--primary);
+  border-color: var(--card-edge-strong);
 }
 
 .launchpad-cards__controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem;
-  margin: 0 0 1.25rem;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-5);
 }
 
 .launchpad-cards__search {
@@ -117,7 +146,7 @@
 .workflow-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.1rem;
+  gap: var(--sp-4);
 }
 
 @container (min-width: 600px) {
@@ -141,11 +170,11 @@
 /* ===== Stages =========================================================== */
 
 .launchpad-stages {
-  margin: 0 0 2.5rem;
+  margin: 0 0 var(--sp-7);
 }
 
 .launchpad-stages h2 {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--sp-4);
   font-size: var(--text-section);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -158,11 +187,14 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  gap: var(--sp-4);
 }
 
 .launchpad-stage {
-  padding: 0.25rem 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
 }
 
 .launchpad-stage h3 {
@@ -200,5 +232,12 @@
   .launchpad-cards__controls {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-prompt,
+  .launchpad-cards__see-all {
+    transition: none;
   }
 }
