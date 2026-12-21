@@ -260,19 +260,19 @@ function IntegrationCard({
 }: Readonly<IntegrationCardProps>) {
   const { t } = useTranslation();
   const descriptionId = `integrations-${card.key}-description`;
-  const disabled = !card.interactive;
+  const stateId = `integrations-${card.key}-state`;
 
   return (
     <article
       className={`integrations-card integrations-card--${card.state}`}
-      aria-disabled={disabled ? true : undefined}
       aria-labelledby={`integrations-${card.key}-name`}
+      aria-describedby={card.interactive ? undefined : stateId}
     >
       <div className="integrations-card__head">
         <ConnectorLogo connector={card.key} label={card.label} />
         <div className="integrations-card__title">
           <h2 id={`integrations-${card.key}-name`}>{card.label}</h2>
-          <span className={`integrations-badge integrations-badge--${card.state}`}>
+          <span id={stateId} className={`integrations-badge integrations-badge--${card.state}`}>
             {t(STATE_KEYS[card.state])}
           </span>
         </div>

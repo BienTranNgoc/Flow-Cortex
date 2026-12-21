@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, CircleNotch, WarningCircle } from '@phosphor-icons/react';
@@ -22,6 +23,10 @@ export function TotpCodeStep({ onBack }: Readonly<{ onBack: () => void }>) {
     setFocus,
     formState: { errors },
   } = useForm<CodeFormValues>({ resolver: zodResolver(signInCodeSchema) });
+
+  useEffect(() => {
+    setFocus('code');
+  }, [setFocus]);
 
   const failure = complete.error ? totpFailure(complete.error) : undefined;
   const locked = useIsLocked(failure?.kind === 'locked' ? failure.lockedUntil : undefined);
@@ -72,7 +77,6 @@ export function TotpCodeStep({ onBack }: Readonly<{ onBack: () => void }>) {
               autoComplete="one-time-code"
               autoCapitalize="characters"
               spellCheck={false}
-              autoFocus
               className={`auth-form__input auth-form__input--code${errors.code ? ' is-invalid' : ''}`}
               aria-invalid={errors.code ? true : undefined}
               aria-describedby={errors.code ? 'totp-code-error' : undefined}

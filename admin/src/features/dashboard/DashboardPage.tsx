@@ -56,6 +56,58 @@ const RUN_STATUS_TONES = [
   { key: 'other', tone: 'muted' },
 ] as const;
 
+function resolveOptionalCount(
+  allowed: boolean,
+  isError: boolean,
+  value: number | undefined,
+): number | undefined {
+  if (!allowed) return 0;
+  return isError ? undefined : value;
+}
+
+interface DashboardWindowSwitchProps {
+  readonly days: DailyWindow;
+  readonly onChange: (window: DailyWindow) => void;
+  readonly isRefreshing: boolean;
+  readonly onRefresh: () => void;
+}
+
+function DashboardHeaderActions({
+  days,
+  onChange,
+  isRefreshing,
+  onRefresh,
+}: DashboardWindowSwitchProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <fieldset className="dashboard-window-switch">
+        <legend className="visually-hidden">{t('dashboard.dailyChart.windowLabel')}</legend>
+        {DAILY_WINDOWS.map((win) => (
+          <button
+            key={win}
+            type="button"
+            className="dashboard-window-switch__btn"
+            aria-pressed={days === win}
+            onClick={() => onChange(win)}
+          >
+            {t(`dashboard.dailyChart.days${win}`)}
+          </button>
+        ))}
+      </fieldset>
+      <button
+        type="button"
+        className="cortex-admin-btn"
+        onClick={onRefresh}
+        disabled={isRefreshing}
+      >
+        <ArrowsClockwise size={16} aria-hidden="true" />
+        <span>{isRefreshing ? t('dashboard.refreshing') : t('dashboard.refresh')}</span>
+      </button>
+    </>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
@@ -135,16 +187,16 @@ export function DashboardPage() {
   const count = (value: number | undefined) =>
     value === undefined ? '—' : formatNumber(value, locale);
 
-  const openRequests = canViewSupport
-    ? supportOpenCount.isError
-      ? undefined
-      : supportOpenCount.data
-    : 0;
-  const pendingReports = canViewReports
-    ? pendingReportsQuery.isError
-      ? undefined
-      : pendingReportsQuery.data?.total
-    : 0;
+  const openRequests = resolveOptionalCount(
+    canViewSupport,
+    supportOpenCount.isError,
+    supportOpenCount.data,
+  );
+  const pendingReports = resolveOptionalCount(
+    canViewReports,
+    pendingReportsQuery.isError,
+    pendingReportsQuery.data?.total,
+  );
   const needsAttentionTotal =
     openRequests === undefined || pendingReports === undefined
       ? undefined
@@ -183,34 +235,12 @@ export function DashboardPage() {
         title={t('dashboard.title')}
         description={t('dashboard.description')}
         actions={
-          <>
-            <div
-              className="dashboard-window-switch"
-              role="group"
-              aria-label={t('dashboard.dailyChart.windowLabel')}
-            >
-              {DAILY_WINDOWS.map((win) => (
-                <button
-                  key={win}
-                  type="button"
-                  className="dashboard-window-switch__btn"
-                  aria-pressed={days === win}
-                  onClick={() => setDays(win)}
-                >
-                  {t(`dashboard.dailyChart.days${win}`)}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="cortex-admin-btn"
-              onClick={refresh}
-              disabled={isRefreshing}
-            >
-              <ArrowsClockwise size={16} aria-hidden="true" />
-              <span>{isRefreshing ? t('dashboard.refreshing') : t('dashboard.refresh')}</span>
-            </button>
-          </>
+          <DashboardHeaderActions
+            days={days}
+            onChange={setDays}
+            isRefreshing={isRefreshing}
+            onRefresh={refresh}
+          />
         }
       />
 
@@ -317,22 +347,20 @@ export function DashboardPage() {
           </header>
 
           {dailyStats.data ? (
-            <>
-              <BarSeries
-                points={dailyStats.data}
-                label={t('dashboard.dailyChart.ariaLabel', { days })}
-                headers={{
-                  day: t('dashboard.dailyChart.day'),
-                  runs: t('dashboard.dailyChart.runs'),
-                  failed: t('dashboard.dailyChart.failed'),
-                }}
-                formatDay={(day) => day}
-                axes={{
-                  formatCount: (value) => formatNumber(value, locale),
-                  formatDay: (day) => shortDay.format(new Date(day)),
-                }}
-              />
-            </>
+            <BarSeries
+              points={dailyStats.data}
+              label={t('dashboard.dailyChart.ariaLabel', { days })}
+              headers={{
+                day: t('dashboard.dailyChart.day'),
+                runs: t('dashboard.dailyChart.runs'),
+                failed: t('dashboard.dailyChart.failed'),
+              }}
+              formatDay={(day) => day}
+              axes={{
+                formatCount: (value) => formatNumber(value, locale),
+                formatDay: (day) => shortDay.format(new Date(day)),
+              }}
+            />
           ) : (
             <p className="cortex-admin-stale">{t('dashboard.dailyChart.unavailable')}</p>
           )}

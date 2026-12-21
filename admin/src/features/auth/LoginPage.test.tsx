@@ -95,13 +95,13 @@ describe('LoginPage', () => {
       return screen.findByRole('heading', { name: 'Enter your code' });
     }
 
-    it('asks for the code on a 202 and stores no token', async () => {
+    it('focuses the code input on a 202 and stores no token', async () => {
       stubApi({ 'POST /api/v1/auth/login': CHALLENGE });
       renderLoginFrom();
 
       expect(await reachCodeStep(userEvent.setup())).toBeInTheDocument();
       expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
-      expect(screen.getByLabelText('Authentication or recovery code')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Authentication or recovery code' })).toHaveFocus();
       expect(getToken()).toBeNull();
     });
 

@@ -450,6 +450,7 @@ a:focus-visible {
   top: clamp(1rem, 2vw, 1.5rem);
   right: clamp(1rem, 2vw, 1.5rem);
   z-index: 2;
+  align-self: flex-end;
 }
 
 /* ===== SIDEBAR NAV ====================================================== */
@@ -617,6 +618,13 @@ a:focus-visible {
   color: var(--admin-ink-5);
   cursor: not-allowed;
   opacity: 0.7;
+  flex-wrap: wrap;
+  row-gap: 0.1rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
 }
 
 .cortex-admin-nav__item[aria-disabled='true']:hover {
@@ -672,11 +680,6 @@ a:focus-visible {
   letter-spacing: 0.02em;
   white-space: nowrap;
   flex: 0 0 auto;
-}
-
-.cortex-admin-nav__item[aria-disabled='true'] {
-  flex-wrap: wrap;
-  row-gap: 0.1rem;
 }
 
 .cortex-admin-nav__item[aria-disabled='true'] .cortex-admin-nav__item-label {
@@ -2268,10 +2271,6 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   padding: clamp(1rem, 4vw, 2rem);
   background: var(--admin-paper);
   color: var(--admin-ink);
-}
-
-.auth-shell__language {
-  align-self: flex-end;
 }
 
 .auth-shell__card {

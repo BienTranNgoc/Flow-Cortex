@@ -3,27 +3,30 @@
 .dashboard-charts-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1rem;
+  margin-bottom: 1.125rem;
 }
 
 .dashboard-ops-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
+  align-items: start;
+  gap: 1rem;
 }
 
 .dashboard-window-switch {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.1875rem;
+  margin: 0;
+  padding: 0.125rem;
   border: 1px solid var(--admin-chrome-border);
-  border-radius: var(--radius-md);
-  background: var(--admin-paper);
+  border-radius: var(--radius-sm);
+  background: var(--admin-card-surface);
 }
 
 .dashboard-window-switch__btn {
-  min-height: 1.75rem;
+  min-height: 1.5rem;
   padding: 0 0.625rem;
   border: 0;
   border-radius: var(--radius-sm);
@@ -44,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-top: 0.75rem;
+  margin-top: 0;
   font-size: 0.75rem;
   color: var(--admin-ink-4);
 }
@@ -72,15 +75,19 @@
 /* Flat SVG Donut */
 .dashboard-donut {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: end;
+  gap: 0.75rem;
+  min-height: 12rem;
 }
 
 .dashboard-donut__ring {
   position: relative;
-  width: 140px;
-  height: 140px;
+  width: min(45%, 9.75rem);
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
 }
 
 .dashboard-donut__ring svg {
@@ -137,10 +144,12 @@
   width: 100%;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  align-self: end;
+  min-width: 0;
 }
 
 .dashboard-donut__legend-row {
@@ -148,7 +157,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
 /* Top workflows & Ops health lists */
@@ -251,16 +260,6 @@
   color: var(--admin-ink-4);
 }
 
-.dashboard-charts-grid {
-  gap: 1rem;
-  margin-bottom: 1.125rem;
-}
-
-.dashboard-ops-grid {
-  align-items: start;
-  gap: 1rem;
-}
-
 .dashboard-page .cortex-admin-panel {
   box-shadow: none;
 }
@@ -279,45 +278,6 @@
 
 .dashboard-page .cortex-admin-section-heading p,
 .dashboard-page .cortex-admin-section-heading > .cortex-admin-link {
-  font-size: 0.75rem;
-}
-
-.dashboard-window-switch {
-  background: var(--admin-card-surface);
-  border-radius: var(--radius-sm);
-  padding: 0.125rem;
-}
-
-.dashboard-window-switch__btn {
-  min-height: 1.5rem;
-}
-
-.dashboard-chart-legend {
-  margin-top: 0;
-}
-
-.dashboard-donut {
-  flex-direction: row;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 12rem;
-  align-items: end;
-}
-
-.dashboard-donut__ring {
-  width: min(45%, 9.75rem);
-  height: auto;
-  aspect-ratio: 1;
-  flex: none;
-}
-
-.dashboard-donut__legend {
-  align-self: end;
-  padding-bottom: 0.5rem;
-  min-width: 0;
-}
-
-.dashboard-donut__legend-row {
   font-size: 0.75rem;
 }
 

@@ -143,7 +143,8 @@ export function Sidebar({
                     const tag = t(item.tag ?? 'common.shell.nav.comingSoon');
                     return (
                       <li key={item.path}>
-                        <span
+                        <button
+                          type="button"
                           className="cortex-admin-nav__item"
                           aria-disabled="true"
                           tabIndex={0}
@@ -164,7 +165,7 @@ export function Sidebar({
                             aria-hidden="true"
                             data-tip={t('common.shell.nav.disabledTitle', { label, tag })}
                           />
-                        </span>
+                        </button>
                       </li>
                     );
                   }
