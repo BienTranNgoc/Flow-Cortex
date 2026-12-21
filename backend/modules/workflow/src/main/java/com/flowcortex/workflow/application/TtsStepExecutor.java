@@ -37,8 +37,8 @@ class TtsStepExecutor implements StepExecutor {
     static final String TYPE = "tts";
     static final String VOICE_FILE = "voice.wav";
     static final String MANIFEST = "voice-manifest.json";
-    /** The speech model's inline tag between two lines. */
-    private static final String PAUSE = " <long pause> ";
+    /** The speech model's inline tag between two lines; the llm module's TTS port splits long text at it. */
+    private static final String PAUSE = LlmSlots.SPEECH_PAUSE;
     private static final Pattern INLINE_TAG = Pattern.compile("\\s*<[^<>]*>\\s*");
     /** Reading the input and storing both files, on top of the provider's worst case. */
     private static final Duration MARGIN = Duration.ofMinutes(1);

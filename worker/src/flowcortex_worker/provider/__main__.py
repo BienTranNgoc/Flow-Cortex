@@ -56,6 +56,8 @@ from .openai_adapter import (
 from .seedance_adapter import PROVIDER_SEEDANCE, SeedanceAdapter, SeedanceConfig
 from .vendor_jobs import ProbeFn, ProbeRegistry
 from .veo_adapter import PROVIDER_VEO, VeoAdapter, VeoConfig
+from .vieneu_adapter import PROVIDER_VIENEU, VieneuSpeechAdapter
+from .vieneu_adapter import config_from_env as vieneu_config_from_env
 from .wan_adapter import PROVIDER_WAN, WanAdapter, WanConfig
 
 log = logging.getLogger("flowcortex_provider_worker")
@@ -500,6 +502,8 @@ def _build_speech_adapter(
         )
     if provider == PROVIDER_EDGE:
         return EdgeSpeechAdapter(config_from_env())
+    if provider == PROVIDER_VIENEU:
+        return VieneuSpeechAdapter(vieneu_config_from_env())
     if provider == PROVIDER_OPENAI:
         # Backwards compatibility: this adapter fails generate_speech explicitly until implemented.
         return select_adapter(provider, api_key, base_url=base_url, model=model)
@@ -507,7 +511,8 @@ def _build_speech_adapter(
         return FixtureProviderAdapter()
     raise RuntimeError(
         f"Unknown SPEECH_PROVIDER '{provider}'; accepted values: "
-        f"{PROVIDER_FIXTURE}, {PROVIDER_AZURE}, {PROVIDER_EDGE}, {PROVIDER_OPENAI}"
+        f"{PROVIDER_FIXTURE}, {PROVIDER_AZURE}, {PROVIDER_EDGE}, {PROVIDER_VIENEU}, "
+        f"{PROVIDER_OPENAI}"
     )
 
 

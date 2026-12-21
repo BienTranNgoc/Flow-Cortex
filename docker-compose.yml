@@ -50,7 +50,7 @@ x-provider-worker-env: &provider-worker-env
   HTTPS_PROXY: http://egress-proxy:4750
   # edge_tts opens a wss:// websocket, which aiohttp resolves through WSS_PROXY.
   WSS_PROXY: http://egress-proxy:4750
-  NO_PROXY: minio,rabbitmq,otel-collector,egress-proxy,ollama,localhost,127.0.0.1
+  NO_PROXY: minio,rabbitmq,otel-collector,egress-proxy,ollama,tts,localhost,127.0.0.1
   AMQP_URL: amqp://${PROVIDER_RABBITMQ_USER:?Set PROVIDER_RABBITMQ_USER (see .env.example)}:${PROVIDER_RABBITMQ_PASS:?Set PROVIDER_RABBITMQ_PASS (see .env.example)}@rabbitmq:5672/%2F
   S3_ENDPOINT: http://minio:9000
   S3_REGION: us-east-1
@@ -288,7 +288,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
         -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
-        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
@@ -359,6 +359,15 @@ services:
       # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_TEXT_TIMEOUT:
+      # The local TTS service (profile local-tts) for the dub-speech slot (a model id starting tts/): off while
+      # the base URL is empty. The dub voice and speech-slot variables have no value here either.
+      TTS_BASE_URL: ${TTS_BASE_URL:-}
+      TTS_TIMEOUT:
+      TTS_MAX_CHARS_PER_REQUEST:
+      FLOWCORTEX_DUB_VOICE_FEMALE:
+      FLOWCORTEX_DUB_VOICE_MALE:
+      FLOWCORTEX_DUB_SPEECH_MODELS:
+      FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:
       FLOWCORTEX_DUB_TRANSLATE_MODELS:
       FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
       FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
@@ -759,6 +768,11 @@ services:
       VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS: ${VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS:-480}
       EDGE_TTS_VOICE: ${EDGE_TTS_VOICE:-vi-VN-NamMinhNeural}
       EDGE_TTS_RATE: ${EDGE_TTS_RATE:-+10%}
+      # Local VieNeu TTS (SPEECH_PROVIDER=vieneu, profile local-tts): required when selected.
+      VIENEU_TTS_BASE_URL: ${VIENEU_TTS_BASE_URL:-}
+      VIENEU_TTS_FEMALE_VOICE: ${VIENEU_TTS_FEMALE_VOICE:-}
+      VIENEU_TTS_MALE_VOICE: ${VIENEU_TTS_MALE_VOICE:-}
+      VIENEU_TTS_TIMEOUT_SECONDS: ${VIENEU_TTS_TIMEOUT_SECONDS:-}
       AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}
       AZURE_SPEECH_REGION: ${AZURE_SPEECH_REGION:-japaneast}
       AZURE_SPEECH_VOICE: ${AZURE_SPEECH_VOICE:-vi-VN-NamMinhNeural}
@@ -870,6 +884,26 @@ services:
       timeout: 10s
       retries: 5
       start_period: 20s
+    restart: unless-stopped
+
+  # Optional local Vietnamese TTS (VieNeu-TTS v3 Turbo, Apache-2.0); see .env.example. Off unless the
+  # local-tts profile is named. The model is baked into the image at build time, so it runs offline.
+  # No host port: the provider worker and the backend reach it on the internal network.
+  tts:
+    build:
+      context: ./infra/tts
+    image: flow-cortex-tts:local
+    profiles: [local-tts]
+    networks: [default, internal]
+    environment:
+      TTS_DEFAULT_VOICE: ${TTS_DEFAULT_VOICE:-Hải Đăng}
+      TTS_MAX_INPUT_CHARS: ${TTS_MAX_INPUT_CHARS:-5000}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
 networks:

@@ -14,6 +14,8 @@ import com.flowcortex.llm.cooldown.CooldownGate;
 import com.flowcortex.llm.ollama.OllamaConfig;
 import com.flowcortex.llm.ollama.OllamaModelPort;
 import com.flowcortex.llm.registry.ModelActivity;
+import com.flowcortex.llm.tts.TtsConfig;
+import com.flowcortex.llm.tts.TtsModelPort;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
@@ -32,7 +34,7 @@ class GeminiConfigTest {
             .withBean(CooldownGate.class, () -> mock(CooldownGate.class))
             .withBean(ArkFiles.class, () -> mock(ArkFiles.class))
             .withBean(ModelDescriptors.class, SeededModelDescriptors::new)
-            .withUserConfiguration(GeminiConfig.class, ArkConfig.class, OllamaConfig.class);
+            .withUserConfiguration(GeminiConfig.class, ArkConfig.class, OllamaConfig.class, TtsConfig.class);
 
     @Test
     void theAnswerTimeoutDefaultsToTwentySecondsAndIsConfigurable() {
@@ -140,6 +142,36 @@ class GeminiConfigTest {
                     assertThat(context.getBean(LlmSlots.class).canSpeak("mixed")).isFalse();
                     assertThat(output.getAll()).contains("llm.ollama.enabled host=ollama")
                             .doesNotContain("llm.ollama.unconfigured").doesNotContain("11434");
+                });
+    }
+
+    @Test
+    void withoutATtsBaseUrlThePortIsUnkeyedAndStartupWarnsForTheSlotListingATtsModel(CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.gemini.slots.dub-speech.models=tts/vieneu-v3-turbo",
+                "flowcortex.llm.gemini.slots.dub-speech.attempts=1",
+                "flowcortex.llm.gemini.slots.dub-speech.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(TtsModelPort.class).keyed()).isFalse();
+                    assertThat(context.getBean(LlmSlots.class).canSpeak("dub-speech")).isFalse();
+                    assertThat(output.getAll()).contains("llm.tts.unconfigured")
+                            .contains("slot=dub-speech");
+                });
+    }
+
+    @Test
+    void withATtsBaseUrlTheSpeechSlotIsSpeakableWithoutAGeminiKeyAndStartupNamesOnlyTheHost(
+            CapturedOutput output) {
+        runner.withPropertyValues(
+                "flowcortex.llm.tts.base-url=http://tts:8000",
+                "flowcortex.llm.gemini.slots.dub-speech.models=tts/vieneu-v3-turbo",
+                "flowcortex.llm.gemini.slots.dub-speech.attempts=1",
+                "flowcortex.llm.gemini.slots.dub-speech.call-timeout=10s").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(TtsModelPort.class).keyed()).isTrue();
+                    assertThat(context.getBean(LlmSlots.class).canSpeak("dub-speech")).isTrue();
+                    assertThat(output.getAll()).contains("llm.tts.enabled host=tts")
+                            .doesNotContain("llm.tts.unconfigured").doesNotContain("8000");
                 });
     }
 
