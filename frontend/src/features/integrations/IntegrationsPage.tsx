@@ -180,6 +180,9 @@ export function IntegrationsPage() {
                   onClick={() => setFilter(value)}
                 >
                   {t(FILTER_KEYS[value])}
+                  <span className="integrations-chip__count">
+                    ({filterCards(cards, value, query).length})
+                  </span>
                 </button>
               ))}
             </fieldset>

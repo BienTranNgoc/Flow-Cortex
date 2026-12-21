@@ -168,6 +168,9 @@
     "readGuide": "Read the guide"
   },
   "docs": {
+    "navigation": "Documentation sections",
+    "contents": "On this page",
+    "legal": "Terms and legal",
     "title": "How FlowCortex works",
     "subtitle": "Concept guides, walk-throughs and the full HTTP API for the workflows you build.",
     "tabs": {
@@ -190,6 +193,8 @@
       "startRun": "— start a new run.",
       "readRun": "— read the current state of a run.",
       "listReviewTasks": "— list the approval checkpoints still open.",
+      "errors": "Error responses (RFC 9457)",
+      "errorsBody": "Errors use <code>application/problem+json</code>. Check the HTTP status and read <code>detail</code> for the reason. Some responses also include a <code>code</code> or field-level <code>errors</code>.",
       "schemaHint": "The full schema is published as <code>docs/openapi.yaml</code> and generated into the API client at<code> packages/api-client</code>. Use the generated types in your own app code."
     },
     "guides": {

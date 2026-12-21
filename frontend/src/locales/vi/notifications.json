@@ -1,12 +1,14 @@
 {
   "title": "Thông báo",
+  "lede": "Cập nhật trạng thái lượt chạy, yêu cầu duyệt và thay đổi tài khoản.",
+  "navigation": "Các mục thông báo",
+  "inboxTab": "Hộp thư thông báo",
   "bell": {
     "label": "Thông báo, {{unread}} chưa đọc"
   },
   "unreadMark": "Chưa đọc:",
   "markAllRead": "Đánh dấu tất cả là đã đọc",
   "viewAll": "Xem tất cả thông báo",
-  "preferencesLink": "Cài đặt thông báo",
   "filterLabel": "Hiển thị thông báo",
   "filter": {
     "all": "Tất cả",
@@ -19,9 +21,10 @@
   "loadError": "Không thể tải thông báo.",
   "retry": "Thử lại",
   "preferences": {
-    "title": "Cài đặt thông báo",
+    "quickTitle": "Tùy chọn nhanh",
+    "quickLede": "Thay đổi được lưu tự động.",
+    "title": "Tùy chọn thông báo",
     "lede": "Chọn những gì Nodi thông báo cho bạn.",
-    "back": "Quay lại thông báo",
     "loadError": "Không tải được cài đặt thông báo của bạn.",
     "saveError": "Không lưu được thay đổi. Cài đặt đã được đặt lại.",
     "alwaysSent": "Email về tài khoản và bảo mật, như đặt lại mật khẩu và xác nhận đăng nhập, luôn được gửi.",

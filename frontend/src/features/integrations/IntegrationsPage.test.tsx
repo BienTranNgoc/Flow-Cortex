@@ -79,6 +79,11 @@ describe('IntegrationsPage', () => {
     const gmail = screen.getByRole('group', { name: 'Gmail' });
     expect(gmail).toHaveAttribute('aria-disabled', 'true');
     expect(within(gmail).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connected (1)' })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox'), 'gmail');
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connected (0)' })).toBeInTheDocument();
   });
 
   it('reads the Google result once and clears it from the address', async () => {

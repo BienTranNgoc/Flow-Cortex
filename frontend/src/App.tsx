@@ -2,11 +2,10 @@ import { ErrorBoundary } from '@flow-cortex/ui-kit';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useOutletContext } from 'react-router-dom';
 import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
-import { DocsPage } from './app/DocsPage';
 import { HomePage } from './app/home/HomePage';
 import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
@@ -22,6 +21,7 @@ import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
 import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { MemoryPage } from './features/chat/memory/MemoryPage';
+import { DocsPage } from './features/docs/DocsPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
@@ -56,6 +56,7 @@ import { EntityDetailPage } from './features/entities/EntityDetailPage';
 import { EntityFormPage } from './features/entities/EntityFormPage';
 import { SchedulesFeatureGate } from './features/schedules/SchedulesFeatureGate';
 import { SchedulesPage } from './features/schedules/SchedulesPage';
+import { NotificationPreferencesLayout } from './features/notifications/NotificationPreferencesLayout';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
@@ -68,6 +69,7 @@ import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderP
 /** A route's page area; keyed by path so navigating away from a failed page clears it. */
 function ContainedOutlet() {
   const { pathname } = useLocation();
+  const context = useOutletContext();
   const { t } = useTranslation();
   return (
     <ErrorBoundary
@@ -79,7 +81,7 @@ function ContainedOutlet() {
         retry: t('common.errorView.retry'),
       }}
     >
-      <Outlet />
+      <Outlet context={context} />
     </ErrorBoundary>
   );
 }
@@ -207,8 +209,6 @@ export function App() {
                 element={<TransactionDetailPage />}
               />
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="notifications/preferences" element={<NotificationPreferencesPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />
               <Route path="explore" element={<ExplorePage />} />
@@ -253,6 +253,12 @@ export function App() {
               <Route path="docs" element={<DocsPage />} />
               <Route path="docs/api" element={<DocsPage initialTab="api" />} />
               <Route path="docs/guides" element={<DocsPage initialTab="guides" />} />
+            </Route>
+            <Route path="notifications" element={<NotificationPreferencesLayout />}>
+              <Route element={<ContainedOutlet />}>
+                <Route index element={<NotificationsPage />} />
+                <Route path="preferences" element={<NotificationPreferencesPage />} />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
-import i18n from '../lib/i18n';
+import i18n from '../../lib/i18n';
 import { DocsPage } from './DocsPage';
 
 function Where() {
@@ -27,11 +27,15 @@ function renderDocs(initialEntries: string[]) {
 }
 
 describe('DocsPage', () => {
-  it('renders no second navigation and no main landmark of its own', () => {
+  it('marks the overview tab and links its contents without adding a main landmark', () => {
     renderDocs(['/docs']);
 
     expect(screen.getByRole('heading', { level: 1, name: 'How FlowCortex works' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Documentation sections' }));
+    expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getByRole('link', {
+      name: 'Terms and legal',
+    })).toHaveAttribute('href', '/legal');
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Overview' })).toBeInTheDocument();
   });
@@ -47,7 +51,11 @@ describe('DocsPage', () => {
     renderDocs(['/docs/api']);
 
     expect(screen.getByRole('heading', { level: 2, name: 'API Reference' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Documentation sections' }));
+    expect(tabs.getByRole('link', { name: 'API Reference' })).toHaveAttribute('aria-current', 'page');
+    const contents = within(screen.getByRole('navigation', { name: 'On this page' }));
+    expect(contents.getByRole('link', { name: 'Error responses (RFC 9457)' })).toHaveAttribute('href', '#errors');
+    expect(screen.getByRole('heading', { name: 'Error responses (RFC 9457)' })).toHaveAttribute('id', 'errors');
   });
 
   it('sends an old ?tab=api address to /docs/api and replaces the history entry', () => {
@@ -76,11 +84,11 @@ describe('DocsPage', () => {
       await i18n.changeLanguage('en');
     });
 
-    it('renders the header and the overview without a section nav', () => {
+    it('renders the header, overview and section navigation', () => {
       renderDocs(['/docs']);
 
-      expect(screen.getByRole('heading', { level: 1, name: 'Cách FlowCortex hoạt động' })).toBeInTheDocument();
-      expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Tài liệu & API' })).toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: 'Các mục tài liệu' })).toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 2, name: 'Tổng quan' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Đọc hướng dẫn từng bước →' })).toHaveAttribute(
         'href',

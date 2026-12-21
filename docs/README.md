@@ -5,6 +5,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 ## Đặc tả trong đợt đầu
 
 - [Tài khoản và xác thực](features/accounts/README.md) — có mã triển khai và test. Đặc tả gồm luồng người dùng và admin.
+- [Thanh toán, thông báo, tích hợp và tài liệu](features/account-system/README.md) — điều hướng, dữ liệu hiện có và kiểm thử giao diện thành viên.
 - [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
 - [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
 - [Trình soạn quy trình](features/workflow-builder/README.md) — lát soạn theo danh sách đã có mã và test frontend. Các lát canvas, biểu mẫu theo schema và xuất bản là dự kiến.

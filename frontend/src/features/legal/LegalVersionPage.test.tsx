@@ -14,7 +14,7 @@ const sections = [
     schemaVersion: 1,
     data: {
       title: { en: 'Terms of service', vi: 'Điều khoản dịch vụ' },
-      body: { en: 'Body', vi: 'Nội dung' },
+      body: { en: '# Overview\n\nBody\n\n## Payments\n\nPayment terms.', vi: 'Nội dung' },
       docVersion: '2.0',
       effectiveDate: '2026-12-01',
     },
@@ -68,6 +68,15 @@ describe('LegalVersionPage notice', () => {
       'href',
       '/legal/terms',
     );
+  });
+
+  it('links to headings from the published revision in its table of contents', async () => {
+    stubApi({ [CURRENT]: CURRENT_COPY, [OLDER]: publication('rev-old', OLDER_AT) });
+
+    renderVersion('rev-old');
+
+    expect(await screen.findByRole('link', { name: 'Payments' })).toHaveAttribute('href', '#legal-section-2');
+    expect(screen.getByRole('heading', { name: 'Payments', level: 4 })).toHaveAttribute('id', 'legal-section-2');
   });
 
   it('shows neither notice while the current copy is still loading', async () => {

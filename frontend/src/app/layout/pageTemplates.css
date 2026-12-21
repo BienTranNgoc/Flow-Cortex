@@ -156,6 +156,20 @@
   border-radius: var(--radius-sm);
 }
 
+.page-tabs--pills {
+  flex-wrap: wrap;
+  border-bottom: 0;
+}
+
+.page-tabs--pills .page-tabs__item {
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.page-tabs--pills .page-tabs__item[aria-current='page'] {
+  background: var(--primary-soft);
+}
+
 .page-toolbar {
   display: flex;
   flex-wrap: wrap;

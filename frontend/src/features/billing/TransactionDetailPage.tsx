@@ -24,15 +24,16 @@ export function TransactionDetailPage() {
   const notFound = lookup.data?.kind === 'notFound';
 
   return (
-    <div className="billing-page">
+    <div className="billing-page billing-detail">
+      {!notFound && (
+        <Link to={HISTORY_PATH} className="action-link billing-detail__back">
+          {t('billing.detail.back')}
+        </Link>
+      )}
       <PageHeading
         title={t('billing.detail.title')}
         actions={
-          notFound ? undefined : (
-            <Link to={HISTORY_PATH} className="action-link">
-              {t('billing.detail.back')}
-            </Link>
-          )
+          lookup.data?.kind === 'found' && <StatusChip status={lookup.data.transaction.status} />
         }
       />
 
@@ -53,14 +54,14 @@ export function TransactionDetailPage() {
           />
         )}
         {lookup.data?.kind === 'found' && (
-          <TransactionFacts transaction={lookup.data.transaction} />
+          <TransactionDetails transaction={lookup.data.transaction} />
         )}
       </section>
     </div>
   );
 }
 
-function TransactionFacts({ transaction }: Readonly<{ transaction: TransactionDetailResponse }>) {
+function TransactionDetails({ transaction }: Readonly<{ transaction: TransactionDetailResponse }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const none = t('billing.none');
@@ -84,19 +85,25 @@ function TransactionFacts({ transaction }: Readonly<{ transaction: TransactionDe
   ];
 
   return (
-    <>
-      <dl className="billing-facts" aria-label={t('billing.detail.factsLabel')}>
-        {facts.map((fact) => (
-          <div key={fact.key} className="billing-facts__item">
-            <dt>{t(`billing.detail.fact.${fact.key}`)}</dt>
-            <dd>{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="billing-detail__grid">
+      <div>
+        <section className="page-card billing-detail__facts" aria-labelledby="billing-facts-title">
+          <h2 className="page-section__title" id="billing-facts-title">
+            {t('billing.detail.factsLabel')}
+          </h2>
+          <dl className="billing-facts">
+            {facts.map((fact) => (
+              <div key={fact.key} className="billing-facts__item">
+                <dt>{t(`billing.detail.fact.${fact.key}`)}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <RefundBlock transactionId={transaction.id} />
+      </div>
 
-      <RefundBlock transactionId={transaction.id} />
-
-      <section className="billing-timeline" aria-labelledby="billing-timeline-title">
+      <section className="page-card billing-timeline" aria-labelledby="billing-timeline-title">
         <h2 id="billing-timeline-title" className="billing-timeline__title">
           {t('billing.detail.timeline.title')}
         </h2>
@@ -104,22 +111,25 @@ function TransactionFacts({ transaction }: Readonly<{ transaction: TransactionDe
           <p className="billing-timeline__empty">{t('billing.detail.timeline.empty')}</p>
         ) : (
           <ol className="billing-timeline__list">
-            {transaction.timeline.map((event) => (
-              <li key={`${event.at}-${event.kind}`} className="billing-timeline__item">
-                <span className="billing-timeline__label">
-                  {t(`billing.detail.timeline.${event.kind}`)}
-                </span>
-                {CODED_EVENTS.includes(event.kind) && event.code && (
-                  <span className="billing-timeline__code">
-                    {t('billing.detail.timeline.code', { code: event.code })}
+            {transaction.timeline
+              .slice()
+              .reverse()
+              .map((event) => (
+                <li key={`${event.at}-${event.kind}`} className="billing-timeline__item">
+                  <span className="billing-timeline__label">
+                    {t(`billing.detail.timeline.${event.kind}`)}
                   </span>
-                )}
-                <span className="billing-timeline__time">{dateTime(event.at)}</span>
-              </li>
-            ))}
+                  {CODED_EVENTS.includes(event.kind) && event.code && (
+                    <span className="billing-timeline__code">
+                      {t('billing.detail.timeline.code', { code: event.code })}
+                    </span>
+                  )}
+                  <span className="billing-timeline__time">{dateTime(event.at)}</span>
+                </li>
+              ))}
           </ol>
         )}
       </section>
-    </>
+    </div>
   );
 }

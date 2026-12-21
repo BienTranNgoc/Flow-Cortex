@@ -219,7 +219,7 @@ describe('SidebarNav', () => {
       expect(within(nav).getByRole('link', { name: 'Quy trình' })).toBeInTheDocument();
       expect(within(nav).getByRole('button', { name: 'Tài liệu' })).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Hướng dẫn' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Hướng dẫn nhanh' })).toBeInTheDocument();
     });
   });
 });
