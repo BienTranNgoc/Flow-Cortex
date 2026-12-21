@@ -2,9 +2,10 @@ import { setToken, type AdminSupportKbArticleSummary } from '@flow-cortex/api-cl
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../../lib/i18n';
-import { renderRoute, settled, stubApi } from '../../../test/fakeApi';
+import { ADMIN_ME, renderRoute, settled, staffMe, stubApi } from '../../../test/fakeApi';
 import { ArticlesPage } from './ArticlesPage';
 
+const ME = 'GET /api/v1/auth/me';
 const LIST_PATH = 'GET /api/v1/admin/support/kb/articles';
 
 function summary(
@@ -129,5 +130,24 @@ describe('ArticlesPage', () => {
       expect(row).toHaveTextContent('14:00 19/10/2026');
       expect(screen.getByLabelText('Trạng thái')).toBeInTheDocument();
     });
+  });
+
+  it('hides New article link without content.help_article.manage and shows it with manage', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('VIEWER', ['content.help_article.view']) },
+      [LIST_PATH]: { status: 200, body: { items: [summary()], publishedFeaturedCount: 3 } },
+    });
+    const { queryClient, unmount } = renderArticles();
+    expect(await screen.findByRole('link', { name: 'Nạp credit' })).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.queryByRole('link', { name: 'New article' })).not.toBeInTheDocument();
+    unmount();
+
+    stubApi({
+      [ME]: { status: 200, body: ADMIN_ME },
+      [LIST_PATH]: { status: 200, body: { items: [summary()], publishedFeaturedCount: 3 } },
+    });
+    renderArticles();
+    expect(await screen.findByRole('link', { name: 'New article' })).toBeInTheDocument();
   });
 });

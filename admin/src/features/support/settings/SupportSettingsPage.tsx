@@ -8,7 +8,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { can } from '../../../app/permissions';
 import { usePageTitle } from '../../../app/usePageTitle';
+import { useMeQuery } from '../../auth/useAuth';
 import { unwrapSupport } from '../unwrapSupport';
 import { formatVietnamTime } from '../vietnamTime';
 import './settings.css';
@@ -29,6 +31,8 @@ function lastChange(settings: AdminSupportSettings, t: TFunction): string | null
 export function SupportSettingsPage() {
   const { t } = useTranslation();
   usePageTitle(t('support.settings.title'));
+  const me = useMeQuery().data;
+  const canUpdate = can(me, 'platform.setting.update');
   const queryClient = useQueryClient();
   const toggleId = useId();
   const changeId = useId();
@@ -83,14 +87,17 @@ export function SupportSettingsPage() {
               type="checkbox"
               role="switch"
               checked={settings.assistantEnabled}
-              aria-disabled={update.isPending}
+              aria-disabled={update.isPending || !canUpdate}
               aria-describedby={describedBy}
               onChange={(event) => {
-                if (!update.isPending) update.mutate(event.target.checked);
+                if (canUpdate && !update.isPending) update.mutate(event.target.checked);
               }}
             />
             <label htmlFor={toggleId}>{t('support.settings.toggle')}</label>
           </div>
+          {me !== undefined && !canUpdate && (
+            <p className="support-settings-change">{t('support.settings.readOnly')}</p>
+          )}
           {change && (
             <p id={changeId} className="support-settings-change">
               {change}

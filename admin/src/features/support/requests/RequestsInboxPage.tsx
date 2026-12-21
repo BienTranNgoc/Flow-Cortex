@@ -231,8 +231,16 @@ function InboxFilters({
   const ids = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(filter.q ?? '');
+  const [moreOpen, setMoreOpen] = useState(false);
   const committed = useRef(filter.q ?? '');
   const urlQuery = filter.q ?? '';
+  const secondaryCount = [
+    filter.assignee,
+    filter.created,
+    filter.type,
+    filter.sort && filter.sort !== ListAdminSupportRequestsSort.newest ? filter.sort : undefined,
+  ].filter(Boolean).length;
+  const morePanelId = `${ids}-more-filters`;
 
   // The URL changed without this field (a cleared filter, a shared link): show it.
   useEffect(() => {
@@ -301,80 +309,101 @@ function InboxFilters({
         </div>
       </div>
 
-      <div className="cortex-admin-field request-assignee-filter">
-        <label htmlFor={`${ids}-assignee`}>{t('support.requests.columns.assignee')}</label>
-        <select
-          id={`${ids}-assignee`}
-          value={filter.assignee ?? ''}
-          onChange={(event) => onChange({ assignee: event.target.value || undefined })}
-        >
-          <option value="">{t('support.requests.allAssignees')}</option>
-          <option value="me">
-            {withCount(t, t('support.requests.assignedToMe'), assignee?.mine)}
-          </option>
-          <option value="unassigned">
-            {withCount(t, t('support.requests.unassigned'), assignee?.unassigned)}
-          </option>
-          {people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {withCount(t, person.email ?? t('support.requests.assigneeDeleted'), person.count)}
-            </option>
-          ))}
-          {otherAssignee && filter.assignee && (
-            <option value={filter.assignee}>{t('support.requests.otherAssignee')}</option>
-          )}
-        </select>
-      </div>
+      <button
+        type="button"
+        className="cortex-admin-btn request-more-filters-toggle"
+        aria-expanded={moreOpen}
+        aria-controls={morePanelId}
+        onClick={() => setMoreOpen((open) => !open)}
+      >
+        {secondaryCount > 0
+          ? t('support.requests.moreFiltersCount', { count: secondaryCount })
+          : t('support.requests.moreFilters')}
+      </button>
 
-      <div className="cortex-admin-field">
-        <label htmlFor={`${ids}-created`}>{t('support.requests.createdFilter')}</label>
-        <select
-          id={`${ids}-created`}
-          value={filter.created ?? ''}
-          onChange={(event) => onChange({ created: oneOf(CREATED, event.target.value) })}
-        >
-          <option value="">{t('support.requests.allCreated')}</option>
-          {CREATED.map((value) => (
-            <option key={value} value={value}>
-              {withCount(
-                t,
-                t(`support.requests.created.${value}`),
-                countOf(facets?.created, value),
-              )}
+      <div
+        id={morePanelId}
+        className={
+          moreOpen
+            ? 'request-secondary-filters request-secondary-filters--open'
+            : 'request-secondary-filters'
+        }
+      >
+        <div className="cortex-admin-field request-assignee-filter">
+          <label htmlFor={`${ids}-assignee`}>{t('support.requests.columns.assignee')}</label>
+          <select
+            id={`${ids}-assignee`}
+            value={filter.assignee ?? ''}
+            onChange={(event) => onChange({ assignee: event.target.value || undefined })}
+          >
+            <option value="">{t('support.requests.allAssignees')}</option>
+            <option value="me">
+              {withCount(t, t('support.requests.assignedToMe'), assignee?.mine)}
             </option>
-          ))}
-        </select>
-      </div>
+            <option value="unassigned">
+              {withCount(t, t('support.requests.unassigned'), assignee?.unassigned)}
+            </option>
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {withCount(t, person.email ?? t('support.requests.assigneeDeleted'), person.count)}
+              </option>
+            ))}
+            {otherAssignee && filter.assignee && (
+              <option value={filter.assignee}>{t('support.requests.otherAssignee')}</option>
+            )}
+          </select>
+        </div>
 
-      <div className="cortex-admin-field">
-        <label htmlFor={`${ids}-type`}>{t('support.requests.typeFilter')}</label>
-        <select
-          id={`${ids}-type`}
-          value={filter.type ?? ''}
-          onChange={(event) => onChange({ type: oneOf(TYPES, event.target.value) })}
-        >
-          <option value="">{t('support.requests.allTypes')}</option>
-          {TYPES.map((value) => (
-            <option key={value} value={value}>
-              {withCount(t, t(`support.requests.type.${value}`), countOf(facets?.type, value))}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div className="cortex-admin-field">
+          <label htmlFor={`${ids}-created`}>{t('support.requests.createdFilter')}</label>
+          <select
+            id={`${ids}-created`}
+            value={filter.created ?? ''}
+            onChange={(event) => onChange({ created: oneOf(CREATED, event.target.value) })}
+          >
+            <option value="">{t('support.requests.allCreated')}</option>
+            {CREATED.map((value) => (
+              <option key={value} value={value}>
+                {withCount(
+                  t,
+                  t(`support.requests.created.${value}`),
+                  countOf(facets?.created, value),
+                )}
+              </option>
+            ))}
+          </select>
+        </div>
 
-      <div className="cortex-admin-field">
-        <label htmlFor={`${ids}-sort`}>{t('support.requests.sortLabel')}</label>
-        <select
-          id={`${ids}-sort`}
-          value={filter.sort ?? ListAdminSupportRequestsSort.newest}
-          onChange={(event) => onChange({ sort: oneOf(SORTS, event.target.value) })}
-        >
-          {SORTS.map((value) => (
-            <option key={value} value={value}>
-              {t(`support.requests.sort.${value}`)}
-            </option>
-          ))}
-        </select>
+        <div className="cortex-admin-field">
+          <label htmlFor={`${ids}-type`}>{t('support.requests.typeFilter')}</label>
+          <select
+            id={`${ids}-type`}
+            value={filter.type ?? ''}
+            onChange={(event) => onChange({ type: oneOf(TYPES, event.target.value) })}
+          >
+            <option value="">{t('support.requests.allTypes')}</option>
+            {TYPES.map((value) => (
+              <option key={value} value={value}>
+                {withCount(t, t(`support.requests.type.${value}`), countOf(facets?.type, value))}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="cortex-admin-field">
+          <label htmlFor={`${ids}-sort`}>{t('support.requests.sortLabel')}</label>
+          <select
+            id={`${ids}-sort`}
+            value={filter.sort ?? ListAdminSupportRequestsSort.newest}
+            onChange={(event) => onChange({ sort: oneOf(SORTS, event.target.value) })}
+          >
+            {SORTS.map((value) => (
+              <option key={value} value={value}>
+                {t(`support.requests.sort.${value}`)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {anyFilter && (

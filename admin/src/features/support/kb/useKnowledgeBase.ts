@@ -51,10 +51,11 @@ export function useArticleQuery(id: string | undefined) {
   });
 }
 
-export function useGroupsQuery() {
+export function useGroupsQuery(enabled = true) {
   return useQuery({
     queryKey: GROUPS_KEY,
     queryFn: () => unwrapSupport(listAdminSupportKbGroups(authHeaders())),
+    enabled,
   });
 }
 

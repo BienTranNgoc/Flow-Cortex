@@ -30,5 +30,5 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 - `billing` — credit, thanh toán và cấu hình thanh toán.
 - `communications` — chat và thông báo.
 - `onboarding` — hướng dẫn người dùng mới.
-- `support` — yêu cầu hỗ trợ và xử lý phía quản trị.
-- `content-management` — quản trị nội dung.
+- [Hỗ trợ](features/support/README.md) — quyền đọc bài hướng dẫn và bố cục chi tiết yêu cầu phía quản trị.
+- `content-management` — quản trị nội dung. Trong thư viện và hộp chọn media, nút **Tải tệp lên** mở hộp chọn tệp và là điểm dừng Tab duy nhất của thao tác tải lên. [Kiểm thử bàn phím](../admin/src/features/content/MediaBrowser.test.tsx#L35)

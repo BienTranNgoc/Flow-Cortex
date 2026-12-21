@@ -2,10 +2,22 @@ import { setToken, type AdminSupportSettings } from '@flow-cortex/api-client';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../../lib/i18n';
-import { renderRoute, settled, stubApi } from '../../../test/fakeApi';
+import {
+  ADMIN_ME,
+  renderRoute,
+  settled,
+  staffMe,
+  stubApi as baseStubApi,
+  type Handler,
+} from '../../../test/fakeApi';
 import { SupportSettingsPage } from './SupportSettingsPage';
 
+const ME = 'GET /api/v1/auth/me';
 const SETTINGS_PATH = '/api/v1/admin/support/settings';
+
+function stubApi(routes: Record<string, Handler>) {
+  return baseStubApi({ [ME]: { status: 200, body: ADMIN_ME }, ...routes });
+}
 
 const SETTINGS: AdminSupportSettings = {
   assistantEnabled: true,
@@ -127,5 +139,23 @@ describe('SupportSettingsPage', () => {
       expect(screen.getByText('Đang tắt bởi cấu hình máy chủ')).toBeInTheDocument();
       expect(screen.getByText('Tạm dừng: đã đạt giới hạn 23 câu hôm nay')).toBeInTheDocument();
     });
+  });
+
+  it('keeps the switch read-only when caller only holds platform.setting.view', async () => {
+    const calls = stubApi({
+      [ME]: { status: 200, body: staffMe('VIEWER', ['platform.setting.view']) },
+      [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
+    });
+    const user = userEvent.setup();
+    const { queryClient } = renderSettings();
+
+    const toggle = await screen.findByRole('switch', { name: 'AI assistant' });
+    await settled(queryClient);
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByText('You can view assistant settings but not change them.'),
+    ).toBeInTheDocument();
+    await user.click(toggle);
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
   });
 });

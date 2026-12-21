@@ -11,7 +11,9 @@ import { useForm, type FieldPath } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
+import { can } from '../../../app/permissions';
 import { usePageTitle } from '../../../app/usePageTitle';
+import { useMeQuery } from '../../auth/useAuth';
 import { supportProblemCode } from '../unwrapSupport';
 import '../markdown.css';
 import './kb.css';
@@ -119,16 +121,34 @@ export function ArticleEditorPage() {
   const { articleId = NEW_ARTICLE } = useParams();
   const id = articleId === NEW_ARTICLE ? undefined : articleId;
   usePageTitle(t(id ? 'support.editor.editTitle' : 'support.editor.createTitle'));
+  const meQuery = useMeQuery();
+  const canManage = can(meQuery.data, 'content.help_article.manage');
+  const readOnly = !canManage;
+  const fetchGroups = canManage || can(meQuery.data, 'content.help_topic.view');
   const articleQuery = useArticleQuery(id);
-  const groupsQuery = useGroupsQuery();
+  const groupsQuery = useGroupsQuery(fetchGroups);
+  const groups = fetchGroups ? groupsQuery.data : undefined;
 
   const notFound = supportProblemCode(articleQuery.error) === 'article-not-found';
-  const missing = (id !== undefined && !articleQuery.data) || !groupsQuery.data;
-  const failed = Boolean(articleQuery.error || groupsQuery.error);
+  const missingArticle = id !== undefined && !articleQuery.data;
+  const missingGroups = canManage && !groups;
+  const failed = articleQuery.isError || (canManage && groupsQuery.isError);
 
   // A failed background refetch keeps the form, and the text typed into it, on screen.
   let content;
-  if (notFound || (failed && missing)) {
+  if (meQuery.isPending) {
+    content = <output>{t('support.common.loading')}</output>;
+  } else if (id === undefined && !canManage) {
+    content = (
+      <div className="cortex-admin-error">
+        <p role="alert">{t('support.editor.createForbidden')}</p>
+      </div>
+    );
+  } else if (
+    notFound ||
+    (missingArticle && articleQuery.isError) ||
+    (missingGroups && groupsQuery.isError)
+  ) {
     content = (
       <div className="cortex-admin-error">
         <p role="alert">
@@ -139,8 +159,8 @@ export function ArticleEditorPage() {
             type="button"
             className="cortex-admin-btn"
             onClick={() => {
-              void articleQuery.refetch();
-              void groupsQuery.refetch();
+              if (id !== undefined) void articleQuery.refetch();
+              if (fetchGroups) void groupsQuery.refetch();
             }}
           >
             {t('support.common.retry')}
@@ -148,9 +168,9 @@ export function ArticleEditorPage() {
         )}
       </div>
     );
-  } else if (missing || !groupsQuery.data) {
+  } else if (missingArticle || missingGroups) {
     content = <output>{t('support.common.loading')}</output>;
-  } else if (groupsQuery.data.length === 0) {
+  } else if (canManage && groups?.length === 0) {
     content = (
       <div className="cortex-admin-empty">
         <p>{t('support.editor.noGroups')}</p>
@@ -165,7 +185,8 @@ export function ArticleEditorPage() {
           key={id ?? NEW_ARTICLE}
           id={id}
           article={articleQuery.data}
-          groups={groupsQuery.data}
+          groups={groups ?? []}
+          readOnly={readOnly}
         />
       </>
     );
@@ -191,10 +212,12 @@ function ArticleForm({
   id,
   article,
   groups,
+  readOnly,
 }: Readonly<{
   id: string | undefined;
   article: AdminSupportKbArticle | undefined;
   groups: AdminSupportKbGroup[];
+  readOnly: boolean;
 }>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -228,7 +251,7 @@ function ArticleForm({
   }, [archived, resetField]);
 
   const onSubmit = handleSubmit((values) => {
-    if (save.isPending) return;
+    if (readOnly || save.isPending) return;
     setFormError(null);
     setSaved(false);
     save.mutate(toRequest(values, archived), {
@@ -287,10 +310,12 @@ function ArticleForm({
   return (
     <div className="support-editor">
       <form className="support-editor-form" onSubmit={onSubmit} noValidate>
+        {readOnly && <p className="support-hint">{t('support.editor.readOnly')}</p>}
         {article && (
           <ArticleStatus
             article={article}
             dirty={isDirty}
+            readOnly={readOnly}
             onDone={(result) => {
               reset(toForm(result));
               setSaved(false);
@@ -299,34 +324,41 @@ function ArticleForm({
         )}
         <div className="cortex-admin-field">
           <label htmlFor={fieldId('title')}>{t('support.editor.fields.title')}</label>
-          <input {...fieldProps('title')} {...register('title')} />
+          <input readOnly={readOnly} {...fieldProps('title')} {...register('title')} />
           {fieldError('title')}
         </div>
         <div className="cortex-admin-field">
           <label htmlFor={fieldId('slug')}>{t('support.editor.fields.slug')}</label>
-          <input {...fieldProps('slug', slugHintId)} autoComplete="off" {...register('slug')} />
+          <input
+            readOnly={readOnly}
+            {...fieldProps('slug', slugHintId)}
+            autoComplete="off"
+            {...register('slug')}
+          />
           <small id={slugHintId} className="support-hint">
             {t('support.editor.fields.slugHint')}
           </small>
           {fieldError('slug')}
         </div>
-        <div className="cortex-admin-field">
-          <label htmlFor={fieldId('groupId')}>{t('support.editor.fields.group')}</label>
-          <select {...fieldProps('groupId')} {...register('groupId')}>
-            <option value="">{t('support.editor.fields.groupPlaceholder')}</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-          </select>
-          {fieldError('groupId')}
-        </div>
+        {(!readOnly || groups.some((group) => group.id === article?.groupId)) && (
+          <div className="cortex-admin-field">
+            <label htmlFor={fieldId('groupId')}>{t('support.editor.fields.group')}</label>
+            <select disabled={readOnly} {...fieldProps('groupId')} {...register('groupId')}>
+              <option value="">{t('support.editor.fields.groupPlaceholder')}</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+            {fieldError('groupId')}
+          </div>
+        )}
         <div className="cortex-admin-field">
           <label htmlFor={fieldId('featuredPosition')}>{t('support.editor.fields.featured')}</label>
           <select
             {...fieldProps('featuredPosition', archived ? featuredHintId : undefined)}
-            disabled={archived}
+            disabled={readOnly || archived}
             {...register('featuredPosition')}
           >
             <option value="">{t('support.editor.fields.featuredNone')}</option>
@@ -345,22 +377,28 @@ function ArticleForm({
         </div>
         <div className="cortex-admin-field support-body-field">
           <label htmlFor={fieldId('body')}>{t('support.editor.fields.body')}</label>
-          <textarea rows={18} {...fieldProps('body')} {...register('body')} />
+          <textarea rows={18} readOnly={readOnly} {...fieldProps('body')} {...register('body')} />
           {fieldError('body')}
         </div>
         {formError && <p role="alert">{t(formError)}</p>}
-        <div className="support-actions">
-          <button type="submit" className="cortex-admin-btn cortex-admin-btn--primary" aria-disabled={save.isPending}>
-            {save.isPending
-              ? t('support.common.saving')
-              : id
-                ? t('support.common.save')
-                : t('support.editor.create')}
-          </button>
-          {saved && !isDirty && (
-            <output className="cortex-admin-form-success">{t('support.editor.saved')}</output>
-          )}
-        </div>
+        {!readOnly && (
+          <div className="support-actions">
+            <button
+              type="submit"
+              className="cortex-admin-btn cortex-admin-btn--primary"
+              aria-disabled={save.isPending}
+            >
+              {save.isPending
+                ? t('support.common.saving')
+                : id
+                  ? t('support.common.save')
+                  : t('support.editor.create')}
+            </button>
+            {saved && !isDirty && (
+              <output className="cortex-admin-form-success">{t('support.editor.saved')}</output>
+            )}
+          </div>
+        )}
       </form>
       <Preview body={watch('body')} />
     </div>
@@ -370,10 +408,12 @@ function ArticleForm({
 function ArticleStatus({
   article,
   dirty,
+  readOnly,
   onDone,
 }: Readonly<{
   article: AdminSupportKbArticle;
   dirty: boolean;
+  readOnly: boolean;
   onDone: (result: AdminSupportKbArticle) => void;
 }>) {
   const { t } = useTranslation();
@@ -409,39 +449,41 @@ function ArticleStatus({
           {t('support.editor.status', { label: t(`support.articleStatus.${article.status}`) })}
         </strong>
       </p>
-      <div className="support-actions" ref={actionsRef}>
-        {actions.map(({ action, label }) => (
-          <button
-            key={action}
-            type="button"
-            className={
-              action === 'archive'
-                ? 'cortex-admin-btn cortex-admin-btn--danger'
-                : 'cortex-admin-btn'
-            }
-            aria-disabled={blocked}
-            aria-describedby={dirty ? noteId : undefined}
-            onClick={() => {
-              if (blocked) return;
-              setAnnouncement('');
-              change.mutate(action, {
-                onSuccess: (result) => {
-                  onDone(result);
-                  setAnnouncement(
-                    t('support.editor.statusChanged', {
-                      label: t(`support.articleStatus.${result.status}`),
-                    }),
-                  );
-                  setRefocus(true);
-                },
-                onError: () => void refreshArticle(article.id),
-              });
-            }}
-          >
-            {change.isPending && change.variables === action ? t('support.editor.working') : label}
-          </button>
-        ))}
-      </div>
+      {!readOnly && (
+        <div className="support-actions" ref={actionsRef}>
+          {actions.map(({ action, label }) => (
+            <button
+              key={action}
+              type="button"
+              className={
+                action === 'archive'
+                  ? 'cortex-admin-btn cortex-admin-btn--danger'
+                  : 'cortex-admin-btn'
+              }
+              aria-disabled={blocked}
+              aria-describedby={dirty ? noteId : undefined}
+              onClick={() => {
+                if (blocked) return;
+                setAnnouncement('');
+                change.mutate(action, {
+                  onSuccess: (result) => {
+                    onDone(result);
+                    setAnnouncement(
+                      t('support.editor.statusChanged', {
+                        label: t(`support.articleStatus.${result.status}`),
+                      }),
+                    );
+                    setRefocus(true);
+                  },
+                  onError: () => void refreshArticle(article.id),
+                });
+              }}
+            >
+              {change.isPending && change.variables === action ? t('support.editor.working') : label}
+            </button>
+          ))}
+        </div>
+      )}
       {dirty && (
         <small id={noteId} className="support-hint">
           {t('support.editor.saveBeforeStatus')}

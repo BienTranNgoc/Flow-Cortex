@@ -2,8 +2,22 @@ import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../../lib/i18n';
-import { renderRoute, stubApi, type FakeReply } from '../../../test/fakeApi';
+import {
+  ADMIN_ME,
+  renderRoute,
+  settled,
+  staffMe,
+  stubApi as baseStubApi,
+  type FakeReply,
+  type Handler,
+} from '../../../test/fakeApi';
 import { TopicGroupsPage } from './TopicGroupsPage';
+
+const ME = 'GET /api/v1/auth/me';
+
+function stubApi(routes: Record<string, Handler>) {
+  return baseStubApi({ [ME]: { status: 200, body: ADMIN_ME }, ...routes });
+}
 
 const GROUPS: FakeReply = {
   status: 200,
@@ -246,5 +260,19 @@ describe('TopicGroupsPage', () => {
         'Nhóm còn 1 bài viết — chuyển bài sang nhóm khác trước',
       );
     });
+  });
+
+  it('shows read-only list without write controls when lacking content.help_topic.manage', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('VIEWER', ['content.help_topic.view']) },
+      'GET /api/v1/admin/support/kb/groups': GROUPS,
+    });
+    const { queryClient } = renderRoute('/support/groups', '/support/groups', <TopicGroupsPage />);
+
+    expect(await screen.findByText('Tài khoản')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.getByText('You can view topics but not change them.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add topic' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Credit' })).not.toBeInTheDocument();
   });
 });
