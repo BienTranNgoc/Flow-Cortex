@@ -41,7 +41,7 @@ record ImageGenConfig(String model, String prompt, Integer numImages, String asp
     private static final Set<String> KEYS = Set.of("model", "prompt", "numImages", "aspectRatio", "outputFormat",
             "seed", "style", "magicPrompt", "negativePrompt", "imageWeight", "outputInputs");
     private static final Set<String> CAPPED_PROMPT_MODELS = Set.of("nano-banana", "imagen-4", "ideogram-v3-turbo",
-            "ideogram-v3-default", "ideogram-v3-quality");
+            "ideogram-v3-default", "ideogram-v3-quality", "flux-schnell");
     private static final int MAX_NAMED_LENGTH = 64;
     private static final ReferenceImage PLACEHOLDER = new ReferenceImage(new byte[0], "image/png");
 
