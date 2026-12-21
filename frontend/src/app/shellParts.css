@@ -113,9 +113,13 @@
   gap: var(--sp-3) var(--sp-4);
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
   color: var(--ink-2);
+}
+
+.status-block__avatar {
+  flex: 0 0 auto;
 }
 
 .status-block--error {

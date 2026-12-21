@@ -75,7 +75,7 @@ a:focus-visible {
   top: 0;
   z-index: 100;
   height: var(--admin-topbar-h);
-  border-bottom: 1px solid var(--admin-chrome-border);
+  border-bottom: 1px solid var(--admin-border-subtle);
   background: var(--admin-paper-2);
 }
 
@@ -131,12 +131,12 @@ a:focus-visible {
 .cortex-admin-user-menu__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  min-height: var(--admin-hit-min);
-  padding: 0.2rem 0.65rem 0.2rem 0.2rem;
+  gap: 0.5rem;
+  min-height: var(--admin-control-h);
+  padding: 0.15rem 0.65rem 0.15rem 0.2rem;
   background: transparent;
-  border: 1px solid var(--admin-card-edge);
-  border-radius: var(--radius-full);
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-pill);
   color: var(--admin-ink);
   cursor: pointer;
   font-size: 0.85rem;
@@ -159,15 +159,15 @@ a:focus-visible {
 .cortex-admin-user-menu__avatar {
   position: relative;
   display: inline-grid;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
   background: var(--admin-primary-soft);
   color: var(--admin-primary);
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   letter-spacing: 0.02em;
 }
 
@@ -463,7 +463,7 @@ a:focus-visible {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100svh;
-  border-right: 1px solid var(--admin-chrome-border);
+  border-right: 1px solid var(--admin-border-subtle);
   background: var(--admin-paper-2);
 }
 
@@ -474,7 +474,7 @@ a:focus-visible {
   gap: 0.5rem;
   min-height: 56px;
   padding: 0 0.75rem 0 1rem;
-  border-bottom: 1px solid var(--admin-chrome-border);
+  border-bottom: 1px solid var(--admin-border-subtle);
 }
 
 .cortex-admin-nav__brand {
@@ -764,15 +764,20 @@ a:focus-visible {
 .cortex-admin-nav--collapsed .cortex-admin-nav__group + .cortex-admin-nav__group {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
-  border-top: 1px solid var(--admin-chrome-border);
+  border-top: 1px solid var(--admin-border-subtle);
 }
 
 .cortex-admin-nav--collapsed .cortex-admin-nav__item {
   width: var(--admin-hit-min);
+  height: var(--admin-hit-min);
   margin: 0 auto;
   padding: 0;
   justify-content: center;
   gap: 0;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item::before {
+  display: none;
 }
 
 .cortex-admin-nav--collapsed .cortex-admin-nav__item-label,
@@ -807,6 +812,7 @@ a:focus-visible {
   border-radius: var(--radius-sm);
   background: var(--admin-ink);
   color: var(--admin-paper);
+  box-shadow: var(--admin-shadow);
   font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
@@ -959,7 +965,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 .cortex-admin-page-heading h1 {
   margin: 0 0 0.4rem;
   font-size: 1.5rem;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -1067,7 +1073,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   gap: 0.35rem;
   min-height: 120px;
   padding: 1.1rem 1.2rem;
-  border: 1px solid var(--admin-card-edge);
+  border: 1px solid var(--admin-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--admin-card-surface);
   box-shadow: var(--admin-shadow-sm);
@@ -1084,6 +1090,8 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 .cortex-admin-metric-card strong {
   font-size: 1.8rem;
   line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--admin-ink);
 }
 
@@ -1095,7 +1103,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 /* ===== PANELS =========================================================== */
 
 .cortex-admin-panel {
-  border: 1px solid var(--admin-card-edge);
+  border: 1px solid var(--admin-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--admin-card-surface);
   box-shadow: var(--admin-shadow-sm);
@@ -1152,7 +1160,21 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 .cortex-admin-btn:disabled,
 .cortex-admin-btn[aria-disabled='true'] {
   cursor: not-allowed;
-  opacity: 0.55;
+  border-color: var(--admin-paper-3);
+  background: var(--admin-paper-3);
+  color: var(--admin-ink-4);
+  opacity: 1;
+}
+
+.cortex-admin-btn--secondary {
+  border-color: var(--admin-border-subtle);
+  background: var(--admin-btn-bg);
+  color: var(--admin-ink);
+}
+
+.cortex-admin-btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--admin-card-edge-strong);
+  background: var(--admin-btn-bg-hover);
 }
 
 .cortex-admin-btn--primary {
@@ -1265,9 +1287,10 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   width: 100%;
   overflow-x: auto;
   margin-top: 1rem;
-  border: 1px solid var(--admin-card-edge);
+  border: 1px solid var(--admin-border-subtle);
   border-radius: var(--radius-lg);
   background: var(--admin-card-surface);
+  box-shadow: var(--admin-shadow-sm);
 }
 
 .cortex-admin-table-wrapper:focus-visible {
@@ -1284,7 +1307,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 .cortex-admin-table td {
   text-align: left;
   padding: 0.65rem 0.7rem;
-  border-bottom: 1px solid var(--admin-card-edge);
+  border-bottom: 1px solid var(--admin-border-subtle);
   vertical-align: middle;
   color: var(--admin-ink);
   font-size: 0.88rem;
@@ -1293,8 +1316,8 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 
 .cortex-admin-table th {
   color: var(--admin-ink-3);
-  background: color-mix(in srgb, var(--admin-card-surface-2) 80%, transparent);
-  font-size: 0.72rem;
+  background: var(--admin-paper-3);
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
