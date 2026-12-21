@@ -90,7 +90,7 @@ export function RunTray() {
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <Play size={18} aria-hidden="true" />
+        <Play size={20} aria-hidden="true" />
         {live > 0 && (
           <span className="run-tray__badge" aria-hidden="true">
             {formatNumber(live, activeLocale())}

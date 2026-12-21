@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { formatCompactCredits } from './formatCredits';
 import { creditsUsed, walletTier } from './walletTier';
 import type { Wallet } from './useBalance';
 import './WalletBadge.css';
@@ -11,6 +12,7 @@ export function WalletBadge({ wallet }: Readonly<{ wallet: Wallet }>) {
   const locale = activeLocale();
   const tier = walletTier(wallet.balance, wallet.granted);
   const amount = formatNumber(wallet.balance, locale);
+  const compactAmount = formatCompactCredits(wallet.balance, locale);
   return (
     <Link
       to="/profile"
@@ -23,9 +25,9 @@ export function WalletBadge({ wallet }: Readonly<{ wallet: Wallet }>) {
       })}
     >
       <span className="wallet-badge__dot" aria-hidden="true" />
-      <span className="wallet-badge__full">{t('common.nav.credits', { amount })}</span>
+      <span className="wallet-badge__full">{t('common.nav.credits', { amount: compactAmount })}</span>
       <span className="wallet-badge__short" aria-hidden="true">
-        {amount}
+        {compactAmount}
       </span>
     </Link>
   );
