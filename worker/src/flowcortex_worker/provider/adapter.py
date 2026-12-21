@@ -47,6 +47,7 @@ class StoryboardRequest:
     scene_note: str | None = None
     mc_hook_script: str | None = None
     product_close_script: str | None = None
+    reference_roles: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

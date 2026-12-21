@@ -149,6 +149,7 @@ export function createMultiUpload(deps: MultiUploadDeps) {
   return async function uploadAll(
     files: File[],
     onPhase: (phase: MultiUploadPhase) => void,
+    uploaded?: WeakMap<File, string>,
   ): Promise<string[] | null> {
     if (inFlight) {
       return null;
@@ -158,6 +159,11 @@ export function createMultiUpload(deps: MultiUploadDeps) {
       const uploadIds: string[] = [];
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index]!;
+        const prior = uploaded?.get(file);
+        if (prior) {
+          uploadIds.push(prior);
+          continue;
+        }
         let grant: UploadResponse;
         try {
           onPhase({ kind: 'requesting' });
@@ -173,6 +179,7 @@ export function createMultiUpload(deps: MultiUploadDeps) {
           throw new MultiUploadError('upload', index, cause);
         }
         uploadIds.push(grant.uploadId);
+        uploaded?.set(file, grant.uploadId);
       }
       onPhase({ kind: 'done' });
       return uploadIds;

@@ -4,8 +4,24 @@ skinparam defaultFontName Arial
 |Thành viên|
 start
 :Nhập thông tin và chọn ảnh sản phẩm;
-:Gửi yêu cầu khởi chạy;
+:Yêu cầu kiểm tra ảnh;
 |Hệ thống|
+:Kiểm tra tệp và ảnh trùng;
+if (Ảnh hợp lệ?) then (Có)
+  :Kiểm tra nội dung nếu Admin đã bật AI;
+  if (Có cảnh báo hoặc AI gián đoạn?) then (Có)
+    |Thành viên|
+    :Xem dialog Nodi;
+    if (Xác nhận tiếp tục?) then (Có)
+    else (Chỉnh sửa hoặc thử lại)
+      stop
+    endif
+    |Hệ thống|
+  endif
+else (Không)
+  :Báo ảnh cần sửa;
+  stop
+endif
 if (Yêu cầu hợp lệ?) then (Có)
   :Tạo lượt chạy và sinh kịch bản;
 else (Không)
