@@ -4,19 +4,45 @@
   z-index: 100;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   height: 56px;
-  padding-inline: 1rem;
+  padding-inline: var(--sp-4);
   background: var(--paper-2);
-  border-bottom: 1px solid var(--chrome-border);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .topbar__actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-2);
   margin-left: auto;
   min-width: 0;
+}
+
+.topbar__actions .language-toggle {
+  padding: 2px;
+  border-color: var(--border-subtle);
+  background: var(--paper);
+}
+
+@media (min-width: 1024px) {
+  .topbar {
+    padding-inline: var(--sp-5);
+  }
+}
+
+@media (min-width: 1024px) and (any-pointer: fine) {
+  .topbar__actions .language-toggle {
+    height: var(--control-h);
+    align-items: center;
+  }
+
+  .topbar__actions .language-toggle__option {
+    min-width: 2.125rem;
+    min-height: calc(var(--control-h) - 6px);
+    height: calc(var(--control-h) - 6px);
+    padding: 0 0.55rem;
+  }
 }
 
 .topbar__menu {
@@ -24,6 +50,7 @@
   align-items: center;
   justify-content: center;
   width: var(--control-h);
+  height: var(--control-h);
   min-width: var(--control-h);
   min-height: var(--control-h);
   margin: 0;
@@ -47,12 +74,12 @@
 
 @media (max-width: 480px) {
   .topbar {
-    gap: 0.25rem;
-    padding-inline: 0.25rem;
+    gap: var(--sp-1);
+    padding-inline: var(--sp-2);
   }
 
   .topbar__actions {
-    gap: 0.25rem;
+    gap: var(--sp-1);
   }
 
   .topbar__actions .language-toggle__option {

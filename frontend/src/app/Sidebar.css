@@ -6,9 +6,9 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sp-2);
   height: 100svh;
-  padding: 0.75rem;
+  padding: var(--sp-3);
   background: var(--paper-2);
   border-right: 1px solid var(--chrome-border);
 }
@@ -16,15 +16,21 @@
 .sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.625rem;
+  height: var(--hit-min);
   min-height: var(--hit-min);
-  padding-inline: 0.5rem;
+  margin-bottom: var(--sp-1);
+  padding-inline: var(--sp-2);
   border-radius: var(--radius-md);
   color: var(--ink);
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.sidebar__brand:hover {
+  background: var(--chrome-hover);
 }
 
 .sidebar__brand svg {
@@ -37,6 +43,7 @@
   align-items: center;
   justify-content: center;
   width: var(--control-h);
+  height: var(--control-h);
   min-width: var(--control-h);
   min-height: var(--control-h);
   margin: 0;
@@ -50,6 +57,10 @@
 .sidebar__collapse {
   margin-top: auto;
   align-self: flex-end;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
 }
 
 .sidebar__collapse:not(:disabled):hover,
@@ -62,16 +73,18 @@
 .sidebar__collapse:not(:disabled):active,
 .nav-drawer__close:not(:disabled):active {
   background: var(--chrome-active);
+  color: var(--primary);
 }
 
 .sidebar[data-mode='rail'] {
   align-items: center;
+  padding-inline: var(--sp-2);
 }
 
 .sidebar[data-mode='rail'] .sidebar__brand {
+  width: var(--hit-min);
   padding-inline: 0;
   justify-content: center;
-  width: 100%;
 }
 
 .sidebar[data-mode='rail'] .sidebar__wordmark {
@@ -92,7 +105,7 @@
 .sidebar-nav__sublist {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -103,18 +116,19 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   width: 100%;
   min-height: var(--hit-min);
   margin: 0;
-  padding: 0 0.75rem;
+  padding: 0 var(--sp-3);
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--nav-inactive-fg);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--fs-md);
   font-weight: 500;
+  line-height: 1.25;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -133,7 +147,7 @@
 .sidebar-nav__sublink.is-current:hover {
   background: var(--chrome-active);
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sidebar-nav__link::before,
@@ -192,10 +206,22 @@
 
 /* ===== Rail: labels stay in the DOM, hidden, and show as tooltips ======== */
 
+.sidebar[data-mode='rail'] .sidebar-nav__list {
+  align-items: center;
+}
+
 .sidebar[data-mode='rail'] .sidebar-nav__link {
+  width: var(--hit-min);
+  height: var(--hit-min);
+  min-width: var(--hit-min);
+  min-height: var(--hit-min);
   justify-content: center;
   gap: 0;
   padding: 0;
+}
+
+.sidebar[data-mode='rail'] .sidebar-nav__link::before {
+  display: none;
 }
 
 .sidebar[data-mode='rail'] .sidebar-nav__label {
@@ -205,15 +231,17 @@
 
 .sidebar-nav__tip {
   position: absolute;
-  left: calc(100% + 0.5rem);
+  left: calc(100% + var(--sp-2));
   top: 50%;
   z-index: 60;
-  padding: 0.25rem 0.5rem;
+  padding: 0.3rem 0.625rem;
   border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--paper);
-  font-size: 0.8125rem;
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-xs);
   font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;

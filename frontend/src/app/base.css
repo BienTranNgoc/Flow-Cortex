@@ -48,33 +48,50 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--sp-2);
   min-height: var(--control-h);
-  padding: 0.38rem 1.1rem;
-  border-radius: 8px;
-  font-size: 0.88rem;
+  padding: 0.38rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.25;
   text-decoration: none;
   cursor: pointer;
-  /* Only what the states change: colors (ghost/primary/danger hover), transform (lift/press), opacity (disabled), focus ring. */
   transition:
-    color 0.18s ease,
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    opacity 0.18s ease,
-    transform 0.18s ease,
-    outline-color 0.18s ease,
-    outline-width 0.18s ease,
-    outline-offset 0.18s ease;
-  border: none;
+    color var(--dur-quick) var(--ease-standard),
+    background-color var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard),
+    opacity var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+  border: 1px solid transparent;
+}
+
+.cortex-btn:disabled {
+  background: var(--paper-3);
+  color: var(--ink-4);
+  border-color: transparent;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.cortex-btn--secondary {
+  background: var(--btn-bg);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+}
+
+.cortex-btn--secondary:not(:disabled):hover {
+  background: var(--btn-bg-hover);
+  border-color: var(--input-border-hover);
 }
 
 .cortex-btn--ghost {
   background: transparent;
-  color: var(--nav-ink);
-  border: 1px solid color-mix(in srgb, var(--ink-5) 35%, transparent);
+  color: var(--ink-2);
+  border: 1px solid var(--border-subtle);
 }
 
-.cortex-btn--ghost:hover {
+.cortex-btn--ghost:not(:disabled):hover {
   color: var(--ink);
   background: var(--chrome-hover);
   border-color: var(--line-2);
@@ -83,10 +100,10 @@ a {
 .cortex-btn--primary {
   background: var(--primary);
   color: var(--primary-foreground);
-  border: none;
+  border: 1px solid transparent;
 }
 
-.cortex-btn--primary:hover {
+.cortex-btn--primary:not(:disabled):hover {
   background: var(--primary-hover);
 }
 
@@ -144,21 +161,23 @@ a {
   align-items: center;
   gap: 0.45rem;
   padding: 0.38rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--card-edge-strong);
-  background: color-mix(in srgb, var(--card-surface) 80%, transparent);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--paper);
   color: var(--ink-2);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   min-height: var(--control-h);
+  height: var(--control-h);
   transition: transform var(--dur-quick) var(--ease-standard);
   margin-right: 0;
 }
 
 .cortex-theme-toggle:hover {
-  color: var(--teal-deep);
+  color: var(--ink);
   background: var(--chrome-hover);
+  border-color: var(--line-2);
 }
 
 .cortex-theme-toggle:focus-visible {
@@ -167,9 +186,12 @@ a {
 }
 
 .cortex-theme-toggle--compact {
-  padding: 0.38rem;
+  padding: 0;
   min-height: var(--control-h);
+  min-width: var(--control-h);
+  height: var(--control-h);
   width: var(--control-h);
+  border-radius: var(--radius-md);
   justify-content: center;
 }
 
@@ -184,9 +206,9 @@ a {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 1rem;
-  border-top: 1px solid var(--chrome-border);
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--border-subtle);
   background: var(--paper-2);
 }
 
@@ -326,14 +348,26 @@ a {
 
 .field input,
 .field select {
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   min-height: var(--target-min);
   border: 1px solid var(--input-border);
   background: var(--input-bg);
   color: var(--input-text);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-size: 1rem;
   width: 100%;
+}
+
+.field input:hover:not(:disabled),
+.field select:hover:not(:disabled) {
+  border-color: var(--input-border-hover);
+}
+
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
 }
 
 button {
@@ -341,7 +375,7 @@ button {
   min-width: var(--target-min);
   padding: 0.5rem 1rem;
   margin-right: 0.5rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line-2);
   background: var(--btn-bg);
   color: inherit;
@@ -375,7 +409,10 @@ button:not(:disabled, [aria-disabled='true']):active,
 }
 
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

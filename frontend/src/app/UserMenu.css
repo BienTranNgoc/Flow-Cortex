@@ -6,19 +6,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  margin: 0;
   padding: 0;
-  border: 1px solid var(--chrome-border);
+  border: 1px solid var(--border-subtle);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--input-bg) 60%, transparent);
+  background: var(--paper);
   cursor: pointer;
   width: var(--control-h);
   height: var(--control-h);
+  min-width: var(--control-h);
+  min-height: var(--control-h);
 }
 
 .cortex-user-menu__trigger:hover,
 .cortex-user-menu__trigger[aria-expanded='true'] {
   border-color: var(--primary);
   background: var(--chrome-hover);
+  transform: none;
 }
 
 .cortex-user-menu__avatar {

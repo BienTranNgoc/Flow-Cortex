@@ -7,15 +7,16 @@ description: >-
   scheme; the dark scheme overrides them in `src/styles/tokens.css`, which wins
   on any conflict.
 colors:
-  paper: '#f7f9fc'
+  paper: '#f7f8fa'
   paper-2: '#ffffff'
-  paper-3: '#eef1f6'
+  paper-3: '#eef1f5'
   btn-bg: '#ffffff'
-  btn-bg-hover: '#f1f4f9'
+  btn-bg-hover: '#eef1f5'
   input-bg: '#ffffff'
-  chrome-hover: '#f1f4f8'
+  chrome-hover: '#eef1f5'
   chrome-active: '#cfeae6'
   chrome-border: '#e6e9ed'
+  border-subtle: '#e6e9ed'
   card-edge: '#e6e9ed'
   ink: '#0c1620'
   ink-2: '#1c2530'
@@ -106,8 +107,8 @@ The member app has two themes. Light is the default (`:root` in `tokens.css`); d
 ## Colors
 
 - Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on every surface.
-- Surface: `paper` is the page canvas, `paper-2` the sidebar, topbar, cards and popovers, `paper-3` a sunken well, a pipeline node or a disabled fill, `input-bg` a field and raw output. Sidebar entries use `chrome-hover` on hover and `chrome-active` (with `primary` text) for the current entry; `ink` and `ink-3` hold 4.5:1 on both.
-- Chrome and card edges: `chrome-border` and `card-edge` (decorative, no 3:1 floor); `line` keeps its value for dividers that carry meaning.
+- Surface: `paper` (aliased as `bg`) is the page canvas (`#f7f8fa` light / `#0e1419` dark slate), `paper-2` and `card-surface` carry the sidebar, topbar, cards and popovers (`#ffffff` light / `#161d24` dark slate), `paper-3` is a sunken well, nested surface, pipeline node or disabled fill (`#eef1f5` light / `#1d2630` dark slate), and `input-bg` holds fields and raw output. Sidebar entries use `chrome-hover` on hover and `chrome-active` (with `primary` text) for the current entry; `ink` and `ink-3` hold 4.5:1 on both.
+- Chrome and card edges: `chrome-border`, `card-edge` and `border-subtle` (`#e6e9ed` light / `#25303c` dark, decorative, no 3:1 floor); `line` keeps its value for dividers that carry meaning.
 - Border: `line` for cards and dividers, `line-2` for button outlines, `input-border` for fields (3:1 on every surface a field sits on), `edge` (the same colour) for pipeline connectors and their port dots (3:1 on `paper-2` and `paper-3`).
 - Status: each state pairs a foreground with its `-soft` background (`primary`, `warning`, `green`, `red`, `accent`); pending uses `ink-3` on `line`. Running is `primary` on `primary-soft`; `warning` means "Needs you" and nothing else.
 - Links use `primary`; the header navigation uses `nav-ink` on `paper-2`.
@@ -152,7 +153,7 @@ The auth card is frosted, but its gradient never drops below 90% `auth-card` any
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
 
-The signed-in scale is set by three tokens in `tokens.css`: `--text-body` 15px (the `body` size), `--text-section` 18px for section heads (weight 600) and `--text-card-title` 16px for card titles (weight 600). Page titles are 24–28px/700. Only h1 and h2 take −0.01em tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
+The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (13px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
 
 ## States
 
@@ -160,11 +161,11 @@ Every signed-in page shows the same three states for its primary data, built fro
 
 ## Layout
 
-Pages stay free of horizontal scroll at 375, 768 and 1280px. Controls (inputs, the search field, buttons, icon buttons) are `control-h` tall: 36px, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries are `hit-min` everywhere. Adjacent controls keep at least 8px apart.
+Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall: 36px on desktop, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
 
 ## Shapes
 
-`sm` (6px) for small blocks, `md` (10px) for fields and buttons, `lg` (12px) for cards and pipeline nodes, `xl` (16px) for popovers and large panels, `full` for badges.
+`sm` (6px) for small blocks, `md` (10px) for fields and buttons, `lg` (12px) for cards and pipeline nodes, `xl` (16px) for popovers and large panels, `full` / `pill` (9999px) for badges and pills.
 
 ## Motion
 
@@ -179,11 +180,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 ## Components
 
 - Field: `input-bg` fill, `input-border` edge, `ink` text, `ink-3` placeholder.
-- Button: `btn-bg` fill, `line-2` outline, text inherits; the primary button is solid `primary` with `primary-foreground` text, no gradient.
+- Button: `btn-bg` fill, `line-2` outline, text inherits; secondary buttons use `btn-bg` with `line-2` edge, ghost buttons stay transparent over `border-subtle`, and the primary button is solid `primary` with `primary-foreground` text, no gradient.
 - Badge: foreground on its `-soft` partner, fully rounded.
 - Pipeline: a `paper-2` frame holding `paper-3` nodes joined by connectors; a node has a 4px left bar in its status colour, and the selected node is outlined in `primary`. Connectors are `green` when done, `primary` when active, `edge` (dashed when broken) otherwise.
 - Card: `paper-2` fill, `card-edge` edge, `shadow-sm`.
-- Icons: Phosphor, one weight family. `ThemeToggle` keeps its own sun and moon glyphs as the one exception.
+- Icons & Nodi mascot: UI icons use Phosphor (`@phosphor-icons/react/dist/csr/*`, one regular weight family; `ThemeToggle` keeps its own sun and moon glyphs as the one exception). Nodi appears across four consistent artwork surfaces — `NodiMark` (sidebar/header brand mark), `NodiAvatar` (idle/thinking/happy/error states for chat and empty states), `NodiPeek` (5 auth poses) and `HeadsetMascot` (Help Center launcher) — sharing the rounded cyan/teal dome, wavy tail, node antenna and `nodi-*` tokens.
 - Run result summary (Runs page row): up to three `run-thumb-size` (28px) squares, `sm` radius, `card-edge` edge on `paper-3` (the placeholder while an image loads), beside the run name from 768px and under it below, then "N files" in `ink-3`; "Saving files…" replaces both while registration is pending. The thumbnails and the text are not interactive, so they have no hover, focus or active state. Nothing shows while the summary loads or after it fails.
 
 ### Password re-check and API tokens
