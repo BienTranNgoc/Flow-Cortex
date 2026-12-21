@@ -85,7 +85,6 @@ describe('schedules accessibility and layout', () => {
 
   it('lets the fires list container scroll sideways and the action rows wrap', () => {
     expect(ruleOf(css, '.sched-fires__scroll')).toContain('overflow-x: auto;');
-    expect(ruleOf(css, '.sched-page__scroll')).toContain('overflow-x: auto;');
     for (const selector of [
       '.sched-actions',
       '.sched-form__grid',

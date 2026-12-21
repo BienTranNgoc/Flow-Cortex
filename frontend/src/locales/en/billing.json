@@ -95,9 +95,14 @@
     "plan_purchase": "Plan purchase",
     "topup": "Top-up"
   },
+  "hub": {
+    "title": "Billing",
+    "lede": "Track credit payments and manage invoice profiles.",
+    "navigation": "Billing sections"
+  },
   "history": {
+    "visibleCount": "Showing {{shown}} of {{total}} transactions",
     "title": "Payment history",
-    "lede": "Every payment you have started, newest first.",
     "settledOnly": "Settled only",
     "tableLabel": "Your payments",
     "column": {

@@ -42,21 +42,9 @@ export function UsageMeter() {
           {t('assets.usage.files', { count: total.count })}
         </span>
       </p>
-      <div className="assets-usage__bar" aria-hidden="true">
-        {KINDS.map((kind) => (
-          <span
-            key={kind}
-            className={`assets-usage__segment assets-usage__segment--${kind}`}
-            style={{
-              width: total.bytes > 0 ? `${(byKind[kind].bytes / total.bytes) * 100}%` : '0%',
-            }}
-          />
-        ))}
-      </div>
       <ul className="assets-usage__kinds">
         {KINDS.map((kind) => (
           <li key={kind} className="assets-num">
-            <span className={`assets-usage__dot assets-usage__dot--${kind}`} aria-hidden="true" />
             {t('assets.usage.kindLine', {
               kind: t(`assets.kind.${kind}`),
               size: formatBytes(byKind[kind].bytes, locale),

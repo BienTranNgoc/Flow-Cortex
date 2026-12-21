@@ -6,6 +6,11 @@ import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
 import { TwoFactorSection } from './TwoFactorSection';
 import { useMeQuery } from './useAuth';
+import { useTotpStatusQuery } from './useTotp';
+
+function TestTwoFactorSection() {
+  return <TwoFactorSection status={useTotpStatusQuery()} />;
+}
 
 const STATUS = 'GET /api/v1/auth/totp';
 const STEP_UP = 'POST /api/v1/me/step-up';
@@ -54,7 +59,7 @@ async function confirmPassword(user: ReturnType<typeof userEvent.setup>) {
 }
 
 function renderSection() {
-  return renderRoute('/profile', '/profile', <TwoFactorSection />);
+  return renderRoute('/profile', '/profile', <TestTwoFactorSection />);
 }
 
 function reply(status: number, body?: unknown): FakeReply {
@@ -110,11 +115,11 @@ describe('TwoFactorSection', () => {
       await user.click(screen.getByRole('button', { name: 'Turn on' }));
       await confirmPassword(user);
 
-      const group = await screen.findByRole('group', {
+      const region = await screen.findByRole('region', {
         name: 'Two-factor authentication is on. Save your recovery codes',
       });
       expect(
-        within(group)
+        within(region)
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual(CODES);
@@ -300,7 +305,7 @@ describe('TwoFactorSection', () => {
         '/profile',
         <>
           <MeProbe />
-          <TwoFactorSection />
+          <TestTwoFactorSection />
         </>,
       );
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));
@@ -362,9 +367,7 @@ describe('TwoFactorSection', () => {
       await user.type(within(dialog).getByLabelText('Code'), 'abcde-23456');
       await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
 
-      expect(
-        await screen.findByText('Two-factor authentication is off.', { selector: '[role=status]' }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole('status')).toHaveTextContent('Two-factor authentication is off.');
       expect(calls.find((call) => call.path === '/api/v1/auth/totp/disable')?.body).toEqual({
         code: 'abcde-23456',
       });
@@ -415,8 +418,8 @@ describe('TwoFactorSection', () => {
       await user.type(within(dialog).getByLabelText('Code'), '123456');
       await user.click(within(dialog).getByRole('button', { name: 'Get new codes' }));
 
-      const group = await screen.findByRole('group', { name: 'Your new recovery codes' });
-      expect(within(group).getAllByRole('listitem')).toHaveLength(10);
+      const region = await screen.findByRole('region', { name: 'Your new recovery codes' });
+      expect(within(region).getAllByRole('listitem')).toHaveLength(10);
       expect(dialog).not.toHaveAttribute('open');
     });
   });

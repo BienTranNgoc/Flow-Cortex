@@ -1,6 +1,6 @@
 # Chạy hàng loạt (batch runs)
 
-Thành viên chạy một workflow dạng văn bản một lần cho mỗi dòng: dán các dòng hoặc tải một tệp `csv`, `json`, `jsonl`, rồi theo dõi tiến độ, tạm dừng, tiếp tục, hủy và chạy lại các dòng thất bại. Trang `/runs/batches` liệt kê các lượt chạy hàng loạt của thành viên; trang `/runs/batches/:batchId` là chi tiết. Cả hai được liên kết từ tiêu đề trang Run history và không có mục trong thanh bên.
+Thành viên chạy một workflow dạng văn bản một lần cho mỗi dòng: dán các dòng hoặc tải một tệp `csv`, `json`, `jsonl`, rồi theo dõi tiến độ, tạm dừng, tiếp tục, hủy và chạy lại các dòng thất bại. Tab **Chạy hàng loạt** trong thanh điều hướng **Lượt chạy & Vận hành** mở `/runs/batches`. Chọn một lô để mở chi tiết `/runs/batches/:batchId`.
 
 Backend (các tuyến `/api/v1/workflows/{id}/batches` và `/api/v1/batches...`) đã có từ trước; slice này thêm hai bộ lọc `workflowId` và `status` cho `GET /api/v1/batches` và toàn bộ giao diện trong `frontend/src/features/batches/`. Thành phần `BatchSlot` (nút "Run a batch" và liên kết "View batches") đã xây xong và có test, và đã được gắn vào ô "sau biểu mẫu bắt đầu" của trang workflow bằng `WorkflowAfterStart`.
 
@@ -24,7 +24,7 @@ Giao diện kiểm tra trước mọi giới hạn trên ([batchInputRules.ts](.
 ## UC-BATCH-02 — Xem danh sách các lượt chạy
 
 - **Tác nhân** — Thành viên.
-- **Luồng chính** — `GET /api/v1/batches?workflowId=&status=&page=&size=20`, mới nhất trước. Bộ lọc workflow lấy từ tham số `?workflowId` của URL trang; bộ lọc trạng thái gồm năm trạng thái của lượt chạy (`running`, `paused`, `completed`, `completed_with_errors`, `cancelled`), không bao giờ có `failed` (đó là trạng thái của dòng). Mỗi dòng có tên, workflow, trạng thái, tiến độ "đã hoàn tất trên tổng", thời điểm tạo và liên kết tới chi tiết.
+- **Luồng chính** — `GET /api/v1/batches?workflowId=&status=&page=&size=20`, mới nhất trước. Bộ lọc workflow lấy từ tham số `?workflowId` của URL trang; bộ lọc trạng thái gồm năm trạng thái của lượt chạy (`running`, `paused`, `completed`, `completed_with_errors`, `cancelled`), không bao giờ có `failed` (đó là trạng thái của dòng). Mỗi thẻ hiển thị tên, workflow, trạng thái, thời điểm tạo và thanh tiến độ theo `completedRows / totalRows`. Chọn thẻ để mở chi tiết.
 - **Luồng thay thế** — Khung chờ, khối lỗi có "Retry", khối rỗng "You have not run a batch yet.". Với `?workflowId=W` mà trang rỗng, dù W chưa có lượt nào hay là workflow của người khác (backend trả trang rỗng, không bao giờ `403` hay `404`), khối rỗng đọc "No batches for this workflow." kèm liên kết "Show all batches" về `/runs/batches`.
 - **Quy tắc backend** — `status` ngoài năm giá trị trả `400` với `errors.status` ("status must be running, paused, completed, completed_with_errors or cancelled", đủ tiếng Việt). `workflowId` của người khác chỉ cho trang rỗng.
 

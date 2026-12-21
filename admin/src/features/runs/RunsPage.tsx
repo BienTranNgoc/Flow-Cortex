@@ -52,116 +52,130 @@ export function RunsPage() {
     error: t('runs.columns.error'),
   };
 
+  const dateFields = (
+    <>
+      <div className="cortex-admin-field cortex-admin-ops__date">
+        <label htmlFor={fromId}>{t('runs.filters.from')}</label>
+        <input
+          id={fromId}
+          type="date"
+          value={from ?? ''}
+          max={to}
+          onChange={(event) => change({ from: event.target.value })}
+        />
+      </div>
+      <div className="cortex-admin-field cortex-admin-ops__date">
+        <label htmlFor={toId}>{t('runs.filters.to')}</label>
+        <input
+          id={toId}
+          type="date"
+          value={to ?? ''}
+          min={from}
+          onChange={(event) => change({ to: event.target.value })}
+        />
+      </div>
+    </>
+  );
+  const filterActions = (
+    <>
+      {workflowId && (
+        <button
+          type="button"
+          className="cortex-admin-btn cortex-admin-ops__chip"
+          onClick={() => change({ workflowId: '' })}
+        >
+          {t('runs.filters.workflowChip', { name: workflowName })}
+          <span className="cortex-admin-visually-hidden"> {t('runs.filters.removeFilter')}</span>
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
+      {dateOrWorkflowFiltered && (
+        <button
+          type="button"
+          className="cortex-admin-btn cortex-admin-btn--ghost"
+          onClick={() => change({ workflowId: '', from: '', to: '' })}
+        >
+          {t('runs.filters.clear')}
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <div>
+    <div className="cortex-admin-ops">
       <PageHeading
         eyebrow={t('runs.eyebrow')}
         title={t('runs.title')}
         description={t('runs.description')}
+        actions={
+          canExport && <ExportCsvButton url={exportUrl} nounKey="runs.noun" disabled={reversed} />
+        }
       />
-      <div className="cortex-admin-panel">
-        <div className="cortex-admin-toolbar">
-          <div className="cortex-admin-field">
-            <label htmlFor={fromId}>{t('runs.filters.from')}</label>
-            <input
-              id={fromId}
-              type="date"
-              value={from ?? ''}
-              max={to}
-              onChange={(event) => change({ from: event.target.value })}
-            />
+      {reversed && (
+        <>
+          <div className="cortex-admin-toolbar">
+            {dateFields}
+            {filterActions}
           </div>
-          <div className="cortex-admin-field">
-            <label htmlFor={toId}>{t('runs.filters.to')}</label>
-            <input
-              id={toId}
-              type="date"
-              value={to ?? ''}
-              min={from}
-              onChange={(event) => change({ to: event.target.value })}
-            />
-          </div>
-          {workflowId && (
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--sm"
-              onClick={() => change({ workflowId: '' })}
-            >
-              {t('runs.filters.workflowChip', { name: workflowName })}
-              <span className="cortex-admin-visually-hidden"> {t('runs.filters.removeFilter')}</span>
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
-          {dateOrWorkflowFiltered && (
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--ghost"
-              onClick={() => change({ workflowId: '', from: '', to: '' })}
-            >
-              {t('runs.filters.clear')}
-            </button>
-          )}
-          {canExport && <ExportCsvButton url={exportUrl} nounKey="runs.noun" disabled={reversed} />}
-        </div>
-        {reversed && (
           <p className="cortex-admin-form-error" role="alert">
             {t('runs.filters.rangeReversed')}
           </p>
-        )}
-        {!reversed && (
-          <AdminList
-            query={query}
-            nounKey="runs.noun"
-            tableLabelKey="runs.tableLabel"
-            statuses={STATUSES}
-            statusLabel={(code) => runStatusLabel(t, code)}
-            status={status ?? ''}
-            filtered={dateOrWorkflowFiltered}
-            onStatusChange={(next) => change({ status: next })}
-            onPageChange={setPage}
-          >
-            {(runs) => (
-              <table className="cortex-admin-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{columns.workflow}</th>
-                    <th scope="col">{columns.owner}</th>
-                    <th scope="col">{columns.status}</th>
-                    <th scope="col">{columns.started}</th>
-                    <th scope="col">{columns.finished}</th>
-                    <th scope="col">{columns.error}</th>
+        </>
+      )}
+      {!reversed && (
+        <AdminList
+          query={query}
+          nounKey="runs.noun"
+          tableLabelKey="runs.tableLabel"
+          statuses={STATUSES}
+          statusLabel={(code) => runStatusLabel(t, code)}
+          status={status ?? ''}
+          filtered={dateOrWorkflowFiltered}
+          onStatusChange={(next) => change({ status: next })}
+          onPageChange={setPage}
+          toolbar={{ label: t('runs.tableLabel'), lead: dateFields, trailing: filterActions }}
+        >
+          {(runs) => (
+            <table className="cortex-admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">{columns.workflow}</th>
+                  <th scope="col">{columns.owner}</th>
+                  <th scope="col">{columns.status}</th>
+                  <th scope="col">{columns.started}</th>
+                  <th scope="col">{columns.finished}</th>
+                  <th scope="col">{columns.error}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr key={run.id}>
+                    <td data-label={columns.workflow}>
+                      <Link className="cortex-admin-link" to={`/runs/${run.id}`}>
+                        {run.workflowName}
+                      </Link>
+                    </td>
+                    <td data-label={columns.owner}>{run.ownerEmail ?? t('runs.deletedUser')}</td>
+                    <td data-label={columns.status}>
+                      <StatusPill
+                        tone={runStatusTone(run.status)}
+                        label={runStatusLabel(t, run.status)}
+                      />
+                    </td>
+                    <td data-label={columns.started}>
+                      <Timestamp value={run.startedAt} />
+                    </td>
+                    <td data-label={columns.finished}>
+                      <Timestamp value={run.finishedAt} />
+                    </td>
+                    <td data-label={columns.error}>{run.errorMessage ?? '—'}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {runs.map((run) => (
-                    <tr key={run.id}>
-                      <td data-label={columns.workflow}>
-                        <Link className="cortex-admin-link" to={`/runs/${run.id}`}>
-                          {run.workflowName}
-                        </Link>
-                      </td>
-                      <td data-label={columns.owner}>{run.ownerEmail ?? t('runs.deletedUser')}</td>
-                      <td data-label={columns.status}>
-                        <StatusPill
-                          tone={runStatusTone(run.status)}
-                          label={runStatusLabel(t, run.status)}
-                        />
-                      </td>
-                      <td data-label={columns.started}>
-                        <Timestamp value={run.startedAt} />
-                      </td>
-                      <td data-label={columns.finished}>
-                        <Timestamp value={run.finishedAt} />
-                      </td>
-                      <td data-label={columns.error}>{run.errorMessage ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </AdminList>
-        )}
-      </div>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </AdminList>
+      )}
     </div>
   );
 }

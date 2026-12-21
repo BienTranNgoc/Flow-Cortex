@@ -46,7 +46,8 @@ describe('batch routes', () => {
 
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Batches' })).toBeInTheDocument();
+    expect(await screen.findByRole('progressbar', { name: 'Rows completed' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Batches' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByText('Run page')).not.toBeInTheDocument();
   });
 

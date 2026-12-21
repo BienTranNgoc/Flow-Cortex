@@ -1,47 +1,72 @@
 /* Help Center widget. Colours come from styles/tokens.css only. */
 
-body.support-widget-on {
-  padding-bottom: var(--support-launcher-clearance);
-}
-
-/* Inside .app-shell the clearance sits on the footer: body padding would move the sticky .sidebar's bottom edge. */
-@supports selector(:has(*)) {
-  body.support-widget-on:has(.app-shell) {
-    padding-bottom: 0;
-  }
-
-  body.support-widget-on .app-shell .cortex-footer {
-    padding-bottom: calc(0.5rem + var(--support-launcher-clearance));
-  }
-}
-
-.support-launcher {
+.support-launcher-wrap {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
   z-index: 900;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  min-width: 56px;
-  min-height: 56px;
+  justify-content: center;
+}
+
+.support-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  margin: 0;
   padding: 0;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-full);
-  background: var(--paper-3);
+  background: var(--paper-2);
   color: var(--ink);
   box-shadow: var(--shadow);
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   transition:
     transform var(--dur-quick) var(--ease-standard),
     opacity var(--dur-quick) var(--ease-standard);
 }
 
-.support-launcher__label {
-  display: none;
-  padding-right: 1.1rem;
-  font-weight: 600;
-  font-size: 0.95rem;
+.support-launcher:active {
+  cursor: grabbing;
+}
+
+.support-launcher__hide {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--chrome-border);
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-4);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+.support-launcher-wrap:hover .support-launcher__hide,
+.support-launcher__hide:focus-visible {
+  opacity: 1;
+}
+
+.support-launcher__hide:hover {
+  color: var(--ink);
+  border-color: var(--line-2);
 }
 
 .support-mascot {

@@ -1,4 +1,5 @@
 import type { Attachment } from '@flow-cortex/api-client';
+import { ArrowUp } from '@phosphor-icons/react';
 import { strippedLength } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,9 +26,19 @@ interface ComposerProps {
   stopping: boolean;
   /** Puts the caret in the box when it first shows. */
   focusOnMount?: boolean;
+  isNewThread?: boolean;
 }
 
-export function Composer({ busy, sending, problem, onSend, onStop, stopping, focusOnMount = false }: Readonly<ComposerProps>) {
+export function Composer({
+  busy,
+  sending,
+  problem,
+  onSend,
+  onStop,
+  stopping,
+  focusOnMount = false,
+  isNewThread = false,
+}: Readonly<ComposerProps>) {
   const { t } = useTranslation();
   const inputId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -62,7 +73,13 @@ export function Composer({ busy, sending, problem, onSend, onStop, stopping, foc
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (isSubmitKey({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing })) {
+    if (
+      isSubmitKey({
+        key: event.key,
+        shiftKey: event.shiftKey,
+        isComposing: event.nativeEvent.isComposing,
+      })
+    ) {
       submit(event);
     }
   };
@@ -84,23 +101,20 @@ export function Composer({ busy, sending, problem, onSend, onStop, stopping, foc
         className="chat-composer__input"
         rows={2}
         value={draft}
-        placeholder={t('chat.composer.placeholder')}
+        placeholder={t(isNewThread ? 'chat.composer.placeholder' : 'chat.composer.followUp')}
         aria-describedby={counterId}
         aria-invalid={over || undefined}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
       />
-      <AttachmentPicker
-        attachments={attachments}
-        max={MAX_ATTACHMENTS}
-        label={t('chat.composer.attach')}
-        disabled={sending}
-      />
       <div className="chat-composer__row">
-        <span
-          id={counterId}
-          className={over ? 'chat-counter chat-counter--over' : 'chat-counter'}
-        >
+        <AttachmentPicker
+          attachments={attachments}
+          max={MAX_ATTACHMENTS}
+          label={t('chat.composer.attach')}
+          disabled={sending}
+        />
+        <span id={counterId} className={over ? 'chat-counter chat-counter--over' : 'chat-counter'}>
           {over
             ? t('chat.composer.over', { max: MAX_MESSAGE_LENGTH })
             : t('chat.composer.counter', { length, max: MAX_MESSAGE_LENGTH })}
@@ -117,6 +131,7 @@ export function Composer({ busy, sending, problem, onSend, onStop, stopping, foc
         )}
         <button type="submit" className="chat-button chat-button--primary" disabled={!canSend}>
           {sending ? t('chat.composer.sending') : t('chat.composer.send')}
+          {!sending && <ArrowUp size={15} aria-hidden="true" />}
         </button>
       </div>
     </form>

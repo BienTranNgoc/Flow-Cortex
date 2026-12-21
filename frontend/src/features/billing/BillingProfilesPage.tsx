@@ -1,7 +1,7 @@
 import type { BillingProfileResponse } from '@flow-cortex/api-client';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeading } from '../../app/PageHeading';
+import { BillingHubHeader } from './BillingHubHeader';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useModalDialog } from '../../lib/useModalDialog';
@@ -83,11 +83,7 @@ export function BillingProfilesPage() {
 
   return (
     <div className="billing-page">
-      <PageHeading
-        title={t('billing.profiles.title')}
-        lede={t('billing.profiles.lede')}
-        actions={profiles.length > 0 ? addButton : undefined}
-      />
+      <BillingHubHeader profiles actions={list.isSuccess ? addButton : undefined} />
 
       <section
         aria-busy={list.isPending || list.isFetching}
@@ -115,7 +111,6 @@ export function BillingProfilesPage() {
         {list.isSuccess && profiles.length === 0 && (
           <div className="status-block">
             <p className="status-block__message">{t('billing.profiles.empty')}</p>
-            {addButton}
           </div>
         )}
         {list.isSuccess && profiles.length > 0 && (

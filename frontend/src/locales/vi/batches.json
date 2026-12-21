@@ -115,7 +115,8 @@
     "open": "Mở {{name}}",
     "progress": "{{completed}} trên {{total}} dòng đã hoàn tất",
     "createdAt": "Tạo lúc {{when}}",
-    "workflow": "Quy trình: {{name}}"
+    "workflow": "Quy trình: {{name}}",
+    "rowsFinished": "Số dòng đã hoàn tất"
   },
   "detail": {
     "loading": "Đang tải lượt chạy hàng loạt",

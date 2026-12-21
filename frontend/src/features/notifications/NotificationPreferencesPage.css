@@ -1,15 +1,19 @@
 .notification-preferences {
   max-width: 48rem;
+  min-width: 0;
+}
+
+.notification-preferences__lede {
+  margin: 0.375rem 0 1rem;
+  color: var(--ink-3);
+  font-size: 0.875rem;
 }
 
 .notification-preferences__list {
   display: flex;
   flex-direction: column;
-  margin: 0 0 1rem;
+  margin: 0 0 0.75rem;
   padding: 0;
-  border: 1px solid var(--chrome-border);
-  border-radius: var(--radius-md);
-  background: var(--paper-2);
   list-style: none;
 }
 
@@ -18,11 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem;
-}
-
-.notification-preferences__item + .notification-preferences__item {
-  border-top: 1px solid var(--chrome-border);
+  padding: 0.625rem 0;
 }
 
 .notification-preferences__text {
@@ -43,7 +43,7 @@
 }
 
 .notification-preferences__note {
-  margin: 0 0 1rem;
+  margin: 0;
   color: var(--ink-4);
   font-size: 0.88rem;
 }
@@ -53,31 +53,43 @@
   flex-shrink: 0;
   width: 2.75rem;
   min-width: 2.75rem;
-  height: 1.5rem;
+  min-height: var(--target-min);
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line-2);
+  border: 0;
   border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.notification-preferences__switch::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1.5rem;
+  transform: translateY(-50%);
+  border: 1px solid var(--line-2);
+  border-radius: inherit;
   background: var(--paper-3);
   transition: background-color 0.15s ease;
 }
 
 .notification-preferences__switch:hover {
-  background: var(--chrome-hover);
+  background: transparent;
   transform: none;
 }
 
 .notification-preferences__switch:active {
-  background: var(--chrome-active);
+  background: transparent;
   transform: none;
 }
 
-.notification-preferences__switch[aria-checked='true'] {
+.notification-preferences__switch[aria-checked='true']::before {
   border-color: var(--primary);
   background: var(--primary);
 }
 
-.notification-preferences__switch[aria-checked='true']:hover {
+.notification-preferences__switch[aria-checked='true']:hover::before {
   background: var(--primary-hover);
 }
 
@@ -104,7 +116,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notification-preferences__switch,
+  .notification-preferences__switch::before,
   .notification-preferences__thumb {
     transition: none;
   }

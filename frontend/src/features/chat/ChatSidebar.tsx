@@ -1,4 +1,5 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
+import { Brain, ClockCounterClockwise, Folder, Plus } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,9 +10,12 @@ import { DeleteDialog } from './DeleteDialog';
 import { FolderNameDialog } from './FolderNameDialog';
 import { useConversationPages, useFolders } from './history/useChatHistory';
 import { MoveToFolderDialog } from './MoveToFolderDialog';
-import { RECENT_FILTERS, useDeleteConversation, type ConversationFilters } from './useConversations';
-
-const PINNED_FILTERS: ConversationFilters = { pinned: 'only' };
+import {
+  PINNED_FILTERS,
+  RECENT_FILTERS,
+  useDeleteConversation,
+  type ConversationFilters,
+} from './useConversations';
 
 interface ChatSidebarProps {
   activeId: string | undefined;
@@ -100,10 +104,7 @@ function ConversationList({
   );
 }
 
-function FolderList({
-  handlers,
-  onCreate,
-}: Readonly<{ handlers: ListHandlers; onCreate: () => void }>) {
+function FolderList({ handlers }: Readonly<{ handlers: ListHandlers }>) {
   const { t } = useTranslation();
   const folders = useFolders();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -149,6 +150,7 @@ function FolderList({
                   onClick={() => toggle(id)}
                 >
                   <span aria-hidden="true" className="chat-folder__chevron" />
+                  <Folder size={16} aria-hidden="true" />
                   <span className="chat-folder__name">{folder.name}</span>
                   <span className="chat-folder__count">{folder.conversationCount ?? 0}</span>
                 </button>
@@ -166,9 +168,6 @@ function FolderList({
           })}
         </ul>
       )}
-      <button type="button" className="chat-button chat-button--quiet chat-folder__new" onClick={onCreate}>
-        {t('chat.folders.new')}
-      </button>
     </>
   );
 }
@@ -230,14 +229,9 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
             void navigate('/chat');
           }}
         >
+          <Plus size={16} aria-hidden="true" />
           {t('chat.list.new')}
         </button>
-        <Link to="/chat/history" className="chat-link" onClick={onClose}>
-          {t('chat.list.history')}
-        </Link>
-        <Link to="/chat/memory" className="chat-link" onClick={onClose}>
-          {t('chat.list.memory')}
-        </Link>
         {!nothingPinned && (
           <section aria-labelledby="chat-sidebar-pinned" className="chat-section">
             <h3 id="chat-sidebar-pinned" className="chat-section__title">
@@ -246,11 +240,31 @@ export function ChatSidebar({ activeId, open, onClose }: Readonly<ChatSidebarPro
             <ConversationList filters={PINNED_FILTERS} handlers={handlers} />
           </section>
         )}
+        <div className="chat-sidebar__links">
+          <Link to="/chat/history" className="chat-link" onClick={onClose}>
+            <ClockCounterClockwise size={16} aria-hidden="true" />
+            {t('chat.list.history')}
+          </Link>
+          <Link to="/chat/memory" className="chat-link" onClick={onClose}>
+            <Brain size={16} aria-hidden="true" />
+            {t('chat.list.memory')}
+          </Link>
+        </div>
         <section aria-labelledby="chat-sidebar-folders" className="chat-section">
-          <h3 id="chat-sidebar-folders" className="chat-section__title">
-            {t('chat.list.folders')}
-          </h3>
-          <FolderList handlers={handlers} onCreate={() => setCreatingFolder(true)} />
+          <div className="chat-sidebar__head">
+            <h3 id="chat-sidebar-folders" className="chat-section__title">
+              {t('chat.list.folders')}
+            </h3>
+            <button
+              type="button"
+              className="chat-button chat-button--quiet chat-folder__new"
+              onClick={() => setCreatingFolder(true)}
+            >
+              <Plus size={14} aria-hidden="true" />
+              {t('chat.folders.new')}
+            </button>
+          </div>
+          <FolderList handlers={handlers} />
         </section>
         <section aria-labelledby="chat-sidebar-recent" className="chat-section">
           <h3 id="chat-sidebar-recent" className="chat-section__title">

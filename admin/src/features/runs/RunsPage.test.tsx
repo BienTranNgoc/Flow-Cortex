@@ -98,11 +98,12 @@ describe('RunsPage', () => {
     });
     renderRoute('/runs', '/runs', <RunsPage />);
 
-    expect(await screen.findByText('Page 1 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByText('Total 45 runs')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('1');
     expect(screen.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('Page 2 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('2')).toBeInTheDocument();
     expect(calls.at(-1)?.query.get('page')).toBe('1');
     expect(screen.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled', 'false');
   });
@@ -110,12 +111,12 @@ describe('RunsPage', () => {
   it('says "run" for a single row and "runs" for several', async () => {
     stubApi({ [RUNS_PATH]: page([run()], 1) });
     const single = renderRoute('/runs', '/runs', <RunsPage />);
-    expect(await screen.findByText('Page 1 of 1 · 1 run')).toBeInTheDocument();
+    expect(await screen.findByText('Total 1 run')).toBeInTheDocument();
     single.unmount();
 
     stubApi({ [RUNS_PATH]: page([run(), run({ id: 'run-2' })], 2) });
     renderRoute('/runs', '/runs', <RunsPage />);
-    expect(await screen.findByText('Page 1 of 1 · 2 runs')).toBeInTheDocument();
+    expect(await screen.findByText('Total 2 runs')).toBeInTheDocument();
   });
 
   it('marks the previous rows as busy while the next page loads', async () => {
@@ -139,7 +140,7 @@ describe('RunsPage', () => {
     );
 
     release(page([run({ id: 'run-p1' })], 45, 1));
-    expect(await screen.findByText('Page 2 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('2')).toBeInTheDocument();
     expect(screen.queryByText('Loading runs…')).not.toBeInTheDocument();
     expect(screen.getByRole('table').closest('.cortex-admin-table-wrapper')).toHaveAttribute(
       'aria-busy',

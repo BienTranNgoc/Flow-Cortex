@@ -48,8 +48,18 @@ export function useLoginMutation() {
   });
 }
 
+let signedOutByUser = false;
+
+/** Returns `'logged_out'` once after an explicit `logout()` so `/login` can show the confirmation banner. */
+export function consumeSignedOutReason(): 'logged_out' | undefined {
+  if (!signedOutByUser) return undefined;
+  signedOutByUser = false;
+  return 'logged_out';
+}
+
 /** Signs out, then drops every cached result so the next account starts from nothing. */
 export async function logout(): Promise<void> {
+  signedOutByUser = true;
   await signOut();
   queryClient.clear();
 }

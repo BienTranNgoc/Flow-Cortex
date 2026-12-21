@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { BillingHubHeader } from './BillingHubHeader';
 import { StatusChip } from './StatusChip';
 import { useTransactionList } from './useTransactions';
 import './billing.css';
@@ -34,7 +34,7 @@ export function PaymentHistoryPage() {
 
   return (
     <div className="billing-page">
-      <PageHeading title={t('billing.history.title')} lede={t('billing.history.lede')} />
+      <BillingHubHeader />
 
       <div className="billing-toolbar">
         <label className="billing-switch">
@@ -46,6 +46,14 @@ export function PaymentHistoryPage() {
           />
           <span>{t('billing.history.settledOnly')}</span>
         </label>
+        {list.isSuccess && (
+          <span className="billing-toolbar__count">
+            {t('billing.history.visibleCount', {
+              shown: formatNumber(rows.length, locale),
+              total: formatNumber(total, locale),
+            })}
+          </span>
+        )}
       </div>
 
       <section aria-busy={refreshing} className="billing-list">

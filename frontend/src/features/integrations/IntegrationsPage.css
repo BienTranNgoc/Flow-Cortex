@@ -1,6 +1,5 @@
 .integrations {
-  max-width: var(--content-max);
-  margin: 0 auto;
+  max-width: 1120px;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -47,7 +46,7 @@
 .integrations-search {
   display: inline-flex;
   align-items: center;
-  flex: 1 1 240px;
+  flex: 0 1 22rem;
   gap: 0.5rem;
   min-width: 0;
   min-height: var(--control-h);
@@ -79,7 +78,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   min-inline-size: 0;
-  margin: 0;
+  margin: 0 0 0 auto;
   padding: 0;
   border: 0;
 }
@@ -103,15 +102,26 @@
   font-weight: 600;
 }
 
+.integrations-chip__count {
+  margin-inline-start: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ===== Card grid ========================================================== */
 
 .integrations-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 1200px) {
+  .integrations-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .integrations-card {

@@ -1,3 +1,4 @@
+import { NodiMark } from '@flow-cortex/ui-kit';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { chatProblem } from './chatProblem';
@@ -17,16 +18,21 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
 
   return (
     <>
-      <div className="chat-thread">
-        {greeting && <p className="chat-opening">{t(greeting)}</p>}
+      <div className="chat-thread chat-welcome">
+        <div className="chat-welcome__mark" aria-hidden="true">
+          <NodiMark size={42} />
+        </div>
+        <h2>{t('chat.opening.heading')}</h2>
+        <p className="chat-opening">{t(greeting ?? 'chat.opening.description')}</p>
       </div>
       {chatOff ? (
-        <p className="chat-off" role="status">
+        <output className="chat-off">
           {t('chat.problems.off')}
-        </p>
+        </output>
       ) : (
         <Composer
           focusOnMount
+          isNewThread
           busy={false}
           sending={create.isPending}
           problem={problem}

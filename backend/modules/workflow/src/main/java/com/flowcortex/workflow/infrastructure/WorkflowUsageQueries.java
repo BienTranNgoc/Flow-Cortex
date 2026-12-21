@@ -43,8 +43,10 @@ public class WorkflowUsageQueries {
 
     private static final String WORKFLOW_COLUMNS = "SELECT w.id, w.name, w.owner_id, w.status, w.is_shared, "
             + "w.created_at, w.updated_at, s.n AS steps FROM workflow w "
-            + "LEFT JOIN LATERAL (SELECT count(*) AS n FROM workflow_step ws WHERE ws.workflow_id = w.id) s ON true "
-            + "WHERE w.deleted_at IS NULL";
+            + "LEFT JOIN LATERAL (SELECT count(*) AS n FROM workflow_step ws WHERE ws.workflow_id = w.id) s ON true ";
+    private static final String RECENT_RUN_COUNTS = "LEFT JOIN (SELECT workflow_id, count(*) AS runs "
+            + "FROM workflow_run WHERE started_at >= :since GROUP BY workflow_id) recent ON recent.workflow_id = w.id ";
+    private static final String LIVE_WORKFLOWS = "WHERE w.deleted_at IS NULL";
 
     private static final String OWNED_LIVE_WORKFLOWS =
             "SELECT id FROM workflow WHERE owner_id = :ownerId AND deleted_at IS NULL";
@@ -66,12 +68,17 @@ public class WorkflowUsageQueries {
         this.jdbc = jdbc;
     }
 
-    /** One page of live workflows, most recently updated first. */
-    public List<WorkflowRow> pageWorkflows(AdminWorkflowFilter filter, int page, int size) {
+    public List<WorkflowRow> pageWorkflows(AdminWorkflowFilter filter, int page, int size, Instant since) {
         MapSqlParameterSource params = filterParams(filter);
         params.addValue("limit", size).addValue("offset", (long) page * size);
-        return jdbc.query(WORKFLOW_COLUMNS + filterClauses(filter)
-                + " ORDER BY w.updated_at DESC, w.id DESC LIMIT :limit OFFSET :offset", params, WORKFLOW_ROW);
+        if (filter.sortByRecentRuns()) {
+            params.addValue("since", Timestamp.from(since));
+        }
+        String join = filter.sortByRecentRuns() ? RECENT_RUN_COUNTS : "";
+        String order = filter.sortByRecentRuns() ? "COALESCE(recent.runs, 0) DESC, " : "";
+        return jdbc.query(WORKFLOW_COLUMNS + join + LIVE_WORKFLOWS + filterClauses(filter)
+                + " ORDER BY " + order + "w.updated_at DESC, w.id DESC LIMIT :limit OFFSET :offset",
+                params, WORKFLOW_ROW);
     }
 
     public long countWorkflows(AdminWorkflowFilter filter) {
@@ -81,7 +88,8 @@ public class WorkflowUsageQueries {
     }
 
     public Optional<WorkflowRow> findWorkflow(UUID id) {
-        return jdbc.query(WORKFLOW_COLUMNS + " AND w.id = :id", new MapSqlParameterSource("id", id), WORKFLOW_ROW)
+        return jdbc.query(WORKFLOW_COLUMNS + LIVE_WORKFLOWS + " AND w.id = :id",
+                new MapSqlParameterSource("id", id), WORKFLOW_ROW)
                 .stream().findFirst();
     }
 
@@ -104,9 +112,16 @@ public class WorkflowUsageQueries {
 
     /** Run count per status value as stored (lowercase); a status with no run is absent. */
     public Map<String, Long> statusCounts(UUID workflowId) {
+        return countRunStatuses(" WHERE workflow_id = :id", new MapSqlParameterSource("id", workflowId));
+    }
+
+    public Map<String, Long> statusCountsAll() {
+        return countRunStatuses("", new MapSqlParameterSource());
+    }
+
+    private Map<String, Long> countRunStatuses(String filter, MapSqlParameterSource params) {
         Map<String, Long> counts = new HashMap<>();
-        jdbc.query("SELECT status, count(*) AS runs FROM workflow_run WHERE workflow_id = :id GROUP BY status",
-                new MapSqlParameterSource("id", workflowId),
+        jdbc.query("SELECT status, count(*) AS runs FROM workflow_run" + filter + " GROUP BY status", params,
                 (ResultSet rs) -> {
                     counts.put(rs.getString("status"), rs.getLong("runs"));
                 });
@@ -123,6 +138,11 @@ public class WorkflowUsageQueries {
     public List<DayCount> dailyCountsForOwner(UUID ownerId, Instant windowStart, ZoneId zone) {
         return jdbc.query(DAY_BUCKETS + "AND workflow_id IN (" + OWNED_LIVE_WORKFLOWS + ") GROUP BY 1",
                 dayParams(windowStart, zone).addValue("ownerId", ownerId), DAY_COUNT);
+    }
+
+    /** Runs per local day since {@code windowStart} across every workflow in the platform. */
+    public List<DayCount> dailyCountsAll(Instant windowStart, ZoneId zone) {
+        return jdbc.query(DAY_BUCKETS + "GROUP BY 1", dayParams(windowStart, zone), DAY_COUNT);
     }
 
     public BuilderTotals builderTotals(UUID ownerId) {

@@ -9,7 +9,7 @@ import { stubApi } from './test/fakeApi';
 const loginPage = vi.hoisted(() => ({ throws: false }));
 const pages = vi.hoisted(() => ({ homeThrows: true }));
 
-vi.mock('./app/HomePage', () => ({
+vi.mock('./app/home/HomePage', () => ({
   HomePage: () => {
     if (pages.homeThrows) throw new TypeError('Home exploded');
     return (
@@ -309,14 +309,19 @@ describe('App', () => {
   it('lists Runs and Integrations in the sidebar nav when the demo pages flag is on', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubEnv('VITE_DEMO_PAGES_ENABLED', 'true');
-    stubApi(MEMBER_ME);
+    stubApi({
+      ...MEMBER_ME,
+      ...FEATURES_OFF,
+      'GET /api/v1/runs': { status: 200, body: { items: [], page: 0, size: 20, total: 0 } },
+      'GET /api/v1/runs/workflows': { status: 200, body: [] },
+    });
     setToken('t', true);
     window.history.pushState({}, '', '/runs');
 
     try {
       render(<App />);
 
-      expect(await screen.findByRole('heading', { name: 'Runs', level: 1 })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Runs & Operations', level: 1 })).toBeInTheDocument();
       const nav = screen.getByRole('navigation', { name: 'Main navigation' });
       expect(within(nav).getByRole('link', { name: 'Runs' })).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Integrations' })).toBeInTheDocument();
