@@ -1,4 +1,5 @@
 import { ApiError } from '@flow-cortex/api-client';
+import { Pagination } from '@flow-cortex/ui-kit';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,8 @@ interface AdminListProps<T> {
    * Page-owned filters placed ahead of the status filter in the same toolbar row. `label` names
    * the row as a search landmark; `className` lets the page size its fields.
    */
-  toolbar?: { label: string; className?: string; lead: ReactNode };
+  toolbar?: { label: string; className?: string; lead?: ReactNode; trailing?: ReactNode };
+  refreshInToolbar?: boolean;
   /** Runs beside the list's own re-read on Refresh and Retry, for data the page loads separately. */
   onRefresh?: () => void;
   children: (items: T[]) => ReactNode;
@@ -52,6 +54,7 @@ export function AdminList<T>({
   onStatusChange,
   onPageChange,
   toolbar,
+  refreshInToolbar = true,
   onRefresh,
   children,
 }: Readonly<AdminListProps<T>>) {
@@ -102,7 +105,11 @@ export function AdminList<T>({
         {toolbar?.lead}
         <div className="cortex-admin-field">
           <label htmlFor={filterId}>{t('common.shell.list.status')}</label>
-          <select id={filterId} value={status} onChange={(event) => onStatusChange(event.target.value)}>
+          <select
+            id={filterId}
+            value={status}
+            onChange={(event) => onStatusChange(event.target.value)}
+          >
             <option value="">{t('common.shell.list.allStatuses')}</option>
             {statuses.map((value) => (
               <option key={value} value={value}>
@@ -111,9 +118,12 @@ export function AdminList<T>({
             ))}
           </select>
         </div>
-        <button type="button" className="cortex-admin-btn" onClick={refresh}>
-          {t('common.shell.list.refresh')}
-        </button>
+        {toolbar?.trailing}
+        {refreshInToolbar && (
+          <button type="button" className="cortex-admin-btn" onClick={refresh}>
+            {t('common.shell.list.refresh')}
+          </button>
+        )}
       </div>
 
       {disabled && (
@@ -138,7 +148,13 @@ export function AdminList<T>({
         </TableRegion>
       )}
       {data && (data.items.length > 0 || data.page > 0) && (
-        <Pager page={data.page} size={data.size} total={data.total} nounKey={nounKey} onPageChange={onPageChange} />
+        <Pager
+          page={data.page}
+          size={data.size}
+          total={data.total}
+          nounKey={nounKey}
+          onPageChange={onPageChange}
+        />
       )}
     </>
   );
@@ -150,42 +166,36 @@ export function Pager({
   total,
   nounKey,
   onPageChange,
-}: Readonly<{ page: number; size: number; total: number; nounKey: string; onPageChange: (page: number) => void }>) {
+}: Readonly<{
+  page: number;
+  size: number;
+  total: number;
+  nounKey: string;
+  onPageChange: (page: number) => void;
+}>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   // A page past the end (rows removed since the last page was read) still counts as a page.
   const pages = Math.max(1, Math.ceil(total / size), page + 1);
-  const hasPrevious = page > 0;
-  const hasNext = page + 1 < pages;
 
-  // aria-disabled rather than disabled, so focus stays on the button when the last page is reached.
   return (
-    <div className="cortex-admin-pager">
-      <button
-        type="button"
-        className="cortex-admin-btn"
-        aria-disabled={!hasPrevious}
-        onClick={() => hasPrevious && onPageChange(page - 1)}
-      >
-        {t('common.shell.list.previousPage')}
-      </button>
-      <span>
-        {t('common.shell.list.pager', {
-          page: formatNumber(page + 1, locale),
-          pages: formatNumber(pages, locale),
+    <Pagination
+      className="cortex-admin-pager"
+      page={page + 1}
+      totalPages={pages}
+      onPageChange={(nextPage) => onPageChange(nextPage - 1)}
+      labels={{
+        nav: t('common.shell.list.paginationNav'),
+        summary: t('common.shell.list.paginationSummary', {
           total: formatNumber(total, locale),
           noun: t(nounKey, { count: total }),
-        })}
-      </span>
-      <button
-        type="button"
-        className="cortex-admin-btn"
-        aria-disabled={!hasNext}
-        onClick={() => hasNext && onPageChange(page + 1)}
-      >
-        {t('common.shell.list.nextPage')}
-      </button>
-    </div>
+        }),
+        previous: t('common.shell.list.previousPage'),
+        next: t('common.shell.list.nextPage'),
+        pagePrefix: t('common.shell.list.paginationPagePrefix'),
+        pageInput: t('common.shell.list.paginationPageInput'),
+      }}
+    />
   );
 }
 

@@ -58,7 +58,12 @@
     "backToEdit": "Quay lại chỉnh sửa",
     "newCheck": "Đánh giá CV mới",
     "stepCounter": "Bước {{current}} / {{total}}",
-    "standaloneBadge": "Đánh giá CV độc lập"
+    "standaloneBadge": "Đánh giá CV độc lập",
+    "showPdf": "Hiện CV PDF đối chiếu",
+    "hidePdf": "Ẩn CV PDF",
+    "pdfPreviewTitle": "Xem trước CV PDF đối chiếu",
+    "openPdfNewTab": "Mở tab mới",
+    "translating": "Đang dịch báo cáo..."
   },
   "form": {
     "cvTitle": "Hồ sơ CV (Định dạng PDF)",
@@ -163,9 +168,11 @@
   "bullets": {
     "original": "[Bản gốc]:",
     "improved": "[Đề xuất STAR]:",
+    "reason": "Lý do sửa:",
     "empty": "Không có gợi ý viết lại nào."
   },
   "interview": {
+    "suggestedAnswer": "Gợi ý trả lời",
     "empty": "Không có câu hỏi phỏng vấn nào."
   },
   "error": {
@@ -179,6 +186,7 @@
     "insufficientCredits": "Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.",
     "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
     "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
+    "translateFailed": "Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.",
     "general": "Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút."
   }
 }

@@ -64,7 +64,7 @@ describe('IntegrationsPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows one card per catalogue entry, with coming soon cards offering no action', async () => {
+  it('describes coming soon cards by their availability and offers no action', async () => {
     stubApi({
       [DIRECTORY]: { status: 200, body: ENTRIES },
       [LIST]: { status: 200, body: [GOOGLE] },
@@ -76,9 +76,14 @@ describe('IntegrationsPage', () => {
     expect(google).not.toBeNull();
     expect(within(google as HTMLElement).getByText('mai@example.com')).toBeInTheDocument();
     expect(within(google as HTMLElement).getByRole('button', { name: 'Manage' })).toBeInTheDocument();
-    const gmail = screen.getByRole('group', { name: 'Gmail' });
-    expect(gmail).toHaveAttribute('aria-disabled', 'true');
+    const gmail = screen.getByRole('article', { name: 'Gmail' });
+    expect(gmail).toHaveAccessibleDescription('Coming soon');
     expect(within(gmail).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connected (1)' })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox'), 'gmail');
+    expect(screen.getByRole('button', { name: 'All (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connected (0)' })).toBeInTheDocument();
   });
 
   it('reads the Google result once and clears it from the address', async () => {

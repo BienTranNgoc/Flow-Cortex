@@ -85,4 +85,20 @@ class PublishCompletenessTest {
         assertThat(completeness.missing(DEF, json("[" + rich("a", "b") + "," + media("a", "b", "c") + "]"), seo("t", "t", "d")))
                 .isEmpty();
     }
+
+    @Test
+    void toleratesMalformedSectionsNullSeoAndDisallowedTypes() {
+        ContentDocumentDefinition richOnly = new ContentDocumentDefinition(
+                "terms", new LocalizedText("Điều khoản", "Terms"), List.of("richText"), false, 1, 5);
+
+        assertThat(completeness.missing(richOnly, null, null))
+                .containsExactly("sections", "seoMeta.title.vi", "seoMeta.title.en");
+        assertThat(completeness.missing(richOnly, json("{}"), seo("t", "t", "d")))
+                .containsExactly("sections");
+
+        JsonNode mixed = json("[{\"type\":\"unknown\",\"data\":{}},{\"type\":\"richText\"},"
+                + media("", "", "") + ",{\"type\":\"richText\",\"data\":{\"body\":{\"vi\":1,\"en\":\"ok\"}}}]");
+        assertThat(completeness.missing(richOnly, mixed, seo("t", "t", "d")))
+                .containsExactly("sections[3].data.body.vi");
+    }
 }

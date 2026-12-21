@@ -111,5 +111,9 @@ class QuizRequestParserTest {
     void unknownPropertiesAreIgnoredAndANonObjectBodyIsRefused() {
         assertThat(parse("{\"nonsense\":1}").aiLevel()).isEqualTo(Answer.absent());
         assertThat(refused("[1]").errors()).containsEntry("body", "onboarding.field.wrongType");
+        assertThat(catchThrowableOfType(InvalidOnboardingRequest.class, () -> QuizRequestParser.parse(null)).errors())
+                .containsEntry("body", "onboarding.field.wrongType");
+        assertThat(refused("{\"purposes\":[\"bogus\"]}").errors())
+                .containsEntry("purposes", "onboarding.field.unknownValue");
     }
 }

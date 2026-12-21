@@ -8,7 +8,7 @@ import { WalletBadge } from '../features/credits/WalletBadge';
 import { NotificationBell } from '../features/notifications/NotificationBell';
 import { RunTray } from '../features/runHistory/RunTray';
 import type { Theme } from './useTheme';
-import { UserMenu } from './UserMenu';
+import { UserMenu } from './user-menu/UserMenu';
 import './Topbar.css';
 
 interface TopbarProps {

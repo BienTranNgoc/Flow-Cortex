@@ -149,4 +149,17 @@ class MemoryProjectorTest {
 
         assertThat(MemoryProjector.project(run("Script", input, script))).isEmpty();
     }
+
+    @Test
+    void handlesNullWorkflowNameNullOutputsNullStepFinishedAtAndSurrogateBoundary() {
+        String withSurrogate = "a".repeat(MemoryProjector.TITLE_MAX - 1) + "\uD83D\uDE00";
+        Step nullFinished = new Step(UUID.randomUUID(), 1, "echo", "inline", "completed", "ok", null, null);
+
+        Entry entryWithFallback = MemoryProjector.project(run(null, nullFinished)).getFirst();
+        assertThat(entryWithFallback.title()).isEmpty();
+        assertThat(entryWithFallback.resultAt()).isEqualTo(FINISHED);
+
+        Entry cutTitle = MemoryProjector.project(run(withSurrogate, nullFinished)).getFirst();
+        assertThat(cutTitle.title()).isEqualTo("a".repeat(MemoryProjector.TITLE_MAX - 1));
+    }
 }

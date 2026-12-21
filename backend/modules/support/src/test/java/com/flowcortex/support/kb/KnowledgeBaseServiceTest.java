@@ -3,6 +3,8 @@ package com.flowcortex.support.kb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,16 +12,23 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.support.kb.KnowledgeBaseService.ArticleDraft;
+import com.flowcortex.support.kb.KnowledgeBaseService.ScoredArticle;
+import com.flowcortex.support.kb.KnowledgeBaseService.SearchHit;
 import com.flowcortex.support.web.SupportProblemException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 class KnowledgeBaseServiceTest {
 
@@ -250,6 +259,87 @@ class KnowledgeBaseServiceTest {
         UUID id = UUID.randomUUID();
 
         assertProblem(() -> service.adminArticle(id), HttpStatus.NOT_FOUND, "article-not-found");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void searchScoresTitleHigherThanBodyAndSortsByScoreThenTitle() throws Exception {
+        ResultSet rs1 = mock(ResultSet.class);
+        when(rs1.getString("slug")).thenReturn("body-match");
+        when(rs1.getString("title")).thenReturn("Huong dan");
+        when(rs1.getString("body")).thenReturn("Body");
+        when(rs1.getString("search_text")).thenReturn("huong dan nap credit");
+        when(rs1.getString("group_name")).thenReturn("Credit");
+
+        ResultSet rs2 = mock(ResultSet.class);
+        when(rs2.getString("slug")).thenReturn("title-match");
+        when(rs2.getString("title")).thenReturn("Nap credit nhanh");
+        when(rs2.getString("body")).thenReturn("Body 2");
+        when(rs2.getString("search_text")).thenReturn("nap credit nhanh");
+        when(rs2.getString("group_name")).thenReturn("Credit");
+
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+            RowMapper<ScoredArticle> mapper = inv.getArgument(1);
+            return List.of(mapper.mapRow(rs1, 0), mapper.mapRow(rs2, 1));
+        });
+
+        List<SearchHit> hits = service.searchHits("nap credit xyz", 1);
+
+        assertThat(hits).containsExactly(new SearchHit("title-match", "Nap credit nhanh", "Credit"));
+        assertThat(KnowledgeBaseService.score(List.of("nap", "credit", "missing"), "Nap", "nap credit")).isEqualTo(3);
+    }
+
+    @Test
+    void renameGroupAndDeleteGroupHandleMissingAndConflicts() {
+        UUID missing = UUID.randomUUID();
+        assertProblem(() -> service.renameGroup(missing, "X"), HttpStatus.NOT_FOUND, "group-not-found");
+        assertProblem(() -> service.deleteGroup(missing), HttpStatus.NOT_FOUND, "group-not-found");
+
+        when(groups.findById(credit.getId())).thenReturn(Optional.of(credit));
+        when(groups.existsByNameAndIdNot("Taken", credit.getId())).thenReturn(true);
+        assertProblem(() -> service.renameGroup(credit.getId(), "Taken"), HttpStatus.CONFLICT, "group-name-taken");
+
+        doThrow(new DataIntegrityViolationException("fk")).when(groups).flush();
+        assertProblem(() -> service.deleteGroup(credit.getId()), HttpStatus.CONFLICT, "group-not-empty");
+    }
+
+    @Test
+    void updateArticleRefusesTakenSlugByAnotherArticle() {
+        Article own = article(account, "a", null);
+        when(articles.findById(own.getId())).thenReturn(Optional.of(own));
+        when(groups.existsById(account.getId())).thenReturn(true);
+        when(articles.existsBySlugAndIdNot("taken", own.getId())).thenReturn(true);
+
+        assertProblem(() -> service.updateArticle(own.getId(), draft(account, "taken", null)), HttpStatus.CONFLICT,
+                "slug-taken");
+    }
+
+    @Test
+    void constraintViolationsDuringSaveMapToDomainProblemsAndRethrowUnknown() {
+        when(groups.existsById(account.getId())).thenReturn(true);
+        when(articles.saveAndFlush(any()))
+                .thenThrow(constraint("support_article_slug_key"))
+                .thenThrow(constraint("uq_support_article_featured_position"))
+                .thenThrow(new DataIntegrityViolationException("other"));
+
+        assertProblem(() -> service.createArticle(draft(account, "s1", null)), HttpStatus.CONFLICT, "slug-taken");
+        assertProblem(() -> service.createArticle(draft(account, "s2", 1)), HttpStatus.CONFLICT,
+                "featured-position-taken");
+        assertThatThrownBy(() -> service.createArticle(draft(account, "s3", null)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        when(groups.saveAndFlush(any()))
+                .thenThrow(constraint("support_topic_group_name_key"))
+                .thenThrow(constraint("other_constraint"));
+
+        assertProblem(() -> service.createGroup("G1"), HttpStatus.CONFLICT, "group-name-taken");
+        assertThatThrownBy(() -> service.createGroup("G2"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private static DataIntegrityViolationException constraint(String name) {
+        return new DataIntegrityViolationException("conflict",
+                new ConstraintViolationException("conflict", new SQLException(), name));
     }
 
     private static Article article(TopicGroup group, String slug, Integer position) {

@@ -10,7 +10,14 @@ const LIST = (chatEnabled = true): Handler => ({
   status: 200,
   body: {
     chatEnabled,
-    items: [{ id: 'c1', title: 'Launch video', lastActivityAt: '2026-11-07T10:00:00Z', createdAt: '2026-11-07T09:00:00Z' }],
+    items: [
+      {
+        id: 'c1',
+        title: 'Launch video',
+        lastActivityAt: '2026-11-07T10:00:00Z',
+        createdAt: '2026-11-07T09:00:00Z',
+      },
+    ],
   },
 });
 
@@ -55,6 +62,36 @@ describe('ChatPage', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('shows the title, folder and attached file when an unpinned conversation is opened by URL', async () => {
+    stubApi({
+      'GET /api/v1/chat/conversations': { status: 200, body: { chatEnabled: true, items: [] } },
+      'GET /api/v1/chat/conversations/c1': {
+        status: 200,
+        body: { id: 'c1', title: 'Launch video', pinned: false, folderId: 'f1' },
+      },
+      'GET /api/v1/chat/folders': {
+        status: 200,
+        body: { items: [{ id: 'f1', name: 'Archive', conversationCount: 1 }] },
+      },
+      'GET /api/v1/chat/conversations/c1/messages': MESSAGES([
+        {
+          id: 'm1',
+          seq: 1,
+          role: 'user',
+          kind: 'text',
+          body: 'Make a video',
+          status: 'done',
+          payload: { attachments: [{ uploadId: 'u1', fileName: 'product.png' }] },
+        },
+      ]),
+    });
+    renderChat();
+
+    const heading = await screen.findByRole('heading', { name: 'Launch video' });
+    expect(heading.parentElement).toHaveTextContent('Archive');
+    expect(await screen.findByText('product.png')).toBeInTheDocument();
+  });
+
   it('shows the quota message and the resume time under the composer and keeps the text', async () => {
     stubApi({
       'GET /api/v1/chat/conversations': LIST(),
@@ -94,7 +131,6 @@ describe('ChatPage', () => {
     await screen.findByText('Hi');
     expect(screen.queryByText('Assistant')).not.toBeInTheDocument();
   });
-
 });
 
 describe('ChatPage loading states', () => {
@@ -132,7 +168,12 @@ describe('ChatPage new conversation', () => {
       'GET /api/v1/chat/conversations': LIST(),
       'POST /api/v1/chat/conversations': {
         status: 201,
-        body: { id: 'c9', title: 'Hi', lastActivityAt: '2026-11-07T10:00:00Z', createdAt: '2026-11-07T10:00:00Z' },
+        body: {
+          id: 'c9',
+          title: 'Hi',
+          lastActivityAt: '2026-11-07T10:00:00Z',
+          createdAt: '2026-11-07T10:00:00Z',
+        },
       },
     });
     const { queryClient } = renderRoute(
@@ -166,7 +207,12 @@ describe('ChatPage New button', () => {
       'GET /api/v1/chat/conversations/c1/messages': MESSAGES(),
       'POST /api/v1/chat/conversations': {
         status: 201,
-        body: { id: 'c9', title: 'New chat', lastActivityAt: '2026-11-07T10:00:00Z', createdAt: '2026-11-07T10:00:00Z' },
+        body: {
+          id: 'c9',
+          title: 'New chat',
+          lastActivityAt: '2026-11-07T10:00:00Z',
+          createdAt: '2026-11-07T10:00:00Z',
+        },
       },
     });
     const { queryClient } = renderRoute(
@@ -324,14 +370,22 @@ describe('HomePrompt', () => {
     const calls = stubApi({
       'POST /api/v1/chat/conversations': {
         status: 201,
-        body: { id: 'c9', title: 'Hi', lastActivityAt: '2026-11-07T10:00:00Z', createdAt: '2026-11-07T10:00:00Z' },
+        body: {
+          id: 'c9',
+          title: 'Hi',
+          lastActivityAt: '2026-11-07T10:00:00Z',
+          createdAt: '2026-11-07T10:00:00Z',
+        },
       },
     });
     renderRoute('/', '/', <HomePrompt />, <Route path="/chat/:id" element={<p>opened chat</p>} />);
 
     const send = screen.getByRole('button', { name: 'Start chat' });
     expect(send).toBeDisabled();
-    await userEvent.type(screen.getByRole('textbox', { name: 'What do you want to create?' }), 'a ad video');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'What do you want to create?' }),
+      'a ad video',
+    );
     await userEvent.click(send);
 
     expect(await screen.findByText('opened chat')).toBeInTheDocument();

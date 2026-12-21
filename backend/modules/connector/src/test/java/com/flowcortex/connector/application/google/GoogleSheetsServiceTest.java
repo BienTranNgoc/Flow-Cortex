@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -217,5 +218,59 @@ class GoogleSheetsServiceTest {
                 .isInstanceOfSatisfying(ConnectorException.class,
                         ex -> assertThat(ex.reason()).isEqualTo(Reason.USAGE_DISABLED));
         verifyNoInteractions(api);
+    }
+
+    @Test
+    void defensiveParsingHandlesMalformedRowsAndMissingFieldsAndErrors() {
+        tokenIssued();
+        when(api.driveList(eq(TOKEN), anyString(), anyString(), anyInt(), any())).thenReturn(ok(Map.of(
+                "files", List.of(
+                        "not-a-map",
+                        Map.of("name", "no-id"),
+                        Map.of("id", "s3", "modifiedTime", "not-a-time", "owners", List.of()),
+                        Map.of("id", "s4", "owners", List.of("not-a-map"))))));
+
+        SpreadsheetPage page = sheets.listSpreadsheets(member, "   ", 10, null);
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.items().get(0).name()).isEmpty();
+        assertThat(page.items().get(0).modifiedAt()).isNull();
+        assertThat(page.items().get(0).ownerEmail()).isNull();
+        assertThat(page.items().get(1).ownerEmail()).isNull();
+
+        when(api.driveList(anyString(), anyString(), anyString(), anyInt(), any()))
+                .thenReturn(new Reply(500, Map.of(), null, null));
+        assertThatThrownBy(() -> sheets.listSpreadsheets(member, null, 10, null))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.UPSTREAM_UNAVAILABLE));
+
+        when(api.sheetsGet(TOKEN, "1SheetAbc")).thenReturn(ok(Map.of(
+                "sheets", List.of(
+                        "bad",
+                        Map.of("other", 1),
+                        Map.of("properties", Map.of("sheetId", "bad"))))));
+        Tabs tabs = sheets.listTabs(member, "1SheetAbc");
+        assertThat(tabs.title()).isEmpty();
+        assertThat(tabs.tabs()).containsExactly(new Tab(0, "", 0, 0));
+
+        when(api.sheetsGet(TOKEN, "1SheetAbc")).thenReturn(ok(Map.of()));
+        assertThat(sheets.listTabs(member, "1SheetAbc").tabs()).isEmpty();
+
+        List<Object> rowWithNull = new java.util.ArrayList<>();
+        rowWithNull.add("A");
+        rowWithNull.add(null);
+        when(api.valuesGet(TOKEN, "1SheetAbc", "'Leads'!A1:Z5")).thenReturn(ok(Map.of(
+                "values", List.of("not-a-list", rowWithNull))));
+        Preview preview = sheets.preview(member, "1SheetAbc", "Leads", null, 5, false);
+        assertThat(preview.rows()).hasSize(2);
+
+        when(api.valuesGet(TOKEN, "1SheetAbc", "'Leads'!A1:Z6")).thenReturn(new Reply(404, Map.of(), null, null));
+        assertThatThrownBy(() -> sheets.preview(member, "1SheetAbc", "Leads", null, 5, true))
+                .isInstanceOf(ConnectorException.class);
+
+        List<String> inputRow = new java.util.ArrayList<>();
+        inputRow.add(null);
+        when(api.valuesAppend(eq(TOKEN), eq("1SheetAbc"), eq("'Leads'"), anyList())).thenReturn(ok(Map.of()));
+        assertThat(sheets.appendRows(member, "1SheetAbc", "Leads", List.of(inputRow)))
+                .isEqualTo(new AppendResult("", 0));
     }
 }

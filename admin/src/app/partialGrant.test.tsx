@@ -25,7 +25,7 @@ describe('a partial grant', () => {
     window.history.pushState({}, '', '/sms-outbox');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Operations dashboard' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/dashboard');
     expect(screen.queryByRole('link', { name: /SMS Outbox/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Runs/ })).toBeInTheDocument();

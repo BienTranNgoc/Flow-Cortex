@@ -258,6 +258,17 @@ class ConversationController {
                 created.first().assistantMessageId());
     }
 
+    @Operation(operationId = "getChatConversation")
+    @ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "404", description = "chat-conversation-not-found",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ConversationView get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return store.find(caller.require(jwt).id(), id).map(ConversationView::of)
+                .orElseThrow(ChatProblemException::conversationNotFound);
+    }
+
     @Operation(operationId = "renameChatConversation")
     @ApiResponse(responseCode = "200")
     @ApiResponse(responseCode = "400", description = "validation-failed",

@@ -45,9 +45,10 @@ class WorkflowUsageImpl implements WorkflowUsage {
     @Override
     @Transactional(readOnly = true)
     public PageView<AdminWorkflowRow> listWorkflows(AdminWorkflowFilter filter, int page, int size) {
-        List<WorkflowRow> rows = queries.pageWorkflows(filter, page, size);
+        Instant since = clock.instant().minus(RECENT);
+        List<WorkflowRow> rows = queries.pageWorkflows(filter, page, size, since);
         long total = queries.countWorkflows(filter);
-        return new PageView<>(toRows(rows), page, size, total);
+        return new PageView<>(toRows(rows, since), page, size, total);
     }
 
     @Override
@@ -60,7 +61,7 @@ class WorkflowUsageImpl implements WorkflowUsage {
     public WorkflowReportView report(UUID workflowId) {
         WorkflowRow workflow = queries.findWorkflow(workflowId)
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
-        AdminWorkflowRow row = toRows(List.of(workflow)).get(0);
+        AdminWorkflowRow row = toRows(List.of(workflow), clock.instant().minus(RECENT)).get(0);
         Map<String, Long> stored = queries.statusCounts(workflowId);
         Map<String, Long> counts = new LinkedHashMap<>();
         for (RunStatus status : RunStatus.values()) {
@@ -90,11 +91,25 @@ class WorkflowUsageImpl implements WorkflowUsage {
                 today, days);
     }
 
-    private List<AdminWorkflowRow> toRows(List<WorkflowRow> rows) {
+    @Override
+    @Transactional(readOnly = true)
+    public List<DayCount> dailyRunsAll(int days) {
+        LocalDate today = today();
+        return DailySeries.fill(
+                queries.dailyCountsAll(DailySeries.windowStart(today, days), DailySeries.ZONE),
+                today, days);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Long> runStatusCounts() {
+        return queries.statusCountsAll();
+    }
+
+    private List<AdminWorkflowRow> toRows(List<WorkflowRow> rows, Instant since) {
         if (rows.isEmpty()) {
             return List.of();
         }
-        Instant since = clock.instant().minus(RECENT);
         Map<UUID, RunAggregate> aggregates = queries.runAggregates(rows.stream().map(WorkflowRow::id).toList(), since);
         Map<UUID, String> emails = userDirectory.findEmailsByIds(rows.stream().map(WorkflowRow::ownerId).distinct().toList());
         return rows.stream().map(row -> {

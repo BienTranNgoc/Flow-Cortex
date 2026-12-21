@@ -110,4 +110,15 @@ class BaseUrlPinTest {
     void aNullTargetIsRefused() {
         assertThat(BaseUrlPin.allows(NOTION, null)).isFalse();
     }
+
+    @Test
+    void additionalEdgeCasesInNormalizeAndAllows() {
+        assertThat(BaseUrlPin.normalize("https://api.example.com:0/x")).isEmpty();
+        assertThat(BaseUrlPin.normalize("https://sub.localhost/x")).isEmpty();
+        assertThat(BaseUrlPin.normalize("https://.example.com/x")).isEmpty();
+        assertThat(BaseUrlPin.normalize("https:///no-host")).isEmpty();
+
+        assertThat(BaseUrlPin.allows("not a uri", "https://api.notion.com/v1")).isFalse();
+        assertThat(BaseUrlPin.allows(NOTION, "https:///v1/pages")).isFalse();
+    }
 }

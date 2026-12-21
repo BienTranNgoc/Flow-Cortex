@@ -144,6 +144,33 @@ class ChatFolderIT extends ChatItSupport {
     }
 
     @Test
+    void readsConversationInAFolderByIdAndHidesItFromOtherMembers() {
+        UserView owner = member("folder-detail");
+        String token = login(owner.email());
+        String otherToken = login(member("folder-detail-other").email());
+        UUID folder = create(token, "Archive").getBody().id();
+        UUID id = conversation(owner.id(), "Archived");
+        move(token, id, folder);
+
+        ResponseEntity<Item> detail = restTemplate.exchange(BASE + "/" + id, HttpMethod.GET,
+                new HttpEntity<>(bearer(token)), Item.class);
+        assertThat(detail.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(detail.getBody()).satisfies(item -> {
+            assertThat(item.id()).isEqualTo(id);
+            assertThat(item.title()).isEqualTo("Archived");
+            assertThat(item.folderId()).isEqualTo(folder);
+            assertThat(item.pinned()).isFalse();
+        });
+
+        for (UUID hidden : List.of(id, UUID.randomUUID())) {
+            ResponseEntity<Problem> missing = restTemplate.exchange(BASE + "/" + hidden, HttpMethod.GET,
+                    new HttpEntity<>(bearer(otherToken)), Problem.class);
+            assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(missing.getBody().type()).isEqualTo(PROBLEMS.resolve("chat-conversation-not-found"));
+        }
+    }
+
+    @Test
     void aConversationMovesIntoAFolderAndBackToRecent() {
         UserView owner = member("folder-move");
         String token = login(owner.email());

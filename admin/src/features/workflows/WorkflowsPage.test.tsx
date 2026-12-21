@@ -36,6 +36,13 @@ afterEach(() => {
 });
 
 describe('WorkflowsPage', () => {
+  it('labels an unshared workflow without assuming its exact visibility', async () => {
+    stubApi({ [LIST_PATH]: page([workflow({ shared: false })]) });
+    renderRoute('/workflows', '/workflows', <WorkflowsPage />);
+
+    expect(await screen.findByText('Not public')).toBeInTheDocument();
+  });
+
   it('filters by status and by name, and clears both', async () => {
     const calls = stubApi({ [LIST_PATH]: page([workflow()]) });
     renderRoute('/workflows', '/workflows', <WorkflowsPage />);

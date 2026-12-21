@@ -149,7 +149,7 @@
   gap: 1rem;
   flex: 1;
   width: 100%;
-  max-width: 72rem;
+  max-width: 86rem;
   min-width: 0;
   margin-inline: auto;
   padding: 1rem;
@@ -196,7 +196,7 @@
 
   .legal-main {
     flex: 1 1 auto;
-    max-width: 48rem;
+    max-width: 1120px;
   }
 }
 

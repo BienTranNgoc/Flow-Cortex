@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.application.vendor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,5 +44,12 @@ class VendorRequestKeyTest {
     @Test
     void theKeyIsSixtyFourLowercaseHexCharacters() {
         assertThat(VendorRequestKey.of(CAPABILITY, PROFILE, Map.of("prompt", "a cat"))).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void throwsWhenPayloadCannotBeSerialized() {
+        assertThatThrownBy(() -> VendorRequestKey.of(CAPABILITY, PROFILE, Map.of("bad", new Object())))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Cannot derive the vendor request key");
     }
 }

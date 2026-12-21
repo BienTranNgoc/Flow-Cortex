@@ -31,7 +31,24 @@
   color: var(--green);
 }
 
+.two-factor-enabled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.two-factor-enabled__details {
+  min-width: 0;
+}
+
+.two-factor-enabled__details > :last-child {
+  margin-bottom: 0;
+}
+
 .two-factor-note {
+  display: block;
   margin: 0 0 0.75rem;
   color: var(--ink-3);
   font-size: 0.9rem;
@@ -86,6 +103,7 @@
 }
 
 .two-factor-copied {
+  display: block;
   min-height: 1.25rem;
   margin: 0.5rem 0 0.75rem;
   color: var(--green);
@@ -189,6 +207,10 @@
 }
 
 @media (max-width: 480px) {
+  .two-factor-enabled .two-factor-actions {
+    width: 100%;
+  }
+
   .two-factor-actions button,
   .two-factor-actions .cortex-btn--danger {
     width: 100%;

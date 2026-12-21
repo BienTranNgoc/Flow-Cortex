@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.onboarding.domain.ProgressPatch;
+import com.flowcortex.onboarding.domain.StoredAnswers;
 import com.flowcortex.onboarding.infrastructure.OnboardingRecord;
 import com.flowcortex.onboarding.infrastructure.OnboardingRepository;
 import com.flowcortex.shared.web.ConflictException;
@@ -20,6 +21,7 @@ import com.flowcortex.workflow.api.CompletedRuns;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -182,5 +184,127 @@ class OnboardingServiceTest {
 
         assertThatThrownBy(() -> service(true).completeBuilder(userId, JSON.readTree("{\"reason\":\"later\"}")))
                 .isInstanceOf(UnprocessableEntityException.class);
+    }
+
+    @Test
+    void statusReportsCompletedWhenCompletedAtIsPresent() {
+        OnboardingRecord record = new OnboardingRecord(StoredAnswers.empty(), NOW, progress("{}"), progress("{}"), null);
+        when(repository.find(userId)).thenReturn(Optional.of(record));
+
+        OnboardingService.Status status = service(true).status(userId, Locale.ENGLISH);
+
+        assertThat(status.completed()).isTrue();
+    }
+
+    @Test
+    void submitQuizMarksCompletedWhenFinishingAndLeavesUncompletedOtherwise() {
+        when(repository.findForUpdate(userId)).thenReturn(Optional.of(OnboardingRecord.empty()));
+        when(repository.markCompleted(userId, NOW)).thenReturn(NOW);
+
+        OnboardingService.QuizSaved finished = service(true).submitQuiz(userId, JSON.readTree("{\"finished\":true}"));
+        assertThat(finished.completed()).isTrue();
+        assertThat(finished.completedAt()).isEqualTo(NOW);
+        assertThat(finished.skipped()).isFalse();
+
+        OnboardingService.QuizSaved partial = service(true).submitQuiz(userId, JSON.readTree("{\"source\":\"google\"}"));
+        assertThat(partial.completed()).isFalse();
+        assertThat(partial.completedAt()).isNull();
+
+        OnboardingService.QuizSaved skipped = service(true).submitQuiz(userId, JSON.readTree("{\"skipped\":true}"));
+        assertThat(skipped.completed()).isTrue();
+        assertThat(skipped.skipped()).isTrue();
+    }
+
+    @Test
+    void submitQuizThrowsWhenLockedRowIsMissing() {
+        when(repository.findForUpdate(userId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service(true).submitQuiz(userId, JSON.readTree("{\"source\":\"google\"}")))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void saveProgressStampsCompletionWhenFinishingWriteSucceeds() {
+        ObjectNode written = progress("{\"v\":2,\"finishedAt\":\"2026-11-10T09:00:00Z\"}");
+        when(repository.writeProgress(eq(userId), any(), eq(true), eq(false), eq(NOW)))
+                .thenReturn(Optional.of(written));
+        when(repository.markCompleted(userId, NOW)).thenReturn(NOW);
+
+        OnboardingService.ProgressSaved saved = service(true).saveProgress(userId, JSON.readTree("{\"finished\":true}"));
+
+        assertThat(saved.progress()).isEqualTo(written);
+        assertThat(saved.completedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void alreadyFinishedConflictsWhenVersionDiffersOrFinishedAtIsNull() {
+        when(repository.writeProgress(eq(userId), any(), anyBoolean(), anyBoolean(), any()))
+                .thenReturn(Optional.empty());
+
+        when(repository.readProgress(userId)).thenReturn(progress("{\"v\":1,\"finishedAt\":\"2026-11-10T08:00:00Z\"}"));
+        assertThatThrownBy(() -> service(true).saveProgress(userId, JSON.readTree("{\"finished\":true}")))
+                .isInstanceOf(ConflictException.class);
+
+        when(repository.readProgress(userId)).thenReturn(progress("{\"v\":2}"));
+        assertThatThrownBy(() -> service(true).saveProgress(userId, JSON.readTree("{\"finished\":true}")))
+                .isInstanceOf(ConflictException.class);
+
+        when(repository.readProgress(userId)).thenReturn(progress("{\"v\":2,\"finishedAt\":null}"));
+        assertThatThrownBy(() -> service(true).saveProgress(userId, JSON.readTree("{\"finished\":true}")))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void resultBuildsRecommendationForEmptyAndCompletedRecords() {
+        when(repository.find(userId)).thenReturn(Optional.empty());
+        OnboardingService.Result emptyResult = service(true).result(userId);
+        assertThat(emptyResult.completed()).isFalse();
+        assertThat(emptyResult.aiLevel()).isNull();
+
+        StoredAnswers answers = new StoredAnswers(List.of("automation"), "google", "builder", List.of("tech"),
+                List.of("text"), "team");
+        OnboardingRecord completed = new OnboardingRecord(answers, NOW, progress("{}"), progress("{}"), null);
+        when(repository.find(userId)).thenReturn(Optional.of(completed));
+
+        OnboardingService.Result populated = service(true).result(userId);
+        assertThat(populated.completed()).isTrue();
+        assertThat(populated.aiLevel()).isEqualTo("builder");
+        assertThat(populated.recommendation().industry()).isEqualTo("tech");
+        assertThat(populated.recommendation().usageType()).isEqualTo("team");
+    }
+
+    @Test
+    void resetDelegatesToRepository() {
+        service(true).reset(userId);
+
+        verify(repository).reset(userId, NOW);
+    }
+
+    @Test
+    void saveBuilderProgressMergesStateAndRefusesNullBody() {
+        when(repository.findForUpdate(userId)).thenReturn(Optional.of(OnboardingRecord.empty()));
+
+        OnboardingService.Builder saved = service(true)
+                .saveBuilderProgress(userId, JSON.readTree("{\"state\":{\"step\":2}}"));
+        assertThat(saved.state().get("step").intValue()).isEqualTo(2);
+        assertThat(saved.completedAt()).isNull();
+        verify(repository).writeBuilderState(eq(userId), eq(saved.state()), eq(NOW));
+
+        assertThatThrownBy(() -> service(true).saveBuilderProgress(userId, null))
+                .isInstanceOf(UnprocessableEntityException.class);
+    }
+
+    @Test
+    void completeBuilderStampsFirstCompletionWithReason() {
+        when(repository.findForUpdate(userId)).thenReturn(Optional.of(OnboardingRecord.empty()));
+        ObjectNode finalState = progress("{\"reason\":\"skipped\"}");
+        when(repository.completeBuilder(eq(userId), eq(finalState), eq(NOW)))
+                .thenReturn(completedBuilder(finalState, NOW));
+
+        OnboardingService.Builder completed = service(true)
+                .completeBuilder(userId, JSON.readTree("{\"reason\":\"skipped\"}"));
+
+        assertThat(completed.state()).isEqualTo(finalState);
+        assertThat(completed.completedAt()).isEqualTo(NOW);
     }
 }

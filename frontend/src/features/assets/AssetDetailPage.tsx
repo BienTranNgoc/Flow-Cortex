@@ -16,80 +16,86 @@ import { useAssetActions, type Notice } from './hooks/useAssetActions';
 import { useAsset } from './hooks/useAssetQueries';
 import './assets.css';
 
-function Details({ asset }: Readonly<{ asset: AssetItemResponse }>) {
+function Details({ asset, onTags }: Readonly<{ asset: AssetItemResponse; onTags: () => void }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   return (
-    <dl className="assets-details" aria-label={t('assets.detail.info')}>
-      <div>
-        <dt>{t('assets.detail.fields.title')}</dt>
-        <dd>{asset.title}</dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.kind')}</dt>
-        <dd>{t(`assets.kind.${asset.kind}`)}</dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.mime')}</dt>
-        <dd>{asset.mimeType}</dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.size')}</dt>
-        <dd className="assets-num">{formatBytes(asset.bytes, locale)}</dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.created')}</dt>
-        <dd className="assets-num">
-          <time dateTime={asset.createdAt}>{formatWhen(asset.createdAt, locale)}</time>
-        </dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.source')}</dt>
-        <dd>{t(`assets.detail.source.${asset.source}`)}</dd>
-      </div>
-      <div>
-        <dt>{t('assets.detail.fields.tags')}</dt>
-        <dd>
-          {asset.tags.length === 0 ? (
-            t('assets.detail.noTags')
-          ) : (
-            <ul className="assets-chips">
-              {asset.tags.map((tag) => (
-                <li key={tag} className="assets-chip">
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </div>
-      {(asset.runId || asset.workflowId) && (
+    <section className="assets-details">
+      <h2>{t('assets.detail.info')}</h2>
+      <dl className="assets-details__list">
         <div>
-          <dt>{t('assets.detail.fields.origin')}</dt>
-          <dd className="assets-details__links">
-            {asset.runId && (
-              <Link
-                className="action-link"
-                to={
-                  asset.workflowId
-                    ? `/workflows/${asset.workflowId}/runs/${asset.runId}`
-                    : `/runs/${asset.runId}`
-                }
-              >
-                {t('assets.detail.openRun')}
-              </Link>
-            )}
-            {asset.workflowId && (
-              <Link className="action-link" to={`/workflows/${asset.workflowId}`}>
-                {asset.workflowName
-                  ? t('assets.detail.openWorkflow', { name: asset.workflowName })
-                  : t('assets.detail.openWorkflowPlain')}
-              </Link>
-            )}
+          <dt>{t('assets.detail.fields.title')}</dt>
+          <dd>{asset.title}</dd>
+        </div>
+        <div>
+          <dt>{t('assets.detail.fields.kind')}</dt>
+          <dd>{t(`assets.kind.${asset.kind}`)}</dd>
+        </div>
+        <div>
+          <dt>{t('assets.detail.fields.mime')}</dt>
+          <dd>{asset.mimeType}</dd>
+        </div>
+        <div>
+          <dt>{t('assets.detail.fields.size')}</dt>
+          <dd className="assets-num">{formatBytes(asset.bytes, locale)}</dd>
+        </div>
+        <div>
+          <dt>{t('assets.detail.fields.created')}</dt>
+          <dd className="assets-num">
+            <time dateTime={asset.createdAt}>{formatWhen(asset.createdAt, locale)}</time>
           </dd>
         </div>
-      )}
-    </dl>
+        <div>
+          <dt>{t('assets.detail.fields.source')}</dt>
+          <dd>{t(`assets.detail.source.${asset.source}`)}</dd>
+        </div>
+        <div className="assets-details__tags">
+          <dt>{t('assets.detail.fields.tags')}</dt>
+          <dd>
+            {asset.tags.length === 0 ? (
+              t('assets.detail.noTags')
+            ) : (
+              <ul className="assets-chips">
+                {asset.tags.map((tag) => (
+                  <li key={tag} className="assets-chip">
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="assets-link-button" onClick={onTags}>
+              {t('assets.actions.tags')}
+            </button>
+          </dd>
+        </div>
+        {(asset.runId || asset.workflowId) && (
+          <div className="assets-details__origin">
+            <dt>{t('assets.detail.fields.origin')}</dt>
+            <dd className="assets-details__links">
+              {asset.runId && (
+                <Link
+                  className="action-link"
+                  to={
+                    asset.workflowId
+                      ? `/workflows/${asset.workflowId}/runs/${asset.runId}`
+                      : `/runs/${asset.runId}`
+                  }
+                >
+                  {t('assets.detail.openRun')}
+                </Link>
+              )}
+              {asset.workflowId && (
+                <Link className="action-link" to={`/workflows/${asset.workflowId}`}>
+                  {asset.workflowName
+                    ? t('assets.detail.openWorkflow', { name: asset.workflowName })
+                    : t('assets.detail.openWorkflowPlain')}
+                </Link>
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
@@ -148,61 +154,65 @@ export function AssetDetailPage() {
   return (
     <div className="assets-page assets-detail">
       {back}
-      <PageHeading title={asset.title} />
-      <div className="assets-detail__actions">
-        <button
-          type="button"
-          className="assets-button"
-          aria-pressed={asset.favorite}
-          onClick={() => actions.toggleFavorite(asset)}
-        >
-          <Star aria-hidden="true" weight={asset.favorite ? 'fill' : 'regular'} />
-          {t(asset.favorite ? 'assets.actions.unfavorite' : 'assets.actions.favorite')}
-        </button>
-        <button
-          type="button"
-          className="assets-button"
-          onClick={() => setDialog({ kind: 'rename', asset })}
-        >
-          <PencilSimple aria-hidden="true" />
-          {t('assets.actions.rename')}
-        </button>
-        <button
-          type="button"
-          className="assets-button"
-          onClick={() => setDialog({ kind: 'tags', asset })}
-        >
-          <Tag aria-hidden="true" />
-          {t('assets.actions.tags')}
-        </button>
-        <button
-          type="button"
-          className="assets-button"
-          disabled={asset.missing}
-          aria-describedby={asset.missing ? 'assets-download-reason' : undefined}
-          onClick={() => actions.download(asset)}
-        >
-          <DownloadSimple aria-hidden="true" />
-          {t('assets.actions.download')}
-        </button>
-        <button
-          type="button"
-          className="assets-button assets-button--danger"
-          onClick={() => setDialog({ kind: 'trash', asset })}
-        >
-          <Trash aria-hidden="true" />
-          {t('assets.actions.trash')}
-        </button>
-      </div>
+      <PageHeading
+        title={asset.title}
+        actions={
+          <div className="assets-detail__actions">
+            <button
+              type="button"
+              className={`assets-button${asset.favorite ? ' assets-button--favorite' : ''}`}
+              aria-pressed={asset.favorite}
+              onClick={() => actions.toggleFavorite(asset)}
+            >
+              <Star aria-hidden="true" weight={asset.favorite ? 'fill' : 'regular'} />
+              {t(asset.favorite ? 'assets.actions.unfavorite' : 'assets.actions.favorite')}
+            </button>
+            <button
+              type="button"
+              className="assets-button"
+              onClick={() => setDialog({ kind: 'rename', asset })}
+            >
+              <PencilSimple aria-hidden="true" />
+              {t('assets.actions.rename')}
+            </button>
+            <button
+              type="button"
+              className="assets-button"
+              onClick={() => setDialog({ kind: 'tags', asset })}
+            >
+              <Tag aria-hidden="true" />
+              {t('assets.actions.tags')}
+            </button>
+            <button
+              type="button"
+              className="assets-button assets-button--primary"
+              disabled={asset.missing}
+              aria-describedby={asset.missing ? 'assets-download-reason' : undefined}
+              onClick={() => actions.download(asset)}
+            >
+              <DownloadSimple aria-hidden="true" />
+              {t('assets.actions.download')}
+            </button>
+            <button
+              type="button"
+              className="assets-button assets-button--danger"
+              onClick={() => setDialog({ kind: 'trash', asset })}
+            >
+              <Trash aria-hidden="true" />
+              {t('assets.actions.trash')}
+            </button>
+          </div>
+        }
+      />
       {asset.missing && (
         <p id="assets-download-reason" className="assets-notice">
           {t('assets.detail.downloadMissing')}
         </p>
       )}
       <div className="assets-notices">
-        <p role="status" className="assets-notice">
+        <output className="assets-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
-        </p>
+        </output>
         {notice?.tone === 'error' && (
           <p role="alert" className="assets-notice assets-notice--error">
             {notice.text}
@@ -211,7 +221,7 @@ export function AssetDetailPage() {
       </div>
       <div className="assets-detail__layout">
         <AssetViewer asset={asset} />
-        <Details asset={asset} />
+        <Details asset={asset} onTags={() => setDialog({ kind: 'tags', asset })} />
       </div>
       <AssetDialogs
         request={dialog}

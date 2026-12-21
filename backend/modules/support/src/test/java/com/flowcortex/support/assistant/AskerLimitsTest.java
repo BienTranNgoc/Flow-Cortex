@@ -114,6 +114,11 @@ class AskerLimitsTest {
                     .hasMessageContaining("FLOWCORTEX_SUPPORT_HASH_SECRET");
         }
         assertThat(new GuestKeys(properties(false), "").configured()).isFalse();
+        assertThat(new GuestKeys(properties(true), SECRET).configured()).isTrue();
+        assertThatThrownBy(() -> new GuestKeys(properties(false), "").guest("s", "127.0.0.1"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(GuestKeys.network(null)).isNull();
+        assertThat(GuestKeys.network("not:an:ipv6")).isEqualTo("not:an:ipv6");
     }
 
     static MinuteLimiter minuteLimiter(Clock clock) {

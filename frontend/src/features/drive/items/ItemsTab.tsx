@@ -22,7 +22,13 @@ import '../shared/DriveShared.css';
 import './DriveItems.css';
 
 /** The member's saved items, one content type at a time, with the suggestions from recent runs below. */
-export function ItemsTab({ kept, onKept }: { kept: ReadonlySet<string>; onKept: (suggestionId: string) => void }) {
+export function ItemsTab({
+  kept,
+  onKept,
+}: Readonly<{
+  kept: ReadonlySet<string>;
+  onKept: (suggestionId: string) => void;
+}>) {
   const { t } = useTranslation();
   const ids = useId();
   const locale = activeLocale();
@@ -44,7 +50,9 @@ export function ItemsTab({ kept, onKept }: { kept: ReadonlySet<string>; onKept: 
   const data = query.data;
   const pageEmptied = data !== undefined && data.items.length === 0 && data.total > 0;
   const shrinkTo =
-    pageEmptied && !query.isPlaceholderData ? pageAfterShrink(page, data.total, ITEMS_PAGE_SIZE) : page;
+    pageEmptied && !query.isPlaceholderData
+      ? pageAfterShrink(page, data.total, ITEMS_PAGE_SIZE)
+      : page;
   useEffect(() => {
     if (shrinkTo !== page) setPage(shrinkTo);
   }, [shrinkTo, page]);
@@ -133,14 +141,20 @@ export function ItemsTab({ kept, onKept }: { kept: ReadonlySet<string>; onKept: 
     // Earlier pages still hold items: this page is being left, not empty.
     body = <DriveLoading />;
   } else if (items.length === 0) {
-    body = <StatusBlock kind="empty" message={t('driveItems.empty.title')} action={{ label: addLabel, onClick: openAdd }} />;
+    body = (
+      <StatusBlock
+        kind="empty"
+        message={t('driveItems.empty.title')}
+        action={{ label: addLabel, onClick: openAdd }}
+      />
+    );
   } else {
     body = (
       <>
-        <p className="drive-items__total">
-          {t('driveItems.list.total', { count: query.data?.total ?? 0, n: formatNumber(query.data?.total ?? 0, locale) })}
-        </p>
-        <ul className="drive-grid" aria-busy={query.isPlaceholderData || undefined}>
+        <ul
+          className="drive-grid drive-items__list"
+          aria-busy={query.isPlaceholderData || undefined}
+        >
           {items.map((item) => (
             <ItemCard
               key={item.id}
@@ -148,16 +162,23 @@ export function ItemsTab({ kept, onKept }: { kept: ReadonlySet<string>; onKept: 
               onOpen={(opened) => setPreviewId(opened.id)}
               onEdit={setEditing}
               onDelete={setDeleting}
-              onRenew={() => void query.refetch()}
             />
           ))}
         </ul>
-        <Pagination
-          page={page}
-          total={query.data?.total ?? 0}
-          size={ITEMS_PAGE_SIZE}
-          onPage={setPage}
-        />
+        <div className="drive-items__footer">
+          <p className="drive-items__total">
+            {t('driveItems.list.total', {
+              count: query.data?.total ?? 0,
+              n: formatNumber(query.data?.total ?? 0, locale),
+            })}
+          </p>
+          <Pagination
+            page={page}
+            total={query.data?.total ?? 0}
+            size={ITEMS_PAGE_SIZE}
+            onPage={setPage}
+          />
+        </div>
       </>
     );
   }
@@ -206,9 +227,18 @@ export function ItemsTab({ kept, onKept }: { kept: ReadonlySet<string>; onKept: 
 
       <SuggestionsSection kept={kept} onKept={onKept} />
 
-      <TextItemForm open={adding && type === 'text'} onClose={() => setAdding(false)} onSaved={saved} />
+      <TextItemForm
+        open={adding && type === 'text'}
+        onClose={() => setAdding(false)}
+        onSaved={saved}
+      />
       {type !== 'text' && (
-        <UploadItemForm open={adding} contentType={type} onClose={() => setAdding(false)} onSaved={saved} />
+        <UploadItemForm
+          open={adding}
+          contentType={type}
+          onClose={() => setAdding(false)}
+          onSaved={saved}
+        />
       )}
       <EditItemDialog item={editing} onClose={() => setEditing(null)} onSaved={saved} />
       <PreviewDialog

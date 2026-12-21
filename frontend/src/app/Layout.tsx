@@ -6,8 +6,8 @@ import { AccountPreferencesSync } from './AccountPreferencesSync';
 import { Footer } from './Footer';
 import { NetworkStatus } from './NetworkStatus.tsx';
 import { routeFocusTarget } from './routeFocus';
-import { Sidebar } from './Sidebar';
-import { useIsDesktop, useSidebarMode } from './sidebarMode';
+import { Sidebar } from './sidebar/Sidebar';
+import { useIsDesktop, useSidebarMode } from './sidebar/sidebarMode';
 import { Topbar } from './Topbar';
 import { useTheme } from './useTheme';
 

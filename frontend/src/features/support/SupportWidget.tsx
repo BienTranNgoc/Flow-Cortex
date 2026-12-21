@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useReducer, useRef } from 'reac
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAccountLeft } from '../../app/AccountCacheReset';
 import { SupportLauncher } from './SupportLauncher';
+import { useSupportLauncherVisible } from './supportLauncherPrefs';
 import { SupportPanel } from './SupportPanel';
 import {
   CLOSED_PANEL,
@@ -45,6 +46,7 @@ function takePendingHelp(): string | null {
 export function SupportWidget() {
   const member = useAuthToken() !== null;
   const unread = useUnreadCount() > 0;
+  const [launcherVisible, setLauncherVisible] = useSupportLauncherVisible();
   useSupportStream();
   const [state, dispatch] = useReducer(supportPanelReducer, CLOSED_PANEL);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -91,13 +93,19 @@ export function SupportWidget() {
   return (
     <SupportPanelContext.Provider value={context}>
       <div className="support-widget">
-        <SupportLauncher
-          ref={launcherRef}
-          expanded={state.open}
-          unread={unread}
-          controls={state.open ? panelId : undefined}
-          onClick={() => (state.open ? close() : dispatch({ type: 'open' }))}
-        />
+        {(launcherVisible || state.open) && (
+          <SupportLauncher
+            ref={launcherRef}
+            expanded={state.open}
+            unread={unread}
+            controls={state.open ? panelId : undefined}
+            onClick={() => (state.open ? close() : dispatch({ type: 'open' }))}
+            onHide={() => {
+              close();
+              setLauncherVisible(false);
+            }}
+          />
+        )}
         {state.open && <SupportPanel id={panelId} onClose={close} />}
       </div>
     </SupportPanelContext.Provider>

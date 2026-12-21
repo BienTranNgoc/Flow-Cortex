@@ -43,4 +43,12 @@ class UnresolvedLegalItemsTest {
         assertThat(items.shouldWarn("legal-pricing")).isFalse();
         assertThat(items.shouldWarn("legal-terms")).isFalse();
     }
+
+    @Test
+    void defaultConstructorUsesSystemTicker() {
+        UnresolvedLegalItems defaultItems = new UnresolvedLegalItems();
+
+        assertThat(defaultItems.shouldWarn("legal-privacy")).isTrue();
+        assertThat(defaultItems.shouldWarn("legal-privacy")).isFalse();
+    }
 }

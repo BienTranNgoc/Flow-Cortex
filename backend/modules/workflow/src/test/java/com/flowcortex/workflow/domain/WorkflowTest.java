@@ -99,4 +99,25 @@ class WorkflowTest {
         assertThat(fork.isAllowFork()).isFalse();
         assertThat(fork.getForkCount()).isZero();
     }
+
+    @Test
+    void togglesModerationVersionPointerAndSystemOwnershipWork() {
+        assertThat(new Workflow().getId()).isNull();
+
+        UUID id = UUID.randomUUID();
+        UUID verId = UUID.randomUUID();
+        Workflow wf = new Workflow(id, Workflow.SYSTEM_OWNER_ID, "Sys", false);
+        wf.setAllowFork(true);
+        wf.setGenerateInsight(true);
+        wf.pointTo(verId);
+        wf.moderate(WorkflowModerationStatus.HIDDEN);
+
+        assertThat(wf.getId()).isEqualTo(id);
+        assertThat(wf.isAllowFork()).isTrue();
+        assertThat(wf.isGenerateInsight()).isTrue();
+        assertThat(wf.getPublishedVersionId()).isEqualTo(verId);
+        assertThat(wf.getModerationStatus()).isEqualTo(WorkflowModerationStatus.HIDDEN);
+        assertThat(wf.isSystemOwned()).isTrue();
+        assertThat(Workflow.draft(UUID.randomUUID(), UUID.randomUUID(), "User").isSystemOwned()).isFalse();
+    }
 }

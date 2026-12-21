@@ -27,6 +27,7 @@
     }
   },
   "filters": {
+    "results": "Đang hiển thị {{shown}} / {{total}} thực thể",
     "label": "Bộ lọc",
     "kindLabel": "Loại",
     "kindOption": "{{kind}} ({{count}})",
@@ -39,6 +40,7 @@
     "clear": "Xóa bộ lọc"
   },
   "list": {
+    "cardActions": "Thao tác cho {{name}}",
     "emptyTitle": "Chưa có thực thể nào. Tạo thương hiệu, sản phẩm, nhân vật hoặc giọng nói để dùng lại trong các lượt chạy.",
     "emptyAction": "Tạo thực thể đầu tiên",
     "noMatch": "Không có thực thể nào khớp bộ lọc.",

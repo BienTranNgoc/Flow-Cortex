@@ -460,6 +460,7 @@ a:focus-visible {
   top: clamp(1rem, 2vw, 1.5rem);
   right: clamp(1rem, 2vw, 1.5rem);
   z-index: 2;
+  align-self: flex-end;
 }
 
 /* ===== SIDEBAR NAV ====================================================== */
@@ -627,6 +628,13 @@ a:focus-visible {
   color: var(--admin-ink-5);
   cursor: not-allowed;
   opacity: 0.7;
+  flex-wrap: wrap;
+  row-gap: 0.1rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
 }
 
 .cortex-admin-nav__item[aria-disabled='true']:hover {
@@ -682,11 +690,6 @@ a:focus-visible {
   letter-spacing: 0.02em;
   white-space: nowrap;
   flex: 0 0 auto;
-}
-
-.cortex-admin-nav__item[aria-disabled='true'] {
-  flex-wrap: wrap;
-  row-gap: 0.1rem;
 }
 
 .cortex-admin-nav__item[aria-disabled='true'] .cortex-admin-nav__item-label {
@@ -1083,7 +1086,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   box-shadow: var(--admin-shadow-sm);
 }
 
-.cortex-admin-metric-card > span {
+.cortex-admin-metric-card__heading > span:first-child {
   color: var(--admin-ink-3);
   font-size: 0.85rem;
   letter-spacing: 0.04em;
@@ -1962,6 +1965,145 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   margin-top: 1rem;
 }
 
+.cortex-admin-breadcrumb {
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--admin-ink-4);
+}
+
+.cortex-admin-breadcrumb__group {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cortex-admin-breadcrumb__sep {
+  color: var(--admin-ink-5);
+}
+
+.cortex-admin-breadcrumb__current {
+  color: var(--admin-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 1024px) {
+  .cortex-admin-breadcrumb {
+    display: inline-flex;
+  }
+}
+
+.cortex-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6875rem 1rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--admin-chrome-border, var(--chrome-border));
+  background: var(--admin-paper, var(--paper));
+}
+
+.cortex-pagination__summary {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--admin-ink-4, var(--ink-4));
+}
+
+.cortex-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cortex-pagination__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--admin-chrome-border, var(--chrome-border));
+  border-radius: 0.5rem;
+  background: var(--admin-paper-2, var(--paper-2));
+  color: var(--admin-ink-2, var(--ink-2));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.cortex-pagination__btn:hover:not([aria-disabled='true']) {
+  background: var(--admin-paper-3, var(--paper-3));
+}
+
+.cortex-pagination__btn[aria-disabled='true'] {
+  background: var(--admin-paper-3, var(--paper-3));
+  color: var(--admin-ink-5, var(--ink-5));
+  cursor: not-allowed;
+}
+
+.cortex-pagination__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--admin-ink-4, var(--ink-4));
+}
+
+.cortex-pagination__input {
+  width: 3rem;
+  min-width: 2.75rem;
+  max-width: 4rem;
+  height: 2rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--input-border, var(--admin-chrome-border));
+  border-radius: 0.5rem;
+  background: var(--admin-paper-2, var(--paper-2));
+  color: var(--admin-ink-2, var(--ink-2));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cortex-pagination__input:focus {
+  outline: none;
+  border-color: var(--admin-primary, var(--primary));
+  box-shadow: var(--admin-focus-ring);
+}
+
+.cortex-pagination__input[aria-disabled='true'] {
+  background: var(--admin-paper-3, var(--paper-3));
+  color: var(--admin-ink-5, var(--ink-5));
+}
+
+@media (max-width: 640px) {
+  .cortex-pagination {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .cortex-pagination__summary {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .cortex-pagination__btn,
+  .cortex-pagination__input {
+    min-height: var(--admin-hit-min, 44px);
+  }
+}
+
 .cortex-admin-disabled-banner {
   display: block;
   padding: 0.75rem 1rem;
@@ -2139,10 +2281,6 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   padding: clamp(1rem, 4vw, 2rem);
   background: var(--admin-paper);
   color: var(--admin-ink);
-}
-
-.auth-shell__language {
-  align-self: flex-end;
 }
 
 .auth-shell__card {
@@ -2421,17 +2559,6 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
   border-color: var(--admin-ink);
 }
 
-/* Session / account check shown before the shell exists */
-.cortex-admin-session-status {
-  display: grid;
-  place-items: center;
-  min-height: 100svh;
-  padding: 2rem;
-  background: var(--admin-paper);
-  color: var(--admin-ink-3);
-  text-align: center;
-}
-
 /* Plain auth-page fallback (for NoAccess / session error states) */
 .auth-page {
   display: flex;
@@ -2477,5 +2604,231 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 @media (prefers-reduced-motion: reduce) {
   .auth-form__spinner {
     animation: none !important;
+  }
+}
+
+.cortex-admin-content:has(> .cortex-admin-ops) {
+  padding: clamp(1rem, 1.67vw, 1.5rem);
+}
+
+.cortex-admin-ops {
+  --ops-control-height: 2rem;
+}
+
+.cortex-admin-ops .cortex-admin-page-heading {
+  align-items: center;
+  gap: 0.75rem 1.125rem;
+  margin-bottom: 1.125rem;
+}
+
+.cortex-admin-ops .cortex-admin-page-heading h1 {
+  margin-bottom: 0.1875rem;
+  font-size: 1.375rem;
+}
+
+.cortex-admin-ops .cortex-admin-eyebrow {
+  margin-bottom: 0.1875rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.045em;
+}
+
+.cortex-admin-ops .cortex-admin-page-description {
+  max-width: 76ch;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-btn,
+.cortex-admin-ops .cortex-admin-toolbar input,
+.cortex-admin-ops .cortex-admin-toolbar select {
+  min-height: var(--ops-control-height);
+  padding: 0.375rem 0.75rem;
+  border-color: var(--admin-card-edge);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar input,
+.cortex-admin-ops .cortex-admin-toolbar select {
+  border-color: var(--input-border);
+}
+
+.cortex-admin-ops .cortex-admin-toolbar {
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar .cortex-admin-field {
+  min-width: 0;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar label:not(.cortex-admin-ops__date label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar .cortex-admin-ops__date {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline-start: 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--admin-input-bg);
+}
+
+.cortex-admin-ops__date label {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.cortex-admin-ops .cortex-admin-ops__date input {
+  width: auto;
+  min-height: calc(var(--ops-control-height) - 2px);
+  padding-inline-start: 0;
+  border: 0;
+}
+
+.cortex-admin-ops .cortex-admin-ops__chip {
+  min-height: 1.5rem;
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  border-radius: var(--radius-full);
+}
+
+.cortex-admin-ops .cortex-admin-search--compact {
+  max-width: 100%;
+}
+
+.cortex-admin-ops .cortex-admin-search--compact input {
+  width: min(20rem, calc(100vw - 3rem));
+  padding-inline-end: 2rem;
+}
+
+.cortex-admin-search--compact > .cortex-admin-field {
+  position: relative;
+}
+
+.cortex-admin-ops .cortex-admin-search--compact button[type='submit'] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  width: var(--ops-control-height);
+  border-color: transparent;
+  background: transparent;
+  color: var(--admin-ink-4);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper {
+  margin-top: 1.125rem;
+  border-radius: var(--radius-sm);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper:has(+ .cortex-admin-pager) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.cortex-admin-ops .cortex-admin-table th,
+.cortex-admin-ops .cortex-admin-table td {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-table th {
+  padding-block: 0.625rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.025em;
+  background: var(--admin-paper);
+}
+
+.cortex-admin-ops .cortex-admin-pill {
+  min-height: 1.1875rem;
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-pill--info {
+  color: var(--admin-blue);
+  background: var(--admin-blue-soft);
+}
+
+.cortex-admin-ops .cortex-admin-ops__shared .cortex-admin-pill--info {
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+}
+
+.cortex-admin-ops .cortex-admin-pager {
+  margin: 0;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper + .cortex-admin-pager {
+  border-top: 0;
+}
+
+.cortex-admin-ops .cortex-admin-empty {
+  margin-top: 1.125rem;
+  border-style: solid;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+
+.cortex-admin-ops__details {
+  display: inline-block;
+  color: var(--admin-ink-4);
+  font-size: 0.75rem;
+}
+
+.cortex-admin-ops__details summary {
+  cursor: pointer;
+  min-height: 1.5rem;
+  align-content: center;
+}
+
+.cortex-admin-ops__details--icon {
+  margin-inline-start: 0.25rem;
+}
+
+.cortex-admin-ops__details--icon summary {
+  display: inline-grid;
+  width: 1.5rem;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.cortex-admin-ops__details dl {
+  margin: 0.25rem 0 0;
+}
+
+.cortex-admin-ops__details dd {
+  color: var(--admin-ink-2);
+  margin: 0 0 0.25rem;
+}
+
+@media (min-width: 721px) {
+  .cortex-admin-ops .cortex-admin-table tbody tr {
+    height: 2.6875rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .cortex-admin-ops .cortex-admin-page-heading {
+    flex-wrap: wrap;
+  }
+
+  .cortex-admin-ops .cortex-admin-search--compact {
+    width: 100%;
   }
 }

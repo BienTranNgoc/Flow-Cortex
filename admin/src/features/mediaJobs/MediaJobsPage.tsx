@@ -1,13 +1,29 @@
 import { ListAdminMediaJobsStatus } from '@flow-cortex/api-client';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { AdminList, Timestamp } from '../../app/AdminList';
-import { jobDetail } from './jobDetail';
+import { PageHeading } from '../../app/PageHeading';
+import { StatusPill, type StatusTone } from '../../app/StatusPill';
+import { effectiveJobDeadline, jobDetail } from './jobDetail';
 import { jobStatusLabel } from './jobStatus';
 import { usePageTitle } from '../../app/usePageTitle';
 import { useMediaJobs } from './useMediaJobs';
 
 const STATUSES = Object.values(ListAdminMediaJobsStatus);
+
+function mediaJobTone(status: string): StatusTone {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'error':
+      return 'error';
+    case 'running':
+      return 'info';
+    default:
+      return 'muted';
+  }
+}
 
 export function MediaJobsPage() {
   const { t } = useTranslation();
@@ -29,11 +45,21 @@ export function MediaJobsPage() {
     queueDeadline: t('mediaJobs.columns.queueDeadline'),
     leaseUntil: t('mediaJobs.columns.leaseUntil'),
     runDeadline: t('mediaJobs.columns.runDeadline'),
+    deadline: t('mediaJobs.columns.deadline'),
   };
 
   return (
-    <main>
-      <h1>{t('mediaJobs.title')}</h1>
+    <div className="cortex-admin-ops">
+      <PageHeading
+        eyebrow={t('mediaJobs.eyebrow')}
+        title={t('mediaJobs.title')}
+        description={t('mediaJobs.description')}
+        actions={
+          <button type="button" className="cortex-admin-btn" onClick={() => void query.refetch()}>
+            {t('common.shell.list.refresh')}
+          </button>
+        }
+      />
       <AdminList
         query={query}
         nounKey="mediaJobs.noun"
@@ -46,6 +72,32 @@ export function MediaJobsPage() {
           setPage(0);
         }}
         onPageChange={setPage}
+        refreshInToolbar={false}
+        toolbar={{
+          label: t('mediaJobs.tableLabel'),
+          trailing: !query.isPlaceholderData && query.data && query.data.items.length > 0 && (
+            <>
+              <StatusPill
+                tone="info"
+                label={t('mediaJobs.runningOnPage', {
+                  count: query.data.items.filter(({ status }) => status === 'running').length,
+                })}
+              />
+              <StatusPill
+                tone="error"
+                label={t('mediaJobs.expiredOnPage', {
+                  count: query.data.items.filter(
+                    (job) =>
+                      job.status === 'running' &&
+                      job.pickedUpAt &&
+                      job.leaseUntil &&
+                      Date.parse(job.leaseUntil) < now,
+                  ).length,
+                })}
+              />
+            </>
+          ),
+        }}
       >
         {(jobs) => (
           <table className="cortex-admin-table">
@@ -58,11 +110,7 @@ export function MediaJobsPage() {
                 <th scope="col">{columns.status}</th>
                 <th scope="col">{columns.detail}</th>
                 <th scope="col">{columns.attempt}</th>
-                <th scope="col">{columns.deliveryCount}</th>
-                <th scope="col">{columns.pickedUp}</th>
-                <th scope="col">{columns.queueDeadline}</th>
-                <th scope="col">{columns.leaseUntil}</th>
-                <th scope="col">{columns.runDeadline}</th>
+                <th scope="col">{columns.deadline}</th>
               </tr>
             </thead>
             <tbody>
@@ -75,11 +123,19 @@ export function MediaJobsPage() {
                       <code className="cortex-admin-table-job-id">{job.jobId}</code>
                     </td>
                     <td data-label={columns.run}>
-                      <code className="cortex-admin-table-job-id">{job.runId}</code>
+                      <Link className="cortex-admin-link" to={`/runs/${job.runId}`}>
+                        <code className="cortex-admin-table-job-id">{job.runId}</code>
+                      </Link>
                     </td>
                     <td data-label={columns.step}>{job.stepOrder}</td>
                     <td data-label={columns.capability}>{job.capability}</td>
-                    <td data-label={columns.status}>{jobStatusLabel(t, job.status)}</td>
+                    <td data-label={columns.status}>
+                      <StatusPill
+                        tone={mediaJobTone(job.status)}
+                        label={jobStatusLabel(t, job.status)}
+                        dot
+                      />
+                    </td>
                     <td data-label={columns.detail} data-testid="job-detail">
                       {detail.marker ? (
                         <strong className="cortex-admin-table-job-marker">{detailText}</strong>
@@ -93,20 +149,32 @@ export function MediaJobsPage() {
                     <td data-label={columns.attempt} data-testid="job-attempt">
                       {job.attempt ?? '—'}
                     </td>
-                    <td data-label={columns.deliveryCount} data-testid="job-deliveries">
-                      {job.deliveryCount ?? '—'}
-                    </td>
-                    <td data-label={columns.pickedUp}>
-                      <Timestamp value={job.pickedUpAt} />
-                    </td>
-                    <td data-label={columns.queueDeadline}>
-                      <Timestamp value={job.queueDeadline} />
-                    </td>
-                    <td data-label={columns.leaseUntil}>
-                      <Timestamp value={job.leaseUntil} />
-                    </td>
-                    <td data-label={columns.runDeadline}>
-                      <Timestamp value={job.runDeadline} />
+                    <td data-label={columns.deadline}>
+                      <details className="cortex-admin-ops__details">
+                        <summary aria-label={t('mediaJobs.deadlineDetails')}>
+                          <Timestamp value={effectiveJobDeadline(job).at} />
+                        </summary>
+                        <dl>
+                          <dt>{columns.deliveryCount}</dt>
+                          <dd data-testid="job-deliveries">{job.deliveryCount ?? '—'}</dd>
+                          <dt>{columns.pickedUp}</dt>
+                          <dd>
+                            <Timestamp value={job.pickedUpAt} />
+                          </dd>
+                          <dt>{columns.queueDeadline}</dt>
+                          <dd>
+                            <Timestamp value={job.queueDeadline} />
+                          </dd>
+                          <dt>{columns.leaseUntil}</dt>
+                          <dd>
+                            <Timestamp value={job.leaseUntil} />
+                          </dd>
+                          <dt>{columns.runDeadline}</dt>
+                          <dd>
+                            <Timestamp value={job.runDeadline} />
+                          </dd>
+                        </dl>
+                      </details>
                     </td>
                   </tr>
                 );
@@ -115,6 +183,6 @@ export function MediaJobsPage() {
           </table>
         )}
       </AdminList>
-    </main>
+    </div>
   );
 }

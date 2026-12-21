@@ -1,0 +1,309 @@
+{
+  "info": {
+    "name": "Flow-Cortex CV Check API Tests",
+    "description": "API test suite for the cvcheck module: Auth (401), Validation/Boundary (400/422), and Happy Path (200). Run with: npx newman run api/cv-check.postman_collection.json -e api/local.postman_environment.json --env-var memberPassword=<password>",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "01. Login Member (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Response contains accessToken', function () {",
+                  "  pm.expect(body).to.have.property('accessToken').that.is.a('string').and.not.empty;",
+                  "});",
+                  "if (body.accessToken) {",
+                  "  pm.environment.set('accessToken', body.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"{{memberPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Security & Auth (401)",
+      "item": [
+        {
+          "name": "02. Evaluate CV without Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated /cv-check returns 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cvText\": \"Sample CV content\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "03. Recommend Jobs without Token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unauthenticated /cv-check/jobs returns 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primaryRole\": \"Java Backend Developer\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/jobs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Validation & Boundary (400 / 422)",
+      "item": [
+        {
+          "name": "04. Evaluate CV with Blank cvText (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Blank cvText returns 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cvText\": \"   \",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "05. Evaluate CV with Invalid JD (422 cv-invalid-jd)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid JD returns 422 Unprocessable Entity', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Problem detail identifies cv-invalid-jd', function () {",
+                  "  pm.expect(pm.response.text()).to.include('cv-invalid-jd');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cvText\": \"Nguyen Van A\\nBackend Engineer\\nEmail: a@example.com | Phone: +84 912 345 678\\n\\nEXPERIENCE\\nBackend Engineer at Acme (2022 - Present)\\n- Built Spring Boot microservices serving 50,000 daily users and reduced p95 latency by 40%.\\n\\nEDUCATION\\nB.S. Computer Science (2018 - 2022)\\n\\nSKILLS\\nJava, Spring Boot, PostgreSQL, Docker, Kubernetes\",\n  \"jobDescription\": \"lam game thu lien quan\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "06. Recommend Jobs with Blank primaryRole (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Blank primaryRole returns 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primaryRole\": \"   \",\n  \"seniority\": \"Middle\",\n  \"topSkills\": [\"Java\"],\n  \"location\": \"Ho Chi Minh City\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/jobs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Happy Path (200)",
+      "item": [
+        {
+          "name": "07. Recommend Jobs Valid Request (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Response contains jobs array and search links', function () {",
+                  "  pm.expect(body).to.have.property('jobs').that.is.an('array');",
+                  "  pm.expect(body).to.have.property('searchLinks').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primaryRole\": \"Backend Java Developer\",\n  \"seniority\": \"Middle\",\n  \"topSkills\": [\"Java\", \"Spring Boot\", \"PostgreSQL\", \"Docker\"],\n  \"location\": \"Ho Chi Minh City\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/jobs"
+          }
+        },
+        {
+          "name": "08. Evaluate CV Valid Text + Valid JD (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('overallScore is bounded in [0, 100]', function () {",
+                  "  pm.expect(body.overallScore).to.be.a('number').within(0, 100);",
+                  "});",
+                  "pm.test('Report contains deterministic atsChecks and strengths', function () {",
+                  "  pm.expect(body).to.have.property('atsChecks').that.is.an('array').and.not.empty;",
+                  "  pm.expect(body).to.have.property('strengths').that.is.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cvText\": \"Nguyen Van A\\nSenior Backend Engineer | Ho Chi Minh City, Vietnam\\nEmail: nguyenvana@example.com | Phone: +84 912 345 678\\n\\nEXPERIENCE\\nBackend Engineer - Acme Tech (2022 - Present)\\n- Architected Spring Boot microservices handling 50,000 daily active users with PostgreSQL and Redis.\\n- Reduced p95 latency by 40% via indexing and query caching.\\n\\nEDUCATION\\nB.S. in Computer Science, UTC2 (2018 - 2022)\\n\\nSKILLS\\nJava, Spring Boot, PostgreSQL, Redis, Docker, Kubernetes, JUnit 5\",\n  \"jobDescription\": \"Position: Senior Java Backend Engineer\\nLocation: Ho Chi Minh City\\nResponsibilities:\\n- Design and maintain Spring Boot microservices and REST APIs.\\n- Optimize PostgreSQL queries and Redis caching layers.\\nRequirements:\\n- 3+ years of experience with Java, Spring Boot, PostgreSQL, and Docker.\\n- Experience writing JUnit 5 tests and CI/CD pipelines.\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check"
+          }
+        },
+        {
+          "name": "09. Recommend Jobs Semantic RAG Cross-Lingual Hit (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Semantic RAG returns jobs array with valid match scores', function () {",
+                  "  pm.expect(body).to.have.property('jobs').that.is.an('array');",
+                  "  for (const job of body.jobs) {",
+                  "    pm.expect(job.matchScore).to.be.a('number').within(0, 100);",
+                  "    pm.expect(job.applyUrl).to.be.a('string').and.not.empty;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"primaryRole\": \"Thuc tap sinh kiem thu phan mem Manual Tester\",\n  \"seniority\": \"Intern\",\n  \"topSkills\": [\"Manual Testing\", \"Test Case\", \"Postman\", \"SQL\"],\n  \"location\": \"Ho Chi Minh City\",\n  \"lang\": \"vi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cv-check/jobs"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -407,6 +407,39 @@ class GoogleConnectorServiceTest {
         verifyNoInteractions(api, access);
     }
 
+    @Test
+    void edgeBranchesInAuthorizeReadHealthCallbackAndRevoke() {
+        assertThat(new AuthorizeStart("https://x", "secret").toString()).isEqualTo("AuthorizeStart[]");
+
+        ConnectorConnection nullMetaAndScopes = new ConnectorConnection("google", null, null, NOW, true, true,
+                null, NOW, NOW);
+        when(access.manage(member, "google", true, false)).thenReturn(new Granted(nullMetaAndScopes, null));
+        GoogleConnection view = service.read(member);
+        assertThat(view.scopes()).isEmpty();
+        assertThat(view.email()).isNull();
+
+        when(tokens.forManage(member)).thenReturn(googleAccess("a1"));
+        when(api.userinfo("a1")).thenReturn(new Reply(200, Map.of("email", "   "), null, null));
+        assertThat(service.health(member)).isEqualTo(new GoogleHealth(true, "stored@example.com", null));
+
+        when(api.userinfo("a1")).thenReturn(new Reply(500, Map.of(), new Fault("backendError", "global", "err"), null));
+        assertThatThrownBy(() -> service.health(member))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.UPSTREAM_UNAVAILABLE));
+
+        when(tokens.forManage(member)).thenThrow(ConnectorException.of(Reason.SUSPENDED));
+        assertThatThrownBy(() -> service.health(member))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.SUSPENDED));
+
+        Flow flow = flow();
+        assertThat(callback(flow, flow.state(), null, "   ")).isEqualTo("failed");
+
+        when(access.manage(member, "google", true, true)).thenReturn(granted("   ", Map.of(), ALL_SCOPES));
+        service.revokeBeforeDisconnect(member);
+        verify(api).revoke(ACCESS);
+    }
+
     private static Map<String, String> query(String url) {
         Map<String, String> query = new HashMap<>();
         for (String pair : URI.create(url).getRawQuery().split("&")) {

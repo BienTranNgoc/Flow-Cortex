@@ -59,7 +59,7 @@ export function DrivePage() {
 
   return (
     <div className="drive-page">
-      <PageHeading title={t('drive.page.title')} />
+      <PageHeading title={t('drive.page.title')} lede={t('drive.page.lede')} />
       <MigrationNotice />
       <div role="tablist" aria-label={t('drive.tabs.label')} className="drive-page__tabs">
         {TABS.map((candidate) => (
@@ -82,7 +82,12 @@ export function DrivePage() {
           </button>
         ))}
       </div>
-      <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${tab}`} className="drive-page__panel">
+      <div
+        id={`${ids}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${ids}-tab-${tab}`}
+        className="drive-page__panel"
+      >
         {tab === 'memory' ? <MemoryTab /> : <ItemsTab kept={kept} onKept={markKept} />}
       </div>
     </div>

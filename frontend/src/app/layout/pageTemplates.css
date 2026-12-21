@@ -1,0 +1,366 @@
+/* Spec 00: Four standard page layout templates (T1-T4) and shared primitives.
+   All colors, radii, spacing and motion come from styles/tokens.css. */
+
+.page-container {
+  width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.page-container--launchpad,
+.page-container--directory,
+.page-container--detail {
+  max-width: 1280px;
+}
+
+.page-container--settings {
+  max-width: 840px;
+}
+
+.page-container--full {
+  max-width: 100%;
+}
+
+/* ===== Shared Section & Card Primitives =================================== */
+
+.page-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-section:last-child {
+  margin-bottom: 0;
+}
+
+.page-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.page-section__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.page-section__meta {
+  margin: 0;
+  color: var(--ink-4);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.page-card {
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  padding: 1.25rem;
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    background-color var(--dur-quick) var(--ease-standard);
+}
+
+.page-card--interactive:hover {
+  border-color: var(--card-edge-strong);
+}
+
+/* ===== T1: Launchpad / Overview ========================================== */
+
+.page-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .page-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .page-card-grid--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ===== T2: Directory / List (Tabs, Unified Toolbar, Data Table) ========== */
+
+.page-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--chrome-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.page-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.page-tabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+  padding: 0.5rem 0.875rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-4);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
+}
+
+.page-tabs__item:hover {
+  color: var(--ink);
+}
+
+.page-tabs__item[aria-selected='true'],
+.page-tabs__item[aria-current='page'],
+.page-tabs__item--active {
+  color: var(--primary);
+  font-weight: 600;
+  border-bottom-color: var(--primary);
+}
+
+.page-tabs__item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.page-tabs--pills {
+  flex-wrap: wrap;
+  border-bottom: 0;
+}
+
+.page-tabs--pills .page-tabs__item {
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.page-tabs--pills .page-tabs__item[aria-current='page'] {
+  background: var(--primary-soft);
+}
+
+.page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.page-toolbar__search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.page-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.page-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+}
+
+.page-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.page-table th {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--chrome-border);
+  background: var(--paper-3);
+  color: var(--ink-4);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.page-table td {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--chrome-border);
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+
+.page-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.page-table tbody tr:hover {
+  background: var(--chrome-hover);
+}
+
+.page-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+/* ===== T3: Detail & Execution (Sticky Header + 68% / 32% Split) ========== */
+
+.page-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--chrome-border);
+}
+
+.page-detail-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .page-detail-split {
+    grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 0.8fr);
+  }
+}
+
+.page-detail-main,
+.page-detail-inspector {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* ===== T4: Settings / Form Hub =========================================== */
+
+.page-section-card {
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.page-section-card:last-child {
+  margin-bottom: 0;
+}
+
+.page-section-card__header {
+  margin-bottom: 1rem;
+}
+
+.page-section-card__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.page-section-card__desc {
+  margin: 0.25rem 0 0;
+  color: var(--ink-4);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.page-section-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--chrome-border);
+}
+
+/* ===== Status Pills ====================================================== */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.status-pill--succeeded {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.status-pill--running {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-text);
+}
+
+.status-pill--review {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.status-pill--failed {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.status-pill--draft {
+  background: var(--paper-3);
+  color: var(--ink-4);
+}

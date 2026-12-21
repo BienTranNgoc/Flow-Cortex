@@ -112,6 +112,23 @@ public class CvCheckMetering {
         credits.refundStep(charge.chargeId(), charge.chargeId(), (short) 1, null);
     }
 
+    /** Counts one report translation against the member's daily cap; costs no credits. */
+    public LocalDate acquireTranslateQuota(UUID userId) {
+        LocalDate day = LocalDate.now(clock.withZone(DAY_ZONE));
+        if (jdbc.queryForList(CHARGE, Integer.class, translateQuotaKey(userId), day, properties.translatePerDay())
+                .isEmpty()) {
+            Instant resetsAt = day.plusDays(1).atStartOfDay(DAY_ZONE).toInstant();
+            throw CvCheckProblem.quotaExhausted(resetsAt, Instant.now(clock));
+        }
+        return day;
+    }
+
+    /** Gives back the daily translation quota slot after an upstream outage or failure. */
+    public void refundTranslateQuota(UUID userId, LocalDate day) {
+        jdbc.update("UPDATE cv_check_quota_usage SET count = count - 1 WHERE subject_key = ? AND day = ? AND count > 0",
+                translateQuotaKey(userId), day);
+    }
+
     private void refundQuota(Charge charge) {
         jdbc.update("UPDATE cv_check_quota_usage SET count = count - 1 WHERE subject_key = ? AND day = ? AND count > 0",
                 quotaKey(charge.userId(), charge.capability()), charge.day());
@@ -119,5 +136,9 @@ public class CvCheckMetering {
 
     private static String quotaKey(UUID userId, Capability capability) {
         return capability.name().toLowerCase(Locale.ROOT) + ":" + userId;
+    }
+
+    private static String translateQuotaKey(UUID userId) {
+        return "translate:" + userId;
     }
 }

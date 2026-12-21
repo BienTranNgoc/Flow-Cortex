@@ -15,6 +15,7 @@ import com.flowcortex.asset.application.AssetMutations.BulkResult;
 import com.flowcortex.asset.application.AssetMutations.SkipReason;
 import com.flowcortex.asset.domain.AssetEdits.Action;
 import com.flowcortex.asset.domain.AssetEdits.Bulk;
+import com.flowcortex.asset.domain.AssetEdits.Patch;
 import com.flowcortex.asset.infrastructure.AssetMutationStore;
 import com.flowcortex.asset.infrastructure.AssetMutationStore.LiveAsset;
 import com.flowcortex.asset.infrastructure.AssetMutationStore.TagState;
@@ -22,6 +23,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.trash.api.TrashBin;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -152,5 +154,73 @@ class AssetMutationsTest {
         assertThatThrownBy(() -> mutations.trash(space, caller, "nope", false)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> mutations.trash(space, caller, id.toString(), false))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void updateAppliesTagsAndFieldsAndMapsExistingSpaceLabels() {
+        UUID id = UUID.randomUUID();
+        when(store.lockLive(space, List.of(id))).thenReturn(Map.of(id, live(id)));
+        when(store.spaceLabels(space, List.of("sale", "New"))).thenReturn(Map.of("sale", "Sale", "New", "New"));
+
+        mutations.update(space, id.toString(),
+                new Patch(Optional.of("Renamed"), Optional.of(true), Optional.of(List.of("sale", "New"))));
+
+        verify(store).requireWithinTagLimit(List.of("sale", "New"));
+        verify(store).replaceTags(id, space, List.of("Sale", "New"));
+        verify(store).update(id, space, Optional.of("Renamed"), Optional.of(true));
+    }
+
+    @Test
+    void updateWithoutTagsSkipsTagReplacement() {
+        UUID id = UUID.randomUUID();
+        when(store.lockLive(space, List.of(id))).thenReturn(Map.of(id, live(id)));
+
+        mutations.update(space, id.toString(), new Patch(Optional.of("Renamed"), Optional.empty(), Optional.empty()));
+
+        verify(store, never()).replaceTags(any(), any(), any());
+        verify(store).update(id, space, Optional.of("Renamed"), Optional.empty());
+    }
+
+    @Test
+    void bulkUnfavoriteAndAllMissingAndAllSkippedPaths() {
+        UUID id = UUID.randomUUID();
+        UUID full = UUID.randomUUID();
+        UUID busy = UUID.randomUUID();
+        when(store.lockLive(space, List.of(id))).thenReturn(Map.of(id, live(id)));
+
+        BulkResult unfavorited = mutations.bulk(space, caller, new Bulk(List.of(id), Action.UNFAVORITE, null, false));
+        assertThat(unfavorited.succeeded()).containsExactly(id);
+        verify(store).setFavorite(space, List.of(id), false);
+
+        when(store.lockLive(space, List.of(full))).thenReturn(Map.of());
+        BulkResult noneFound = mutations.bulk(space, caller, new Bulk(List.of(full), Action.FAVORITE, null, false));
+        assertThat(noneFound.succeeded()).isEmpty();
+        assertThat(noneFound.skipped()).hasSize(1);
+        assertThat(SkipReason.NOT_FOUND.wire()).isEqualTo("notFound");
+        assertThat(SkipReason.TAG_LIMIT.wire()).isEqualTo("tagLimit");
+        assertThat(SkipReason.IN_USE.wire()).isEqualTo("inUse");
+
+        when(store.lockLive(space, List.of(full))).thenReturn(Map.of(full, live(full)));
+        when(store.spaceLabels(space, List.of("Sale"))).thenReturn(Map.of("Sale", "Sale"));
+        when(store.tagStates(List.of(full), "Sale"))
+                .thenReturn(Map.of(full, new TagState(AssetMutationStore.MAX_TAGS, false)));
+        BulkResult noneTagged = mutations.bulk(space, caller, new Bulk(List.of(full), Action.TAG, "Sale", false));
+        assertThat(noneTagged.succeeded()).isEmpty();
+        verify(store, never()).insertTag(any(), anyCollection(), any());
+
+        UUID untagged = UUID.randomUUID();
+        when(store.lockLive(space, List.of(untagged))).thenReturn(Map.of(untagged, live(untagged)));
+        when(store.tagStates(List.of(untagged), "Sale")).thenReturn(Map.of());
+        BulkResult noExistingTags = mutations.bulk(space, caller,
+                new Bulk(List.of(untagged), Action.TAG, "Sale", false));
+        assertThat(noExistingTags.succeeded()).containsExactly(untagged);
+
+        when(store.lockLive(space, List.of(busy))).thenReturn(Map.of(busy, live(busy)));
+        AssetUser user = new AssetUser(UUID.randomUUID(), "brand", "Brand");
+        when(usage.usersOf(space, List.of(busy))).thenReturn(Map.of(busy, List.of(user)));
+        BulkResult allBusy = mutations.bulk(space, caller, new Bulk(List.of(busy), Action.TRASH, null, false));
+        assertThat(allBusy.succeeded()).isEmpty();
+        assertThat(allBusy.skipped().get(0).entities()).containsExactly(user);
+        verify(store, never()).markTrashed(any(), anyCollection(), any());
     }
 }

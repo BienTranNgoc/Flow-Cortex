@@ -116,17 +116,26 @@ export function IntegrationsPage() {
   const cardOf = (key: string) => cards.find((card) => card.key === key);
   const loading = directory.isPending || connections.isPending;
   const outcome = landing ? t(landing.messageKey) : null;
+  const searchTerm = query.trim();
+  const emptyResults = searchTerm
+    ? {
+        message: t('integrations.noMatch.message', { query: searchTerm }),
+        action: { label: t('integrations.noMatch.clear'), onClick: () => setQuery('') },
+      }
+    : {
+        message: t('integrations.filterEmpty.message'),
+        action: { label: t('integrations.filterEmpty.seeAll'), onClick: () => setFilter('all') },
+      };
 
   return (
     <div className="integrations">
       <PageHeading ref={headingRef} title={t('integrations.title')} lede={t('integrations.subtitle')} />
       {outcome && (
-        <p
-          role="status"
+        <output
           className={`integrations-outcome integrations-outcome--${landing?.kind ?? 'neutral'}`}
         >
           {outcome}
-        </p>
+        </output>
       )}
       {connectError && <p role="alert">{connectError}</p>}
       {usage.failure && <p role="alert">{usage.failure}</p>}
@@ -180,25 +189,16 @@ export function IntegrationsPage() {
                   onClick={() => setFilter(value)}
                 >
                   {t(FILTER_KEYS[value])}
+                  <span className="integrations-chip__count">
+                    ({filterCards(cards, value, query).length})
+                  </span>
                 </button>
               ))}
             </fieldset>
           </div>
 
           {visible.length === 0 ? (
-            query.trim() === '' ? (
-              <StatusBlock
-                kind="empty"
-                message={t('integrations.filterEmpty.message')}
-                action={{ label: t('integrations.filterEmpty.seeAll'), onClick: () => setFilter('all') }}
-              />
-            ) : (
-              <StatusBlock
-                kind="empty"
-                message={t('integrations.noMatch.message', { query: query.trim() })}
-                action={{ label: t('integrations.noMatch.clear'), onClick: () => setQuery('') }}
-              />
-            )
+            <StatusBlock kind="empty" {...emptyResults} />
           ) : (
             <ul className="integrations-grid">
               {visible.map((card) => (
@@ -260,20 +260,19 @@ function IntegrationCard({
 }: Readonly<IntegrationCardProps>) {
   const { t } = useTranslation();
   const descriptionId = `integrations-${card.key}-description`;
-  const disabled = !card.interactive;
+  const stateId = `integrations-${card.key}-state`;
 
   return (
-    <div
+    <article
       className={`integrations-card integrations-card--${card.state}`}
-      role={disabled ? 'group' : undefined}
-      aria-disabled={disabled ? true : undefined}
-      aria-labelledby={disabled ? `integrations-${card.key}-name` : undefined}
+      aria-labelledby={`integrations-${card.key}-name`}
+      aria-describedby={card.interactive ? undefined : stateId}
     >
       <div className="integrations-card__head">
         <ConnectorLogo connector={card.key} label={card.label} />
         <div className="integrations-card__title">
           <h2 id={`integrations-${card.key}-name`}>{card.label}</h2>
-          <span className={`integrations-badge integrations-badge--${card.state}`}>
+          <span id={stateId} className={`integrations-badge integrations-badge--${card.state}`}>
             {t(STATE_KEYS[card.state])}
           </span>
         </div>
@@ -340,6 +339,6 @@ function IntegrationCard({
           )}
         </div>
       )}
-    </div>
+    </article>
   );
 }

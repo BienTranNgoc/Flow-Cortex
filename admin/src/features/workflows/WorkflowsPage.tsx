@@ -1,4 +1,5 @@
 import { getExportAdminWorkflowsUrl, ListAdminWorkflowsStatus } from '@flow-cortex/api-client';
+import { Clock } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AdminList, Timestamp } from '../../app/AdminList';
@@ -42,76 +43,92 @@ export function WorkflowsPage() {
   };
 
   return (
-    <div>
+    <div className="cortex-admin-ops">
       <PageHeading
         eyebrow={t('workflows.eyebrow')}
         title={t('workflows.title')}
         description={t('workflows.description')}
+        actions={canExport && <ExportCsvButton url={exportUrl} nounKey="workflows.noun" />}
       />
-      <div className="cortex-admin-panel">
-        <ListSearchToolbar filters={filters} keyPrefix="workflows">
-          {canExport && <ExportCsvButton url={exportUrl} nounKey="workflows.noun" />}
-        </ListSearchToolbar>
-        <AdminList
-          query={query}
-          nounKey="workflows.noun"
-          tableLabelKey="workflows.tableLabel"
-          statuses={STATUSES}
-          statusLabel={(code) => workflowStatusLabel(t, code)}
-          status={status}
-          filtered={q !== ''}
-          onStatusChange={filters.changeStatus}
-          onPageChange={filters.setPage}
-        >
-          {(workflows) => (
-            <table className="cortex-admin-table">
-              <thead>
-                <tr>
-                  <th scope="col">{columns.name}</th>
-                  <th scope="col">{columns.owner}</th>
-                  <th scope="col">{columns.status}</th>
-                  <th scope="col">{columns.shared}</th>
-                  <th scope="col">{columns.steps}</th>
-                  <th scope="col">{columns.runs}</th>
-                  <th scope="col">{columns.runs7d}</th>
-                  <th scope="col">{columns.lastRun}</th>
-                  <th scope="col">{columns.updated}</th>
+      <AdminList
+        query={query}
+        nounKey="workflows.noun"
+        tableLabelKey="workflows.tableLabel"
+        statuses={STATUSES}
+        statusLabel={(code) => workflowStatusLabel(t, code)}
+        status={status}
+        filtered={q !== ''}
+        onStatusChange={filters.changeStatus}
+        onPageChange={filters.setPage}
+        toolbar={{
+          label: t('workflows.tableLabel'),
+          lead: <ListSearchToolbar filters={filters} keyPrefix="workflows" compact />,
+        }}
+      >
+        {(workflows) => (
+          <table className="cortex-admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{columns.name}</th>
+                <th scope="col">{columns.owner}</th>
+                <th scope="col">{columns.status}</th>
+                <th scope="col">{columns.shared}</th>
+                <th scope="col">{columns.steps}</th>
+                <th scope="col">{columns.runs}</th>
+                <th scope="col">{columns.runs7d}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {workflows.map((workflow) => (
+                <tr key={workflow.id}>
+                  <td data-label={columns.name}>
+                    <Link className="cortex-admin-link" to={`/workflows/${workflow.id}`}>
+                      {workflow.name}
+                    </Link>
+                    <details className="cortex-admin-ops__details cortex-admin-ops__details--icon">
+                      <summary aria-label={t('workflows.metadata')} title={t('workflows.metadata')}>
+                        <Clock size={14} aria-hidden="true" />
+                      </summary>
+                      <dl>
+                        <dt>{columns.lastRun}</dt>
+                        <dd>
+                          <Timestamp value={workflow.lastRunAt} />
+                        </dd>
+                        <dt>{columns.updated}</dt>
+                        <dd>
+                          <Timestamp value={workflow.updatedAt} />
+                        </dd>
+                      </dl>
+                    </details>
+                  </td>
+                  <td data-label={columns.owner}>
+                    {workflow.ownerEmail ?? t('workflows.deletedUser')}
+                  </td>
+                  <td data-label={columns.status}>
+                    <StatusPill
+                      tone={
+                        workflow.status === ListAdminWorkflowsStatus.published ? 'success' : 'muted'
+                      }
+                      label={workflowStatusLabel(t, workflow.status)}
+                    />
+                  </td>
+                  <td data-label={columns.shared} className="cortex-admin-ops__shared">
+                    <StatusPill
+                      tone={workflow.shared ? 'info' : 'muted'}
+                      label={workflow.shared ? t('workflows.shared.yes') : t('workflows.shared.no')}
+                    />
+                  </td>
+                  <td data-label={columns.steps}>{formatNumber(workflow.steps, locale)}</td>
+                  <td data-label={columns.runs}>{formatNumber(workflow.runs, locale)}</td>
+                  <td data-label={columns.runs7d}>
+                    {formatNumber(workflow.runsLast7Days, locale)}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {workflows.map((workflow) => (
-                  <tr key={workflow.id}>
-                    <td data-label={columns.name}>
-                      <Link className="cortex-admin-link" to={`/workflows/${workflow.id}`}>
-                        {workflow.name}
-                      </Link>
-                    </td>
-                    <td data-label={columns.owner}>{workflow.ownerEmail ?? t('workflows.deletedUser')}</td>
-                    <td data-label={columns.status}>
-                      <StatusPill
-                        tone={workflow.status === ListAdminWorkflowsStatus.published ? 'success' : 'muted'}
-                        label={workflowStatusLabel(t, workflow.status)}
-                      />
-                    </td>
-                    <td data-label={columns.shared}>
-                      {workflow.shared ? t('workflows.shared.yes') : t('workflows.shared.no')}
-                    </td>
-                    <td data-label={columns.steps}>{formatNumber(workflow.steps, locale)}</td>
-                    <td data-label={columns.runs}>{formatNumber(workflow.runs, locale)}</td>
-                    <td data-label={columns.runs7d}>{formatNumber(workflow.runsLast7Days, locale)}</td>
-                    <td data-label={columns.lastRun}>
-                      <Timestamp value={workflow.lastRunAt} />
-                    </td>
-                    <td data-label={columns.updated}>
-                      <Timestamp value={workflow.updatedAt} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </AdminList>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </AdminList>
     </div>
   );
 }

@@ -45,6 +45,7 @@ final class UsageSummaries {
         Map<LocalDate, long[]> perDay = new HashMap<>();
         Map<UUID, WorkflowTally> perWorkflow = new HashMap<>();
         long runs = 0;
+        long completed = 0;
         long failed = 0;
         long spent = 0;
         for (RunUsageRow row : rows) {
@@ -63,6 +64,7 @@ final class UsageSummaries {
             tally.runs++;
             tally.credits += charge;
             runs++;
+            completed += row.status() == RunStatus.COMPLETED ? 1 : 0;
             failed += error ? 1 : 0;
             spent += charge;
         }
@@ -80,8 +82,8 @@ final class UsageSummaries {
                         credits ? oneDecimal((double) t.credits / t.runs) : null))
                 .toList();
         double failureRate = runs == 0 ? 0.0 : Math.round(failed * 1000.0 / runs) / 10.0;
-        return new UsageSummaryView(days, from, today, runs, failed, failureRate, credits ? spent : null, balance,
-                series, topWorkflows);
+        return new UsageSummaryView(days, from, today, runs, completed, failed, failureRate, credits ? spent : null,
+                balance, series, topWorkflows);
     }
 
     private static double oneDecimal(double value) {

@@ -1,6 +1,9 @@
 import {
   ArrowLeft,
+  ArrowSquareOut,
   Clock,
+  Eye,
+  EyeSlash,
   FilePdf,
   Plus,
 } from '@phosphor-icons/react';
@@ -36,7 +39,11 @@ import {
 } from './cvCheckSession';
 import type { CvCheckReport, JobRecommendationsResponse } from './cvCheckTypes';
 import { CvRunCanvasSection } from './CvRunCanvasSection';
-import { useCvCheckMutation, useRecommendJobsMutation } from './useCvCheck';
+import {
+  useCvCheckMutation,
+  useRecommendJobsMutation,
+  useTranslateCvReportMutation,
+} from './useCvCheck';
 import './CvCheckPage.css';
 
 function computeStepProgress(timeline: CvRunTimeline): { current: number; pct: number } {
@@ -92,16 +99,38 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('evaluation');
   const [runTimeline, setRunTimeline] = useState<CvRunTimeline>(() => startTimeline());
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [showPdfPreview, setShowPdfPreview] = useState(true);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session.cvFile) {
+      setPdfUrl(null);
+      return;
+    }
+    const url =
+      typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(session.cvFile)
+        : 'blob:preview-cv';
+    setPdfUrl(url);
+    return () => {
+      if (typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [session.cvFile]);
 
   const timersRef = useRef<number[]>([]);
   const startedRunIdRef = useRef<number | null>(null);
   const startedAtMsRef = useRef<number>(Date.now());
   const activeLangRef = useRef<'en' | 'vi'>(activeLang);
   activeLangRef.current = activeLang;
+  const latestTranslateLangRef = useRef<'en' | 'vi' | null>(null);
   const reportsByLangRef = useRef<Partial<Record<'en' | 'vi', CvCheckReport>>>({});
 
   const checkMutation = useCvCheckMutation();
   const jobsMutation = useRecommendJobsMutation();
+  const translateMutation = useTranslateCvReportMutation();
 
   const clearProgressTimers = () => {
     for (const id of timersRef.current) {
@@ -203,17 +232,48 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
     startRef.current(activeLangRef.current);
   }, [session.runId]);
 
+  const translateReportTo = async (source: CvCheckReport, targetLang: 'en' | 'vi') => {
+    latestTranslateLangRef.current = targetLang;
+    setTranslateError(null);
+    try {
+      const translated = await translateMutation.mutateAsync({ report: source, lang: targetLang });
+      reportsByLangRef.current[targetLang] = translated;
+      if (latestTranslateLangRef.current === targetLang && activeLangRef.current === targetLang) {
+        setReport(translated);
+        setReportLang(targetLang);
+        setTranslateError(null);
+      }
+    } catch (error) {
+      if (latestTranslateLangRef.current === targetLang && activeLangRef.current === targetLang) {
+        setTranslateError(
+          specificErrorMessage(error, t) ??
+            t(
+              'cvCheck.error.translateFailed',
+              'Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.',
+            ),
+        );
+      }
+    }
+  };
+
   const relocalizeRef = useRef<(lang: 'en' | 'vi') => void>(() => {});
   relocalizeRef.current = (lang) => {
-    if (!report || !reportLang || reportLang === lang) return;
-    const cached = reportsByLangRef.current[lang];
-    if (cached) {
-      setReport(cached);
-      setReportLang(lang);
+    if (!report || !reportLang) return;
+    if (reportLang === lang) {
+      latestTranslateLangRef.current = lang;
+      setTranslateError(null);
       return;
     }
-    if (!checkMutation.isPending) {
-      void runAnalysis(lang);
+    const cached = reportsByLangRef.current[lang];
+    if (cached) {
+      latestTranslateLangRef.current = lang;
+      setReport(cached);
+      setReportLang(lang);
+      setTranslateError(null);
+      return;
+    }
+    if (!checkMutation.isPending && !translateMutation.isPending) {
+      void translateReportTo(report, lang);
     }
   };
 
@@ -239,9 +299,11 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const headerMeta = runHeaderMeta(runTimeline.runStatus, t);
   const progress = computeStepProgress(runTimeline);
   const inputName = session.cvFile?.name ?? t('cvCheck.form.cvTitle', 'Hồ sơ CV (Định dạng PDF)');
+  const isSplitView = Boolean(report && pdfUrl && showPdfPreview);
+  const layoutClass = isSplitView ? 'cv-check-layout cv-check-layout--split' : 'cv-check-layout';
 
   return (
-    <div className="cv-check-layout">
+    <div className={layoutClass}>
       <header className="cv-check-run-header">
         <div className="cv-check-run-header__top">
           <div className="cv-check-run-header__title-row">
@@ -302,6 +364,26 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
             )}
           </div>
           <div className="cv-check-run-summary__tags">
+            {pdfUrl && (
+              <button
+                type="button"
+                className="cortex-btn cortex-btn--ghost cv-check-pdf-toggle"
+                aria-pressed={showPdfPreview}
+                onClick={() => setShowPdfPreview((prev) => !prev)}
+              >
+                {showPdfPreview ? (
+                  <>
+                    <EyeSlash size={15} aria-hidden="true" />
+                    {t('cvCheck.run.hidePdf', 'Ẩn CV PDF')}
+                  </>
+                ) : (
+                  <>
+                    <Eye size={15} aria-hidden="true" />
+                    {t('cvCheck.run.showPdf', 'Hiện CV PDF đối chiếu')}
+                  </>
+                )}
+              </button>
+            )}
             <span className="cv-check-mode-pill">
               {hasJd
                 ? t('cvCheck.jdFit.modeBadge', 'Đối chiếu theo JD mục tiêu')
@@ -312,6 +394,16 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       </header>
 
       {checkMutation.isError && <CvErrorBanner error={checkMutation.error} t={t} />}
+      {translateMutation.isPending && (
+        <div className="cv-check-translate-status" role="status" aria-live="polite">
+          {t('cvCheck.run.translating', 'Đang dịch báo cáo...')}
+        </div>
+      )}
+      {translateError && !translateMutation.isPending && (
+        <div className="cv-check-translate-error" role="alert">
+          {translateError}
+        </div>
+      )}
 
       <CvRunCanvasSection
         timeline={runTimeline}
@@ -322,25 +414,58 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       />
 
       {report && (
-        <section
-          className="cv-check-results"
-          aria-label={t('cvCheck.results.title', 'Kết quả phân tích')}
-        >
-          {report.jdFit && <CvJdFitCard jdFit={report.jdFit} t={t} />}
-          <CvOverviewCard report={report} t={t} />
-          <CvDetailedTabs
-            report={report}
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            jobRecs={jobRecs}
-            jobsPending={jobsMutation.isPending}
-            jobsError={jobsMutation.isError}
-            jobsErrorMessage={specificErrorMessage(jobsMutation.error, t)}
-            activeLang={activeLang}
-            onRetryJobs={(profile) => void triggerJobSearch(profile)}
-            t={t}
-          />
-        </section>
+        <div className={isSplitView ? 'cv-check-run-split' : undefined}>
+          {isSplitView && pdfUrl && (
+            <aside
+              className="cv-check-run-pdf-pane"
+              aria-label={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
+            >
+              <div className="cv-check-run-pdf-pane__head">
+                <div className="cv-check-run-pdf-pane__file">
+                  <FilePdf size={18} weight="fill" aria-hidden="true" />
+                  <span className="cv-check-run-pdf-pane__name" title={inputName}>
+                    {inputName}
+                  </span>
+                </div>
+                <div className="cv-check-run-pdf-pane__actions">
+                  <a
+                    href={pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cortex-btn cortex-btn--ghost cv-check-pdf-toggle"
+                  >
+                    <ArrowSquareOut size={14} aria-hidden="true" />
+                    {t('cvCheck.run.openPdfNewTab', 'Mở tab mới')}
+                  </a>
+                </div>
+              </div>
+              <iframe
+                src={pdfUrl}
+                title={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
+                className="cv-check-run-pdf-frame"
+              />
+            </aside>
+          )}
+          <section
+            className="cv-check-results"
+            aria-label={t('cvCheck.results.title', 'Kết quả phân tích')}
+          >
+            {report.jdFit && <CvJdFitCard jdFit={report.jdFit} t={t} />}
+            <CvOverviewCard report={report} t={t} />
+            <CvDetailedTabs
+              report={report}
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              jobRecs={jobRecs}
+              jobsPending={jobsMutation.isPending}
+              jobsError={jobsMutation.isError}
+              jobsErrorMessage={specificErrorMessage(jobsMutation.error, t)}
+              activeLang={activeLang}
+              onRetryJobs={(profile) => void triggerJobSearch(profile)}
+              t={t}
+            />
+          </section>
+        </div>
       )}
     </div>
   );

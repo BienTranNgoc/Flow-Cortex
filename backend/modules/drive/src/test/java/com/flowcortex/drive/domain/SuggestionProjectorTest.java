@@ -131,4 +131,14 @@ class SuggestionProjectorTest {
         assertThat(kept.textValue()).isEqualTo(full);
         assertThat(kept.previewText()).hasSize(160);
     }
+
+    @Test
+    void fallsBackToRunFinishedAtWhenStepFinishedAtIsNull() {
+        Step noFinish = new Step(UUID.randomUUID(), 1, "echo", "inline", "completed", "plain text", null, List.of());
+
+        List<Suggestion> list = SuggestionProjector.project(List.of(run(null, noFinish)), 20);
+
+        assertThat(list).hasSize(1);
+        assertThat(list.getFirst().at()).isEqualTo(FINISHED);
+    }
 }

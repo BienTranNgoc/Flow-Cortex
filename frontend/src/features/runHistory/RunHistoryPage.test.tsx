@@ -98,8 +98,10 @@ describe('RunHistoryPage', () => {
     const listCall = calls.find((call) => call.path === '/api/v1/runs');
     expect(listCall).toBeDefined();
     const sent = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
-    const url = new URL(sent.find((input) => input.startsWith('/api/v1/runs?')) ?? '', 'http://x');
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    const url = sent.map((input) => new URL(input, 'http://x')).find((input) =>
+      input.pathname === '/api/v1/runs' && input.searchParams.get('size') === '20',
+    );
+    expect(Object.fromEntries(url?.searchParams ?? [])).toMatchObject({
       status: 'error',
       workflowId: WORKFLOW_ID,
       from: '2026-11-01T17:00:00Z',
@@ -110,7 +112,7 @@ describe('RunHistoryPage', () => {
     expect(screen.getByRole('button', { name: 'Starred only' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows the usage error as an inline error block with a retry, beside a working list', async () => {
+  it('shows the usage error as an inline error block with a retry above a working list', async () => {
     let usageCalls = 0;
     const calls = stubHistory([COMPLETED], {
       'GET /api/v1/runs/usage-summary': () => {
@@ -127,6 +129,7 @@ describe('RunHistoryPage', () => {
     expect(alert).toHaveTextContent('Could not load the usage figures.');
 
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByText('Usage details'));
 
     expect(await screen.findByRole('img', { name: 'Runs per day' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -145,7 +148,94 @@ describe('RunHistoryPage', () => {
       expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true'),
     );
     expect(calls.filter((call) => call.path === '/api/v1/runs/usage-summary').length).toBeGreaterThan(1);
+    await user.click(await screen.findByText('Usage details'));
     expect(screen.getByRole('img', { name: 'Runs per day' })).toBeInTheDocument();
+  });
+
+  it('counts all pending approvals and highlights the tab selected by the URL', async () => {
+    stubHistory([], {
+      'GET /api/v1/runs': () => {
+        const url = new URL(String(vi.mocked(fetch).mock.calls.at(-1)?.[0]), 'http://test');
+        return url.searchParams.get('status') === 'waiting_approval' ? page([], 27) : page([]);
+      },
+    });
+    const user = userEvent.setup();
+    renderPage('/runs?status=error');
+
+    const hub = within(screen.getByRole('navigation', { name: 'Runs navigation' }));
+    const all = hub.getByRole('link', { name: 'All runs' });
+    const approval = await hub.findByRole('link', { name: 'Needs approval 27' });
+    expect(all).toHaveAttribute('aria-current', 'page');
+    expect(approval).toHaveAttribute('href', '/runs?status=waiting_approval');
+
+    await user.click(approval);
+
+    expect(approval).toHaveAttribute('aria-current', 'page');
+    expect(all).not.toHaveAttribute('aria-current');
+    expect(screen.getByLabelText('Status')).toHaveValue('waiting_approval');
+  });
+
+  it('uses completed and total from the same usage summary for the success rate', async () => {
+    stubHistory([COMPLETED], {
+      'GET /api/v1/runs/usage-summary': {
+        status: 200,
+        body: { ...SUMMARY, runs: 4, completed: 3, failed: 1, failureRate: 25 },
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('75%')).toBeInTheDocument();
+    const urls = vi.mocked(fetch).mock.calls.map(([input]) => new URL(String(input), 'http://test'));
+    expect(urls.some((url) => url.searchParams.get('status') === 'completed')).toBe(false);
+    expect(screen.getByRole('table', { name: 'Run history' })).toBeInTheDocument();
+  });
+
+  it('shows a dash when an older usage summary has no completed count', async () => {
+    stubHistory([]);
+    renderPage();
+
+    const metric = await screen.findByText('Success rate');
+    expect(metric.nextElementSibling).toHaveTextContent('—');
+  });
+
+  it('polls approvals at 15 seconds only while the count is positive', async () => {
+    vi.useFakeTimers();
+    try {
+      let approvalReads = 0;
+      let count = 0;
+      stubHistory([], {
+        'GET /api/v1/runs': () => {
+          const url = new URL(String(vi.mocked(fetch).mock.calls.at(-1)?.[0]), 'http://test');
+          if (url.searchParams.get('status') !== 'waiting_approval') return page([]);
+          approvalReads += 1;
+          return page([], count);
+        },
+      });
+      const advance = (milliseconds: number) =>
+        act(() => vi.advanceTimersByTimeAsync(milliseconds));
+      renderPage();
+      await advance(10);
+      expect(approvalReads).toBe(1);
+
+      count = 3;
+      await advance(15_000);
+      expect(approvalReads).toBe(1);
+      await advance(45_000);
+      expect(approvalReads).toBe(2);
+      expect(screen.getByRole('link', { name: 'Needs approval 3' })).toBeInTheDocument();
+
+      count = 0;
+      await advance(15_000);
+      expect(approvalReads).toBe(3);
+      expect(screen.getByRole('link', { name: 'Needs approval 0' })).toBeInTheDocument();
+
+      await advance(15_000);
+      expect(approvalReads).toBe(3);
+      await advance(45_000);
+      expect(approvalReads).toBe(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('result summary', () => {
@@ -301,5 +391,25 @@ describe('RunHistoryPage', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(container.querySelector('.run-row__workflow')).toHaveTextContent('Dub');
     });
+  });
+
+  it('moves focus with arrow keys in the run actions menu and restores it on Escape', async () => {
+    stubHistory([COMPLETED]);
+    const user = userEvent.setup();
+    renderPage();
+    const trigger = await screen.findByRole('button', { name: 'Actions for Launch cut' });
+
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    const remove = screen.getByRole('menuitem', { name: 'Delete' });
+    expect(rename).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(remove).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(rename).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

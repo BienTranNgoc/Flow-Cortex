@@ -12,7 +12,7 @@ import {
   useLockActive,
   useRegenerateRecoveryCodesMutation,
   useStartTotpSetupMutation,
-  useTotpStatusQuery,
+  type useTotpStatusQuery,
 } from './useTotp';
 import './TwoFactorSection.css';
 
@@ -188,7 +188,7 @@ function SetupScan({ setup, pending, error, onConfirm, onCancel }: Readonly<Setu
   };
 
   return (
-    <div className="two-factor-scan" role="group" aria-labelledby={`${ids}-title`}>
+    <section className="two-factor-scan" aria-labelledby={`${ids}-title`}>
       <h3 id={`${ids}-title`}>{t('auth.twoFactor.scan.title')}</h3>
       <p>{t('auth.twoFactor.scan.hint')}</p>
       <img
@@ -218,10 +218,10 @@ function SetupScan({ setup, pending, error, onConfirm, onCancel }: Readonly<Setu
           {t('auth.twoFactor.scan.copyKey')}
         </button>
       </div>
-      <p className="two-factor-copied" role="status" aria-live="polite">
+      <output className="two-factor-copied">
         {copyState === 'copied' && t('auth.twoFactor.scan.keyCopied')}
         {copyState === 'failed' && t('auth.twoFactor.scan.copyFailed')}
-      </p>
+      </output>
       <form onSubmit={onSubmit} noValidate>
         <CodeField
           id={`${ids}-code`}
@@ -261,7 +261,7 @@ function SetupScan({ setup, pending, error, onConfirm, onCancel }: Readonly<Setu
           </button>
         </div>
       </form>
-    </div>
+    </section>
   );
 }
 
@@ -285,7 +285,7 @@ function RecoveryCodes({ codes, origin, onDone }: Readonly<RecoveryCodesProps>) 
   const fileText = `${t('auth.twoFactor.codes.fileHeader')}\n\n${codes.join('\n')}\n`;
 
   return (
-    <div className="two-factor-codes" role="group" aria-labelledby={titleId}>
+    <section className="two-factor-codes" aria-labelledby={titleId}>
       <h3 id={titleId} ref={titleRef} tabIndex={-1}>
         {t(
           origin === 'enabled'
@@ -320,11 +320,11 @@ function RecoveryCodes({ codes, origin, onDone }: Readonly<RecoveryCodesProps>) 
           {t('auth.twoFactor.codes.saved')}
         </button>
       </div>
-      <p className="two-factor-copied" role="status" aria-live="polite">
+      <output className="two-factor-copied">
         {copyState === 'copied' && t('auth.twoFactor.codes.copied')}
         {copyState === 'failed' && t('auth.twoFactor.codes.copyFailed')}
-      </p>
-    </div>
+      </output>
+    </section>
   );
 }
 
@@ -398,6 +398,8 @@ function CodeDialog({
   const lockEnded = Boolean(error) && totpFailureFrom(error).kind === 'locked' && !lockActive;
   const refusal = error && !lockEnded ? refusalText(t, error) : null;
   const errorId = `${ids}-error`;
+  const shapeErrorKey =
+    accepts === 'totp' ? 'auth.twoFactor.errors.totpShape' : 'auth.twoFactor.errors.anyShape';
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -445,13 +447,7 @@ function CodeDialog({
         />
         {(shapeError || refusal) && (
           <p id={errorId} role="alert" className="form-error">
-            {shapeError
-              ? t(
-                  accepts === 'totp'
-                    ? 'auth.twoFactor.errors.totpShape'
-                    : 'auth.twoFactor.errors.anyShape',
-                )
-              : refusal}
+            {shapeError ? t(shapeErrorKey) : refusal}
           </p>
         )}
         <div className="two-factor-actions two-factor-actions--dialog">
@@ -478,10 +474,9 @@ function CodeDialog({
 }
 
 /** The member's own second factor: setup, recovery codes, regenerate and turn off. */
-export function TwoFactorSection() {
+export function TwoFactorSection({ status }: Readonly<{ status: ReturnType<typeof useTotpStatusQuery> }>) {
   const { t } = useTranslation();
   const titleId = useId();
-  const status = useTotpStatusQuery();
   const start = useStartTotpSetupMutation();
   const enable = useEnableTotpMutation();
   const disable = useDisableTotpMutation();
@@ -622,17 +617,19 @@ export function TwoFactorSection() {
     );
   } else if (data.enabled) {
     body = (
-      <>
-        <p className="two-factor-state two-factor-state--on">{t('auth.twoFactor.statusOn')}</p>
-        <p>{t('auth.twoFactor.codesLeft', { count: data.recoveryCodesLeft })}</p>
-        {statusLockActive && statusLock && (
-          <p role="status" className="two-factor-note">
-            {t('auth.twoFactor.errors.locked', {
-              time: lockEndText(statusLock, activeLocale()),
-            })}
-          </p>
-        )}
-        {data.required && <p className="two-factor-note">{t('auth.twoFactor.requiredNote')}</p>}
+      <div className="two-factor-enabled">
+        <div className="two-factor-enabled__details">
+          <p className="two-factor-state two-factor-state--on">{t('auth.twoFactor.statusOn')}</p>
+          <p>{t('auth.twoFactor.codesLeft', { count: data.recoveryCodesLeft })}</p>
+          {statusLockActive && statusLock && (
+            <output className="two-factor-note">
+              {t('auth.twoFactor.errors.locked', {
+                time: lockEndText(statusLock, activeLocale()),
+              })}
+            </output>
+          )}
+          {data.required && <p className="two-factor-note">{t('auth.twoFactor.requiredNote')}</p>}
+        </div>
         <div className="two-factor-actions">
           <button
             type="button"
@@ -651,7 +648,7 @@ export function TwoFactorSection() {
             </button>
           )}
         </div>
-      </>
+      </div>
     );
   } else {
     body = (
@@ -685,9 +682,9 @@ export function TwoFactorSection() {
       </h2>
       <p className="profile-card__hint">{t('auth.twoFactor.hint')}</p>
       {turnedOff && view.name === 'idle' && (
-        <p role="status" className="two-factor-note">
+        <output className="two-factor-note">
           {t('auth.twoFactor.disable.done')}
-        </p>
+        </output>
       )}
       {body}
 

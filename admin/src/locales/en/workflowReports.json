@@ -1,7 +1,7 @@
 {
   "title": "Reported workflows",
-  "eyebrow": "Workflow Ops",
-  "description": "Workflows that members reported. Review each report, then dismiss it, resolve it, or take the workflow down.",
+  "eyebrow": "Moderation",
+  "description": "Review community reports and hide or remove workflows when needed.",
   "noun_one": "report",
   "noun_other": "reports",
   "tableLabel": "Workflow reports table",
