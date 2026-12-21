@@ -204,10 +204,31 @@ function validateRoleFields(
   return errors;
 }
 
+type SaveStage = 'create' | 'permissions' | 'rename';
+
+function formatRoleNotice(t: TFunction, notice: Notice | null): string | null {
+  if (!notice) return null;
+  if (notice.kind === 'created') return t('roles.detail.notice.created', { name: notice.name });
+  if (notice.kind === 'renamed') return t('roles.detail.notice.renamed', { name: notice.name });
+  return t('roles.detail.notice.saved', { name: notice.name, count: notice.count });
+}
+
+function isRoleDirty(
+  isNew: boolean,
+  trimmedName: string,
+  trimmedDescription: string,
+  keysSize: number,
+  textChanged: boolean,
+  keysChanged: boolean,
+): boolean {
+  if (isNew) return trimmedName !== '' || trimmedDescription !== '' || keysSize > 0;
+  return textChanged || keysChanged;
+}
+
 function classifyRoleApiError(
   t: TFunction,
   error: unknown,
-  stage: 'create' | 'permissions' | 'rename',
+  stage: SaveStage,
 ): { problem: SaveProblem; fields?: FieldErrors } {
   if (!(error instanceof ApiError)) {
     return { problem: { kind: 'error', message: t('roles.detail.errors.generic') } };
@@ -285,9 +306,14 @@ function RoleEditor({
   const textChanged =
     textEditable && (trimmedName !== baseline.name || trimmedDescription !== baseline.description);
   const keysChanged = keysEditable && !sameKeys(keys, baseline.keys);
-  const dirty = isNew
-    ? trimmedName !== '' || trimmedDescription !== '' || keys.size > 0
-    : textChanged || keysChanged;
+  const dirty = isRoleDirty(
+    isNew,
+    trimmedName,
+    trimmedDescription,
+    keys.size,
+    textChanged,
+    keysChanged,
+  );
   useLeaveGuard(canManage && dirty && !left, t('roles.detail.leaveConfirm'));
 
   const validate = (): boolean => {
@@ -305,7 +331,7 @@ function RoleEditor({
     return true;
   };
 
-  const classify = (error: unknown, stage: 'create' | 'permissions' | 'rename'): SaveProblem => {
+  const classify = (error: unknown, stage: SaveStage): SaveProblem => {
     const classified = classifyRoleApiError(t, error, stage);
     if (classified.fields) setFieldErrors(classified.fields);
     return classified.problem;
@@ -318,7 +344,7 @@ function RoleEditor({
     if (!validate()) return;
     const sortedKeys = [...keys].sort((a, b) => a.localeCompare(b));
     setSaving(true);
-    let stage: 'create' | 'permissions' | 'rename' = 'create';
+    let stage: SaveStage = 'create';
     let permissionsSaved = false;
     try {
       if (isNew) {
@@ -401,17 +427,7 @@ function RoleEditor({
     await onReload();
   };
 
-  const noticeText =
-    notice &&
-    {
-      created: () => t('roles.detail.notice.created', { name: notice.name }),
-      saved: () =>
-        t('roles.detail.notice.saved', {
-          name: notice.name,
-          count: notice.kind === 'saved' ? notice.count : 0,
-        }),
-      renamed: () => t('roles.detail.notice.renamed', { name: notice.name }),
-    }[notice.kind]();
+  const noticeText = formatRoleNotice(t, notice);
 
   const note = roleNote(t, { superAdmin, endUser, canManage, system });
 

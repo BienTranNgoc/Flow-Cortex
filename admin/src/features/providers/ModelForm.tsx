@@ -128,6 +128,30 @@ function useModalDialog(dialogRef: RefObject<HTMLDialogElement>) {
   }, [dialogRef]);
 }
 
+function resolveFormError(
+  error: unknown,
+  serverErrors: FieldErrors,
+  t: TFunction,
+): string | undefined {
+  if (!error || Object.keys(serverErrors).length > 0) return undefined;
+  const problem = error instanceof ApiError ? error.problem : undefined;
+  return problem?.detail ?? t('providers.form.errors.generic');
+}
+
+function vendorNoteText(
+  t: TFunction,
+  show: boolean,
+  isPending: boolean,
+  failure: string | undefined,
+  modelCount: number,
+): string | null {
+  if (!show) return null;
+  if (isPending) return t('providers.form.vendorLoading');
+  if (failure) return t('providers.form.vendorFailed', { code: failure });
+  if (modelCount === 0) return t('providers.form.vendorNone');
+  return null;
+}
+
 /** Dialog to add a model (id picked from the provider's live list or typed) or to edit one (id fixed). */
 export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormProps) {
   const { t } = useTranslation();
@@ -147,12 +171,8 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
   useModalDialog(dialogRef);
 
   const serverErrors = serverFieldErrors(mutation.error);
-  const problem = mutation.error instanceof ApiError ? mutation.error.problem : undefined;
   const fieldErrors: FieldErrors = { ...serverErrors, ...clientErrors };
-  const formError =
-    mutation.error && Object.keys(serverErrors).length === 0
-      ? (problem?.detail ?? t('providers.form.errors.generic'))
-      : undefined;
+  const formError = resolveFormError(mutation.error, serverErrors, t);
 
   const set = <K extends keyof FormValues>(name: K, value: FormValues[K]) => {
     setValues((current) => ({ ...current, [name]: value }));
@@ -202,12 +222,13 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
 
   const vendorModels = vendor.data?.models ?? [];
   const vendorFailure = vendor.isError ? 'upstream' : vendor.data?.failure;
-  let vendorNote: string | null = null;
-  if (adding && providerKeys.includes(vendorProvider)) {
-    if (vendor.isPending) vendorNote = t('providers.form.vendorLoading');
-    else if (vendorFailure) vendorNote = t('providers.form.vendorFailed', { code: vendorFailure });
-    else if (vendorModels.length === 0) vendorNote = t('providers.form.vendorNone');
-  }
+  const vendorNote = vendorNoteText(
+    t,
+    adding && providerKeys.includes(vendorProvider),
+    vendor.isPending,
+    vendorFailure,
+    vendorModels.length,
+  );
 
   return (
     <dialog
