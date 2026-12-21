@@ -42,6 +42,7 @@ class LlmCooldownStoreIT extends AbstractPostgresBootTest {
     private static final String GEMINI_MODEL = "gemini-it-model";
     private static final String ARK_MODEL = "seed-2-0-mini-260428";
     private static final String OLLAMA_MODEL = "ollama/qwen2.5:3b";
+    private static final String TTS_MODEL = "tts/vieneu-v3-turbo";
 
     private final List<CooldownStorePool> pools = new ArrayList<>();
 
@@ -184,14 +185,32 @@ class LlmCooldownStoreIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theVendorCheckIsNamedAndAllowsExactlyTheThreeVendors() throws SQLException {
+    void aTtsModelCoolsDownAndIsListedWithItsVendor() throws SQLException {
+        PostgresCooldownStore store = store();
+
+        for (int failure = 0; failure < 2; failure++) {
+            assertThat(store.recordFailure(TTS_MODEL, ModelVendor.TTS, "unreachable").tripped()).isFalse();
+        }
+        Trip three = store.recordFailure(TTS_MODEL, ModelVendor.TTS, "unreachable");
+
+        assertThat(three.tripped()).isTrue();
+        assertThat(failOpen("write")).as("the vendor CHECK accepted the row").isZero();
+        assertThat(failuresOf(TTS_MODEL)).isEqualTo(3);
+        assertThat(store.active()).singleElement().satisfies(cooling -> {
+            assertThat(cooling.model()).isEqualTo(TTS_MODEL);
+            assertThat(cooling.vendor()).isEqualTo("tts");
+        });
+    }
+
+    @Test
+    void theVendorCheckIsNamedAndAllowsExactlyTheFourVendors() throws SQLException {
         try (Connection connection = plainConnection(); Statement statement = connection.createStatement();
                 ResultSet rows = statement.executeQuery("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
                         + " WHERE conrelid = 'llm_model_cooldown'::regclass AND contype = 'c'"
                         + " AND pg_get_constraintdef(oid) LIKE '%vendor%'")) {
             assertThat(rows.next()).isTrue();
             assertThat(rows.getString(1)).isEqualTo("llm_model_cooldown_vendor_check");
-            assertThat(rows.getString(2)).contains("gemini", "ark", "ollama");
+            assertThat(rows.getString(2)).contains("gemini", "ark", "ollama", "tts");
             assertThat(rows.next()).as("one vendor CHECK only").isFalse();
         }
     }
