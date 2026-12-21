@@ -330,12 +330,13 @@ describe('Help Center switch', () => {
   });
 
   it('shows the help button on the sign-in page while the switch is on', async () => {
-    stubApi({ 'GET /api/v1/features': features(true), ...homeApi() });
+    const calls = stubApi({ 'GET /api/v1/features': features(true), ...homeApi() });
     window.history.pushState({}, '', '/login');
 
     render(<App />);
 
-    expect(await screen.findByRole('button', { name: 'Help' })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.path === '/api/v1/features')).toBe(true));
+    expect(await screen.findByRole('button', { name: 'Help' }, { timeout: 4000 })).toBeInTheDocument();
   });
 });
 

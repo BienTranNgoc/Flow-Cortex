@@ -1,3 +1,4 @@
+import { X } from '@phosphor-icons/react/dist/csr/X';
 import {
   useEffect,
   useId,
@@ -140,14 +141,7 @@ export function SupportPanel({ id, onClose }: Readonly<SupportPanelProps>) {
           aria-label={t('support.panel.close')}
           onClick={onClose}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path
-              d="M6 6l12 12M18 6L6 18"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <X size={20} weight="regular" aria-hidden="true" />
         </button>
       </div>
       <div className="support-tabs" role="tablist" aria-labelledby={titleId} onKeyDown={onTabKey}>

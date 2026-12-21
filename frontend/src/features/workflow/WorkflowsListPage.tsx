@@ -1,3 +1,7 @@
+import { List } from '@phosphor-icons/react/dist/csr/List';
+import { MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { Play } from '@phosphor-icons/react/dist/csr/Play';
+import { SquaresFour } from '@phosphor-icons/react/dist/csr/SquaresFour';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -137,20 +141,7 @@ export function WorkflowsListPage() {
 
       <div className="wf-list__toolbar">
         <label className="wf-list__search" aria-label={t('workflow.list.searchLabel')}>
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-3.5-3.5" />
-          </svg>
+          <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
           <input
             type="search"
             placeholder={t('workflow.list.searchPlaceholder')}
@@ -193,22 +184,7 @@ export function WorkflowsListPage() {
             onClick={() => setLayout('grid')}
             aria-label={t('workflow.list.layout.grid')}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="3" width="7" height="7" />
-              <rect x="14" y="3" width="7" height="7" />
-              <rect x="3" y="14" width="7" height="7" />
-              <rect x="14" y="14" width="7" height="7" />
-            </svg>
+            <SquaresFour size={16} weight="regular" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -217,21 +193,7 @@ export function WorkflowsListPage() {
             onClick={() => setLayout('list')}
             aria-label={t('workflow.list.layout.list')}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
+            <List size={16} weight="regular" aria-hidden="true" />
           </button>
         </fieldset>
       </div>
@@ -349,15 +311,7 @@ export function WorkflowsListPage() {
                               title={t('workflow.list.runTitle')}
                               aria-label={t('workflow.list.runNamed', { name: label })}
                             >
-                              <svg
-                                viewBox="0 0 24 24"
-                                width="14"
-                                height="14"
-                                fill="currentColor"
-                                aria-hidden="true"
-                              >
-                                <path d="M8 5v14l11-7z" />
-                              </svg>
+                              <Play size={14} weight="regular" aria-hidden="true" />
                             </Link>
                           </div>
                         </td>
@@ -410,9 +364,7 @@ export function WorkflowsListPage() {
                         title={t('workflow.list.runTitle')}
                         aria-label={t('workflow.list.runNamed', { name: label })}
                       >
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
-                          <path d="M8 5v14l11-7z" />
-                        </svg>
+                        <Play size={14} weight="regular" aria-hidden="true" />
                       </Link>
                     </div>
                   </li>

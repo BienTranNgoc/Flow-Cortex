@@ -1,5 +1,6 @@
 export { ErrorBoundary, type ErrorBoundaryLabels } from './ErrorBoundary';
-export { NodiMark } from './NodiMark';
+export { NodiAvatar, type NodiAvatarMood, type NodiAvatarProps } from './NodiAvatar';
+export { NodiMark, type NodiMarkProps } from './NodiMark';
 export {
   createUseTheme,
   type CreateUseThemeResult,
