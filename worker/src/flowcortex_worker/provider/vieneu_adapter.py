@@ -164,7 +164,7 @@ class VieneuSpeechAdapter:
         )
         try:
             with _OPENER.open(http_request, timeout=self.config.timeout_seconds) as response:
-                wav = response.read()
+                wav: bytes = response.read()
         except urllib.error.HTTPError as exc:
             if exc.code >= 500:
                 raise TransientError(f"VieNeu TTS failed with HTTP {exc.code}") from exc

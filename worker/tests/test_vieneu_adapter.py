@@ -15,7 +15,7 @@ import pytest
 from flowcortex_worker.errors import PermanentError, TransientError
 from flowcortex_worker.provider import vieneu_adapter
 from flowcortex_worker.provider.__main__ import _build_speech_adapter
-from flowcortex_worker.provider.adapter import SpeechRequest
+from flowcortex_worker.provider.adapter import SpeechArtifact, SpeechRequest
 from flowcortex_worker.provider.speech_wav import validate_wav
 from flowcortex_worker.runtime import ProcessRunner
 
@@ -95,7 +95,7 @@ def _adapter(stub: Stub, **overrides: Any) -> vieneu_adapter.VieneuSpeechAdapter
     )
 
 
-def _speak(adapter: vieneu_adapter.VieneuSpeechAdapter, **fields: Any):
+def _speak(adapter: vieneu_adapter.VieneuSpeechAdapter, **fields: Any) -> SpeechArtifact:
     script = fields.pop("script", "Giảm 30% hôm nay")
     return adapter.generate_speech(SpeechRequest(script, REVISION_ID, **fields), ProcessRunner())
 
