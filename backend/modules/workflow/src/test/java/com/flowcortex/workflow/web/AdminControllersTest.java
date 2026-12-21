@@ -94,7 +94,7 @@ class AdminControllersTest {
     void adminRunsControllerCoversAllEndpointsAndRangeCheck() {
         WorkflowRunService runService = mock(WorkflowRunService.class);
         RunCancellation cancellation = mock(RunCancellation.class);
-        AdminRunsController controller = new AdminRunsController(runService, cancellation, clock, messages,
+        AdminRunsController controller = new AdminRunsController(runService, cancellation, mock(WorkflowUsage.class), clock, messages,
                 localeResolver);
 
         AdminRunView finishedRun = new AdminRunView(runId, wfId, "WF", adminId, "a@b.com", "completed",
@@ -186,9 +186,9 @@ class AdminControllersTest {
                 10, 4, now, now, now);
         when(usage.listWorkflows(any(AdminWorkflowFilter.class), eq(0), eq(20)))
                 .thenReturn(new PageView<>(List.of(row), 0, 20, 1));
-        assertThat(reportsController.listWorkflows(0, 20, "published", "  demo  ").getBody().items()).hasSize(1);
-        assertThat(reportsController.listWorkflows(0, 20, null, "   ").getBody().items()).hasSize(1);
-        assertThat(reportsController.listWorkflows(0, 20, null, null).getBody().items()).hasSize(1);
+        assertThat(reportsController.listWorkflows(0, 20, "published", "  demo  ", null).getBody().items()).hasSize(1);
+        assertThat(reportsController.listWorkflows(0, 20, null, "   ", null).getBody().items()).hasSize(1);
+        assertThat(reportsController.listWorkflows(0, 20, null, null, null).getBody().items()).hasSize(1);
 
         when(usage.exportWorkflows(any(AdminWorkflowFilter.class)))
                 .thenReturn(new PageView<>(List.of(row), 0, 1000, 1));
