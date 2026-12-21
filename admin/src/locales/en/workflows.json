@@ -1,19 +1,19 @@
 {
-  "title": "Workflows",
+  "title": "Workflows & templates",
   "eyebrow": "Workflow Ops",
-  "description": "Every member's workflows, draft or published, with how much they are used.",
+  "description": "Manage member workflows and public templates across the platform.",
   "noun_one": "workflow",
   "noun_other": "workflows",
   "tableLabel": "Workflows table",
   "deletedUser": "(deleted user)",
   "columns": {
-    "name": "Name",
+    "name": "Workflow name",
     "owner": "Owner",
     "status": "Status",
     "shared": "Shared",
     "steps": "Steps",
     "runs": "Runs",
-    "runs7d": "Runs (7 days)",
+    "runs7d": "7 days",
     "lastRun": "Last run",
     "updated": "Updated"
   },
@@ -22,8 +22,8 @@
     "published": "Published"
   },
   "shared": {
-    "yes": "Yes",
-    "no": "No"
+    "yes": "Public",
+    "no": "Not public"
   },
   "search": {
     "label": "Name",
@@ -50,5 +50,6 @@
     "day": "Day",
     "runs": "Runs",
     "failed": "Failed"
-  }
+  },
+  "metadata": "Timestamps"
 }

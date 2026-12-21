@@ -32,7 +32,8 @@ interface AdminListProps<T> {
    * Page-owned filters placed ahead of the status filter in the same toolbar row. `label` names
    * the row as a search landmark; `className` lets the page size its fields.
    */
-  toolbar?: { label: string; className?: string; lead: ReactNode };
+  toolbar?: { label: string; className?: string; lead?: ReactNode; trailing?: ReactNode };
+  refreshInToolbar?: boolean;
   /** Runs beside the list's own re-read on Refresh and Retry, for data the page loads separately. */
   onRefresh?: () => void;
   children: (items: T[]) => ReactNode;
@@ -53,6 +54,7 @@ export function AdminList<T>({
   onStatusChange,
   onPageChange,
   toolbar,
+  refreshInToolbar = true,
   onRefresh,
   children,
 }: Readonly<AdminListProps<T>>) {
@@ -103,7 +105,11 @@ export function AdminList<T>({
         {toolbar?.lead}
         <div className="cortex-admin-field">
           <label htmlFor={filterId}>{t('common.shell.list.status')}</label>
-          <select id={filterId} value={status} onChange={(event) => onStatusChange(event.target.value)}>
+          <select
+            id={filterId}
+            value={status}
+            onChange={(event) => onStatusChange(event.target.value)}
+          >
             <option value="">{t('common.shell.list.allStatuses')}</option>
             {statuses.map((value) => (
               <option key={value} value={value}>
@@ -112,9 +118,12 @@ export function AdminList<T>({
             ))}
           </select>
         </div>
-        <button type="button" className="cortex-admin-btn" onClick={refresh}>
-          {t('common.shell.list.refresh')}
-        </button>
+        {toolbar?.trailing}
+        {refreshInToolbar && (
+          <button type="button" className="cortex-admin-btn" onClick={refresh}>
+            {t('common.shell.list.refresh')}
+          </button>
+        )}
       </div>
 
       {disabled && (
@@ -139,7 +148,13 @@ export function AdminList<T>({
         </TableRegion>
       )}
       {data && (data.items.length > 0 || data.page > 0) && (
-        <Pager page={data.page} size={data.size} total={data.total} nounKey={nounKey} onPageChange={onPageChange} />
+        <Pager
+          page={data.page}
+          size={data.size}
+          total={data.total}
+          nounKey={nounKey}
+          onPageChange={onPageChange}
+        />
       )}
     </>
   );
@@ -151,7 +166,13 @@ export function Pager({
   total,
   nounKey,
   onPageChange,
-}: Readonly<{ page: number; size: number; total: number; nounKey: string; onPageChange: (page: number) => void }>) {
+}: Readonly<{
+  page: number;
+  size: number;
+  total: number;
+  nounKey: string;
+  onPageChange: (page: number) => void;
+}>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   // A page past the end (rows removed since the last page was read) still counts as a page.

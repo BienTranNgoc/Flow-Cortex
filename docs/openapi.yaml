@@ -6736,6 +6736,14 @@ paths:
           type: string
           maxLength: 255
           minLength: 0
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - runsLast7Days
+          pattern: runsLast7Days
       responses:
         "200":
           description: OK
@@ -14072,6 +14080,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminRunDetailResponse"
+  /api/v1/admin/runs/status-summary:
+    get:
+      tags:
+      - admin-runs-controller
+      operationId: getAdminRunStatusSummary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunStatusSummary"
   /api/v1/admin/runs/export:
     get:
       tags:
@@ -14116,6 +14136,30 @@ paths:
             text/csv:
               schema:
                 type: string
+  /api/v1/admin/runs/daily-stats:
+    get:
+      tags:
+      - admin-runs-controller
+      operationId: getAdminRunsDailyStats
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 14
+          maximum: 30
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DayCountResponse"
   /api/v1/admin/phone-verification/status:
     get:
       tags:
@@ -25633,6 +25677,34 @@ components:
       - page
       - size
       - total
+    RunStatusSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        running:
+          type: integer
+          format: int64
+        waitingApproval:
+          type: integer
+          format: int64
+        other:
+          type: integer
+          format: int64
+      required:
+      - completed
+      - failed
+      - other
+      - running
+      - total
+      - waitingApproval
     AdminPhoneVerificationStatus:
       type: object
       properties:

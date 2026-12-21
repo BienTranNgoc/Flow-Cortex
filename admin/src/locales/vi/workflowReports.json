@@ -1,7 +1,7 @@
 {
   "title": "Workflow bị báo cáo",
-  "eyebrow": "Vận hành quy trình",
-  "description": "Các quy trình bị thành viên báo cáo. Xem từng báo cáo rồi bỏ qua, đánh dấu đã xử lý hoặc gỡ quy trình xuống.",
+  "eyebrow": "Kiểm duyệt",
+  "description": "Xử lý báo cáo vi phạm từ cộng đồng và ẩn hoặc gỡ quy trình khi cần.",
   "noun_one": "báo cáo",
   "noun_other": "báo cáo",
   "tableLabel": "Bảng báo cáo quy trình",

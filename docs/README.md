@@ -25,7 +25,7 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 
 - `access-management` — người dùng, vai trò và quyền quản trị.
 - `workflow-management` — tạo, sửa, chia sẻ workflow và lịch sử chạy.
-- `workflow-operations` — điều tra lượt chạy, media jobs và cấu hình nhà cung cấp.
+- [Bảng điều khiển vận hành](features/workflow-operations/README.md) — thống kê lượt chạy và các mục cần xử lý trong admin.
 - [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
 - `billing` — credit, thanh toán và cấu hình thanh toán.
 - `communications` — chat và thông báo.

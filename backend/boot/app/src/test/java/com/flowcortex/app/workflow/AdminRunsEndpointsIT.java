@@ -13,6 +13,8 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -93,6 +95,56 @@ class AdminRunsEndpointsIT extends AbstractWorkflowHttpIT {
     private static final ParameterizedTypeReference<PageView<Object>> ANY_PAGE =
             new ParameterizedTypeReference<>() {
             };
+
+    record DayCount(LocalDate day, long runs, long failed) {
+    }
+
+    record RunStatusSummary(long total, long completed, long failed, long running, long waitingApproval, long other) {
+    }
+
+    @Test
+    void statusSummaryCountsEveryRunOnce() {
+        UserView admin = newUser("admin-run-status-summary");
+        WorkflowView workflow = newWorkflow(admin.id(), true, new NewWorkflowStep("only", "echo", null));
+        String path = "/api/v1/admin/runs/status-summary";
+        String token = loginAs(admin);
+        RunStatusSummary before = get(path, token, RunStatusSummary.class).getBody();
+        Instant startedAt = nextBase();
+        seedRun(workflow.id(), admin.id(), "completed", null, startedAt);
+        seedRun(workflow.id(), admin.id(), "error", "failed", startedAt);
+        seedRun(workflow.id(), admin.id(), "waiting_approval", null, startedAt);
+        seedRun(workflow.id(), admin.id(), "cancelling", null, startedAt);
+        seedRun(workflow.id(), admin.id(), "cancelled", null, startedAt);
+
+        ResponseEntity<RunStatusSummary> response = get(path, token, RunStatusSummary.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(new RunStatusSummary(before.total() + 5,
+                before.completed() + 1, before.failed() + 1, before.running(), before.waitingApproval() + 1,
+                before.other() + 2));
+    }
+
+    @Test
+    void dailyStatsCountsRunsAcrossWorkflowsAndFillsTheRequestedWindow() {
+        UserView admin = newUser("admin-daily-runs");
+        WorkflowView first = newWorkflow(admin.id(), true, new NewWorkflowStep("only", "echo", null));
+        WorkflowView second = newWorkflow(admin.id(), true, new NewWorkflowStep("only", "echo", null));
+        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate day = LocalDate.now(zone).minusDays(1);
+        Instant startedAt = day.atStartOfDay(zone).toInstant();
+        String path = "/api/v1/admin/runs/daily-stats?days=7";
+        String token = loginAs(admin);
+        Class<DayCount[]> type = DayCount[].class;
+        DayCount before = List.of(get(path, token, type).getBody()).stream()
+                .filter(point -> point.day().equals(day)).findFirst().orElseThrow();
+        seedRun(first.id(), admin.id(), "completed", null, startedAt);
+        seedRun(second.id(), admin.id(), "error", "failed", startedAt);
+
+        ResponseEntity<DayCount[]> response = get(path, token, type);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).hasSize(7).contains(new DayCount(day, before.runs() + 2, before.failed() + 1));
+        assertThat(getPage("/api/v1/admin/runs/daily-stats?days=31", token, problem()).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 
     @Test
     void anAdminSeesEveryUsersRunsNewestFirstWithTheOwnerEmailEvenForASuspendedOrDeletedOwner() {

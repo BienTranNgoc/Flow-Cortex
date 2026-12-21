@@ -6714,6 +6714,15 @@ export interface PageViewAdminRunResponse {
   total: number;
 }
 
+export interface RunStatusSummary {
+  total: number;
+  completed: number;
+  failed: number;
+  running: number;
+  waitingApproval: number;
+  other: number;
+}
+
 /**
  * none when the wired sender holds no carrier credential; reseed_required when its token chain was revoked and needs a new token; unseeded when no token was loaded yet. The token is never returned
  */
@@ -7359,6 +7368,10 @@ export type ListAdminWorkflowsParams = {
    * @maxLength 255
    */
   q?: string;
+  /**
+   * @pattern runsLast7Days
+   */
+  sort?: ListAdminWorkflowsSort;
 };
 
 export type ListAdminWorkflowsStatus =
@@ -7367,6 +7380,13 @@ export type ListAdminWorkflowsStatus =
 export const ListAdminWorkflowsStatus = {
   draft: 'draft',
   published: 'published',
+} as const;
+
+export type ListAdminWorkflowsSort =
+  (typeof ListAdminWorkflowsSort)[keyof typeof ListAdminWorkflowsSort];
+
+export const ListAdminWorkflowsSort = {
+  runsLast7Days: 'runsLast7Days',
 } as const;
 
 export type GetVatRateTimelineParams = {
@@ -8457,6 +8477,14 @@ export const ExportAdminRunsStatus = {
   cancelling: 'cancelling',
   cancelled: 'cancelled',
 } as const;
+
+export type GetAdminRunsDailyStatsParams = {
+  /**
+   * @minimum 1
+   * @maximum 30
+   */
+  days?: number;
+};
 
 export type ListPaymentSettingHistoryParams = {
   key?: string;
@@ -29649,6 +29677,29 @@ export const getAdminRun = async (
   });
 };
 
+export type getAdminRunStatusSummaryResponse200 = {
+  data: RunStatusSummary;
+  status: 200;
+};
+
+export type getAdminRunStatusSummaryResponseSuccess = getAdminRunStatusSummaryResponse200 & {
+  headers: Headers;
+};
+export type getAdminRunStatusSummaryResponse = getAdminRunStatusSummaryResponseSuccess;
+
+export const getGetAdminRunStatusSummaryUrl = () => {
+  return `/api/v1/admin/runs/status-summary`;
+};
+
+export const getAdminRunStatusSummary = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRunStatusSummaryResponse> => {
+  return customFetch<getAdminRunStatusSummaryResponse>(getGetAdminRunStatusSummaryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type exportAdminRunsResponse200 = {
   data: string;
   status: 200;
@@ -29680,6 +29731,42 @@ export const exportAdminRuns = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<exportAdminRunsResponse> => {
   return customFetch<exportAdminRunsResponse>(getExportAdminRunsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminRunsDailyStatsResponse200 = {
+  data: DayCountResponse[];
+  status: 200;
+};
+
+export type getAdminRunsDailyStatsResponseSuccess = getAdminRunsDailyStatsResponse200 & {
+  headers: Headers;
+};
+export type getAdminRunsDailyStatsResponse = getAdminRunsDailyStatsResponseSuccess;
+
+export const getGetAdminRunsDailyStatsUrl = (params?: GetAdminRunsDailyStatsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/runs/daily-stats?${stringifiedParams}`
+    : `/api/v1/admin/runs/daily-stats`;
+};
+
+export const getAdminRunsDailyStats = async (
+  params?: GetAdminRunsDailyStatsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRunsDailyStatsResponse> => {
+  return customFetch<getAdminRunsDailyStatsResponse>(getGetAdminRunsDailyStatsUrl(params), {
     ...options,
     method: 'GET',
   });

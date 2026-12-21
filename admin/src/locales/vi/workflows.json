@@ -1,19 +1,19 @@
 {
-  "title": "Quy trình",
+  "title": "Quy trình & mẫu",
   "eyebrow": "Vận hành quy trình",
-  "description": "Quy trình của mọi thành viên, bản nháp hay đã xuất bản, cùng mức độ được sử dụng.",
+  "description": "Quản lý toàn bộ quy trình thành viên và mẫu công khai trên hệ thống.",
   "noun_one": "quy trình",
   "noun_other": "quy trình",
   "tableLabel": "Bảng quy trình",
   "deletedUser": "(người dùng đã bị xóa)",
   "columns": {
-    "name": "Tên",
+    "name": "Tên quy trình",
     "owner": "Chủ sở hữu",
     "status": "Trạng thái",
     "shared": "Chia sẻ",
     "steps": "Số bước",
     "runs": "Lượt chạy",
-    "runs7d": "Lượt chạy (7 ngày)",
+    "runs7d": "7 ngày",
     "lastRun": "Lần chạy gần nhất",
     "updated": "Cập nhật"
   },
@@ -22,8 +22,8 @@
     "published": "Đã xuất bản"
   },
   "shared": {
-    "yes": "Có",
-    "no": "Không"
+    "yes": "Công khai",
+    "no": "Không công khai"
   },
   "search": {
     "label": "Tên",
@@ -50,5 +50,6 @@
     "day": "Ngày",
     "runs": "Lượt chạy",
     "failed": "Lỗi"
-  }
+  },
+  "metadata": "Mốc thời gian"
 }

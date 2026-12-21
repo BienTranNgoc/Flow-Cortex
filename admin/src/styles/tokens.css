@@ -56,6 +56,8 @@
   --admin-warning-soft: #fff3dd;
   --admin-green: #0a6b3e;
   --admin-green-soft: #cdebd6;
+  --admin-blue: #1d4ed8;
+  --admin-blue-soft: #dbeafe;
 
   /* Form controls */
   --admin-input-text: var(--admin-ink);
@@ -141,6 +143,8 @@
   --admin-warning-soft: #3a2f0b;
   --admin-green: #7ee2a8;
   --admin-green-soft: #0f3320;
+  --admin-blue: #93c5fd;
+  --admin-blue-soft: #172c49;
 
   --admin-input-text: var(--admin-ink);
   --admin-input-placeholder: var(--admin-ink-3);

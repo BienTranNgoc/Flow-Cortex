@@ -68,8 +68,10 @@ class AdminWorkflowReportsController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size,
             @Parameter(schema = @Schema(allowableValues = {"draft", "published"}))
             @RequestParam(required = false) @Pattern(regexp = "draft|published") String status,
-            @RequestParam(required = false) @Size(max = MAX_QUERY_LENGTH) String q) {
-        return ResponseEntity.ok(workflowUsage.listWorkflows(filter(status, q), page, size)
+            @RequestParam(required = false) @Size(max = MAX_QUERY_LENGTH) String q,
+            @Parameter(schema = @Schema(allowableValues = "runsLast7Days"))
+            @RequestParam(required = false) @Pattern(regexp = "runsLast7Days") String sort) {
+        return ResponseEntity.ok(workflowUsage.listWorkflows(filter(status, q, sort != null), page, size)
                 .map(AdminWorkflowResponse::from));
     }
 
@@ -80,7 +82,7 @@ class AdminWorkflowReportsController {
             @Parameter(schema = @Schema(allowableValues = {"draft", "published"}))
             @RequestParam(required = false) @Pattern(regexp = "draft|published") String status,
             @RequestParam(required = false) @Size(max = MAX_QUERY_LENGTH) String q) {
-        PageView<AdminWorkflowRow> page = workflowUsage.exportWorkflows(filter(status, q));
+        PageView<AdminWorkflowRow> page = workflowUsage.exportWorkflows(filter(status, q, false));
         String fileName = "workflows-" + FILE_DATE.format(DailySeries.dayOf(clock.instant())) + ".csv";
         return ResponseEntity.ok()
                 .contentType(CSV)
@@ -97,9 +99,9 @@ class AdminWorkflowReportsController {
         return ResponseEntity.ok(WorkflowReportResponse.from(workflowUsage.report(id)));
     }
 
-    private static AdminWorkflowFilter filter(String status, String q) {
+    private static AdminWorkflowFilter filter(String status, String q, boolean sortByRecentRuns) {
         String trimmed = q == null ? null : q.strip();
-        return new AdminWorkflowFilter(status, trimmed == null || trimmed.isEmpty() ? null : trimmed);
+        return new AdminWorkflowFilter(status, trimmed == null || trimmed.isEmpty() ? null : trimmed, sortByRecentRuns);
     }
 
     private static List<Object> exportRow(AdminWorkflowRow row) {
