@@ -373,9 +373,7 @@ function AssigneePicker({
           {error}
         </p>
       )}
-      <p role="status" className="request-announcement">
-        {announcement}
-      </p>
+      <output className="request-announcement">{announcement}</output>
     </form>
   );
 }
@@ -502,9 +500,7 @@ function StatusMenu({
             )}
           </div>
         )}
-        <p role="status" className="request-announcement">
-          {announcement}
-        </p>
+        <output className="request-announcement">{announcement}</output>
       </div>
     </div>
   );
@@ -614,9 +610,9 @@ function ReplyForm({
       setAnnouncement(
         t('support.requests.replied', { label: t(`support.requests.status.${result.status}`) }),
       );
-    } catch (caught) {
-      const next = replyFailure(caught, t);
-      const code = supportProblemCode(caught);
+    } catch (error_) {
+      const next = replyFailure(error_, t);
+      const code = supportProblemCode(error_);
       if (code === 'idempotency-key-reused') submitKey.reset();
       if (code === 'request-closed' || code === 'requester-deleted') void refresh();
       setFailure(next);
@@ -759,9 +755,7 @@ function ReplyForm({
           <button type="submit" className="cortex-admin-btn cortex-admin-btn--primary" aria-disabled={busy || blocked}>
             {busy ? t('support.requests.sending') : t('support.requests.send')}
           </button>
-          <p role="status" className="request-announcement">
-            {announcement}
-          </p>
+          <output className="request-announcement">{announcement}</output>
         </div>
       </form>
     </section>

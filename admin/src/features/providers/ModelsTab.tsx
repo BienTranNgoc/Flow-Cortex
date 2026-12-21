@@ -261,11 +261,7 @@ export function ModelsTab({ canUpdate, providerKeys }: ModelsTabProps) {
         )}
       </div>
 
-      {notice && (
-        <p role="status" className="cortex-admin-form-success">
-          {notice}
-        </p>
-      )}
+      {notice && <output className="cortex-admin-form-success">{notice}</output>}
 
       {query.isError && (
         <div className="cortex-admin-error">

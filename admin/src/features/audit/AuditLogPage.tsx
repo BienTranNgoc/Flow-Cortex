@@ -1,6 +1,6 @@
 import { ApiError, type AuditLogItem } from '@flow-cortex/api-client';
 import { ArrowsClockwise, DownloadSimple, X } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
@@ -50,6 +50,124 @@ function exportFailure(error: unknown, t: (key: string) => string): string {
     if (error.status === 403) return t('audit.export.forbidden');
   }
   return t('audit.export.failed');
+}
+
+interface AuditLogBodyProps {
+  readonly reversed: boolean;
+  readonly failedFirstLoad: boolean;
+  readonly isPending: boolean;
+  readonly isRefetchError: boolean;
+  readonly isPlaceholderData: boolean;
+  readonly isFetchNextPageError: boolean;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly filtered: boolean;
+  readonly rows: readonly AuditRow[];
+  readonly selectedId: string | undefined;
+  readonly onRetry: () => void;
+  readonly onClearFilters: () => void;
+  readonly onOpen: (row: AuditRow) => void;
+  readonly onFilterActor: (row: AuditLogItem) => void;
+  readonly onFetchNextPage: () => void;
+}
+
+function AuditLogBody({
+  reversed,
+  failedFirstLoad,
+  isPending,
+  isRefetchError,
+  isPlaceholderData,
+  isFetchNextPageError,
+  hasNextPage,
+  isFetchingNextPage,
+  filtered,
+  rows,
+  selectedId,
+  onRetry,
+  onClearFilters,
+  onOpen,
+  onFilterActor,
+  onFetchNextPage,
+}: AuditLogBodyProps) {
+  const { t } = useTranslation();
+  if (reversed) return null;
+  if (failedFirstLoad) {
+    return (
+      <div className="cortex-admin-error" role="alert">
+        <p>{t('audit.loadError')}</p>
+        <button type="button" className="cortex-admin-btn" onClick={onRetry}>
+          {t('audit.retry')}
+        </button>
+      </div>
+    );
+  }
+  if (isPending) {
+    return <output className="cortex-admin-loading">{t('audit.loading')}</output>;
+  }
+  if (rows.length === 0) {
+    return filtered ? (
+      <EmptyState
+        title={t('audit.noMatch')}
+        action={
+          <button
+            type="button"
+            className="cortex-admin-btn cortex-admin-btn--ghost"
+            onClick={onClearFilters}
+          >
+            {t('audit.filters.clear')}
+          </button>
+        }
+      />
+    ) : (
+      <EmptyState title={t('audit.empty.title')} description={t('audit.empty.hint')} />
+    );
+  }
+  return (
+    <>
+      {isRefetchError && <p className="cortex-admin-stale">{t('audit.stale')}</p>}
+      <TableRegion label={t('audit.table.label')} busy={isPlaceholderData}>
+        <table className="cortex-admin-table audit-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('audit.columns.time')}</th>
+              <th scope="col">{t('audit.columns.actor')}</th>
+              <th scope="col">{t('audit.columns.action')}</th>
+              <th scope="col">{t('audit.columns.resource')}</th>
+              <th scope="col">{t('audit.columns.status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <AuditTableRow
+                key={row.id}
+                row={row}
+                selected={row.id === selectedId}
+                onOpen={onOpen}
+                onFilterActor={onFilterActor}
+              />
+            ))}
+          </tbody>
+        </table>
+      </TableRegion>
+      {isFetchNextPageError && (
+        <p className="cortex-admin-form-error" role="alert">
+          {t('audit.loadMoreError')}
+        </p>
+      )}
+      {hasNextPage && (
+        <div className="audit-more">
+          <button
+            type="button"
+            className="cortex-admin-btn"
+            disabled={isFetchingNextPage}
+            onClick={onFetchNextPage}
+          >
+            {isFetchingNextPage ? t('audit.loadingMore') : t('audit.loadMore')}
+          </button>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function AuditLogPage() {
@@ -129,85 +247,26 @@ export function AuditLogPage() {
     exportMessage = t('audit.export.done', { fileName: exportMutation.data });
   }
 
-  let body: ReactNode = null;
-  if (reversed) {
-    body = null;
-  } else if (failedFirstLoad) {
-    body = (
-      <div className="cortex-admin-error" role="alert">
-        <p>{t('audit.loadError')}</p>
-        <button type="button" className="cortex-admin-btn" onClick={() => void query.refetch()}>
-          {t('audit.retry')}
-        </button>
-      </div>
-    );
-  } else if (query.isPending) {
-    body = <output className="cortex-admin-loading">{t('audit.loading')}</output>;
-  } else if (rows.length === 0) {
-    body = filtered ? (
-      <EmptyState
-        title={t('audit.noMatch')}
-        action={
-          <button
-            type="button"
-            className="cortex-admin-btn cortex-admin-btn--ghost"
-            onClick={clearFilters}
-          >
-            {t('audit.filters.clear')}
-          </button>
-        }
-      />
-    ) : (
-      <EmptyState title={t('audit.empty.title')} description={t('audit.empty.hint')} />
-    );
-  } else {
-    body = (
-      <>
-        {query.isRefetchError && <p className="cortex-admin-stale">{t('audit.stale')}</p>}
-        <TableRegion label={t('audit.table.label')} busy={query.isPlaceholderData}>
-          <table className="cortex-admin-table audit-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('audit.columns.time')}</th>
-                <th scope="col">{t('audit.columns.actor')}</th>
-                <th scope="col">{t('audit.columns.action')}</th>
-                <th scope="col">{t('audit.columns.resource')}</th>
-                <th scope="col">{t('audit.columns.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <AuditTableRow
-                  key={row.id}
-                  row={row}
-                  selected={row.id === selectedId}
-                  onOpen={open}
-                  onFilterActor={filterByActor}
-                />
-              ))}
-            </tbody>
-          </table>
-        </TableRegion>
-        {query.isFetchNextPageError && (
-          <p className="cortex-admin-form-error" role="alert">
-            {t('audit.loadMoreError')}
-          </p>
-        )}
-        {query.hasNextPage && (
-          <div className="audit-more">
-            <button
-              type="button"
-              className="cortex-admin-btn"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              {query.isFetchingNextPage ? t('audit.loadingMore') : t('audit.loadMore')}
-            </button>
-          </div>
-        )}
-      </>
-    );
-  }
+  const body = (
+    <AuditLogBody
+      reversed={reversed}
+      failedFirstLoad={failedFirstLoad}
+      isPending={query.isPending}
+      isRefetchError={query.isRefetchError}
+      isPlaceholderData={query.isPlaceholderData}
+      isFetchNextPageError={query.isFetchNextPageError}
+      hasNextPage={Boolean(query.hasNextPage)}
+      isFetchingNextPage={query.isFetchingNextPage}
+      filtered={filtered}
+      rows={rows}
+      selectedId={selectedId}
+      onRetry={() => void query.refetch()}
+      onClearFilters={clearFilters}
+      onOpen={open}
+      onFilterActor={filterByActor}
+      onFetchNextPage={() => void query.fetchNextPage()}
+    />
+  );
 
   const facets = facetsQuery.data;
 

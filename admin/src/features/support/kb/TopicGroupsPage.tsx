@@ -167,9 +167,7 @@ export function TopicGroupsPage() {
       )}
 
       {problem && <p role="alert">{problem}</p>}
-      <p role="status" className="support-announcement">
-        {announcement}
-      </p>
+      <output className="support-announcement">{announcement}</output>
 
       {groupsQuery.isPending && <output>{t('support.common.loading')}</output>}
       {groupsQuery.isError && !groupsQuery.data && (

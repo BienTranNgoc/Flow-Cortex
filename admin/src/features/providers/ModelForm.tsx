@@ -1,6 +1,6 @@
 import { ApiError, type AiModel, type AiModelRequest } from '@flow-cortex/api-client';
 import type { TFunction } from 'i18next';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCreateModelMutation, useReplaceModelMutation, useVendorModels } from './useAiProviders';
 
@@ -102,6 +102,32 @@ interface ModelFormProps {
   readonly onClose: () => void;
 }
 
+function toModelRequest(values: FormValues): AiModelRequest {
+  return {
+    modelKey: values.modelKey.trim(),
+    providerKey: values.providerKey.trim(),
+    displayName: values.displayName.trim(),
+    maxOutputTokens: Number(values.maxOutputTokens),
+    displayOrder: Number(values.displayOrder),
+    supportsVision: values.supportsVision,
+    supportsAudio: values.supportsAudio,
+    active: values.active,
+  };
+}
+
+function useModalDialog(dialogRef: RefObject<HTMLDialogElement>) {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+    dialog.addEventListener('click', onBackdropClick);
+    return () => dialog.removeEventListener('click', onBackdropClick);
+  }, [dialogRef]);
+}
+
 /** Dialog to add a model (id picked from the provider's live list or typed) or to edit one (id fixed). */
 export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormProps) {
   const { t } = useTranslation();
@@ -118,16 +144,7 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
   const vendorProvider = values.providerKey.trim();
   const vendor = useVendorModels(vendorProvider, adding && providerKeys.includes(vendorProvider));
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!dialog.open) dialog.showModal();
-    const onBackdropClick = (event: MouseEvent) => {
-      if (event.target === dialog) dialog.close();
-    };
-    dialog.addEventListener('click', onBackdropClick);
-    return () => dialog.removeEventListener('click', onBackdropClick);
-  }, []);
+  useModalDialog(dialogRef);
 
   const serverErrors = serverFieldErrors(mutation.error);
   const problem = mutation.error instanceof ApiError ? mutation.error.problem : undefined;
@@ -165,17 +182,7 @@ export function ModelForm({ entry, providerKeys, onSaved, onClose }: ModelFormPr
     const errors = validate(values, t);
     setClientErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
-    const body: AiModelRequest = {
-      modelKey: values.modelKey.trim(),
-      providerKey: values.providerKey.trim(),
-      displayName: values.displayName.trim(),
-      maxOutputTokens: Number(values.maxOutputTokens),
-      displayOrder: Number(values.displayOrder),
-      supportsVision: values.supportsVision,
-      supportsAudio: values.supportsAudio,
-      active: values.active,
-    };
-    mutation.mutate(body, { onSuccess: (saved) => onSaved(saved, adding) });
+    mutation.mutate(toModelRequest(values), { onSuccess: (saved) => onSaved(saved, adding) });
   };
 
   const fieldProps = (name: FieldName) => {

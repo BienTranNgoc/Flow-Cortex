@@ -59,7 +59,7 @@ export function PaymentSettingsHistory({ settings }: Readonly<PaymentSettingsHis
           </button>
         </div>
       )}
-      {data && data.items.length === 0 && (
+      {data?.items.length === 0 && (
         <EmptyState
           title={t('paymentSettings.history.emptyTitle')}
           description={t(

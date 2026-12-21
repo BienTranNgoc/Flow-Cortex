@@ -92,10 +92,8 @@ export function PermissionMatrix({
         {t('roles.matrix.summary', { selected, total: shown.length })}
       </output>
       <p className="roles-matrix__legend">{t('roles.matrix.legend')}</p>
-      <div
+      <section
         className="roles-matrix__scroll"
-        role="region"
-        tabIndex={0}
         aria-label={t('roles.matrix.label', { name: roleName })}
       >
         <div className="roles-matrix__modules">
@@ -191,7 +189,7 @@ export function PermissionMatrix({
             );
           })}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

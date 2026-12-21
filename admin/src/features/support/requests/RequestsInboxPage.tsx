@@ -39,11 +39,11 @@ const TYPES = Object.values(ListAdminSupportRequestsType);
 const CREATED = Object.values(ListAdminSupportRequestsCreated);
 const SORTS = Object.values(ListAdminSupportRequestsSort);
 const SLAS = Object.values(ListAdminSupportRequestsSla);
-const FAILURE_REASONS: readonly SupportBulkAssignFailureReason[] = [
+const FAILURE_REASONS = new Set<SupportBulkAssignFailureReason>([
   'not_found',
   'closed',
   'changed',
-];
+]);
 const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_MAX_LENGTH = 100;
 const MAX_PAGE = 10_000;
@@ -124,8 +124,8 @@ export function RequestsInboxPage() {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        const merged: Record<string, unknown> = { ...readFilter(previous), page: 0, ...patch };
-        for (const [key, value] of Object.entries(merged)) {
+        const merged: RequestFilter = { ...readFilter(previous), page: 0, ...patch };
+        for (const [key, value] of Object.entries(merged) as [string, string | number | undefined][]) {
           if (value === undefined || value === '' || (key === 'page' && value === 0)) {
             next.delete(key);
           } else {
@@ -506,7 +506,7 @@ function resultText(t: TFunction, result: AdminSupportBulkAssignResult): string 
     const list = result.failed
       .map((failure) =>
         t(
-          `support.requests.bulk.reason.${FAILURE_REASONS.includes(failure.reason) ? failure.reason : 'other'}`,
+          `support.requests.bulk.reason.${FAILURE_REASONS.has(failure.reason) ? failure.reason : 'other'}`,
           { number: failure.number },
         ),
       )
@@ -607,9 +607,9 @@ function BulkBar({
           {t('support.requests.assigneesFailed')}
         </p>
       )}
-      <p className="request-bulk-result" role="status">
+      <output className="request-bulk-result">
         {outcome?.kind === 'done' ? resultText(t, outcome.result) : ''}
-      </p>
+      </output>
       {outcome?.kind === 'error' && (
         <p className="cortex-admin-form-error request-bulk-note" role="alert">
           {outcome.message ?? t('support.requests.bulk.error')}

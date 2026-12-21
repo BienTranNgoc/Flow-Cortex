@@ -204,7 +204,7 @@ export function DeletionConditionsSection({ canUpdate }: Readonly<DeletionCondit
       {query.isError && conditions && (
         <p className="cortex-admin-pill cortex-admin-pill--warning">{t('settings.refreshFailed')}</p>
       )}
-      {conditions && conditions.length === 0 && (
+      {conditions?.length === 0 && (
         <p className="settings-muted">{t('settings.deletionConditions.empty')}</p>
       )}
       {conditions && conditions.length > 0 && (

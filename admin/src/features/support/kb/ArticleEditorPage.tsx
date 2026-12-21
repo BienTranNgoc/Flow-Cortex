@@ -116,6 +116,88 @@ function problemMessage(code: string): string | undefined {
   }
 }
 
+function ArticleEditorLoadError({
+  notFound,
+  onRetry,
+}: Readonly<{ notFound: boolean; onRetry: () => void }>) {
+  const { t } = useTranslation();
+  return (
+    <div className="cortex-admin-error">
+      <p role="alert">
+        {notFound ? t('support.editor.notFound') : t('support.common.loadFailed')}
+      </p>
+      {!notFound && (
+        <button type="button" className="cortex-admin-btn" onClick={onRetry}>
+          {t('support.common.retry')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface EditorBodyProps {
+  readonly id: string | undefined;
+  readonly isMePending: boolean;
+  readonly canManage: boolean;
+  readonly notFound: boolean;
+  readonly article: AdminSupportKbArticle | undefined;
+  readonly articleError: boolean;
+  readonly groups: AdminSupportKbGroup[] | undefined;
+  readonly groupsError: boolean;
+  readonly onRetry: () => void;
+}
+
+function ArticleEditorBody({
+  id,
+  isMePending,
+  canManage,
+  notFound,
+  article,
+  articleError,
+  groups,
+  groupsError,
+  onRetry,
+}: EditorBodyProps) {
+  const { t } = useTranslation();
+  if (isMePending) return <output>{t('support.common.loading')}</output>;
+  if (id === undefined && !canManage) {
+    return (
+      <div className="cortex-admin-error">
+        <p role="alert">{t('support.editor.createForbidden')}</p>
+      </div>
+    );
+  }
+  const missingArticle = id !== undefined && !article;
+  const missingGroups = canManage && !groups;
+  if (notFound || (missingArticle && articleError) || (missingGroups && groupsError)) {
+    return <ArticleEditorLoadError notFound={notFound} onRetry={onRetry} />;
+  }
+  if (missingArticle || missingGroups) {
+    return <output>{t('support.common.loading')}</output>;
+  }
+  if (canManage && groups?.length === 0) {
+    return (
+      <div className="cortex-admin-empty">
+        <p>{t('support.editor.noGroups')}</p>
+        <Link to="/support/groups">{t('support.editor.toGroups')}</Link>
+      </div>
+    );
+  }
+  const failed = articleError || (canManage && groupsError);
+  return (
+    <>
+      {failed && <p className="cortex-admin-stale">{t('support.common.refreshFailed')}</p>}
+      <ArticleForm
+        key={id ?? NEW_ARTICLE}
+        id={id}
+        article={article}
+        groups={groups ?? []}
+        readOnly={!canManage}
+      />
+    </>
+  );
+}
+
 export function ArticleEditorPage() {
   const { t } = useTranslation();
   const { articleId = NEW_ARTICLE } = useParams();
@@ -123,74 +205,14 @@ export function ArticleEditorPage() {
   usePageTitle(t(id ? 'support.editor.editTitle' : 'support.editor.createTitle'));
   const meQuery = useMeQuery();
   const canManage = can(meQuery.data, 'content.help_article.manage');
-  const readOnly = !canManage;
   const fetchGroups = canManage || can(meQuery.data, 'content.help_topic.view');
   const articleQuery = useArticleQuery(id);
   const groupsQuery = useGroupsQuery(fetchGroups);
-  const groups = fetchGroups ? groupsQuery.data : undefined;
 
-  const notFound = supportProblemCode(articleQuery.error) === 'article-not-found';
-  const missingArticle = id !== undefined && !articleQuery.data;
-  const missingGroups = canManage && !groups;
-  const failed = articleQuery.isError || (canManage && groupsQuery.isError);
-
-  // A failed background refetch keeps the form, and the text typed into it, on screen.
-  let content;
-  if (meQuery.isPending) {
-    content = <output>{t('support.common.loading')}</output>;
-  } else if (id === undefined && !canManage) {
-    content = (
-      <div className="cortex-admin-error">
-        <p role="alert">{t('support.editor.createForbidden')}</p>
-      </div>
-    );
-  } else if (
-    notFound ||
-    (missingArticle && articleQuery.isError) ||
-    (missingGroups && groupsQuery.isError)
-  ) {
-    content = (
-      <div className="cortex-admin-error">
-        <p role="alert">
-          {notFound ? t('support.editor.notFound') : t('support.common.loadFailed')}
-        </p>
-        {!notFound && (
-          <button
-            type="button"
-            className="cortex-admin-btn"
-            onClick={() => {
-              if (id !== undefined) void articleQuery.refetch();
-              if (fetchGroups) void groupsQuery.refetch();
-            }}
-          >
-            {t('support.common.retry')}
-          </button>
-        )}
-      </div>
-    );
-  } else if (missingArticle || missingGroups) {
-    content = <output>{t('support.common.loading')}</output>;
-  } else if (canManage && groups?.length === 0) {
-    content = (
-      <div className="cortex-admin-empty">
-        <p>{t('support.editor.noGroups')}</p>
-        <Link to="/support/groups">{t('support.editor.toGroups')}</Link>
-      </div>
-    );
-  } else {
-    content = (
-      <>
-        {failed && <p className="cortex-admin-stale">{t('support.common.refreshFailed')}</p>}
-        <ArticleForm
-          key={id ?? NEW_ARTICLE}
-          id={id}
-          article={articleQuery.data}
-          groups={groups ?? []}
-          readOnly={readOnly}
-        />
-      </>
-    );
-  }
+  const retryAll = () => {
+    if (id !== undefined) void articleQuery.refetch();
+    if (fetchGroups) void groupsQuery.refetch();
+  };
 
   return (
     <main>
@@ -203,7 +225,17 @@ export function ArticleEditorPage() {
           <h1>{t(id ? 'support.editor.editTitle' : 'support.editor.createTitle')}</h1>
         </div>
       </div>
-      {content}
+      <ArticleEditorBody
+        id={id}
+        isMePending={meQuery.isPending}
+        canManage={canManage}
+        notFound={supportProblemCode(articleQuery.error) === 'article-not-found'}
+        article={articleQuery.data}
+        articleError={articleQuery.isError}
+        groups={fetchGroups ? groupsQuery.data : undefined}
+        groupsError={groupsQuery.isError}
+        onRetry={retryAll}
+      />
     </main>
   );
 }
@@ -306,6 +338,12 @@ function ArticleForm({
     );
   const slugHintId = `${formId}-slug-hint`;
   const featuredHintId = `${formId}-featured-hint`;
+  let submitLabel = t('support.editor.create');
+  if (save.isPending) {
+    submitLabel = t('support.common.saving');
+  } else if (id) {
+    submitLabel = t('support.common.save');
+  }
 
   return (
     <div className="support-editor">
@@ -388,11 +426,7 @@ function ArticleForm({
               className="cortex-admin-btn cortex-admin-btn--primary"
               aria-disabled={save.isPending}
             >
-              {save.isPending
-                ? t('support.common.saving')
-                : id
-                  ? t('support.common.save')
-                  : t('support.editor.create')}
+              {submitLabel}
             </button>
             {saved && !isDirty && (
               <output className="cortex-admin-form-success">{t('support.editor.saved')}</output>
@@ -489,9 +523,7 @@ function ArticleStatus({
           {t('support.editor.saveBeforeStatus')}
         </small>
       )}
-      <p role="status" className="support-announcement">
-        {announcement}
-      </p>
+      <output className="support-announcement">{announcement}</output>
       {change.error && (
         <p role="alert">
           {code === 'article-not-found'

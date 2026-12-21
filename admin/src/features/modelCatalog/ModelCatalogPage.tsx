@@ -22,10 +22,10 @@ function UncataloguedNotice({ keys }: Readonly<{ keys: readonly string[] }>) {
   const { t } = useTranslation();
   if (keys.length === 0) return null;
   return (
-    <div className="cortex-admin-disabled-banner" role="status">
+    <output className="cortex-admin-disabled-banner">
       <strong>{t('modelCatalog.capabilities.uncatalogued.title', { count: keys.length })}</strong>{' '}
       {t('modelCatalog.capabilities.uncatalogued.body')} <code>{keys.join(', ')}</code>
-    </div>
+    </output>
   );
 }
 
@@ -166,14 +166,14 @@ export function ModelCatalogPage() {
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const target =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? TABS.length - 1
-          : step === undefined
-            ? undefined
-            : (index + step + TABS.length) % TABS.length;
+    let target: number | undefined;
+    if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = TABS.length - 1;
+    } else if (step !== undefined) {
+      target = (index + step + TABS.length) % TABS.length;
+    }
     if (target === undefined) return;
     event.preventDefault();
     const next = TABS[target]!;
