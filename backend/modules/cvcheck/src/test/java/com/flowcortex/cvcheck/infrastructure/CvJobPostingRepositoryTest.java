@@ -51,6 +51,98 @@ class CvJobPostingRepositoryTest {
     }
 
     @Test
+    void upsertForRoleWritesTheModelTagWithTheVectorAndKeepsBothWhenTheNewVectorIsNull() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        when(jdbc.batchUpdate(anyString(), any(SqlParameterSource[].class))).thenReturn(new int[]{1, 1});
+        CvJobPostingRepository repository = new CvJobPostingRepository(jdbc);
+        Instant now = Instant.now();
+        JobPosting plain = new JobPosting("TopCV", "id-1", "Java Dev", "VNG", "HCMC",
+                "", "", List.of("Java"), "Backend", "https://ex/1", now);
+        JobPosting tagged = plain.withEmbedding(new float[]{0.5f}, "ollama/bge-m3");
+
+        repository.upsertForRole("java dev", List.of(plain, tagged), now);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterSource[]> captor = ArgumentCaptor.forClass(SqlParameterSource[].class);
+        verify(jdbc).batchUpdate(sql.capture(), captor.capture());
+        assertThat(captor.getValue()[0].getSqlType("embeddingModel")).isEqualTo(Types.VARCHAR);
+        assertThat(captor.getValue()[0].getValue("embeddingModel")).isNull();
+        assertThat(captor.getValue()[1].getSqlType("embeddingModel")).isEqualTo(Types.VARCHAR);
+        assertThat(captor.getValue()[1].getValue("embeddingModel")).isEqualTo("ollama/bge-m3");
+        assertThat(sql.getValue().replaceAll("\\s+", " "))
+                .contains("embedding = COALESCE(EXCLUDED.embedding, cv_job_postings.embedding)")
+                .contains("embedding_model = CASE WHEN EXCLUDED.embedding IS NULL"
+                        + " THEN cv_job_postings.embedding_model ELSE EXCLUDED.embedding_model END");
+    }
+
+    @Test
+    void clearingThePostingsVectorClearsItsTagToo() {
+        JobPosting noModel = new JobPosting("TopCV", "id-1", "Java Dev", "VNG", "HCMC",
+                "", "", List.of(), "", "https://ex/1", null, new float[]{1f}, "ollama/bge-m3")
+                .withEmbedding(null, "ollama/bge-m3");
+
+        assertThat(noModel.embedding()).isNull();
+        assertThat(noModel.embeddingModel()).isNull();
+    }
+
+    @Test
+    void findStaleAsksForNullOrOtherModelRowsOldestFirstAndMapsIdAndTag() throws SQLException {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        CvJobPostingRepository repository = new CvJobPostingRepository(jdbc);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<RowMapper<CvJobPostingRepository.StalePosting>> mapper = ArgumentCaptor.forClass(RowMapper.class);
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterSource> params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        when(jdbc.query(sql.capture(), params.capture(), mapper.capture())).thenReturn(List.of());
+
+        assertThat(repository.findStale("ollama/bge-m3", 7)).isEmpty();
+
+        assertThat(sql.getValue()).contains("embedding IS NULL OR embedding_model IS DISTINCT FROM :model")
+                .contains("ORDER BY synced_at ASC").contains("LIMIT :limit");
+        assertThat(params.getValue().getValue("model")).isEqualTo("ollama/bge-m3");
+        assertThat(params.getValue().getValue("limit")).isEqualTo(7);
+        java.util.UUID id = java.util.UUID.randomUUID();
+        Array vector = mock(Array.class);
+        when(vector.getArray()).thenReturn(new Float[]{1.0f});
+        ResultSet rs = mockResultSet("Java", null, vector);
+        when(rs.getObject("id", java.util.UUID.class)).thenReturn(id);
+        CvJobPostingRepository.StalePosting row = mapper.getValue().mapRow(rs, 0);
+        assertThat(row.id()).isEqualTo(id);
+        assertThat(row.posting().embeddingModel()).isEqualTo("gemini-embedding-001");
+    }
+
+    @Test
+    void updateEmbeddingWritesTheVectorAndItsModelTogetherForOneRow() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        CvJobPostingRepository repository = new CvJobPostingRepository(jdbc);
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<SqlParameterSource> params = ArgumentCaptor.forClass(SqlParameterSource.class);
+        when(jdbc.update(sql.capture(), params.capture())).thenReturn(1);
+        java.util.UUID id = java.util.UUID.randomUUID();
+
+        assertThat(repository.updateEmbedding(id, new float[]{0.5f, 0.25f}, "ollama/bge-m3")).isEqualTo(1);
+
+        assertThat(sql.getValue()).contains("UPDATE cv_job_postings")
+                .contains("embedding = CAST(:embedding AS real[])").contains("embedding_model = :model")
+                .contains("WHERE id = :id");
+        assertThat(params.getValue().getValue("embedding")).isEqualTo("{0.5,0.25}");
+        assertThat(params.getValue().getSqlType("embedding")).isEqualTo(Types.VARCHAR);
+        assertThat(params.getValue().getValue("model")).isEqualTo("ollama/bge-m3");
+        assertThat(params.getValue().getValue("id")).isEqualTo(id);
+    }
+
+    @Test
+    void updateEmbeddingWithAnEmptyVectorWritesNothing() {
+        NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+        CvJobPostingRepository repository = new CvJobPostingRepository(jdbc);
+
+        assertThat(repository.updateEmbedding(java.util.UUID.randomUUID(), new float[0], "m")).isZero();
+        assertThat(repository.updateEmbedding(java.util.UUID.randomUUID(), null, "m")).isZero();
+
+        verify(jdbc, never()).update(anyString(), any(SqlParameterSource.class));
+    }
+
+    @Test
     void upsertForRoleHandlesEmptyListNullPublishedAtAndNonFiniteEmbeddings() {
         NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
         when(jdbc.batchUpdate(anyString(), any(SqlParameterSource[].class))).thenReturn(new int[]{1, 1});
@@ -104,6 +196,8 @@ class CvJobPostingRepositoryTest {
         assertThat(mappedFloats.tags()).isEmpty();
         assertThat(mappedFloats.publishedAt()).isEqualTo(now);
         assertThat(mappedFloats.embedding()).containsExactly(1.0f, 0.0f, 2.5f);
+        assertThat(mappedFloats.embeddingModel()).isEqualTo("gemini-embedding-001");
+        assertThat(mappedNulls.embeddingModel()).isNull();
         verify(floatArray).free();
 
         Array numArray = mock(Array.class);
@@ -174,6 +268,7 @@ class CvJobPostingRepositoryTest {
         when(rs.getString("apply_url")).thenReturn("https://ex/1");
         when(rs.getTimestamp("published_at")).thenReturn(publishedAt);
         when(rs.getArray("embedding")).thenReturn(embedding);
+        when(rs.getString("embedding_model")).thenReturn(embedding == null ? null : "gemini-embedding-001");
         return rs;
     }
 }

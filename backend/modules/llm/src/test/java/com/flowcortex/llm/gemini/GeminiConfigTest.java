@@ -186,6 +186,33 @@ class GeminiConfigTest {
     }
 
     @Test
+    void theOneEmbeddingClientBeanIsTheVendorRouterOnGeminiByDefault() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeansOfType(com.flowcortex.llm.api.LlmEmbeddingClient.class)).hasSize(1);
+            com.flowcortex.llm.api.LlmEmbeddingClient client =
+                    context.getBean(com.flowcortex.llm.api.LlmEmbeddingClient.class);
+            assertThat(client).isInstanceOf(com.flowcortex.llm.ollama.VendorRoutingLlmEmbeddingClient.class);
+            assertThat(client.model()).isEqualTo("gemini-embedding-001");
+            assertThat(client.configured()).isFalse();
+        });
+    }
+
+    @Test
+    void anOllamaEmbeddingModelWithABaseUrlIsConfiguredWithoutAGeminiKey() {
+        runner.withPropertyValues("flowcortex.llm.embedding.model=ollama/bge-m3",
+                "flowcortex.llm.ollama.base-url=http://ollama:11434/v1").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    com.flowcortex.llm.api.LlmEmbeddingClient client =
+                            context.getBean(com.flowcortex.llm.api.LlmEmbeddingClient.class);
+                    assertThat(client.model()).isEqualTo("ollama/bge-m3");
+                    assertThat(client.configured()).isTrue();
+                });
+        runner.withPropertyValues("flowcortex.llm.embedding.model=ollama/bge-m3").run(context ->
+                assertThat(context.getBean(com.flowcortex.llm.api.LlmEmbeddingClient.class).configured()).isFalse());
+    }
+
+    @Test
     void aSlotWithTheWrongNumberOfWaitsStopsStartupNamingTheSlot() {
         runner.withPropertyValues(
                 "flowcortex.llm.gemini.slots.dub-speech.models=m1",

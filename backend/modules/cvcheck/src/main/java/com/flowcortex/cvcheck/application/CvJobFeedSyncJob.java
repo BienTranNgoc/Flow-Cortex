@@ -1,6 +1,7 @@
 package com.flowcortex.cvcheck.application;
 
 import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository;
+import com.flowcortex.cvcheck.infrastructure.CvJobPostingRepository.StalePosting;
 import com.flowcortex.cvcheck.infrastructure.JobFeedClient;
 import com.flowcortex.cvcheck.infrastructure.JobPosting;
 import com.flowcortex.jobs.api.ClusterJob;
@@ -38,6 +39,11 @@ public class CvJobFeedSyncJob implements ClusterJob {
         public boolean configured() {
             return false;
         }
+
+        @Override
+        public String model() {
+            return "";
+        }
     };
 
     private final JobFeedClient feedClient;
@@ -54,26 +60,27 @@ public class CvJobFeedSyncJob implements ClusterJob {
             JobFeedClient feedClient,
             CvJobPostingRepository repository,
             LlmEmbeddingClient embeddingClient,
-            @Value("${flowcortex.cvcheck.job-sync-interval:P7D}") Duration interval) {
-        this(feedClient, repository, embeddingClient, interval, JobFeedClient.FEED_BUDGET);
+            @Value("${flowcortex.cvcheck.job-sync-interval:P7D}") Duration interval,
+            @Value("${flowcortex.cvcheck.embed-budget:PT15S}") Duration embedBudget) {
+        this(feedClient, repository, embeddingClient, interval, JobFeedClient.FEED_BUDGET, embedBudget,
+                System::nanoTime);
     }
 
     CvJobFeedSyncJob(JobFeedClient feedClient, CvJobPostingRepository repository, Duration interval) {
-        this(feedClient, repository, NOOP_EMBEDDING, interval, JobFeedClient.FEED_BUDGET);
+        this(feedClient, repository, NOOP_EMBEDDING, interval);
     }
 
     CvJobFeedSyncJob(JobFeedClient feedClient, CvJobPostingRepository repository, Duration interval,
             Duration lockWait) {
-        this(feedClient, repository, NOOP_EMBEDDING, interval, lockWait);
+        this(feedClient, repository, NOOP_EMBEDDING, interval, lockWait, EMBED_BUDGET, System::nanoTime);
     }
 
     CvJobFeedSyncJob(
             JobFeedClient feedClient,
             CvJobPostingRepository repository,
             LlmEmbeddingClient embeddingClient,
-            Duration interval,
-            Duration lockWait) {
-        this(feedClient, repository, embeddingClient, interval, lockWait, EMBED_BUDGET, System::nanoTime);
+            Duration interval) {
+        this(feedClient, repository, embeddingClient, interval, EMBED_BUDGET);
     }
 
     CvJobFeedSyncJob(
@@ -106,10 +113,11 @@ public class CvJobFeedSyncJob implements ClusterJob {
         return interval;
     }
 
+    /** Every weekly role waiting, fetching and embedding, then the stale re-embed pass, plus a minute. */
     @Override
     public Duration lease() {
         return lockWait.plus(JobFeedClient.FEED_BUDGET).plus(embedBudget)
-                .multipliedBy(MAX_WEEKLY_ROLES).plusMinutes(1);
+                .multipliedBy(MAX_WEEKLY_ROLES).plus(embedBudget).plusMinutes(1);
     }
 
     public Duration refreshWindow() {
@@ -130,8 +138,9 @@ public class CvJobFeedSyncJob implements ClusterJob {
             total += fetchAndStore(roleKey, roleKey, "Vietnam", true).size();
         }
         int pruned = repository.deleteStale(now.minus(interval));
-        LOG.info("cvcheck.job_feed_sync configured={} roles={} refreshed={} pruned={}", configured, roles.size(), total,
-                pruned);
+        int reembedded = reembedStale();
+        LOG.info("cvcheck.job_feed_sync configured={} roles={} refreshed={} pruned={} reembedded={}", configured,
+                roles.size(), total, pruned, reembedded);
     }
 
     public List<JobPosting> fetchAndStoreForRole(String roleKey, String roleQuery, String location) {
@@ -168,27 +177,90 @@ public class CvJobFeedSyncJob implements ClusterJob {
         }
     }
 
+    /**
+     * The postings with a vector of the configured model for those without one, at most
+     * {@link #MAX_EMBED_PER_SYNC} of them, in batches of the client's size, until the embed budget ends. A posting
+     * whose embedding fails stays without a vector.
+     */
     private List<JobPosting> embedAll(List<JobPosting> postings) {
         if (!embeddingClient.configured()) {
             return postings;
         }
-        long startedNanos = nanoClock.getAsLong();
-        long budgetNanos = embedBudget.toNanos();
-        int embeddedCount = 0;
-        List<JobPosting> result = new ArrayList<>(postings.size());
-        for (JobPosting job : postings) {
-            if (job.embedding() != null
-                    || embeddedCount >= MAX_EMBED_PER_SYNC
-                    || nanoClock.getAsLong() - startedNanos >= budgetNanos) {
-                result.add(job);
-                continue;
+        List<JobPosting> result = new ArrayList<>(postings);
+        List<Integer> missing = new ArrayList<>();
+        for (int i = 0; i < postings.size() && missing.size() < MAX_EMBED_PER_SYNC; i++) {
+            if (postings.get(i).embedding() == null) {
+                missing.add(i);
             }
-            embeddedCount++;
-            Optional<float[]> vec = embeddingClient.embed(
-                    CvRagRetriever.jobDocumentText(job), CvRagRetriever.TASK_DOCUMENT);
-            result.add(vec.map(job::withEmbedding).orElse(job));
         }
+        embedInBatches(missing.stream().map(postings::get).toList(), (position, vector) -> {
+            int index = missing.get(position);
+            result.set(index, postings.get(index).withEmbedding(vector, embeddingClient.model()));
+            return true;
+        });
         return result;
+    }
+
+    /**
+     * Re-embeds stored postings whose vector is missing or made by another model, a page of at most
+     * {@link #MAX_EMBED_PER_SYNC} at a time, within one embed budget. The next page is read only after a full
+     * page was wholly re-embedded, so a failure or the end of the budget ends the pass.
+     */
+    private int reembedStale() {
+        if (!embeddingClient.configured()) {
+            return 0;
+        }
+        String model = embeddingClient.model();
+        long startedNanos = nanoClock.getAsLong();
+        int total = 0;
+        while (true) {
+            List<StalePosting> page = repository.findStale(model, MAX_EMBED_PER_SYNC);
+            if (page.isEmpty()) {
+                return total;
+            }
+            int done = embedInBatches(startedNanos, page.stream().map(StalePosting::posting).toList(),
+                    (position, vector) -> repository.updateEmbedding(page.get(position).id(), vector, model) > 0);
+            total += done;
+            if (page.size() < MAX_EMBED_PER_SYNC || done < page.size()) {
+                return total;
+            }
+        }
+    }
+
+    /** Where one embedded posting goes; answers whether it was stored. */
+    @FunctionalInterface
+    private interface EmbeddedSink {
+        boolean accept(int position, float[] vector);
+    }
+
+    private int embedInBatches(List<JobPosting> postings, EmbeddedSink sink) {
+        return embedInBatches(nanoClock.getAsLong(), postings, sink);
+    }
+
+    /**
+     * Embeds the postings' documents in batches of the client's size, checking the budget that began at
+     * {@code startedNanos} before each batch, and hands each vector to {@code sink}. Answers how many were stored;
+     * a text that fails is skipped, as one embedding at a time was before batching.
+     */
+    private int embedInBatches(long startedNanos, List<JobPosting> postings, EmbeddedSink sink) {
+        int batchSize = Math.max(1, embeddingClient.batchSize());
+        long budgetNanos = embedBudget.toNanos();
+        int stored = 0;
+        for (int from = 0; from < postings.size(); from += batchSize) {
+            if (nanoClock.getAsLong() - startedNanos >= budgetNanos) {
+                break;
+            }
+            int to = Math.min(postings.size(), from + batchSize);
+            List<String> texts = postings.subList(from, to).stream().map(CvRagRetriever::jobDocumentText).toList();
+            List<Optional<float[]>> vectors = embeddingClient.embedAll(texts, CvRagRetriever.TASK_DOCUMENT);
+            for (int i = 0; i < texts.size(); i++) {
+                Optional<float[]> vector = i < vectors.size() ? vectors.get(i) : Optional.empty();
+                if (vector.isPresent() && sink.accept(from + i, vector.get())) {
+                    stored++;
+                }
+            }
+        }
+        return stored;
     }
 
     private boolean acquire(ReentrantLock lock) {

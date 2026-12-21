@@ -735,6 +735,17 @@ flowcortex:
       base-url: ${OLLAMA_BASE_URL:}
       # How long one llm.text call waits for an Ollama answer; keep it under flowcortex.llm.text.max-runtime.
       text-timeout: ${OLLAMA_TEXT_TIMEOUT:110s}
+    # Text embeddings for CV job recommendations. A model starting ollama/ (for example ollama/bge-m3, after
+    # `ollama pull bge-m3`) embeds on the Ollama server above, any other on Gemini (needs GEMINI_API_KEY).
+    # Each stored job vector records its model; after a switch, vectors of the old model are not used and the
+    # job-feed sync re-embeds them. Recalibrate flowcortex.cvcheck.semantic-match-threshold for a new model.
+    embedding:
+      model: ${FLOWCORTEX_EMBEDDING_MODEL:gemini-embedding-001}
+      # How long one Ollama embedding call waits; a CPU-hosted model loads slowly on its first call.
+      timeout: ${FLOWCORTEX_EMBEDDING_TIMEOUT:60s}
+      # Ollama only: each text is cut to max-chars, and one request carries at most batch-size texts.
+      max-chars: 2000
+      batch-size: 16
     # The self-hosted TTS service (infra/tts, VieNeu-TTS) for speech slots, chosen by a tts/ prefix on a slot
     # model id (for example tts/vieneu-v3-turbo in dub-speech). Off while the base URL is empty. No key; it
     # never serves JSON. timeout bounds one speech request: keep the slot's call-timeout at least as long.
@@ -833,6 +844,12 @@ flowcortex:
     jobs-per-day: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:40}
     translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
     job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
+    # The semantic score (cosine) a posting needs to count as a strong match; at least three strong matches
+    # serve the semantic pool, else the role's postings are used. 0.65 is tuned for gemini-embedding-001.
+    semantic-match-threshold: ${FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:0.65}
+    # How long one role's embedding, and the sync's re-embed pass of stored postings, may take. A CPU-hosted
+    # Ollama model is slower than Gemini: raise it (for example 120s). The job's lease grows with it.
+    embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:15s}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
   # Help Center. Off: no help button, member and guest support routes answer 503 (admin routes stay

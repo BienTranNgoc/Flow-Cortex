@@ -31,6 +31,9 @@ class CvJobRecommendationServiceTest {
 
     private static final Instant SYNCED_AT = Instant.now().minus(Duration.ofHours(2));
 
+    /** The model key the stub embedding clients report; stored vectors count only when tagged with it. */
+    private static final String TEST_MODEL = "test-embedding";
+
     private static final List<JobPosting> VN_POSTINGS = List.of(
             new JobPosting("VietnamWorks", "vn-1", "Java Backend Developer", "VNG", "Ho Chi Minh City, Vietnam",
                     "$1,500 - $2,500", "Hybrid", List.of("Java", "Spring Boot"), "Spring Boot microservices in HCMC",
@@ -188,13 +191,14 @@ class CvJobRecommendationServiceTest {
         float[] javaVec = new float[]{0.95f, 0.30f, 0.0f};
         List<JobPosting> embeddedPool = List.of(
                 new JobPosting("VietnamWorks", "r-1", "Kỹ sư Spring Boot", "VNG", "HCMC",
-                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec),
+                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec,
+                        TEST_MODEL),
                 new JobPosting("TopCV", "r-2", "Backend Engineer (Java)", "FPT", "HCMC",
                         "$1,800", "Onsite", List.of("Java"), "Microservices", "https://ex/2", SYNCED_AT,
-                        new float[]{0.92f, 0.35f, 0.0f}),
+                        new float[]{0.92f, 0.35f, 0.0f}, TEST_MODEL),
                 new JobPosting("ITviec", "r-3", "Software Engineer - JVM", "Momo", "HCMC",
                         "$2,200", "Hybrid", List.of("Spring"), "Payment API", "https://ex/3", SYNCED_AT,
-                        new float[]{0.90f, 0.40f, 0.0f}));
+                        new float[]{0.90f, 0.40f, 0.0f}, TEST_MODEL));
         when(repo.findAllFresh(any(), anyInt())).thenReturn(embeddedPool);
         when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
 
@@ -207,6 +211,11 @@ class CvJobRecommendationServiceTest {
             @Override
             public boolean configured() {
                 return true;
+            }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
             }
         };
 
@@ -242,6 +251,11 @@ class CvJobRecommendationServiceTest {
             public boolean configured() {
                 return true;
             }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
+            }
         };
 
         CvJobRecommendationService service = new CvJobRecommendationService(
@@ -265,13 +279,14 @@ class CvJobRecommendationServiceTest {
         float[] javaVec = new float[]{0.95f, 0.30f, 0.0f};
         List<JobPosting> embeddedPool = List.of(
                 new JobPosting("VietnamWorks", "r-1", "Kỹ sư Spring Boot", "VNG", "HCMC",
-                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec),
+                        "$2,000", "Hybrid", List.of("Java"), "Spring Boot", "https://ex/1", SYNCED_AT, javaVec,
+                        TEST_MODEL),
                 new JobPosting("TopCV", "r-2", "Backend Engineer (Java)", "FPT", "HCMC",
                         "$1,800", "Onsite", List.of("Java"), "Microservices", "https://ex/2", SYNCED_AT,
-                        new float[]{0.92f, 0.35f, 0.0f}),
+                        new float[]{0.92f, 0.35f, 0.0f}, TEST_MODEL),
                 new JobPosting("ITviec", "r-3", "Software Engineer - JVM", "Momo", "HCMC",
                         "$2,200", "Hybrid", List.of("Spring"), "Payment API", "https://ex/3", SYNCED_AT,
-                        new float[]{0.90f, 0.40f, 0.0f}));
+                        new float[]{0.90f, 0.40f, 0.0f}, TEST_MODEL));
         when(repo.findAllFresh(any(), anyInt())).thenReturn(embeddedPool);
         when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
 
@@ -284,6 +299,11 @@ class CvJobRecommendationServiceTest {
             @Override
             public boolean configured() {
                 return true;
+            }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
             }
         };
 
@@ -307,14 +327,15 @@ class CvJobRecommendationServiceTest {
 
         float[] queryVec = new float[]{1.0f, 0.0f, 0.0f};
         JobPosting unrelated = new JobPosting("TopCV", "u-1", "Graphic Designer", "Studio", "Hanoi",
-                "", "", List.of("Figma"), "UI", "https://ex/u1", SYNCED_AT, new float[]{0.0f, 1.0f, 0.0f});
+                "", "", List.of("Figma"), "UI", "https://ex/u1", SYNCED_AT, new float[]{0.0f, 1.0f, 0.0f},
+                TEST_MODEL);
         List<JobPosting> strongPool = List.of(
                 new JobPosting("VietnamWorks", "r-1", "Java Engineer", "VNG", "HCMC",
-                        "", "", List.of("Java"), "Spring", "https://ex/1", SYNCED_AT, queryVec),
+                        "", "", List.of("Java"), "Spring", "https://ex/1", SYNCED_AT, queryVec, TEST_MODEL),
                 new JobPosting("TopCV", "r-2", "Backend Java", "FPT", "HCMC",
-                        "", "", List.of("Java"), "API", "https://ex/2", SYNCED_AT, queryVec),
+                        "", "", List.of("Java"), "API", "https://ex/2", SYNCED_AT, queryVec, TEST_MODEL),
                 new JobPosting("ITviec", "r-3", "JVM Engineer", "Momo", "HCMC",
-                        "", "", List.of("Java"), "Payments", "https://ex/3", SYNCED_AT, queryVec));
+                        "", "", List.of("Java"), "Payments", "https://ex/3", SYNCED_AT, queryVec, TEST_MODEL));
 
         when(repo.findAllFresh(any(), anyInt())).thenReturn(List.of(unrelated), strongPool);
         when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
@@ -331,6 +352,11 @@ class CvJobRecommendationServiceTest {
             @Override
             public boolean configured() {
                 return true;
+            }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
             }
         };
 
@@ -424,6 +450,11 @@ class CvJobRecommendationServiceTest {
             public boolean configured() {
                 return true;
             }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
+            }
         };
 
         CvJobRecommendationService service = new CvJobRecommendationService(
@@ -436,5 +467,151 @@ class CvJobRecommendationServiceTest {
 
         Outcome.Refused refused = new Outcome.Refused(CvCheckService.Refusal.BUSY);
         assertThat(refused.reason()).isEqualTo(CvCheckService.Refusal.BUSY);
+    }
+
+    /** An embedding client of {@link #TEST_MODEL} answering {@code vector} (empty when null) for every text. */
+    private static LlmEmbeddingClient embedder(float[] vector) {
+        return new LlmEmbeddingClient() {
+            @Override
+            public Optional<float[]> embed(String text, String taskType) {
+                return Optional.ofNullable(vector);
+            }
+
+            @Override
+            public boolean configured() {
+                return true;
+            }
+
+            @Override
+            public String model() {
+                return TEST_MODEL;
+            }
+        };
+    }
+
+    private static List<JobPosting> strongPool(float[] vector, String model) {
+        List<JobPosting> pool = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            pool.add(new JobPosting("TopCV", "s-" + i, "Java Engineer " + i, "Co " + i, "HCMC", "", "",
+                    List.of("Java"), "Spring", "https://ex/s" + i, SYNCED_AT, vector, model));
+        }
+        return pool;
+    }
+
+    @Test
+    void postingsTaggedWithAnotherModelAreNotComparedAndTheRolePathServesInstead() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        float[] queryVec = new float[]{1.0f, 0.0f};
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(strongPool(queryVec, "gemini-embedding-001"));
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(queryVec));
+
+        JsonNode payload = ((Outcome.Found) service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC"))
+                .payload();
+
+        verify(repo).findFreshByRoleKey(any(), any(), anyInt());
+        assertThat(payload.path("jobs")).hasSize(2);
+        assertThat(payload.path("jobs").get(0).path("applyUrl").asString()).contains("vn-");
+    }
+
+    @Test
+    void aConfiguredThresholdOfHalfServesAPoolScoringFiftyFiveWhileTheDefaultDoesNot() {
+        float[] queryVec = new float[]{1.0f, 0.0f};
+        float[] at055 = new float[]{0.55f, (float) Math.sqrt(1 - 0.55 * 0.55)};
+
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(strongPool(at055, TEST_MODEL));
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        CvJobRecommendationService configured = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(queryVec), 0.5);
+        configured.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+        verify(repo, never()).findFreshByRoleKey(any(), any(), anyInt());
+
+        CvJobRecommendationService byDefault = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(queryVec));
+        byDefault.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+        verify(repo).findFreshByRoleKey(any(), any(), anyInt());
+    }
+
+    @Test
+    void anEmbedFailureStillReturnsLexicalRecommendations() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(null));
+
+        JsonNode payload = ((Outcome.Found) service.recommend("Java Backend Developer", "Middle", List.of("Java"),
+                "HCMC")).payload();
+
+        verify(repo, never()).findAllFresh(any(), anyInt());
+        assertThat(payload.path("jobs")).hasSize(2);
+    }
+
+    @Test
+    void aCachedAllFreshPoolBuiltBeforeAReembedIsReloadedOnceTheEmbeddedCountChanges() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        float[] queryVec = new float[]{1.0f, 0.0f};
+        when(repo.findAllFresh(any(), anyInt()))
+                .thenReturn(strongPool(queryVec, "gemini-embedding-001"), strongPool(queryVec, TEST_MODEL));
+        when(repo.lastSyncedAtAny()).thenReturn(Optional.of(SYNCED_AT));
+        when(repo.countEmbedded(TEST_MODEL)).thenReturn(0L, 3L, 3L);
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(queryVec));
+
+        JsonNode before = ((Outcome.Found) service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC"))
+                .payload();
+        JsonNode after = ((Outcome.Found) service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC"))
+                .payload();
+        service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+
+        assertThat(before.path("jobs").get(0).path("applyUrl").asString()).contains("vn-");
+        assertThat(after.path("jobs").get(0).path("applyUrl").asString()).contains("/s");
+        verify(repo, times(2)).findAllFresh(any(), anyInt());
+    }
+
+    @Test
+    void aCachedRolePoolIsReloadedWhenTheEmbeddedCountChangesAndKeptWhileItDoesNot() {
+        CvJobPostingRepository repo = mock(CvJobPostingRepository.class);
+        CvJobFeedSyncJob syncJob = mock(CvJobFeedSyncJob.class);
+        when(syncJob.refreshWindow()).thenReturn(Duration.ofDays(7));
+        when(repo.findAllFresh(any(), anyInt())).thenReturn(List.of());
+        when(repo.countEmbedded(TEST_MODEL)).thenReturn(1L, 1L, 2L);
+        when(repo.findFreshByRoleKey(any(), any(), anyInt())).thenReturn(VN_POSTINGS);
+        when(repo.lastSyncedAtForRole(any())).thenReturn(Optional.of(SYNCED_AT));
+        CvJobRecommendationService service = new CvJobRecommendationService(
+                slots(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM), new AtomicInteger()),
+                repo, syncJob, embedder(new float[]{1.0f, 0.0f}));
+
+        service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+        service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+        verify(repo, times(1)).findFreshByRoleKey(any(), any(), anyInt());
+
+        service.recommend("Java Engineer", "Middle", List.of("Java"), "HCMC");
+        verify(repo, times(2)).findFreshByRoleKey(any(), any(), anyInt());
+        verify(repo, times(3)).countEmbedded(TEST_MODEL);
     }
 }
