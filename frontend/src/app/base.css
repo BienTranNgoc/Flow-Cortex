@@ -451,6 +451,16 @@ textarea:focus-visible {
   animation-timing-function: var(--ease-standard);
 }
 
+:root.theme-transitioning::view-transition-old(root),
+:root.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root.theme-transitioning::view-transition-new(root) {
+  z-index: 1;
+}
+
 /* ----- Error view -------------------------------------------------------- */
 
 .error-view {

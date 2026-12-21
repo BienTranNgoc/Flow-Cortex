@@ -386,6 +386,16 @@ a:focus-visible {
   display: none;
 }
 
+:root.theme-transitioning::view-transition-old(root),
+:root.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root.theme-transitioning::view-transition-new(root) {
+  z-index: 1;
+}
+
 /* ===== LANGUAGE TOGGLE ================================================== */
 
 .language-toggle {

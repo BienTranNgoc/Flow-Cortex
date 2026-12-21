@@ -69,7 +69,7 @@ class ShippedGeminiSlotsTest {
         assertThatCode(ShippedGeminiSlotsTest::bind).doesNotThrowAnyException();
 
         assertThat(bind().slots()).containsOnlyKeys("dub-translate", "dub-speech", "support-assistant",
-                "qa-questions", "run-insight", "chat-memory", "cv-check", "cv-rank");
+                "image-inspection", "qa-questions", "run-insight", "chat-memory", "cv-check", "cv-rank");
     }
 
     @Test
@@ -143,11 +143,14 @@ class ShippedGeminiSlotsTest {
 
         Map<String, Slot> slots = bindWith(env).slots();
 
-        assertThat(slots).hasSize(8);
+        assertThat(slots).hasSize(9);
         slots.forEach((name, slot) -> {
             if ("dub-speech".equals(name)) {
                 assertThat(slot.models()).containsExactly("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts");
                 assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(60));
+            } else if ("image-inspection".equals(name)) {
+                assertThat(slot.models()).containsExactly("gemini-3.5-flash-lite");
+                assertThat(slot.callTimeout()).isEqualTo(Duration.ofSeconds(6));
             } else {
                 assertThat(slot.models()).as(name).containsExactly("ollama/qwen2.5:3b");
                 assertThat(slot.callTimeout()).as(name).isEqualTo(Duration.ofSeconds(180));
@@ -209,7 +212,7 @@ class ShippedGeminiSlotsTest {
 
     @Test
     void everyShippedSlotHasReaskOff() {
-        assertThat(bind().slots()).hasSize(8).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
+        assertThat(bind().slots()).hasSize(9).allSatisfy((name, slot) -> assertThat(slot.reask()).isFalse());
     }
 
     @Test

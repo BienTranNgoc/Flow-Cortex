@@ -6,37 +6,77 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: 50%;
-  background: var(--paper);
-  cursor: pointer;
-  width: var(--control-h);
+  gap: 0.25rem;
   height: var(--control-h);
-  min-width: var(--control-h);
   min-height: var(--control-h);
+  padding: 2px 6px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard),
+    color var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-user-menu__ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--chrome-border);
+  background: var(--input-bg);
+  flex-shrink: 0;
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    box-shadow var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-user-menu__chevron {
+  flex-shrink: 0;
+  transition: transform var(--dur-quick) var(--ease-standard);
 }
 
 .cortex-user-menu__trigger:hover,
 .cortex-user-menu__trigger[aria-expanded='true'] {
-  border-color: var(--primary);
   background: var(--chrome-hover);
-  transform: none;
+  color: var(--ink);
+}
+
+.cortex-user-menu__trigger:hover .cortex-user-menu__ring,
+.cortex-user-menu__trigger[aria-expanded='true'] .cortex-user-menu__ring {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-ring-soft);
+}
+
+.cortex-user-menu__trigger:hover:not([aria-expanded='true']) .cortex-user-menu__chevron {
+  transform: translateY(2px);
+}
+
+.cortex-user-menu__trigger[aria-expanded='true'] .cortex-user-menu__chevron {
+  transform: rotate(180deg);
+}
+
+.cortex-user-menu__trigger:active {
+  transform: scale(0.96);
 }
 
 .cortex-user-menu__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -101,6 +141,54 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cortex-user-menu__prefs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem;
+}
+
+.cortex-user-menu__pref-label {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.cortex-user-menu__prefs .language-toggle {
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--paper-3);
+  gap: 2px;
+}
+
+.cortex-user-menu__prefs .language-toggle__option {
+  min-width: 36px;
+  min-height: 26px;
+  height: 26px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: var(--ink-4);
+  font-size: 0.78rem;
+}
+
+.cortex-user-menu__prefs .language-toggle__option[aria-pressed='true'],
+.cortex-user-menu__prefs .language-toggle__option[aria-pressed='true']:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (any-pointer: coarse), (max-width: 1023px) {
+  .cortex-user-menu__prefs .language-toggle__option {
+    min-width: var(--hit-min);
+    min-height: var(--hit-min);
+    height: var(--hit-min);
+  }
 }
 
 .cortex-user-menu__quota {
@@ -225,4 +313,17 @@
 .cortex-user-menu__item--danger:hover .cortex-user-menu__icon,
 .cortex-user-menu__item--danger:focus-visible .cortex-user-menu__icon {
   color: var(--red-light);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cortex-user-menu__trigger,
+  .cortex-user-menu__ring,
+  .cortex-user-menu__chevron {
+    transition: none;
+  }
+
+  .cortex-user-menu__trigger:hover:not([aria-expanded='true']) .cortex-user-menu__chevron,
+  .cortex-user-menu__trigger:active {
+    transform: none;
+  }
 }
