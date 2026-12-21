@@ -12,9 +12,11 @@ import com.flowcortex.llm.gateway.ModelPort;
 import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gateway.SlotGateway;
 import com.flowcortex.llm.gateway.SlotTelemetry;
+import com.flowcortex.llm.ollama.OllamaChatClient;
 import com.flowcortex.llm.ollama.OllamaLlmClient;
 import com.flowcortex.llm.ollama.OllamaModelPort;
 import com.flowcortex.llm.ollama.OllamaProperties;
+import com.flowcortex.llm.ollama.VendorRoutingLlmChatClient;
 import com.flowcortex.llm.ollama.VendorRoutingLlmClient;
 import com.flowcortex.llm.registry.ModelActivity;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -68,8 +70,10 @@ class GeminiConfig {
     }
 
     @Bean
-    LlmChatClient llmChatClient(GeminiProperties properties, HttpClient geminiHttpClient, MeterRegistry meters) {
-        return new GeminiChatClient(properties, geminiHttpClient, meters);
+    LlmChatClient llmChatClient(GeminiProperties properties, OllamaProperties ollamaProperties,
+            HttpClient geminiHttpClient, MeterRegistry meters) {
+        return new VendorRoutingLlmChatClient(new GeminiChatClient(properties, geminiHttpClient, meters),
+                OllamaChatClient.create(ollamaProperties, geminiHttpClient, meters));
     }
 
     @Bean

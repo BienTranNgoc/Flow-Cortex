@@ -144,6 +144,16 @@ class GeminiConfigTest {
     }
 
     @Test
+    void theOneChatClientBeanIsTheVendorRouter() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeansOfType(com.flowcortex.llm.api.LlmChatClient.class)).hasSize(1);
+            assertThat(context.getBean(com.flowcortex.llm.api.LlmChatClient.class))
+                    .isInstanceOf(com.flowcortex.llm.ollama.VendorRoutingLlmChatClient.class);
+        });
+    }
+
+    @Test
     void aSlotWithTheWrongNumberOfWaitsStopsStartupNamingTheSlot() {
         runner.withPropertyValues(
                 "flowcortex.llm.gemini.slots.dub-speech.models=m1",
