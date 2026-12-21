@@ -168,7 +168,10 @@ describe('Sidebar', () => {
     stubApi({ [`GET ${OPEN_COUNT_PATH}`]: { status: 200, body: { count: 1 } } });
     renderSidebar(ADMIN_ME);
 
-    expect(await screen.findByRole('link', { name: 'Requests, 1 open request' })).toBeInTheDocument();
+    const group = screen.getByRole('list', { name: 'Support' });
+    expect(
+      await within(group).findByRole('link', { name: 'Requests, 1 open request' }),
+    ).toBeInTheDocument();
   });
 
   it('shows no count on Requests while nothing is open', async () => {
@@ -190,7 +193,7 @@ describe('Sidebar', () => {
     window.history.pushState({}, '', '/voice-quota');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Operations dashboard' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/dashboard');
   });
 
