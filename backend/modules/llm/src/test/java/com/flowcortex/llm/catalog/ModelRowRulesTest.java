@@ -12,6 +12,7 @@ import com.flowcortex.llm.api.ModelDescriptor.Thinking;
 import com.flowcortex.llm.api.ModelDescriptors;
 import com.flowcortex.llm.catalog.ModelRowRules.ModelRowDraft;
 import com.flowcortex.llm.catalog.ModelRowRules.Operation;
+import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.flowcortex.llm.registry.ProbeResult;
 import com.flowcortex.llm.registry.RegisteredProvider;
 import com.flowcortex.shared.web.LocalizedMessage;
@@ -125,6 +126,28 @@ class ModelRowRulesTest {
     @Test
     void creatingADisabledTextRowStillRunsTheFullRule() {
         assertThat(create(row("gemini-old", "gemini", "text", false))).containsOnlyKeys("modelKey");
+    }
+
+    private static Map<String, LocalizedMessage> createWithShippedDescriptors(ModelRowDraft draft) {
+        RegisteredProvider ollama = new FakeProvider("ollama");
+        return ModelRowRules.validate(draft, Operation.CREATE,
+                key -> "ollama".equals(key) ? Optional.of(ollama) : "gemini".equals(key) ? Optional.of(GEMINI)
+                        : Optional.empty(),
+                new SeededModelDescriptors());
+    }
+
+    @Test
+    void anOllamaTextRowWithTheShippedDescriptorHasNoError() {
+        assertThat(createWithShippedDescriptors(row("ollama/qwen2.5:3b", "ollama", "text", true))).isEmpty();
+    }
+
+    @Test
+    void anOllamaKeyUnderTheGeminiProviderIsAnErrorOnModelKey() {
+        Map<String, LocalizedMessage> errors =
+                createWithShippedDescriptors(row("ollama/qwen2.5:3b", "gemini", "text", true));
+
+        assertThat(errors).containsOnlyKeys("modelKey");
+        assertThat(errors.get("modelKey").code()).isEqualTo("llm.field.modelNotDescribed");
     }
 
     private static ModelDescriptor descriptor(String id, String providerKey, Status status) {

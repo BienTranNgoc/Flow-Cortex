@@ -53,6 +53,32 @@ class ModelVendorTest {
     }
 
     @Test
+    void theTtsPrefixSelectsTtsInAnyCase() {
+        assertThat(ModelVendor.of("tts/vieneu-v3-turbo")).isEqualTo(ModelVendor.TTS);
+        assertThat(ModelVendor.of("TTS/vieneu-v3-turbo")).isEqualTo(ModelVendor.TTS);
+        assertThat(ModelVendor.TTS.tag()).isEqualTo("tts");
+    }
+
+    @Test
+    void ttsWithoutASlashIsNotTts() {
+        assertThat(ModelVendor.of("tts")).isEqualTo(ModelVendor.GEMINI);
+        assertThat(ModelVendor.of("gemini-3.8-flash-tts")).isEqualTo(ModelVendor.GEMINI);
+    }
+
+    @Test
+    void onlyGeminiAndTtsSpeak() {
+        assertThat(ModelVendor.GEMINI.speaks()).isTrue();
+        assertThat(ModelVendor.TTS.speaks()).isTrue();
+        assertThat(ModelVendor.ARK.speaks()).isFalse();
+        assertThat(ModelVendor.OLLAMA.speaks()).isFalse();
+    }
+
+    @Test
+    void wireModelStripsTheTtsPrefixToo() {
+        assertThat(ModelVendor.wireModel("tts/vieneu-v3-turbo")).isEqualTo("vieneu-v3-turbo");
+    }
+
+    @Test
     void wireModelStripsOnlyTheOllamaPrefix() {
         assertThat(ModelVendor.wireModel("ollama/x")).isEqualTo("x");
         assertThat(ModelVendor.wireModel("Ollama/qwen2.5:3b")).isEqualTo("qwen2.5:3b");

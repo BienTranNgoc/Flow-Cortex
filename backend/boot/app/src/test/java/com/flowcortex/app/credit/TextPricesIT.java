@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.flowcortex.AbstractPostgresBootTest;
+import com.flowcortex.app.llm.OllamaTextSeed;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.TextCall;
 import com.flowcortex.credit.api.TextDirection;
@@ -192,6 +193,21 @@ class TextPricesIT extends AbstractPostgresBootTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("text")
                 .hasMessageContaining(LITE.modelKey());
+    }
+
+    @Test
+    void theShippedOllamaModelIsFreeAndAnotherOllamaTagIsUnpriced() {
+        OllamaTextSeed.reseed(jdbc);
+        TextModel shipped = new TextModel("ollama", OllamaTextSeed.MODEL_KEY);
+
+        assertThat(creditAccounts.estimateLines(TextCall.lines(shipped, 1_000_000, 1_000_000))).isZero();
+        Map<String, Object> row = jdbc.queryForMap("SELECT provider_key, mode, enabled, not_implemented, tier"
+                + " FROM model_catalog WHERE capability = 'llm.text' AND model_key = ?", OllamaTextSeed.MODEL_KEY);
+        assertThat(row).containsEntry("provider_key", "ollama").containsEntry("mode", "text")
+                .containsEntry("enabled", false).containsEntry("not_implemented", false).containsEntry("tier", null);
+        assertThatThrownBy(() -> creditAccounts
+                .estimateLines(TextCall.lines(new TextModel("ollama", "ollama/not-shipped:1b"), 1_000, 1_000)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ollama/not-shipped:1b");
     }
 
     @Test

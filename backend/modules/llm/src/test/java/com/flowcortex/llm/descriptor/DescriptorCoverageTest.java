@@ -100,12 +100,12 @@ class DescriptorCoverageTest {
     }
 
     @Test
-    void theSeededSetHasNoViolationsAndIsExactlyTheTwoSeededIdsSortedById() {
+    void theSeededSetHasNoViolationsAndIsExactlyTheSeededIdsSortedById() {
         SeededModelDescriptors seeded = new SeededModelDescriptors();
 
         assertThat(DescriptorRules.violations(seeded.all())).isEmpty();
         assertThat(seeded.all()).extracting(ModelDescriptor::id)
-                .containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash");
+                .containsExactly("gemini-3.5-flash-lite", "gemini-3.8-flash", "ollama/qwen2.5:3b");
     }
 
     @Test
