@@ -7,6 +7,23 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt, Str
 from uuid import UUID
 
 
+class VendorWait(BaseModel):
+    """
+    Where the vendor job stands while the worker waits for it; only on a heartbeat. The eta is a range in seconds until done.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    phase: Annotated[
+        Literal["in_queue", "starting_machine", "no_capacity", "rendering"],
+        Field(title="VendorWaitPhase"),
+    ]
+    queuePosition: Annotated[StrictInt | None, Field(ge=0)] = None
+    etaMinSeconds: Annotated[StrictInt | None, Field(ge=0)] = None
+    etaMaxSeconds: Annotated[StrictInt | None, Field(ge=0)] = None
+
+
 class VendorTaskReport(BaseModel):
     """
     A vendor job the worker submitted (status running, no vendorTaskId; it also needs fingerprint, requestKey, handle and vendorCreatedAt) or a verdict on a ledger row (any other status), named by vendorTaskId or by vendor and vendorJobId.
@@ -53,6 +70,13 @@ class MediaProgress(BaseModel):
     percent: Annotated[StrictInt | None, Field(ge=0, le=100)] = None
     message: StrictStr | None = None
     at: AwareDatetime
+    vendorWait: Annotated[
+        VendorWait | None,
+        Field(
+            description="Where the vendor job stands while the worker waits for it; only on a heartbeat. The eta is a range in seconds until done.",
+            title="VendorWait",
+        ),
+    ] = None
     vendorTask: Annotated[
         VendorTaskReport | None,
         Field(

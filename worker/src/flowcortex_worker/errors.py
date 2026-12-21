@@ -12,6 +12,7 @@ ErrorCode = Literal[
     "provider_request_failed",
     "provider_response_invalid",
     "provider_timeout",
+    "provider_no_capacity",
     "contract_violation",
     "run_timeout",
     "duration_exceeded",

@@ -41,6 +41,7 @@ class LlmCooldownStoreIT extends AbstractPostgresBootTest {
     private static final Duration BOUND = Duration.ofMillis(250);
     private static final String GEMINI_MODEL = "gemini-it-model";
     private static final String ARK_MODEL = "seed-2-0-mini-260428";
+    private static final String OLLAMA_MODEL = "ollama/qwen2.5:3b";
 
     private final List<CooldownStorePool> pools = new ArrayList<>();
 
@@ -161,6 +162,38 @@ class LlmCooldownStoreIT extends AbstractPostgresBootTest {
 
         assertThat(failuresOf(GEMINI_MODEL)).isEqualTo(3);
         assertThat(store.coolingAmong(List.of(GEMINI_MODEL))).containsExactly(GEMINI_MODEL);
+    }
+
+    @Test
+    void anOllamaModelCoolsDownAndIsListedWithItsVendor() throws SQLException {
+        PostgresCooldownStore store = store();
+
+        for (int failure = 0; failure < 2; failure++) {
+            assertThat(store.recordFailure(OLLAMA_MODEL, ModelVendor.OLLAMA, "unreachable").tripped()).isFalse();
+        }
+        Trip three = store.recordFailure(OLLAMA_MODEL, ModelVendor.OLLAMA, "unreachable");
+
+        assertThat(three.tripped()).isTrue();
+        assertThat(failOpen("write")).as("the vendor CHECK accepted the row").isZero();
+        assertThat(failuresOf(OLLAMA_MODEL)).isEqualTo(3);
+        assertThat(store.coolingAmong(List.of(OLLAMA_MODEL))).containsExactly(OLLAMA_MODEL);
+        assertThat(store.active()).singleElement().satisfies(cooling -> {
+            assertThat(cooling.model()).isEqualTo(OLLAMA_MODEL);
+            assertThat(cooling.vendor()).isEqualTo("ollama");
+        });
+    }
+
+    @Test
+    void theVendorCheckIsNamedAndAllowsExactlyTheThreeVendors() throws SQLException {
+        try (Connection connection = plainConnection(); Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery("SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+                        + " WHERE conrelid = 'llm_model_cooldown'::regclass AND contype = 'c'"
+                        + " AND pg_get_constraintdef(oid) LIKE '%vendor%'")) {
+            assertThat(rows.next()).isTrue();
+            assertThat(rows.getString(1)).isEqualTo("llm_model_cooldown_vendor_check");
+            assertThat(rows.getString(2)).contains("gemini", "ark", "ollama");
+            assertThat(rows.next()).as("one vendor CHECK only").isFalse();
+        }
     }
 
     @Test

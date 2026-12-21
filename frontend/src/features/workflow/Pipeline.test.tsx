@@ -48,6 +48,71 @@ function renderRun(steps: RunStepResponse[], extra: Partial<Parameters<typeof Pi
   return onSelect;
 }
 
+describe('Pipeline step credits', () => {
+  const credited = (overrides: Partial<RunStepResponse>) =>
+    step({ type: 'llm.text', status: 'completed', ...overrides });
+
+  it('shows what the step was charged beside its estimate', () => {
+    renderRun([credited({ chargedCredits: 25, estimatedCredits: 25 })]);
+
+    expect(screen.getByText('Charged 25 / estimate 25 credits')).toBeInTheDocument();
+  });
+
+  it('writes the amounts and the unit in Vietnamese', async () => {
+    await i18n.changeLanguage('vi');
+    try {
+      renderRun([credited({ chargedCredits: 1200, estimatedCredits: 25 })]);
+
+      expect(screen.getByText('Đã tính 1.200 / ước tính 25 Credit')).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('shows the charge and says there is no estimate when the step cannot be priced', () => {
+    // The API sends null for what it cannot price; the generated type only says "optional".
+    renderRun([
+      credited({
+        chargedCredits: 0,
+        estimatedCredits: null,
+      } as unknown as Partial<RunStepResponse>),
+    ]);
+
+    expect(screen.getByText('Charged 0 credits · no estimate')).toBeInTheDocument();
+  });
+
+  it('shows no credit text while credits are off', () => {
+    renderRun([
+      credited({
+        chargedCredits: null,
+        estimatedCredits: null,
+      } as unknown as Partial<RunStepResponse>),
+      step({ id: 's2', stepOrder: 2, status: 'pending' }),
+    ]);
+
+    expect(document.body.textContent).not.toMatch(/Charged|estimate/i);
+  });
+
+  it('shows the new charge when the same step is rendered again with it', () => {
+    const view = render(
+      <Pipeline
+        steps={asNodes([credited({ chargedCredits: 0, estimatedCredits: 12 })])}
+        runStatus="running"
+      />,
+    );
+    expect(screen.getByText('Charged 0 / estimate 12 credits')).toBeInTheDocument();
+
+    view.rerender(
+      <Pipeline
+        steps={asNodes([credited({ chargedCredits: 12, estimatedCredits: 12 })])}
+        runStatus="running"
+      />,
+    );
+
+    expect(screen.getByText('Charged 12 / estimate 12 credits')).toBeInTheDocument();
+  });
+});
+
 describe('Pipeline in run mode', () => {
   const steps = [
     step({ status: 'completed', type: 'probe' }),

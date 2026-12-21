@@ -94,7 +94,10 @@ class CreditsIT extends AbstractWorkflowHttpIT {
     record PricedWorkflowView(UUID id, String name, Long estimatedCredits) {
     }
 
-    record ChargedRunView(UUID id, String status, Long chargedCredits) {
+    record StepCreditsView(UUID id, Long chargedCredits, Long estimatedCredits) {
+    }
+
+    record ChargedRunView(UUID id, String status, Long chargedCredits, List<StepCreditsView> steps) {
     }
 
     @Test
@@ -204,6 +207,9 @@ class CreditsIT extends AbstractWorkflowHttpIT {
 
         assertThat(stopped.getBody().status()).isEqualTo("cancelled");
         assertThat(stopped.getBody().chargedCredits()).isEqualTo(10);
+        assertThat(stopped.getBody().steps()).extracting(StepCreditsView::chargedCredits).containsExactly(10L, 0L);
+        assertThat(stopped.getBody().steps()).extracting(StepCreditsView::estimatedCredits)
+                .containsExactly(10L, 10L);
         assertThat(ledger(runId, "refund")).isEmpty();
         assertThat(balance(member)).isEqualTo(90);
     }
@@ -218,8 +224,12 @@ class CreditsIT extends AbstractWorkflowHttpIT {
         chargeBySql(member, runId, steps.get(0), 10);
         chargeBySql(member, runId, steps.get(1), 50);
 
-        assertThat(get("/api/v1/runs/" + runId, token, ChargedRunView.class).getBody().chargedCredits())
-                .isEqualTo(60);
+        ChargedRunView run = get("/api/v1/runs/" + runId, token, ChargedRunView.class).getBody();
+        assertThat(run.chargedCredits()).isEqualTo(60);
+        assertThat(run.steps()).extracting(StepCreditsView::chargedCredits).containsExactly(10L, 50L);
+        assertThat(run.steps()).extracting(StepCreditsView::estimatedCredits).containsExactly(10L, 10L);
+        assertThat(run.steps().stream().mapToLong(StepCreditsView::chargedCredits).sum())
+                .isEqualTo(run.chargedCredits());
         assertThat(get("/api/v1/workflows/" + workflow.id(), token, PricedWorkflowView.class).getBody()
                 .estimatedCredits()).isEqualTo(60);
         assertThat(get("/api/v1/credits/balance", token, BalanceView.class).getBody().balance()).isEqualTo(940);
@@ -239,6 +249,26 @@ class CreditsIT extends AbstractWorkflowHttpIT {
 
         assertThat(byRun).containsOnlyKeys(charged).containsEntry(charged, 20L);
         assertThat(creditAccounts.chargedForRuns(List.of())).isEmpty();
+    }
+
+    @Test
+    void chargedForRunStepsIsDebitsMinusRefundsPerStepOverAllAttemptsAndIgnoresOtherRuns() {
+        UserView member = memberWithBalance("chargedsteps", 1000);
+        UUID runId = seedRun(member, "running", "completed", "completed", "pending");
+        List<UUID> steps = stepIds(runId);
+        UUID otherRun = seedRun(member, "running", "completed");
+        stepRow(member, runId, steps.get(0), 1, "debit", 30);
+        stepRow(member, runId, steps.get(1), 1, "debit", 10);
+        stepRow(member, runId, steps.get(1), 1, "refund", 10);
+        stepRow(member, runId, steps.get(1), 2, "debit", 10);
+        ledgerRow(member, runId, "debit", 99, Instant.now());
+        stepRow(member, otherRun, stepIds(otherRun).get(0), 1, "debit", 7);
+
+        Map<UUID, Long> byStep = creditAccounts.chargedForRunSteps(runId);
+
+        assertThat(byStep).containsOnlyKeys(steps.get(0), steps.get(1))
+                .containsEntry(steps.get(0), 30L).containsEntry(steps.get(1), 10L);
+        assertThat(byStep.getOrDefault(steps.get(2), 0L)).isZero();
     }
 
     @Test
@@ -400,6 +430,13 @@ class CreditsIT extends AbstractWorkflowHttpIT {
         jdbcTemplate.update("INSERT INTO credit_ledger (id, user_id, run_id, kind, amount, created_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?)", UUID.randomUUID(), member.id(), runId, kind, amount,
                 Timestamp.from(at));
+    }
+
+    /** A ledger row of one step attempt, written as it is. */
+    private void stepRow(UserView member, UUID runId, UUID stepId, int attempt, String kind, long amount) {
+        jdbcTemplate.update("INSERT INTO credit_ledger (id, user_id, run_id, run_step_id, attempt, kind, amount, "
+                + "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), member.id(), runId, stepId,
+                (short) attempt, kind, amount, Timestamp.from(Instant.now()));
     }
 
     /** A charge as the claim makes it: the wallet down by the cost and one debit row for the step. */

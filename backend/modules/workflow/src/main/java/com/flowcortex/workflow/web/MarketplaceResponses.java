@@ -1,7 +1,7 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.MarketplaceItemView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.application.MarketplaceService.CatalogueStats;
 import com.flowcortex.workflow.application.MarketplaceService.MarketplacePage;
 import com.flowcortex.workflow.application.MarketplaceService.StepTypeFacet;
@@ -30,14 +30,14 @@ final class MarketplaceResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) int membersLast30Days,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked) {
 
-        static Item from(MarketplaceItemView view, CreditAccounts credits, UUID viewerId) {
-            return new Item(WorkflowResponse.from(view.workflow(), credits, viewerId), view.authorName(),
+        static Item from(MarketplaceItemView view, WorkflowCostEstimator costs, UUID viewerId) {
+            return new Item(WorkflowResponse.from(view.workflow(), costs, viewerId), view.authorName(),
                     new Rating(view.ratingAverage(), view.ratingCount()), view.membersLast30Days(),
                     view.bookmarked());
         }
 
-        static List<Item> from(List<MarketplaceItemView> views, CreditAccounts credits, UUID viewerId) {
-            return views.stream().map(view -> from(view, credits, viewerId)).toList();
+        static List<Item> from(List<MarketplaceItemView> views, WorkflowCostEstimator costs, UUID viewerId) {
+            return views.stream().map(view -> from(view, costs, viewerId)).toList();
         }
     }
 
@@ -60,8 +60,8 @@ final class MarketplaceResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) List<Item> data,
             @Schema(requiredMode = RequiredMode.REQUIRED) Meta meta) {
 
-        static Page from(MarketplacePage found, int page, int size, CreditAccounts credits, UUID viewerId) {
-            return new Page(Item.from(found.data(), credits, viewerId), new Meta(found.total(), page, size));
+        static Page from(MarketplacePage found, int page, int size, WorkflowCostEstimator costs, UUID viewerId) {
+            return new Page(Item.from(found.data(), costs, viewerId), new Meta(found.total(), page, size));
         }
     }
 

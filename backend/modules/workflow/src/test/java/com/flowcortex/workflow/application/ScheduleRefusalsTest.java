@@ -34,6 +34,26 @@ class ScheduleRefusalsTest {
     }
 
     @Test
+    void theDailyClipLimitKeepsTheScheduleWithABell() {
+        Outcome outcome = ScheduleRefusals.classify(
+                new com.flowcortex.workflow.api.ClipDailyLimitException(5, java.time.Instant.EPOCH));
+
+        assertThat(outcome.action()).isEqualTo(Action.KEEP);
+        assertThat(outcome.bell()).isTrue();
+        assertThat(outcome.unexpected()).isFalse();
+        assertThat(outcome.tag()).isEqualTo("clip_daily_limit");
+    }
+
+    @Test
+    void aBlockedClipRegionKeepsTheScheduleWithABell() {
+        Outcome outcome = ScheduleRefusals.classify(new com.flowcortex.workflow.api.ClipRegionBlockedException());
+
+        assertThat(outcome.action()).isEqualTo(Action.KEEP);
+        assertThat(outcome.unexpected()).isFalse();
+        assertThat(outcome.tag()).isEqualTo("clip_region_blocked");
+    }
+
+    @Test
     void insufficientCreditsKeepsWithABell() {
         Outcome outcome = ScheduleRefusals.classify(new InsufficientCreditsException(0, 10));
 

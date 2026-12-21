@@ -64,6 +64,22 @@ public class RunStep {
     @Column(name = "progress_percent")
     private Short progressPercent;
 
+    /** Where the provider says this step waits, as last reported by its current delivery; all null if nothing was. */
+    @Column(name = "vendor_wait_phase")
+    private String vendorWaitPhase;
+
+    @Column(name = "vendor_wait_queue_position")
+    private Integer vendorWaitQueuePosition;
+
+    @Column(name = "vendor_wait_eta_min_seconds")
+    private Integer vendorWaitEtaMinSeconds;
+
+    @Column(name = "vendor_wait_eta_max_seconds")
+    private Integer vendorWaitEtaMaxSeconds;
+
+    @Column(name = "vendor_wait_reported_at")
+    private Instant vendorWaitReportedAt;
+
     @Column(name = "attempt", nullable = false)
     private short attempt = 1;
 
@@ -320,6 +336,45 @@ public class RunStep {
         return deliveryCount;
     }
 
+    public String getVendorWaitPhase() {
+        return vendorWaitPhase;
+    }
+
+    public Integer getVendorWaitQueuePosition() {
+        return vendorWaitQueuePosition;
+    }
+
+    public Integer getVendorWaitEtaMinSeconds() {
+        return vendorWaitEtaMinSeconds;
+    }
+
+    public Integer getVendorWaitEtaMaxSeconds() {
+        return vendorWaitEtaMaxSeconds;
+    }
+
+    public Instant getVendorWaitReportedAt() {
+        return vendorWaitReportedAt;
+    }
+
+    /** What the provider last said about the wait of this running step. */
+    public void recordVendorWait(String phase, Integer queuePosition, Integer etaMinSeconds, Integer etaMaxSeconds,
+            Instant reportedAt) {
+        requireStatus(RunStepStatus.RUNNING, RunStepStatus.RUNNING);
+        this.vendorWaitPhase = phase;
+        this.vendorWaitQueuePosition = queuePosition;
+        this.vendorWaitEtaMinSeconds = etaMinSeconds;
+        this.vendorWaitEtaMaxSeconds = etaMaxSeconds;
+        this.vendorWaitReportedAt = reportedAt;
+    }
+
+    private void clearVendorWait() {
+        this.vendorWaitPhase = null;
+        this.vendorWaitQueuePosition = null;
+        this.vendorWaitEtaMinSeconds = null;
+        this.vendorWaitEtaMaxSeconds = null;
+        this.vendorWaitReportedAt = null;
+    }
+
     /** {@code pending -> running}. */
     public void markRunning(Instant now) {
         markRunning(now, null);
@@ -346,6 +401,7 @@ public class RunStep {
         if (deliveryCount >= this.deliveryCount) {
             this.runDeadline = runDeadline;
             this.deliveryCount = deliveryCount;
+            clearVendorWait();
         }
     }
 
@@ -428,6 +484,7 @@ public class RunStep {
         this.queueDeadline = null;
         this.runDeadline = null;
         this.progressPercent = null;
+        clearVendorWait();
         this.deliveryCount = 0;
     }
 
@@ -457,6 +514,7 @@ public class RunStep {
         this.queueDeadline = null;
         this.runDeadline = null;
         this.progressPercent = null;
+        clearVendorWait();
         this.deliveryCount = 0;
     }
 

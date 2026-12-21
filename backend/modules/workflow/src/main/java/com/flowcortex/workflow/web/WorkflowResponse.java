@@ -1,6 +1,6 @@
 package com.flowcortex.workflow.web;
 
-import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.api.WorkflowVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -35,10 +35,10 @@ record WorkflowResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked) {
 
     /** {@code owned} is true only when {@code viewerId} is the workflow owner; an admin is no exception. */
-    static WorkflowResponse from(WorkflowView view, CreditAccounts credits, UUID viewerId) {
+    static WorkflowResponse from(WorkflowView view, WorkflowCostEstimator costs, UUID viewerId) {
         return new WorkflowResponse(view.id(), view.name(), view.visibility(), view.createdAt(), view.updatedAt(),
                 view.steps().stream().map(WorkflowStepResponse::from).toList(),
-                view.estimatedCredits(credits), view.available(), view.status(), view.publishedVersionId(),
+                view.estimatedCredits(costs), view.available(), view.status(), view.publishedVersionId(),
                 view.servedVersion(), view.allowFork(), view.forkCount(), view.forkedFromId(), view.startInput(),
                 view.generateInsight(), view.ownerId().equals(viewerId), view.bookmarked());
     }

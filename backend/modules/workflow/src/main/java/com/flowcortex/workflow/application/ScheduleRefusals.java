@@ -6,6 +6,8 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
+import com.flowcortex.workflow.api.ClipDailyLimitException;
+import com.flowcortex.workflow.api.ClipRegionBlockedException;
 import java.util.List;
 import java.util.function.Predicate;
 import org.springframework.http.HttpStatus;
@@ -59,6 +61,8 @@ final class ScheduleRefusals {
     private static final List<Rule> RULES = List.of(
             new Rule(ScheduleRefusals::isUnavailable, keep(false, "unavailable")),
             new Rule(error -> error instanceof InsufficientCreditsException, keep(true, "insufficient_credits")),
+            new Rule(error -> error instanceof ClipDailyLimitException, keep(true, "clip_daily_limit")),
+            new Rule(error -> error instanceof ClipRegionBlockedException, keep(false, "clip_region_blocked")),
             new Rule(error -> error instanceof NotFoundException, pause(PauseReason.WORKFLOW_UNAVAILABLE)),
             new Rule(error -> hasCode(error, WorkflowReadinessGuard.CODE), pause(PauseReason.WORKFLOW_INCOMPLETE)),
             new Rule(error -> error instanceof UploadRejectedException, pause(PauseReason.TEXT_INPUT_ONLY)),

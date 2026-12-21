@@ -34,6 +34,48 @@ export function snapshotStepTypes(): StepType[] {
   }));
 }
 
+/** The models `llm.text` offers in the pin tests: one per tier. */
+export const LLM_MODELS = [
+  { modelKey: 'gemini-lite', providerKey: 'gemini', vendorLabel: 'Google', makerLabel: null, tier: 'cheap' },
+  { modelKey: 'gemini-flash', providerKey: 'gemini', vendorLabel: 'Google', makerLabel: null, tier: 'standard' },
+  { modelKey: 'gemini-pro', providerKey: 'gemini', vendorLabel: 'Google', makerLabel: null, tier: 'premium' },
+] as const;
+
+/** The models `image.gen` offers in the pin tests. */
+export const IMAGE_MODELS = [
+  { modelKey: 'imagen-4', providerKey: 'fal', vendorLabel: 'Google', makerLabel: null, tier: null },
+  { modelKey: 'ideogram-v3-turbo', providerKey: 'ideogram', vendorLabel: null, makerLabel: 'Ideogram', tier: null },
+] as const;
+
+/**
+ * The snapshot types with the pin options the catalog publishes for `llm.text` (models and three tiers)
+ * and `image.gen` (models only, required) and a price table on every type, as a server with credits on answers.
+ */
+export function pinnableStepTypes(): StepType[] {
+  return snapshotStepTypes().map((entry) => {
+    const prices = { estimatorKind: 'rate_card', creditsPerRun: 1, rows: [] };
+    if (entry.type === 'llm.text') {
+      return {
+        ...entry,
+        pin: {
+          models: structuredClone([...LLM_MODELS]),
+          tiers: ['cheap', 'standard', 'premium'],
+          required: false,
+        },
+        prices,
+      };
+    }
+    if (entry.type === 'image.gen') {
+      return {
+        ...entry,
+        pin: { models: structuredClone([...IMAGE_MODELS]), tiers: [], required: true },
+        prices,
+      };
+    }
+    return { ...entry, prices };
+  });
+}
+
 /** What the step-types read answers: the types, a failure, or no answer at all. */
 export type StepTypesAnswer = StepType[] | 'error' | 'pending';
 
@@ -62,6 +104,12 @@ export interface BuilderApiOptions {
   /** The workflow's status and cost line, for the publish tests. */
   status?: 'draft' | 'published';
   estimatedCredits?: number;
+  /**
+   * What the estimate read answers, from the steps as they are when it is read: the credits of each step in
+   * order (`null` for one the server cannot price), or `'off'` for credits switched off (503). Without it the
+   * estimate follows `estimatedCredits`, and answers 503 when that is absent too.
+   */
+  estimate?: (steps: StepSeed[]) => (number | null)[] | 'off';
   visibility?: 'private' | 'unlisted' | 'public';
   publishedVersionId?: string;
   /** The version number the pointer names, as the diff's published side reports it; the owner's `servedVersion` is always null. */
@@ -174,6 +222,30 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     problems: state.problems,
   });
 
+  /** The estimate the server would answer for the steps as they are now. */
+  const estimateReply = (): FakeReply => {
+    const fallback = options.estimatedCredits;
+    const lines =
+      options.estimate?.(state.steps) ??
+      (fallback === undefined
+        ? 'off'
+        : state.steps.map((_, index) => (index === 0 ? fallback : 0)));
+    if (lines === 'off') return { status: 503, body: { status: 503, code: 'feature.turnedOff' } };
+    return {
+      status: 200,
+      body: {
+        totalCredits: lines.reduce<number>((sum, credits) => sum + (credits ?? 0), 0),
+        complete: lines.every((credits) => credits !== null),
+        steps: state.steps.map((seed, index) => ({
+          stepId: seed.id,
+          stepOrder: index + 1,
+          type: seed.type ?? 'echo',
+          credits: lines[index] ?? null,
+        })),
+      },
+    };
+  };
+
   const readReply = ({ method, path }: RecordedCall): FakeReply | undefined => {
     if (method !== 'GET') return undefined;
     if (path === `${WORKFLOW_PATH}/graph`) return { status: 200, body: graphView() };
@@ -194,6 +266,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
       };
     }
     if (path === `${WORKFLOW_PATH}/readiness`) return { status: 200, body: state.readiness };
+    if (path === `${WORKFLOW_PATH}/estimate`) return estimateReply();
     if (path === '/api/v1/step-types') {
       return state.stepTypes === 'error'
         ? { status: 500, body: { status: 500 } }

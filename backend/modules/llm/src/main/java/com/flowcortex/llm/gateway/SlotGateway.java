@@ -217,11 +217,31 @@ public final class SlotGateway implements LlmSlots {
         return slots.slot(slot).speechWorstCase();
     }
 
-    /** Whether the Gemini key is set; the calls that need it are the Gemini-only ones. */
     @Override
-    public boolean configured() {
-        ModelPort gemini = ports.get(ModelVendor.GEMINI);
-        return gemini != null && gemini.keyed();
+    public boolean canServe(String slot) {
+        return servable(slot, Mode.JSON);
+    }
+
+    @Override
+    public boolean canSpeak(String slot) {
+        return servable(slot, Mode.SPEECH);
+    }
+
+    /** Whether the slot lists a model that passes the same capability and key filter {@code candidates} applies. */
+    private boolean servable(String slotName, Mode mode) {
+        return slots.slot(slotName).models().stream().anyMatch(model -> reads(model, mode, false) && keyed(model));
+    }
+
+    /** Whether the model's vendor reads the call: speech only Gemini, a video only Ark, any other input all. */
+    private static boolean reads(String model, Mode mode, boolean hasVideo) {
+        ModelVendor vendor = ModelVendor.of(model);
+        return mode == Mode.SPEECH ? vendor == ModelVendor.GEMINI : !hasVideo || vendor == ModelVendor.ARK;
+    }
+
+    /** Whether the model's vendor has a port with a key (or, for Ollama, a base URL). */
+    private boolean keyed(String model) {
+        ModelPort port = portOf(model);
+        return port != null && port.keyed();
     }
 
     private ModelPort portOf(String model) {
@@ -236,10 +256,7 @@ public final class SlotGateway implements LlmSlots {
     private Candidates candidates(String slotName, Slot slot, Mode mode, boolean hasVideo) {
         List<String> fitting = new ArrayList<>();
         for (String model : slot.models()) {
-            ModelVendor vendor = ModelVendor.of(model);
-            boolean reads = mode == Mode.SPEECH ? vendor == ModelVendor.GEMINI
-                    : !hasVideo || vendor == ModelVendor.ARK;
-            if (reads) {
+            if (reads(model, mode, hasVideo)) {
                 fitting.add(model);
             } else {
                 telemetry.record(slotName, model, 1, "input_unsupported", 0, 0, "");
@@ -248,10 +265,7 @@ public final class SlotGateway implements LlmSlots {
         if (fitting.isEmpty()) {
             return new Candidates(List.of(), Kind.REJECTED);
         }
-        List<String> keyed = fitting.stream().filter(model -> {
-            ModelPort port = portOf(model);
-            return port != null && port.keyed();
-        }).toList();
+        List<String> keyed = fitting.stream().filter(this::keyed).toList();
         if (keyed.isEmpty()) {
             telemetry.record(slotName, fitting.getFirst(), 1, "config_error", 0, 0, " reason=missing_api_key");
             return new Candidates(List.of(), Kind.REJECTED);

@@ -17,6 +17,22 @@ import org.springframework.http.HttpStatus;
 class ScheduleFireErrorsTest {
 
     @Test
+    void theDailyClipLimitIsItsCodeWithItsKeyAndTheLimit() {
+        Described described = ScheduleFireErrors.describe(
+                new com.flowcortex.workflow.api.ClipDailyLimitException(5, java.time.Instant.EPOCH));
+
+        assertThat(described).isEqualTo(new Described("CLIP_DAILY_LIMIT", "workflow.clipGuard.dailyLimit", List.of(5)));
+    }
+
+    @Test
+    void aBlockedClipRegionIsItsCodeWithItsKey() {
+        Described described = ScheduleFireErrors.describe(new com.flowcortex.workflow.api.ClipRegionBlockedException());
+
+        assertThat(described)
+                .isEqualTo(new Described("CLIP_REGION_BLOCKED", "workflow.clipGuard.regionBlocked", List.of()));
+    }
+
+    @Test
     void insufficientCreditsIsItsCodeWithItsKeyAndArgs() {
         Described described = ScheduleFireErrors.describe(new InsufficientCreditsException(2, 9));
 

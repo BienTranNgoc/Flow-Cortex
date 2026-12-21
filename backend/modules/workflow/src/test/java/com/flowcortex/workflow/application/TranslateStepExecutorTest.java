@@ -236,6 +236,12 @@ class TranslateStepExecutorTest {
     }
 
     @Test
+    void itIsAvailableWithAnyUsableVendorEvenWhenNoneCanVoice() {
+        assertThat(new TranslateStepExecutor(slots(true, false), dub(true, 13)).available()).isTrue();
+        assertThat(new TranslateStepExecutor(slots(false, true), dub(true, 13)).available()).isFalse();
+    }
+
+    @Test
     void whileUnavailableItFailsDubDisabledWithoutAProviderCall() {
         assertThatThrownBy(() -> run(new TranslateStepExecutor(llm, dub(false, 13))))
                 .isInstanceOfSatisfying(StepFailedException.class,

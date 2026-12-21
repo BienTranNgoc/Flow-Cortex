@@ -11,6 +11,7 @@ import com.flowcortex.workflow.api.RunFeedbackView;
 import com.flowcortex.workflow.api.RunInsightView;
 import com.flowcortex.workflow.api.RunStepChildView;
 import com.flowcortex.workflow.api.RunStepOutputView;
+import com.flowcortex.workflow.api.RunStepVendorWaitView;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -86,6 +87,11 @@ public final class WorkflowMapper {
 
     /** The same view with every step reduced to what a reader who does not own the workflow may see. */
     static WorkflowView withoutStepContent(WorkflowView view) {
+        return withoutStepContent(view, null);
+    }
+
+    /** As above, carrying the estimate priced from the full steps, which the stripped steps could not reproduce. */
+    static WorkflowView withoutStepContent(WorkflowView view, Long pricedBeforeStripping) {
         return new WorkflowView(view.id(), view.ownerId(), view.name(), view.visibility(), view.createdAt(),
                 view.updatedAt(),
                 view.steps().stream()
@@ -93,7 +99,8 @@ public final class WorkflowMapper {
                                 step.mode(), null, null))
                         .toList(),
                 view.available(), view.status(), view.publishedVersionId(), view.servedVersion(), view.allowFork(),
-                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked());
+                view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked(),
+                pricedBeforeStripping);
     }
 
     static WorkflowStepView toStepView(WorkflowStep step, Predicate<String> isRemoteType) {
@@ -153,7 +160,17 @@ public final class WorkflowMapper {
                 children.stream().map(child -> toRunStepChildView(child, isDownloadable)).toList(),
                 step.getStatus() == RunStepStatus.ERROR ? StepFailureTaxonomy.recordFor(step.getErrorCode()) : null,
                 edit.editable(), edit.fields(), step.getEditedOutput(), step.getEditedAt(), step.getEditDiffPct(),
-                edit.revision());
+                edit.revision(), vendorWait(step));
+    }
+
+    /** Only a running step is waiting; what a finished step once reported is no longer true. */
+    private static RunStepVendorWaitView vendorWait(RunStep step) {
+        if (step.getStatus() != RunStepStatus.RUNNING || step.getVendorWaitPhase() == null) {
+            return null;
+        }
+        return new RunStepVendorWaitView(step.getVendorWaitPhase(), step.getVendorWaitQueuePosition(),
+                step.getVendorWaitEtaMinSeconds(), step.getVendorWaitEtaMaxSeconds(),
+                step.getVendorWaitReportedAt());
     }
 
     private static RunStepChildView toRunStepChildView(RunStep child, Predicate<String> isDownloadable) {

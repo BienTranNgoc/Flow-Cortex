@@ -477,6 +477,46 @@
   color: var(--ink-2);
 }
 
+.wb-total {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+/* The step's estimate keeps its line while the read is pending, so the panel does not shift. */
+.wb-price {
+  min-height: 1.4em;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.wb-price__note {
+  font-size: 0.85rem;
+}
+
+.wb-pin {
+  margin: 0 0 0.75rem;
+}
+
+.wb-pin__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-block-end: 0.5rem;
+}
+
+.wb-pin__legend {
+  font-weight: 600;
+}
+
+.wb-pin__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .wb-readiness__faults {
   margin: 0.25rem 0 0;
   padding: 0;

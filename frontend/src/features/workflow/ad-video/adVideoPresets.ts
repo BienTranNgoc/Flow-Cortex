@@ -28,6 +28,15 @@ export const AdVideoTemplatesCatalogSchema = z.object({
   templates: z.array(AdVideoTemplateSpecSchema).min(1),
   mcPresets: z.array(McPresetOptionSchema),
   backgroundPresets: z.array(BackgroundPresetOptionSchema),
+  clipAvailability: z
+    .object({
+      available: z.boolean(),
+      reason: z.enum(['REGION', 'DAILY_LIMIT']).optional(),
+      limit: z.number().int().optional(),
+      reopensAt: z.string().optional(),
+      coldStartNotice: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export type AdVideoTemplateId = 'showroom-v1' | 'mc-v1';

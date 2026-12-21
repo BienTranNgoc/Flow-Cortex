@@ -28,6 +28,7 @@ import { ReadsFromDialog } from './ReadsFromDialog';
 import { referenceText } from './referenceText';
 import { RefusalLine } from './RefusalLine';
 import { stepDisplayName } from './stepCatalog';
+import { WorkflowTotal } from './EstimateText';
 import { PublishControl } from './PublishDialog';
 import { UnsavedEditsError } from './UnsavedEditsList';
 import { ReadinessChecklist } from './ReadinessChecklist';
@@ -744,6 +745,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
         onGoToStep={setSelectedId}
         onAddStep={openPalette}
       />
+      <WorkflowTotal workflowId={workflowId} />
       <SaveVersionDialog workflowId={workflowId} flush={settlePanelEdits} enqueue={enqueue} />
       <PublishControl
         workflow={workflow}
@@ -867,6 +869,7 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
           <StepPanel
             key={selected.id}
             step={selected}
+            workflowId={workflowId}
             order={selectedOrder}
             onSave={savePanelEdit}
             flushRef={flushRef}

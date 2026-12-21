@@ -133,6 +133,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           content:
@@ -2366,6 +2372,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "201":
           description: Created
           headers:
@@ -2410,6 +2422,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -2500,6 +2518,12 @@ paths:
       responses:
         "410":
           description: Gone
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -3687,6 +3711,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -3810,6 +3840,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -3955,6 +3991,12 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "503":
           description: Service Unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
           content:
             application/problem+json:
               schema:
@@ -8050,6 +8092,12 @@ paths:
               $ref: "#/components/schemas/AdVideoRunRequest"
         required: true
       responses:
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -8118,6 +8166,12 @@ paths:
               $ref: "#/components/schemas/RedoAdVideoRequest"
         required: true
       responses:
+        "403":
+          description: CLIP_REGION_BLOCKED; no run is started
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "200":
           description: OK
           headers:
@@ -17255,6 +17309,22 @@ components:
           type: integer
           format: int32
           description: The token an edit must send back
+        chargedCredits:
+          type: integer
+          format: int64
+          description: "What the step has cost so far, debits minus refunds over all\
+            \ its attempts (an iterate step's items included); null while credits\
+            \ are switched off"
+        estimatedCredits:
+          type: integer
+          format: int64
+          description: "The step priced from the config the run stored for it, at\
+            \ the current prices; null while credits are switched off or when the\
+            \ step cannot be priced"
+        vendorWait:
+          $ref: "#/components/schemas/RunStepVendorWaitResponse"
+          description: Where the clip provider says this step waits; present only
+            while the step is running and the provider reported it
       required:
       - attempt
       - children
@@ -17264,6 +17334,32 @@ components:
       - editableFields
       - mode
       - outputs
+    RunStepVendorWaitResponse:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+          - in_queue
+          - starting_machine
+          - no_capacity
+          - rendering
+        queuePosition:
+          type: integer
+          format: int32
+          description: Jobs ahead of this one while queued
+        etaMinSeconds:
+          type: integer
+          format: int32
+        etaMaxSeconds:
+          type: integer
+          format: int32
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - phase
+      - reportedAt
     RunOptionsRequest:
       type: object
       properties:
@@ -21496,11 +21592,14 @@ components:
         totalCredits:
           type: integer
           format: int64
+        complete:
+          type: boolean
         steps:
           type: array
           items:
             $ref: "#/components/schemas/WorkflowEstimateStep"
       required:
+      - complete
       - steps
       - totalCredits
     WorkflowEstimateStep:
@@ -21515,7 +21614,9 @@ components:
         type:
           type: string
         credits:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
       required:
       - credits
@@ -26195,6 +26296,24 @@ components:
           type: string
         resourcePath:
           type: string
+    ClipAvailability:
+      type: object
+      properties:
+        available:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - REGION
+          - DAILY_LIMIT
+        limit:
+          type: integer
+          format: int32
+        reopensAt:
+          type: string
+          format: date-time
+        coldStartNotice:
+          type: boolean
     McPreset:
       type: object
       properties:
@@ -26245,6 +26364,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackgroundPreset"
+        clipAvailability:
+          $ref: "#/components/schemas/ClipAvailability"
     Metadata:
       type: object
       properties:

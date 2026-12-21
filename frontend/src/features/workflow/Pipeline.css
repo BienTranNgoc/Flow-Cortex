@@ -213,6 +213,22 @@ button.pipeline-node:hover {
   font-size: 0.85rem;
 }
 
+/* The row exists only on a step that shows its credits, so other nodes keep their height. */
+.pipeline-node[data-credits] {
+  grid-template-areas:
+    'order type name duration'
+    'pill pill pill pill'
+    'meta meta meta meta'
+    'credits credits credits credits';
+}
+
+.pipeline-credits {
+  grid-area: credits;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .pipeline-connector {
   --edge-color: var(--edge);
   position: relative;

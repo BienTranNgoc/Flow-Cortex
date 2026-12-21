@@ -35,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Message;
-import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -330,14 +329,7 @@ class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     private Message receiveJob(UUID stepId, Duration wait) {
-        Instant deadline = Instant.now().plus(wait);
-        while (Instant.now().isBefore(deadline)) {
-            Message message = rabbit.receive("media.jobs", 1_000);
-            if (message != null && stepId.toString().equals(message.getMessageProperties().getMessageId())) {
-                return message;
-            }
-        }
-        throw new AssertionError("No job for step " + stepId + " reached media.jobs within " + wait);
+        return new MediaWorkerSimulator(rabbit).receiveJob("media.jobs", stepId, wait);
     }
 
     /** Other tests' jobs may still arrive here; only one for {@code stepId} counts. */
@@ -351,11 +343,7 @@ class RemoteStepRoundTripIT extends AbstractWorkflowHttpIT {
     }
 
     private void publish(String routingKey, String body, DispatchedRun run) {
-        MessageProperties properties = new MessageProperties();
-        properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
-        properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);
-        properties.setCorrelationId(run.runId().toString());
-        rabbit.send("media", routingKey, new Message(body.getBytes(StandardCharsets.UTF_8), properties));
+        new MediaWorkerSimulator(rabbit).publish(routingKey, body, run.runId());
     }
 
     private static String completedResult(DispatchedRun run) {

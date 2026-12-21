@@ -20,7 +20,8 @@ import java.util.UUID;
  * {@code editedOutput} is the whole result with the edited texts applied ({@code null} when no edit is current, as
  * are {@code editedAt} and {@code editDiffPct}), {@code editable} says whether the step may be edited,
  * {@code editableFields} are its editable texts with their current value (empty unless editable), and
- * {@code editRevision} is the token an edit must send back (1 for an unedited step).
+ * {@code editRevision} is the token an edit must send back (1 for an unedited step). {@code vendorWait} is where the
+ * provider says a running step waits; {@code null} unless the step is running and the provider reported it.
  */
 public record RunStepView(
         UUID id, int stepOrder, String type, String status, String input, String output, String errorMessage,
@@ -28,7 +29,19 @@ public record RunStepView(
         int deliveryCount, Instant pickedUpAt, List<RunStepOutputView> outputs, String mode,
         List<RunStepChildView> children, RunStepFailure failure, boolean editable,
         List<EditableFieldView> editableFields, String editedOutput, Instant editedAt, BigDecimal editDiffPct,
-        int editRevision) {
+        int editRevision, RunStepVendorWaitView vendorWait) {
+
+    /** A step with no vendor wait state. */
+    public RunStepView(UUID id, int stepOrder, String type, String status, String input, String output,
+            String errorMessage, Instant startedAt, Instant finishedAt, Integer progressPercent, int attempt,
+            String errorCode, int deliveryCount, Instant pickedUpAt, List<RunStepOutputView> outputs, String mode,
+            List<RunStepChildView> children, RunStepFailure failure, boolean editable,
+            List<EditableFieldView> editableFields, String editedOutput, Instant editedAt, BigDecimal editDiffPct,
+            int editRevision) {
+        this(id, stepOrder, type, status, input, output, errorMessage, startedAt, finishedAt, progressPercent,
+                attempt, errorCode, deliveryCount, pickedUpAt, outputs, mode, children, failure, editable,
+                editableFields, editedOutput, editedAt, editDiffPct, editRevision, null);
+    }
 
     /** A step without items, failure record or edit state. */
     public RunStepView(UUID id, int stepOrder, String type, String status, String input, String output,

@@ -317,6 +317,16 @@ class CreditAccountsImpl implements CreditAccounts {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<UUID, Long> chargedForRunSteps(UUID runId) {
+        Map<UUID, Long> byStep = new HashMap<>();
+        for (CreditLedgerRepository.StepCharge charge : ledger.sumChargedForRunSteps(runId)) {
+            byStep.put(charge.getRunStepId(), charge.getCharged());
+        }
+        return byStep;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, Long> chargedForRunsOf(UUID userId, Instant since) {
         return toMap(ledger.sumChargedForRunsOf(userId, since));
     }

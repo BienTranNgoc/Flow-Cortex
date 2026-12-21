@@ -130,6 +130,42 @@ describe('startProblem', () => {
     });
   });
 
+  it('turns a 403 CLIP_REGION_BLOCKED into the region sentence', () => {
+    expect(startProblem(refused(403, { code: 'CLIP_REGION_BLOCKED', detail: 'server text' }))).toEqual({
+      kind: 'alert',
+      message: 'Clip creation is not available in your region yet.',
+    });
+  });
+
+  it('turns a 429 CLIP_DAILY_LIMIT into the limit sentence with the reopening time in Ho Chi Minh', () => {
+    expect(
+      startProblem(
+        refused(429, { code: 'CLIP_DAILY_LIMIT', limit: 5, reopensAt: '2026-12-18T17:00:00Z' }),
+      ),
+    ).toEqual({
+      kind: 'alert',
+      message: 'You have used all 5 clip runs for today. It reopens at 00:00.',
+    });
+  });
+
+  it('falls through when a 429 CLIP_DAILY_LIMIT has no numeric limit or no parsable time', () => {
+    expect(
+      startProblem(
+        refused(429, { code: 'CLIP_DAILY_LIMIT', reopensAt: '2026-12-18T17:00:00Z', detail: 'Slow' }),
+      ),
+    ).toEqual({ kind: 'alert', message: 'Slow' });
+    expect(
+      startProblem(refused(429, { code: 'CLIP_DAILY_LIMIT', limit: 5, reopensAt: 'soon', detail: 'Slow' })),
+    ).toEqual({ kind: 'alert', message: 'Slow' });
+  });
+
+  it('does not match an unrelated 403', () => {
+    expect(startProblem(refused(403, { code: 'FORBIDDEN', detail: 'No' }))).toEqual({
+      kind: 'alert',
+      message: 'No',
+    });
+  });
+
   it('falls back to the given sentence when there is no detail or the error is not from the API', () => {
     expect(startProblem(new ApiError(500, undefined))).toEqual({
       kind: 'alert',

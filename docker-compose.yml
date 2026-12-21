@@ -288,7 +288,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
         -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
-        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
@@ -313,6 +313,12 @@ services:
       FLOWCORTEX_AD_VIDEO_ENABLED: ${FLOWCORTEX_AD_VIDEO_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}}
       FLOWCORTEX_AD_VIDEO_MC_ENABLED: ${FLOWCORTEX_AD_VIDEO_MC_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}}
       AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
+      # Clip guard (only active when VIDEO_PROVIDER=h3): region block by client IP and a
+      # per-user daily run limit. Without the country file everyone is allowed.
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
+      FLOWCORTEX_GEOIP_DB_PATH: /geoip/country.mmdb
+      FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:-}
+      FLOWCORTEX_CLIP_GUARD_DAILY_RUNS: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:-5}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}
@@ -349,6 +355,24 @@ services:
       ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
       ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
       LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
+      # Ollama for slot calls (a model id starting ollama/): off while the base URL is empty. The slot variables
+      # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_TEXT_TIMEOUT:
+      FLOWCORTEX_DUB_TRANSLATE_MODELS:
+      FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
+      FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
+      GEMINI_ANSWER_TIMEOUT:
+      FLOWCORTEX_CV_CHECK_MODELS:
+      FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:
+      FLOWCORTEX_CV_RANK_MODEL:
+      FLOWCORTEX_CV_RANK_CALL_TIMEOUT:
+      FLOWCORTEX_QA_QUESTIONS_MODELS:
+      FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:
+      FLOWCORTEX_RUN_INSIGHT_MODELS:
+      FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:
+      FLOWCORTEX_CHAT_MEMORY_MODELS:
+      FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
       # false forces role and permission edits off; empty lets the super admin decide.
@@ -577,6 +601,9 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    # IP-to-country file for the clip guard; see .env.example. A missing file is not an error.
+    volumes:
+      - ${FLOWCORTEX_GEOIP_DIR:-./data/geoip}:/geoip:ro
     # The probe Docker uses to gate the frontend below. On 8080, not 8081: the
     # management port can answer while the API port is broken.
     healthcheck:
@@ -761,6 +788,11 @@ services:
       SEEDANCE_BASE_URL: ${SEEDANCE_BASE_URL:-}
       SEEDANCE_MODEL: ${SEEDANCE_MODEL:-}
       SEEDANCE_RESOLUTION: ${SEEDANCE_RESOLUTION:-480p}
+      H3_API_KEY: ${H3_API_KEY:-}
+      H3_BASE_URL: ${H3_BASE_URL:-}
+      H3_MODEL: ${H3_MODEL:-}
+      H3_VIDEO_HOST_SUFFIXES: ${H3_VIDEO_HOST_SUFFIXES:-}
+      H3_NO_CAPACITY_GIVE_UP_SECONDS: ${H3_NO_CAPACITY_GIVE_UP_SECONDS:-600}
       VEO_API_KEY: ${VEO_API_KEY:-}
       VEO_BASE_URL: ${VEO_BASE_URL:-}
       VEO_MODEL: ${VEO_MODEL:-}

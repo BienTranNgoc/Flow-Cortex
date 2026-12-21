@@ -17,6 +17,7 @@ erDiagram
   workflow_run ||--|{ run_step : "run_id"
   workflow_run ||--o{ media_asset_binding : "run_id"
   workflow_run ||--o| ad_video_input : "run_id"
+  workflow_run ||--o| clip_run_claim : "run_id, UNIQUE, ON DELETE SET NULL"
   workflow_run ||--o{ review_task : "run_id"
   run_step ||--o| review_task : "run_step_id, UNIQUE — one checkpoint per step"
   review_task ||--o{ script_revision : "review_task_id"
@@ -93,10 +94,21 @@ erDiagram
     timestamptz lease_until "extended by each heartbeat — lapsed = lease_expired"
     timestamptz run_deadline "set by each delivery's started — passed = run_timeout"
     smallint progress_percent "CHECK 0–100"
+    text vendor_wait_phase "NULL; in_queue | starting_machine | no_capacity | rendering — the clip provider's wait, from the current delivery's heartbeat"
+    integer vendor_wait_queue_position "NULL; jobs ahead, CHECK >= 0"
+    integer vendor_wait_eta_min_seconds "NULL; CHECK >= 0"
+    integer vendor_wait_eta_max_seconds "NULL; CHECK >= 0"
+    timestamptz vendor_wait_reported_at "NULL; cleared by each delivery's started and by a re-arm"
     smallint attempt "DEFAULT 1; API-owned fencing token every result CAS checks, constant 1 here"
     smallint delivery_count "DEFAULT 0; broker redeliveries, display only"
     varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation | speech_too_long | workflow_changed"
     jsonb outputs "MediaOutput[] {name, bucket, objectKey, mime, bytes, meta} — object keys runs/{runId}/steps/{order}/{name}"
+  }
+  clip_run_claim {
+    uuid id PK
+    uuid owner_id "application-enforced owner scope; index (owner_id, claimed_at)"
+    timestamptz claimed_at "when the start passed the clip guard under the owner's advisory lock"
+    uuid run_id FK "UNIQUE, NULL until the run-started event links it; unlinked past 5 minutes stops counting"
   }
   media_asset {
     uuid id PK "upload id for uploaded inputs"
