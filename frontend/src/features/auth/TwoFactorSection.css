@@ -48,6 +48,7 @@
 }
 
 .two-factor-note {
+  display: block;
   margin: 0 0 0.75rem;
   color: var(--ink-3);
   font-size: 0.9rem;
@@ -102,6 +103,7 @@
 }
 
 .two-factor-copied {
+  display: block;
   min-height: 1.25rem;
   margin: 0.5rem 0 0.75rem;
   color: var(--green);

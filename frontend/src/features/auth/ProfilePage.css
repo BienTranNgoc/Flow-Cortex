@@ -201,6 +201,7 @@
 }
 
 .profile-saved {
+  display: block;
   margin: 0.75rem 0 0;
   padding: 0.55rem 0.75rem;
   background: color-mix(in srgb, var(--green-bright) 8%, transparent);

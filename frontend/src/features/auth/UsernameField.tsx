@@ -8,8 +8,8 @@ import { failureMessage } from './useAuth';
 import { useChangeUsername } from './useOwnProfile';
 
 interface Props {
-  username: string | undefined;
-  nextChangeAt: string | undefined;
+  readonly username: string | undefined;
+  readonly nextChangeAt: string | undefined;
 }
 
 /** The refusal belongs under the field: the 422 names it in `errors.username`, a 409 only in `detail`. */
@@ -81,9 +81,9 @@ export function UsernameField({ username, nextChangeAt }: Props) {
         )}
       </div>
       {mutation.isSuccess && (
-        <p className="profile-saved" role="status">
+        <output className="profile-saved">
           {t('auth.profile.usernameSaved')}
-        </p>
+        </output>
       )}
     </form>
   );

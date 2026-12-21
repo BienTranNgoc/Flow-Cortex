@@ -73,6 +73,26 @@ function initialsFrom(name: string | null | undefined, email: string | null | un
   return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
 }
 
+function ProfileTwoFactorFact({ status }: Readonly<{ status: ReturnType<typeof useTotpStatusQuery> }>) {
+  const { t } = useTranslation();
+  const data = status.isError ? undefined : status.data;
+  let label = t('auth.profile.twoFactorUnavailable');
+  if (data) {
+    label = data.enabled ? t('auth.profile.twoFactorEnabled') : t('auth.profile.twoFactorDisabled');
+  } else if (status.isPending) {
+    label = t('auth.profile.loading');
+  }
+
+  return (
+    <div>
+      <dt>{t('auth.profile.twoFactorLabel')}</dt>
+      <dd>
+        <span className={data?.enabled ? 'profile-fact-badge' : undefined}>{label}</span>
+      </dd>
+    </div>
+  );
+}
+
 /** My own names, username and privacy; email/role/status are not self-service. */
 export function ProfilePage() {
   const { t } = useTranslation();
@@ -142,15 +162,6 @@ export function ProfilePage() {
   );
   const serverError = failureMessage(updateMutation, t);
   const username = ownProfile.data?.username;
-  const totpData = totpStatus.isError ? undefined : totpStatus.data;
-  let totpLabel = t('auth.profile.twoFactorUnavailable');
-  if (totpData) {
-    totpLabel = totpData.enabled
-      ? t('auth.profile.twoFactorEnabled')
-      : t('auth.profile.twoFactorDisabled');
-  } else if (totpStatus.isPending) {
-    totpLabel = t('auth.profile.loading');
-  }
 
   return (
     <div className="profile-page">
@@ -222,14 +233,7 @@ export function ProfilePage() {
                 </span>
               </dd>
             </div>
-            <div>
-              <dt>{t('auth.profile.twoFactorLabel')}</dt>
-              <dd>
-                <span className={totpData?.enabled ? 'profile-fact-badge' : undefined}>
-                  {totpLabel}
-                </span>
-              </dd>
-            </div>
+            <ProfileTwoFactorFact status={totpStatus} />
           </dl>
           {showAccountStats && (
             <ul className="profile-stats" aria-label={t('auth.profile.statsLabel')}>
@@ -286,9 +290,9 @@ export function ProfilePage() {
                 </p>
               )}
               {updateMutation.isSuccess && (
-                <p className="profile-saved" role="status">
+                <output className="profile-saved">
                   {t('auth.profile.saved')}
-                </p>
+                </output>
               )}
 
               <div className="profile-form__actions">

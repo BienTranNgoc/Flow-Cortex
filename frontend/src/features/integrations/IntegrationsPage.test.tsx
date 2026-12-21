@@ -76,7 +76,7 @@ describe('IntegrationsPage', () => {
     expect(google).not.toBeNull();
     expect(within(google as HTMLElement).getByText('mai@example.com')).toBeInTheDocument();
     expect(within(google as HTMLElement).getByRole('button', { name: 'Manage' })).toBeInTheDocument();
-    const gmail = screen.getByRole('group', { name: 'Gmail' });
+    const gmail = screen.getByRole('article', { name: 'Gmail' });
     expect(gmail).toHaveAttribute('aria-disabled', 'true');
     expect(within(gmail).queryByRole('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument();

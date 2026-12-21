@@ -13,7 +13,7 @@ import { useTransaction } from './useTransactions';
 import './billing.css';
 
 const HISTORY_PATH = '/billing/transactions';
-const CODED_EVENTS: readonly string[] = ['payment_failed', 'payment_expired'];
+const CODED_EVENTS: ReadonlySet<string> = new Set(['payment_failed', 'payment_expired']);
 const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' };
 
 /** One payment: its facts above the ordered timeline, with the provider code of a failed or expired outcome. */
@@ -119,7 +119,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
                   <span className="billing-timeline__label">
                     {t(`billing.detail.timeline.${event.kind}`)}
                   </span>
-                  {CODED_EVENTS.includes(event.kind) && event.code && (
+                  {CODED_EVENTS.has(event.kind) && event.code && (
                     <span className="billing-timeline__code">
                       {t('billing.detail.timeline.code', { code: event.code })}
                     </span>
