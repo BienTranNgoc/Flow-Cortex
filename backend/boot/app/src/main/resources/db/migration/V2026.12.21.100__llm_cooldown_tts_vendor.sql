@@ -9,7 +9,7 @@
 --   ALTER TABLE llm_model_cooldown DROP CONSTRAINT llm_model_cooldown_vendor_check;
 --   ALTER TABLE llm_model_cooldown
 --       ADD CONSTRAINT llm_model_cooldown_vendor_check CHECK (vendor IN ('gemini', 'ark', 'ollama'));
---   DELETE FROM flyway_schema_history WHERE version = '2026.12.19.200';
+--   DELETE FROM flyway_schema_history WHERE version = '2026.12.21.100';
 --   COMMIT;
 ALTER TABLE llm_model_cooldown DROP CONSTRAINT llm_model_cooldown_vendor_check;
 
