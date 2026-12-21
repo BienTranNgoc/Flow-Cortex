@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.domain.Workflow;
@@ -24,8 +23,8 @@ class WorkflowEstimateServiceImplTest {
     void estimatesVisibleWorkflowOrThrowsNotFound() {
         WorkflowRepository workflows = mock(WorkflowRepository.class);
         ServedDefinitions served = mock(ServedDefinitions.class);
-        CreditAccounts credits = mock(CreditAccounts.class);
-        WorkflowEstimateServiceImpl service = new WorkflowEstimateServiceImpl(workflows, served, credits);
+        StepPricer pricer = mock(StepPricer.class);
+        WorkflowEstimateServiceImpl service = new WorkflowEstimateServiceImpl(workflows, served, pricer);
 
         UUID callerId = UUID.randomUUID();
         UUID workflowId = UUID.randomUUID();
@@ -42,7 +41,8 @@ class WorkflowEstimateServiceImplTest {
 
         when(workflows.findVisibleTo(workflowId, callerId)).thenReturn(Optional.of(wf));
         when(served.stepsFor(wf, callerId)).thenReturn(List.of(step));
-        when(credits.stepPrices(Set.of("llm_text"))).thenReturn(Map.of("llm_text", 5L));
+        when(pricer.price(1, "llm_text", null)).thenReturn(StepPricer.Priced.of(0L, List.of("llm_text")));
+        when(pricer.typePrices(Set.of("llm_text"))).thenReturn(Map.of("llm_text", 5L));
 
         WorkflowEstimateView view = service.estimateOf(callerId, workflowId);
         assertThat(view.totalCredits()).isEqualTo(5L);

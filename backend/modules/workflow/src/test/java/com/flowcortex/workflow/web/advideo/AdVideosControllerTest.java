@@ -8,6 +8,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.workflow.api.ClipAvailability;
+import com.flowcortex.workflow.api.ClipAvailabilityReader;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.application.advideo.AdVideoPresetCatalog;
 import com.flowcortex.workflow.application.advideo.AdVideoService;
@@ -28,7 +31,10 @@ class AdVideosControllerTest {
     private final AdVideoPresetCatalog catalog = mock(AdVideoPresetCatalog.class);
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CreditAccounts credits = mock(CreditAccounts.class);
-    private final AdVideosController controller = new AdVideosController(adVideos, catalog, users, credits);
+    private final ClipAvailabilityReader clipAvailability = mock(ClipAvailabilityReader.class);
+    private final RunStepCredits stepCredits = mock(RunStepCredits.class);
+    private final AdVideosController controller = new AdVideosController(
+            adVideos, catalog, users, credits, clipAvailability, stepCredits);
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject(UUID.randomUUID().toString()).build();
 
     private static RunView run(UUID runId, UUID ownerId) {
@@ -42,7 +48,9 @@ class AdVideosControllerTest {
         when(catalog.mcPresets()).thenReturn(List.of());
         when(catalog.backgroundPresets()).thenReturn(List.of());
 
-        ResponseEntity<AdVideosController.TemplatesResponse> templates = controller.listTemplates();
+        when(clipAvailability.forOwner(null)).thenReturn(mock(ClipAvailability.class));
+
+        ResponseEntity<AdVideosController.TemplatesResponse> templates = controller.listTemplates(null);
         assertThat(templates.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(templates.getBody().templates()).isEmpty();
         assertThat(templates.getBody().mcPresets()).isEmpty();

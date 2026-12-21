@@ -12,11 +12,13 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.api.DiffSide;
 import com.flowcortex.workflow.api.RunOptions;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.VersionDiffView;
 import com.flowcortex.workflow.api.VersionPinView;
 import com.flowcortex.workflow.api.VersionSavedView;
 import com.flowcortex.workflow.api.VersionSnapshotView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -45,14 +47,16 @@ class WorkflowsAndVersionsControllerTest {
     private final WorkflowRunService runService = mock(WorkflowRunService.class);
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CreditAccounts credits = mock(CreditAccounts.class);
+    private final WorkflowCostEstimator costs = mock(WorkflowCostEstimator.class);
+    private final RunStepCredits stepCredits = mock(RunStepCredits.class);
     private final WorkflowSharingService sharingService = mock(WorkflowSharingService.class);
     private final WorkflowForkService forkService = mock(WorkflowForkService.class);
     private final WorkflowVersionService versionService = mock(WorkflowVersionService.class);
 
     private final WorkflowsController workflowsController = new WorkflowsController(
-            workflowService, runService, users, credits, sharingService, forkService);
+            workflowService, runService, users, credits, costs, sharingService, forkService, stepCredits);
     private final WorkflowVersionsController versionsController = new WorkflowVersionsController(
-            versionService, users, credits);
+            versionService, users, costs);
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID wfId = UUID.randomUUID();

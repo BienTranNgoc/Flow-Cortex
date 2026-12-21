@@ -28,6 +28,7 @@ import com.flowcortex.workflow.api.ShareSettingsView;
 import com.flowcortex.workflow.api.SharedWorkflowView;
 import com.flowcortex.workflow.api.StepParamSchema;
 import com.flowcortex.workflow.api.VisibilityAuditEntryView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
 import com.flowcortex.workflow.api.WorkflowGraphView;
@@ -193,7 +194,8 @@ class WorkflowFeaturesControllerTest {
                 .hasSize(1);
 
         WorkflowExamples examples = mock(WorkflowExamples.class);
-        WorkflowExamplesController examplesController = new WorkflowExamplesController(examples, users, credits);
+        WorkflowExamplesController examplesController = new WorkflowExamplesController(
+                examples, users, credits, mock(WorkflowCostEstimator.class));
         WorkflowExamples.Example example = new WorkflowExamples.Example("ex-1", "chain", "Title", "Desc", "hi",
                 List.of("llm"));
         when(examples.list(Locale.ENGLISH)).thenReturn(List.of(example));

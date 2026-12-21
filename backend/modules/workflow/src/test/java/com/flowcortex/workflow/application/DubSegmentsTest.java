@@ -75,7 +75,7 @@ class DubSegmentsTest {
 
         Map<Integer, String> parsed = DubSegments.lines(json,
                 "[{\"index\":0,\"vi\":\"xin ch\u00e0o\"},{\"index\":1,\"vi\":\"t\u1ea1m bi\u1ec7t\"}]");
-        assertThat(parsed).containsExactlyEntriesOf(Map.of(0, "xin ch\u00e0o", 1, "t\u1ea1m bi\u1ec7t"));
+        assertThat(parsed).containsExactlyInAnyOrderEntriesOf(Map.of(0, "xin ch\u00e0o", 1, "t\u1ea1m bi\u1ec7t"));
     }
 
     @Test

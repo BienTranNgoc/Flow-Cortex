@@ -28,6 +28,7 @@ import com.flowcortex.workflow.api.RunLogSummary;
 import com.flowcortex.workflow.api.RunLogView;
 import com.flowcortex.workflow.api.RunOutputUrlView;
 import com.flowcortex.workflow.api.RunStepChildView;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.RunStepFailure;
 import com.flowcortex.workflow.api.RunStepOutputView;
 import com.flowcortex.workflow.api.RunStepView;
@@ -106,7 +107,8 @@ class RunsAndReviewControllersTest {
         RunCancellation cancellation = mock(RunCancellation.class);
         RunResumption resumption = mock(RunResumption.class);
         IterateRegeneration regen = mock(IterateRegeneration.class);
-        RunsController controller = new RunsController(runService, cancellation, resumption, regen, users, credits);
+        RunsController controller = new RunsController(runService, cancellation, resumption, regen, users, credits,
+                mock(RunStepCredits.class));
 
         RunView rich = richRunView();
         when(credits.enabled()).thenReturn(true);

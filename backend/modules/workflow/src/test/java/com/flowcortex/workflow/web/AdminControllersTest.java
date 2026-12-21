@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.AdminRunDetailView;
@@ -22,6 +21,7 @@ import com.flowcortex.workflow.api.AdminWorkflowRow;
 import com.flowcortex.workflow.api.DayCount;
 import com.flowcortex.workflow.api.MediaJobView;
 import com.flowcortex.workflow.api.ShareSettingsView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowReportView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowStepView;
@@ -70,7 +70,7 @@ class AdminControllersTest {
     private final Jwt jwt = Jwt.withTokenValue("t").header("alg", "none").subject(adminId.toString()).build();
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
-    private final CreditAccounts credits = mock(CreditAccounts.class);
+    private final WorkflowCostEstimator costs = mock(WorkflowCostEstimator.class);
     private final MessageSource messages = mock(MessageSource.class);
     private final LocaleResolver localeResolver = mock(LocaleResolver.class);
 
@@ -139,7 +139,7 @@ class AdminControllersTest {
     void adminWorkflowsControllerCoversAllRoutes() {
         WorkflowAuthoring authoring = mock(WorkflowAuthoring.class);
         WorkflowSharingService sharing = mock(WorkflowSharingService.class);
-        AdminWorkflowsController controller = new AdminWorkflowsController(authoring, users, credits, sharing);
+        AdminWorkflowsController controller = new AdminWorkflowsController(authoring, users, costs, sharing);
         WorkflowView wf = sampleWorkflow();
         WorkflowStepView step = new WorkflowStepView(stepId, 1, "S1", "llm", "inline", null, null);
         MockHttpServletRequest http = new MockHttpServletRequest();
@@ -203,7 +203,7 @@ class AdminControllersTest {
 
         WorkflowTransferService transfer = mock(WorkflowTransferService.class);
         AdminWorkflowTransferController transferController = new AdminWorkflowTransferController(
-                transfer, users, credits, messages, localeResolver);
+                transfer, users, costs, messages, localeResolver);
 
         ObjectNode artifact = new ObjectMapper().createObjectNode().put("formatVersion", 1);
         when(transfer.export(adminId, wfId)).thenReturn(new WorkflowTransferService.Exported(artifact, "demo.json"));

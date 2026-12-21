@@ -141,7 +141,7 @@ class BatchRunServiceImplTest {
         Workflow wf = mockWorkflow("My Workflow");
         WorkflowStep step = mockStep("llm_text");
         when(preflight.resolve(callerId, workflowId)).thenReturn(wf);
-        when(preflight.checkSteps(callerId, wf, true)).thenReturn(List.of(step));
+        when(preflight.checkStepsWithoutClaim(callerId, wf, true)).thenReturn(List.of(step));
         when(registry.isRemote("llm_text")).thenReturn(false);
         when(batches.countUnfinishedByOwner(callerId)).thenReturn(0L);
 
@@ -164,7 +164,7 @@ class BatchRunServiceImplTest {
     void createWithFormatsAndBlankNameAndEmptySteps() {
         Workflow wf = mockWorkflow("WF");
         when(preflight.resolve(callerId, workflowId)).thenReturn(wf);
-        when(preflight.checkSteps(callerId, wf, false)).thenReturn(List.of());
+        when(preflight.checkStepsWithoutClaim(callerId, wf, false)).thenReturn(List.of());
         when(batches.countUnfinishedByOwner(callerId)).thenReturn(0L);
 
         BatchView csv = service.create(callerId, workflowId,
@@ -222,7 +222,7 @@ class BatchRunServiceImplTest {
         Workflow wf = mockWorkflow("RemoteWF");
         WorkflowStep remoteStep = mockStep("remote_step");
         when(preflight.resolve(callerId, workflowId)).thenReturn(wf);
-        when(preflight.checkSteps(callerId, wf, false)).thenReturn(List.of(remoteStep));
+        when(preflight.checkStepsWithoutClaim(callerId, wf, false)).thenReturn(List.of(remoteStep));
         when(registry.isRemote("remote_step")).thenReturn(true);
 
         CreateBatch req = new CreateBatch(List.of("a"), null, null, false, "B", 1, false);
@@ -376,7 +376,7 @@ class BatchRunServiceImplTest {
 
         Workflow wf = mockWorkflow("WF");
         when(preflight.resolve(callerId, workflowId)).thenReturn(wf);
-        when(preflight.checkSteps(callerId, wf, true)).thenReturn(List.of());
+        when(preflight.checkStepsWithoutClaim(callerId, wf, true)).thenReturn(List.of());
         when(batches.countUnfinishedByOwner(callerId)).thenReturn(0L);
 
         BatchView retried = service.retry(callerId, parentId);

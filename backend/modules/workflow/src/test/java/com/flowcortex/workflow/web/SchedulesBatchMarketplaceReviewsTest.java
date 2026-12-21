@@ -11,7 +11,9 @@ import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.media.api.UploadGrant;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.MarketplaceItemView;
+import com.flowcortex.workflow.api.RunStepCredits;
 import com.flowcortex.workflow.api.RunView;
+import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.api.WorkflowVisibility;
 import com.flowcortex.workflow.api.batch.BatchFormat;
@@ -57,6 +59,8 @@ class SchedulesBatchMarketplaceReviewsTest {
 
     private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CreditAccounts credits = mock(CreditAccounts.class);
+    private final WorkflowCostEstimator costs = mock(WorkflowCostEstimator.class);
+    private final RunStepCredits stepCredits = mock(RunStepCredits.class);
 
     @BeforeEach
     void setUp() {
@@ -71,7 +75,7 @@ class SchedulesBatchMarketplaceReviewsTest {
     @Test
     void schedulesControllersRequestsAndResponsesCoverAllBranches() {
         ScheduleService service = mock(ScheduleService.class);
-        SchedulesController controller = new SchedulesController(service, users, credits);
+        SchedulesController controller = new SchedulesController(service, users, credits, stepCredits);
         MySchedulesController myController = new MySchedulesController(service, users);
 
         UUID schedId = UUID.randomUUID();
@@ -180,7 +184,7 @@ class SchedulesBatchMarketplaceReviewsTest {
     @Test
     void marketplaceBookmarksReviewsAndReportsControllersCoverAllRoutes() {
         MarketplaceService marketplace = mock(MarketplaceService.class);
-        MarketplaceController mpController = new MarketplaceController(marketplace, users, credits);
+        MarketplaceController mpController = new MarketplaceController(marketplace, users, costs);
         WorkflowView wf = sampleWorkflow();
         MarketplaceItemView item = new MarketplaceItemView(wf, "Alice", new BigDecimal("4.50"), 2, 10, true);
 
@@ -198,7 +202,7 @@ class SchedulesBatchMarketplaceReviewsTest {
         assertThat(mpController.counts(jwt).getBody().saved()).isEqualTo(2);
 
         WorkflowBookmarkService bookmarkService = mock(WorkflowBookmarkService.class);
-        WorkflowBookmarksController bmController = new WorkflowBookmarksController(bookmarkService, users, credits);
+        WorkflowBookmarksController bmController = new WorkflowBookmarksController(bookmarkService, users, costs);
         when(bookmarkService.set(userId, wfId, true)).thenReturn(true);
         assertThat(bmController.setBookmark(jwt, wfId, new WorkflowBookmarksController.BookmarkRequest(true))
                 .getBody().bookmarked()).isTrue();
