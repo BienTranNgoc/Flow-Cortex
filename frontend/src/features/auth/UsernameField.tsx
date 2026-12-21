@@ -43,21 +43,30 @@ export function UsernameField({ username, nextChangeAt }: Props) {
     <form onSubmit={onSubmit} noValidate className="profile-username">
       <div className="field">
         <label htmlFor="profile-username">{t('auth.profile.usernameLabel')}</label>
-        <input
-          id="profile-username"
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setFormatError(undefined);
-            mutation.reset();
-          }}
-          disabled={locked}
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby="profile-username-hint"
-        />
+        <div className="profile-username__row">
+          <input
+            id="profile-username"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setFormatError(undefined);
+              mutation.reset();
+            }}
+            disabled={locked}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby="profile-username-hint"
+          />
+          <button
+            type="submit"
+            className="cortex-btn cortex-btn--ghost"
+            disabled={locked || mutation.isPending || draft === (username ?? '')}
+          >
+            {mutation.isPending ? t('auth.profile.saving') : t('auth.profile.usernameSave')}
+          </button>
+        </div>
         <p id="profile-username-hint" className="profile-card__hint">
           {locked
             ? t('auth.profile.usernameLocked', {
@@ -76,15 +85,6 @@ export function UsernameField({ username, nextChangeAt }: Props) {
           {t('auth.profile.usernameSaved')}
         </p>
       )}
-      <div className="profile-form__actions">
-        <button
-          type="submit"
-          className="cortex-btn cortex-btn--primary"
-          disabled={locked || mutation.isPending || draft === (username ?? '')}
-        >
-          {mutation.isPending ? t('auth.profile.saving') : t('auth.profile.usernameSave')}
-        </button>
-      </div>
     </form>
   );
 }

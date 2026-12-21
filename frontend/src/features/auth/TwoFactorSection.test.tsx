@@ -6,6 +6,11 @@ import { renderRoute, stubApi, type FakeReply } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
 import { TwoFactorSection } from './TwoFactorSection';
 import { useMeQuery } from './useAuth';
+import { useTotpStatusQuery } from './useTotp';
+
+function TestTwoFactorSection() {
+  return <TwoFactorSection status={useTotpStatusQuery()} />;
+}
 
 const STATUS = 'GET /api/v1/auth/totp';
 const STEP_UP = 'POST /api/v1/me/step-up';
@@ -54,7 +59,7 @@ async function confirmPassword(user: ReturnType<typeof userEvent.setup>) {
 }
 
 function renderSection() {
-  return renderRoute('/profile', '/profile', <TwoFactorSection />);
+  return renderRoute('/profile', '/profile', <TestTwoFactorSection />);
 }
 
 function reply(status: number, body?: unknown): FakeReply {
@@ -300,7 +305,7 @@ describe('TwoFactorSection', () => {
         '/profile',
         <>
           <MeProbe />
-          <TwoFactorSection />
+          <TestTwoFactorSection />
         </>,
       );
       await user.click(await screen.findByRole('button', { name: START_BUTTON }));

@@ -12,7 +12,7 @@ import {
   useLockActive,
   useRegenerateRecoveryCodesMutation,
   useStartTotpSetupMutation,
-  useTotpStatusQuery,
+  type useTotpStatusQuery,
 } from './useTotp';
 import './TwoFactorSection.css';
 
@@ -478,10 +478,9 @@ function CodeDialog({
 }
 
 /** The member's own second factor: setup, recovery codes, regenerate and turn off. */
-export function TwoFactorSection() {
+export function TwoFactorSection({ status }: Readonly<{ status: ReturnType<typeof useTotpStatusQuery> }>) {
   const { t } = useTranslation();
   const titleId = useId();
-  const status = useTotpStatusQuery();
   const start = useStartTotpSetupMutation();
   const enable = useEnableTotpMutation();
   const disable = useDisableTotpMutation();
@@ -622,17 +621,19 @@ export function TwoFactorSection() {
     );
   } else if (data.enabled) {
     body = (
-      <>
-        <p className="two-factor-state two-factor-state--on">{t('auth.twoFactor.statusOn')}</p>
-        <p>{t('auth.twoFactor.codesLeft', { count: data.recoveryCodesLeft })}</p>
-        {statusLockActive && statusLock && (
-          <p role="status" className="two-factor-note">
-            {t('auth.twoFactor.errors.locked', {
-              time: lockEndText(statusLock, activeLocale()),
-            })}
-          </p>
-        )}
-        {data.required && <p className="two-factor-note">{t('auth.twoFactor.requiredNote')}</p>}
+      <div className="two-factor-enabled">
+        <div className="two-factor-enabled__details">
+          <p className="two-factor-state two-factor-state--on">{t('auth.twoFactor.statusOn')}</p>
+          <p>{t('auth.twoFactor.codesLeft', { count: data.recoveryCodesLeft })}</p>
+          {statusLockActive && statusLock && (
+            <p role="status" className="two-factor-note">
+              {t('auth.twoFactor.errors.locked', {
+                time: lockEndText(statusLock, activeLocale()),
+              })}
+            </p>
+          )}
+          {data.required && <p className="two-factor-note">{t('auth.twoFactor.requiredNote')}</p>}
+        </div>
         <div className="two-factor-actions">
           <button
             type="button"
@@ -651,7 +652,7 @@ export function TwoFactorSection() {
             </button>
           )}
         </div>
-      </>
+      </div>
     );
   } else {
     body = (
