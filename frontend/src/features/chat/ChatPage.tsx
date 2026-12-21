@@ -3,15 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import './chat.css';
 import { ChatSidebar } from './ChatSidebar';
+import { useFolders } from './history/useChatHistory';
 import { NewThreadPane } from './NewThreadPane';
 import { ThreadPane } from './ThreadPane';
-import { useConversationList } from './useConversations';
+import { useConversation, useConversationList } from './useConversations';
 
 export function ChatPage() {
   const { t } = useTranslation();
   const { conversationId } = useParams();
   // The same cache entry as the sidebar's Recent list, so reading the switch costs no request.
   const recent = useConversationList();
+  const { data: conversation } = useConversation(conversationId);
+  const folders = useFolders();
+  const folder = folders.data?.find((item) => item.id === conversation?.folderId)?.name;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const chatEnabled = recent.data?.pages[0]?.chatEnabled !== false;
 
@@ -45,10 +49,30 @@ export function ChatPage() {
           onClick={() => setDrawerOpen(false)}
         />
       )}
-      <ChatSidebar activeId={conversationId} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      <section className="chat-pane">
+      <ChatSidebar
+        activeId={conversationId}
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+      />
+      <section className={conversationId ? 'chat-pane' : 'chat-pane chat-pane--new'}>
         {conversationId ? (
-          <ThreadPane key={conversationId} conversationId={conversationId} chatEnabled={chatEnabled} />
+          <>
+            <header className="chat-thread-header">
+              <h2>{conversation?.title || t('chat.list.heading')}</h2>
+              {(conversation?.pinned || folder) && (
+                <p>
+                  {[conversation?.pinned && t('chat.list.pinned'), folder]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+            </header>
+            <ThreadPane
+              key={conversationId}
+              conversationId={conversationId}
+              chatEnabled={chatEnabled}
+            />
+          </>
         ) : (
           <NewThreadPane chatEnabled={chatEnabled} />
         )}

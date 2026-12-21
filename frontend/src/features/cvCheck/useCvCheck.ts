@@ -146,3 +146,27 @@ export function useRecommendJobsMutation() {
     mutationFn: executeRecommendJobs,
   });
 }
+
+export async function executeTranslateCvReport(params: {
+  readonly report: CvCheckReport;
+  readonly lang: 'en' | 'vi';
+}): Promise<CvCheckReport> {
+  const response = await sessionFetch('/api/v1/cv-check/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  if (!response.ok) {
+    const errorDetail = await readErrorDetail(response);
+    throw createCvCheckError(response.status, errorDetail);
+  }
+
+  return (await response.json()) as CvCheckReport;
+}
+
+export function useTranslateCvReportMutation() {
+  return useMutation({
+    mutationFn: executeTranslateCvReport,
+  });
+}

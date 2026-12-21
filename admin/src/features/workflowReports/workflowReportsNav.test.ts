@@ -1,4 +1,4 @@
-import { NAV, reachableItems } from '../../app/nav';
+import { NAV, reachableItems } from '../../app/shell/nav';
 import { ADMIN_ME, staffMe } from '../../test/fakeApi';
 
 describe('reported workflows navigation entry', () => {

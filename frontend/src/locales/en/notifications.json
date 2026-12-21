@@ -6,8 +6,10 @@
   "unreadMark": "Unread:",
   "markAllRead": "Mark all as read",
   "viewAll": "View all notifications",
-  "preferencesLink": "Notification settings",
   "filterLabel": "Show notifications",
+  "lede": "Keep track of runs, review requests and account updates.",
+  "navigation": "Notification sections",
+  "inboxTab": "Inbox",
   "filter": {
     "all": "All",
     "unread": "Unread"
@@ -19,9 +21,10 @@
   "loadError": "Notifications could not be loaded.",
   "retry": "Try again",
   "preferences": {
+    "quickTitle": "Quick preferences",
+    "quickLede": "Changes are saved automatically.",
     "title": "Notification settings",
     "lede": "Choose what Nodi tells you about.",
-    "back": "Back to notifications",
     "loadError": "Your notification settings could not be loaded.",
     "saveError": "Your change could not be saved. The setting was put back.",
     "alwaysSent": "Account and security emails, such as password resets and sign-in confirmations, are always sent.",

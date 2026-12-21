@@ -25,21 +25,22 @@ import { TwoFactorSection } from './TwoFactorSection';
 import { UsernameField } from './UsernameField';
 import { failureMessage, useMeQuery } from './useAuth';
 import { useOwnProfileQuery, useUpdateNames } from './useOwnProfile';
+import { useTotpStatusQuery } from './useTotp';
 import './ProfilePage.css';
 
 const NAME_FIELDS = [
   { name: 'name', id: 'profile-name', label: 'nameLabel', placeholder: 'namePlaceholder' },
   {
-    name: 'firstName',
-    id: 'profile-first-name',
-    label: 'firstNameLabel',
-    placeholder: 'firstNamePlaceholder',
-  },
-  {
     name: 'lastName',
     id: 'profile-last-name',
     label: 'lastNameLabel',
     placeholder: 'lastNamePlaceholder',
+  },
+  {
+    name: 'firstName',
+    id: 'profile-first-name',
+    label: 'firstNameLabel',
+    placeholder: 'firstNamePlaceholder',
   },
 ] as const;
 
@@ -72,11 +73,32 @@ function initialsFrom(name: string | null | undefined, email: string | null | un
   return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
 }
 
+function ProfileTwoFactorFact({ status }: Readonly<{ status: ReturnType<typeof useTotpStatusQuery> }>) {
+  const { t } = useTranslation();
+  const data = status.isError ? undefined : status.data;
+  let label = t('auth.profile.twoFactorUnavailable');
+  if (data) {
+    label = data.enabled ? t('auth.profile.twoFactorEnabled') : t('auth.profile.twoFactorDisabled');
+  } else if (status.isPending) {
+    label = t('auth.profile.loading');
+  }
+
+  return (
+    <div>
+      <dt>{t('auth.profile.twoFactorLabel')}</dt>
+      <dd>
+        <span className={data?.enabled ? 'profile-fact-badge' : undefined}>{label}</span>
+      </dd>
+    </div>
+  );
+}
+
 /** My own names, username and privacy; email/role/status are not self-service. */
 export function ProfilePage() {
   const { t } = useTranslation();
   const meQuery = useMeQuery();
   const ownProfile = useOwnProfileQuery();
+  const totpStatus = useTotpStatusQuery();
   const { phoneVerification, personalAccessTokens } = useFeatures();
   const credits = useBalance();
   const images = useProfileImagesQuery();
@@ -139,6 +161,7 @@ export function ProfilePage() {
     </p>
   );
   const serverError = failureMessage(updateMutation, t);
+  const username = ownProfile.data?.username;
 
   return (
     <div className="profile-page">
@@ -152,8 +175,12 @@ export function ProfilePage() {
           className="profile-card profile-card--identity"
           aria-label={t('auth.profile.summaryLabel')}
         >
-          <div className="profile-cover">
-            {cover.shown && <img src={images.data?.cover?.url} alt="" onError={cover.onError} />}
+          <div className="profile-cover" aria-hidden="true">
+            {cover.shown ? (
+              <img src={images.data?.cover?.url} alt="" onError={cover.onError} />
+            ) : (
+              <span>{t('auth.profile.images.coverPlaceholder')}</span>
+            )}
           </div>
 
           <div className="profile-avatar" aria-hidden="true">
@@ -187,36 +214,43 @@ export function ProfilePage() {
             <span className="profile-role-pill">{roleLabel(t, me.role, me.roleName)}</span>
           </div>
 
-          {(showAccountStats || credits !== undefined) && (
+          {credits !== undefined && (
+            <dl className="profile-balance">
+              <dt>{t('auth.profile.creditBalance')}</dt>
+              <dd>{formatNumber(credits.balance, activeLocale())}</dd>
+            </dl>
+          )}
+          <dl className="profile-facts">
+            <div>
+              <dt>{t('auth.profile.usernameLabel')}</dt>
+              <dd>{username ? `@${username}` : '—'}</dd>
+            </div>
+            <div>
+              <dt>{t('auth.profile.statusLabel')}</dt>
+              <dd>
+                <span className={me.status === 'ACTIVE' ? 'profile-fact-badge' : undefined}>
+                  {statusLabel(t, me.status) || '—'}
+                </span>
+              </dd>
+            </div>
+            <ProfileTwoFactorFact status={totpStatus} />
+          </dl>
+          {showAccountStats && (
             <ul className="profile-stats" aria-label={t('auth.profile.statsLabel')}>
-              {showAccountStats && (
-                <>
-                  <li>
-                    <span className="profile-stats__value">
-                      {formatNumber(1248, activeLocale())}
-                    </span>
-                    <span className="profile-stats__label">{t('auth.profile.stats.xp')}</span>
-                  </li>
-                  <li>
-                    <span className="profile-stats__value">
-                      {t('auth.profile.stats.streakValue', { days: 14 })}
-                    </span>
-                    <span className="profile-stats__label">{t('auth.profile.stats.streak')}</span>
-                  </li>
-                  <li>
-                    <span className="profile-stats__value">#42</span>
-                    <span className="profile-stats__label">{t('auth.profile.stats.rank')}</span>
-                  </li>
-                </>
-              )}
-              {credits !== undefined && (
-                <li>
-                  <span className="profile-stats__value">
-                    {formatNumber(credits.balance, activeLocale())}
-                  </span>
-                  <span className="profile-stats__label">{t('auth.profile.stats.credits')}</span>
-                </li>
-              )}
+              <li>
+                <span className="profile-stats__value">{formatNumber(1248, activeLocale())}</span>
+                <span className="profile-stats__label">{t('auth.profile.stats.xp')}</span>
+              </li>
+              <li>
+                <span className="profile-stats__value">
+                  {t('auth.profile.stats.streakValue', { days: 14 })}
+                </span>
+                <span className="profile-stats__label">{t('auth.profile.stats.streak')}</span>
+              </li>
+              <li>
+                <span className="profile-stats__value">#42</span>
+                <span className="profile-stats__label">{t('auth.profile.stats.rank')}</span>
+              </li>
             </ul>
           )}
         </aside>
@@ -227,27 +261,28 @@ export function ProfilePage() {
           aria-label={t('auth.profile.editLabel')}
         >
           <h2 className="profile-card__title">{t('auth.profile.editTitle')}</h2>
-          <p className="profile-card__hint">{t('auth.profile.editHint')}</p>
 
           {!ownProfile.data && (ownProfileError || <ProfileLoading />)}
           {ownProfile.data && (
             <form onSubmit={onSubmit} noValidate>
-              {NAME_FIELDS.map(({ name, id, label, placeholder }) => (
-                <div className="field" key={name}>
-                  <label htmlFor={id}>{t(`auth.profile.${label}`)}</label>
-                  <input
-                    id={id}
-                    {...register(name)}
-                    aria-invalid={Boolean(errors[name]) || undefined}
-                    placeholder={t(`auth.profile.${placeholder}`)}
-                  />
-                  {errors[name]?.message && (
-                    <p role="alert" className="form-error">
-                      {t(errors[name].message)}
-                    </p>
-                  )}
-                </div>
-              ))}
+              <div className="profile-name-fields">
+                {NAME_FIELDS.map(({ name, id, label, placeholder }) => (
+                  <div className="field" key={name}>
+                    <label htmlFor={id}>{t(`auth.profile.${label}`)}</label>
+                    <input
+                      id={id}
+                      {...register(name)}
+                      aria-invalid={Boolean(errors[name]) || undefined}
+                      placeholder={t(`auth.profile.${placeholder}`)}
+                    />
+                    {errors[name]?.message && (
+                      <p role="alert" className="form-error">
+                        {t(errors[name].message)}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
 
               {serverError && (
                 <p role="alert" className="form-error">
@@ -255,9 +290,9 @@ export function ProfilePage() {
                 </p>
               )}
               {updateMutation.isSuccess && (
-                <p className="profile-saved" role="status">
+                <output className="profile-saved">
                   {t('auth.profile.saved')}
-                </p>
+                </output>
               )}
 
               <div className="profile-form__actions">
@@ -280,41 +315,19 @@ export function ProfilePage() {
             </form>
           )}
 
-          <hr className="profile-card__divider" />
-
           {ownProfile.data && (
-            <UsernameField
-              username={ownProfile.data.username}
-              nextChangeAt={ownProfile.data.usernameNextChangeAt}
-            />
+            <>
+              <hr className="profile-card__divider" />
+              <UsernameField
+                username={ownProfile.data.username}
+                nextChangeAt={ownProfile.data.usernameNextChangeAt}
+              />
+            </>
           )}
 
           <hr className="profile-card__divider" />
 
           <PrivacySection />
-
-          <hr className="profile-card__divider" />
-
-          <h2 className="profile-card__title">{t('auth.profile.identityTitle')}</h2>
-          <dl className="profile-facts">
-            <div>
-              <dt>{t('auth.profile.emailLabel')}</dt>
-              <dd>{me.email}</dd>
-            </div>
-            <div>
-              <dt>{t('auth.profile.roleLabel')}</dt>
-              <dd>{roleLabel(t, me.role, me.roleName)}</dd>
-            </div>
-            <div>
-              <dt>{t('auth.profile.statusLabel')}</dt>
-              <dd>
-                {me.status === 'ACTIVE' && (
-                  <span className="profile-status-dot" aria-hidden="true" />
-                )}
-                {statusLabel(t, me.status) || '—'}
-              </dd>
-            </div>
-          </dl>
 
           {phoneVerification && (
             <>
@@ -324,7 +337,7 @@ export function ProfilePage() {
           )}
 
           <hr className="profile-card__divider" />
-          <TwoFactorSection />
+          <TwoFactorSection status={totpStatus} />
 
           {personalAccessTokens && me.role === 'ADMIN' && (
             <>

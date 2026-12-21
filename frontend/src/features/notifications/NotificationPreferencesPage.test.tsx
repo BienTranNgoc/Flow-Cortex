@@ -1,13 +1,23 @@
 import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { renderRoute, stubApi, type RecordedCall } from '../../test/fakeApi';
+import { NotificationPreferencesLayout } from './NotificationPreferencesLayout';
 import { NotificationPreferencesPage } from './NotificationPreferencesPage';
 
 const ALL_ON = { inApp: true, careEmail: true, marketingEmail: true };
 
 function renderPage() {
-  return renderRoute('/', '/', <NotificationPreferencesPage />);
+  return renderRoute(
+    '/notifications/*',
+    '/notifications/preferences',
+    <Routes>
+      <Route element={<NotificationPreferencesLayout />}>
+        <Route path="preferences" element={<NotificationPreferencesPage />} />
+      </Route>
+    </Routes>,
+  );
 }
 
 describe('NotificationPreferencesPage', () => {

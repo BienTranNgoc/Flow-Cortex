@@ -1,22 +1,42 @@
 .notifications-page {
-  max-width: 48rem;
+  max-width: 1120px;
+}
+
+.notifications-header {
+  margin-bottom: 1.25rem;
+}
+
+.notifications-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.375rem;
+  align-items: start;
+}
+
+.notifications-page__inbox {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .notifications-page__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%);
+  }
 }
 
 .notifications-page__tabs {
   display: flex;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-  border-bottom: 1px solid var(--chrome-border);
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .notifications-page__tab {
   min-width: 0;
-  margin: 0 0 -1px;
-  padding: 0.5rem 1rem;
+  margin: 0;
+  padding: 0.25rem 0.875rem;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: transparent;
+  border-radius: var(--radius-full);
+  background: var(--paper-3);
   color: var(--ink-3);
   font-size: 0.95rem;
   font-weight: 600;
@@ -34,8 +54,8 @@
 }
 
 .notifications-page__tab[aria-selected='true'] {
-  border-bottom-color: var(--primary);
-  color: var(--ink);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .notifications-page__tab:focus-visible {
@@ -46,13 +66,51 @@
 .notifications-page__list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
   min-width: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+}
+
+.notifications-page__list .notification-row {
+  padding-inline: 1rem;
+}
+
+.notifications-page__list .notification-row[data-unread='true']:not(:hover, :active) {
+  background: color-mix(in srgb, var(--primary) 6%, var(--paper-2));
+}
+
+.notifications-page__list .notification-row + .notification-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.notifications-page__list .notification-row:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 768px) {
+  .notifications-page__list .notification-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'mark title time' 'mark body time';
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+  }
+
+  .notifications-page__list .notification-row__text { display: contents; }
+  .notifications-page__list .notification-row__mark { grid-area: mark; }
+  .notifications-page__list .notification-row__title { grid-area: title; }
+  .notifications-page__list .notification-row__body { grid-area: body; }
+  .notifications-page__list .notification-row__time {
+    grid-area: time;
+    align-self: center;
+  }
 }
 
 .notifications-page__more {
   align-self: center;
-  margin: 0.75rem 0 0;
+  margin: 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

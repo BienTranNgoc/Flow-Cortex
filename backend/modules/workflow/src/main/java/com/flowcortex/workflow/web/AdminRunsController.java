@@ -9,6 +9,7 @@ import com.flowcortex.workflow.api.AdminRunView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.application.DailySeries;
 import com.flowcortex.workflow.application.RunCancellation;
+import com.flowcortex.workflow.application.WorkflowUsage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -67,14 +68,16 @@ class AdminRunsController {
 
     private final WorkflowRunService workflowRunService;
     private final RunCancellation runCancellation;
+    private final WorkflowUsage workflowUsage;
     private final Clock clock;
     private final MessageSource messages;
     private final LocaleResolver localeResolver;
 
-    AdminRunsController(WorkflowRunService workflowRunService, RunCancellation runCancellation, Clock clock,
-            MessageSource messages, LocaleResolver localeResolver) {
+    AdminRunsController(WorkflowRunService workflowRunService, RunCancellation runCancellation,
+            WorkflowUsage workflowUsage, Clock clock, MessageSource messages, LocaleResolver localeResolver) {
         this.workflowRunService = workflowRunService;
         this.runCancellation = runCancellation;
+        this.workflowUsage = workflowUsage;
         this.clock = clock;
         this.messages = messages;
         this.localeResolver = localeResolver;
@@ -95,6 +98,39 @@ class AdminRunsController {
             @RequestParam(required = false) Instant to) {
         AdminRunFilter filter = filter(status, workflowId, from, to);
         return ResponseEntity.ok(workflowRunService.listAllRuns(filter, page, size).map(AdminRunResponse::from));
+    }
+
+    @Operation(operationId = "getAdminRunsDailyStats")
+    @RequirePermission(Permission.WORKFLOW_RUN_VIEW)
+    @GetMapping(value = "/runs/daily-stats", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<List<AdminWorkflowResponses.DayCountResponse>> dailyStats(
+            @RequestParam(defaultValue = "14") @Min(1) @Max(30) int days) {
+        return ResponseEntity.ok(workflowUsage.dailyRunsAll(days).stream()
+                .map(AdminWorkflowResponses.DayCountResponse::from)
+                .toList());
+    }
+
+    @Operation(operationId = "getAdminRunStatusSummary")
+    @RequirePermission(Permission.WORKFLOW_RUN_VIEW)
+    @GetMapping(value = "/runs/status-summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<RunStatusSummary> statusSummary() {
+        Map<String, Long> counts = workflowUsage.runStatusCounts();
+        long total = counts.values().stream().mapToLong(Long::longValue).sum();
+        long completed = counts.getOrDefault("completed", 0L);
+        long failed = counts.getOrDefault("error", 0L);
+        long running = counts.getOrDefault("running", 0L);
+        long waitingApproval = counts.getOrDefault("waiting_approval", 0L);
+        return ResponseEntity.ok(new RunStatusSummary(total, completed, failed, running, waitingApproval,
+                total - completed - failed - running - waitingApproval));
+    }
+
+    record RunStatusSummary(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long total,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long completed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long failed,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long running,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long waitingApproval,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long other) {
     }
 
     @Operation(operationId = "getAdminRun")

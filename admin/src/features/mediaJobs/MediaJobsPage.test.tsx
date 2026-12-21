@@ -47,7 +47,12 @@ afterEach(() => {
 // and when both have passed the earlier one wins.
 const MARKER_CASES: Array<[string, Partial<MediaJobResponse>, string, boolean]> = [
   ['unpicked before its queue deadline', { queueDeadline: at(MINUTE) }, 'waiting', false],
-  ['unpicked past its queue deadline', { queueDeadline: at(-MINUTE) }, 'queue timeout pending', true],
+  [
+    'unpicked past its queue deadline',
+    { queueDeadline: at(-MINUTE) },
+    'queue timeout pending',
+    true,
+  ],
   [
     'picked up before lease and run deadline',
     { pickedUpAt: at(-MINUTE), leaseUntil: at(MINUTE), runDeadline: at(10 * MINUTE) },
@@ -84,34 +89,56 @@ const MARKER_CASES: Array<[string, Partial<MediaJobResponse>, string, boolean]> 
     'running',
     false,
   ],
-  ['errored with a code', { status: 'error', errorCode: 'lease_expired', errorMessage: 'no heartbeat' }, 'lease_expired', false],
-  ['errored without a code', { status: 'error', errorMessage: 'ffmpeg exited with status 1' }, 'ffmpeg exited with status 1', false],
+  [
+    'errored with a code',
+    { status: 'error', errorCode: 'lease_expired', errorMessage: 'no heartbeat' },
+    'lease_expired',
+    false,
+  ],
+  [
+    'errored without a code',
+    { status: 'error', errorMessage: 'ffmpeg exited with status 1' },
+    'ffmpeg exited with status 1',
+    false,
+  ],
   ['errored with neither', { status: 'error' }, '—', false],
   ['completed', { status: 'completed', queueDeadline: at(-MINUTE) }, '—', false],
   ['pending', { status: 'pending', queueDeadline: at(-MINUTE) }, '—', false],
   [
     'an older row with no deadlines or pickup',
-    { queueDeadline: WIRE_NULL, leaseUntil: WIRE_NULL, pickedUpAt: WIRE_NULL, deliveryCount: WIRE_NULL },
+    {
+      queueDeadline: WIRE_NULL,
+      leaseUntil: WIRE_NULL,
+      pickedUpAt: WIRE_NULL,
+      deliveryCount: WIRE_NULL,
+    },
     'waiting',
     false,
   ],
 ];
 
 describe('MediaJobsPage', () => {
-  it.each(MARKER_CASES)('derives the detail of a step %s', async (_name, overrides, label, isMarker) => {
-    stubApi({ [JOBS_PATH]: page([job('job-under-test', overrides)]) });
-    renderRoute('/media-jobs', '/media-jobs', <MediaJobsPage />);
-    await screen.findByRole('table');
+  it.each(MARKER_CASES)(
+    'derives the detail of a step %s',
+    async (_name, overrides, label, isMarker) => {
+      stubApi({ [JOBS_PATH]: page([job('job-under-test', overrides)]) });
+      renderRoute('/media-jobs', '/media-jobs', <MediaJobsPage />);
+      await screen.findByRole('table');
 
-    const detail = detailOf('job-under-test');
-    expect(detail).toHaveTextContent(label);
-    expect(detail.querySelector('.cortex-admin-table-job-marker') !== null).toBe(isMarker);
-  });
+      const detail = detailOf('job-under-test');
+      expect(detail).toHaveTextContent(label);
+      expect(detail.querySelector('.cortex-admin-table-job-marker') !== null).toBe(isMarker);
+    },
+  );
 
   it('shows the engine message under the error code', async () => {
     stubApi({
       [JOBS_PATH]: page([
-        job('job-failed', { status: 'error', errorCode: 'lease_expired', errorMessage: 'no heartbeat' }),
+        job('job-failed', {
+          status: 'error',
+          errorCode: 'lease_expired',
+          errorMessage: 'no heartbeat',
+        }),
       ]),
     });
     renderRoute('/media-jobs', '/media-jobs', <MediaJobsPage />);
@@ -132,9 +159,33 @@ describe('MediaJobsPage', () => {
     expect(id.closest('a, button')).toBeNull();
     const row = id.closest('tr') as HTMLElement;
     expect(within(row).getByTestId('job-attempt')).toHaveTextContent('1');
-    expect(within(row).getByTestId('job-deliveries')).toHaveTextContent('2');
-    expect(screen.getByRole('columnheader', { name: 'Delivery count' })).toBeInTheDocument();
+    const details = within(row).getByRole('group');
+    await userEvent.click(within(details).getByLabelText('Show deadline and delivery details'));
+    expect(details).toHaveAttribute('open');
+    expect(within(details).getByText('Delivery count')).toBeInTheDocument();
+    expect(within(details).getByTestId('job-deliveries')).toHaveTextContent('2');
   });
+
+  it.each(['lease', 'run'] as const)(
+    'summarizes the earlier %s deadline after pickup',
+    async (earlier) => {
+      const first = at(MINUTE);
+      const second = at(10 * MINUTE);
+      stubApi({
+        [JOBS_PATH]: page([
+          job('job-deadline', {
+            pickedUpAt: at(-MINUTE),
+            leaseUntil: earlier === 'lease' ? first : second,
+            runDeadline: earlier === 'run' ? first : second,
+          }),
+        ]),
+      });
+      renderRoute('/media-jobs', '/media-jobs', <MediaJobsPage />);
+      const summary = await screen.findByLabelText('Show deadline and delivery details');
+
+      expect(summary.querySelector('time')).toHaveAttribute('datetime', first);
+    },
+  );
 
   it('renders missing timestamps and counts of an older row as a dash', async () => {
     stubApi({
@@ -153,7 +204,7 @@ describe('MediaJobsPage', () => {
     const row = screen.getByText('job-old').closest('tr') as HTMLElement;
     expect(within(row).getByTestId('job-deliveries')).toHaveTextContent('—');
     for (const label of ['Picked up', 'Queue deadline', 'Lease until', 'Run deadline']) {
-      expect(row.querySelector(`[data-label="${label}"]`)).toHaveTextContent('—');
+      expect(within(row).getByText(label).nextElementSibling).toHaveTextContent('—');
     }
   });
 
@@ -163,7 +214,11 @@ describe('MediaJobsPage', () => {
       [JOBS_PATH]: () =>
         page([
           reaped
-            ? job('job-reaped', { status: 'error', errorCode: 'queue_timeout', queueDeadline: at(-MINUTE) })
+            ? job('job-reaped', {
+                status: 'error',
+                errorCode: 'queue_timeout',
+                queueDeadline: at(-MINUTE),
+              })
             : job('job-reaped', { queueDeadline: at(-MINUTE) }),
         ]),
     });
@@ -179,7 +234,8 @@ describe('MediaJobsPage', () => {
 
   it('filters by status and offers to clear a filter that matches nothing', async () => {
     const calls = stubApi({
-      [JOBS_PATH]: () => (calls.at(-1)?.query.get('status') === 'pending' ? page([]) : page([job('job-1')])),
+      [JOBS_PATH]: () =>
+        calls.at(-1)?.query.get('status') === 'pending' ? page([]) : page([job('job-1')]),
     });
     renderRoute('/media-jobs', '/media-jobs', <MediaJobsPage />);
     await screen.findByRole('table');

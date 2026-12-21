@@ -302,6 +302,63 @@ class CvCheckControllerTest {
         verify(metering).refund(jobsCharge);
     }
 
+    @Test
+    void translateReportTranslatesWithoutChargingCreditsAndValidatesPayload() {
+        LocalDate day = LocalDate.of(2026, 11, 28);
+        when(metering.acquireTranslateQuota(member)).thenReturn(day);
+        ObjectNode original = report();
+        ObjectNode translated = json.createObjectNode().put("overallScore", 80).put("lang", "en");
+        when(service.translateReport(original, "en")).thenReturn(new Outcome.Report(translated));
+
+        var result = controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(original, "en"));
+
+        assertThat(result).isEqualTo(translated);
+        verify(metering).requireEnabled();
+        verify(metering).acquireMinute(member);
+        verify(metering).acquireTranslateQuota(member);
+        verify(metering, never()).charge(any(), any());
+        verify(metering, never()).refundTranslateQuota(any(), any());
+
+        assertThatThrownBy(() -> controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(null, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        when(service.translateReport(original, "vi")).thenReturn(new Outcome.Refused(Refusal.BUSY));
+        assertThatThrownBy(() -> controller.translateReport(jwt, new CvCheckController.TranslateReportRequest(original, "vi")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+        verify(metering).refundTranslateQuota(member, day);
+    }
+
+    @Test
+    void translateReportRejectsMissingScoreOversizedReportAndInvalidLang() {
+        ObjectNode withoutScore = json.createObjectNode().put("summary", "no score");
+        assertThatThrownBy(() -> controller.translateReport(jwt,
+                new CvCheckController.TranslateReportRequest(withoutScore, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        ObjectNode oversized = report().put("padding", "a".repeat(70_000));
+        assertThatThrownBy(() -> controller.translateReport(jwt,
+                new CvCheckController.TranslateReportRequest(oversized, "en")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        for (String badLang : new String[] { null, "   ", "fr", "en; drop table" }) {
+            assertThatThrownBy(() -> controller.translateReport(jwt,
+                    new CvCheckController.TranslateReportRequest(report(), badLang)))
+                    .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+
+        verify(metering, never()).acquireTranslateQuota(any());
+        verifyNoInteractions(service);
+
+        LocalDate day = LocalDate.of(2026, 11, 28);
+        when(metering.acquireTranslateQuota(member)).thenReturn(day);
+        ObjectNode original = report();
+        ObjectNode translated = json.createObjectNode().put("overallScore", 80);
+        when(service.translateReport(original, "en")).thenReturn(new Outcome.Report(translated));
+        assertThat(controller.translateReport(jwt,
+                new CvCheckController.TranslateReportRequest(original, " EN "))).isEqualTo(translated);
+        verify(service).translateReport(original, "en");
+    }
+
     private static byte[] densePdf() throws IOException {
         try (PDDocument document = new PDDocument()) {
             int line = 0;

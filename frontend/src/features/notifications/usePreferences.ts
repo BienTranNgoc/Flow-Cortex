@@ -17,9 +17,14 @@ export type PreferenceField = keyof Required<PreferencesView>;
 export const PREFERENCE_FIELDS: readonly PreferenceField[] = ['inApp', 'careEmail', 'marketingEmail'];
 
 export function usePreferencesQuery() {
+  const queryClient = useQueryClient();
+  const noPendingSave = () => queryClient.isMutating({ mutationKey: PREFERENCES_MUTATION_KEY }) === 0;
   return useQuery({
     queryKey: PREFERENCES_KEY,
     queryFn: () => unwrap(getNotificationPreferences(authHeaders())),
+    refetchOnMount: noPendingSave,
+    refetchOnWindowFocus: noPendingSave,
+    refetchOnReconnect: noPendingSave,
   });
 }
 

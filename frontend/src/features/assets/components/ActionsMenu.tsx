@@ -1,5 +1,6 @@
 import { DotsThreeVertical } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import '../assets.css';
 
 export interface MenuAction {
   readonly key: string;
@@ -97,6 +98,7 @@ export function ActionsMenu({ label, actions }: Readonly<ActionsMenuProps>) {
           id={menuId}
           ref={menuRef}
           role="menu"
+          tabIndex={-1}
           aria-label={label}
           className="assets-menu__list"
           onKeyDown={onKeyDown}

@@ -234,11 +234,19 @@ public final class SlotGateway implements LlmSlots {
                 .anyMatch(model -> reads(model, mode, false, false) && keyed(model));
     }
 
-    /** Whether the model's vendor reads the call: speech or images only Gemini, a video only Ark, else all. */
+    /**
+     * Whether the model's vendor reads the call: speech only a speaking vendor, images only Gemini, JSON never the TTS
+     * service, a video only Ark, other input all.
+     */
     private static boolean reads(String model, Mode mode, boolean hasVideo, boolean hasImages) {
         ModelVendor vendor = ModelVendor.of(model);
-        return mode == Mode.SPEECH || hasImages ? vendor == ModelVendor.GEMINI
-                : !hasVideo || vendor == ModelVendor.ARK;
+        if (mode == Mode.SPEECH) {
+            return vendor.speaks();
+        }
+        if (hasImages) {
+            return vendor == ModelVendor.GEMINI;
+        }
+        return vendor != ModelVendor.TTS && (!hasVideo || vendor == ModelVendor.ARK);
     }
 
     /** Whether the model's vendor has a port with a key (or, for Ollama, a base URL). */

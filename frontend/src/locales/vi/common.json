@@ -45,7 +45,13 @@
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
     "docsGroup": "Các mục tài liệu",
-    "brand": "nodi",
+    "groups": {
+      "workspace": "Không gian",
+      "build": "Xây dựng & Chạy",
+      "data": "Dữ liệu",
+      "system": "Hệ thống"
+    },
+    "brand": "Nodi",
     "menu": "Menu",
     "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",
@@ -62,6 +68,10 @@
     "quotaUsage": "{{used}} / {{total}}",
     "tokenBalance": "Số dư token",
     "accountSettings": "Cài đặt tài khoản",
+    "billing": "Thanh toán & Hóa đơn",
+    "notificationPreferences": "Tùy chọn thông báo",
+    "supportButton": "Nút Trợ giúp",
+    "hideSupportButton": "Ẩn nút Trợ giúp",
     "connectedServices": "Dịch vụ đã kết nối",
     "helpDocs": "Trợ giúp và tài liệu",
     "signingOut": "Đang đăng xuất…"
@@ -124,16 +134,49 @@
     },
     "greeting": "Xin chào, {{name}}",
     "greetingNoName": "Xin chào",
-    "start": "Bắt đầu workflow",
+    "start": "Bắt đầu quy trình mới",
+    "openAssistant": "Mở Trợ lý Nodi",
+    "attentionTitle": "Cần bạn chú ý",
+    "attentionEmpty": "Không có lượt chạy nào đang chờ duyệt hoặc xử lý.",
+    "attentionDesc": "Theo dõi lượt chạy đang xử lý và các bước chờ bạn duyệt.",
+    "openRuns": "Mở Lượt chạy",
+    "exploreTemplates": "Khám phá mẫu",
+    "popularTitle": "Quy trình nổi bật",
+    "tabs": {
+      "label": "Bộ lọc quy trình trên trang chủ",
+      "popular": "Nổi bật",
+      "recent": "Dùng gần đây",
+      "saved": "Đã lưu"
+    },
+    "badgePopular": "Nổi bật",
+    "cardCta": "Bắt đầu",
+    "emptyRecentWorkflows": "Bạn chưa chạy quy trình nào gần đây.",
+    "emptySavedWorkflows": "Chưa có quy trình nào được lưu.",
+    "recentRunsTitle": "Tiếp tục làm việc gần đây",
+    "viewAllHistory": "Xem toàn bộ lịch sử",
+    "emptyRecentRuns": "Chưa có lượt chạy nào gần đây. Hãy chọn một quy trình phía trên để bắt đầu.",
+    "recentAction": {
+      "review": "Duyệt phân cảnh ngay",
+      "completed": "Xem & tải kết quả",
+      "inspect": "Xem chi tiết lượt chạy"
+    },
+    "viewMode": {
+      "label": "Chế độ hiển thị",
+      "grid": "Thẻ",
+      "list": "Danh sách"
+    },
     "readGuide": "Đọc hướng dẫn"
   },
   "docs": {
-    "title": "Cách FlowCortex hoạt động",
-    "subtitle": "Hướng dẫn khái niệm, hướng dẫn từng bước và toàn bộ HTTP API cho các quy trình bạn xây dựng.",
+    "navigation": "Các mục tài liệu",
+    "contents": "Mục lục trang",
+    "legal": "Điều khoản và pháp lý",
+    "title": "Tài liệu & API",
+    "subtitle": "Hướng dẫn sử dụng Flow-Cortex, gọi API quy trình và tích hợp hệ thống.",
     "tabs": {
       "overview": "Tổng quan",
-      "api": "Tài liệu tham khảo API",
-      "guides": "Hướng dẫn"
+      "api": "Tham chiếu API",
+      "guides": "Hướng dẫn nhanh"
     },
     "overview": {
       "body": "FlowCortex là môi trường chạy quy trình AI: một chuỗi các bước có kiểu, có thể gọi mô hình, chờ người duyệt, kết xuất video hoặc đăng lên tài khoản mạng xã hội. Mỗi quy trình là một đồ thị; mỗi lượt chạy là một hành trình qua đồ thị đó.",
@@ -150,6 +193,8 @@
       "startRun": "— bắt đầu một lượt chạy mới.",
       "readRun": "— đọc trạng thái hiện tại của một lượt chạy.",
       "listReviewTasks": "— liệt kê các bước duyệt còn mở.",
+      "errors": "Xử lý lỗi (RFC 9457)",
+      "errorsBody": "Phản hồi lỗi dùng <code>application/problem+json</code>. Kiểm tra mã trạng thái HTTP và đọc <code>detail</code> để biết nguyên nhân. Một số phản hồi có thêm <code>code</code> hoặc <code>errors</code> theo từng trường.",
       "schemaHint": "Toàn bộ lược đồ được công bố tại <code>docs/openapi.yaml</code> và được sinh vào API client ở<code> packages/api-client</code>. Hãy dùng các kiểu được sinh ra trong mã ứng dụng của bạn."
     },
     "guides": {

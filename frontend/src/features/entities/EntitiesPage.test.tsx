@@ -205,14 +205,16 @@ describe('EntitiesPage trash flow and i18n', () => {
 
     await screen.findByRole('link', { name: 'Old Brand' });
 
-    await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Old Brand' }));
+    await user.keyboard('{End}{Enter}');
     const cancelDialog = screen.getByRole('dialog');
     await user.click(within(cancelDialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(callsTo(calls, 'DELETE', '/api/v1/entities/e1')).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Old Brand' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Old Brand' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to Trash' }));
     const confirmDialog = screen.getByRole('dialog');
     await user.click(within(confirmDialog).getByRole('button', { name: 'Move to Trash' }));
 
@@ -232,7 +234,8 @@ describe('EntitiesPage trash flow and i18n', () => {
     show();
 
     await screen.findByRole('link', { name: 'Active Brand' });
-    await user.click(screen.getByRole('button', { name: 'Move to Trash' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Active Brand' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to Trash' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Move entity to Trash?' });
     expect(await within(dialog).findByText(/Used in 3 runs/i)).toBeInTheDocument();

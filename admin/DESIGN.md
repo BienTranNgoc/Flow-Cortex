@@ -34,6 +34,8 @@ colors:
   warning-soft: '#fff3dd'
   green: '#0a6b3e'
   green-soft: '#cdebd6'
+  blue: '#1d4ed8'
+  blue-soft: '#dbeafe'
   shadow-color: '#0c1620'
   line-2: '#76838f'
   line-3: '#b6c0cb'
@@ -64,6 +66,7 @@ The admin console has two themes. Light is the default (`:root` in `tokens.css`)
 - Border: `chrome-border` (also `card-edge`) is the decorative edge of the sidebar, topbar and cards, with no contrast floor. `input-border` is the field edge and holds 3:1 on `paper` and `paper-2`.
 - Status: each pill pairs a foreground with its soft background (`warning`, `green`, `red`); `info` and `muted` pills use `pill-info-bg` and `pill-muted-bg`, translucent fills over `card-surface-2`. Every pair holds 4.5:1.
 - Links use `primary`. Hover and press on a primary button use `primary-hover`.
+- In the workflow operations pages, `blue` and `blue-soft` indicate active or informational status.
 - Translucent fills are `color-mix(in srgb, var(--token) N%, transparent)` over an opaque token, never an `rgba()` literal.
 - `nodi-*` is the mascot art of the shared `NodiMark`; they are the one unprefixed group because the component reads the same names in both apps. They are non-text art.
 

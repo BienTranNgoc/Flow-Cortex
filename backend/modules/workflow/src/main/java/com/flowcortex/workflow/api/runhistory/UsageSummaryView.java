@@ -9,6 +9,6 @@ import java.util.List;
  * {@code null} while credits are off.
  */
 public record UsageSummaryView(
-        int days, LocalDate from, LocalDate to, long runs, long failed, double failureRate, Long creditsSpent,
-        Long balance, List<UsageDay> series, List<TopWorkflowView> topWorkflows) {
+        int days, LocalDate from, LocalDate to, long runs, long completed, long failed, double failureRate,
+        Long creditsSpent, Long balance, List<UsageDay> series, List<TopWorkflowView> topWorkflows) {
 }

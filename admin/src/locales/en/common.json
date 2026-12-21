@@ -43,6 +43,16 @@
     "copyEmail": "Copy email to clipboard",
     "copyEmailShort": "Copy email",
     "close": "Close account dialog",
+    "closeButton": "Close",
+    "roleLabel": "Role",
+    "twoFactorLabel": "Two-factor auth (2FA)",
+    "twoFactorOn": "Enabled",
+    "twoFactorOff": "Not enabled",
+    "sessionLabel": "Session",
+    "sessionActive": "Active",
+    "logoutConfirmTitle": "Sign out of the admin console?",
+    "logoutConfirmDescription": "Your current session on this device will end. You will need to sign in again (with your 2FA code if enabled) to continue.",
+    "logoutConfirmCancel": "Cancel",
     "dangerZone": "Danger zone",
     "delete": "Delete account",
     "deleteDisabled": "Disabled for admin",
@@ -51,6 +61,7 @@
   "shell": {
     "noPage": "No page is available to this account.",
     "brandAdmin": "Admin",
+    "breadcrumb": "Breadcrumb",
     "nav": {
       "label": "Admin navigation",
       "openMenu": "Open menu",
@@ -140,7 +151,11 @@
       "stale": "Showing the results loaded before this error.",
       "previousPage": "Previous page",
       "pager": "Page {{page}} of {{pages}} · {{total}} {{noun}}",
-      "nextPage": "Next page"
+      "nextPage": "Next page",
+      "paginationNav": "Pagination",
+      "paginationSummary": "Total {{total}} {{noun}}",
+      "paginationPagePrefix": "Page",
+      "paginationPageInput": "Go to page"
     },
     "export": {
       "button": "Export CSV",

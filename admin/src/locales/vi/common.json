@@ -43,6 +43,16 @@
     "copyEmail": "Sao chép email vào bộ nhớ tạm",
     "copyEmailShort": "Sao chép email",
     "close": "Đóng hộp thoại tài khoản",
+    "closeButton": "Đóng",
+    "roleLabel": "Vai trò",
+    "twoFactorLabel": "Xác thực hai lớp (2FA)",
+    "twoFactorOn": "Đã bật",
+    "twoFactorOff": "Chưa bật",
+    "sessionLabel": "Phiên đăng nhập",
+    "sessionActive": "Đang hoạt động",
+    "logoutConfirmTitle": "Đăng xuất khỏi trang quản trị?",
+    "logoutConfirmDescription": "Phiên làm việc hiện tại trên thiết bị này sẽ kết thúc. Bạn cần đăng nhập lại (kèm mã 2FA nếu đã bật) để tiếp tục.",
+    "logoutConfirmCancel": "Hủy",
     "dangerZone": "Vùng nguy hiểm",
     "delete": "Xóa tài khoản",
     "deleteDisabled": "Không áp dụng cho quản trị viên",
@@ -51,6 +61,7 @@
   "shell": {
     "noPage": "Tài khoản này không có trang nào để truy cập.",
     "brandAdmin": "Quản trị",
+    "breadcrumb": "Vị trí hiện tại",
     "nav": {
       "label": "Điều hướng quản trị",
       "openMenu": "Mở menu",
@@ -140,7 +151,11 @@
       "stale": "Đang hiển thị kết quả đã tải trước khi xảy ra lỗi này.",
       "previousPage": "Trang trước",
       "pager": "Trang {{page}}/{{pages}} · {{total}} {{noun}}",
-      "nextPage": "Trang sau"
+      "nextPage": "Trang sau",
+      "paginationNav": "Phân trang",
+      "paginationSummary": "Tổng cộng {{total}} {{noun}}",
+      "paginationPagePrefix": "Trang",
+      "paginationPageInput": "Chuyển tới trang"
     },
     "export": {
       "button": "Xuất CSV",

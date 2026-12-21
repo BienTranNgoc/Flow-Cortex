@@ -10,6 +10,7 @@ import {
   authHeaders,
   createChatConversation,
   deleteChatConversation,
+  getChatConversation,
   listChatConversations,
   listChatMessages,
   renameChatConversation,
@@ -21,6 +22,7 @@ import {
   type CountChatConversationsParams,
   type ListChatConversationsParams,
 } from '@flow-cortex/api-client';
+import { z } from 'zod';
 import { newUuidV4 } from '../support/uuid';
 import { chatProblemCode } from './chatProblem';
 
@@ -29,18 +31,28 @@ export type ConversationFilters = Omit<ListChatConversationsParams, 'cursor' | '
 
 /** Everything in no folder and not pinned: the sidebar's Recent group. */
 export const RECENT_FILTERS: ConversationFilters = { pinned: 'exclude', folder: 'none' };
+export const PINNED_FILTERS: ConversationFilters = { pinned: 'only' };
+
+const conversationSummary = z.object({
+  title: z.string(),
+  pinned: z.boolean(),
+  folderId: z.string().nullish(),
+});
 
 /** `list`, `counts` and `folders` are prefixes: invalidating one refetches every open view under it. */
 export const chatKeys = {
   list: ['chat', 'conversations'] as const,
   page: (filters: ConversationFilters) => ['chat', 'conversations', filters] as const,
+  details: ['chat', 'conversation'] as const,
+  detail: (id: string) => ['chat', 'conversation', id] as const,
   counts: ['chat', 'counts'] as const,
   countsFor: (filters: CountChatConversationsParams) => ['chat', 'counts', filters] as const,
   folders: ['chat', 'folders'] as const,
   messages: (conversationId: string) => ['chat', 'messages', conversationId] as const,
 };
 
-type SuccessData<T> = Extract<T, { status: 200 | 201 | 202 | 204 }> extends { data: infer D } ? D : never;
+type SuccessData<T> =
+  Extract<T, { status: 200 | 201 | 202 | 204 }> extends { data: infer D } ? D : never;
 
 /** `unwrap` narrowed to the success body: it throws for every status >= 400. */
 export async function unwrapChat<T extends { status: number; data: unknown }>(
@@ -75,7 +87,10 @@ export function conversationPagesOptions(filters: ConversationFilters) {
     queryKey: chatKeys.page(filters),
     queryFn: ({ pageParam }) =>
       unwrapChat(
-        listChatConversations(pageParam ? { ...filters, cursor: pageParam } : filters, requestInit()),
+        listChatConversations(
+          pageParam ? { ...filters, cursor: pageParam } : filters,
+          requestInit(),
+        ),
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -85,6 +100,17 @@ export function conversationPagesOptions(filters: ConversationFilters) {
 /** The sidebar's Recent pages; `ChatPage` reads `chatEnabled` from this same cache entry. */
 export function useConversationList() {
   return useInfiniteQuery(conversationPagesOptions(RECENT_FILTERS));
+}
+
+export function useConversation(id: string | undefined) {
+  return useQuery({
+    queryKey: chatKeys.detail(id ?? ''),
+    queryFn: async ({ signal }) => {
+      const result = await unwrapChat(getChatConversation(id ?? '', { ...requestInit(), signal }));
+      return conversationSummary.parse(result);
+    },
+    enabled: Boolean(id),
+  });
 }
 
 export function useMessages(conversationId: string | undefined) {
@@ -117,7 +143,11 @@ export function useRenameConversation() {
   return useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) =>
       unwrapChat(renameChatConversation(id, { title }, requestInit())),
-    onSuccess: () => invalidateConversationViews(queryClient),
+    onSuccess: (_conversation, { id }) =>
+      Promise.all([
+        invalidateConversationViews(queryClient),
+        queryClient.invalidateQueries({ queryKey: chatKeys.detail(id) }),
+      ]),
   });
 }
 
@@ -135,6 +165,7 @@ export function useDeleteConversation() {
     },
     onSuccess: (id) => {
       queryClient.removeQueries({ queryKey: chatKeys.messages(id) });
+      queryClient.removeQueries({ queryKey: chatKeys.detail(id) });
       return invalidateConversationViews(queryClient, { folders: true });
     },
   });
@@ -151,7 +182,8 @@ export interface SendMessageInput {
 export function useRetryMessage(conversationId: string, messageId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrapChat(retryChatMessage(conversationId, messageId, requestInit(newUuidV4()))),
+    mutationFn: () =>
+      unwrapChat(retryChatMessage(conversationId, messageId, requestInit(newUuidV4()))),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) });
       void invalidateConversationViews(queryClient);

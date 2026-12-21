@@ -17,6 +17,7 @@ interface BarSeriesProps {
   headers: { day: string; runs: string; failed: string };
   /** Formats a day cell of the text table. */
   formatDay: (day: string) => string;
+  axes?: { formatCount: (count: number) => string; formatDay: (day: string) => string };
 }
 
 const WIDTH = 600;
@@ -27,16 +28,28 @@ const GAP = 2;
  * Daily bars drawn as inline SVG, scaled to the series maximum. The picture is one image for
  * assistive technology; every number is also in a visually hidden table right after it.
  */
-export function BarSeries({ points, label, headers, formatDay }: Readonly<BarSeriesProps>) {
+export function BarSeries({ points, label, headers, formatDay, axes }: Readonly<BarSeriesProps>) {
   const tableId = useId();
   const max = Math.max(1, ...points.map((point) => point.runs));
   const slot = points.length > 0 ? WIDTH / points.length : WIDTH;
   const barWidth = Math.max(1, slot - GAP);
   const showFailed = points.some((point) => point.failed !== undefined);
-  const heightOf = (count: number) => (count / max) * HEIGHT;
+  const magnitude = 10 ** Math.max(0, Math.floor(Math.log10(max / 3)));
+  const tick = Math.ceil(max / (3 * magnitude)) * magnitude;
+  const scale = axes ? tick * 3 : max;
+  const heightOf = (count: number) => (count / scale) * HEIGHT;
+  const ticks = [3, 2, 1, 0];
+  const labelEvery = Math.ceil(points.length / 8);
 
   return (
-    <figure className="bar-series">
+    <figure className={axes ? 'bar-series bar-series--axes' : 'bar-series'}>
+      {axes && (
+        <div className="bar-series__ticks" aria-hidden="true">
+          {ticks.map((index) => (
+            <span key={index}>{axes.formatCount(index * tick)}</span>
+          ))}
+        </div>
+      )}
       <svg
         className="bar-series__chart"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -45,8 +58,21 @@ export function BarSeries({ points, label, headers, formatDay }: Readonly<BarSer
         aria-label={label}
         aria-describedby={tableId}
       >
+        {axes &&
+          ticks.map((index) => (
+            <line
+              key={index}
+              className="bar-series__gridline"
+              x1="0"
+              x2={WIDTH}
+              y1={HEIGHT - (index * HEIGHT) / 3}
+              y2={HEIGHT - (index * HEIGHT) / 3}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
         {points.map((point, index) => {
-          const x = index * slot + GAP / 2;
+          const width = axes ? slot * 0.58 : barWidth;
+          const x = index * slot + (slot - width) / 2;
           const runsHeight = heightOf(point.runs);
           const failedHeight = heightOf(Math.min(point.failed ?? 0, point.runs));
           return (
@@ -57,8 +83,9 @@ export function BarSeries({ points, label, headers, formatDay }: Readonly<BarSer
                   className="bar-series__runs"
                   x={x}
                   y={HEIGHT - runsHeight}
-                  width={barWidth}
+                  width={width}
                   height={runsHeight}
+                  rx={axes ? 2 : undefined}
                 />
               )}
               {failedHeight > 0 && (
@@ -66,7 +93,7 @@ export function BarSeries({ points, label, headers, formatDay }: Readonly<BarSer
                   className="bar-series__failed"
                   x={x}
                   y={HEIGHT - failedHeight}
-                  width={barWidth}
+                  width={width}
                   height={failedHeight}
                 />
               )}
@@ -74,6 +101,17 @@ export function BarSeries({ points, label, headers, formatDay }: Readonly<BarSer
           );
         })}
       </svg>
+      {axes && (
+        <div
+          className="bar-series__days"
+          aria-hidden="true"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, points.length)}, minmax(0, 1fr))` }}
+        >
+          {points.map((point, index) => (
+            <span key={point.day}>{index % labelEvery === 0 ? axes.formatDay(point.day) : ''}</span>
+          ))}
+        </div>
+      )}
       <table id={tableId} className="cortex-admin-visually-hidden">
         <caption>{label}</caption>
         <thead>

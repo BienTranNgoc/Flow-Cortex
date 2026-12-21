@@ -54,6 +54,24 @@ class AdapterReadinessTest {
     }
 
     @Test
+    void aConfiguredOllamaProviderIsReadyForAnOllamaKeyAndNotForAGeminiKey() {
+        var ollama = new FakeProvider("ollama", ProviderCategory.TEXT, true, Set.of("ollama/qwen2.5:3b"));
+
+        assertThat(AdapterReadiness.of("ollama", "ollama/qwen2.5:3b", registry(ollama)))
+                .isEqualTo(AdapterStatus.READY);
+        assertThat(AdapterReadiness.of("ollama", "gemini-3.8-flash", registry(ollama)))
+                .isEqualTo(AdapterStatus.MODEL_NOT_ACCEPTED);
+    }
+
+    @Test
+    void anOllamaProviderWithoutABaseUrlIsNotConfigured() {
+        var ollama = new FakeProvider("ollama", ProviderCategory.TEXT, false, Set.of("ollama/qwen2.5:3b"));
+
+        assertThat(AdapterReadiness.of("ollama", "ollama/qwen2.5:3b", registry(ollama)))
+                .isEqualTo(AdapterStatus.PROVIDER_NOT_CONFIGURED);
+    }
+
+    @Test
     void aConfiguredImageProviderThatAcceptsTheModelIsReady() {
         var fal = new FakeProvider("fal", ProviderCategory.IMAGE, true, Set.of("nano-banana", "imagen-4"));
 

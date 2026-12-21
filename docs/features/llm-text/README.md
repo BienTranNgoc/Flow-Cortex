@@ -63,6 +63,10 @@ Migration `V2026.12.16.100__llm_text_catalog_and_rates.sql` seed capability `llm
 | `EMPTY_PROMPT` | `run_step.error_code` | Cả `config.prompt` lẫn `input` của bước đều thiếu, rỗng hoặc chỉ có khoảng trắng. | 0 credit, 0 lần gọi nhà cung cấp |
 | `provider_timeout`, `provider_quota_exceeded`, `provider_unavailable`, `provider_request_failed`, `provider_response_invalid` | `run_step.error_code` | Nhà cung cấp quá giờ, hết hạn mức, lỗi kết nối/upstream, chặn an toàn hoặc trả JSON sai định dạng. | 0 credit |
 
+## Chạy trên Ollama (`ollama/<tag>`)
+
+Ghim `model` bắt đầu bằng `ollama/` (không phân biệt hoa thường) thì lời gọi đi tới máy chủ Ollama của bạn (`OLLAMA_BASE_URL`, endpoint `/chat/completions`, tên model gửi đi không có tiền tố, không có khóa). Mọi khóa model khác vẫn chạy trên Gemini như cũ. Bản cài kèm một dòng danh mục `ollama/qwen2.5:3b` (nhà cung cấp `ollama`, không tier), **tắt sẵn**, giá 0 credit cho cả token vào và ra: quản trị viên bật dòng này ở Model catalog (`llm.text`) sau khi đặt `OLLAMA_BASE_URL` và đã `ollama pull qwen2.5:3b`. Khi chưa đặt `OLLAMA_BASE_URL`, ghim model này bị từ chối lúc bắt đầu với `422 MODEL_UNRESOLVED` (`PROVIDER_UNAVAILABLE`). Mỗi lần gọi chờ tối đa `OLLAMA_TEXT_TIMEOUT` (mặc định `110s`, thấp hơn `max-runtime` 2 phút vì CPU chạy chậm); lỗi nhà cung cấp trả về cùng các mã `provider_*` ở bảng dưới, và câu trả lời cắt giữa chừng (`finish_reason` khác `stop`) là `provider_response_invalid`.
+
 ## Bảng ca kiểm thử
 
 | Ca | Phương thức kiểm thử |

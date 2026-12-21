@@ -34,71 +34,80 @@ export function WorkflowReportsPage() {
   };
 
   return (
-    <div>
+    <div className="cortex-admin-ops">
       <PageHeading
         eyebrow={t('workflowReports.eyebrow')}
         title={t('workflowReports.title')}
         description={t('workflowReports.description')}
       />
-      <div className="cortex-admin-panel">
-        <ListSearchToolbar filters={filters} keyPrefix="workflowReports" />
-        <AdminList
-          query={query}
-          nounKey="workflowReports.noun"
-          tableLabelKey="workflowReports.tableLabel"
-          statuses={STATUSES}
-          statusLabel={(code) => reportStatusLabel(t, code)}
-          status={status}
-          filtered={q !== ''}
-          onStatusChange={filters.changeStatus}
-          onPageChange={filters.setPage}
-        >
-          {(reports) => (
-            <table className="cortex-admin-table">
-              <thead>
-                <tr>
-                  <th scope="col">{columns.workflow}</th>
-                  <th scope="col">{columns.reason}</th>
-                  <th scope="col">{columns.reporter}</th>
-                  <th scope="col">{columns.status}</th>
-                  <th scope="col">{columns.workflowState}</th>
-                  <th scope="col">{columns.reported}</th>
+      <AdminList
+        query={query}
+        nounKey="workflowReports.noun"
+        tableLabelKey="workflowReports.tableLabel"
+        statuses={STATUSES}
+        statusLabel={(code) => reportStatusLabel(t, code)}
+        status={status}
+        filtered={q !== ''}
+        onStatusChange={filters.changeStatus}
+        onPageChange={filters.setPage}
+        toolbar={{
+          label: t('workflowReports.tableLabel'),
+          lead: <ListSearchToolbar filters={filters} keyPrefix="workflowReports" compact />,
+        }}
+      >
+        {(reports) => (
+          <table className="cortex-admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{columns.workflow}</th>
+                <th scope="col">{columns.reason}</th>
+                <th scope="col">{columns.reporter}</th>
+                <th scope="col">{columns.status}</th>
+                <th scope="col">{columns.workflowState}</th>
+                <th scope="col">{columns.reported}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((report) => (
+                <tr key={report.id}>
+                  <td data-label={columns.workflow}>
+                    <Link className="cortex-admin-link" to={`/workflow-reports/${report.id}`}>
+                      {report.workflow.name}
+                    </Link>
+                  </td>
+                  <td data-label={columns.reason}>{reasonLabel(t, report.reason)}</td>
+                  <td data-label={columns.reporter}>
+                    {report.reporter.email ?? t('workflowReports.deletedUser')}
+                  </td>
+                  <td data-label={columns.status}>
+                    <StatusPill
+                      tone={reportStatusTone(report.status)}
+                      label={reportStatusLabel(t, report.status)}
+                    />
+                  </td>
+                  <td data-label={columns.workflowState}>
+                    <StatusPill
+                      tone={
+                        report.workflow.deleted
+                          ? 'muted'
+                          : moderationStatusTone(report.workflow.moderationStatus)
+                      }
+                      label={moderationStatusLabel(
+                        t,
+                        report.workflow.moderationStatus,
+                        report.workflow.deleted,
+                      )}
+                    />
+                  </td>
+                  <td data-label={columns.reported}>
+                    <Timestamp value={report.createdAt} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {reports.map((report) => (
-                  <tr key={report.id}>
-                    <td data-label={columns.workflow}>
-                      <Link className="cortex-admin-link" to={`/workflow-reports/${report.id}`}>
-                        {report.workflow.name}
-                      </Link>
-                    </td>
-                    <td data-label={columns.reason}>{reasonLabel(t, report.reason)}</td>
-                    <td data-label={columns.reporter}>
-                      {report.reporter.email ?? t('workflowReports.deletedUser')}
-                    </td>
-                    <td data-label={columns.status}>
-                      <StatusPill
-                        tone={reportStatusTone(report.status)}
-                        label={reportStatusLabel(t, report.status)}
-                      />
-                    </td>
-                    <td data-label={columns.workflowState}>
-                      <StatusPill
-                        tone={report.workflow.deleted ? 'muted' : moderationStatusTone(report.workflow.moderationStatus)}
-                        label={moderationStatusLabel(t, report.workflow.moderationStatus, report.workflow.deleted)}
-                      />
-                    </td>
-                    <td data-label={columns.reported}>
-                      <Timestamp value={report.createdAt} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </AdminList>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </AdminList>
     </div>
   );
 }

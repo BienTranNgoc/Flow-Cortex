@@ -4,11 +4,10 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { setToken } from '@flow-cortex/api-client';
-import { ArrowRight, CircleNotch, WarningCircle } from '@phosphor-icons/react';
+import { ArrowRight, CircleNotch, Copy, SignOut, WarningCircle } from '@phosphor-icons/react';
 import { usePageTitle } from '../../app/usePageTitle';
-import { AppLanguageToggle } from '../../lib/AppLanguageToggle';
 import { activeLocale } from '../../lib/i18n';
-import { AuthBrand } from './AuthBrand';
+import { AuthShell } from './AuthShell';
 import { totpFailure, totpFailureMessage } from './totpFailure';
 import {
   enrollCodeSchema,
@@ -73,50 +72,73 @@ export function TwoFactorSetupPage({ email }: Readonly<{ email: string | undefin
     void queryClient.invalidateQueries({ queryKey: ['me'] });
   };
 
+  let step: 1 | 2 | 3 = 1;
+  if (enable.data) {
+    step = 3;
+  } else if (setup.isSuccess) {
+    step = 2;
+  }
+
+  const stepClass = (target: 1 | 2 | 3) => {
+    if (step === target) return 'auth-stepper__item auth-stepper__item--active';
+    if (step > target) return 'auth-stepper__item auth-stepper__item--done';
+    return 'auth-stepper__item';
+  };
+
   return (
-    <main className="auth-shell">
-      <div className="auth-shell__language">
-        <AppLanguageToggle />
-      </div>
-      <section className="auth-shell__card">
-        <AuthBrand />
-        <div className="auth-shell__form-inner">
-          {enable.data ? (
-            <RecoveryCodes enabled={enable.data} onContinue={() => finish(enable.data)} />
-          ) : (
-            <>
-              <header className="auth-shell__form-header">
-                <span className="auth-shell__eyebrow">{t('auth.setup.eyebrow')}</span>
-                <h1>{t('auth.setup.title')}</h1>
-                <p>{t('auth.setup.subtitle')}</p>
-              </header>
-              {setup.isSuccess ? (
-                <ConfirmForm
-                  qrDataUrl={setup.data.qrDataUrl}
-                  secret={setup.data.secret}
-                  pending={enable.isPending}
-                  failure={enableFailure}
-                  onConfirm={(code) => enable.mutate({ code, stepUpProof: setup.data.enableProof })}
-                  onRestart={restart}
-                />
-              ) : (
-                <PasswordForm
-                  pending={setup.isPending}
-                  failure={setup.error ? totpFailure(setup.error) : undefined}
-                  onSubmit={(password) => setup.mutate(password)}
-                />
-              )}
-            </>
-          )}
-        </div>
+    <AuthShell
+      wide={step > 1}
+      footer={
         <footer className="auth-shell__form-foot">
           {email && <span>{t('auth.setup.signedInAs', { email })}</span>}
           <button type="button" className="cortex-admin-btn" onClick={() => void logout()}>
+            <SignOut aria-hidden="true" size={14} />
             {t('auth.setup.signOut')}
           </button>
         </footer>
-      </section>
-    </main>
+      }
+    >
+      <nav className="auth-stepper" aria-label={t('auth.setup.title')}>
+        <span className={stepClass(1)} aria-current={step === 1 ? 'step' : undefined}>
+          {t('auth.setup.stepPassword')}
+        </span>
+        <span className={stepClass(2)} aria-current={step === 2 ? 'step' : undefined}>
+          {t('auth.setup.stepQr')}
+        </span>
+        <span className={stepClass(3)} aria-current={step === 3 ? 'step' : undefined}>
+          {t('auth.setup.stepCodes')}
+        </span>
+      </nav>
+      <div className="auth-shell__form-inner">
+        {enable.data ? (
+          <RecoveryCodes enabled={enable.data} onContinue={() => finish(enable.data)} />
+        ) : (
+          <>
+            <header className="auth-shell__form-header">
+              <span className="auth-shell__eyebrow">{t('auth.setup.eyebrow')}</span>
+              <h1>{t('auth.setup.title')}</h1>
+              <p>{t('auth.setup.subtitle')}</p>
+            </header>
+            {setup.isSuccess ? (
+              <ConfirmForm
+                qrDataUrl={setup.data.qrDataUrl}
+                secret={setup.data.secret}
+                pending={enable.isPending}
+                failure={enableFailure}
+                onConfirm={(code) => enable.mutate({ code, stepUpProof: setup.data.enableProof })}
+                onRestart={restart}
+              />
+            ) : (
+              <PasswordForm
+                pending={setup.isPending}
+                failure={setup.error ? totpFailure(setup.error) : undefined}
+                onSubmit={(password) => setup.mutate(password)}
+              />
+            )}
+          </>
+        )}
+      </div>
+    </AuthShell>
   );
 }
 
@@ -239,6 +261,14 @@ function ConfirmForm({
       <p className="two-factor-setup__key">
         <span>{t('auth.setup.manualKey')}</span>
         <code>{groupedKey(secret)}</code>
+        <button
+          type="button"
+          className="cortex-admin-btn"
+          onClick={() => void navigator.clipboard?.writeText(secret)}
+        >
+          <Copy aria-hidden="true" size={14} />
+          {t('auth.setup.copyKey')}
+        </button>
       </p>
 
       <div className="auth-form__field">

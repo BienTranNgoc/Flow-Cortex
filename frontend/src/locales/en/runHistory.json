@@ -95,7 +95,9 @@
     "topWorkflows": "Top workflows",
     "topNone": "No runs in this period.",
     "topLine": "{{runs}} runs",
-    "topAverage": "{{amount}} credits per run"
+    "topAverage": "{{amount}} credits per run",
+    "successRate": "Success rate",
+    "details": "Usage details"
   },
   "tray": {
     "button": "Runs",
@@ -108,5 +110,18 @@
     "viewAll": "View all runs",
     "loadError": "Could not load your runs.",
     "retry": "Try again"
+  },
+  "hub": {
+    "title": "Runs & Operations",
+    "lede": "Track progress, review runs, and manage automated schedules.",
+    "navigation": "Runs navigation",
+    "all": "All runs",
+    "approval": "Needs approval"
+  },
+  "columns": {
+    "run": "Run name and result",
+    "timing": "Time and duration",
+    "credits": "Credits",
+    "actions": "Actions"
   }
 }

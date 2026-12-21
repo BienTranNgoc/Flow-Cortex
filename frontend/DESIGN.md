@@ -272,6 +272,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Home
+
+- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L153) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L259)
+- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L275)
+
 ### Explore
 
 - Page: as wide as `--content-max` and centred, like the Workflows list. Tabs are a row of buttons on a `card-edge` rule, the selected one with a `primary` underline and `ink` text; a count sits beside each label in a `paper-3` pill.
@@ -282,7 +287,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 ### Integrations
 
 - Page: as wide as `--content-max` and centred. A toolbar like Explore's (search field and `All`, `Connected`, `Not connected` chips) sits above a grid of `repeat(auto-fill, minmax(min(100%, 17rem), 1fr))`, one column below 640px.
-- Card: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius; a 40px `paper-3` logo tile, the name in `ink`, a state badge, an `ink-3` description, the account in `ink-2`, then the actions. Coming soon is `paper-3` with `ink-3` text, announced as a disabled group, with no button.
+- Card: `paper-2` fill, `card-edge` edge, `shadow-sm`, `lg` radius; a 40px `paper-3` logo tile, the name in `ink`, a state badge, an `ink-3` description, the account in `ink-2`, then the actions. Coming soon is `paper-3` with `ink-3` text and no button. Its state badge supplies the card's accessible description.
 - State badges are fully rounded: Connected `green` on `green-soft`; Needs reconnect and Turned off `warning` on `warning-soft`; Not connected and Coming soon `ink-3` on `paper-3`. A turned-off card offers Disconnect only.
 - Buttons keep `control-h` (`hit-min` below 1024px); Connect and Reconnect are `primary` fill, disabled is flat `paper-3` with `ink-4`. The usage switch is a `role="switch"` with a `line-2` track that fills `primary` when on and holds still while its request is in flight.
 - Outcome line (Google result): a `role="status"` bar, `green` on `green-soft` for success, `red` on `red-soft` for a failure, `paper-2` for cancelled.

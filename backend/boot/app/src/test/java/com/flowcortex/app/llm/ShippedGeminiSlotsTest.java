@@ -9,6 +9,8 @@ import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gemini.GeminiSlotProperties;
 import com.flowcortex.llm.gemini.GeminiSlotProperties.Slot;
 import com.flowcortex.llm.ollama.OllamaProperties;
+import com.flowcortex.llm.tts.TtsProperties;
+import com.flowcortex.workflow.application.provider.DubProperties;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
@@ -165,6 +167,47 @@ class ShippedGeminiSlotsTest {
 
         assertThat(Binder.get(set).bind("flowcortex.llm.ollama", OllamaProperties.class).get().baseUrl())
                 .isEqualTo("http://ollama:11434/v1");
+    }
+
+    @Test
+    void theTtsBlockIsOffByDefaultAndTakesItsBaseUrlAndTimeoutFromTheEnvironment() {
+        TtsProperties off = Binder.get(environment).bind("flowcortex.llm.tts", TtsProperties.class).get();
+
+        assertThat(off.baseUrl()).isEmpty();
+        assertThat(off.timeout()).isEqualTo(Duration.ofSeconds(60));
+
+        TtsProperties on = Binder.get(environmentWith(Map.<String, Object>of("TTS_BASE_URL", "http://tts:8000",
+                "TTS_TIMEOUT", "3m"))).bind("flowcortex.llm.tts", TtsProperties.class).get();
+
+        assertThat(on.baseUrl()).isEqualTo("http://tts:8000");
+        assertThat(on.timeout()).isEqualTo(Duration.ofMinutes(3));
+    }
+
+    @Test
+    void noShippedSlotListsATtsModel() {
+        assertThat(bind().slots().values()).allSatisfy(slot -> assertThat(slot.models())
+                .noneMatch(model -> ModelVendor.of(model) == ModelVendor.TTS));
+    }
+
+    @Test
+    void theDubVoicesKeepTheirDefaultsAndTakeTheirNamesFromTheEnvironment() {
+        assertThat(Binder.get(environment).bind("flowcortex.dub", DubProperties.class).get().voices())
+                .containsEntry("female", "Kore").containsEntry("male", "Charon");
+
+        StandardEnvironment set = environmentWith(Map.<String, Object>of("FLOWCORTEX_DUB_VOICE_FEMALE", "Trúc Ly",
+                "FLOWCORTEX_DUB_VOICE_MALE", "Hải Đăng"));
+
+        assertThat(Binder.get(set).bind("flowcortex.dub", DubProperties.class).get().voices())
+                .containsEntry("female", "Trúc Ly").containsEntry("male", "Hải Đăng");
+    }
+
+    @Test
+    void theDubSpeechModelsAndCallTimeoutCanBeSetFromTheEnvironmentToTheTtsService() {
+        Slot speech = bindWith(Map.of("FLOWCORTEX_DUB_SPEECH_MODELS", "tts/vieneu-v3-turbo",
+                "FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT", "180s")).slots().get("dub-speech");
+
+        assertThat(speech.models()).containsExactly("tts/vieneu-v3-turbo");
+        assertThat(speech.callTimeout()).isEqualTo(Duration.ofSeconds(180));
     }
 
     @Test

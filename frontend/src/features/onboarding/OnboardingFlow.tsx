@@ -6,7 +6,7 @@ import type {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAccountLeft } from '../../app/AccountCacheReset';
-import { useIsDesktop } from '../../app/sidebarMode';
+import { useIsDesktop } from '../../app/sidebar/sidebarMode';
 import { useFeatures } from '../../app/useFeatures';
 import { DoneDialog } from './DoneDialog';
 import {
@@ -154,6 +154,15 @@ export function OnboardingFlow() {
     });
   };
 
+  const buildFinishBody = (
+    previous: FlowState,
+    event: FlowEvent,
+  ): OnboardingProgressBody => {
+    if (event.type === 'skip') return { finished: true };
+    const deferred = previous.screen === 'done' && previous.surveyDeferred;
+    return { step: 'done', finished: true, ...(deferred ? { surveyDeferred: true } : {}) };
+  };
+
   const dispatch = (event: FlowEvent) => {
     const previous = flowRef.current;
     const ctx = context();
@@ -164,12 +173,7 @@ export function OnboardingFlow() {
 
     if (next.screen === 'closed') {
       if (ctx.mode === 'first' && leftByChoice) {
-        const deferred = previous.screen === 'done' && previous.surveyDeferred;
-        const body: OnboardingProgressBody =
-          event.type === 'skip'
-            ? { finished: true }
-            : { step: 'done', finished: true, ...(deferred ? { surveyDeferred: true } : {}) };
-        void write(body).then(() => actions.refreshStatus());
+        void write(buildFinishBody(previous, event)).then(() => actions.refreshStatus());
       }
       leave();
       return;
@@ -180,10 +184,9 @@ export function OnboardingFlow() {
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     show(next);
-    if (ctx.mode === 'first' && !wasClosed && !sameProgress(previous, next)) {
-      const body = progressBody(next, next.screen === 'done' && next.surveyDeferred);
-      if (body) void write(body);
-    }
+    if (ctx.mode !== 'first' || wasClosed || sameProgress(previous, next)) return;
+    const body = progressBody(next, next.screen === 'done' && next.surveyDeferred);
+    if (body) void write(body);
   };
 
   const dispatchRef = useRef(dispatch);
