@@ -1,5 +1,7 @@
 import type { ModelDescriptor } from '@flow-cortex/api-client';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pager } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
 import { StatusPill } from '../../app/StatusPill';
 import { TableRegion } from '../../app/TableRegion';
@@ -17,12 +19,22 @@ function thinkingText(descriptor: ModelDescriptor, label: (knob: string) => stri
   return defaultValue ? `${base} (${defaultValue})` : base;
 }
 
+const PAGE_SIZE = 10;
+
 /** Read-only list of the model descriptors the code ships. */
 export function DescriptorsView() {
   const { t } = useTranslation();
   const locale = activeLocale();
+  const [page, setPage] = useState(0);
   const query = useModelDescriptors();
   const descriptors = query.data;
+  const total = descriptors?.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const visibleDescriptors = (descriptors ?? []).slice(
+    safePage * PAGE_SIZE,
+    (safePage + 1) * PAGE_SIZE,
+  );
   const columns = {
     id: t('modelCatalog.descriptors.columns.id'),
     provider: t('modelCatalog.descriptors.columns.provider'),
@@ -70,7 +82,7 @@ export function DescriptorsView() {
               </tr>
             </thead>
             <tbody>
-              {descriptors.map((descriptor) => (
+              {visibleDescriptors.map((descriptor) => (
                 <tr key={`${descriptor.providerKey}/${descriptor.id}`}>
                   <td data-label={columns.id}>
                     <code className="cortex-admin-table-job-id">{descriptor.id}</code>
@@ -103,6 +115,15 @@ export function DescriptorsView() {
             </tbody>
           </table>
         </TableRegion>
+      )}
+      {total > 0 && (
+        <Pager
+          page={safePage}
+          size={PAGE_SIZE}
+          total={total}
+          nounKey="modelCatalog.descriptors.noun"
+          onPageChange={setPage}
+        />
       )}
     </section>
   );

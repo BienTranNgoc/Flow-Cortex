@@ -2,6 +2,7 @@ import type { CatalogCapabilityList } from '@flow-cortex/api-client';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Pager } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
 import { PageHeading } from '../../app/PageHeading';
 import { StatusPill } from '../../app/StatusPill';
@@ -14,6 +15,7 @@ import './modelCatalog.css';
 
 type TabId = 'capabilities' | 'descriptors';
 const TABS: readonly TabId[] = ['capabilities', 'descriptors'];
+const PAGE_SIZE = 10;
 
 /** The server's `uncatalogued` list: registered engine types that have no catalog row yet. */
 function UncataloguedNotice({ keys }: Readonly<{ keys: readonly string[] }>) {
@@ -39,6 +41,11 @@ function CapabilitiesTab({
   onRetry: () => void;
 }>) {
   const { t } = useTranslation();
+  const [page, setPage] = useState(0);
+  const allRows = list?.capabilities ?? [];
+  const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const visibleRows = allRows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const columns = {
     capability: t('modelCatalog.capabilities.columns.capability'),
     category: t('modelCatalog.capabilities.columns.category'),
@@ -88,7 +95,7 @@ function CapabilitiesTab({
               </tr>
             </thead>
             <tbody>
-              {list.capabilities.map((row) => (
+              {visibleRows.map((row) => (
                 <tr key={row.capability}>
                   <td data-label={columns.capability}>
                     <Link
@@ -134,6 +141,15 @@ function CapabilitiesTab({
             </tbody>
           </table>
         </TableRegion>
+      )}
+      {allRows.length > 0 && (
+        <Pager
+          page={safePage}
+          size={PAGE_SIZE}
+          total={allRows.length}
+          nounKey="modelCatalog.capabilities.noun"
+          onPageChange={setPage}
+        />
       )}
     </section>
   );

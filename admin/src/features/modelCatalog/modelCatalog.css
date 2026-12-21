@@ -25,6 +25,7 @@
   }
 
   .model-catalog-page .cortex-admin-page-heading {
+    flex: none;
     margin-bottom: 0.75rem;
   }
 
@@ -37,12 +38,12 @@
 
 .model-catalog-tabs {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  padding: 4px 6px 0.75rem;
+  padding: 0 0 0.75rem;
   border-bottom: 1px solid var(--admin-card-edge);
   margin-bottom: 0.75rem;
-  overflow-x: auto;
-  scroll-padding-inline: 6px;
 }
 
 .model-catalog-tab-button {

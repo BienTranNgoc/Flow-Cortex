@@ -37,7 +37,6 @@
 }
 
 .payment-group {
-  max-width: 48rem;
   margin-bottom: 1.5rem;
 }
 
@@ -199,8 +198,23 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.vat-current__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.5rem;
-  max-width: 48rem;
+  min-width: 0;
+}
+
+.vat-current__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex: none;
 }
 
 .vat-current h2,
@@ -236,7 +250,24 @@
   font-weight: 600;
 }
 
+.vat-timeline td:nth-child(1),
+.vat-timeline td:nth-child(2),
+.vat-timeline td:nth-child(3) {
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
+  .vat-current {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .vat-current__actions {
+    align-items: flex-end;
+  }
+
   .payment-row__head {
     flex-direction: row;
     align-items: flex-start;
