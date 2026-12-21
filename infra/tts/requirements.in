@@ -1,0 +1,9 @@
+# Direct dependencies of the TTS service. requirements.txt is the full lock generated from this file:
+#   uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes -o requirements.txt
+# Re-run it (and rebuild the image) to change any pin; the Dockerfile installs the lock with --require-hashes.
+# tokenizers 1.0 removed Tokenizer.encode and VieNeu crashes in its ONNX runtime, so stay below 1.0.
+vieneu==3.8.7
+onnxruntime==1.32.0
+tokenizers==0.23.3
+numpy==2.5.5
+soxr==1.2.0
