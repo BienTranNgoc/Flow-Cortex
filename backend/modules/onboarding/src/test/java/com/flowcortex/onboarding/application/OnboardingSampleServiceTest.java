@@ -207,4 +207,59 @@ class OnboardingSampleServiceTest {
         assertThat(service(true).servedSample(Locale.forLanguageTag("vi")))
                 .isEqualTo(Optional.of(new SampleWorkflow(workflowId, "Sample", "Một chiếc áo len")));
     }
+
+    @Test
+    void viewHandlesNullUpdatedByMissingWorkflowAndOtherLocaleTranslations() {
+        when(samples.read()).thenReturn(new Row(sample, null, NOW));
+        when(audience.describe(workflowId)).thenReturn(new AudienceView(Audience.NOT_FOUND, null, StartKind.TEXT));
+        when(samples.translations(sample.sourceHash()))
+                .thenReturn(List.of(new Translation(sample.sourceHash(), "fr", "Un pull")));
+
+        AdminView view = service(true).view();
+
+        assertThat(view.workflow()).isNull();
+        assertThat(view.updatedBy()).isNull();
+        assertThat(view.shown()).isFalse();
+        assertThat(view.reason()).isEqualTo("not_found");
+        assertThat(view.translations()).hasSize(1).containsEntry("en", null);
+    }
+
+    @Test
+    void setRefusesEveryIneligibleReasonWithItsBundleKey() {
+        WorkflowStepView normalStep = new WorkflowStepView(UUID.randomUUID(), 1, "step", "echo", "inline", null, null);
+        WorkflowStepView approvalStep = new WorkflowStepView(
+                UUID.randomUUID(), 1, "approve", "APPROVAL_CHECKPOINT", "inline", null, null);
+        WorkflowView noSteps = new WorkflowView(workflowId, UUID.randomUUID(), "Sample", WorkflowVisibility.PUBLIC,
+                Instant.EPOCH, Instant.EPOCH, List.of(), true, "published", null, null);
+        WorkflowView unavailable = new WorkflowView(workflowId, UUID.randomUUID(), "Sample", WorkflowVisibility.PUBLIC,
+                Instant.EPOCH, Instant.EPOCH, List.of(normalStep), false, "published", null, null);
+        WorkflowView available = new WorkflowView(workflowId, UUID.randomUUID(), "Sample", WorkflowVisibility.PUBLIC,
+                Instant.EPOCH, Instant.EPOCH, List.of(normalStep), true, "published", null, null);
+        WorkflowView manual = new WorkflowView(workflowId, UUID.randomUUID(), "Sample", WorkflowVisibility.PUBLIC,
+                Instant.EPOCH, Instant.EPOCH, List.of(approvalStep), true, "published", null, null);
+
+        Map<AudienceView, String> cases = Map.of(
+                new AudienceView(Audience.NOT_FOUND, null, StartKind.TEXT), "not_found",
+                new AudienceView(Audience.DELETED, null, StartKind.TEXT), "deleted",
+                view(Audience.DRAFT), "unpublished",
+                view(Audience.OWNER_ONLY), "private",
+                new AudienceView(Audience.ALL_MEMBERS, noSteps, StartKind.TEXT), "no_steps",
+                new AudienceView(Audience.ALL_MEMBERS, unavailable, StartKind.TEXT), "unavailable",
+                new AudienceView(Audience.ALL_MEMBERS, available, StartKind.UPLOAD), "needs_upload",
+                new AudienceView(Audience.ALL_MEMBERS, available, StartKind.LINK), "needs_link",
+                new AudienceView(Audience.ALL_MEMBERS, manual, StartKind.TEXT), "manual_step");
+
+        cases.forEach((described, expectedKey) -> {
+            when(audience.describe(workflowId)).thenReturn(described);
+            assertThatThrownBy(() -> service(true).set(adminId, workflowId, "input", "vi"))
+                    .isInstanceOfSatisfying(UnprocessableEntityException.class, e -> assertThat(
+                            e.getErrors().get("workflowId").code()).isEqualTo("onboarding.sample.ineligible." + expectedKey));
+        });
+    }
+
+    @Test
+    void auditLogAcceptsUnknownLocaleWithoutFailing() {
+        SampleAuditLog.translation(SampleAuditLog.Outcome.REFUSED, adminId, "fr", "locale_not_editable");
+        SampleAuditLog.translation(SampleAuditLog.Outcome.SAVED, adminId, "en", null);
+    }
 }

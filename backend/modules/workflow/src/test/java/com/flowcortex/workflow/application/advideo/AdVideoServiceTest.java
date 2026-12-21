@@ -28,6 +28,7 @@ import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.UploadPurpose;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
+import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
@@ -56,6 +57,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -629,6 +631,56 @@ class AdVideoServiceTest {
         Instant after = Instant.now();
 
         assertThat(task.getExpiresAt()).isBetween(before.plus(Duration.ofHours(1)), after.plus(Duration.ofHours(1)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void startChecksWorkflowFlagMediaInvalidBackgroundMissingWorkflowAndExistingRequestKey() {
+        UUID ownerId = UUID.randomUUID();
+        UUID uploadId = UUID.randomUUID();
+
+        AdVideoService wfDisabled = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs, media,
+                registry, events, runUpdates, transactions, new RunStartGuards(List.of()), Tracer.NOOP,
+                RunViewFactsFactories.insightOff(), true, false);
+        assertThatThrownBy(() -> wfDisabled.start(ownerId, draft(), List.of(uploadId)))
+                .isInstanceOf(LocalizedStatusException.class);
+
+        when(media.isEnabled()).thenReturn(false);
+        assertThatThrownBy(() -> service(true).start(ownerId, draft(), List.of(uploadId)))
+                .isInstanceOf(LocalizedStatusException.class);
+
+        when(media.isEnabled()).thenReturn(true);
+        AdVideoDraft badBg = AdVideoDraft.of("Cup", "Desc", null, null, null, "9:16",
+                "showroom-v1", "male", null, "bad-bg", null);
+        assertThatThrownBy(() -> service(true).start(ownerId, badBg, List.of(uploadId)))
+                .isInstanceOf(LocalizedStatusException.class);
+
+        when(workflows.findVisibleTo(AdVideoWorkflow.ID, ownerId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service(true).start(ownerId, draft(), List.of(uploadId)))
+                .isInstanceOf(NotFoundException.class);
+
+        Workflow workflow = new Workflow(AdVideoWorkflow.ID, Workflow.SYSTEM_OWNER_ID, "Ad Video", true);
+        WorkflowRun existingRun = new WorkflowRun(UUID.randomUUID(), AdVideoWorkflow.ID, ownerId, "{}", Instant.now());
+        when(workflows.findVisibleTo(AdVideoWorkflow.ID, ownerId)).thenReturn(Optional.of(workflow));
+        when(runs.findByOwnerIdAndRequestKey(ownerId, "rk-1")).thenReturn(Optional.of(existingRun));
+        when(runSteps.findByRunIdOrderByStepOrderAsc(existingRun.getId())).thenReturn(List.of());
+
+        ObjectProvider<Tracer> tracerProvider = mock(ObjectProvider.class);
+        when(tracerProvider.getIfAvailable(any())).thenReturn(Tracer.NOOP);
+        AdVideoReviewActions reviewActions = mock(AdVideoReviewActions.class);
+        AdVideoRedoService redoService = mock(AdVideoRedoService.class);
+        AdVideoService autowired = new AdVideoService(workflows, workflowSteps, runs, runSteps, inputs,
+                stubPresetCatalog(), media, registry, events, runUpdates, transactions, new RunStartGuards(List.of()),
+                reviewActions, redoService, tracerProvider, RunViewFactsFactories.insightOff(), true, true, true);
+
+        var view = autowired.start(ownerId, draft(), List.of(uploadId), false, "rk-1");
+        assertThat(view.id()).isEqualTo(existingRun.getId());
+        verify(media, never()).resolveImageUploads(any(), any(), any());
+
+        assertThat(AdVideoService.hasMcSteps(List.of(step(1, "generate_keyframe")))).isFalse();
+        assertThat(AdVideoService.hasMcSteps(List.of(step(1, "lipsync_video")))).isFalse();
+        assertThat(AdVideoService.hasMcSteps(List.of(step(1, "generate_keyframe"), step(2, "lipsync_video"))))
+                .isTrue();
     }
 
     private static RunStep completedStep(UUID runId, int order, String type) {

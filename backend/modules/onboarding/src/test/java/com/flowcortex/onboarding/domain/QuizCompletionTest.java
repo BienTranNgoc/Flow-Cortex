@@ -73,4 +73,23 @@ class QuizCompletionTest {
 
         assertThat(QuizCompletion.answersToWrite(plain)).isSameAs(plain);
     }
+
+    @Test
+    void incomingCoreValuesCompleteAndSkippedOrEmptyListsDoNot() {
+        QuizRequest allIncoming = new QuizRequest(Answer.absent(), Answer.absent(), Answer.value("tried"),
+                Answer.value(List.of("tech")), Answer.value(List.of("text")), Answer.value("team"), false, false);
+        assertThat(QuizCompletion.completesNow(allIncoming, StoredAnswers.empty(), null)).isTrue();
+
+        QuizRequest skipsIndustries = new QuizRequest(Answer.absent(), Answer.absent(), Answer.value("tried"),
+                Answer.skipped(), Answer.value(List.of("text")), Answer.value("team"), false, false);
+        assertThat(QuizCompletion.completesNow(skipsIndustries, CORE_STORED, null)).isFalse();
+
+        QuizRequest skipsContentTypes = new QuizRequest(Answer.absent(), Answer.absent(), Answer.value("tried"),
+                Answer.value(List.of("tech")), Answer.skipped(), Answer.value("team"), false, false);
+        assertThat(QuizCompletion.completesNow(skipsContentTypes, CORE_STORED, null)).isFalse();
+
+        StoredAnswers emptyIndustries = new StoredAnswers(null, null, "tried", List.of(), List.of("text"), null);
+        assertThat(QuizCompletion.completesNow(request(Answer.value("team"), false, false),
+                emptyIndustries, null)).isFalse();
+    }
 }

@@ -389,5 +389,17 @@ class ModelResolverTest {
                 disabledModel, ALL_READY)).code()).isEqualTo(Code.DISABLED_MODEL);
         assertThat(refused(resolve(new ModelResolveRequest("llm.text", "unknown-model", null, null, true),
                 disabledModel, ALL_READY)).code()).isEqualTo(Code.UNKNOWN_MODEL);
+
+        assertThat(refused(resolve(new ModelResolveRequest("missing", null, null, null, true),
+                disabledModel, ALL_READY)).code()).isEqualTo(Code.UNKNOWN_CAPABILITY);
+
+        CatalogSnapshot modelLess = snapshot(Map.of("echo", true));
+        assertThat(resolve(new ModelResolveRequest("echo", null, null, null, true), modelLess, ALL_READY))
+                .isEqualTo(new ModelLess("echo"));
+
+        CatalogSnapshot noneRunnable = snapshot(Map.of("llm.text", true),
+                row("llm.text", "gemini-2.5-flash", "gemini", false, false, "standard"));
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, null, null, true),
+                noneRunnable, ALL_READY)).code()).isEqualTo(Code.NO_MODEL);
     }
 }

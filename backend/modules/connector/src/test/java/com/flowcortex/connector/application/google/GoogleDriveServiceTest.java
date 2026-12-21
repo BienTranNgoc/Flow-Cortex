@@ -238,4 +238,54 @@ class GoogleDriveServiceTest {
         GoogleProperties off = new GoogleProperties(false, null, null, null, null, null, null, null, null, null);
         assertThat(new GoogleDriveService(tokens, api, documentText, off).enabled()).isFalse();
     }
+
+    @Test
+    void listFolderHandlesNullOverlongIdListErrorAndMalformedItems() {
+        assertThatThrownBy(() -> drive.listFolder(member, null, 5))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.INVALID_INPUT));
+        assertThatThrownBy(() -> drive.listFolder(member, "a".repeat(201), 5))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.INVALID_INPUT));
+
+        tokenIssued();
+        when(api.driveGet(TOKEN, "f1")).thenReturn(folderReply(FOLDER));
+        when(api.driveList(eq(TOKEN), anyString(), anyString(), anyInt(), any()))
+                .thenReturn(new Reply(500, Map.of(), null, null));
+        assertThatThrownBy(() -> drive.listFolder(member, "f1", 5))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.UPSTREAM_UNAVAILABLE));
+
+        when(api.driveList(eq(TOKEN), anyString(), anyString(), anyInt(), any()))
+                .thenReturn(new Reply(200, Map.of(), null, null));
+        assertThat(drive.listFolder(member, "f1", 5)).isEmpty();
+
+        when(api.driveList(eq(TOKEN), anyString(), anyString(), anyInt(), any()))
+                .thenReturn(new Reply(200, Map.of("files", List.of(
+                        "not-a-map",
+                        Map.of("name", "no-id"),
+                        Map.of("id", "x1", "size", "not-a-number"))), null, null));
+        List<DriveFile> parsed = drive.listFolder(member, "f1", 5);
+        assertThat(parsed).containsExactly(new DriveFile("x1", "", null, null, null));
+    }
+
+    @Test
+    void exportOverLimitAndNonTooLarge403AreHandledDistinctly() {
+        tokenIssued();
+        when(api.driveExport(TOKEN, "f1", "text/plain", TEN_MB))
+                .thenReturn(new BytesReply(200, "text/plain", new byte[TEN_MB], true, null, null));
+        assertThat(drive.readText(member, file("application/vnd.google-apps.document", null)).warning())
+                .isEqualTo("tooLarge");
+
+        when(api.driveExport(TOKEN, "f1", "text/plain", TEN_MB))
+                .thenReturn(new BytesReply(403, "application/json", new byte[0], false, null, null));
+        assertThatThrownBy(() -> drive.readText(member, file("application/vnd.google-apps.document", null)))
+                .isInstanceOf(ConnectorException.class);
+
+        when(api.driveExport(TOKEN, "f1", "text/plain", TEN_MB))
+                .thenReturn(new BytesReply(403, "application/json", new byte[0], false,
+                        new Fault("otherReason", null, null), null));
+        assertThatThrownBy(() -> drive.readText(member, file("application/vnd.google-apps.document", null)))
+                .isInstanceOf(ConnectorException.class);
+    }
 }

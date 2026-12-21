@@ -119,4 +119,23 @@ class GeminiSchemaCompatTest {
         assertThat(violations(DUB_LINES_SCHEMA)).isEmpty();
         assertThat(violations(ASSISTANT_RESPONSE_SCHEMA)).isEmpty();
     }
+
+    @Test
+    void arrayTypedNodesRootViolationsAndAllOfAreHandled() {
+        assertThat(violations("""
+                {"type":["OBJECT","null"],"properties":{"tags":{"type":[123,"ARRAY"],"items":{"type":"STRING"}}}}"""))
+                .isEmpty();
+
+        List<String> badArrayType = violations("""
+                {"type":["STRING","null"],"properties":{"a":{"type":"STRING"}}}""");
+        assertThat(badArrayType).singleElement().asString().startsWith("(root):");
+
+        List<String> rootItemsViolation = violations("""
+                {"type":"OBJECT","items":{"type":"STRING"}}""");
+        assertThat(rootItemsViolation).singleElement().asString().startsWith("(root):");
+
+        List<String> allOfViolation = violations("""
+                {"allOf":[{"type":"STRING","items":{"type":"STRING"}}]}""");
+        assertThat(allOfViolation).singleElement().asString().startsWith("allOf.0:");
+    }
 }

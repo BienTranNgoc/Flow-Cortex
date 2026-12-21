@@ -160,4 +160,15 @@ class MemoryFilterTest {
         assertThat(MemoryFilter.parse(null, null, null, null, null, null, "size_asc", 0, 20, NOW).filter().orderBy())
                 .isEqualTo("size_bytes ASC, result_at DESC, id DESC");
     }
+
+    @Test
+    void blankTypeSizeAndSortValuesAreIgnoredAndCustomWithOnlyFromWorks() {
+        assertThat(SizeBucket.LT_1MB.wire()).isEqualTo("lt1mb");
+        Parsed parsed = MemoryFilter.parse(null, List.of("  ", ""), "custom", NOW.minusSeconds(10), null,
+                List.of("", " "), "   ", 0, 20, NOW);
+
+        assertThat(parsed.errors()).isEmpty();
+        Sql sql = parsed.filter().where(SPACE);
+        assertThat(sql.where()).contains("result_at >= :from").doesNotContain(":to");
+    }
 }

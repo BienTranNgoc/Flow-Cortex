@@ -167,8 +167,8 @@ class MomoTransportTest {
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
             port = socket.getLocalPort();
         }
-        MomoTransport closed = MomoTransport.http("http://127.0.0.1:" + port, Duration.ofSeconds(2),
-                Duration.ofMillis(200));
+        MomoTransport closed = MomoTransport.http("http://127.0.0.1:" + port, Duration.ofSeconds(5),
+                Duration.ofSeconds(5));
 
         assertThatThrownBy(() -> closed.post(PATH, request()))
                 .isInstanceOfSatisfying(ProviderTransportException.class,

@@ -60,6 +60,8 @@ class AdVideoPresetCatalogTest {
     void rejectsUnknownCategoryOrPathTraversal() {
         assertThatThrownBy(() -> catalog.loadPresetImage("mc", "../secret"))
                 .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> catalog.loadPresetImage("backgrounds", "../secret"))
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> catalog.loadPresetImage("unknown", "mc-nu-tre"))
                 .isInstanceOf(NotFoundException.class);
     }

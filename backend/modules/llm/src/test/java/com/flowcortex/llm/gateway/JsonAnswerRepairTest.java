@@ -101,4 +101,17 @@ class JsonAnswerRepairTest {
     void aLenientScalarIsNotAnAnswer() {
         assertThat(JsonAnswerRepair.repair("'yes'", true)).isEmpty();
     }
+
+    @Test
+    void coversEmptyFenceLenientFenceFailedUnescapeEscapedQuotesAndArrays() {
+        assertThat(JsonAnswerRepair.repair("```json\n   \n```", true)).isEmpty();
+        assertThat(JsonAnswerRepair.repair("```json\n{'a': 1,}\n```", true))
+                .contains(new Repaired("{\"a\":1}", Tier.LENIENT));
+        assertThat(JsonAnswerRepair.repair("{\"a\":\"\\\\\"broken", true)).isEmpty();
+        assertThat(JsonAnswerRepair.repair("prefix {\"a\":\"escaped \\\" and { nested }\"} suffix", true))
+                .contains(new Repaired("{\"a\":\"escaped \\\" and { nested }\"}", Tier.EMBEDDED));
+        assertThat(JsonAnswerRepair.repair("```json\n[1, 2]\n```", true))
+                .contains(new Repaired("[1,2]", Tier.FENCE));
+        assertThat(JsonAnswerRepair.repair("plain text without braces", true)).isEmpty();
+    }
 }

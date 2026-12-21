@@ -1,6 +1,8 @@
 package com.flowcortex.content.document;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.flowcortex.content.document.PublishedDocuments.PublishedCopy;
 import com.github.benmanes.caffeine.cache.Ticker;
@@ -8,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
@@ -97,5 +100,23 @@ class PublishedDocumentsTest {
         cache.invalidateAfterCommit("terms");
 
         assertThat(cache.find("terms").orElseThrow().version()).isEqualTo(2);
+    }
+
+    @Test
+    void repositoryBackedConstructorLoadsPublishedCopy() {
+        ContentDocumentRepository repo = mock(ContentDocumentRepository.class);
+        Instant now = Instant.parse("2026-11-11T00:00:00Z");
+        UUID publisher = UUID.randomUUID();
+        ContentDocument draft = ContentDocument.newDraft("terms", "[]", "{}", publisher, now);
+        ContentDocument live = ContentDocument.newPublication(draft, publisher, now);
+        when(repo.findBySlugAndStatus("terms", ContentDocument.PUBLISHED)).thenReturn(Optional.of(live));
+
+        PublishedDocuments repoCache = new PublishedDocuments(repo, JSON);
+        Optional<PublishedCopy> found = repoCache.find("terms");
+
+        assertThat(found).isPresent();
+        assertThat(found.get().slug()).isEqualTo("terms");
+        assertThat(found.get().version()).isEqualTo(1);
+        assertThat(found.get().publishedAt()).isEqualTo(now);
     }
 }

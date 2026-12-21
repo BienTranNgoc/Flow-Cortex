@@ -389,4 +389,82 @@ class VendorHttpTest {
 
         assertThat(failure.detail() + output.getAll()).doesNotContain("QUERYSECRET").doesNotContain(KEY_VALUE);
     }
+
+    @Test
+    void handlesZeroDeadlineInvalidHeaderInterruptedSleepAndInterruptedCall() throws IOException {
+        Stub stub = stub(hit -> Reply.of(503, "busy"));
+
+        VendorFailure zeroDeadline = failureOf(http.send(
+                VendorCall.get(stub.url("/x"), List.of("127.0.0.1"), Duration.ZERO)));
+        assertThat(zeroDeadline.reason()).isEqualTo(Reason.TIMEOUT);
+
+        VendorFailure badHeader = failureOf(http.send(
+                get(stub.url("/x")).header("Bad\r\nHeader", "value").attempts(1)));
+        assertThat(badHeader.reason()).isEqualTo(Reason.VENDOR_REJECTED);
+
+        VendorHttp interruptingSleeper = new VendorHttp(Set.of("http"), wait -> {
+            throw new InterruptedException("stop");
+        });
+        VendorFailure interruptedBackoff = failureOf(interruptingSleeper.send(get(stub.url("/x"))));
+        assertThat(interruptedBackoff.reason()).isEqualTo(Reason.VENDOR_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+
+        Stub slow = stub(hit -> null);
+        Thread.currentThread().interrupt();
+        VendorFailure interruptedSend = failureOf(http.send(get(slow.url("/x"))));
+        assertThat(interruptedSend.reason()).isEqualTo(Reason.VENDOR_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void handlesChunkedStreamingOverflowAndPostEmptyBodyAndRedactionEdgeCases() throws IOException {
+        HttpServer chunkedServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        chunkedServer.setExecutor(Executors.newCachedThreadPool());
+        chunkedServer.createContext("/chunked", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write("a".repeat(2048).getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            } catch (IOException ignored) {
+                // Client cancels when cap is exceeded.
+            }
+            exchange.close();
+        });
+        chunkedServer.start();
+        try {
+            String url = "http://127.0.0.1:" + chunkedServer.getAddress().getPort() + "/chunked";
+            VendorFailure overflow = failureOf(http.send(get(url).maxBodyBytes(256).attempts(1)));
+            assertThat(overflow.reason()).isEqualTo(Reason.VENDOR_REJECTED);
+            assertThat(overflow.detail()).contains("256");
+        } finally {
+            chunkedServer.stop(0);
+        }
+
+        Stub postStub = stub(hit -> Reply.of(200, "ok"));
+        VendorCall emptyPost = VendorCall.post(postStub.url("/empty"), List.of("127.0.0.1"), DEADLINE,
+                "application/json", new byte[0]).attempts(0);
+        assertThat(http.send(emptyPost)).isInstanceOf(Ok.class);
+
+        Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Content-Type", "application/json");
+        headers.put("X-Empty", "   ");
+        headers.put("X-Null", null);
+        headers.put("Authorization", "Key abcd123456");
+        List<String> secrets = VendorRedaction.secretsOf(headers);
+        assertThat(secrets).contains("Key abcd123456", "abcd123456").doesNotContain("Key");
+
+        List<String> secretList = new ArrayList<>();
+        secretList.add(null);
+        secretList.add("   ");
+        secretList.add("secret123");
+        assertThat(VendorRedaction.excerpt((String) null, 10, secretList)).isEmpty();
+        assertThat(VendorRedaction.excerpt("prefix secret123 " + "x".repeat(50), 20, secretList))
+                .endsWith("...")
+                .doesNotContain("secret123");
+
+        VendorFailure defaults = new VendorFailure(Reason.TIMEOUT, null, null, null);
+        assertThat(defaults.vendorStatus()).isEmpty();
+        assertThat(defaults.vendorCode()).isEmpty();
+        assertThat(defaults.detail()).isEmpty();
+    }
 }

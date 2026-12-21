@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.flowcortex.content.api.FieldError;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.http.HttpHeaders;
@@ -69,5 +71,41 @@ class ContentProblemHandlerTest {
 
         assertThat(admin.getHeader(HttpHeaders.CACHE_CONTROL)).isNull();
         assertThat(conflict.getHeader(HttpHeaders.CACHE_CONTROL)).isNull();
+    }
+
+    @Test
+    void rendersFieldErrorsAndCustomPropertiesInProblemDetail() {
+        ProblemDetail[] invalidOut = new ProblemDetail[1];
+        handle(ContentProblemException.documentInvalid(List.of(
+                new FieldError("sections[0].type", FieldError.REQUIRED),
+                new FieldError("sections[0].type", FieldError.MALFORMED))),
+                "/api/v1/admin/content/documents/terms", invalidOut);
+
+        assertThat(invalidOut[0].getStatus()).isEqualTo(400);
+        assertThat(invalidOut[0].getProperties()).containsEntry("code", "document-invalid");
+        @SuppressWarnings("unchecked")
+        Map<String, String> errors = (Map<String, String>) invalidOut[0].getProperties().get("errors");
+        assertThat(errors).containsOnlyKeys("sections[0].type");
+        assertThat(errors.get("sections[0].type")).isNotBlank();
+
+        ProblemDetail[] conflictOut = new ProblemDetail[1];
+        handle(ContentProblemException.versionConflict(3), "/api/v1/admin/content/documents/terms", conflictOut);
+        assertThat(conflictOut[0].getProperties()).containsEntry("currentVersion", 3);
+
+        ProblemDetail[] incompleteOut = new ProblemDetail[1];
+        handle(ContentProblemException.documentIncomplete(List.of("seoMeta.title.vi")),
+                "/api/v1/admin/content/documents/terms/publish", incompleteOut);
+        assertThat(incompleteOut[0].getStatus()).isEqualTo(422);
+        assertThat(incompleteOut[0].getProperties()).containsEntry("fields", List.of("seoMeta.title.vi"));
+
+        ProblemDetail[] mediaOut = new ProblemDetail[1];
+        MockHttpServletResponse mediaNotFound = handle(ContentProblemException.mediaNotFound(),
+                "/api/v1/content/media/123", mediaOut);
+        assertThat(mediaOut[0].getStatus()).isEqualTo(404);
+        assertThat(mediaNotFound.getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+
+        ProblemDetail[] unavailableOut = new ProblemDetail[1];
+        handle(ContentProblemException.mediaUnavailable(), "/api/v1/admin/content/media", unavailableOut);
+        assertThat(unavailableOut[0].getStatus()).isEqualTo(503);
     }
 }

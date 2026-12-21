@@ -1,8 +1,11 @@
 package com.flowcortex.content.legal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.flowcortex.content.api.LocalizedText;
+import com.flowcortex.content.document.PublishedDocuments;
 import com.flowcortex.content.document.PublishedDocuments.PublishedCopy;
 import com.flowcortex.content.legal.LegalIndexResolver.Resolution;
 import com.flowcortex.content.legal.LegalIndexResolver.ResolvedEntry;
@@ -201,5 +204,43 @@ class LegalIndexResolverTest {
 
         assertThat(resolver.resolve().items()).extracting(ResolvedEntry::path)
                 .containsExactly("/legal/plan-change-renewal");
+    }
+
+    @Test
+    void skipsNonMatchingSectionsUnreadableDataAndBlankTitlesAndSupportsPublishedDocumentsConstructor() {
+        PublishedDocuments publishedDocs = mock(PublishedDocuments.class);
+        when(publishedDocs.find(LegalCatalogue.INDEX_SLUG)).thenReturn(Optional.empty());
+        for (String slug : LegalCatalogue.slugs()) {
+            when(publishedDocs.find(slug)).thenReturn(Optional.empty());
+        }
+        assertThat(new LegalIndexResolver(publishedDocs).resolve().items()).isEmpty();
+
+        ObjectNode wrongType = JSON.createObjectNode();
+        wrongType.put("type", "richText");
+        wrongType.set("data", JSON.createObjectNode());
+        ObjectNode badData = JSON.createObjectNode();
+        badData.put("type", "legalDoc");
+        badData.put("data", "not-an-object");
+        published.put("legal-pricing", copy("legal-pricing", JSON.createArrayNode().add(wrongType).add(badData)));
+
+        publishDocument("legal-privacy", "   ", "Privacy");
+        publishDocument("legal-terms", "Điều khoản", "   ");
+        ObjectNode nonStringEn = JSON.createObjectNode();
+        ObjectNode title = JSON.createObjectNode();
+        title.put("vi", "Giá");
+        title.put("en", 123);
+        nonStringEn.set("title", title);
+        published.put("legal-delivery", copy("legal-delivery", sections("legalDoc", nonStringEn)));
+
+        publishIndex(
+                indexItem("legal-pricing", true, null, null),
+                indexItem("legal-privacy", true, null, null),
+                indexItem("legal-terms", true, null, null),
+                indexItem("legal-delivery", true, null, null));
+
+        Resolution res = resolver.resolve();
+        assertThat(res.items()).isEmpty();
+        assertThat(res.unresolved()).containsExactly(
+                "legal-pricing", "legal-privacy", "legal-terms", "legal-delivery");
     }
 }

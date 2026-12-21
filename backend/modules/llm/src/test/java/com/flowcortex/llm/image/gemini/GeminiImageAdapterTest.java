@@ -265,4 +265,40 @@ class GeminiImageAdapterTest {
         assertThat(failed.reason()).isEqualTo(Reason.NOT_CONFIGURED);
         assertThat(seen).hasSize(1);
     }
+
+    @Test
+    void coversMetadataNonJsonDeadlineExpiredInterruptAndNoTrailingSlash() {
+        GeminiProperties noSlash = new GeminiProperties(KEY,
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta"), null, null, null);
+        GeminiImageAdapter direct = new GeminiImageAdapter(noSlash, Duration.ofSeconds(10),
+                new VendorHttp(Set.of("http"), waits::add), waits::add);
+        assertThat(direct.providerKey()).isEqualTo("gemini-image");
+        assertThat(direct.modelKeys()).contains("nano-banana-pro");
+
+        script = hit -> new Reply(200, "<html>not json</html>");
+        assertThat(((Failed) direct.generate("nano-banana-pro", prompt("fox"),
+                ImageModelFacts.forModel("nano-banana-pro").orElseThrow())).reason())
+                .isEqualTo(Reason.VENDOR_REJECTED);
+
+        GeminiImageAdapter zeroDeadline = new GeminiImageAdapter(noSlash, Duration.ZERO,
+                new VendorHttp(Set.of("http"), waits::add), waits::add);
+        assertThat(((Failed) zeroDeadline.generate("nano-banana-pro", prompt("fox"),
+                ImageModelFacts.forModel("nano-banana-pro").orElseThrow())).reason())
+                .isEqualTo(Reason.TIMEOUT);
+
+        script = hit -> new Reply(200, NO_IMAGE);
+        GeminiImageAdapter interrupting = new GeminiImageAdapter(noSlash, Duration.ofSeconds(10),
+                new VendorHttp(Set.of("http"), waits::add), wait -> {
+                    throw new InterruptedException("stop");
+                });
+        assertThat(((Failed) interrupting.generate("nano-banana-pro", prompt("fox"),
+                ImageModelFacts.forModel("nano-banana-pro").orElseThrow())).reason())
+                .isEqualTo(Reason.VENDOR_UNAVAILABLE);
+        assertThat(Thread.interrupted()).isTrue();
+
+        script = hit -> new Reply(200, "{\"candidates\":[{\"finishReason\":\"OTHER\"}],\"promptFeedback\":{\"blockReason\":\"OTHER\"}}");
+        assertThat(((Failed) direct.generate("nano-banana-pro", new ImageRequest("fox", "  ", null, null, null,
+                null, null, null, null, null), ImageModelFacts.forModel("nano-banana-pro").orElseThrow())).reason())
+                .isEqualTo(Reason.NO_RESULT);
+    }
 }

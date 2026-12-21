@@ -2,6 +2,7 @@ package com.flowcortex.asset.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -103,6 +104,54 @@ class AssetRegistrationSweepTest {
         assertThatCode(sweep::run).doesNotThrowAnyException();
 
         verify(queue).cleanup(AssetRegistrationSweep.CLEANUP_BATCH);
+    }
+
+    @Test
+    void nameAndIntervalExposeJobMetadata() {
+        assertThat(sweep.name()).isEqualTo("asset.registration-sweep");
+        assertThat(sweep.interval()).isEqualTo(Duration.ofSeconds(120));
+    }
+
+    @Test
+    void processFailureOnOneRowDoesNotStopRemainingRows() {
+        List<RegistrationRow> due = rows(2);
+        when(queue.claimDue(AssetRegistrationSweep.DUE_BATCH)).thenReturn(due);
+        when(registry.process(due.get(0))).thenThrow(new IllegalStateException("boom"));
+
+        sweep.run();
+
+        verify(registry).process(due.get(1));
+        verify(queue).cleanup(AssetRegistrationSweep.CLEANUP_BATCH);
+    }
+
+    @Test
+    void claimFailureStillRunsCleanupAndRethrowsOriginal() {
+        RuntimeException claimError = new IllegalStateException("claim failed");
+        when(queue.claimDue(AssetRegistrationSweep.DUE_BATCH)).thenThrow(claimError);
+
+        assertThatThrownBy(sweep::run).isSameAs(claimError);
+        verify(queue).cleanup(AssetRegistrationSweep.CLEANUP_BATCH);
+    }
+
+    @Test
+    void cleanupFailureRethrowsWhenClaimSucceeded() {
+        RuntimeException cleanupError = new IllegalStateException("cleanup failed");
+        when(queue.claimDue(AssetRegistrationSweep.DUE_BATCH)).thenReturn(List.of());
+        when(queue.cleanup(AssetRegistrationSweep.CLEANUP_BATCH)).thenThrow(cleanupError);
+
+        assertThatThrownBy(sweep::run).isSameAs(cleanupError);
+    }
+
+    @Test
+    void cleanupFailureIsAddedAsSuppressedWhenClaimAlsoFailed() {
+        RuntimeException claimError = new IllegalStateException("claim failed");
+        RuntimeException cleanupError = new IllegalStateException("cleanup failed");
+        when(queue.claimDue(AssetRegistrationSweep.DUE_BATCH)).thenThrow(claimError);
+        when(queue.cleanup(AssetRegistrationSweep.CLEANUP_BATCH)).thenThrow(cleanupError);
+
+        assertThatThrownBy(sweep::run)
+                .isSameAs(claimError)
+                .satisfies(e -> assertThat(e.getSuppressed()).containsExactly(cleanupError));
     }
 
     private List<RegistrationRow> released() {

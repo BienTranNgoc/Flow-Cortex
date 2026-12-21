@@ -104,4 +104,42 @@ class GeminiEmbeddingClientTest {
         assertThat(output).contains("gemini.embed failed");
         server.verify();
     }
+
+    @Test
+    void handlesUnconfiguredBlankTextClippingTaskTypeAndMalformedBodies() {
+        assertThat(client.configured()).isTrue();
+        assertThat(client.embed(null, "RETRIEVAL_QUERY")).isEmpty();
+        assertThat(client.embed("   ", "RETRIEVAL_QUERY")).isEmpty();
+
+        GeminiEmbeddingClient unconfigured = new GeminiEmbeddingClient(
+                new GeminiProperties("", URI.create("https://llm.test/v1beta"),
+                        Duration.ofSeconds(5), Duration.ofSeconds(20), Duration.ofSeconds(20)),
+                builder.build());
+        assertThat(unconfigured.configured()).isFalse();
+        assertThat(unconfigured.embed("hello", null)).isEmpty();
+
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "0.5"), MediaType.APPLICATION_JSON));
+        assertThat(client.embed("a".repeat(8_500), null)).isPresent();
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+        assertThat(client.embed("text", "   ")).isEmpty();
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"embedding\":{\"values\":\"not-an-array\"}}", MediaType.APPLICATION_JSON));
+        assertThat(client.embed("text", "")).isEmpty();
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{bad-json", MediaType.APPLICATION_JSON));
+        assertThat(client.embed("text", "RETRIEVAL_DOCUMENT")).isEmpty();
+
+        server.verify();
+    }
 }

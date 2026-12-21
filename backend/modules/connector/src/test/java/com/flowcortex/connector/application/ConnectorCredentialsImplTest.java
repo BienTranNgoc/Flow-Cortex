@@ -214,4 +214,31 @@ class ConnectorCredentialsImplTest {
                 .doesNotContain("access-1", "refresh-1")
                 .contains("a");
     }
+
+    @Test
+    void readActiveReturnsConnectionAndLazyDecryptedTokensForActiveRowsOnly() {
+        ConnectorAuth activeRow = row(true, cipher.encrypt(MEMBER, PROVIDER, "access-1"), null, null);
+        when(repository.findByUserIdAndProvider(MEMBER, PROVIDER)).thenReturn(Optional.of(activeRow));
+
+        var active = credentials.readActive(MEMBER, PROVIDER);
+        assertThat(active).isPresent();
+        assertThat(active.get().connection().metadata()).isEmpty();
+        assertThat(active.get().tokens().open().accessToken()).isEqualTo("access-1");
+
+        ConnectorAuth inactiveRow = row(false, "x", null, "{}");
+        when(repository.findByUserIdAndProvider(MEMBER, "telegram")).thenReturn(Optional.of(inactiveRow));
+        assertThat(credentials.readActive(MEMBER, "telegram")).isEmpty();
+    }
+
+    @Test
+    void mergeMetadataSerializesPatchAndOptionalRequiresAndRejectsNullPatch() {
+        assertThatThrownBy(() -> credentials.mergeMetadata(MEMBER, PROVIDER, null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        when(repository.mergeMetadata(MEMBER, PROVIDER, "{\"a\":1}", null, NOW)).thenReturn(1);
+        assertThat(credentials.mergeMetadata(MEMBER, PROVIDER, Map.of("a", 1), null)).isTrue();
+
+        when(repository.mergeMetadata(MEMBER, PROVIDER, "{}", "{\"b\":2}", NOW)).thenReturn(0);
+        assertThat(credentials.mergeMetadata(MEMBER, PROVIDER, Map.of(), Map.of("b", 2))).isFalse();
+    }
 }
