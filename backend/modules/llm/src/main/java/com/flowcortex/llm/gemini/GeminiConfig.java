@@ -12,7 +12,10 @@ import com.flowcortex.llm.gateway.ModelPort;
 import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gateway.SlotGateway;
 import com.flowcortex.llm.gateway.SlotTelemetry;
+import com.flowcortex.llm.ollama.OllamaLlmClient;
 import com.flowcortex.llm.ollama.OllamaModelPort;
+import com.flowcortex.llm.ollama.OllamaProperties;
+import com.flowcortex.llm.ollama.VendorRoutingLlmClient;
 import com.flowcortex.llm.registry.ModelActivity;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
@@ -42,10 +45,13 @@ class GeminiConfig {
     }
 
     @Bean
-    LlmClient llmClient(GeminiProperties properties, HttpClient geminiHttpClient, MeterRegistry meters,
-            ObjectProvider<ObservationRegistry> observations) {
-        return new GeminiLlmClient(properties, GeminiAttempts.restClient(geminiHttpClient, properties.readTimeout()),
-                meters, observations.getIfAvailable(() -> ObservationRegistry.NOOP));
+    LlmClient llmClient(GeminiProperties properties, OllamaProperties ollamaProperties, HttpClient geminiHttpClient,
+            MeterRegistry meters, ObjectProvider<ObservationRegistry> observations) {
+        ObservationRegistry registry = observations.getIfAvailable(() -> ObservationRegistry.NOOP);
+        LlmClient gemini = new GeminiLlmClient(properties,
+                GeminiAttempts.restClient(geminiHttpClient, properties.readTimeout()), meters, registry);
+        return new VendorRoutingLlmClient(gemini,
+                OllamaLlmClient.create(ollamaProperties, geminiHttpClient, meters, registry));
     }
 
     @Bean
