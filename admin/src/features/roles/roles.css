@@ -139,6 +139,14 @@
   color: var(--admin-ink-2);
 }
 
+.roles-detail__code code {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-sm);
+  background: var(--admin-card-surface-2);
+  font-size: 0.85rem;
+}
+
 .roles-detail__code small {
   flex-basis: 100%;
   color: var(--admin-ink-4);
@@ -163,6 +171,7 @@
 }
 
 .roles-matrix__summary {
+  display: block;
   margin: 0 0 0.25rem;
   color: var(--admin-ink);
   font-weight: 600;

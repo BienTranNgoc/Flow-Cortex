@@ -251,9 +251,9 @@ export function AuditLogPage() {
             <p>{exportMessage}</p>
           </div>
         ) : (
-          <p className="cortex-admin-form-success audit-notice" role="status">
+          <output className="cortex-admin-form-success audit-notice">
             {exportMessage}
-          </p>
+          </output>
         ))}
 
       <div className="audit-workspace">
@@ -357,7 +357,7 @@ export function AuditLogPage() {
             </p>
           )}
           {facetsQuery.isError && (
-            <p className="audit-hint" role="status">
+            <output className="audit-hint">
               {t('audit.filters.facetsError')}{' '}
               <button
                 type="button"
@@ -366,7 +366,7 @@ export function AuditLogPage() {
               >
                 {t('audit.filters.facetsRetry')}
               </button>
-            </p>
+            </output>
           )}
           {filtered && (
             <div className="audit-active">

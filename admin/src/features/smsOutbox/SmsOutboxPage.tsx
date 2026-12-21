@@ -1,4 +1,5 @@
 import { ApiError } from '@flow-cortex/api-client';
+import { ArrowsClockwise } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { Timestamp } from '../../app/AdminList';
 import { PageHeading } from '../../app/PageHeading';
@@ -29,7 +30,8 @@ export function SmsOutboxPage() {
       <div className="cortex-admin-panel">
         <div className="cortex-admin-toolbar">
           <button type="button" className="cortex-admin-btn" onClick={() => query.refetch()}>
-            {t('common.shell.list.refresh')}
+            <ArrowsClockwise size={16} aria-hidden="true" />
+            <span>{t('common.shell.list.refresh')}</span>
           </button>
         </div>
 

@@ -10,8 +10,13 @@
   align-items: center;
   gap: 0.5rem 1.5rem;
   min-height: var(--admin-hit-min);
-  padding: 0.5rem 0;
+  padding: 0.65rem 0.75rem;
   border-bottom: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-sm);
+}
+
+.phone-verification-status__row:hover {
+  background: var(--admin-chrome-hover);
 }
 
 .phone-verification-status__row:last-child {

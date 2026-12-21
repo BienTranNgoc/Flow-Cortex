@@ -397,9 +397,9 @@ function RoleEditor({
       {canManage && <RbacRuntimeNotice runtime={runtime} />}
       {note && <p className="roles-detail__note">{note}</p>}
       {noticeText && (
-        <p role="status" className="cortex-admin-form-success">
+        <output className="cortex-admin-form-success">
           {noticeText}
-        </p>
+        </output>
       )}
       {refreshFailed && (
         <div className="cortex-admin-error roles-detail__banner" role="alert">

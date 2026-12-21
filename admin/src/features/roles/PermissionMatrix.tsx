@@ -88,9 +88,9 @@ export function PermissionMatrix({
 
   return (
     <div className="roles-matrix">
-      <p className="roles-matrix__summary" role="status">
+      <output className="roles-matrix__summary">
         {t('roles.matrix.summary', { selected, total: shown.length })}
-      </p>
+      </output>
       <p className="roles-matrix__legend">{t('roles.matrix.legend')}</p>
       <div
         className="roles-matrix__scroll"

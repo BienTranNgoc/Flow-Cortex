@@ -36,6 +36,32 @@ afterEach(() => {
 });
 
 describe('UsersPage', () => {
+  it('can return to the previous page while the next page is loading', async () => {
+    const firstPage = pageOf([ALICE], { total: 40 });
+    const calls = stubApi({
+      [ME_PATH]: { status: 200, body: ADMIN_ME },
+      [STATS_PATH]: STATS,
+      [LIST_PATH]: vi
+        .fn()
+        .mockReturnValue(firstPage)
+        .mockReturnValueOnce(firstPage)
+        .mockReturnValueOnce(new Promise(() => {})),
+    });
+    renderRoute('/users', '/users', <UsersPage />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await waitFor(() => {
+      expect(
+        calls.some(({ path, query }) => path === '/api/v1/users' && query.get('page') === '1'),
+      ).toBe(true);
+    });
+    expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('2');
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('1');
+  });
+
   it('editingAStaffRowsNameLeavesItsRoleUnchanged', async () => {
     const manager = {
       ...ALICE,

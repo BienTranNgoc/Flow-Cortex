@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../../app/PageHeading';
 import { can } from '../../app/permissions';
 import { usePageTitle } from '../../app/usePageTitle';
 import { activeLocale } from '../../lib/i18n';
@@ -339,13 +340,11 @@ export function OnboardingSamplePage() {
 
   return (
     <main>
-      <div className="cortex-admin-page-heading">
-        <div>
-          <p className="cortex-admin-eyebrow">{t('onboarding.eyebrow')}</p>
-          <h1>{t('onboarding.title')}</h1>
-          <p className="cortex-admin-page-description">{t('onboarding.description')}</p>
-        </div>
-      </div>
+      <PageHeading
+        eyebrow={t('onboarding.eyebrow')}
+        title={t('onboarding.title')}
+        description={t('onboarding.description')}
+      />
 
       {sampleQuery.isPending && (
         <div className="onboarding-sample-loading">
