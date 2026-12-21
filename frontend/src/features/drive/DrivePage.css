@@ -16,6 +16,10 @@
   padding-bottom: var(--sp-3);
 }
 
+.drive-page > .page-heading {
+  margin-bottom: 0;
+}
+
 .drive-page__tab {
   display: inline-flex;
   align-items: center;

@@ -95,7 +95,9 @@
     "topWorkflows": "Quy trình dùng nhiều nhất",
     "topNone": "Không có lượt chạy nào trong khoảng này.",
     "topLine": "{{runs}} lượt chạy",
-    "topAverage": "{{amount}} tín dụng mỗi lượt"
+    "topAverage": "{{amount}} tín dụng mỗi lượt",
+    "successRate": "Tỉ lệ thành công",
+    "details": "Chi tiết sử dụng"
   },
   "tray": {
     "button": "Lượt chạy",
@@ -108,5 +110,18 @@
     "viewAll": "Xem tất cả lượt chạy",
     "loadError": "Không tải được các lượt chạy của bạn.",
     "retry": "Thử lại"
+  },
+  "hub": {
+    "title": "Lượt chạy & Vận hành",
+    "lede": "Theo dõi tiến độ, duyệt lượt chạy và quản lý lịch chạy tự động.",
+    "navigation": "Điều hướng lượt chạy",
+    "all": "Tất cả lượt chạy",
+    "approval": "Cần duyệt"
+  },
+  "columns": {
+    "run": "Tên lượt chạy và kết quả",
+    "timing": "Thời gian và thời lượng",
+    "credits": "Credits",
+    "actions": "Thao tác"
   }
 }

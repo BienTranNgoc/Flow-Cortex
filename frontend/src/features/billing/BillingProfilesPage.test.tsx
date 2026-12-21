@@ -35,6 +35,9 @@ describe('BillingProfilesPage', () => {
     await settled(queryClient);
 
     expect(await screen.findByText(/no invoice details yet/i)).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Billing sections' }));
+    expect(tabs.getByRole('link', { name: 'Payment history' })).toHaveAttribute('href', '/billing/transactions');
+    expect(tabs.getByRole('link', { name: /invoice details/i })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Add invoice details' })).toBeInTheDocument();
   });
 

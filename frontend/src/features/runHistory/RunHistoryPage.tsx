@@ -1,13 +1,12 @@
 import { ApiError } from '@flow-cortex/api-client';
 import type { RunHistoryRowResponse } from '@flow-cortex/api-client';
-import { DotsThreeVertical, Star } from '@phosphor-icons/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DotsThreeVertical, DownloadSimple, Star } from '@phosphor-icons/react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { PageHeading } from '../../app/PageHeading';
+import { PageContainer } from '../../app/layout/PageContainer';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
-import { useFeatures } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
@@ -15,6 +14,7 @@ import { DeleteRunDialog } from './DeleteRunDialog';
 import { downloadRunsCsv } from './downloadRunsCsv';
 import { RenameRunDialog } from './RenameRunDialog';
 import { RunResultSummary } from './RunResultSummary';
+import { RunsHubHeader } from './RunsHubHeader';
 import { formatSpan, formatStart, runName } from './runDisplay';
 import {
   canDeleteRun,
@@ -101,24 +101,22 @@ function RowMenu({ run, onRename, onDelete }: Readonly<RowMenuProps>) {
     items[(at + step + items.length) % items.length]?.focus();
   };
 
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      move(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      move(-1);
+    }
+  };
+
   return (
-    <div
-      ref={rootRef}
-      className="run-menu"
-      onKeyDown={(event) => {
-        if (!open) return;
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          close();
-        } else if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          move(1);
-        } else if (event.key === 'ArrowUp') {
-          event.preventDefault();
-          move(-1);
-        }
-      }}
-    >
+    <div ref={rootRef} className="run-menu">
       <button
         ref={buttonRef}
         type="button"
@@ -128,11 +126,18 @@ function RowMenu({ run, onRename, onDelete }: Readonly<RowMenuProps>) {
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={handleKeyDown}
       >
         <DotsThreeVertical size={20} weight="bold" aria-hidden="true" />
       </button>
       {open && (
-        <div id={menuId} role="menu" className="run-menu__list">
+        <div
+          id={menuId}
+          role="menu"
+          tabIndex={-1}
+          className="run-menu__list"
+          onKeyDown={handleKeyDown}
+        >
           <button
             type="button"
             role="menuitem"
@@ -172,7 +177,6 @@ function problemKey(error: unknown, failedKey: string, stillActiveKey?: string):
 export function RunHistoryPage() {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const schedulesOn = useFeatures().schedules;
   const [search, setSearch] = useSearchParams();
   const filters = useMemo(() => parse(search), [search]);
   const listQuery = useRunHistoryQuery(filters);
@@ -207,7 +211,7 @@ export function RunHistoryPage() {
 
   // A delete can empty the last page: land on the new last one rather than on "nothing".
   useEffect(() => {
-    if (page && page.items.length === 0 && page.total > 0 && filters.page > lastPage) {
+    if (page?.items.length === 0 && page.total > 0 && filters.page > lastPage) {
       setSearch(serialize({ ...filters, page: lastPage }), { replace: true });
     }
   }, [page, lastPage, filters, setSearch]);
@@ -253,37 +257,47 @@ export function RunHistoryPage() {
         })
       : null;
 
-  return (
-    <div className="run-history">
-      <PageHeading
-        title={t('runHistory.page.title')}
-        lede={t('runHistory.page.lede')}
-        actions={
-          <>
-            {schedulesOn && (
-              <Link className="cortex-btn cortex-btn--ghost" to="/runs/schedules">
-                {t('schedules.link.schedules')}
-              </Link>
-            )}
-            <Link className="cortex-btn cortex-btn--ghost" to="/runs/batches">
-              {t('batches.page.link')}
-            </Link>
-            <button
-              type="button"
-              className="cortex-btn cortex-btn--ghost"
-              aria-disabled={exportState.kind === 'busy'}
-              aria-busy={exportState.kind === 'busy'}
-              onClick={() => {
-                if (exportState.kind !== 'busy') void startExport();
-              }}
-            >
-              {exportState.kind === 'busy'
-                ? t('runHistory.export.busy')
-                : t('runHistory.export.button')}
-            </button>
-          </>
-        }
+  function renderListPlaceholder() {
+    if (listQuery.isError && !page) {
+      return (
+        <StatusBlock
+          kind="error"
+          message={t('runHistory.page.loadError')}
+          action={{
+            label: t('runHistory.page.retry'),
+            onClick: () => void listQuery.refetch(),
+          }}
+        />
+      );
+    }
+    if (!page) return <Skeleton shape="row" count={5} />;
+
+    if (hasFilters(filters)) {
+      return (
+        <StatusBlock
+          kind="empty"
+          message={t('runHistory.page.emptyNoMatch')}
+          action={{
+            label: t('runHistory.page.emptyNoMatchAction'),
+            onClick: () => setSearch(new URLSearchParams()),
+          }}
+        />
+      );
+    }
+
+    return (
+      <StatusBlock
+        kind="empty"
+        message={t('runHistory.page.emptyNone')}
+        action={{ label: t('runHistory.page.emptyNoneAction'), to: '/workflows' }}
       />
+    );
+  }
+
+  return (
+    <PageContainer variant="directory" className="run-history">
+      <RunsHubHeader page="runs" />
+      <UsageCard />
 
       {exportState.kind === 'failed' && (
         <p className="run-history__notice run-history__notice--error" role="alert">
@@ -291,9 +305,9 @@ export function RunHistoryPage() {
         </p>
       )}
       {exportNote && (
-        <p className="run-history__notice" role="status">
+        <output className="run-history__notice">
           {exportNote}
-        </p>
+        </output>
       )}
       {starFailed && (
         <p className="run-history__notice run-history__notice--error" role="alert">
@@ -301,151 +315,121 @@ export function RunHistoryPage() {
         </p>
       )}
 
-      <div className="run-history__body">
-        <div className="run-history__main">
-          <form
-            className="run-history__filters"
-            aria-label={t('runHistory.filters.legend')}
-            onSubmit={(event) => event.preventDefault()}
+      <form
+        className="page-toolbar runs-hub-toolbar run-history__filters"
+        aria-label={t('runHistory.filters.legend')}
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <label className="run-history__field">
+          <span>{t('runHistory.filters.status')}</span>
+          <select
+            value={filters.status ?? ''}
+            onChange={(event) =>
+              change({ status: (event.target.value || undefined) as RunStatus | undefined })
+            }
           >
-            <label className="run-history__field">
-              <span>{t('runHistory.filters.status')}</span>
-              <select
-                value={filters.status ?? ''}
-                onChange={(event) =>
-                  change({ status: (event.target.value || undefined) as RunStatus | undefined })
-                }
-              >
-                <option value="">{t('runHistory.filters.statusAll')}</option>
-                {STATUS_OPTIONS.map((status) => (
-                  <option key={status} value={status}>
-                    {t(`runHistory.status.${status}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="run-history__field">
-              <span>{t('runHistory.filters.workflow')}</span>
-              <select
-                value={filters.workflowId ?? ''}
-                onChange={(event) => change({ workflowId: event.target.value || undefined })}
-              >
-                <option value="">{t('runHistory.filters.workflowAll')}</option>
-                {selectedMissing && (
-                  <option value={filters.workflowId}>{filters.workflowId}</option>
-                )}
-                {workflows.map((workflow) => (
-                  <option key={workflow.id} value={workflow.id}>
-                    {workflow.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="run-history__field">
-              <span>{t('runHistory.filters.from')}</span>
-              <input
-                type="date"
-                value={filters.from ?? ''}
-                onChange={(event) => change({ from: event.target.value || undefined })}
-              />
-            </label>
-            <label className="run-history__field">
-              <span>{t('runHistory.filters.to')}</span>
-              <input
-                type="date"
-                value={filters.to ?? ''}
-                min={filters.from}
-                onChange={(event) => change({ to: event.target.value || undefined })}
-              />
-            </label>
-            <button
-              type="button"
-              className="run-history__toggle"
-              aria-pressed={filters.favorite}
-              onClick={() => change({ favorite: !filters.favorite })}
-            >
-              <Star size={16} weight={filters.favorite ? 'fill' : 'regular'} aria-hidden="true" />
-              {t('runHistory.filters.favorites')}
-            </button>
-          </form>
+            <option value="">{t('runHistory.filters.statusAll')}</option>
+            {STATUS_OPTIONS.map((status) => (
+              <option key={status} value={status}>
+                {t(`runHistory.status.${status}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="run-history__field">
+          <span>{t('runHistory.filters.workflow')}</span>
+          <select
+            value={filters.workflowId ?? ''}
+            onChange={(event) => change({ workflowId: event.target.value || undefined })}
+          >
+            <option value="">{t('runHistory.filters.workflowAll')}</option>
+            {selectedMissing && <option value={filters.workflowId}>{filters.workflowId}</option>}
+            {workflows.map((workflow) => (
+              <option key={workflow.id} value={workflow.id}>
+                {workflow.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="run-history__field">
+          <span>{t('runHistory.filters.from')}</span>
+          <input
+            type="date"
+            value={filters.from ?? ''}
+            onChange={(event) => change({ from: event.target.value || undefined })}
+          />
+        </label>
+        <label className="run-history__field">
+          <span>{t('runHistory.filters.to')}</span>
+          <input
+            type="date"
+            value={filters.to ?? ''}
+            min={filters.from}
+            onChange={(event) => change({ to: event.target.value || undefined })}
+          />
+        </label>
+        <div className="page-toolbar__actions">
+          <button
+            type="button"
+            className="cortex-btn cortex-btn--ghost run-history__toggle"
+            aria-pressed={filters.favorite}
+            onClick={() => change({ favorite: !filters.favorite })}
+          >
+            <Star size={16} weight={filters.favorite ? 'fill' : 'regular'} aria-hidden="true" />
+            {t('runHistory.filters.favorites')}
+          </button>
+          <button
+            type="button"
+            className="cortex-btn cortex-btn--ghost run-history__export"
+            aria-disabled={exportState.kind === 'busy'}
+            aria-busy={exportState.kind === 'busy'}
+            onClick={() => {
+              if (exportState.kind !== 'busy') void startExport();
+            }}
+          >
+            <DownloadSimple size={16} aria-hidden="true" />
+            {t(exportState.kind === 'busy' ? 'runHistory.export.busy' : 'runHistory.export.button')}
+          </button>
+        </div>
+      </form>
 
-          <section
-            className="run-history__list-section"
-            aria-label={t('runHistory.page.listLabel')}
-            aria-busy={listQuery.isFetching}
-          >
-            {listQuery.isError && !page ? (
-              <StatusBlock
-                kind="error"
-                message={t('runHistory.page.loadError')}
-                action={{
-                  label: t('runHistory.page.retry'),
-                  onClick: () => void listQuery.refetch(),
-                }}
-              />
-            ) : !page ? (
-              <Skeleton shape="row" count={5} />
-            ) : page.items.length === 0 ? (
-              hasFilters(filters) ? (
-                <StatusBlock
-                  kind="empty"
-                  message={t('runHistory.page.emptyNoMatch')}
-                  action={{
-                    label: t('runHistory.page.emptyNoMatchAction'),
-                    onClick: () => setSearch(new URLSearchParams()),
-                  }}
-                />
-              ) : (
-                <StatusBlock
-                  kind="empty"
-                  message={t('runHistory.page.emptyNone')}
-                  action={{ label: t('runHistory.page.emptyNoneAction'), to: '/workflows' }}
-                />
-              )
-            ) : (
-              <ul className="run-history__list">
+      <section
+        className="run-history__list-section"
+        aria-label={t('runHistory.page.listLabel')}
+        aria-busy={listQuery.isFetching}
+      >
+        {page && page.items.length > 0 ? (
+          <div className="page-table-wrap run-history__table-wrap">
+            <table
+              className="page-table run-history__table"
+              role="table"
+              aria-label={t('runHistory.page.listLabel')}
+            >
+              <thead>
+                <tr role="row">
+                  <th role="columnheader" scope="col" colSpan={2}>
+                    {t('runHistory.columns.run')}
+                  </th>
+                  <th role="columnheader" scope="col">
+                    {t('runHistory.filters.status')}
+                  </th>
+                  <th role="columnheader" scope="col">
+                    {t('runHistory.columns.timing')}
+                  </th>
+                  <th role="columnheader" scope="col" className="run-row__credits">
+                    {t('runHistory.columns.credits')}
+                  </th>
+                  <th role="columnheader" scope="col" className="run-row__actions">
+                    {t('runHistory.columns.actions')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
                 {page.items.map((run) => {
                   const name = runName(run);
                   return (
-                    <li key={run.id} className="run-row">
-                      <div className="run-row__main">
-                        <div className="run-row__titles">
-                          <Link
-                            to={`/runs/${run.id}`}
-                            className="run-row__name"
-                            aria-label={t('runHistory.row.open', { name })}
-                          >
-                            {name}
-                          </Link>
-                          {run.title?.trim() && (
-                            <span className="run-row__workflow">{run.workflowName}</span>
-                          )}
-                        </div>
-                        <RunResultSummary result={resultsByRun.get(run.id)} />
-                      </div>
-                      <span className={`run-pill run-pill--${STATUS_TONE[run.status]}`}>
-                        {t(`runHistory.status.${run.status}`)}
-                      </span>
-                      <div className="run-row__meta">
-                        <span>
-                          {t('runHistory.row.started', { time: formatStart(run.startedAt) })}
-                        </span>
-                        {run.durationSeconds !== undefined && (
-                          <span>
-                            {t('runHistory.row.duration', {
-                              duration: formatSpan(run.durationSeconds, t),
-                            })}
-                          </span>
-                        )}
-                        {run.creditsCharged !== undefined && (
-                          <span>
-                            {t('runHistory.row.credits', {
-                              amount: formatCredits(run.creditsCharged, locale),
-                            })}
-                          </span>
-                        )}
-                      </div>
-                      <div className="run-row__actions">
+                    <tr key={run.id} className="run-row" role="row">
+                      <td className="run-row__favorite">
                         <button
                           type="button"
                           className="run-row__star"
@@ -462,6 +446,47 @@ export function RunHistoryPage() {
                             aria-hidden="true"
                           />
                         </button>
+                      </td>
+                      <td className="run-row__main">
+                        <div className="run-row__titles">
+                          <Link
+                            to={`/runs/${run.id}`}
+                            className="run-row__name"
+                            aria-label={t('runHistory.row.open', { name })}
+                          >
+                            {name}
+                          </Link>
+                          {run.title?.trim() && (
+                            <span className="run-row__workflow">{run.workflowName}</span>
+                          )}
+                        </div>
+                        <RunResultSummary result={resultsByRun.get(run.id)} />
+                      </td>
+                      <td className="run-row__status">
+                        <span className={`run-pill run-pill--${STATUS_TONE[run.status]}`}>
+                          {t(`runHistory.status.${run.status}`)}
+                        </span>
+                      </td>
+                      <td className="run-row__timing">
+                        <span>
+                          {t('runHistory.row.started', { time: formatStart(run.startedAt) })}
+                        </span>
+                        {run.durationSeconds != null && (
+                          <span>
+                            {t('runHistory.row.duration', {
+                              duration: formatSpan(run.durationSeconds, t),
+                            })}
+                          </span>
+                        )}
+                      </td>
+                      <td className="run-row__credits">
+                        {run.creditsCharged == null
+                          ? '—'
+                          : t('runHistory.row.credits', {
+                              amount: formatCredits(run.creditsCharged, locale),
+                            })}
+                      </td>
+                      <td className="run-row__actions">
                         <RowMenu
                           run={run}
                           onRename={() => {
@@ -473,45 +498,45 @@ export function RunHistoryPage() {
                             setDeleting(run);
                           }}
                         />
-                      </div>
-                    </li>
+                      </td>
+                    </tr>
                   );
                 })}
-              </ul>
-            )}
-          </section>
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          renderListPlaceholder()
+        )}
+      </section>
 
-          {page && page.total > 0 && (
-            <nav className="run-history__pager" aria-label={t('runHistory.pager.label')}>
-              <span className="run-history__total">
-                {t('runHistory.page.total', { n: formatNumber(page.total, locale) })}
-              </span>
-              <button
-                type="button"
-                disabled={filters.page <= 1}
-                onClick={() => setSearch(serialize({ ...filters, page: filters.page - 1 }))}
-              >
-                {t('runHistory.pager.previous')}
-              </button>
-              <span aria-live="polite">
-                {t('runHistory.pager.position', {
-                  page: formatNumber(Math.min(filters.page, lastPage), locale),
-                  pages: formatNumber(lastPage, locale),
-                })}
-              </span>
-              <button
-                type="button"
-                disabled={filters.page >= lastPage}
-                onClick={() => setSearch(serialize({ ...filters, page: filters.page + 1 }))}
-              >
-                {t('runHistory.pager.next')}
-              </button>
-            </nav>
-          )}
-        </div>
-
-        <UsageCard />
-      </div>
+      {page && page.total > 0 && (
+        <nav className="run-history__pager" aria-label={t('runHistory.pager.label')}>
+          <span className="run-history__total">
+            {t('runHistory.page.total', { n: formatNumber(page.total, locale) })}
+          </span>
+          <button
+            type="button"
+            disabled={filters.page <= 1}
+            onClick={() => setSearch(serialize({ ...filters, page: filters.page - 1 }))}
+          >
+            {t('runHistory.pager.previous')}
+          </button>
+          <span aria-live="polite">
+            {t('runHistory.pager.position', {
+              page: formatNumber(Math.min(filters.page, lastPage), locale),
+              pages: formatNumber(lastPage, locale),
+            })}
+          </span>
+          <button
+            type="button"
+            disabled={filters.page >= lastPage}
+            onClick={() => setSearch(serialize({ ...filters, page: filters.page + 1 }))}
+          >
+            {t('runHistory.pager.next')}
+          </button>
+        </nav>
+      )}
 
       <RenameRunDialog
         open={renaming !== null}
@@ -538,6 +563,6 @@ export function RunHistoryPage() {
           deleteRun.mutate(deleting.id, { onSuccess: () => setDeleting(null) });
         }}
       />
-    </div>
+    </PageContainer>
   );
 }

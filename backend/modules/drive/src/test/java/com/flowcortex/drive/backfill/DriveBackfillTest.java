@@ -179,4 +179,44 @@ class DriveBackfillTest {
 
         verifyNoInteractions(backfills);
     }
+
+    @Test
+    void applyIgnoresEmptyOutcomeAndAccumulatesMultipleRunsPerSpace() {
+        completedRuns(firstRun, secondRun);
+        when(population.populate(firstRun)).thenReturn(Optional.empty());
+        when(population.populate(secondRun))
+                .thenReturn(Optional.of(new MemoryPopulation.Outcome(spaceId, ownerId, 2, 0, 0)));
+
+        assertThat(backfill.run("apply", false)).isEqualTo(BackfillReconciler.EXIT_OK);
+
+        verify(backfills).recordApply(spaceId, ownerId, 1, 2);
+    }
+
+    @Test
+    void dryRunSkipsAlreadyStoredKeysAndMissingCompletedRun() {
+        completedRuns(firstRun, secondRun);
+        RunResultView view = textRun(firstRun);
+        when(runResults.completedRun(secondRun)).thenReturn(Optional.empty());
+        when(memory.keysBySpace(List.of(firstRun)))
+                .thenReturn(Map.of(spaceId, new SpaceKeys(ownerId, keysOf(view))));
+
+        assertThat(backfill.run("dry-run", false)).isEqualTo(BackfillReconciler.EXIT_OK);
+
+        verifyNoInteractions(population, backfills);
+    }
+
+    @Test
+    void reconcileMergesMismatchesForTheSameSpaceAcrossMultipleBatches() {
+        when(runResults.completedRunIds(isNull(), eq(DriveBackfill.BATCH_SIZE))).thenReturn(List.of(firstRun));
+        when(runResults.completedRunIds(eq(firstRun), eq(DriveBackfill.BATCH_SIZE))).thenReturn(List.of(secondRun));
+        when(runResults.completedRunIds(eq(secondRun), eq(DriveBackfill.BATCH_SIZE))).thenReturn(List.of());
+        textRun(firstRun);
+        textRun(secondRun);
+        when(memory.keysBySpace(List.of(firstRun))).thenReturn(Map.of());
+        when(memory.keysBySpace(List.of(secondRun))).thenReturn(Map.of());
+
+        assertThat(backfill.run("reconcile", true)).isEqualTo(BackfillReconciler.EXIT_MISMATCH);
+
+        verify(backfills).saveReconcile(spaceId, ownerId, false);
+    }
 }

@@ -1,4 +1,4 @@
-import { reachableItems } from '../../app/nav';
+import { reachableItems } from '../../app/shell/nav';
 import { ADMIN_ME, staffMe } from '../../test/fakeApi';
 
 describe('payment settings navigation entry', () => {

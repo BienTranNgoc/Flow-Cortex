@@ -1,35 +1,35 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { PageHeading } from '../../app/PageHeading';
+import { useOutletContext } from 'react-router-dom';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
-import {
-  PREFERENCE_FIELDS,
-  usePreferencesQuery,
-  useUpdatePreferences,
-  type PreferenceField,
-} from './usePreferences';
+import type { NotificationPreferencesOutlet } from './NotificationPreferencesLayout';
+import { NotificationsHeader } from './NotificationsHeader';
+import { PREFERENCE_FIELDS, type PreferenceField } from './usePreferences';
 import './NotificationPreferencesPage.css';
 
-/** The member's in-app and email choices; each change is saved as soon as it is made. */
 export function NotificationPreferencesPage() {
+  return (
+    <div className="notifications-page">
+      <NotificationsHeader />
+      <NotificationPreferencesPanel />
+    </div>
+  );
+}
+
+export function NotificationPreferencesPanel({ quick = false }: Readonly<{ quick?: boolean }>) {
   const { t } = useTranslation();
   const idBase = useId();
-  const query = usePreferencesQuery();
-  const update = useUpdatePreferences();
+  const { query, update } = useOutletContext<NotificationPreferencesOutlet>();
 
   return (
-    <div className="notification-preferences">
-      <PageHeading
-        title={t('notifications.preferences.title')}
-        lede={t('notifications.preferences.lede')}
-        actions={
-          <Link to="/notifications" className="action-link">
-            {t('notifications.preferences.back')}
-          </Link>
-        }
-      />
+    <section className="notification-preferences page-card" aria-labelledby={`${idBase}-title`}>
+      <h2 id={`${idBase}-title`} className="page-section__title">
+        {t(quick ? 'notifications.preferences.quickTitle' : 'notifications.preferences.title')}
+      </h2>
+      <p className="notification-preferences__lede">
+        {t(quick ? 'notifications.preferences.quickLede' : 'notifications.preferences.lede')}
+      </p>
 
       {query.isLoading && <Skeleton shape="row" count={3} />}
       {query.isError && !query.data && (
@@ -78,6 +78,6 @@ export function NotificationPreferencesPage() {
           {t('notifications.preferences.saveError')}
         </p>
       )}
-    </div>
+    </section>
   );
 }

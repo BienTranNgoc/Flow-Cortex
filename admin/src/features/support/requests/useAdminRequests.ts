@@ -51,9 +51,9 @@ export interface RequestFilter {
 
 /** Drops the absent keys: the generated params type rejects an explicit `undefined`. */
 function definedOnly<T extends object>(params: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
-  return Object.fromEntries(
-    Object.entries(params).filter(([, value]) => value !== undefined),
-  ) as { [K in keyof T]?: Exclude<T[K], undefined> };
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
 }
 
 /** One page of requests; the previous page stays visible while the next loads. */
@@ -81,12 +81,13 @@ export function useRequestFacets(filter: RequestFilter) {
  * Overdue and due-soon counts under the inbox filters. The `sla` choice, sort and page are left
  * out, so the counts stay put while the admin narrows the list to at-risk rows.
  */
-export function useSlaSummary(filter: RequestFilter) {
+export function useSlaSummary(filter: RequestFilter, enabled = true) {
   const { page: _page, sort: _sort, sla: _sla, ...rest } = filter;
   const params = definedOnly(rest);
   return useQuery({
     queryKey: [...REQUESTS_KEY, 'sla-summary', params],
     queryFn: () => unwrapSupport(getAdminSupportSlaSummary(params, authHeaders())),
+    enabled,
   });
 }
 

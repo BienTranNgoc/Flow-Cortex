@@ -6,6 +6,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import {
   authHeaders,
   deleteRun,
@@ -21,6 +22,8 @@ import {
 import type { RunResultResponse, UpdateRunRequest } from '@flow-cortex/api-client';
 import {
   RESULTS_POLL_INTERVAL_MS,
+  TRAY_IDLE_INTERVAL_MS,
+  TRAY_LIVE_INTERVAL_MS,
   overrideResults,
   pendingRunIds,
   resultsRefetchInterval,
@@ -34,6 +37,7 @@ import {
 export const RUN_HISTORY_PAGE_SIZE = 20;
 
 const ROOT_KEY = ['run-history'] as const;
+const runCountSchema = z.number().int().nonnegative();
 
 /** Below the 15-minute presign TTL, so a list refetch does not re-sign the thumbnails and miss the browser cache. */
 const RESULTS_STALE_MS = 5 * 60_000;
@@ -44,6 +48,20 @@ export function useRunHistoryQuery(filters: RunHistoryFilters) {
     queryKey: [...ROOT_KEY, 'list', params],
     queryFn: () => unwrap(listRuns(params, authHeaders())),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function usePendingApprovalCount() {
+  const signedIn = useAuthToken() !== null;
+  const params = toListParams({ status: 'waiting_approval', favorite: false, page: 1 }, 1);
+  return useQuery({
+    queryKey: [...ROOT_KEY, 'pending-approval-count'],
+    queryFn: async () => runCountSchema.parse((await unwrap(listRuns(params, authHeaders()))).total),
+    enabled: signedIn,
+    staleTime: TRAY_LIVE_INTERVAL_MS,
+    refetchInterval: (query) =>
+      (query.state.data ?? 0) > 0 ? TRAY_LIVE_INTERVAL_MS : TRAY_IDLE_INTERVAL_MS,
+    refetchOnWindowFocus: true,
   });
 }
 

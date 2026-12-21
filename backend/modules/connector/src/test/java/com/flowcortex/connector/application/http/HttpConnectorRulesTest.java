@@ -334,4 +334,57 @@ class HttpConnectorRulesTest {
         assertThat(HttpConnectorRules.cap("x", true).truncated()).isTrue();
         assertThat(HttpConnectorRules.cap(null, false).text()).isEmpty();
     }
+
+    @Test
+    void edgeBranchesInConnectionExtraHeadersPrepareAndSecret() {
+        assertThatThrownBy(() -> HttpConnectorRules.connection(BASE, null, "t", null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertInvalid(() -> HttpConnectorRules.connection(BASE, "header", "t", null, null),
+                "connector.http.headerNameRequired");
+        assertInvalid(() -> HttpConnectorRules.connection(BASE, "query", "t", null, "  "),
+                "connector.http.paramNameRequired");
+
+        assertThat(HttpConnectorRules.extraHeaders(null, BEARER)).isEmpty();
+        assertThat(HttpConnectorRules.extraHeaders(Map.of("X-Tab", "a\tb"), BEARER)).containsEntry("X-Tab", "a\tb");
+        assertInvalid(() -> HttpConnectorRules.extraHeaders(Map.of("X-Del", "a\u007fb"), BEARER),
+                "connector.http.headerNotAllowed");
+        assertInvalid(() -> HttpConnectorRules.extraHeaders(Map.of("X-Uni", "a\u0100b"), BEARER),
+                "connector.http.headerNotAllowed");
+
+        Map<String, String> duplicateCase = new LinkedHashMap<>();
+        duplicateCase.put("X-Dup", "1");
+        duplicateCase.put("x-dup", "2");
+        assertInvalid(() -> HttpConnectorRules.extraHeaders(duplicateCase, BEARER), "connector.http.headerNotAllowed");
+
+        Map<String, String> nullKey = new LinkedHashMap<>();
+        nullKey.put(null, "1");
+        assertInvalid(() -> HttpConnectorRules.extraHeaders(nullKey, BEARER), "connector.http.headerNotAllowed");
+
+        Map<String, String> nullValue = new LinkedHashMap<>();
+        nullValue.put("X-A", null);
+        assertInvalid(() -> HttpConnectorRules.extraHeaders(nullValue, BEARER), "connector.http.headerNotAllowed");
+
+        assertInvalid(() -> HttpConnectorRules.prepare(BEARER, secret("t"),
+                call("GET", BASE + "/x", nullKey, null)), "connector.http.headerNotAllowed");
+        assertInvalid(() -> HttpConnectorRules.prepare(BEARER, secret("t"),
+                call("GET", BASE + "/x", nullValue, null)), "connector.http.headerNotAllowed");
+
+        Prepared withFragment = HttpConnectorRules.prepare(QUERY, secret("t"),
+                call("GET", BASE + "/x?#frag", null, null));
+        assertThat(withFragment.uri()).hasToString(BASE + "/x?api_key=t");
+
+        Prepared withFlagParam = HttpConnectorRules.prepare(QUERY, secret("t"),
+                call("GET", BASE + "/x?flag&other=1", null, null));
+        assertThat(withFlagParam.uri()).hasToString(BASE + "/x?flag&other=1&api_key=t");
+
+        assertThat(HttpConnectorRules.names("not-a-list")).isEmpty();
+
+        assertThatThrownBy(() -> HttpSecret.decode("null"))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.CREDENTIAL_UNREADABLE));
+        assertThatThrownBy(() -> HttpSecret.decode("{\"token\":\"\"}"))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.reason()).isEqualTo(Reason.CREDENTIAL_UNREADABLE));
+        assertThat(HttpSecret.decode("{\"token\":\"tok\"}").extraHeaders()).isEmpty();
+    }
 }

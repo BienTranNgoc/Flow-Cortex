@@ -166,6 +166,21 @@ class LegalDocSectionTest {
         assertThat(section.blankRequiredTexts(valid())).isEmpty();
     }
 
+    @Test
+    void handlesNullAndNonStringFieldsDuringValidationAndCompleteness() {
+        ObjectNode nullFields = valid();
+        nullFields.putNull("docVersion");
+        nullFields.putNull("effectiveDate");
+        assertThat(validate(nullFields)).containsExactly(
+                new FieldError("docVersion", FieldError.REQUIRED),
+                new FieldError("effectiveDate", FieldError.REQUIRED));
+
+        ObjectNode blankCheck = valid();
+        blankCheck.remove("docVersion");
+        blankCheck.put("effectiveDate", 20261201);
+        assertThat(section.blankRequiredTexts(blankCheck)).containsExactly("docVersion", "effectiveDate");
+    }
+
     private static JsonNode seo() {
         ObjectNode seo = JSON.createObjectNode();
         seo.set("title", text("Tiêu đề", "Title"));

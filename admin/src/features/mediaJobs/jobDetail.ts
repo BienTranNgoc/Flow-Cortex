@@ -14,9 +14,18 @@ export type JobDetail =
       marker: boolean;
     };
 
-// The API sends null for a deadline an older row never had.
-const passed = (deadline: string | null | undefined, now: number) =>
-  deadline != null && Date.parse(deadline) < now;
+export function effectiveJobDeadline(job: MediaJobResponse) {
+  if (!job.pickedUpAt) {
+    return { at: job.queueDeadline ?? undefined, reason: 'queueTimeoutPending' } as const;
+  }
+  if (
+    job.runDeadline &&
+    (!job.leaseUntil || Date.parse(job.runDeadline) < Date.parse(job.leaseUntil))
+  ) {
+    return { at: job.runDeadline, reason: 'runTimeoutPending' } as const;
+  }
+  return { at: job.leaseUntil ?? undefined, reason: 'leaseExpired' } as const;
+}
 
 /**
  * What an operator needs to know about a step beyond its status. Mirrors the backend reaper's rule
@@ -33,25 +42,12 @@ export function jobDetail(job: MediaJobResponse, now: number): JobDetail {
   if (job.status !== 'running') {
     return { text: '—', marker: false };
   }
-  if (!job.pickedUpAt) {
-    return passed(job.queueDeadline, now)
-      ? { labelKey: 'mediaJobs.detail.queueTimeoutPending', marker: true }
-      : { labelKey: 'mediaJobs.detail.waiting', marker: false };
+  const deadline = effectiveJobDeadline(job);
+  if (deadline.at && Date.parse(deadline.at) < now) {
+    return { labelKey: `mediaJobs.detail.${deadline.reason}`, marker: true };
   }
-  const leasePassed = passed(job.leaseUntil, now);
-  const runPassed = passed(job.runDeadline, now);
-  if (leasePassed && runPassed) {
-    const runFirst = Date.parse(job.runDeadline as string) < Date.parse(job.leaseUntil as string);
-    return {
-      labelKey: runFirst ? 'mediaJobs.detail.runTimeoutPending' : 'mediaJobs.detail.leaseExpired',
-      marker: true,
-    };
-  }
-  if (leasePassed) {
-    return { labelKey: 'mediaJobs.detail.leaseExpired', marker: true };
-  }
-  if (runPassed) {
-    return { labelKey: 'mediaJobs.detail.runTimeoutPending', marker: true };
-  }
-  return { labelKey: 'mediaJobs.detail.running', marker: false };
+  return {
+    labelKey: job.pickedUpAt ? 'mediaJobs.detail.running' : 'mediaJobs.detail.waiting',
+    marker: false,
+  };
 }

@@ -85,4 +85,52 @@ class CvRagRetrieverTest {
         List<ScoredJob> ranked = CvRagRetriever.rank(threeGood, q, "Dev", "Middle", List.of(), "Hanoi", 5);
         assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isTrue();
     }
+
+    @Test
+    void cosineSimilarityCoversNullEmptyAndZeroNormEdgeCases() {
+        assertThat(CvRagRetriever.cosineSimilarity(new float[]{1f}, null)).isEqualTo(0.0);
+        assertThat(CvRagRetriever.cosineSimilarity(new float[]{}, new float[]{})).isEqualTo(0.0);
+        assertThat(CvRagRetriever.cosineSimilarity(new float[]{1f, 0f}, new float[]{0f, 0f})).isEqualTo(0.0);
+    }
+
+    @Test
+    void jobDocumentTextAndCandidateQueryTextHandleBlankAndLongFields() {
+        JobPosting minimal = new JobPosting("Src", "m1", "Backend Dev", "", "", "", "",
+                List.of(), "", "https://example.com/m1", NOW, null);
+        assertThat(CvRagRetriever.jobDocumentText(minimal)).isEqualTo("Backend Dev");
+
+        String longDesc = "x".repeat(1600);
+        JobPosting full = new JobPosting("Src", "f1", "Backend Dev", "Flow", "Hanoi", "2000$", "Remote",
+                List.of("Java", "SQL"), longDesc, "https://example.com/f1", NOW, null);
+        String doc = CvRagRetriever.jobDocumentText(full);
+        assertThat(doc).contains("Backend Dev at Flow", "Location: Hanoi", "Mode: Remote", "Skills: Java, SQL");
+        assertThat(doc.length()).isLessThan(1650);
+
+        assertThat(CvRagRetriever.candidateQueryText("Backend", null, null, null)).isEqualTo("Role: Backend");
+        assertThat(CvRagRetriever.candidateQueryText("Backend", "  ", List.of(), "  ")).isEqualTo("Role: Backend");
+        assertThat(CvRagRetriever.candidateQueryText("Backend", "Senior", List.of("Java"), "HCMC"))
+                .isEqualTo("Role: Backend | Seniority: Senior | Skills: Java | Location: HCMC");
+    }
+
+    @Test
+    void rankHandlesBlankInputsDuplicateWithExistingVectorAndEmptyQueryVector() {
+        JobPosting withVec = job("dup-2", "Java Engineer", "Hanoi", "Spring Boot", new float[]{1f, 0f});
+        JobPosting laterNoVec = job("dup-2", "Java Engineer", "Hanoi", "Spring Boot", null);
+        JobPosting descOnlyMatch = job("desc-1", "Software Specialist", "Danang",
+                "Uses java and postgresql daily", new float[]{0.8f, 0.2f});
+
+        List<ScoredJob> ranked = CvRagRetriever.rank(
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{},
+                "", null, List.of("Java"), "", 5);
+
+        assertThat(ranked).hasSize(2);
+        assertThat(ranked.getFirst().semanticScore()).isEqualTo(0.0);
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isFalse();
+
+        List<ScoredJob> withQuery = CvRagRetriever.rank(
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{1f, 0f},
+                "Java a", "", List.of("Java"), null, 5);
+        assertThat(withQuery).hasSize(2);
+        assertThat(withQuery.getFirst().semanticScore()).isCloseTo(1.0, within(1e-6));
+    }
 }

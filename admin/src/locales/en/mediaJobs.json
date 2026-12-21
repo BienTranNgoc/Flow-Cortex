@@ -1,5 +1,8 @@
 {
   "title": "Media jobs",
+  "deadlineDetails": "Show deadline and delivery details",
+  "runningOnPage": "Running on this page: {{count}}",
+  "expiredOnPage": "Expired leases on this page: {{count}}",
   "noun_one": "media job",
   "noun_other": "media jobs",
   "tableLabel": "Media jobs table",
@@ -15,7 +18,8 @@
     "pickedUp": "Picked up",
     "queueDeadline": "Queue deadline",
     "leaseUntil": "Lease until",
-    "runDeadline": "Run deadline"
+    "runDeadline": "Run deadline",
+    "deadline": "Deadline"
   },
   "detail": {
     "queueTimeoutPending": "queue timeout pending",
@@ -29,5 +33,7 @@
     "running": "Running",
     "completed": "Completed",
     "error": "Error"
-  }
+  },
+  "eyebrow": "System · Worker",
+  "description": "Track video and audio queues, retry attempts and worker lease deadlines."
 }

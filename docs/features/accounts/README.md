@@ -20,6 +20,12 @@ flowchart TD
 
 Đối chiếu [route giao diện](../../../frontend/src/App.tsx), [API](../../openapi.yaml), [ERD](../../ERD.md) và [ca kiểm thử](testing.md). Luồng hướng dẫn người dùng mới thuộc nhóm onboarding trong [mục lục](../../README.md).
 
+## Hồ sơ cá nhân
+
+Trang `/profile` đặt ảnh bìa, avatar, tên, email, vai trò, số dư Credit, username, trạng thái tài khoản và 2FA trong thẻ tóm tắt. Trên màn hình hẹp, thẻ tóm tắt nằm trước phần cài đặt. Trạng thái 2FA trong thẻ và phần cài đặt lấy từ cùng kết quả truy vấn. [Giao diện Hồ sơ](../../../frontend/src/features/auth/ProfilePage.tsx) · [Figma](https://www.figma.com/design/KUYFs1mIACGwzKSpspH9BN?node-id=4027-3)
+
+Biểu mẫu lưu tên hiển thị, họ và tên cùng nhau. Username lưu riêng, còn các lựa chọn quyền riêng tư tự lưu. Đổi ảnh đại diện và ảnh bìa dùng hộp thoại chọn và cắt ảnh. Xác minh điện thoại phụ thuộc cờ tính năng, API token chỉ xuất hiện cho `ADMIN` khi được bật và nút yêu cầu xóa chỉ xuất hiện khi máy chủ bật tính năng. [Ca kiểm thử Hồ sơ](testing.md)
+
 ## Tương tác khi đăng nhập
 
 ```mermaid

@@ -2,6 +2,7 @@ package com.flowcortex.llm.ark;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -330,5 +331,99 @@ class ArkFilesTest {
 
         server.verify();
         verify(ledger).record("file-1", EXPIRY);
+    }
+
+    @Test
+    void coversMimeExtensionsMalformedBodiesUploadIoPollErrorsAndLedgerFailure() {
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(UPLOADED, MediaType.APPLICATION_JSON));
+        pollAnswers(ACTIVE);
+        assertThat(files.uploadAndWait(video(), "video/quicktime", MODEL, 1, NO_DEADLINE)).isEqualTo("file-1");
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(UPLOADED, MediaType.APPLICATION_JSON));
+        pollAnswers(ACTIVE);
+        assertThat(files.uploadAndWait(video(), "video/x-msvideo", MODEL, 1, left(Duration.ofSeconds(400))))
+                .isEqualTo("file-1");
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new IOException("reset")));
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withException(new java.net.http.HttpTimeoutException("timed out")));
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, left(Duration.ofSeconds(5))))
+                .isInstanceOf(ArkFileDeadline.class);
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST)).andRespond(req -> {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted");
+        });
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(Thread.interrupted()).isTrue();
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("not-json", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("[1,2]", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        server.expect(requestTo(FILES)).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess("{\"id\":\"   \"}", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        uploadAnswers();
+        server.expect(requestTo(FILE)).andExpect(method(HttpMethod.GET))
+                .andRespond(withException(new IOException("reset")));
+        deleteAnswers(HttpStatus.OK);
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        uploadAnswers();
+        server.expect(requestTo(FILE)).andExpect(method(HttpMethod.GET))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        deleteAnswers(HttpStatus.OK);
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1, NO_DEADLINE))
+                .isInstanceOf(ArkFileFailure.class);
+        server.verify();
+        server.reset();
+
+        uploadAnswers();
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        assertThatThrownBy(() -> files.uploadAndWait(video(), "video/mp4", MODEL, 1,
+                () -> calls.getAndIncrement() == 0 ? Optional.of(Duration.ofSeconds(10))
+                        : Optional.of(Duration.ofMillis(500))))
+                .isInstanceOf(ArkFileDeadline.class);
+        verify(ledger).record("file-1", EXPIRY);
+
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"))
+                .when(ledger).record("file-fail", EXPIRY);
+        files.record("file-fail", EXPIRY);
+        server.verify();
     }
 }

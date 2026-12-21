@@ -1,0 +1,363 @@
+/* Centered Single-Card shell for all Auth, 2FA, and Session Gate screens (Spec A0). */
+
+.auth-shell-centered {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 4.5rem 1rem 2rem;
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+}
+
+.auth-shell-centered__tools {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.5rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+  background: var(--admin-paper-2);
+  border: 1px solid var(--admin-chrome-border);
+  border-radius: 16px;
+  box-shadow: var(--admin-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.auth-card--wide {
+  max-width: 480px;
+}
+
+.auth-shell-centered__copyright {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--admin-ink-4);
+  text-align: center;
+}
+
+/* Status banner above Login form (logged out / session expired) */
+.auth-status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.auth-status-banner--success {
+  background: var(--admin-green-soft);
+  color: var(--admin-green);
+}
+
+.auth-status-banner--warning {
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+}
+
+/* Password input wrapper with integrated reveal toggle */
+.auth-form__password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-form__password-wrap .auth-form__input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+.cortex-password-reveal {
+  position: absolute;
+  right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--admin-ink-4);
+  cursor: pointer;
+}
+
+.cortex-password-reveal:hover {
+  color: var(--admin-ink);
+  background: var(--admin-chrome-hover);
+}
+
+.cortex-password-reveal:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+/* TOTP monospace code input */
+.auth-form__input--code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.125rem;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+/* 3-step Stepper for TwoFactorSetupPage */
+.auth-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.auth-stepper__item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--admin-chrome-border);
+  background: var(--admin-paper);
+  color: var(--admin-ink-4);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.auth-stepper__item--active {
+  border-color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-weight: 600;
+}
+
+.auth-stepper__item--done {
+  border-color: var(--admin-green);
+  background: var(--admin-green-soft);
+  color: var(--admin-green);
+}
+
+/* Gate / Status card layout (NoAccess, AdminDisabled, SessionStatus, Error) */
+.auth-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.875rem;
+}
+
+.auth-gate__icon {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-gate__icon--warning {
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+}
+
+.auth-gate__icon--danger {
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+}
+
+.auth-gate__icon--neutral {
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+}
+
+.auth-gate h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--admin-ink);
+}
+
+.auth-gate p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--admin-ink-3);
+}
+
+.auth-gate__email {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-full);
+  background: var(--admin-paper-3);
+  color: var(--admin-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.auth-gate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+/* ConfirmDialog styling */
+.cortex-confirm-dialog {
+  width: min(400px, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--admin-chrome-border);
+  border-radius: 16px;
+  background: var(--admin-paper-2);
+  color: var(--admin-ink);
+  box-shadow: var(--admin-shadow-lg);
+}
+
+.cortex-confirm-dialog::backdrop {
+  background: color-mix(in srgb, var(--admin-shadow-color) 48%, transparent);
+}
+
+.cortex-confirm-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cortex-confirm-dialog__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cortex-confirm-dialog__icon--danger {
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+}
+
+.cortex-confirm-dialog__icon--default {
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+}
+
+.cortex-confirm-dialog__title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--admin-ink);
+}
+
+.cortex-confirm-dialog__desc {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--admin-ink-3);
+}
+
+.cortex-confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}
+
+.cortex-confirm-dialog__cancel,
+.cortex-confirm-dialog__confirm {
+  min-height: var(--admin-control-h);
+  padding: 0 1rem;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cortex-confirm-dialog__cancel {
+  border: 1px solid var(--admin-chrome-border);
+  background: var(--admin-btn-bg);
+  color: var(--admin-ink-2);
+}
+
+.cortex-confirm-dialog__confirm--danger {
+  border: 1px solid var(--admin-red);
+  background: var(--admin-red);
+  color: var(--admin-primary-foreground);
+}
+
+.cortex-confirm-dialog__confirm--default {
+  border: 1px solid var(--admin-primary);
+  background: var(--admin-primary);
+  color: var(--admin-primary-foreground);
+}
+
+/* Account Dialog session & security info list */
+.cortex-admin-account-dialog__info {
+  margin: 1.25rem 1.5rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--admin-chrome-border);
+  background: var(--admin-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cortex-admin-account-dialog__info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.cortex-admin-account-dialog__info-row dt {
+  color: var(--admin-ink-4);
+}
+
+.cortex-admin-account-dialog__info-row dd {
+  margin: 0;
+  color: var(--admin-ink);
+  font-weight: 500;
+}
+
+.cortex-admin-account-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.5rem 1.25rem;
+  border-top: 1px solid var(--admin-chrome-border);
+}
+
+.cortex-admin-account-dialog__signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--admin-control-h);
+  padding: 0 0.875rem;
+  border: 1px solid var(--admin-red);
+  border-radius: var(--radius-md);
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -41,7 +41,11 @@ class CvCheckMeteringTest {
     private final QuotaTable quota = new QuotaTable();
 
     private CvCheckMetering metering(boolean enabled, int perMinute, int checkPerDay) {
-        CvCheckProperties properties = new CvCheckProperties(enabled, perMinute, checkPerDay, 2);
+        return metering(enabled, perMinute, checkPerDay, 30);
+    }
+
+    private CvCheckMetering metering(boolean enabled, int perMinute, int checkPerDay, int translatePerDay) {
+        CvCheckProperties properties = new CvCheckProperties(enabled, perMinute, checkPerDay, 2, translatePerDay);
         RateLimiters limiters = new RateLimiters(List.of(CvCheckConfig.definition(properties)),
                 new InMemoryRateLimitStore(clock), new RateLimitTelemetry(new SimpleMeterRegistry(), clock));
         return new CvCheckMetering(properties, limiters, quota, credits, clock);
@@ -166,5 +170,25 @@ class CvCheckMeteringTest {
         metering.refund(failed);
         assertThat(quota.used(member, Capability.CHECK, day)).isEqualTo(1);
         verify(credits).refundStep(failed.chargeId(), failed.chargeId(), (short) 1, null);
+    }
+
+    @Test
+    void theDailyTranslateQuotaCapsTranslationsPerMemberAndRefundsOnOutage() {
+        CvCheckMetering metering = metering(true, 6, 20, 2);
+        LocalDate day1 = metering.acquireTranslateQuota(member);
+        LocalDate day2 = metering.acquireTranslateQuota(member);
+        assertThat(day1).isEqualTo(LocalDate.of(2026, 11, 28));
+        assertThat(day2).isEqualTo(day1);
+
+        assertThatThrownBy(() -> metering.acquireTranslateQuota(member))
+                .isInstanceOfSatisfying(CvCheckProblem.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                    assertThat(e.getReason()).isEqualTo("cv-check-quota");
+                    assertThat(e.getHeaders().getFirst("Retry-After")).isEqualTo("75600");
+                });
+
+        metering.refundTranslateQuota(member, day2);
+        assertThat(metering.acquireTranslateQuota(member)).isEqualTo(day1);
+        verify(credits, never()).debitForStep(any(), any(), any(), anyShort(), anyString());
     }
 }

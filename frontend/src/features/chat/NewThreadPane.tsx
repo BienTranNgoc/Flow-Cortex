@@ -18,19 +18,21 @@ export function NewThreadPane({ chatEnabled }: Readonly<{ chatEnabled: boolean }
 
   return (
     <>
-      <div className="chat-thread chat-thread--opening">
+      <div className="chat-thread chat-welcome chat-thread--opening">
         <div className="chat-opening-hero">
           <NodiAvatar size={96} mood="idle" decorative className="chat-opening__mascot" />
-          {greeting && <p className="chat-opening">{t(greeting)}</p>}
+          <h2>{t('chat.opening.heading')}</h2>
+          <p className="chat-opening">{t(greeting ?? 'chat.opening.description')}</p>
         </div>
       </div>
       {chatOff ? (
-        <p className="chat-off" role="status">
+        <output className="chat-off">
           {t('chat.problems.off')}
-        </p>
+        </output>
       ) : (
         <Composer
           focusOnMount
+          isNewThread
           busy={false}
           sending={create.isPending}
           problem={problem}

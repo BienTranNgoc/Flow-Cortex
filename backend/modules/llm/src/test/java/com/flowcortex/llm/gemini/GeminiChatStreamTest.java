@@ -415,7 +415,11 @@ class GeminiChatStreamTest {
     void requestBoundsMatchTheJsonRequest() {
         List<LlmTurn> turns = List.of(new LlmTurn.User("Hi"));
         assertThatIllegalArgumentException().isThrownBy(
+                () -> new LlmChatRequest(null, null, turns, List.of(), 0.2, 100, "en"));
+        assertThatIllegalArgumentException().isThrownBy(
                 () -> new LlmChatRequest(" ", null, turns, List.of(), 0.2, 100, "en"));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> new LlmChatRequest(MODEL, null, null, List.of(), 0.2, 100, "en"));
         assertThatIllegalArgumentException().isThrownBy(
                 () -> new LlmChatRequest(MODEL, null, List.of(), List.of(), 0.2, 100, "en"));
         assertThatIllegalArgumentException().isThrownBy(
@@ -423,7 +427,112 @@ class GeminiChatStreamTest {
         assertThatIllegalArgumentException().isThrownBy(
                 () -> new LlmChatRequest(MODEL, null, turns, List.of(), 0.2, 32769, "en"));
         assertThatIllegalArgumentException().isThrownBy(
+                () -> new LlmChatRequest(MODEL, null, turns, List.of(), -0.1, 100, "en"));
+        assertThatIllegalArgumentException().isThrownBy(
                 () -> new LlmChatRequest(MODEL, null, turns, List.of(), 2.5, 100, "en"));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> new LlmChatRequest(MODEL, null, turns, List.of(), 0.2, 100, "en", -1));
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> new LlmChatRequest(MODEL, null, turns, List.of(), 0.2, 100, "en", 100));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTool(null, "desc", "{}"));
+        assertThatIllegalArgumentException().isThrownBy(() -> new LlmTool(" ", "desc", "{}"));
         assertThat(new LlmChatRequest(MODEL, null, turns, null, 0.2, 100, null).language()).isEqualTo("en");
+    }
+
+    @Test
+    void handlesMalformedSseEmptyDataDoneAndTrailingSlashBaseUrl() {
+        GeminiProperties trailingSlash = new GeminiProperties(KEY,
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/"), Duration.ofSeconds(2),
+                Duration.ofSeconds(10), Duration.ofSeconds(20));
+        GeminiChatClient slashClient = new GeminiChatClient(trailingSlash,
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters);
+
+        handler = (call, out) -> {
+            out.write("event: message\r\n".getBytes(StandardCharsets.UTF_8));
+            out.write("data: \r\n\r\n".getBytes(StandardCharsets.UTF_8));
+            out.write("data: [DONE]\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+            event(out, lastChunk("ok"));
+        };
+        assertThat(slashClient.stream(request(), new Recorder())).isInstanceOf(LlmChatOutcome.Finished.class);
+
+        handler = (call, out) -> out.write("data: {not-json\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+        assertThat(slashClient.stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+    }
+
+    @Test
+    void handlesHttp429And500AsUpstreamFailures() {
+        server.removeContext("/");
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(429, -1);
+            exchange.close();
+        });
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+
+        server.removeContext("/");
+        server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+        assertThat(meters.get("llm.requests").tag("outcome", "upstream").timer().count()).isEqualTo(2);
+    }
+
+    @Test
+    void mergesConsecutiveSameRoleTurnsWrapsScalarFunctionResultsAndHandlesMinimalTools() throws Exception {
+        handler = (call, out) -> event(out, "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":["
+                + "{\"text\":\"\"},"
+                + "{\"functionCall\":{\"name\":\"ping\"}}"
+                + "]},\"finishReason\":\"STOP\"}]}");
+        List<LlmTurn> turns = List.of(
+                new LlmTurn.User("one"),
+                new LlmTurn.User("two"),
+                new LlmTurn.FunctionCall("a", "{\"x\":1}", null),
+                new LlmTurn.FunctionCall("b", "{\"y\":2}", "sig-b"),
+                new LlmTurn.FunctionResult("a", "[1,2]"),
+                new LlmTurn.FunctionResult("b", "{\"ok\":true}"));
+        LlmChatRequest req = new LlmChatRequest(MODEL, null, turns,
+                List.of(new LlmTool("ping", null, null), new LlmTool("pong", "desc", "   ")),
+                0.5, 512, "en");
+        Recorder recorder = new Recorder();
+
+        LlmChatOutcome outcome = client().stream(req, recorder);
+
+        assertThat(outcome).isInstanceOf(LlmChatOutcome.Finished.class);
+        assertThat(recorder.texts).isEmpty();
+        assertThat(recorder.calls).containsExactly(List.of("ping", "{}", "null"));
+
+        JsonNode body = JSON.readTree(requestBodies.get(0));
+        assertThat(body.path("contents")).hasSize(3);
+        assertThat(body.path("contents").path(0).path("parts")).hasSize(2);
+        assertThat(body.path("contents").path(1).path("parts")).hasSize(2);
+        assertThat(body.path("contents").path(1).path("parts").path(0).has("thoughtSignature")).isFalse();
+        assertThat(body.path("contents").path(2).path("parts").path(0)
+                .path("functionResponse").path("response").path("result")).hasSize(2);
+
+        LlmChatRequest badArgs = new LlmChatRequest(MODEL, null,
+                List.of(new LlmTurn.FunctionCall("a", "{bad", null)), List.of(), 0.5, 512, "en");
+        assertThatIllegalArgumentException().isThrownBy(() -> client().stream(badArgs, new Recorder()));
+    }
+
+    @Test
+    void streamEndingWithoutFinishReasonFailsUpstreamAndInterruptedThreadFails() throws Exception {
+        handler = (call, out) -> event(out, textChunk("partial"));
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+
+        handler = (call, out) -> release.await(10, TimeUnit.SECONDS);
+        AtomicBoolean interruptedAfter = new AtomicBoolean();
+        CompletableFuture<LlmChatOutcome> future = CompletableFuture.supplyAsync(() -> {
+            Thread.currentThread().interrupt();
+            LlmChatOutcome res = client().stream(request(), new Recorder());
+            interruptedAfter.set(Thread.interrupted());
+            return res;
+        });
+        assertThat(future.get(5, TimeUnit.SECONDS))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+        assertThat(interruptedAfter.get()).isTrue();
     }
 }

@@ -117,6 +117,7 @@
     "stopped": "Stopped"
   },
   "composer": {
+    "followUp": "Follow up or request a change…",
     "label": "Message",
     "placeholder": "Describe what you want to create…",
     "send": "Send",
@@ -213,6 +214,8 @@
     }
   },
   "opening": {
+    "heading": "What would you like to create today?",
+    "description": "Describe what you need. Nodi will suggest a workflow for you to review before running it.",
     "new": "Welcome! Tell me what you would like to make and I can suggest a workflow to start with.",
     "activating": "You are all set up. Tell me what you would like to make and I will help you run your first workflow.",
     "returning": "Welcome back. What would you like to continue or make today?",

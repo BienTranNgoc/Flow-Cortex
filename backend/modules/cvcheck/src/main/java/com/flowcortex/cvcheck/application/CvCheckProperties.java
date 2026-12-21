@@ -12,6 +12,7 @@ import org.springframework.validation.annotation.Validated;
  * @param memberPerMinute calls to either endpoint per member per minute
  * @param checkPerDay     CV evaluations per member per day
  * @param jobsPerDay      job recommendations per member per day
+ * @param translatePerDay report translations per member per day
  */
 @Validated
 @ConfigurationProperties("flowcortex.cvcheck")
@@ -19,5 +20,6 @@ public record CvCheckProperties(
         boolean enabled,
         @Min(1) int memberPerMinute,
         @Min(1) int checkPerDay,
-        @Min(1) int jobsPerDay) {
+        @Min(1) int jobsPerDay,
+        @Min(1) int translatePerDay) {
 }

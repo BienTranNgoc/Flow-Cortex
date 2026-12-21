@@ -1,26 +1,7 @@
 .run-history {
-  max-width: var(--content-max, 1440px);
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-}
-
-.run-history__body,
-.run-history__main {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  min-width: 0;
-}
-
-/* Below 1024px the usage card leads the page, as it did before the columns. */
-.run-history__body > .usage-card {
-  order: -1;
-}
-
-.run-history .page-heading {
-  margin-bottom: 0;
+  gap: 1rem;
 }
 
 .run-history__notice {
@@ -41,21 +22,18 @@
 /* ===== Filters ========================================================== */
 
 .run-history__filters {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--sp-3);
-  padding: var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--card-surface);
+}
+
+.run-history__filters .page-toolbar__actions {
+  flex-wrap: wrap;
 }
 
 .run-history__field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  flex: 1 1 10rem;
+  flex: 0 1 9rem;
   min-width: 0;
   font-size: 0.8rem;
   color: var(--ink-3);
@@ -93,13 +71,13 @@
   outline-offset: 2px;
 }
 
-.run-history__toggle {
+.run-history__toggle,
+.run-history__export {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   margin: 0;
   min-height: var(--control-h);
-  border-radius: var(--radius-full);
   font-size: 0.85rem;
 }
 
@@ -115,40 +93,39 @@
   min-width: 0;
 }
 
-.run-history__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+.run-history__table-wrap {
+  overflow: visible;
 }
 
-.run-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'main actions'
-    'pill actions'
-    'meta meta';
-  align-items: center;
-  gap: 0.4rem 0.75rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--card-surface);
+.run-history__table th,
+.run-history__table td {
+  padding: 0.625rem 0.75rem;
 }
 
-.run-row:hover {
-  border-color: var(--card-edge-strong);
-  box-shadow: var(--shadow-sm);
+.run-history__table th:first-child {
+  border-start-start-radius: var(--radius-lg);
 }
 
-.run-row__main {
-  grid-area: main;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.run-history__table th:last-child {
+  border-start-end-radius: var(--radius-lg);
+}
+
+.run-history__table .run-row__favorite {
+  width: 1%;
+  padding-inline-end: 0;
+}
+
+.run-history__table .run-row__main {
+  padding-inline-start: 0.5rem;
+}
+
+.run-history__table .run-row__credits,
+.run-history__table .run-row__actions {
+  text-align: end;
+}
+
+.run-row__actions {
+  width: 1%;
 }
 
 .run-row__name {
@@ -175,13 +152,13 @@
   min-width: 0;
 }
 
-/* What the run produced: under the name on a narrow row, beside it from 768px. */
-.run-result {
+.run-history__table .run-result {
   display: inline-flex;
   align-items: center;
   flex: none;
   gap: 0.5rem;
-  margin-block-start: 0.35rem;
+  flex-wrap: wrap;
+  margin: 0.15rem 0 0;
   color: var(--ink-3);
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
@@ -210,26 +187,17 @@
   white-space: nowrap;
 }
 
-.run-row__meta {
-  grid-area: meta;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 1rem;
-  color: var(--ink-3);
-  font-size: 0.82rem;
+.run-row__timing,
+.run-row__credits {
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.run-row__actions {
-  grid-area: actions;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+.run-row__timing span {
+  display: block;
 }
 
 .run-pill {
-  grid-area: pill;
-  justify-self: start;
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
@@ -355,13 +323,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   min-width: 0;
-  padding: var(--sp-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--card-surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .usage-card__head {
@@ -423,9 +386,34 @@
 
 .usage-card__totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.75rem;
   margin: 0;
+}
+
+.usage-card__totals > div {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+}
+
+.usage-card__details > summary {
+  width: fit-content;
+  min-height: var(--target-min);
+  padding: 0.5rem 0;
+  color: var(--primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.usage-card__details-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
 }
 
 .usage-card__totals dt {
@@ -440,12 +428,6 @@
   font-size: 1.35rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.usage-card__rate {
-  color: var(--ink-3);
-  font-size: 0.78rem;
-  font-weight: 500;
 }
 
 .usage-bars__scroll {
@@ -591,154 +573,70 @@
   }
 }
 
-/* ===== Wider screens: name, summary, status and actions on the first line, details beneath ======= */
-
-@media (min-width: 768px) {
-  .run-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      'main pill actions'
-      'meta meta actions';
+@media (max-width: 767px) {
+  .run-history__table,
+  .run-history__table tbody {
+    display: block;
   }
 
-  .run-row__main {
-    flex-direction: row;
+  .run-history__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .run-history__table .run-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+    grid-template-areas:
+      'favorite main main actions'
+      '. status credits .'
+      '. timing timing .';
     align-items: center;
-    gap: 0.75rem;
+    column-gap: 0.5rem;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--card-edge);
   }
 
-  .run-row__titles {
-    flex: 1 1 auto;
+  .run-history__table .run-row:last-child {
+    border-bottom: 0;
   }
 
-  .run-result {
-    margin-block-start: 0;
-  }
-}
-
-@media (min-width: 1024px) {
-  /* 56px top bar, the canvas padding above and below and the footer (control height, 1rem padding, 1px border); the filters and list sit in the left column, the usage card in a right column, and each scrolls inside its own box. */
-  .run-history {
-    height: calc(100svh - 56px - 4rem - var(--control-h) - 1rem - 1px);
+  .run-history__table .run-row td {
+    width: auto;
+    padding: 0.15rem 0;
+    border: 0;
   }
 
-  .run-history__body {
-    flex: 1 1 0;
-    min-height: 0;
+  .run-row__favorite {
+    grid-area: favorite;
   }
-
-  .run-history__main {
-    flex: 1 1 0;
-    min-height: 0;
+  .run-row__main {
+    grid-area: main;
   }
-
-  /* The usage card is a short strip above the filters: totals, chart and top workflows side by side. */
-  .usage-card {
-    flex: none;
-    display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr) 15rem;
-    grid-template-areas:
-      'head head head'
-      'totals chart top';
-    align-items: start;
-    gap: 0.5rem 1rem;
-    padding: 0.75rem 1rem;
+  .run-row__status {
+    grid-area: status;
   }
-
-  .usage-card__head {
-    grid-area: head;
+  .run-row__timing {
+    grid-area: timing;
   }
-
-  .usage-card__totals {
-    grid-area: totals;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem 0.75rem;
+  .run-row__credits {
+    grid-area: credits;
   }
-
-  .usage-card__totals dd {
-    font-size: 1.1rem;
-  }
-
-  .usage-bars {
-    grid-area: chart;
-    min-width: 0;
-  }
-
-  .usage-bars__chart {
-    width: 100%;
-    height: 6rem;
-  }
-
-  .usage-card__top {
-    grid-area: top;
-    max-height: 6.5rem;
-    overflow-y: auto;
-  }
-
-  .usage-card__skeleton,
-  .usage-card__error {
-    grid-column: 1 / -1;
-  }
-
-  .run-history__filters,
-  .run-history__pager {
-    flex: none;
-  }
-
-  .run-history__field {
-    flex-basis: 7.5rem;
-  }
-
-  .run-history__list-section {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
-
-/* With the rail pinned the canvas is wide enough for the usage card to stand beside the list. */
-@media (min-width: 1280px) {
-  .run-history__body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
-  }
-
-  .run-history__body > .usage-card {
-    order: 0;
-    display: flex;
-    gap: 1rem;
-    padding: 1rem;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  .usage-card__top {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  .usage-card__totals {
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  }
-
-  .usage-card__totals dd {
-    font-size: 1.35rem;
-  }
-
-  .usage-bars__chart {
-    height: auto;
+  .run-row__actions {
+    grid-area: actions;
   }
 }
 
 @media (max-width: 480px) {
   .run-history__field {
-    flex-basis: 100%;
+    flex: 1 1 8rem;
   }
 
-  .usage-card__totals {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .run-history__filters .page-toolbar__actions {
+    margin-inline-start: 0;
   }
 }
 

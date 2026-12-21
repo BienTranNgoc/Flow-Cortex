@@ -96,6 +96,7 @@ export function EntitiesPage() {
       <EntityFiltersBar
         filters={filters}
         counts={counts}
+        result={data ? { shown: items.length, total: data.total } : undefined}
         hasActiveFilters={hasActiveFilters}
         onKindChange={setKind}
         onQueryChange={setQuery}
@@ -105,9 +106,9 @@ export function EntitiesPage() {
       />
 
       <div className="entities-notices">
-        <p role="status" className="entities-notice">
+        <output className="entities-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
-        </p>
+        </output>
         {notice?.tone === 'error' && (
           <p role="alert" className="entities-notice entities-notice--error">
             {notice.text}
@@ -135,8 +136,10 @@ export function EntitiesPage() {
           />
         )}
 
-        {!listQuery.isPending && !listQuery.isError && items.length === 0 && (
-          !hasActiveFilters && totalAcrossKinds === 0 ? (
+        {!listQuery.isPending &&
+          !listQuery.isError &&
+          items.length === 0 &&
+          (!hasActiveFilters && totalAcrossKinds === 0 ? (
             <StatusBlock
               kind="empty"
               message={t('entities.list.emptyTitle')}
@@ -156,14 +159,10 @@ export function EntitiesPage() {
                 }}
               />
             </div>
-          )
-        )}
+          ))}
 
         {items.length > 0 && data && (
           <>
-            <p className="entities-total entities-num">
-              {t('entities.page.total', { count: data.total })}
-            </p>
             <ul className="entities-grid">
               {items.map((entity) => (
                 <EntityCard
@@ -174,12 +173,17 @@ export function EntitiesPage() {
                 />
               ))}
             </ul>
-            <EntityPagination
-              page={filters.page}
-              pageSize={ENTITY_PAGE_SIZE}
-              total={data.total}
-              onPageChange={setPage}
-            />
+            <div className="entities-list-footer">
+              <p className="entities-total entities-num">
+                {t('entities.page.total', { count: data.total })}
+              </p>
+              <EntityPagination
+                page={filters.page}
+                pageSize={ENTITY_PAGE_SIZE}
+                total={data.total}
+                onPageChange={setPage}
+              />
+            </div>
           </>
         )}
       </section>

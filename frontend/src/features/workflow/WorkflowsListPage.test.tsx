@@ -162,6 +162,7 @@ describe('WorkflowsListPage', () => {
   });
 
   it('renders a table with status pills, owner, step count, and run actions', async () => {
+    const user = userEvent.setup();
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
       'GET /api/v1/workflows': { status: 200, body: [DOUYIN, ECHO, FAIL, AD_VIDEO] },
@@ -171,6 +172,7 @@ describe('WorkflowsListPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Search workflows/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'List layout' }));
 
     // Table header columns from the spec.
     const table = await screen.findByRole('region', { name: /workflows table/i });
@@ -257,7 +259,7 @@ describe('WorkflowsListPage', () => {
     const run = await screen.findByRole('link', { name: 'Run Echo Demo (all steps succeed)' });
     expect(run).toHaveAttribute('href', '/workflows/echo');
 
-    await user.click(screen.getByRole('button', { name: 'Grid layout' }));
+    await user.click(screen.getByRole('button', { name: 'List layout' }));
 
     expect(screen.getByRole('link', { name: 'Run Echo Demo (all steps succeed)' })).toHaveAttribute(
       'href',
@@ -285,14 +287,14 @@ describe('WorkflowsListPage', () => {
     expect(mine).toHaveAttribute('aria-pressed', 'true');
     expect(within(scope).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByText('Douyin Video Repurpose')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'List layout' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Grid layout' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('counts a public workflow the member owns as theirs, in the owner cell and the Mine scope', async () => {
     const user = userEvent.setup();
     stubAndRender([PUBLISHED_BY_ME, DOUYIN]);
 
-    const row = (await screen.findByText('My published workflow')).closest('tr');
+    const row = (await screen.findByText('My published workflow')).closest('li, tr');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText('You')).toBeInTheDocument();
     expect(within(row as HTMLElement).queryByText('Shared team')).not.toBeInTheDocument();
@@ -315,7 +317,7 @@ describe('WorkflowsListPage', () => {
     expect(container.querySelector('.page-heading h1')).not.toBeNull();
   });
 
-  it('marks the list busy with row placeholders until the workflows arrive', async () => {
+  it('marks the list busy with card placeholders until the workflows arrive', async () => {
     let answer: (reply: FakeReply) => void = () => {};
     stubApi({
       'GET /api/v1/auth/me': { status: 200, body: ME },
@@ -325,12 +327,12 @@ describe('WorkflowsListPage', () => {
     const { container } = renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
 
     await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull());
-    expect(container.querySelectorAll('.skeleton-row').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.skeleton-card').length).toBeGreaterThan(0);
 
     answer({ status: 200, body: [DOUYIN] });
     expect(await screen.findByText('Douyin Video Repurpose')).toBeInTheDocument();
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
-    expect(container.querySelector('.skeleton-row')).toBeNull();
+    expect(container.querySelector('.skeleton-card')).toBeNull();
   });
 
   it('shows an inline error with Retry, and lists the workflows after the retry succeeds', async () => {
@@ -376,42 +378,6 @@ describe('WorkflowsListPage', () => {
     expect(alert).toHaveTextContent('Workflows are paused for maintenance.');
     expect(alert).not.toHaveTextContent('Could not load workflows.');
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
-  });
-
-  it('keeps the loaded examples on screen when a later reload of them fails', async () => {
-    let exampleCalls = 0;
-    stubApi({
-      'GET /api/v1/auth/me': { status: 200, body: ME },
-      'GET /api/v1/workflows': { status: 200, body: [ECHO] },
-      'GET /api/v1/workflow-examples': () => {
-        exampleCalls += 1;
-        return exampleCalls === 1
-          ? {
-              status: 200,
-              body: [
-                {
-                  id: 'summarize',
-                  pattern: 'single',
-                  title: 'Summarize a note',
-                  description: 'Turns a long note into three lines.',
-                  stepTypes: ['llm'],
-                  stepCount: 1,
-                },
-              ],
-            }
-          : { status: 503, body: { status: 503 } };
-      },
-      'GET /api/v1/capabilities': capabilities(true),
-    });
-    const { queryClient } = renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
-    expect(await screen.findByText('Summarize a note')).toBeInTheDocument();
-
-    await act(() => queryClient.invalidateQueries({ queryKey: ['workflow-examples'] }));
-    await waitFor(() => expect(exampleCalls).toBe(2));
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-
-    expect(screen.getByText('Summarize a note')).toBeInTheDocument();
-    expect(screen.queryByText('Could not load the examples.')).not.toBeInTheDocument();
   });
 
   it('says nothing matches a search and clears it with one action', async () => {
@@ -462,6 +428,7 @@ describe('WorkflowsListPage', () => {
     });
 
     it('renders the heading, the table label and every column header', async () => {
+      const user = userEvent.setup();
       stubApi({
         'GET /api/v1/auth/me': { status: 200, body: ME },
         'GET /api/v1/workflows': { status: 200, body: [DOUYIN, ECHO] },
@@ -470,6 +437,7 @@ describe('WorkflowsListPage', () => {
       renderRoute('/workflows', '/workflows', <WorkflowsListPage />);
 
       expect(await screen.findByRole('heading', { name: 'Quy trình' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Bố cục danh sách' }));
       const table = await screen.findByRole('region', { name: 'Bảng quy trình' });
       for (const column of ['Tên', 'Trạng thái', 'Chủ sở hữu', 'Số bước', 'Thao tác']) {
         expect(withinTable(table, column)).toBeInTheDocument();

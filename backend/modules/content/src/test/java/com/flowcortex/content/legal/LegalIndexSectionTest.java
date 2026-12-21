@@ -172,4 +172,31 @@ class LegalIndexSectionTest {
         assertThat(section.blankRequiredTexts(data())).isEqualTo(List.of());
         assertThat(section.blankRequiredTexts(data(withLabel(item("legal-privacy", true), "vi", "")))).isEmpty();
     }
+
+    @Test
+    void exposesSchemaMetadataAndRejectsNullOrNonStringSlugItemsAndVisible() {
+        assertThat(section.schemaVersion()).isEqualTo(1);
+        assertThat(section.dataFields()).containsExactly("items");
+
+        ObjectNode nullItems = JSON.createObjectNode();
+        nullItems.putNull("items");
+        assertThat(section.validate(nullItems)).containsExactly(new FieldError("items", FieldError.REQUIRED));
+
+        ObjectNode nullVisible = item("legal-privacy", true);
+        nullVisible.putNull("visible");
+        assertThat(section.validate(data(nullVisible)))
+                .containsExactly(new FieldError("items[0].visible", FieldError.REQUIRED));
+
+        ObjectNode missingSlug = item("legal-privacy", true);
+        missingSlug.remove("slug");
+        ObjectNode nullSlug = item("legal-privacy", true);
+        nullSlug.putNull("slug");
+        ObjectNode numericSlug = item("legal-privacy", true);
+        numericSlug.put("slug", 99);
+
+        assertThat(section.validate(data(missingSlug, nullSlug, numericSlug))).containsExactly(
+                new FieldError("items[0].slug", FieldError.REQUIRED),
+                new FieldError("items[1].slug", FieldError.REQUIRED),
+                new FieldError("items[2].slug", FieldError.MALFORMED));
+    }
 }

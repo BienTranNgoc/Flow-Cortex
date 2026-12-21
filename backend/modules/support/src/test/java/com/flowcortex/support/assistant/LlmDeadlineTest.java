@@ -97,4 +97,24 @@ class LlmDeadlineTest {
             assertThat(deadline.call(REQUEST)).isEqualTo(new LlmJsonResult.Failed(LlmJsonResult.Kind.UPSTREAM));
         }
     }
+
+    @Test
+    void anInterruptedCallerReturnsTimeoutAndRestoresInterruptFlag() {
+        try (LlmDeadline deadline = new LlmDeadline(slots(call -> {
+            try {
+                Thread.sleep(Duration.ofSeconds(5));
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            return new LlmJsonResult.Blocked("SAFETY");
+        }), Duration.ofSeconds(5))) {
+            Thread.currentThread().interrupt();
+            try {
+                assertThat(deadline.call(REQUEST)).isEqualTo(new LlmJsonResult.Failed(LlmJsonResult.Kind.TIMEOUT));
+                assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            } finally {
+                Thread.interrupted();
+            }
+        }
+    }
 }

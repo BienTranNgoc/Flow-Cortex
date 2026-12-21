@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { Item, MarketplaceItem } from '@flow-cortex/api-client';
+import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { StatusBlock } from '../../app/StatusBlock';
 import { formatNumber } from '../../lib/format';
@@ -28,10 +29,9 @@ import {
   type ExploreTab,
 } from './exploreSearchParams';
 import { MarketplaceCard } from './MarketplaceCard';
-import { PagedCards } from './PagedCards';
+import { PagedCards, type CardsViewMode } from './PagedCards';
 import { stepTypeLabelKey } from './stepTypeLabels';
 import {
-  ROW_SIZE,
   useMarketplaceBrowse,
   useMarketplaceFacets,
   useMarketplaceStats,
@@ -43,7 +43,24 @@ import './ExplorePage.css';
 import './MarketplaceGrid.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const EXPLORE_VIEW_KEY = 'nodi.explore.viewMode';
 const TABS: readonly ExploreTab[] = ['discover', 'saved'];
+
+function readExploreViewMode(): CardsViewMode {
+  try {
+    return window.localStorage.getItem(EXPLORE_VIEW_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
+  }
+}
+
+function saveExploreViewMode(mode: CardsViewMode): void {
+  try {
+    window.localStorage.setItem(EXPLORE_VIEW_KEY, mode);
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 type Update = (patch: Partial<ExploreState>, replace?: boolean) => void;
 
@@ -173,19 +190,21 @@ function Row({
   );
 }
 
-function DiscoverPanel({ state, update }: Readonly<{ state: ExploreState; update: Update }>) {
+function DiscoverPanel({
+  state,
+  update,
+  viewMode,
+  onViewModeChange,
+}: Readonly<{
+  state: ExploreState;
+  update: Update;
+  viewMode: CardsViewMode;
+  onViewModeChange: (mode: CardsViewMode) => void;
+}>) {
   const { t } = useTranslation();
   const filtered = hasFilters(state);
   const results = useMarketplaceBrowse({ q: state.q, types: state.types, sort: state.sort });
-  const popular = useMarketplaceBrowse({
-    q: '',
-    types: [],
-    sort: 'popular',
-    size: ROW_SIZE,
-    enabled: !filtered,
-  });
-  const recommended = useRecommended(ROW_SIZE, !filtered);
-  const trendingRow = results.data?.items.slice(0, ROW_SIZE) ?? [];
+  const recommended = useRecommended(3, !filtered);
 
   const choose = (sort: ExploreSort) => update({ sort, sortChosen: true });
   const clearFilters = () => update({ q: '', types: [], sort: 'trending', sortChosen: false });
@@ -211,25 +230,11 @@ function DiscoverPanel({ state, update }: Readonly<{ state: ExploreState; update
       <StepTypeChips state={state} update={update} />
 
       {!filtered && (
-        <>
-          <Row
-            id="mp-row-recommended"
-            title={t('workflow.marketplace.rows.recommended')}
-            items={recommended.data ?? []}
-          />
-          <Row
-            id="mp-row-trending"
-            title={t('workflow.marketplace.rows.trending')}
-            items={trendingRow}
-            onSeeAll={() => choose('trending')}
-          />
-          <Row
-            id="mp-row-popular"
-            title={t('workflow.marketplace.rows.popular')}
-            items={popular.data?.items.slice(0, ROW_SIZE) ?? []}
-            onSeeAll={() => choose('popular')}
-          />
-        </>
+        <Row
+          id="mp-row-recommended"
+          title={t('workflow.marketplace.rows.recommended')}
+          items={recommended.data ?? []}
+        />
       )}
 
       <PagedCards
@@ -237,6 +242,8 @@ function DiscoverPanel({ state, update }: Readonly<{ state: ExploreState; update
         heading={t('workflow.marketplace.results.heading')}
         card={catalogueCard}
         itemKey={itemKey}
+        viewMode={viewMode}
+        onViewModeChange={onViewModeChange}
         empty={
           filtered ? (
             <StatusBlock
@@ -253,7 +260,13 @@ function DiscoverPanel({ state, update }: Readonly<{ state: ExploreState; update
   );
 }
 
-function SavedPanel() {
+function SavedPanel({
+  viewMode,
+  onViewModeChange,
+}: Readonly<{
+  viewMode: CardsViewMode;
+  onViewModeChange: (mode: CardsViewMode) => void;
+}>) {
   const { t } = useTranslation();
   const saved = useSavedWorkflows();
   return (
@@ -262,6 +275,8 @@ function SavedPanel() {
       heading={t('workflow.marketplace.results.savedHeading')}
       card={savedCard}
       itemKey={savedKey}
+      viewMode={viewMode}
+      onViewModeChange={onViewModeChange}
       empty={
         <StatusBlock
           kind="empty"
@@ -334,9 +349,15 @@ export function ExplorePage() {
   const { t } = useTranslation();
   const locale = activeLocale();
   const [params, setParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState<CardsViewMode>(readExploreViewMode);
   const state = useMemo(() => parse(params), [params]);
   const stats = useMarketplaceStats();
   const counts = useWorkflowCounts();
+
+  const changeViewMode = useCallback((mode: CardsViewMode) => {
+    setViewMode(mode);
+    saveExploreViewMode(mode);
+  }, []);
 
   // The address is the page's state, so a value the page dropped is dropped from it too.
   useEffect(() => {
@@ -363,7 +384,7 @@ export function ExplorePage() {
     : null;
 
   return (
-    <div className="mp-explore">
+    <PageContainer variant="directory" className="mp-explore">
       <PageHeading
         title={t('workflow.marketplace.heading')}
         lede={t('workflow.marketplace.lede')}
@@ -380,8 +401,17 @@ export function ExplorePage() {
         aria-labelledby={`mp-tab-${state.tab}`}
         className="mp-explore__panel"
       >
-        {state.tab === 'saved' ? <SavedPanel /> : <DiscoverPanel state={state} update={update} />}
+        {state.tab === 'saved' ? (
+          <SavedPanel viewMode={viewMode} onViewModeChange={changeViewMode} />
+        ) : (
+          <DiscoverPanel
+            state={state}
+            update={update}
+            viewMode={viewMode}
+            onViewModeChange={changeViewMode}
+          />
+        )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

@@ -7,6 +7,7 @@ import com.flowcortex.workflow.api.BuilderSummaryView;
 import com.flowcortex.workflow.api.DayCount;
 import com.flowcortex.workflow.api.WorkflowReportView;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,4 +32,10 @@ public interface WorkflowUsage {
 
     /** Runs per local day over the owner's live workflows: exactly {@code days} points, oldest first. */
     List<DayCount> builderChart(UUID ownerId, int days);
+
+    /** Runs per local day across every workflow: exactly {@code days} points, oldest first. */
+    List<DayCount> dailyRunsAll(int days);
+
+    /** Platform-wide counts by stored status from one database read. Absent statuses have no runs. */
+    Map<String, Long> runStatusCounts();
 }

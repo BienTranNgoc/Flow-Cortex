@@ -2,12 +2,16 @@ package com.flowcortex.content.section;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.flowcortex.content.api.ContentDocumentDefinition;
 import com.flowcortex.content.api.LocalizedText;
 import com.flowcortex.content.api.SectionType;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 
 class DocumentRegistryTest {
 
@@ -90,5 +94,18 @@ class DocumentRegistryTest {
                 List.of(def("zeta", "richText"), def("alpha", "media"), def("mid", "richText")), TYPES);
 
         assertThat(registry.all()).extracting(ContentDocumentDefinition::slug).containsExactly("zeta", "alpha", "mid");
+    }
+
+    @Test
+    void acceptsObjectProviderAndRefusesNullSlug() {
+        @SuppressWarnings("unchecked")
+        ObjectProvider<ContentDocumentDefinition> provider = mock(ObjectProvider.class);
+        when(provider.orderedStream()).thenReturn(Stream.of(def("terms", "richText")));
+
+        DocumentRegistry registry = new DocumentRegistry(provider, TYPES);
+        assertThat(registry.find("terms")).isPresent();
+
+        assertThatThrownBy(() -> new DocumentRegistry(List.of(def(null, "richText")), TYPES))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

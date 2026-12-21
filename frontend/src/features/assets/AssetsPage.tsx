@@ -38,10 +38,10 @@ function skippedReasons(
     return all;
   }, {});
   return Object.entries(counts)
-    .map(
-      ([reason, count]) =>
-        `${count} ${t(`assets.bulk.reason.${reason}`, { defaultValue: reason })}`,
-    )
+    .map(([reason, count]) => {
+      const label = t(`assets.bulk.reason.${reason}`, { defaultValue: reason });
+      return `${count} ${label}`;
+    })
     .join(', ');
 }
 
@@ -107,11 +107,17 @@ export function AssetsPage() {
           t,
         );
   const total = list.meta?.total;
+  const loadMoreLabel = t('assets.list.loadMore');
+  const loadMore =
+    total === undefined ? loadMoreLabel : `${loadMoreLabel} (${list.items.length} / ${total})`;
 
   return (
     <div className="assets-page">
-      <PageHeading title={t('assets.page.title')} lede={t('assets.page.lede')} />
-      <UsageMeter />
+      <PageHeading
+        title={t('assets.page.title')}
+        lede={t('assets.page.lede')}
+        actions={<UsageMeter />}
+      />
       <FiltersBar
         filters={filters}
         searchInput={searchInput}
@@ -130,9 +136,9 @@ export function AssetsPage() {
         onAction={runBulk}
       />
       <div className="assets-notices">
-        <p role="status" className="assets-notice">
+        <output className="assets-notice">
           {notice?.tone === 'ok' ? notice.text : ''}
-        </p>
+        </output>
         {notice?.tone === 'error' && (
           <p role="alert" className="assets-notice assets-notice--error">
             {notice.text}
@@ -166,9 +172,7 @@ export function AssetsPage() {
             {list.items.length > 0 && (
               <>
                 {total !== undefined && (
-                  <p className="assets-total assets-num">
-                    {t('assets.page.total', { count: total })}
-                  </p>
+                  <p className="visually-hidden">{t('assets.page.total', { count: total })}</p>
                 )}
                 <AssetGrid
                   items={list.items}
@@ -192,7 +196,7 @@ export function AssetsPage() {
                     >
                       {list.isFetchingNextPage
                         ? t('assets.page.loadingMore')
-                        : t('assets.list.loadMore')}
+                        : loadMore}
                     </button>
                   </div>
                 )}

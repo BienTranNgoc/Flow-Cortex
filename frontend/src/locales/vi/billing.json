@@ -95,9 +95,14 @@
     "plan_purchase": "Mua gói",
     "topup": "Nạp tiền"
   },
+  "hub": {
+    "title": "Thanh toán",
+    "lede": "Theo dõi lịch sử nạp Credit, trạng thái giao dịch và hồ sơ xuất hóa đơn.",
+    "navigation": "Các mục thanh toán"
+  },
   "history": {
+    "visibleCount": "Hiển thị {{shown}} / {{total}} giao dịch",
     "title": "Lịch sử thanh toán",
-    "lede": "Mọi khoản thanh toán bạn đã bắt đầu, mới nhất trước.",
     "settledOnly": "Chỉ khoản đã thanh toán",
     "tableLabel": "Các khoản thanh toán của bạn",
     "column": {

@@ -3,6 +3,7 @@ package com.flowcortex.workflow.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -273,5 +274,60 @@ class RunStepTest {
 
         assertThatThrownBy(() -> step.extendLease(at, at, null, (short) 0, at))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void reusedStepRegenerationReopenAndEdgeBranchesWork() {
+        assertThat(new RunStep().getId()).isNull();
+
+        Instant now = Instant.parse("2026-06-01T10:00:00Z");
+        RunStep reused = RunStep.reused(UUID.randomUUID(), UUID.randomUUID(), (short) 1, "echo", "in", "{}",
+                "{step:0}", "orig", "[]", now, now.plusSeconds(5), "edited", now.plusSeconds(6),
+                BigDecimal.TEN, 1);
+        assertThat(reused.effectiveOutput()).isEqualTo("edited");
+        assertThat(reused.getEditedOutput()).isEqualTo("edited");
+        assertThat(reused.getEditedAt()).isEqualTo(now.plusSeconds(6));
+        assertThat(reused.getEditDiffPct()).isEqualTo(BigDecimal.TEN);
+        assertThat(reused.getEditSeq()).isEqualTo(1);
+
+        RunStep step = newPendingStep();
+        assertThat(step.effectiveOutput()).isNull();
+        step.replacePendingInput("new-in");
+        assertThat(step.getInput()).isEqualTo("new-in");
+        assertThatThrownBy(step::resetToPendingForReopen).isInstanceOf(IllegalStateException.class);
+
+        step.markRunning(now);
+        assertThatThrownBy(() -> step.replacePendingInput("x")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> step.extendLease(now, now.plusSeconds(10), (short) -1, (short) 0, now))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        step.recordPickup(now, now.plusSeconds(60), now.plusSeconds(120), (short) 2);
+        step.recordPickup(now.plusSeconds(5), now.plusSeconds(30), now.plusSeconds(90), (short) 1);
+        assertThat(step.getLeaseUntil()).isEqualTo(now.plusSeconds(60));
+        assertThat(step.getDeliveryCount()).isEqualTo((short) 2);
+
+        step.markCompleted("in", "out", now.plusSeconds(10));
+        assertThat(step.effectiveOutput()).isEqualTo("out");
+
+        step.resetForRegeneration("{\"k\":1}", "updated-in");
+        assertThat(step.getAttempt()).isEqualTo((short) 2);
+        assertThat(step.getInput()).isEqualTo("updated-in");
+        assertThat(step.getConfig()).isEqualTo("{\"k\":1}");
+
+        step.markRunning(now.plusSeconds(20));
+        step.markCompleted("updated-in", "out2", now.plusSeconds(25));
+        step.resetForRegeneration("{\"k\":2}", null);
+        assertThat(step.getInput()).isEqualTo("updated-in");
+
+        step.markRunning(now.plusSeconds(30));
+        step.markError("updated-in", "err", now.plusSeconds(35));
+        step.resetToPendingForReopen("{\"k\":3}");
+        assertThat(step.getStatus()).isEqualTo(RunStepStatus.PENDING);
+        assertThat(step.getConfig()).isEqualTo("{\"k\":3}");
+
+        step.markRunning(now.plusSeconds(40));
+        step.markCompleted("updated-in", "out3", now.plusSeconds(45));
+        step.resetToPendingForReopen();
+        assertThat(step.getStatus()).isEqualTo(RunStepStatus.PENDING);
     }
 }

@@ -184,7 +184,7 @@ describe('AssetsPage filters and paging', () => {
     const user = userEvent.setup();
     show();
 
-    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    await user.click(await screen.findByRole('button', { name: /^Load more/ }));
 
     expect(await screen.findByRole('link', { name: 'Asset 3' })).toBeInTheDocument();
     expect(
@@ -193,7 +193,7 @@ describe('AssetsPage filters and paging', () => {
     const second = callsTo(calls, 'GET', LIST)[1]?.url.searchParams;
     expect(second?.get('cursor')).toBe('C2');
     expect(second?.get('mark')).toBe('M1');
-    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Load more/ })).not.toBeInTheDocument();
   });
 
   it('shows the grouped view and opens the flat view of one group with See all', async () => {
@@ -454,8 +454,8 @@ describe('AssetsPage selection and bulk', () => {
     await user.keyboard(' ');
 
     expect(box).toBeChecked();
-    const count = screen.getByText('1 asset selected');
-    expect(count).toHaveAttribute('role', 'status');
+    const bulkActions = screen.getByRole('region', { name: 'Actions for selected assets' });
+    expect(within(bulkActions).getByRole('status')).toHaveTextContent('1 asset selected');
   });
 
   it('selects a range with Shift-click', async () => {
@@ -485,6 +485,19 @@ describe('AssetsPage selection and bulk', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Asset 201' }));
     expect(screen.getByText('200 assets selected')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select Asset 201' })).not.toBeChecked();
+  });
+
+  it('returns keyboard focus to Select all loaded after clearing the selection', async () => {
+    stubAssetApi({ [`GET ${LIST}`]: ok(listBody([assetItem(1)])) });
+    const user = userEvent.setup();
+    show();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Asset 1' }));
+    screen.getByRole('button', { name: 'Clear selection' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Select all loaded' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Select Asset 1' })).not.toBeChecked();
   });
 
   it('clears the selection when a filter changes', async () => {
@@ -535,6 +548,7 @@ describe('AssetsPage selection and bulk', () => {
     show();
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select Asset 1' }));
+    await user.click(screen.getByRole('button', { name: 'Edit tags' }));
     await user.click(screen.getByRole('button', { name: 'Add tag' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a tag.');
     expect(callsTo(calls, 'POST', '/api/v1/assets/bulk')).toHaveLength(0);

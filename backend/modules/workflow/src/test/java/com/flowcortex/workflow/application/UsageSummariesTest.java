@@ -40,6 +40,7 @@ class UsageSummariesTest {
         UsageSummaryView summary = UsageSummaries.summarize(rows, charges, 900L, TODAY, 30, 10);
 
         assertThat(summary.runs()).isEqualTo(5);
+        assertThat(summary.completed()).isEqualTo(4);
         assertThat(summary.failed()).isEqualTo(1);
         assertThat(summary.failureRate()).isEqualTo(20.0);
         assertThat(summary.creditsSpent()).isEqualTo(160L);
@@ -58,6 +59,7 @@ class UsageSummariesTest {
         UsageSummaryView summary = UsageSummaries.summarize(List.of(), Map.of(), 5L, TODAY, 7, 10);
 
         assertThat(summary.runs()).isZero();
+        assertThat(summary.completed()).isZero();
         assertThat(summary.failureRate()).isZero();
         assertThat(summary.creditsSpent()).isZero();
         assertThat(summary.topWorkflows()).isEmpty();

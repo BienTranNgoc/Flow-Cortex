@@ -6,6 +6,7 @@ import { BusyRegion } from '../../../app/BusyRegion';
 import { Skeleton } from '../../../app/Skeleton';
 import '../chat.css';
 import { chatProblemCode } from '../chatProblem';
+import { ChatSectionNav } from '../ChatSectionNav';
 import { ConversationRow } from '../ConversationRow';
 import { DeleteDialog } from '../DeleteDialog';
 import { FolderNameDialog, type FolderNameTarget } from '../FolderNameDialog';
@@ -55,7 +56,9 @@ const GROUP_LABEL: Record<TimeGroup, string> = {
 };
 
 /** A page fetched after another write can repeat a row that moved; each id shows once. */
-function uniqueRows(pages: readonly ChatConversationList[] | undefined): ChatConversationListItem[] {
+function uniqueRows(
+  pages: readonly ChatConversationList[] | undefined,
+): ChatConversationListItem[] {
   const byId = new Map<string, ChatConversationListItem>();
   for (const page of pages ?? []) {
     for (const item of page.items ?? []) byId.set(item.id ?? '', item);
@@ -330,7 +333,9 @@ export function HistoryPage() {
   // The folder the address named that the list has confirmed, so a later absence means "deleted".
   const [seenFolder, setSeenFolder] = useState<string | null>(null);
 
-  const folder = folderId ? folders.data?.find((candidate) => candidate.id === folderId) : undefined;
+  const folder = folderId
+    ? folders.data?.find((candidate) => candidate.id === folderId)
+    : undefined;
   const foldersSettled = folders.isSuccess && !folders.isFetching;
 
   const write = (patch: Partial<Address>) =>
@@ -387,7 +392,10 @@ export function HistoryPage() {
       return (
         <>
           <div className="chat-history__folder">
-            <Link to={{ search: addressSearch({ ...address, folder: null }) }} className="chat-link">
+            <Link
+              to={{ search: addressSearch({ ...address, folder: null }) }}
+              className="chat-link"
+            >
               {t('chat.history.back')}
             </Link>
             <h2>{folder.name}</h2>
@@ -395,7 +403,9 @@ export function HistoryPage() {
               <button
                 type="button"
                 className="chat-button"
-                onClick={() => setRenaming({ kind: 'rename', id: folderId ?? '', name: folder.name ?? '' })}
+                onClick={() =>
+                  setRenaming({ kind: 'rename', id: folderId ?? '', name: folder.name ?? '' })
+                }
               >
                 {t('chat.row.rename')}
               </button>
@@ -461,7 +471,9 @@ export function HistoryPage() {
             </button>
           </div>
         )}
-        {folders.data?.length === 0 && <p className="chat-sidebar__empty">{t('chat.folders.empty')}</p>}
+        {folders.data?.length === 0 && (
+          <p className="chat-sidebar__empty">{t('chat.folders.empty')}</p>
+        )}
         {folders.data && folders.data.length > 0 && (
           <FolderCards
             folders={folders.data}
@@ -484,10 +496,8 @@ export function HistoryPage() {
     <div className="chat-history">
       <div className="chat-history__head">
         <h1>{t('chat.history.title')}</h1>
-        <Link to="/chat" className="chat-link">
-          {t('chat.history.toChat')}
-        </Link>
       </div>
+      <ChatSectionNav />
       <SearchBox
         query={address.q}
         sort={address.sort}

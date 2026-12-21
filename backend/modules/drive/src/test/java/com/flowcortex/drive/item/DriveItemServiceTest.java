@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -15,14 +16,19 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.drive.item.DriveItemRepository.UploadUsage;
+import com.flowcortex.drive.item.DriveItemService.ItemPatch;
+import com.flowcortex.drive.item.DriveItemService.ItemView;
 import com.flowcortex.drive.item.DriveItemService.NewItem;
 import com.flowcortex.drive.web.DriveCaller.Caller;
+import com.flowcortex.media.api.MediaDownload;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.media.api.MediaStoreUnavailableException;
 import com.flowcortex.media.api.StoredDriveFile;
 import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.RunResultView;
 import com.flowcortex.workflow.api.RunResultView.Output;
 import com.flowcortex.workflow.api.RunResultView.Step;
@@ -78,7 +84,8 @@ class DriveItemServiceTest {
     @Test
     void anUploadItemIsKeptBeforeTheInsertAndConfirmedAfterIt() {
         UUID uploadId = UUID.randomUUID();
-        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any())).thenAnswer(call -> stored(call.getArgument(4)));
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
 
         DriveItemRow created = service.create(caller, upload(uploadId));
 
@@ -94,7 +101,8 @@ class DriveItemServiceTest {
 
     @Test
     void aFailedInsertReleasesTheCopy() {
-        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any())).thenAnswer(call -> stored(call.getArgument(4)));
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
         DataIntegrityViolationException failure = new DataIntegrityViolationException("boom");
         doThrow(failure).when(repository).insertUploadWithinQuota(any(), anyLong(), anyLong());
 
@@ -106,7 +114,8 @@ class DriveItemServiceTest {
 
     @Test
     void aConfirmFailingTwiceRemovesTheRowAndAnswers503() {
-        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any())).thenAnswer(call -> stored(call.getArgument(4)));
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
         doThrow(new IllegalStateException("store down")).when(mediaJobs).confirmDriveFile(any());
 
         assertThatThrownBy(() -> service.create(caller, upload(UUID.randomUUID())))
@@ -122,7 +131,8 @@ class DriveItemServiceTest {
 
     @Test
     void aConfirmThatSucceedsOnTheRetryKeepsTheItem() {
-        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any())).thenAnswer(call -> stored(call.getArgument(4)));
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
         doThrow(new IllegalStateException("blip")).doNothing().when(mediaJobs).confirmDriveFile(any());
 
         DriveItemRow created = service.create(caller, upload(UUID.randomUUID()));
@@ -155,7 +165,8 @@ class DriveItemServiceTest {
 
     @Test
     void anUploadThatWouldPassTheCapAfterTheCopyIsRefusedAndTheCopyReleased() {
-        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any())).thenAnswer(call -> stored(call.getArgument(4)));
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
         when(repository.insertUploadWithinQuota(any(), anyLong(), anyLong())).thenReturn(false);
 
         assertQuotaRefusal();
@@ -288,5 +299,131 @@ class DriveItemServiceTest {
 
         verify(repository, never()).insert(any());
         verify(mediaJobs, never()).keepDriveFile(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void listValidatesFiltersAndReturnsPageView() {
+        DriveItemRow row = uploadRow(caller.spaceId(), UUID.randomUUID());
+        when(repository.page(caller.spaceId(), "logo", "image", 0, 20)).thenReturn(List.of(row));
+        when(repository.count(caller.spaceId(), "logo", "image")).thenReturn(1L);
+
+        PageView<DriveItemRow> filtered = service.list(caller.spaceId(), "logo", "image", 0, 20);
+        assertThat(filtered.items()).containsExactly(row);
+        assertThat(filtered.total()).isEqualTo(1L);
+
+        when(repository.page(caller.spaceId(), null, null, 0, 10)).thenReturn(List.of());
+        when(repository.count(caller.spaceId(), null, null)).thenReturn(0L);
+        assertThat(service.list(caller.spaceId(), null, null, 0, 10).items()).isEmpty();
+
+        assertThatThrownBy(() -> service.list(caller.spaceId(), "unknown_role", "unknown_type", 0, 20))
+                .isInstanceOfSatisfying(DriveValidationException.class, e -> assertThat(e.errors())
+                        .containsEntry("role", "drive.value.invalid")
+                        .containsEntry("contentType", "drive.value.invalid"));
+    }
+
+    @Test
+    void updateHandlesNoOpPatchValidationErrorNotFoundAndSuccess() {
+        UUID id = UUID.randomUUID();
+        DriveItemRow textRow = new DriveItemRow(id, caller.spaceId(), caller.userId(), "Voice", "text",
+                "brand_voice_text", "Old", DriveItemRow.SOURCE_TEXT, null, null, null, null, null, null, null,
+                NOW, NOW);
+        DriveItemRow updatedRow = new DriveItemRow(id, caller.spaceId(), caller.userId(), "New Voice", "text",
+                "company_bio", "New text", DriveItemRow.SOURCE_TEXT, null, null, null, null, null, null, null,
+                NOW, NOW);
+
+        when(repository.find(caller.spaceId(), id)).thenReturn(Optional.of(textRow));
+        assertThat(service.update(caller, id, new ItemPatch(null, null, null))).isSameAs(textRow);
+        verify(repository, never()).update(any(), any(), any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.update(caller, id, new ItemPatch("   ", null, null)))
+                .isInstanceOfSatisfying(DriveValidationException.class,
+                        e -> assertThat(e.errors()).containsEntry("name", "drive.name.invalid"));
+
+        when(repository.update(caller.spaceId(), id, "New Voice", null, null, NOW)).thenReturn(0);
+        assertThatThrownBy(() -> service.update(caller, id, new ItemPatch("  New Voice  ", null, null)))
+                .isInstanceOf(NotFoundException.class);
+
+        when(repository.update(caller.spaceId(), id, "New Voice", "company_bio", "New text", NOW)).thenReturn(1);
+        when(repository.find(caller.spaceId(), id)).thenReturn(Optional.of(textRow), Optional.of(updatedRow));
+        assertThat(service.update(caller, id, new ItemPatch(" New Voice ", "company_bio", "New text")))
+                .isSameAs(updatedRow);
+    }
+
+    @Test
+    void viewSignsMediaAndSkipsSigningForText() {
+        DriveItemRow media = uploadRow(caller.spaceId(), UUID.randomUUID());
+        MediaDownload download = new MediaDownload("https://signed.example/logo.png", NOW.plusSeconds(300));
+        when(mediaJobs.presignedGet(media.bucket(), media.objectKey(), media.fileName())).thenReturn(download);
+
+        ItemView mediaView = service.view(media);
+        assertThat(mediaView.download()).isEqualTo(download);
+        assertThat(media.isMedia()).isTrue();
+
+        DriveItemRow text = new DriveItemRow(UUID.randomUUID(), caller.spaceId(), caller.userId(), "Voice", "text",
+                "brand_voice_text", "Warm", DriveItemRow.SOURCE_TEXT, null, null, null, null, null, null, null,
+                NOW, NOW);
+        ItemView textView = service.view(text);
+        assertThat(textView.download()).isNull();
+        assertThat(text.isMedia()).isFalse();
+    }
+
+    @Test
+    void deleteHandlesZeroMatchedAndSwallowsReleaseError() {
+        UUID id = UUID.randomUUID();
+        DriveItemRow row = uploadRow(caller.spaceId(), id);
+        when(repository.find(caller.spaceId(), id)).thenReturn(Optional.of(row));
+        when(repository.delete(caller.spaceId(), id)).thenReturn(0);
+
+        assertThatThrownBy(() -> service.delete(caller, id)).isInstanceOf(NotFoundException.class);
+
+        when(repository.delete(caller.spaceId(), id)).thenReturn(1);
+        doThrow(new IllegalStateException("s3 error")).when(mediaJobs).releaseDriveFile(any());
+        service.delete(caller, id);
+        verify(mediaJobs).releaseDriveFile(any());
+    }
+
+    @Test
+    void uploadStoreUnavailableAndCleanupFailuresAreHandled() {
+        when(mediaJobs.keepDriveFile(any(), any(), any(), any(), any()))
+                .thenThrow(new MediaStoreUnavailableException("down", new RuntimeException()));
+
+        assertThatThrownBy(() -> service.create(caller, upload(UUID.randomUUID())))
+                .isInstanceOfSatisfying(LocalizedStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(e.getDetailMessageCode()).isEqualTo("drive.storeUnavailable");
+                });
+
+        doAnswer(call -> stored(call.getArgument(4)))
+                .when(mediaJobs).keepDriveFile(any(), any(), any(), any(), any());
+        when(repository.insertUploadWithinQuota(any(), anyLong(), anyLong())).thenReturn(false);
+        doThrow(new IllegalStateException("release failed")).when(mediaJobs).releaseDriveFile(any());
+
+        assertQuotaRefusal();
+
+        when(repository.insertUploadWithinQuota(any(), anyLong(), anyLong())).thenReturn(true);
+        doThrow(new IllegalStateException("confirm failed")).when(mediaJobs).confirmDriveFile(any());
+        doThrow(new IllegalStateException("delete failed")).when(repository).delete(any(), any());
+
+        assertThatThrownBy(() -> service.create(caller, upload(UUID.randomUUID())))
+                .isInstanceOfSatisfying(LocalizedStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                    assertThat(e.getDetailMessageCode()).isEqualTo("drive.storeUnavailable");
+                });
+    }
+
+    @Test
+    void runOutputRefusesNonDownloadableBucketAndOverlongFileName() {
+        RunResultView run = completedRun(caller.userId(), videoStep("completed"));
+        when(runResults.completedRun(run.runId())).thenReturn(Optional.of(run));
+        when(mediaJobs.isDownloadable("flowcortex-media")).thenReturn(false);
+        assertRefusedOnRunOutput(runOutput(run.runId(), 2, "final.mp4", "video"));
+
+        when(mediaJobs.isDownloadable("flowcortex-media")).thenReturn(true);
+        String longName = "a".repeat(256) + ".mp4";
+        Step longStep = new Step(UUID.randomUUID(), 2, "render_video", "remote", "completed", null, NOW,
+                List.of(new Output(longName, "flowcortex-media", "runs/r/steps/2/long.mp4", "video/mp4", 99L)));
+        RunResultView longRun = completedRun(caller.userId(), longStep);
+        when(runResults.completedRun(longRun.runId())).thenReturn(Optional.of(longRun));
+        assertRefusedOnRunOutput(runOutput(longRun.runId(), 2, longName, "video"));
     }
 }

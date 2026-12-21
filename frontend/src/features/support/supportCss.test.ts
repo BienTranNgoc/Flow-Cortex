@@ -3,17 +3,15 @@ import { resolve } from 'node:path';
 
 // vitest runs from the app directory
 const supportCss = readFileSync(resolve(process.cwd(), 'src/features/support/support.css'), 'utf8');
-const supportsBlock =
-  supportCss.match(/@supports selector\(:has\(\*\)\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
 
-describe('support.css launcher clearance', () => {
-  it('moves the clearance onto the footer inside the app shell, in the :has() block only', () => {
-    expect(supportsBlock).toMatch(
-      /body\.support-widget-on:has\(\.app-shell\)\s*\{\s*padding-bottom:\s*0;/,
-    );
-    expect(supportsBlock).toMatch(
-      /body\.support-widget-on \.app-shell \.cortex-footer\s*\{\s*padding-bottom:\s*calc\(0\.5rem \+ var\(--support-launcher-clearance\)\);/,
-    );
-    expect(supportCss.replace(supportsBlock, '')).not.toContain('.cortex-footer');
+describe('support.css compact floating launcher', () => {
+  it('does not add bottom clearance padding onto body or the footer', () => {
+    expect(supportCss).not.toContain('--support-launcher-clearance');
+    expect(supportCss).not.toContain('.cortex-footer');
+  });
+
+  it('overrides the global button minimum target on the compact hide control', () => {
+    expect(supportCss).toMatch(/\.support-launcher__hide\s*\{[\s\S]*?min-width:\s*20px;/);
+    expect(supportCss).toMatch(/\.support-launcher__hide\s*\{[\s\S]*?min-height:\s*20px;/);
   });
 });

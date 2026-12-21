@@ -204,7 +204,35 @@ class TelegramRulesTest {
     @Test
     void aMissingDescriptionStillClassifiesByCode() {
         assertThat(TelegramRules.classifyRefusal(401, null, null).reason()).isEqualTo("tokenInvalid");
-        assertThat(TelegramRules.classifyRefusal(400, null, null).reason()).isEqualTo("rejected");
+        Refusal rejected = TelegramRules.classifyRefusal(400, null, null);
+        assertThat(rejected.reason()).isEqualTo("rejected");
+        assertThat(rejected.exception().detail().args()).containsExactly("");
+    }
+
+    @Test
+    void edgeBranchesInDiscoveryMetadataParsingAndRateLimit() {
+        assertThat(TelegramRules.chatTitle(Map.of("id", 5, "title", "   ", "first_name", "Bob"))).isEqualTo("Bob");
+        assertThat(TelegramRules.discoverChats(List.of(
+                "not-a-map",
+                Map.of("message", "not-a-map"),
+                Map.of("message", Map.of("chat", "not-a-map")),
+                Map.of("message", Map.of("chat", Map.of("id", "bad")))))).isEmpty();
+
+        assertThat(TelegramRules.chatsFromMetadata("not-a-list")).isEmpty();
+        assertThat(TelegramRules.chatsFromMetadata(List.of(
+                "not-a-map",
+                Map.of("title", "no-id"),
+                Map.of("id", 7, "type", "unknown")))).containsExactly(new Chat(7, "Chat 7", "group"));
+
+        assertTextInvalid("x".repeat(4097), true);
+        assertThatThrownBy(() -> TelegramRules.checkMediaUrl("   "))
+                .isInstanceOfSatisfying(ConnectorException.class,
+                        ex -> assertThat(ex.detail().code()).isEqualTo("connector.telegram.mediaUrlInvalid"));
+
+        assertThat(TelegramRules.classifyRefusal(429, "retry after 0", 0).retryAfter())
+                .isEqualTo(Duration.ofSeconds(1));
+        assertThat(TelegramRules.classifyRefusal(429, "retry after 99999999999999999999999", null).retryAfter())
+                .isEqualTo(Duration.ofSeconds(1));
     }
 
     private static void assertRefused(int code, String description, String reason) {

@@ -1844,7 +1844,7 @@ describe('RunProgressPage', () => {
         '/workflows/w1/runs/r1',
         <RunProgressPage />,
       );
-      const announcement = () => screen.getByRole('main').querySelector('[role="status"]');
+      const announcement = () => screen.getByRole('main').querySelector('output.visually-hidden');
 
       await screen.findByRole('region', { name: 'Step 1' });
       expect(announcement()).toBeEmptyDOMElement();
@@ -1897,7 +1897,7 @@ describe('RunProgressPage', () => {
       await screen.findByRole('region', { name: 'Extract source audio' });
       await user.click(node(/Inspect the file/));
 
-      expect(screen.getByRole('main').querySelector('[role="status"]')).toHaveTextContent(
+      expect(screen.getByRole('main').querySelector('output.visually-hidden')).toHaveTextContent(
         'Inspect the file, Completed',
       );
     });
@@ -2571,9 +2571,10 @@ describe('RunProgressPage', () => {
 
       await user.click(details);
       expect(details).toHaveAttribute('aria-expanded', 'true');
-      const inputs = screen.getByText('Input', { selector: 'summary' });
-      expect(inputs.closest('details')).not.toHaveAttribute('open');
+      const inputs = screen.getByRole('button', { name: 'Input' });
+      expect(inputs).toHaveAttribute('aria-expanded', 'false');
       await user.click(inputs);
+      expect(inputs).toHaveAttribute('aria-expanded', 'true');
       const briefBanner = screen.getByRole('region', { name: 'Product brief' });
       expect(await within(briefBanner).findByAltText('Input image 1')).toHaveAttribute(
         'src',
@@ -2604,7 +2605,11 @@ describe('RunProgressPage', () => {
       ).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: /Write script/ }));
-      expect(within(screen.getByRole('region', { name: 'Write script' })).getByText('Short catchy opening for the bottle.')).toBeInTheDocument();
+      const scriptRegion = screen.getByRole('region', { name: 'Write script' });
+      expect(within(scriptRegion).getByText('Short catchy opening for the bottle.')).toBeInTheDocument();
+      expect(
+        within(scriptRegion).queryByRole('button', { name: /Edit result/i }),
+      ).not.toBeInTheDocument();
 
       // Step 3 displays 2-scene storyboard prompts cleanly.
       await user.click(screen.getByRole('button', { name: /Storyboard/ }));
@@ -3139,10 +3144,10 @@ describe('RunProgressPage', () => {
       renderRun(run([step({ pickedUpAt: ago(1000), progressPercent: 40 })], { startedAt: ago(5000) }));
 
       const working = await screen.findByText('Working on it…');
-      expect(working.closest('[role="status"]')).not.toBeNull();
+      expect(working.closest('output, [role="status"]')).not.toBeNull();
       const bar = screen.getByRole('progressbar');
       expect(bar).toHaveAttribute('value', '40');
-      expect(bar.closest('[role="status"]')).toBeNull();
+      expect(bar.closest('output, [role="status"]')).toBeNull();
       expect(screen.getByText('40 %')).toBeInTheDocument();
       const skeleton = document.querySelector('.step-result-skeleton');
       expect(skeleton).toHaveAttribute('aria-hidden', 'true');
@@ -3245,7 +3250,7 @@ describe('RunProgressPage', () => {
       const meta = await screen.findByRole('group', { name: 'Run details' });
       expect(meta).toHaveTextContent('Step 2 of 4 · Inspect the file');
       expect(meta.querySelectorAll('span')).toHaveLength(1);
-      expect(meta.closest('[role="status"]')).toBeNull();
+      expect(meta.closest('output, [role="status"]')).toBeNull();
     });
 
     it('states finish time, duration and credits of a finished run, and no position', async () => {
@@ -3378,7 +3383,7 @@ describe('RunProgressPage', () => {
     const stepNode = (name: RegExp) => screen.getByRole('button', { name });
     const inputPanel = () => screen.queryByRole('region', { name: 'Input' });
     const announcement = () =>
-      screen.getByRole('main').querySelector('div.visually-hidden[role="status"]');
+      screen.getByRole('main').querySelector('output.visually-hidden');
 
     async function pushRun(
       served: { body: RunResponse },

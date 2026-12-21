@@ -374,4 +374,28 @@ class IdeogramAdapterTest {
         });
         assertThat(output.getAll()).doesNotContain(KEY).doesNotContain("secret-sig");
     }
+
+    @Test
+    void coversNullKeyNonArrayDataBlankUrlReferenceFallbackAndMetadata() {
+        IdeogramAdapter prod = new IdeogramAdapter(null, new VendorHttp(Set.of("http"), wait -> { }),
+                Duration.ofSeconds(5));
+        assertThat(prod.providerKey()).isEqualTo("ideogram");
+        assertThat(prod.modelKeys()).contains("ideogram-v3-turbo");
+        assertThat(prod.generate("ideogram-v3-turbo", request(null, null, null, null, null, null, null, null), facts))
+                .isInstanceOfSatisfying(Failed.class, f -> assertThat(f.reason()).isEqualTo(Reason.NOT_CONFIGURED));
+
+        apiResponse = "{\"data\":\"not-an-array\"}";
+        assertThat(generate(request(null, null, null, null, null, null, null, null)))
+                .isInstanceOfSatisfying(Failed.class, f -> assertThat(f.reason()).isEqualTo(Reason.VENDOR_REJECTED));
+
+        apiResponse = "{\"data\":[{\"is_image_safe\":true,\"url\":\"   \"}]}";
+        assertThat(generate(request(null, null, null, null, null, null, null, null)))
+                .isInstanceOfSatisfying(Failed.class, f -> assertThat(f.reason()).isEqualTo(Reason.NO_RESULT));
+
+        apiResponse = answer(true, 1);
+        generate(request(null, null, List.of(new ReferenceImage(REFERENCE, "application/pdf")),
+                null, null, null, null, null));
+        assertThat(seen.get(seen.size() - 2).text()).contains("filename=\"reference.png\"")
+                .contains("Content-Type: application/octet-stream");
+    }
 }

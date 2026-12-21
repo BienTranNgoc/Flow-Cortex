@@ -64,38 +64,39 @@ export function SuggestionsSection({
           const Glyph = KIND_ICONS[candidate.kind];
           const kindLabel = t(`driveItems.types.${candidate.kind}`);
           return (
-            <li key={candidate.id} className="drive-card">
-              <div className="drive-card__head">
-                <Glyph aria-hidden="true" className="drive-card__icon" />
-                <span className="drive-card__kind">{kindLabel}</span>
+            <li key={candidate.id} className="drive-card drive-item-row">
+              <div className="drive-item-row__content">
+                <div className="drive-card__head">
+                  <Glyph aria-hidden="true" className="drive-card__icon" />
+                  <span className="drive-card__kind">{kindLabel}</span>
+                </div>
+                {candidate.kind === 'text' ? (
+                  <p className="drive-card__text">{candidate.previewText}</p>
+                ) : (
+                  <SignedMedia
+                    kind={candidate.kind}
+                    url={candidate.url}
+                    expiresAt={candidate.urlExpiresAt}
+                    label={t('driveItems.suggestions.mediaLabel', {
+                      kind: kindLabel,
+                      workflow: candidate.workflowName,
+                    })}
+                    onRenew={() => void suggestions.refetch()}
+                    className="drive-card__media"
+                  />
+                )}
+                <p className="drive-card__meta">
+                  {t('driveItems.suggestions.from', { workflow: candidate.workflowName })}
+                  {' · '}
+                  {formatWhen(candidate.at, locale)}
+                </p>
               </div>
-              {candidate.kind === 'text' ? (
-                <p className="drive-card__text">{candidate.previewText}</p>
-              ) : (
-                <SignedMedia
-                  kind={candidate.kind}
-                  url={candidate.url}
-                  expiresAt={candidate.urlExpiresAt}
-                  label={t('driveItems.suggestions.mediaLabel', {
-                    kind: kindLabel,
-                    workflow: candidate.workflowName,
-                  })}
-                  onRenew={() => void suggestions.refetch()}
-                  className="drive-card__media"
-                />
-              )}
-              <p className="drive-card__meta">
-                {t('driveItems.suggestions.from', { workflow: candidate.workflowName })}
-              </p>
-              <p className="drive-card__meta">
-                {formatWhen(candidate.at, locale)}
-              </p>
               <div className="drive-card__actions">
                 {canKeep(candidate) && (
                   // The same button turns into "Kept", so focus has somewhere to return to.
                   <button
                     type="button"
-                    className="drive-button"
+                    className="drive-button drive-button--primary"
                     aria-disabled={kept.has(candidate.id) || undefined}
                     aria-label={
                       kept.has(candidate.id)
@@ -109,7 +110,9 @@ export function SuggestionsSection({
                       if (!kept.has(candidate.id)) setKeeping(candidate);
                     }}
                   >
-                    {kept.has(candidate.id) ? t('driveItems.suggestions.kept') : t('driveItems.suggestions.keep')}
+                    {kept.has(candidate.id)
+                      ? t('driveItems.suggestions.kept')
+                      : t('driveItems.suggestions.keep')}
                   </button>
                 )}
                 {candidate.kind === 'text' && candidate.tooLong && (
@@ -125,10 +128,12 @@ export function SuggestionsSection({
 
   return (
     <section className="drive-suggestions" aria-labelledby={headingId}>
-      <h2 id={headingId} className="drive-section__title">
-        {t('driveItems.suggestions.title')}
-      </h2>
-      <p className="drive-section__hint">{t('driveItems.suggestions.hint')}</p>
+      <div className="drive-suggestions__header">
+        <h2 id={headingId} className="drive-section__title">
+          {t('driveItems.suggestions.title')}
+        </h2>
+        <p className="drive-section__hint">{t('driveItems.suggestions.hint')}</p>
+      </div>
       <output className="visually-hidden">{announcement}</output>
       {body}
       <KeepDialog

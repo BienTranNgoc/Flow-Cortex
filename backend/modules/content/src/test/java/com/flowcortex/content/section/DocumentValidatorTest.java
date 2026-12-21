@@ -378,4 +378,46 @@ class DocumentValidatorTest {
         assertThat(validator.referencedMedia(RICH_ONLY, sections(media(UUID.randomUUID(), "a", "b", null, null))))
                 .isEmpty();
     }
+
+    @Test
+    void handlesMalformedTypesNullsAndShortUuidsAcrossValidatorAndSections() {
+        assertThat(validator.referencedMedia(BOTH, json(
+                "[{\"type\":\"unknown\",\"data\":{}},{\"type\":\"media\"},{\"type\":\"media\",\"data\":\"x\"},"
+                        + "{\"type\":\"media\",\"data\":{\"mediaId\":123}},"
+                        + "{\"type\":\"media\",\"data\":{\"mediaId\":\"1-2-3-4-5\"}}]"))).isEmpty();
+
+        assertThat(paths(validate(RICH_ONLY, json("[{\"schemaVersion\":1,\"data\":{}}]"), okSeo())))
+                .containsExactly("sections[0].type");
+        assertThat(paths(validate(RICH_ONLY, json("[{\"type\":5,\"schemaVersion\":1,\"data\":{}}]"), okSeo())))
+                .containsExactly("sections[0].type");
+        assertThat(paths(validate(RICH_ONLY, json("[{\"type\":\"richText\",\"schemaVersion\":\"1\",\"data\":{}}]"), okSeo())))
+                .containsExactly("sections[0].schemaVersion");
+        assertThat(paths(validate(RICH_ONLY, json("[{\"type\":\"richText\",\"schemaVersion\":1,\"data\":\"x\"}]"), okSeo())))
+                .containsExactly("sections[0].data");
+
+        assertThat(validator.validate(BOTH, json("[{\"type\":\"media\",\"schemaVersion\":1,"
+                        + "\"data\":{\"mediaId\":null,\"alt\":{\"vi\":null,\"en\":\"ok\"},\"caption\":null}}]"),
+                okSeo(), Set.of())).containsExactlyInAnyOrder(
+                new FieldError("sections[0].data.mediaId", FieldError.REQUIRED),
+                new FieldError("sections[0].data.alt.vi", FieldError.REQUIRED));
+
+        assertThat(validator.validate(BOTH, json("[{\"type\":\"media\",\"schemaVersion\":1,"
+                        + "\"data\":{\"mediaId\":42,\"alt\":{\"vi\":\"ok\",\"en\":\"ok\"}}}]"),
+                okSeo(), Set.of())).containsExactly(new FieldError("sections[0].data.mediaId", FieldError.MALFORMED));
+
+        assertThat(validator.validate(BOTH, json("[{\"type\":\"media\",\"schemaVersion\":1,"
+                        + "\"data\":{\"mediaId\":\"1-2-3-4-5\",\"alt\":{\"vi\":\"ok\",\"en\":\"ok\"}}}]"),
+                okSeo(), Set.of())).containsExactly(new FieldError("sections[0].data.mediaId", FieldError.MALFORMED));
+
+        assertThat(validate(RICH_ONLY, sections(), json("\"not-an-object\"")))
+                .containsExactly(new FieldError("seoMeta", FieldError.MALFORMED));
+        assertThat(paths(validate(RICH_ONLY, sections(), json("null"))))
+                .containsExactly("seoMeta.title", "seoMeta.description");
+
+        List<FieldError> missingErrors = new java.util.ArrayList<>();
+        LocalizedTexts.validate("x", json("{}").path("absent"), 10, false, missingErrors);
+        assertThat(missingErrors).isEmpty();
+        LocalizedTexts.validate("x", json("{}").path("absent"), 10, true, missingErrors);
+        assertThat(missingErrors).containsExactly(new FieldError("x", FieldError.REQUIRED));
+    }
 }

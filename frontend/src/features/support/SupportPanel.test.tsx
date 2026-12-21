@@ -336,7 +336,9 @@ describe('Help Center switch', () => {
     render(<App />);
 
     await waitFor(() => expect(calls.some((call) => call.path === '/api/v1/features')).toBe(true));
-    expect(await screen.findByRole('button', { name: 'Help' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Help' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
   });
 });
 

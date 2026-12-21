@@ -57,6 +57,8 @@
   --admin-warning-soft: #fff3dd;
   --admin-green: #0a6b3e;
   --admin-green-soft: #cdebd6;
+  --admin-blue: #1d4ed8;
+  --admin-blue-soft: #dbeafe;
 
   /* Form controls */
   --admin-input-text: var(--admin-ink);
@@ -142,9 +144,9 @@
 
   --admin-ink: #e8f1f2;
   --admin-ink-2: #c8d4dc;
-  --admin-ink-3: #9eacb6;
-  --admin-ink-4: #81919e;
-  --admin-ink-5: #5a6b78;
+  --admin-ink-3: #b6c4ce;
+  --admin-ink-4: #9aaab6;
+  --admin-ink-5: #7b8d9c;
   --admin-nav-ink: var(--admin-ink-3);
 
   --admin-primary: #35e5e0;
@@ -161,6 +163,8 @@
   --admin-warning-soft: #3a2f0b;
   --admin-green: #7ee2a8;
   --admin-green-soft: #0f3320;
+  --admin-blue: #93c5fd;
+  --admin-blue-soft: #172c49;
 
   --admin-input-text: var(--admin-ink);
   --admin-input-placeholder: var(--admin-ink-3);

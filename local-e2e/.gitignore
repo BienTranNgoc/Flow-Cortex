@@ -4,7 +4,9 @@ playwright-report/
 screenshots/
 api/newman-report.html
 api/newman-report.json
+api/*newman*.xml
 perf/k6-output.txt
 perf/k6-summary.json
+perf/*k6-summary*.json
 TEST-PLAN.md
 audit-report.md

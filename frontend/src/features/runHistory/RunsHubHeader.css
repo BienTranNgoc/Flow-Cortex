@@ -1,0 +1,50 @@
+.runs-hub-header .page-heading {
+  margin-bottom: 1rem;
+}
+
+.runs-hub-header .runs-hub-header__tabs {
+  flex-wrap: wrap;
+  margin-bottom: 0;
+  padding-bottom: 0.5rem;
+}
+
+.runs-hub-header__tabs .page-tabs__item {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+}
+
+.runs-hub-header__tabs .page-tabs__item:hover {
+  background: var(--chrome-hover);
+}
+
+.runs-hub-header__tabs .page-tabs__item[aria-current='page'] {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-fg);
+}
+
+.runs-hub-header__badge {
+  padding: 0 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.runs-hub-toolbar {
+  justify-content: space-between;
+  margin-bottom: 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+}
+
+.runs-hub-toolbar__count {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
