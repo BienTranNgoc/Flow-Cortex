@@ -40,6 +40,11 @@ export function FiltersBar({
   const { t } = useTranslation();
   const ids = useId();
   const grouped = filters.view === 'grouped' && filters.group === '';
+  const noTags = tags.data?.tags.length === 0;
+  let emptyTagLabel = 'assets.filters.tagAll';
+  if (tags.isPending) emptyTagLabel = 'assets.filters.tagLoading';
+  else if (tags.isError) emptyTagLabel = 'assets.filters.tagFailed';
+  else if (noTags) emptyTagLabel = 'assets.filters.tagNone';
 
   function kindLabel(kind: 'all' | (typeof KINDS)[number]): string {
     const name = t(`assets.kind.${kind}`);
@@ -49,7 +54,22 @@ export function FiltersBar({
   return (
     <div className="assets-filters" role="search" aria-label={t('assets.filters.label')}>
       <div className="assets-filters__row">
-        <div className="assets-segmented" role="group" aria-label={t('assets.filters.kindLabel')}>
+        <div className="assets-field assets-field--search">
+          <label className="visually-hidden" htmlFor={`${ids}-q`}>
+            {t('assets.filters.searchLabel')}
+          </label>
+          <input
+            id={`${ids}-q`}
+            type="search"
+            className="assets-input"
+            value={searchInput}
+            maxLength={SEARCH_MAX}
+            placeholder={t('assets.filters.searchPlaceholder')}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </div>
+        <fieldset className="assets-segmented assets-kind-options">
+          <legend className="visually-hidden">{t('assets.filters.kindLabel')}</legend>
           {KIND_OPTIONS.map((kind) => (
             <button
               key={kind}
@@ -61,7 +81,7 @@ export function FiltersBar({
               <span className="assets-num">{kindLabel(kind)}</span>
             </button>
           ))}
-        </div>
+        </fieldset>
         <button
           type="button"
           className="assets-button assets-toggle"
@@ -78,18 +98,6 @@ export function FiltersBar({
       </div>
 
       <div className="assets-filters__row">
-        <div className="assets-field assets-field--search">
-          <label htmlFor={`${ids}-q`}>{t('assets.filters.searchLabel')}</label>
-          <input
-            id={`${ids}-q`}
-            type="search"
-            className="assets-input"
-            value={searchInput}
-            maxLength={SEARCH_MAX}
-            placeholder={t('assets.filters.searchPlaceholder')}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </div>
         <div className="assets-field">
           <label htmlFor={`${ids}-source`}>{t('assets.filters.sourceLabel')}</label>
           <select
@@ -111,19 +119,11 @@ export function FiltersBar({
             value={filters.tag}
             aria-busy={tags.isPending || undefined}
             disabled={
-              tags.isPending || tags.isError || (tags.data?.tags.length === 0 && filters.tag === '')
+              tags.isPending || tags.isError || (noTags && filters.tag === '')
             }
             onChange={(event) => onChange({ tag: event.target.value })}
           >
-            <option value="">
-              {tags.isPending
-                ? t('assets.filters.tagLoading')
-                : tags.isError
-                  ? t('assets.filters.tagFailed')
-                  : tags.data.tags.length === 0
-                    ? t('assets.filters.tagNone')
-                    : t('assets.filters.tagAll')}
-            </option>
+            <option value="">{t(emptyTagLabel)}</option>
             {tags.data?.tags.map((tag) => (
               <option key={tag.label} value={tag.label}>
                 {`${tag.label} (${tag.count})`}
@@ -171,10 +171,8 @@ export function FiltersBar({
             ))}
           </select>
         </div>
-      </div>
-
-      <div className="assets-filters__row">
-        <div className="assets-segmented" role="group" aria-label={t('assets.filters.viewLabel')}>
+        <fieldset className="assets-segmented assets-view-options">
+          <legend className="visually-hidden">{t('assets.filters.viewLabel')}</legend>
           <button
             type="button"
             className="assets-segmented__option"
@@ -191,7 +189,7 @@ export function FiltersBar({
           >
             {t('assets.filters.viewGrouped')}
           </button>
-        </div>
+        </fieldset>
         {grouped && (
           <div className="assets-field">
             <label htmlFor={`${ids}-groupBy`}>{t('assets.filters.groupByLabel')}</label>

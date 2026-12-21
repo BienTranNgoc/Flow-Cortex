@@ -115,7 +115,8 @@
     "open": "Open {{name}}",
     "progress": "{{completed}} of {{total}} completed",
     "createdAt": "Created {{when}}",
-    "workflow": "Workflow: {{name}}"
+    "workflow": "Workflow: {{name}}",
+    "rowsFinished": "Rows completed"
   },
   "detail": {
     "loading": "Loading the batch",

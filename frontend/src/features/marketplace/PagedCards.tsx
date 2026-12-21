@@ -1,3 +1,4 @@
+import { List, SquaresFour } from '@phosphor-icons/react';
 import type { UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,8 @@ import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import './MarketplaceGrid.css';
 
+export type CardsViewMode = 'grid' | 'list';
+
 interface PagedCardsProps<T> {
   readonly query: UseInfiniteQueryResult<{ items: T[]; total: number }, Error>;
   readonly heading: string;
@@ -15,6 +18,8 @@ interface PagedCardsProps<T> {
   readonly itemKey: (item: T) => string;
   /** What shows when the list is empty and the read did not fail. */
   readonly empty: ReactNode;
+  readonly viewMode?: CardsViewMode;
+  readonly onViewModeChange?: (mode: CardsViewMode) => void;
 }
 
 /**
@@ -27,6 +32,8 @@ export function PagedCards<T>({
   card,
   itemKey,
   empty,
+  viewMode = 'grid',
+  onViewModeChange,
 }: Readonly<PagedCardsProps<T>>) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -39,9 +46,34 @@ export function PagedCards<T>({
 
   return (
     <section className="mp-section" aria-labelledby={titleId} aria-busy={query.isPending}>
-      <h2 id={titleId} className="mp-section__title">
-        {heading}
-      </h2>
+      <div className="mp-section__head">
+        <h2 id={titleId} className="mp-section__title">
+          {heading}
+        </h2>
+        {onViewModeChange && (
+          <fieldset className="mp-view-toggle">
+            <legend className="visually-hidden">{t('common.home.viewMode.label')}</legend>
+            <button
+              type="button"
+              className="mp-view-toggle__btn"
+              aria-pressed={viewMode === 'grid'}
+              onClick={() => onViewModeChange('grid')}
+            >
+              <SquaresFour size={15} aria-hidden="true" />
+              <span>{t('common.home.viewMode.grid')}</span>
+            </button>
+            <button
+              type="button"
+              className="mp-view-toggle__btn"
+              aria-pressed={viewMode === 'list'}
+              onClick={() => onViewModeChange('list')}
+            >
+              <List size={15} aria-hidden="true" />
+              <span>{t('common.home.viewMode.list')}</span>
+            </button>
+          </fieldset>
+        )}
+      </div>
       {query.isPending && (
         <div className="mp-grid" aria-hidden="true">
           <Skeleton shape="card" count={6} />
@@ -64,7 +96,7 @@ export function PagedCards<T>({
       )}
       {query.data && items.length === 0 && !failed && empty}
       {items.length > 0 && (
-        <ul className="mp-grid">
+        <ul className={viewMode === 'list' ? 'mp-grid mp-grid--list' : 'mp-grid'}>
           {items.map((item) => (
             <li key={itemKey(item)}>{card(item)}</li>
           ))}

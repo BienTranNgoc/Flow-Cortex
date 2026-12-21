@@ -32,11 +32,19 @@ const MOCK_REPORT: CvCheckReport = {
   missingKeywords: ['Kafka', 'Fraud Detection'],
   rewrittenBullets: [
     {
+      section: 'Kinh nghiệm làm việc',
       original: 'Sử dụng Redis cache để lưu dữ liệu danh mục',
       improved: 'Thiết kế cơ chế caching đa tầng với Redis, giảm độ trễ API từ 450ms xuống 120ms (giảm 73%)',
+      reason: 'Bổ sung động từ hành động mạnh và định lượng kết quả theo chuẩn Google XYZ.',
     },
   ],
-  interviewQuestions: ['Bạn đã giải quyết vấn đề cache stampede hoặc cache invalidation trong Redis như thế nào?'],
+  interviewQuestions: [
+    {
+      question: 'Bạn đã giải quyết vấn đề cache stampede hoặc cache invalidation trong Redis như thế nào?',
+      suggestedAnswer:
+        'Trình bày cách bạn thiết kế TTL kèm cơ chế mutex/singleflight hoặc cache-aside cho danh mục sản phẩm giúp giảm độ trễ từ 450ms xuống 120ms.',
+    },
+  ],
   jobProfile: {
     primaryRole: 'Java Backend Developer',
     seniority: 'Middle',
@@ -160,6 +168,20 @@ describe('CvCheckPage', () => {
     expect(screen.getByText('Google XYZ · Harvard OCS · SHRM ATS')).toBeInTheDocument();
     expect(screen.getByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
     expect(screen.getByText(/Thành thạo Java và Spring Boot/i)).toBeInTheDocument();
+
+    const bulletsTab = screen.getByRole('button', {
+      name: /Tối ưu câu mô tả|STAR Bullet Optimization/i,
+    });
+    await user.click(bulletsTab);
+    expect(await screen.findByText('Kinh nghiệm làm việc')).toBeInTheDocument();
+    expect(screen.getByText(/định lượng kết quả theo chuẩn Google XYZ/i)).toBeInTheDocument();
+
+    const interviewTab = screen.getByRole('button', {
+      name: /Dự đoán câu hỏi phỏng vấn|Predicted Interview Questions/i,
+    });
+    await user.click(interviewTab);
+    expect(await screen.findByText(/cache stampede/i)).toBeInTheDocument();
+    expect(screen.getByText(/450ms xuống 120ms/i)).toBeInTheDocument();
 
     const jobsTab = screen.getByRole('button', { name: /Việc làm phù hợp|Matching Jobs/i });
     await user.click(jobsTab);
@@ -305,6 +327,7 @@ describe('CvCheckPage', () => {
     };
     const calls = stubApi({
       'POST /api/v1/cv-check': { status: 200, body: reportWithChecks },
+      'POST /api/v1/cv-check/translate': { status: 200, body: reportWithChecks },
       'POST /api/v1/cv-check/jobs': { status: 200, body: MOCK_JOBS },
     });
     const user = userEvent.setup();
@@ -327,15 +350,16 @@ describe('CvCheckPage', () => {
       expect(await screen.findByText('1 trang (đạt chuẩn 1–2 trang)')).toBeInTheDocument();
       expect(screen.getByText('Phát hiện 6 chỉ số định lượng (tốt)')).toBeInTheDocument();
 
-      const cvCheckCallsBeforeBack = calls.filter((c) => c.path === '/api/v1/cv-check').length;
-      expect(cvCheckCallsBeforeBack).toBe(2);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(1);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check/translate').length).toBe(1);
 
       await act(async () => {
         await i18n.changeLanguage('en');
       });
       await settled(queryClient);
       expect(await screen.findByText('1 page (meets 1–2 page standard)')).toBeInTheDocument();
-      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(2);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check').length).toBe(1);
+      expect(calls.filter((c) => c.path === '/api/v1/cv-check/translate').length).toBe(1);
     } finally {
       await act(async () => {
         await i18n.changeLanguage('en');

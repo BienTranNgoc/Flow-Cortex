@@ -1,6 +1,7 @@
 {
   "page": {
-    "title": "Drive"
+    "title": "Drive",
+    "lede": "Lưu giữ văn bản, tệp tái sử dụng cho quy trình và bộ nhớ từ các lượt chạy trước."
   },
   "tabs": {
     "label": "Các mục của Drive",

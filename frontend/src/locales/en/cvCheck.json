@@ -58,7 +58,12 @@
     "backToEdit": "Back to edit",
     "newCheck": "New CV check",
     "stepCounter": "Step {{current}} / {{total}}",
-    "standaloneBadge": "Standalone CV review"
+    "standaloneBadge": "Standalone CV review",
+    "showPdf": "Show PDF CV",
+    "hidePdf": "Hide PDF CV",
+    "pdfPreviewTitle": "CV PDF reference preview",
+    "openPdfNewTab": "Open in new tab",
+    "translating": "Translating report..."
   },
   "form": {
     "cvTitle": "Resume (PDF Format)",
@@ -163,9 +168,11 @@
   "bullets": {
     "original": "[Original]:",
     "improved": "[Suggested STAR]:",
+    "reason": "Why revise:",
     "empty": "No rewritten bullet suggestions available."
   },
   "interview": {
+    "suggestedAnswer": "Suggested answer",
     "empty": "No interview questions predicted."
   },
   "error": {
@@ -179,6 +186,7 @@
     "insufficientCredits": "Your credit balance is too low to do this. Please top up your credits and try again.",
     "disabled": "The CV checker is temporarily switched off. Please come back later.",
     "busy": "The analysis service is overloaded. Please try again in a few minutes.",
+    "translateFailed": "Could not translate the report right now. Showing the original language.",
     "general": "An error occurred while evaluating the CV. Please verify your PDF file or try again in a few moments."
   }
 }

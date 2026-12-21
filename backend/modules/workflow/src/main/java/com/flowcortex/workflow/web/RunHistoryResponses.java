@@ -91,14 +91,15 @@ final class RunHistoryResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) LocalDate from,
             @Schema(requiredMode = RequiredMode.REQUIRED) LocalDate to,
             @Schema(requiredMode = RequiredMode.REQUIRED) long runs,
+            @Schema(requiredMode = RequiredMode.NOT_REQUIRED) long completed,
             @Schema(requiredMode = RequiredMode.REQUIRED) long failed,
             @Schema(requiredMode = RequiredMode.REQUIRED) double failureRate, Long creditsSpent, Long balance,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<UsageDayResponse> series,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<TopWorkflowResponse> topWorkflows) {
 
         static UsageSummaryResponse from(UsageSummaryView view) {
-            return new UsageSummaryResponse(view.days(), view.from(), view.to(), view.runs(), view.failed(),
-                    view.failureRate(), view.creditsSpent(), view.balance(),
+            return new UsageSummaryResponse(view.days(), view.from(), view.to(), view.runs(), view.completed(),
+                    view.failed(), view.failureRate(), view.creditsSpent(), view.balance(),
                     view.series().stream().map(UsageDayResponse::from).toList(),
                     view.topWorkflows().stream().map(TopWorkflowResponse::from).toList());
         }

@@ -1,5 +1,5 @@
 import type { ChatConversationListItem } from '@flow-cortex/api-client';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { chatProblem } from './chatProblem';
@@ -31,7 +31,11 @@ export function ConversationRow({
   const inputId = useId();
   const noteId = useId();
   const menuTrigger = useRef<HTMLButtonElement>(null);
+  const renameInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (editing) renameInput.current?.focus();
+  }, [editing]);
   const [draft, setDraft] = useState('');
   const id = conversation.id ?? '';
   const title = conversation.title ?? '';
@@ -39,7 +43,9 @@ export function ConversationRow({
   const check = validateTitle(draft);
   // The time helper names keys of the chat locale tree, which `t` addresses under `chat.`.
   const tChat: Translate = (key, options) => t(`chat.${key}`, options ?? {});
-  const preview = conversation.preview ? flattenPreview(conversation.preview, conversation.previewTruncated === true) : '';
+  const preview = conversation.preview
+    ? flattenPreview(conversation.preview, conversation.previewTruncated === true)
+    : '';
 
   const startEdit = () => {
     rename.reset();
@@ -83,7 +89,7 @@ export function ConversationRow({
           id={inputId}
           className="chat-row__input"
           value={draft}
-          autoFocus
+          ref={renameInput}
           aria-describedby={noteId}
           aria-invalid={!check.ok || undefined}
           onChange={(event) => setDraft(event.target.value)}
@@ -102,7 +108,10 @@ export function ConversationRow({
             </span>
           )}
           {rename.isError && (
-            <span role="alert"> {chatProblem(rename.error, t).message || t('chat.row.renameFailed')}</span>
+            <span role="alert">
+              {' '}
+              {chatProblem(rename.error, t).message || t('chat.row.renameFailed')}
+            </span>
           )}
         </p>
         <div className="chat-row__actions">

@@ -13,6 +13,42 @@ from ..storage import TEMP_PREFIX
 from .adapter import Abort
 
 _MC_GAP_MS = 300
+# One script: at most MAX_SPEECH_MS; a take up to SOFT_FIT_CEILING_MS is sped up to TARGET_FIT_MS.
+MAX_SPEECH_MS = 10_000
+SOFT_FIT_CEILING_MS = 11_500
+TARGET_FIT_MS = 9_850
+# MC mode: each of the two segments gets the same rule at 5 s.
+MC_SEGMENT_MS = 5_000
+MC_SOFT_FIT_CEILING_MS = 5_750
+MC_TARGET_FIT_MS = 4_850
+
+
+def to_wav(
+    audio: bytes, abort: Abort, *, atempo: float | None = None, source: str = "TTS"
+) -> bytes:
+    """Mono 16-bit 24 kHz WAV from any ffmpeg-readable audio, optionally tempo-adjusted."""
+    if not audio:
+        raise PermanentError("provider_response_invalid", f"{source} produced empty audio")
+    with tempfile.TemporaryDirectory(prefix=TEMP_PREFIX) as directory:
+        root = Path(directory)
+        input_path = root / "speech.in"
+        output = root / "speech.wav"
+        input_path.write_bytes(audio)
+        command = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(input_path)]
+        if atempo is not None:
+            command.extend(["-filter:a", f"atempo={atempo:.6f}"])
+        command.extend(["-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(output)])
+        try:
+            completed = abort.run(command)
+        except OSError as exc:
+            raise PermanentError(
+                "provider_response_invalid", f"{source} audio could not be normalized"
+            ) from exc
+        if completed.returncode != 0:
+            raise PermanentError(
+                "provider_response_invalid", f"{source} audio could not be normalized"
+            )
+        return output.read_bytes()
 _MC_END_MS_PATTERN = re.compile(rb"mc_end_ms=(\d{3,5})")
 
 

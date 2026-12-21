@@ -10,6 +10,10 @@
   padding-bottom: 3rem;
 }
 
+.cv-check-layout--split {
+  max-width: 1480px;
+}
+
 .cv-check-intro {
   background: var(--paper-2);
   border: 1px solid var(--card-border);
@@ -767,6 +771,25 @@
   background: var(--paper-2);
 }
 
+.cv-check-bullet-card__head {
+  display: flex;
+  align-items: center;
+  padding: 0.6rem 1.25rem;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.cv-check-bullet-section {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .cv-check-bullet-row {
   padding: 0.875rem 1.25rem;
   font-size: 0.875rem;
@@ -786,7 +809,7 @@
 
 .cv-check-bullet-row--improved {
   background: color-mix(in srgb, var(--green-soft) 30%, var(--paper-2));
-  color: var(--ink-1);
+  color: var(--ink);
 }
 
 .cv-check-bullet-row--improved strong {
@@ -794,24 +817,48 @@
   margin-right: 0.5rem;
 }
 
+.cv-check-bullet-reason {
+  padding: 0.65rem 1.25rem;
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper-2);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.cv-check-bullet-reason strong {
+  color: var(--ink-2);
+}
+
 /* Interview Questions */
 .cv-check-questions-list {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.875rem;
 }
 
 .cv-check-question-card {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.65rem;
   background: var(--paper-3);
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-md);
-  padding: 0.875rem 1.25rem;
+  padding: 0.95rem 1.25rem;
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink-2);
+}
+
+.cv-check-question-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cv-check-question-text {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .cv-check-question-num {
@@ -826,6 +873,30 @@
   font-weight: 700;
   font-size: 0.75rem;
   flex-shrink: 0;
+}
+
+.cv-check-answer-box {
+  margin-left: 2.25rem;
+  background: color-mix(in srgb, var(--green-soft) 28%, var(--paper-2));
+  border: 1px solid color-mix(in srgb, var(--green) 24%, var(--line-soft));
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.9rem;
+}
+
+.cv-check-answer-summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green);
+  user-select: none;
+}
+
+.cv-check-answer-body {
+  margin: 0.45rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  white-space: pre-line;
 }
 
 /* Recommended Jobs Tab */
@@ -1431,7 +1502,7 @@
 }
 
 .cv-check-run-summary__file svg {
-  color: var(--danger);
+  color: var(--red);
   flex-shrink: 0;
 }
 
@@ -1443,8 +1514,116 @@
 
 .cv-check-run-summary__tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.cv-check-pdf-toggle {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+  gap: 0.35rem;
+}
+
+/* Split-View PDF Reference Pane on Run Page */
+.cv-check-run-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .cv-check-run-split {
+    grid-template-columns: minmax(360px, 44%) minmax(0, 1fr);
+  }
+}
+
+.cv-check-run-pdf-pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  height: 580px;
+}
+
+@media (min-width: 1100px) {
+  .cv-check-run-pdf-pane {
+    position: sticky;
+    top: 1rem;
+    height: calc(100vh - 2rem);
+    min-height: 560px;
+  }
+}
+
+.cv-check-run-pdf-pane__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-3);
+}
+
+.cv-check-run-pdf-pane__file {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cv-check-run-pdf-pane__file svg {
+  color: var(--red);
+  flex-shrink: 0;
+}
+
+.cv-check-translate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cv-check-translate-error {
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line-soft));
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.cv-check-run-pdf-pane__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-check-run-pdf-pane__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.cv-check-run-pdf-frame {
+  width: 100%;
+  flex: 1;
+  border: 0;
+  background: var(--paper);
 }
 
 /* Live Run Canvas Section (reuses workflow RunCanvas / Pipeline) */

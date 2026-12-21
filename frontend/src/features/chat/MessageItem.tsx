@@ -1,11 +1,24 @@
 import type { ChatMessage } from '@flow-cortex/api-client';
+import { Paperclip } from '@phosphor-icons/react';
 import { Markdown } from '@flow-cortex/ui-kit';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { readCard, readRunId } from './cards/cardModel';
 import { ConfirmCard } from './cards/ConfirmCard';
 import { RunCard } from './cards/RunCard';
 import { chatProblem } from './chatProblem';
 import { useRetryMessage } from './useConversations';
+
+const attachmentPayload = z.object({
+  attachments: z
+    .array(
+      z.object({
+        uploadId: z.string().min(1),
+        fileName: z.string().trim().min(1),
+      }),
+    )
+    .max(10),
+});
 
 function Speaker({ role }: Readonly<{ role: 'user' | 'assistant' }>) {
   const { t } = useTranslation();
@@ -61,12 +74,28 @@ interface MessageItemProps {
   isLast: boolean;
 }
 
-export function MessageItem({ conversationId, message, liveText, isLast }: Readonly<MessageItemProps>) {
+export function MessageItem({
+  conversationId,
+  message,
+  liveText,
+  isLast,
+}: Readonly<MessageItemProps>) {
   const { t } = useTranslation();
   if (message.role === 'user') {
+    const payload = attachmentPayload.safeParse(message.payload);
     return (
       <li className="chat-message chat-message--user">
         <Speaker role="user" />
+        {payload.success && payload.data.attachments.length > 0 && (
+          <ul className="chat-message__attachments" aria-label={t('chat.composer.attach')}>
+            {payload.data.attachments.map(({ uploadId, fileName }) => (
+              <li key={uploadId}>
+                <Paperclip size={14} aria-hidden="true" />
+                {fileName}
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="chat-message__text">{message.body}</p>
       </li>
     );
@@ -102,7 +131,9 @@ export function MessageItem({ conversationId, message, liveText, isLast }: Reado
     <li className="chat-message chat-message--assistant">
       <Speaker role="assistant" />
       {body.trim() !== '' && <Markdown mode="answer">{body}</Markdown>}
-      {failed && <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />}
+      {failed && (
+        <FailedNotice conversationId={conversationId} messageId={message.id} canRetry={isLast} />
+      )}
       {status !== null && <p className="chat-message__notice">{status}</p>}
     </li>
   );

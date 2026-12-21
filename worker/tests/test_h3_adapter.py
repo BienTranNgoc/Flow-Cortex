@@ -6,6 +6,7 @@ import io
 import json
 import urllib.error
 import urllib.request
+from email.message import Message
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID
@@ -24,6 +25,7 @@ from flowcortex_worker.provider.adapter import VideoRequest, WaitReportingAbort
 from flowcortex_worker.provider.vendor_jobs import (
     VendorJobEnded,
     VendorJobTimeout,
+    VendorNoCapacity,
     VendorResultGone,
 )
 
@@ -78,8 +80,8 @@ def _fake_http(monkeypatch: pytest.MonkeyPatch, steps: list[Any]) -> list[dict[s
                 request.full_url,
                 step,
                 "err",
-                {},
-                io.BytesIO(b'{"code":"x"}'),  # type: ignore[arg-type]
+                Message(),
+                io.BytesIO(b'{"code":"x"}'),
             )
         return _response(step)
 
@@ -406,7 +408,7 @@ def test_await_without_a_wait_reporting_abort_still_polls(monkeypatch: pytest.Mo
     assert _h3().await_video("task-1", _Abort()).provider_task_id == "task-1"
 
 
-def test_no_capacity_for_the_give_up_period_cancels_once_and_fails_permanently(
+def test_no_capacity_for_the_give_up_period_signals_without_cancelling_itself(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = _Clock()
@@ -415,12 +417,15 @@ def test_no_capacity_for_the_give_up_period_cancels_once_and_fails_permanently(
     calls = _fake_http(monkeypatch, [stuck] * 51 + [{}])
     adapter = _h3(poll_interval_seconds=12.0, poll_timeout_seconds=3600.0)
 
-    with pytest.raises(PermanentError) as info:
+    with pytest.raises(VendorNoCapacity) as info:
         adapter.await_video("task-1", _Abort())
 
     assert info.value.code == "provider_no_capacity"
+    assert info.value.give_up_seconds == 600.0
+    assert info.value.message == "Vendor had no free machine for 600 s"
     methods = [c["method"] for c in calls]
-    assert methods.count("DELETE") == 1 and methods[-1] == "DELETE"
+    # the capability layer cancels through the shared helper, not the adapter
+    assert "DELETE" not in methods
     assert methods.count("GET") == 51  # first poll at 0 s, the 51st at 600 s
     assert clock.now - 1000.0 == 600.0
 
@@ -430,7 +435,7 @@ def test_the_give_up_period_is_configurable(monkeypatch: pytest.MonkeyPatch) -> 
     _fake_http(monkeypatch, [_waiting({"phase": "no_capacity"})] * 3 + [{}])
     adapter = _h3(poll_interval_seconds=12.0, no_capacity_give_up_seconds=24.0)
 
-    with pytest.raises(PermanentError) as info:
+    with pytest.raises(VendorNoCapacity) as info:
         adapter.await_video("task-1", _Abort())
 
     assert info.value.code == "provider_no_capacity"

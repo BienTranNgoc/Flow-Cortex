@@ -117,6 +117,7 @@
     "stopped": "Đã dừng"
   },
   "composer": {
+    "followUp": "Nhập tin nhắn tiếp theo hoặc yêu cầu chỉnh sửa…",
     "label": "Tin nhắn",
     "placeholder": "Mô tả bạn muốn tạo gì…",
     "send": "Gửi",
@@ -213,6 +214,8 @@
     }
   },
   "opening": {
+    "heading": "Hôm nay bạn muốn tạo gì?",
+    "description": "Mô tả yêu cầu của bạn. Nodi sẽ gợi ý quy trình phù hợp trước khi chạy.",
     "new": "Chào mừng bạn! Hãy cho mình biết bạn muốn tạo gì, mình có thể gợi ý một quy trình để bắt đầu.",
     "activating": "Bạn đã thiết lập xong. Hãy cho mình biết bạn muốn tạo gì, mình sẽ giúp bạn chạy quy trình đầu tiên.",
     "returning": "Chào mừng bạn quay lại. Hôm nay bạn muốn tiếp tục hay tạo gì?",

@@ -118,6 +118,24 @@ class AdminWorkflowReportsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void sortsByRecentRunsBeforePaginating() {
+        UserView admin = newUser("admin-wfr-sort");
+        String tag = tag();
+        UUID recent = insertWorkflow(admin.id(), tag + " recent", "published", false, false);
+        UUID historic = insertWorkflow(admin.id(), tag + " historic", "published", false, false);
+        Instant now = Instant.now();
+        insertRun(recent, admin.id(), "completed", now.minus(Duration.ofDays(1)));
+        insertRun(historic, admin.id(), "completed", now.minus(Duration.ofDays(8)));
+        insertRun(historic, admin.id(), "completed", now.minus(Duration.ofDays(9)));
+        String token = loginAs(admin);
+        String url = LIST + "?size=1&sort=runsLast7Days&q=" + tag;
+
+        assertThat(get(url, token, Page.class).getBody().items()).extracting(Row::id).containsExactly(recent);
+        assertThat(get(url + "&page=1", token, Page.class).getBody().items())
+                .extracting(Row::id).containsExactly(historic);
+    }
+
+    @Test
     void aNameSearchMatchesPercentLiterally() {
         UserView admin = newUser("admin-wfr-search");
         String tag = tag();

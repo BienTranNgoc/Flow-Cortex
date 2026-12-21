@@ -7,6 +7,7 @@ import viAuth from '../../locales/vi/auth.json';
 import { renderRoute, settled, stubApi, type FakeReply } from '../../test/fakeApi';
 import { stubModalDialog } from '../../test/modalDialog';
 import { ProfilePage } from './ProfilePage';
+import { TOTP_STATUS_KEY } from './useTotp';
 
 const ME = {
   id: 'u1',
@@ -61,9 +62,11 @@ describe('ProfilePage', () => {
     expect(screen.queryByRole('button', { name: 'Request deletion' })).not.toBeInTheDocument();
   });
 
-  it('shows the two-factor section with the state /auth/totp reports', async () => {
-    stubApi({
+  it('shows account facts and shares the two-factor status with its settings', async () => {
+    const calls = stubApi({
       ...OWN_ROUTES,
+      'GET /api/v1/features': { status: 200, body: { credits: true } },
+      'GET /api/v1/credits/balance': { status: 200, body: { balance: 9600, granted: 10000 } },
       'GET /api/v1/auth/totp': {
         status: 200,
         body: {
@@ -78,10 +81,16 @@ describe('ProfilePage', () => {
 
     renderProfile();
 
+    const summary = within(await screen.findByRole('complementary', { name: 'Profile summary' }));
+    expect(await summary.findByText('9,600')).toBeInTheDocument();
+    expect(await summary.findByText('@member_one')).toBeInTheDocument();
+    expect(summary.getByText('Active')).toBeInTheDocument();
+    expect(await summary.findByText('On (TOTP)')).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Two-factor authentication' }),
     ).toBeInTheDocument();
     expect(await screen.findByText('4 recovery codes left.')).toBeInTheDocument();
+    expect(calls.filter(({ path }) => path.endsWith('/auth/totp'))).toHaveLength(1);
   });
 
   it('offers to set up two-factor authentication while it is off', async () => {
@@ -92,6 +101,37 @@ describe('ProfilePage', () => {
     expect(
       await screen.findByRole('button', { name: 'Set up two-factor authentication' }),
     ).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary')).getByText('Off')).toBeInTheDocument();
+  });
+
+  it('shows an unknown two-factor status when its request fails', async () => {
+    stubApi({
+      ...OWN_ROUTES,
+      'GET /api/v1/auth/totp': { status: 500, body: { status: 500 } },
+    });
+
+    renderProfile();
+    const summary = within(await screen.findByRole('complementary', { name: 'Profile summary' }));
+    expect(await summary.findByText('Unavailable')).toBeInTheDocument();
+    expect(summary.queryByText('Off')).not.toBeInTheDocument();
+  });
+
+  it('marks cached two-factor status unknown when a refetch fails', async () => {
+    let statusReply: FakeReply = {
+      status: 200,
+      body: { ...OWN_ROUTES['GET /api/v1/auth/totp'].body, enabled: true },
+    };
+    stubApi({ ...OWN_ROUTES, 'GET /api/v1/auth/totp': () => statusReply });
+
+    const { queryClient } = renderProfile();
+    const summary = within(await screen.findByRole('complementary', { name: 'Profile summary' }));
+    expect(await summary.findByText('On (TOTP)')).toBeInTheDocument();
+
+    statusReply = { status: 500, body: { status: 500 } };
+    await act(() => queryClient.refetchQueries({ queryKey: TOTP_STATUS_KEY, exact: true }));
+
+    expect(await summary.findByText('Unavailable')).not.toHaveClass('profile-fact-badge');
+    expect(summary.queryByText('On (TOTP)')).not.toBeInTheDocument();
   });
 
   it('shows row placeholders in a busy region, with the loading label, while the profile loads', async () => {
@@ -111,7 +151,7 @@ describe('ProfilePage', () => {
     expect(busy.querySelector('.skeleton-row')).not.toBeNull();
 
     release({ status: 200, body: ME });
-    expect(await screen.findByRole('heading', { name: 'Identity' })).toBeInTheDocument();
+    expect(await screen.findByRole('complementary', { name: 'Profile summary' })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull());
   });
 
@@ -120,7 +160,7 @@ describe('ProfilePage', () => {
 
     renderProfile();
 
-    expect(await screen.findByRole('heading', { name: 'Identity' })).toBeInTheDocument();
+    expect(await screen.findByRole('complementary', { name: 'Profile summary' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'API key' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Authorization: Bearer/)).not.toBeInTheDocument();
   });
@@ -131,7 +171,7 @@ describe('ProfilePage', () => {
 
     renderProfile();
 
-    expect(await screen.findByText('—')).toBeInTheDocument();
+    expect((await screen.findByText('Status')).nextElementSibling).toHaveTextContent('—');
   });
 
   it('shows the stats when VITE_ACCOUNT_STATS_ENABLED is true', async () => {
@@ -535,6 +575,7 @@ describe('ProfilePage', () => {
     });
     await waitFor(() => expect(screen.getByLabelText('Username')).toBeDisabled());
     expect(screen.getByText(/You can change it again on/)).toHaveTextContent('2099');
+    expect(await within(screen.getByRole('complementary')).findByText('@new_name')).toBeInTheDocument();
   });
 
   it('shows a taken name under the username field', async () => {
@@ -608,7 +649,7 @@ describe('ProfilePage', () => {
     renderProfile();
 
     expect(await screen.findByText('PENDING')).toBeInTheDocument();
-    expect(screen.getAllByText('AUDITOR')).toHaveLength(2);
+    expect(screen.getByText('AUDITOR')).toBeInTheDocument();
   });
 
   it('shows a custom role by the name /me carries instead of its code', async () => {
@@ -621,7 +662,7 @@ describe('ProfilePage', () => {
 
     renderProfile();
 
-    expect(await screen.findAllByText('Advanced support')).toHaveLength(2);
+    expect(await screen.findByText('Advanced support')).toBeInTheDocument();
     expect(screen.queryByText('HO_TRO_NANG_CAO')).not.toBeInTheDocument();
   });
 
@@ -640,7 +681,7 @@ describe('ProfilePage', () => {
 
       expect(await screen.findByText(viAuth.profile.status.SUSPENDED)).toBeInTheDocument();
       expect(screen.queryByText('SUSPENDED')).not.toBeInTheDocument();
-      expect(screen.getAllByText(viAuth.profile.role.MEMBER)).toHaveLength(2);
+      expect(screen.getByText(viAuth.profile.role.MEMBER)).toBeInTheDocument();
     });
 
     it('shows the generic retry message in Vietnamese when saving never reaches the server', async () => {

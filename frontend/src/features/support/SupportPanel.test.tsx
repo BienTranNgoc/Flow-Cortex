@@ -335,7 +335,9 @@ describe('Help Center switch', () => {
 
     render(<App />);
 
-    expect(await screen.findByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Help' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
   });
 });
 

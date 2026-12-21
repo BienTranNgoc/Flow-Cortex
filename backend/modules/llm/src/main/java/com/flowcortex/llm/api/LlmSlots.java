@@ -19,6 +19,12 @@ import java.time.Duration;
 public interface LlmSlots {
 
     /**
+     * The inline tag a caller puts between two lines of one {@link #speak} text. The Gemini speech model reads it
+     * as a pause; a vendor that voices long text in parts splits at it, so a part never ends mid-line.
+     */
+    String SPEECH_PAUSE = " <long pause> ";
+
+    /**
      * Asks the slot's models for a JSON answer to {@code request}. A schema the provider would refuse
      * throws {@link IllegalArgumentException} before any request is sent.
      */

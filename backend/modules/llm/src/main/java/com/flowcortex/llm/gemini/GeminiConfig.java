@@ -19,6 +19,7 @@ import com.flowcortex.llm.ollama.OllamaProperties;
 import com.flowcortex.llm.ollama.VendorRoutingLlmChatClient;
 import com.flowcortex.llm.ollama.VendorRoutingLlmClient;
 import com.flowcortex.llm.registry.ModelActivity;
+import com.flowcortex.llm.tts.TtsModelPort;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
@@ -59,14 +60,16 @@ class GeminiConfig {
     @Bean
     LlmSlots llmSlots(GeminiProperties properties, GeminiSlotProperties slots, HttpClient geminiHttpClient,
             MeterRegistry meters, ObjectProvider<ObservationRegistry> observations, ModelActivity modelActivity,
-            ArkModelPort ark, OllamaModelPort ollama, CooldownGate cooldown, ArkFiles arkFiles) {
+            ArkModelPort ark, OllamaModelPort ollama, TtsModelPort tts, CooldownGate cooldown,
+            ArkFiles arkFiles) {
         SlotTelemetry telemetry = new SlotTelemetry(meters,
                 observations.getIfAvailable(() -> ObservationRegistry.NOOP));
         ModelPort gemini = new GeminiModelPort(properties, slots,
                 callTimeout -> GeminiAttempts.restClient(geminiHttpClient, callTimeout));
         return new SlotGateway(slots,
-                Map.of(ModelVendor.GEMINI, gemini, ModelVendor.ARK, ark, ModelVendor.OLLAMA, ollama), Thread::sleep,
-                telemetry, modelActivity::activeByModelKey, cooldown, arkFiles);
+                Map.of(ModelVendor.GEMINI, gemini, ModelVendor.ARK, ark, ModelVendor.OLLAMA, ollama, ModelVendor.TTS,
+                        tts),
+                Thread::sleep, telemetry, modelActivity::activeByModelKey, cooldown, arkFiles);
     }
 
     @Bean

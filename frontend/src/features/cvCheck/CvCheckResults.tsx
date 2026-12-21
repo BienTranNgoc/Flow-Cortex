@@ -18,7 +18,9 @@ import {
   specificErrorMessage,
 } from './cvCheckFormat';
 import type {
+  CvCheckBullet,
   CvCheckReport,
+  CvInterviewQuestionItem,
   CvJdFit,
   JobRecommendationsResponse,
 } from './cvCheckTypes';
@@ -437,6 +439,61 @@ function CvJobsTab({
   );
 }
 
+function CvBulletsTab({
+  bullets,
+  t,
+}: Readonly<{ bullets: readonly CvCheckBullet[]; t: TFunction }>) {
+  if (!bullets.length) {
+    return (
+      <div className="cv-check-tab-panel">
+        <p>{t('cvCheck.bullets.empty', 'Không có gợi ý viết lại nào.')}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cv-check-tab-panel">
+      <div className="cv-check-bullets-list">
+        {bullets.map((bullet, idx) => (
+          <div key={`${bullet.original}-${idx}`} className="cv-check-bullet-card">
+            {bullet.section && (
+              <div className="cv-check-bullet-card__head">
+                <span className="cv-check-bullet-section">{bullet.section}</span>
+              </div>
+            )}
+            <div className="cv-check-bullet-row cv-check-bullet-row--orig">
+              <strong>{t('cvCheck.bullets.original', '[Bản gốc]:')}</strong>
+              {bullet.original}
+            </div>
+            <div className="cv-check-bullet-row cv-check-bullet-row--improved">
+              <strong>{t('cvCheck.bullets.improved', '[Đề xuất STAR]:')}</strong>
+              {bullet.improved}
+            </div>
+            {bullet.reason && (
+              <div className="cv-check-bullet-reason">
+                <strong>{t('cvCheck.bullets.reason', 'Lý do sửa:')}</strong> {bullet.reason}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function normalizeInterviewQuestion(item: CvInterviewQuestionItem): {
+  question: string;
+  suggestedAnswer: string;
+} {
+  if (typeof item === 'string') {
+    return { question: item, suggestedAnswer: '' };
+  }
+  return {
+    question: item.question,
+    suggestedAnswer: item.suggestedAnswer ?? '',
+  };
+}
+
 export function CvDetailedTabs({
   report,
   activeTab,
@@ -551,38 +608,32 @@ export function CvDetailedTabs({
         )}
 
         {activeTab === 'bullets' && (
-          <div className="cv-check-tab-panel">
-            <div className="cv-check-bullets-list">
-              {report.rewrittenBullets?.length ? (
-                report.rewrittenBullets.map((bullet) => (
-                  <div key={bullet.original} className="cv-check-bullet-card">
-                    <div className="cv-check-bullet-row cv-check-bullet-row--orig">
-                      <strong>{t('cvCheck.bullets.original', '[Bản gốc]:')}</strong>
-                      {bullet.original}
-                    </div>
-                    <div className="cv-check-bullet-row cv-check-bullet-row--improved">
-                      <strong>{t('cvCheck.bullets.improved', '[Đề xuất STAR]:')}</strong>
-                      {bullet.improved}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p>{t('cvCheck.bullets.empty', 'Không có gợi ý viết lại nào.')}</p>
-              )}
-            </div>
-          </div>
+          <CvBulletsTab bullets={report.rewrittenBullets ?? []} t={t} />
         )}
 
         {activeTab === 'interview' && (
           <div className="cv-check-tab-panel">
             <div className="cv-check-questions-list">
               {report.interviewQuestions?.length ? (
-                report.interviewQuestions.map((q, idx) => (
-                  <div key={q} className="cv-check-question-card">
-                    <span className="cv-check-question-num">{idx + 1}</span>
-                    <span>{q}</span>
-                  </div>
-                ))
+                report.interviewQuestions.map((raw, idx) => {
+                  const item = normalizeInterviewQuestion(raw);
+                  return (
+                    <div key={`${item.question}-${idx}`} className="cv-check-question-card">
+                      <div className="cv-check-question-head">
+                        <span className="cv-check-question-num">{idx + 1}</span>
+                        <span className="cv-check-question-text">{item.question}</span>
+                      </div>
+                      {item.suggestedAnswer && (
+                        <details className="cv-check-answer-box" open>
+                          <summary className="cv-check-answer-summary">
+                            {t('cvCheck.interview.suggestedAnswer', 'Gợi ý trả lời')}
+                          </summary>
+                          <p className="cv-check-answer-body">{item.suggestedAnswer}</p>
+                        </details>
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 <p>{t('cvCheck.interview.empty', 'Không có câu hỏi phỏng vấn nào.')}</p>
               )}

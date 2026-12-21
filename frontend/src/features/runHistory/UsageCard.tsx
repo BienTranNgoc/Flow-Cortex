@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { StatusBlock } from '../../app/StatusBlock';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
@@ -17,14 +18,26 @@ const RANGE_KEY: Record<Range, string> = {
 };
 
 type UsageSummary = NonNullable<ReturnType<typeof useUsageSummaryQuery>['data']>;
+const completedCountSchema = z.number().int().nonnegative();
 
-/** The loaded card body: totals, daily bars and the top workflows. */
 function UsageBody({
   summary,
   locale,
   showCredits,
-}: Readonly<{ summary: UsageSummary; locale: ReturnType<typeof activeLocale>; showCredits: boolean }>) {
+}: Readonly<{
+  summary: UsageSummary;
+  locale: ReturnType<typeof activeLocale>;
+  showCredits: boolean;
+}>) {
   const { t } = useTranslation();
+  const completed = completedCountSchema.safeParse(summary.completed);
+  const successRate =
+    !completed.success || summary.runs <= 0 || completed.data > summary.runs
+      ? '—'
+      : formatNumber(completed.data / summary.runs, locale, {
+          style: 'percent',
+          maximumFractionDigits: 1,
+        });
   return (
     <>
       <dl className="usage-card__totals">
@@ -32,58 +45,55 @@ function UsageBody({
           <dt>{t('runHistory.usage.runs')}</dt>
           <dd>{formatNumber(summary.runs, locale)}</dd>
         </div>
-        <div>
-          <dt>{t('runHistory.usage.failed')}</dt>
-          <dd>
-            {formatNumber(summary.failed, locale)}
-            <span className="usage-card__rate">
-              {t('runHistory.usage.failureRate', {
-                rate: formatNumber(summary.failureRate, locale, { maximumFractionDigits: 1 }),
-              })}
-            </span>
-          </dd>
-        </div>
         {showCredits && (
-          <>
-            <div>
-              <dt>{t('runHistory.usage.creditsSpent')}</dt>
-              <dd>{formatCredits(summary.creditsSpent ?? 0, locale)}</dd>
-            </div>
-            <div>
-              <dt>{t('runHistory.usage.balance')}</dt>
-              <dd>{formatCredits(summary.balance ?? 0, locale)}</dd>
-            </div>
-          </>
+          <div>
+            <dt>{t('runHistory.usage.creditsSpent')}</dt>
+            <dd>{formatCredits(summary.creditsSpent ?? 0, locale)}</dd>
+          </div>
         )}
+        <div>
+          <dt>{t('runHistory.usage.successRate')}</dt>
+          <dd>{successRate}</dd>
+        </div>
       </dl>
-
-      <UsageBars series={summary.series} showCredits={showCredits} />
-
-      <div className="usage-card__top">
-        <h3 className="usage-card__subtitle">{t('runHistory.usage.topWorkflows')}</h3>
-        {summary.topWorkflows.length === 0 ? (
-          <p className="usage-card__muted">{t('runHistory.usage.topNone')}</p>
-        ) : (
-          <ol className="usage-card__top-list">
-            {summary.topWorkflows.map((workflow) => (
-              <li key={workflow.workflowId}>
-                <span className="usage-card__top-name">{workflow.name}</span>
-                <span className="usage-card__muted">
-                  {t('runHistory.usage.topLine', { runs: formatNumber(workflow.runs, locale) })}
-                  {workflow.credits !== undefined &&
-                    ` · ${t('runHistory.row.credits', { amount: formatCredits(workflow.credits, locale) })}`}
-                  {workflow.averageCredits !== undefined &&
-                    ` · ${t('runHistory.usage.topAverage', {
-                      amount: formatNumber(workflow.averageCredits, locale, {
-                        maximumFractionDigits: 1,
-                      }),
-                    })}`}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      <details className="usage-card__details">
+        <summary>{t('runHistory.usage.details')}</summary>
+        <div className="usage-card__details-body">
+          <div className="usage-card__muted">
+            {t('runHistory.usage.failureRate', {
+              rate: formatNumber(summary.failureRate, locale, { maximumFractionDigits: 1 }),
+            })}
+            {showCredits &&
+              ` · ${t('runHistory.usage.balance')}: ${formatCredits(summary.balance ?? 0, locale)}`}
+          </div>
+          <UsageBars series={summary.series} showCredits={showCredits} />
+          <div className="usage-card__top">
+            <h3 className="usage-card__subtitle">{t('runHistory.usage.topWorkflows')}</h3>
+            {summary.topWorkflows.length === 0 ? (
+              <p className="usage-card__muted">{t('runHistory.usage.topNone')}</p>
+            ) : (
+              <ol className="usage-card__top-list">
+                {summary.topWorkflows.map((workflow) => (
+                  <li key={workflow.workflowId}>
+                    <span className="usage-card__top-name">{workflow.name}</span>
+                    <span className="usage-card__muted">
+                      {t('runHistory.usage.topLine', { runs: formatNumber(workflow.runs, locale) })}
+                      {workflow.credits !== undefined &&
+                        ` · ${t('runHistory.row.credits', { amount: formatCredits(workflow.credits, locale) })}`}
+                      {workflow.averageCredits !== undefined &&
+                        ` · ${t('runHistory.usage.topAverage', {
+                          amount: formatNumber(workflow.averageCredits, locale, {
+                            maximumFractionDigits: 1,
+                          }),
+                        })}`}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </details>
     </>
   );
 }
@@ -103,13 +113,11 @@ export function UsageCard() {
     content = <UsageBody summary={summary} locale={locale} showCredits={showCredits} />;
   } else if (query.isError) {
     content = (
-      <div className="usage-card__error">
-        <StatusBlock
-          kind="error"
-          message={t('runHistory.usage.loadError')}
-          action={{ label: t('runHistory.page.retry'), onClick: () => void query.refetch() }}
-        />
-      </div>
+      <StatusBlock
+        kind="error"
+        message={t('runHistory.usage.loadError')}
+        action={{ label: t('runHistory.page.retry'), onClick: () => void query.refetch() }}
+      />
     );
   } else {
     content = <div className="skeleton usage-card__skeleton" aria-hidden="true" />;

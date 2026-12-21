@@ -125,3 +125,36 @@ docker run --rm -i --network host \
 ```
 
 Trên Windows PowerShell, thay `"$PWD/perf:/scripts"` bằng `"${PWD}/perf:/scripts"`. Kết quả tóm tắt được lưu tại `local-e2e/perf/k6-summary.json` và log tại `local-e2e/perf/k6-output.txt`.
+
+---
+
+## 7. Bộ lệnh chạy đủ 5 tầng riêng cho module `cvcheck`
+
+1. **Unit Test + JaCoCo Coverage (> 90%)** (từ `backend/`):
+   ```powershell
+   .\gradlew.bat --no-daemon :modules:cvcheck:test :modules:cvcheck:jacocoTestReport
+   # Xem báo cáo HTML: backend/modules/cvcheck/build/reports/jacoco/test/html/index.html
+   ```
+2. **Integration Test với PostgreSQL (Testcontainers)** (từ `backend/`):
+   ```powershell
+   .\gradlew.bat --no-daemon :boot:app:test --tests "com.flowcortex.app.cvcheck.*"
+   ```
+3. **API Test (Postman / Newman)** (từ `local-e2e/`):
+   ```powershell
+   npx newman run api/cv-check.postman_collection.json `
+     -e api/local.postman_environment.json `
+     --env-var "memberPassword=<member-password>"
+   ```
+4. **Automation UI / E2E Test (Playwright + Page Object Model)** (từ `local-e2e/`):
+   ```powershell
+   $env:E2E_MEMBER_PASSWORD="<member-password>"
+   npx playwright test tests/cv-check-e2e.spec.ts
+   ```
+5. **Performance Test (Grafana k6)** (từ `local-e2e/`):
+   ```powershell
+   docker run --rm -i --add-host=host.docker.internal:host-gateway `
+     -e BASE_URL="http://host.docker.internal:8080" `
+     -e MEMBER_PASSWORD="<member-password>" `
+     -v "${PWD}/perf:/scripts" `
+     grafana/k6 run /scripts/cv-check-load.js
+   ```

@@ -1,9 +1,9 @@
 import type { ChatMemoryFact } from '@flow-cortex/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { Skeleton } from '../../../app/Skeleton';
 import '../chat.css';
+import { ChatSectionNav } from '../ChatSectionNav';
 import type { Translate } from '../history/sessionTime';
 import { DeleteAllMemoryDialog } from './DeleteAllMemoryDialog';
 import { formatFactTime } from './factTime';
@@ -74,9 +74,9 @@ export function MemoryPage() {
     if (facts.isPending) {
       return (
         <div aria-busy="true">
-          <p role="status" className="chat-sr-only">
+          <output className="chat-sr-only">
             {t('chat.memory.loading')}
-          </p>
+          </output>
           <Skeleton shape="row" count={SKELETON_ROWS} />
         </div>
       );
@@ -160,15 +160,13 @@ export function MemoryPage() {
         <h1 ref={headingRef} tabIndex={-1}>
           {t('chat.memory.title')}
         </h1>
-        <Link to="/chat" className="chat-link">
-          {t('chat.memory.toChat')}
-        </Link>
       </div>
+      <ChatSectionNav />
       <p className="chat-memory__intro">{t('chat.memory.intro')}</p>
       {facts.data?.enabled === false && (
-        <p role="status" className="chat-memory__off">
+        <output className="chat-memory__off">
           {t('chat.memory.off')}
-        </p>
+        </output>
       )}
       {body()}
       <DeleteAllMemoryDialog

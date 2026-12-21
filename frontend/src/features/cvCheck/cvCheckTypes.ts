@@ -7,9 +7,18 @@ export interface CvCheckDimensions {
 }
 
 export interface CvCheckBullet {
+  readonly section?: string;
   readonly original: string;
   readonly improved: string;
+  readonly reason?: string;
 }
+
+export interface CvInterviewQuestion {
+  readonly question: string;
+  readonly suggestedAnswer: string;
+}
+
+export type CvInterviewQuestionItem = string | CvInterviewQuestion;
 
 export interface CvJobProfile {
   readonly primaryRole: string;
@@ -85,7 +94,7 @@ export interface CvCheckReport {
   readonly weaknesses: readonly string[];
   readonly missingKeywords: readonly string[];
   readonly rewrittenBullets: readonly CvCheckBullet[];
-  readonly interviewQuestions: readonly string[];
+  readonly interviewQuestions: readonly CvInterviewQuestionItem[];
   readonly jobProfile?: CvJobProfile;
   readonly rubric?: CvRubricInfo;
   readonly atsChecks?: readonly CvAtsCheck[];

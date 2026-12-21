@@ -672,8 +672,8 @@ flowcortex:
     # An unedited line expected to take longer than this multiple of its slot is reworded first.
     shorten-above: 1.2
     voices:
-      female: Kore
-      male: Charon
+      female: ${FLOWCORTEX_DUB_VOICE_FEMALE:Kore}
+      male: ${FLOWCORTEX_DUB_VOICE_MALE:Charon}
     # The translate and tts steps hold a thread for as long as the provider takes (up to minutes
     # in an outage), so they run on their own threads and never starve the shared async pool.
     # `size` run at once, `queue-capacity` wait; a step arriving with both full fails
@@ -735,6 +735,15 @@ flowcortex:
       base-url: ${OLLAMA_BASE_URL:}
       # How long one llm.text call waits for an Ollama answer; keep it under flowcortex.llm.text.max-runtime.
       text-timeout: ${OLLAMA_TEXT_TIMEOUT:110s}
+    # The self-hosted TTS service (infra/tts, VieNeu-TTS) for speech slots, chosen by a tts/ prefix on a slot
+    # model id (for example tts/vieneu-v3-turbo in dub-speech). Off while the base URL is empty. No key; it
+    # never serves JSON. timeout bounds one speech request: keep the slot's call-timeout at least as long.
+    # Text longer than max-chars-per-request is voiced in parts (split at the dub pause marker), one request
+    # and one timeout each, so a long video stays under the service's input cap and the CPU's speed.
+    tts:
+      base-url: ${TTS_BASE_URL:}
+      timeout: ${TTS_TIMEOUT:60s}
+      max-chars-per-request: ${TTS_MAX_CHARS_PER_REQUEST:1000}
     # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
     # by every instance for duration. One shared store read per call, bounded to store-timeout; any
     # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.
@@ -776,10 +785,10 @@ flowcortex:
           call-timeout: ${FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:9s}
           thinking: "off"
         dub-speech:
-          models: gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts
+          models: ${FLOWCORTEX_DUB_SPEECH_MODELS:gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts}
           attempts: 3
           retry-waits: 10s,30s
-          call-timeout: 60s
+          call-timeout: ${FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:60s}
         # A CV evaluation; its worst case (about 124 s) stays under the 150 s proxy read timeout.
         cv-check:
           models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
@@ -822,6 +831,7 @@ flowcortex:
     member-per-minute: ${FLOWCORTEX_CV_CHECK_PER_MINUTE:6}
     check-per-day: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:20}
     jobs-per-day: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:40}
+    translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
     job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
