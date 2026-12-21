@@ -733,6 +733,8 @@ flowcortex:
     # Off while the base URL is empty: such a model is left out of every call. No key; speech never uses it.
     ollama:
       base-url: ${OLLAMA_BASE_URL:}
+      # How long one llm.text call waits for an Ollama answer; keep it under flowcortex.llm.text.max-runtime.
+      text-timeout: ${OLLAMA_TEXT_TIMEOUT:110s}
     # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
     # by every instance for duration. One shared store read per call, bounded to store-timeout; any
     # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.

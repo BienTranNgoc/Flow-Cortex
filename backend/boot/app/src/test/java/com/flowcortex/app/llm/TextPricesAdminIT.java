@@ -155,14 +155,28 @@ class TextPricesAdminIT extends AbstractPostgresBootTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         List<Map<String, Object>> models = response.getBody();
-        assertThat(models).extracting(model -> model.get("modelKey")).containsExactly(LITE, FLASH);
+        assertThat(models).extracting(model -> model.get("modelKey")).containsExactly(LITE, FLASH,
+                OllamaTextSeed.MODEL_KEY);
         assertThat(models).allSatisfy(model -> {
-            assertThat(model.get("providerKey")).isEqualTo("gemini");
+            assertThat(model.get("providerKey"))
+                    .isEqualTo(OllamaTextSeed.MODEL_KEY.equals(model.get("modelKey")) ? "ollama" : "gemini");
             assertThat(model.get("status")).isNotNull();
             assertThat(model).containsKeys("in", "out");
             assertThat(model.get("in")).isNull();
             assertThat(model.get("out")).isNull();
         });
+    }
+
+    @Test
+    void theShippedOllamaModelIsListedWithBothPricesAtZero() {
+        OllamaTextSeed.reseed(jdbc);
+        String token = loginAs(seedAdmin("list-ollama"));
+
+        Map<String, Object> ollama = modelOf(get(token, List.class).getBody(), OllamaTextSeed.MODEL_KEY);
+
+        assertThat(ollama.get("providerKey")).isEqualTo("ollama");
+        assertThat(number(((Map<String, Object>) ollama.get("in")).get("creditsPerMillion"))).isZero();
+        assertThat(number(((Map<String, Object>) ollama.get("out")).get("creditsPerMillion"))).isZero();
     }
 
     @Test
