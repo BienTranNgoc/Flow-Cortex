@@ -200,7 +200,7 @@ class RunsAndReviewControllersTest {
         assertThat(new String(exported.getBody(), StandardCharsets.UTF_8)).contains("My run");
 
         LocalDate day = LocalDate.of(2026, 12, 1);
-        UsageSummaryView summary = new UsageSummaryView(30, day, day, 5, 1, 20.0, 10L, 90L,
+        UsageSummaryView summary = new UsageSummaryView(30, day, day, 5, 4, 1, 20.0, 10L, 90L,
                 List.of(new UsageDay(day, 5, 1, 10L)),
                 List.of(new TopWorkflowView(wfId, "WF", 5, 10L, 2.0)));
         when(history.usageSummary(userId, 30, 10)).thenReturn(summary);

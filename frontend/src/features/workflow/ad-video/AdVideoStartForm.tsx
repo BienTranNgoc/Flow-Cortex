@@ -25,6 +25,8 @@ import { startProblem, type IncompleteWorkflow } from '../startProblem';
 import { uploadFile } from '../uploadFile';
 import { useCreateUploadMutation, useStartAdVideoRunMutation } from '../useWorkflows';
 import { AdVideoAudioVoiceFields } from './AdVideoOptionsFields';
+import { AdVideoInputDialog } from './AdVideoInputDialog';
+import { checkAdVideoInputs, imageIssueTarget, type AdVideoInputCheck } from './adVideoInputChecks';
 import { AdVideoPreviewPanel } from './AdVideoPreviewPanel';
 import { AdVideoStepper, type AdVideoWizardStep } from './AdVideoStepper';
 import { Toast } from '../../../app/Toast';
@@ -167,19 +169,33 @@ export function AdVideoStartForm({
   const [imageError, setImageError] = useState<ImageError | null>(null);
   const [pickFeedback, setPickFeedback] = useState<PickImagesResult | null>(null);
   const [phase, setPhase] = useState<MultiUploadPhase | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [inspection, setInspection] = useState<{
+    body: AdVideoRunRequest;
+    result: AdVideoInputCheck;
+    seq: number;
+  } | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploaded = useRef(new WeakMap<File, string>());
+  const activeCheck = useRef<AbortController>();
+  const submissionSeq = useRef(0);
+  const working = useRef(false);
 
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      activeCheck.current?.abort();
     };
   }, []);
 
   useEffect(() => {
+    submissionSeq.current += 1;
     setRequestKey(newUuidV4());
+    activeCheck.current?.abort();
+    setInspection(null);
   }, [
     templateId,
     audioMode,
@@ -194,6 +210,7 @@ export function AdVideoStartForm({
     sceneNote,
     text,
     files,
+    step,
   ]);
 
   const previewUrl = previewUrls[0] ?? null;
@@ -357,27 +374,88 @@ export function AdVideoStartForm({
     }
   };
 
-  const run = async () => {
+  const checkAndStart = async (body: AdVideoRunRequest, seq: number) => {
+    const controller = new AbortController();
+    activeCheck.current = controller;
+    setChecking(true);
+    let result: AdVideoInputCheck;
+    try {
+      result = await checkAdVideoInputs(body, controller.signal);
+    } catch {
+      result = { status: 'unavailable', issues: [] };
+    } finally {
+      if (activeCheck.current === controller) {
+        activeCheck.current = undefined;
+        if (mounted.current) setChecking(false);
+      }
+    }
+    if (controller.signal.aborted || submissionSeq.current !== seq || !mounted.current) return;
+    if (result.status === 'blocked') {
+      setInspection(null);
+      const removeDuplicates = new Set<File>();
+      const productNames = files.map((file) => file.name);
+      const label = (target: string) =>
+        imageIssueTarget(target, productNames) || t(`workflow.adVideo.inspection.targets.${target}`);
+      const messages = result.issues.map((issue) => {
+        const file = issue.target === 'mc' ? mcFile : issue.target === 'background' ? bgFile
+          : files[Number(issue.target.slice(-1)) - 1];
+        if (issue.code === 'invalid_image' && file) uploaded.current.delete(file);
+        if (issue.code === 'duplicate_image' && issue.target.startsWith('product_')
+            && issue.relatedTarget?.startsWith('product_') && file) removeDuplicates.add(file);
+        return t(`workflow.adVideo.inspection.issues.${issue.code}`, {
+          target: label(issue.target),
+          related: issue.relatedTarget ? label(issue.relatedTarget) : '',
+        });
+      });
+      if (removeDuplicates.size) setFiles(files.filter((file) => !removeDuplicates.has(file)));
+      setFailure({ kind: 'alert', message: messages.join(' ') || t('workflow.adVideo.inspection.blocked') });
+      return;
+    }
+    if (result.status === 'warning' || result.status === 'unavailable') {
+      setInspection({ body, result, seq });
+      return;
+    }
+    setInspection(null);
+    if (submissionSeq.current !== seq || !mounted.current) return;
+    await submitRun(body);
+  };
+
+  const prepareRun = async () => {
     clearProblems();
+    const seq = ++submissionSeq.current;
+    const isStale = () => submissionSeq.current !== seq || !mounted.current;
     let uploadIds: string[] | null;
     let mcUploadId: string | undefined;
     let backgroundUploadId: string | undefined;
     try {
-      uploadIds = await uploadAll(files, setPhase);
-      if (uploadIds === null) return;
+      uploadIds = await uploadAll(files, setPhase, uploaded.current);
+      if (uploadIds === null || isStale()) {
+        setPhase(null);
+        return;
+      }
       if (templateId === 'mc-v1' && mcMode === 'upload' && mcFile) {
-        const mcIds = await uploadAll([mcFile], setPhase);
-        if (mcIds === null) return;
+        const mcIds = await uploadAll([mcFile], setPhase, uploaded.current);
+        if (mcIds === null || isStale()) {
+          setPhase(null);
+          return;
+        }
         mcUploadId = mcIds[0];
       }
       if (bgMode === 'upload' && bgFile) {
-        const bgIds = await uploadAll([bgFile], setPhase);
-        if (bgIds === null) return;
+        const bgIds = await uploadAll([bgFile], setPhase, uploaded.current);
+        if (bgIds === null || isStale()) {
+          setPhase(null);
+          return;
+        }
         backgroundUploadId = bgIds[0];
       }
     } catch (error) {
       setPhase(null);
-      showFailure(error);
+      if (!isStale()) showFailure(error);
+      return;
+    }
+    if (isStale()) {
+      setPhase(null);
       return;
     }
     const payload: AdVideoRunRequest = {
@@ -408,8 +486,21 @@ export function AdVideoStartForm({
     } else if (bgMode === 'note' && sceneNote.trim()) {
       payload.sceneNote = sceneNote.trim();
     }
-    await submitRun(payload);
+    setPhase(null);
+    await checkAndStart(payload, seq);
   };
+
+  const runExclusive = async (action: () => Promise<void>) => {
+    if (working.current || startRun.isPending) return;
+    working.current = true;
+    try {
+      await action();
+    } finally {
+      working.current = false;
+    }
+  };
+
+  const run = () => runExclusive(prepareRun);
 
   const runAnyway = (body: AdVideoRunRequest) => {
     if (startRun.isPending) {
@@ -421,7 +512,7 @@ export function AdVideoStartForm({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (phase || startRun.isPending || restoringImages) {
+    if (phase || checking || inspection || startRun.isPending || restoringImages || clipReason !== null) {
       return;
     }
     const validation = validateAdVideoForm({
@@ -450,7 +541,7 @@ export function AdVideoStartForm({
 
   const uploadPercent = phase?.kind === 'uploading' ? phase.percent : null;
   const resend = failure?.kind === 'credits' ? failure.resend : null;
-  const submitBusy = phase !== null || startRun.isPending || restoringImages;
+  const submitBusy = phase !== null || checking || startRun.isPending || restoringImages;
 
   return (
     <div className="pv-wizard">
@@ -712,7 +803,7 @@ export function AdVideoStartForm({
               imageCount={files.length}
               estimatedCredits={estimatedCredits}
               formId={FORM_ID}
-              submitLabel={startButtonLabel(phase, t)}
+              submitLabel={checking ? t('workflow.adVideo.inspection.checking') : startButtonLabel(phase, t)}
               submitDisabled={disabled || restoringImages || clipReason !== null}
               submitReason={clipReason === null ? null : { id: CLIP_REASON_ID, text: clipReason }}
               submitNote={
@@ -723,6 +814,26 @@ export function AdVideoStartForm({
               submitBusy={submitBusy}
             />
           </form>
+          <AdVideoInputDialog
+            result={inspection?.result ?? null}
+            busy={checking}
+            productNames={files.map((file) => file.name)}
+            onDismiss={() => setInspection(null)}
+            onRetry={() => {
+              if (inspection && submissionSeq.current === inspection.seq) {
+                void runExclusive(() => checkAndStart(inspection.body, inspection.seq));
+              }
+            }}
+            onContinue={() => {
+              if (!inspection || submissionSeq.current !== inspection.seq) return;
+              const { body, seq } = inspection;
+              void runExclusive(async () => {
+                setInspection(null);
+                if (submissionSeq.current !== seq || !mounted.current) return;
+                await submitRun(body);
+              });
+            }}
+          />
           {validationToastKeys && validationToastKeys.length > 0 && (
             <Toast
               tone="error"

@@ -49,7 +49,7 @@ class WorkflowUsageImplTest {
     @Test
     void listAndExportHandleEmptyAndHydratedWorkflowRows() {
         AdminWorkflowFilter filter = mock(AdminWorkflowFilter.class);
-        when(queries.pageWorkflows(filter, 0, 10)).thenReturn(List.of());
+        when(queries.pageWorkflows(eq(filter), eq(0), eq(10), any(Instant.class))).thenReturn(List.of());
         when(queries.countWorkflows(filter)).thenReturn(0L);
         assertThat(service.listWorkflows(filter, 0, 10).items()).isEmpty();
 
@@ -59,7 +59,7 @@ class WorkflowUsageImplTest {
         WorkflowRow r1 = new WorkflowRow(wf1, "WF1", owner, "published", true, 3, NOW, NOW);
         WorkflowRow r2 = new WorkflowRow(wf2, "WF2", owner, "draft", false, 1, NOW, NOW);
 
-        when(queries.pageWorkflows(filter, 0, WorkflowUsage.EXPORT_LIMIT)).thenReturn(List.of(r1, r2));
+        when(queries.pageWorkflows(eq(filter), eq(0), eq(WorkflowUsage.EXPORT_LIMIT), any(Instant.class))).thenReturn(List.of(r1, r2));
         when(queries.countWorkflows(filter)).thenReturn(2L);
         when(queries.runAggregates(eq(List.of(wf1, wf2)), any(Instant.class)))
                 .thenReturn(Map.of(wf1, new RunAggregate(10L, 4L, NOW)));

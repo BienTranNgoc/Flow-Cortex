@@ -83,7 +83,13 @@ public final class GeminiModelPort implements ModelPort {
             body.putObject("systemInstruction").putArray("parts").addObject()
                     .put("text", request.systemInstruction());
         }
-        body.putArray("contents").addObject().putArray("parts").addObject().put("text", request.userText());
+        var parts = body.putArray("contents").addObject().putArray("parts");
+        parts.addObject().put("text", request.userText());
+        for (var image : request.images()) {
+            parts.addObject().put("text", image.label());
+            parts.addObject().putObject("inlineData").put("mimeType", image.mimeType())
+                    .put("data", Base64.getEncoder().encodeToString(image.bytes()));
+        }
         ObjectNode generation = body.putObject("generationConfig");
         generation.put("responseMimeType", "application/json");
         if (schema != null) {

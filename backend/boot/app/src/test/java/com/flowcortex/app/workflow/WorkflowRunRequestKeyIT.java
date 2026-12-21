@@ -82,7 +82,7 @@ class WorkflowRunRequestKeyIT extends AbstractWorkflowHttpIT {
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(rowsFor(owner.id(), key)).isEqualTo(1);
-        verify(mediaJobs, times(1)).copyRunInputs(any(), any());
+        verify(mediaJobs, times(1)).copyDistinctImageRunInputs(any(), any());
     }
 
     @Test
