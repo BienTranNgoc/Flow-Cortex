@@ -6,6 +6,7 @@ import io
 import json
 import urllib.error
 import urllib.request
+from email.message import Message
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID
@@ -79,8 +80,8 @@ def _fake_http(monkeypatch: pytest.MonkeyPatch, steps: list[Any]) -> list[dict[s
                 request.full_url,
                 step,
                 "err",
-                {},
-                io.BytesIO(b'{"code":"x"}'),  # type: ignore[arg-type]
+                Message(),
+                io.BytesIO(b'{"code":"x"}'),
             )
         return _response(step)
 
