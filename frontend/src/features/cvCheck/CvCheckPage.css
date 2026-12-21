@@ -809,7 +809,7 @@
 
 .cv-check-bullet-row--improved {
   background: color-mix(in srgb, var(--green-soft) 30%, var(--paper-2));
-  color: var(--ink-1);
+  color: var(--ink);
 }
 
 .cv-check-bullet-row--improved strong {
@@ -858,7 +858,7 @@
 
 .cv-check-question-text {
   font-weight: 600;
-  color: var(--ink-1);
+  color: var(--ink);
 }
 
 .cv-check-question-num {
@@ -1502,7 +1502,7 @@
 }
 
 .cv-check-run-summary__file svg {
-  color: var(--danger);
+  color: var(--red);
   flex-shrink: 0;
 }
 
@@ -1580,8 +1580,30 @@
 }
 
 .cv-check-run-pdf-pane__file svg {
-  color: var(--danger);
+  color: var(--red);
   flex-shrink: 0;
+}
+
+.cv-check-translate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cv-check-translate-error {
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line-soft));
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 .cv-check-run-pdf-pane__name {

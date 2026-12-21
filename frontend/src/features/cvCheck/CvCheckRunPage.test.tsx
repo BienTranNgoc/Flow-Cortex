@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { TFunction } from 'i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../lib/i18n';
 import {
   formatAtsCheckDetail,
   formatFileSize,
@@ -218,6 +219,74 @@ describe('CvCheckRunPage', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+  });
+
+  it('shows translation error banner, keeps existing report, and exposes aria-pressed on PDF toggle', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('vi');
+    });
+
+    saveCvCheckSession({
+      cvFile: new File(['%PDF-1.4'], 'candidate.pdf', { type: 'application/pdf' }),
+      cvText: '',
+      jobDescription: '',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/api/v1/cv-check/translate')) {
+          return new Response(JSON.stringify({ detail: 'cv-check-unavailable' }), {
+            status: 502,
+            headers: { 'Content-Type': 'application/problem+json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            overallScore: 84,
+            dimensions: {
+              hardSkills: 85,
+              experienceImpact: 82,
+              softSkills: 80,
+              atsCompliance: 86,
+              domainRelevance: 84,
+            },
+            atsChecks: [],
+            strengths: ['Điểm mạnh ban đầu'],
+            weaknesses: ['Cần bổ sung số liệu'],
+            rewrittenBullets: [],
+            interviewQuestions: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    renderRunRoute();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('84')).toBeInTheDocument();
+    const toggleBtn = screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.click(toggleBtn);
+    expect(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Điểm mạnh ban đầu')).toBeInTheDocument();
+
+    await act(async () => {
+      await i18n.changeLanguage('vi');
     });
   });
 });

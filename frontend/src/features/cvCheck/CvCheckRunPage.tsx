@@ -101,6 +101,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showPdfPreview, setShowPdfPreview] = useState(true);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session.cvFile) {
@@ -124,6 +125,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const startedAtMsRef = useRef<number>(Date.now());
   const activeLangRef = useRef<'en' | 'vi'>(activeLang);
   activeLangRef.current = activeLang;
+  const latestTranslateLangRef = useRef<'en' | 'vi' | null>(null);
   const reportsByLangRef = useRef<Partial<Record<'en' | 'vi', CvCheckReport>>>({});
 
   const checkMutation = useCvCheckMutation();
@@ -231,25 +233,43 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   }, [session.runId]);
 
   const translateReportTo = async (source: CvCheckReport, targetLang: 'en' | 'vi') => {
+    latestTranslateLangRef.current = targetLang;
+    setTranslateError(null);
     try {
       const translated = await translateMutation.mutateAsync({ report: source, lang: targetLang });
       reportsByLangRef.current[targetLang] = translated;
-      if (activeLangRef.current === targetLang) {
+      if (latestTranslateLangRef.current === targetLang && activeLangRef.current === targetLang) {
         setReport(translated);
         setReportLang(targetLang);
+        setTranslateError(null);
       }
-    } catch {
-      // Keep the existing report visible if translation fails temporarily.
+    } catch (error) {
+      if (latestTranslateLangRef.current === targetLang && activeLangRef.current === targetLang) {
+        setTranslateError(
+          specificErrorMessage(error, t) ??
+            t(
+              'cvCheck.error.translateFailed',
+              'Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.',
+            ),
+        );
+      }
     }
   };
 
   const relocalizeRef = useRef<(lang: 'en' | 'vi') => void>(() => {});
   relocalizeRef.current = (lang) => {
-    if (!report || !reportLang || reportLang === lang) return;
+    if (!report || !reportLang) return;
+    if (reportLang === lang) {
+      latestTranslateLangRef.current = lang;
+      setTranslateError(null);
+      return;
+    }
     const cached = reportsByLangRef.current[lang];
     if (cached) {
+      latestTranslateLangRef.current = lang;
       setReport(cached);
       setReportLang(lang);
+      setTranslateError(null);
       return;
     }
     if (!checkMutation.isPending && !translateMutation.isPending) {
@@ -348,6 +368,7 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
               <button
                 type="button"
                 className="cortex-btn cortex-btn--ghost cv-check-pdf-toggle"
+                aria-pressed={showPdfPreview}
                 onClick={() => setShowPdfPreview((prev) => !prev)}
               >
                 {showPdfPreview ? (
@@ -373,6 +394,16 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       </header>
 
       {checkMutation.isError && <CvErrorBanner error={checkMutation.error} t={t} />}
+      {translateMutation.isPending && (
+        <div className="cv-check-translate-status" role="status" aria-live="polite">
+          {t('cvCheck.run.translating', 'Đang dịch báo cáo...')}
+        </div>
+      )}
+      {translateError && !translateMutation.isPending && (
+        <div className="cv-check-translate-error" role="alert">
+          {translateError}
+        </div>
+      )}
 
       <CvRunCanvasSection
         timeline={runTimeline}

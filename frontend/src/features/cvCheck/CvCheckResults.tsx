@@ -454,8 +454,8 @@ function CvBulletsTab({
   return (
     <div className="cv-check-tab-panel">
       <div className="cv-check-bullets-list">
-        {bullets.map((bullet) => (
-          <div key={bullet.original} className="cv-check-bullet-card">
+        {bullets.map((bullet, idx) => (
+          <div key={`${bullet.original}-${idx}`} className="cv-check-bullet-card">
             {bullet.section && (
               <div className="cv-check-bullet-card__head">
                 <span className="cv-check-bullet-section">{bullet.section}</span>
@@ -618,7 +618,7 @@ export function CvDetailedTabs({
                 report.interviewQuestions.map((raw, idx) => {
                   const item = normalizeInterviewQuestion(raw);
                   return (
-                    <div key={item.question} className="cv-check-question-card">
+                    <div key={`${item.question}-${idx}`} className="cv-check-question-card">
                       <div className="cv-check-question-head">
                         <span className="cv-check-question-num">{idx + 1}</span>
                         <span className="cv-check-question-text">{item.question}</span>

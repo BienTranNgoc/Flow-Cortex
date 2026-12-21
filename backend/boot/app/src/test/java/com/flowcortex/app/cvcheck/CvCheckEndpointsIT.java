@@ -162,6 +162,35 @@ class CvCheckEndpointsIT extends AbstractWorkflowHttpIT {
         assertThat(quota).isZero();
     }
 
+    @Test
+    void translateRejectsUnauthenticatedInvalidLangMissingScoreAndOversizedReportWithoutQuota() {
+        ResponseEntity<String> unauth = post("/api/v1/cv-check/translate", null,
+                Map.of("report", Map.of("overallScore", 80), "lang", "en"), String.class);
+        assertThat(unauth.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        UserView user = newUser("cv-ep-tr");
+        createdUserId = user.id();
+        String token = loginAs(user);
+
+        ResponseEntity<String> badLang = post("/api/v1/cv-check/translate", token,
+                Map.of("report", Map.of("overallScore", 80), "lang", "fr"), String.class);
+        assertThat(badLang.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<String> missingScore = post("/api/v1/cv-check/translate", token,
+                Map.of("report", Map.of("summary", "no score"), "lang", "en"), String.class);
+        assertThat(missingScore.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<String> oversized = post("/api/v1/cv-check/translate", token,
+                Map.of("report", Map.of("overallScore", 80, "padding", "x".repeat(70_000)), "lang", "en"),
+                String.class);
+        assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        Integer quota = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(count), 0) FROM cv_check_quota_usage WHERE subject_key LIKE ?",
+                Integer.class, "%:" + user.id());
+        assertThat(quota).isZero();
+    }
+
     private ResponseEntity<String> postMultipartPdf(String token, String filename, byte[] bytes, String jd) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

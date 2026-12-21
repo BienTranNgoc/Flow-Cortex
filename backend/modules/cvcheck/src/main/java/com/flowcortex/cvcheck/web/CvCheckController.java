@@ -9,7 +9,10 @@ import com.flowcortex.cvcheck.application.CvValidityGate;
 import com.flowcortex.cvcheck.application.PdfTextExtractor;
 import io.swagger.v3.oas.annotations.Operation;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -135,14 +138,47 @@ class CvCheckController {
     @Operation(operationId = "translateCvReport")
     @PostMapping(value = "/translate", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     JsonNode translateReport(@AuthenticationPrincipal Jwt jwt, @RequestBody TranslateReportRequest request) {
-        admit(jwt);
-        if (request == null || request.report() == null || !request.report().isObject()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "report must be a JSON object");
+        UUID userId = admit(jwt);
+        if (request == null || request.report() == null || !request.report().isObject()
+                || !request.report().hasNonNull("overallScore")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "report must be a CV evaluation object containing overallScore");
         }
-        return switch (service.translateReport(request.report(), request.lang())) {
+        String normalizedLang = normalizeTranslateLang(request.lang());
+        int payloadBytes = request.report().toString().getBytes(StandardCharsets.UTF_8).length;
+        if (payloadBytes > CvCheckService.MAX_TRANSLATE_REPORT_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "report-too-large: report must be at most " + CvCheckService.MAX_TRANSLATE_REPORT_BYTES + " bytes");
+        }
+        LocalDate quotaDay = metering.acquireTranslateQuota(userId);
+        Outcome outcome;
+        try {
+            outcome = service.translateReport(request.report(), normalizedLang);
+        } catch (RuntimeException e) {
+            metering.refundTranslateQuota(userId, quotaDay);
+            throw e;
+        }
+        return switch (outcome) {
             case Outcome.Report ok -> ok.report();
-            case Outcome.Refused refused -> throw mapRefusal(refused.reason(), refused.detail());
+            case Outcome.Refused refused -> {
+                if (refused.reason() == CvCheckService.Refusal.BUSY
+                        || refused.reason() == CvCheckService.Refusal.UNAVAILABLE) {
+                    metering.refundTranslateQuota(userId, quotaDay);
+                }
+                throw mapRefusal(refused.reason(), refused.detail());
+            }
         };
+    }
+
+    private static String normalizeTranslateLang(String lang) {
+        if (lang == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "lang must be 'en' or 'vi'");
+        }
+        String normalized = lang.strip().toLowerCase(Locale.ROOT);
+        if (!"en".equals(normalized) && !"vi".equals(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "lang must be 'en' or 'vi'");
+        }
+        return normalized;
     }
 
     private UUID admit(Jwt jwt) {

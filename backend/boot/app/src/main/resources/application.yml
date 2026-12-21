@@ -820,6 +820,7 @@ flowcortex:
     member-per-minute: ${FLOWCORTEX_CV_CHECK_PER_MINUTE:6}
     check-per-day: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:20}
     jobs-per-day: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:40}
+    translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
     job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
     serpapi-api-key: ${SERPAPI_API_KEY:}
     jsearch-api-key: ${JSEARCH_API_KEY:}
