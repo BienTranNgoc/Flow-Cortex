@@ -165,15 +165,15 @@ class CvRagRetrieverTest {
                 "Uses java and postgresql daily", new float[]{0.8f, 0.2f});
 
         List<ScoredJob> ranked = CvRagRetriever.rank(
-                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{},
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{}, MODEL,
                 "", null, List.of("Java"), "", 5);
 
         assertThat(ranked).hasSize(2);
         assertThat(ranked.getFirst().semanticScore()).isEqualTo(0.0);
-        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isFalse();
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, DEFAULT_THRESHOLD)).isFalse();
 
         List<ScoredJob> withQuery = CvRagRetriever.rank(
-                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{1f, 0f},
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{1f, 0f}, MODEL,
                 "Java a", "", List.of("Java"), null, 5);
         assertThat(withQuery).hasSize(2);
         assertThat(withQuery.getFirst().semanticScore()).isCloseTo(1.0, within(1e-6));
