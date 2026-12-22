@@ -6,10 +6,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.chat.conversation.ConversationStore.Feedback;
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
+import com.flowcortex.chat.conversation.FeedbackStore;
 import com.flowcortex.chat.turn.TurnService;
 import com.flowcortex.chat.turn.TurnService.Started;
+import com.flowcortex.chat.web.ConversationController.FeedbackView;
 import com.flowcortex.chat.web.ConversationController.MessageView;
+import com.flowcortex.chat.web.MessageController.RatingRequest;
 import com.flowcortex.chat.web.MessageController.SendRequest;
 import com.flowcortex.chat.web.MessageController.SentView;
 import com.flowcortex.user.api.CurrentUser;
@@ -29,7 +33,8 @@ class MessageControllerTest {
     private final TurnService turns = mock(TurnService.class);
     private final ChatCaller caller = mock(ChatCaller.class);
     private final MessageViews views = new MessageViews(JsonMapper.builder().build());
-    private final MessageController controller = new MessageController(turns, caller, views);
+    private final FeedbackStore feedback = mock(FeedbackStore.class);
+    private final MessageController controller = new MessageController(turns, caller, views, feedback);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID convId = UUID.randomUUID();
@@ -59,6 +64,38 @@ class MessageControllerTest {
         when(turns.retry(owner, convId, msgId, "k2", "vi")).thenReturn(new Started(stored, assistantId));
         SentView retried = controller.retry(jwt, convId, msgId, "k2", Locale.forLanguageTag("vi"));
         assertThat(retried.assistantMessageId()).isEqualTo(assistantId);
+
+        when(turns.edit(owner, convId, msgId, "k3", "new", List.of(), "en")).thenReturn(new Started(stored, assistantId));
+        SentView edited = controller.edit(jwt, convId, msgId, "k3", new SendRequest(" new ", null), Locale.ENGLISH);
+        assertThat(edited.assistantMessageId()).isEqualTo(assistantId);
+    }
+
+    @Test
+    void ratingStoresTheTrimmedReasonAndRemovingClearsIt() {
+        assertThat(controller.rate(jwt, convId, msgId, new RatingRequest("down", "  wrong price ")))
+                .isEqualTo(new FeedbackView("down", "wrong price"));
+        verify(feedback).rate(owner, convId, msgId, "down", "wrong price");
+
+        assertThat(controller.rate(jwt, convId, msgId, new RatingRequest("up", "  ")).reason()).isNull();
+
+        controller.unrate(jwt, convId, msgId);
+        verify(feedback).clear(owner, convId, msgId);
+    }
+
+    @Test
+    void anUnknownVerdictOrATooLongReasonIsRefusedOnItsField() {
+        assertThatThrownBy(() -> controller.rate(jwt, convId, msgId, new RatingRequest(null, "😀".repeat(501))))
+                .isInstanceOfSatisfying(ChatProblemException.class, e -> assertThat(e.fieldErrors())
+                        .containsOnlyKeys("verdict", "reason"));
+        assertThat(FeedbackInput.of("up", "😀".repeat(500)).reason()).hasSize(1000);
+    }
+
+    @Test
+    void aRatedMessageShowsItsRating() {
+        StoredMessage rated = new StoredMessage(msgId, 2, "assistant", "text", "hi", null, "done", NOW,
+                new Feedback("up", null));
+
+        assertThat(views.view(rated).feedback()).isEqualTo(new FeedbackView("up", null));
     }
 
     @Test

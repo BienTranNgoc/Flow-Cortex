@@ -116,7 +116,40 @@
     "tryAgain": "Try again",
     "stopped": "Stopped"
   },
+  "edit": {
+    "open": "Edit message",
+    "short": "Edit",
+    "label": "Edit your message",
+    "hint": "Sending replaces this message and hides everything after it.",
+    "send": "Send again",
+    "cancel": "Cancel"
+  },
+  "rating": {
+    "label": "Rate this answer",
+    "up": "Good answer",
+    "down": "Bad answer",
+    "addReason": "Add a reason",
+    "editReason": "Edit reason",
+    "reason": {
+      "up": "What was good? (optional)",
+      "down": "What went wrong? (optional)"
+    },
+    "over": "A reason can have at most {{max}} characters.",
+    "save": "Save reason",
+    "saving": "Saving…",
+    "skip": "Close"
+  },
+  "queue": {
+    "heading": "Waiting to send ({{count}}/{{max}})",
+    "images": "Images: {{count}}",
+    "remove": "Remove",
+    "removeLabel": "Remove from queue: {{text}}",
+    "heldFailed": "The last answer failed, so these messages are on hold.",
+    "resume": "Continue sending",
+    "full": "The queue holds at most {{max}} messages. Remove one or wait for the answer."
+  },
   "composer": {
+    "queue": "Add to queue",
     "followUp": "Follow up or request a change…",
     "label": "Message",
     "placeholder": "Describe what you want to create…",

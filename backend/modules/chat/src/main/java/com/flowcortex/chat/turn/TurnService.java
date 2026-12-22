@@ -35,7 +35,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Starts, stops and retries turns. A send is one database transaction: idempotency claim, message numbers,
+ * Starts, stops, retries and edits turns. A send is one database transaction: idempotency claim, message numbers,
  * member message, the answer row (the partial unique index refuses a second running turn), then the switch
  * and the quota charge, so a refused send stores nothing and charges nothing. The turn is handed to the
  * runner only after that commit.
@@ -150,6 +150,33 @@ public class TurnService {
         }).started();
     }
 
+    /**
+     * Replaces a member message and answers the new text: that message and everything after it is kept but marked
+     * superseded. It is charged like a send, and a refused edit leaves the thread as it was.
+     */
+    public Started edit(UUID ownerId, UUID conversationId, UUID messageId, String key, String text,
+            List<Attachment> attachments, String language) {
+        String hash = fingerprint("edit", conversationId + "/" + messageId, text, attachments);
+        UUID assistantId = UUID.randomUUID();
+        return execute(ownerId, charged -> {
+            Optional<Attempt> replay = replayOf(ownerId, key, hash, conversationId, assistantId);
+            if (replay.isPresent()) {
+                return replay.get();
+            }
+            // Reserving the numbers locks the conversation row, so no send or other edit slips in below.
+            int userSeq = store.allocateSeq(ownerId, conversationId, 2)
+                    .orElseThrow(ChatProblemException::conversationNotFound);
+            int editedSeq = store.editableSeq(conversationId, messageId)
+                    .orElseThrow(() -> store.answerRow(conversationId, messageId).isPresent()
+                            ? ChatProblemException.messageNotEditable() : ChatProblemException.messageNotFound());
+            if (store.hasStreaming(conversationId)) {
+                throw ChatProblemException.turnInProgress();
+            }
+            store.supersedeFrom(conversationId, editedSeq);
+            return ask(ownerId, conversationId, assistantId, userSeq, text, attachments, hash, language, charged);
+        }).started();
+    }
+
     /** Asks a running turn to stop; a turn that already ended is left as it is. */
     public void stop(UUID ownerId, UUID conversationId, UUID answerId) {
         if (!store.conversationOwned(ownerId, conversationId)) {
@@ -217,10 +244,7 @@ public class TurnService {
         int userSeq = store.allocateSeq(ownerId, conversationId, 2)
                 .orElseThrow(ChatProblemException::conversationNotFound);
         boolean firstMessage = !store.hasUserMessage(conversationId);
-        UUID userId = UUID.randomUUID();
-        store.insertUserMessage(userId, conversationId, userSeq, text, attachmentPayload(attachments), hash);
-        StoredMessage user = store.message(userId).orElseThrow();
-        Attempt attempt = answerFor(ownerId, conversationId, assistantId, userSeq + 1, user, hash, language,
+        Attempt attempt = ask(ownerId, conversationId, assistantId, userSeq, text, attachments, hash, language,
                 charged);
         if (titleFromFirstMessage && firstMessage) {
             store.retitleDefault(conversationId, titleOf(text),
@@ -228,6 +252,15 @@ public class TurnService {
                     messages.getMessage("chat.conversation.untitled", null, Locale.forLanguageTag("vi")));
         }
         return attempt;
+    }
+
+    /** Stores the member message at {@code userSeq} and starts its answer at the next number. */
+    private Attempt ask(UUID ownerId, UUID conversationId, UUID assistantId, int userSeq, String text,
+            List<Attachment> attachments, String hash, String language, AtomicReference<LocalDate> charged) {
+        UUID userId = UUID.randomUUID();
+        store.insertUserMessage(userId, conversationId, userSeq, text, attachmentPayload(attachments), hash);
+        StoredMessage user = store.message(userId).orElseThrow();
+        return answerFor(ownerId, conversationId, assistantId, userSeq + 1, user, hash, language, charged);
     }
 
     /** Inserts the running answer row for {@code user}, then charges: a refusal of either stores nothing. */

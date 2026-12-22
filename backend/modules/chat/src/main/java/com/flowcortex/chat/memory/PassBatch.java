@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * What one learning pass reads: the rows after the cursor, oldest first, up to the first streaming row. Every
- * row walked is examined; only member text and finished, non-blank assistant text is sent. The walk ends at 40
+ * row walked is examined; only live member text and finished, non-blank assistant text is sent. The walk ends at 40
  * sent messages or 16 000 sent characters ({@code cut}); a single message longer than what is left is cut to
  * fit, not dropped. {@code throughSeq} is the last row examined (the cursor when none was). Pure.
  */
@@ -15,8 +15,12 @@ record PassBatch(List<Sent> sent, int throughSeq, boolean cut) {
     static final int MAX_MESSAGES = 40;
     static final int MAX_CHARS = 16_000;
 
-    /** A {@code chat_message} row as the pass needs it. */
-    record Row(int seq, String role, String kind, String status, String body) {
+    /** A {@code chat_message} row as the pass needs it; {@code superseded} when an edit replaced it. */
+    record Row(int seq, String role, String kind, String status, String body, boolean superseded) {
+
+        Row(int seq, String role, String kind, String status, String body) {
+            this(seq, role, kind, status, body, false);
+        }
     }
 
     /** A message sent to the model: its text has no delimiters and fits the budget. */
@@ -70,7 +74,7 @@ record PassBatch(List<Sent> sent, int throughSeq, boolean cut) {
     }
 
     private static boolean sendable(Row row) {
-        if (!"text".equals(row.kind()) || row.body() == null) {
+        if (row.superseded() || !"text".equals(row.kind()) || row.body() == null) {
             return false;
         }
         if ("user".equals(row.role())) {

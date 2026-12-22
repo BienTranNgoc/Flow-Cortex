@@ -45,6 +45,15 @@ class PassBatchTest {
     }
 
     @Test
+    void rowsAnEditReplacedAreSkippedButExamined() {
+        PassBatch batch = PassBatch.from(List.of(user(1, "a"), new Row(2, "user", "text", "done", "old", true),
+                new Row(3, "assistant", "text", "done", "old answer", true)), 0);
+
+        assertThat(sentSeqs(batch)).containsExactly(1);
+        assertThat(batch.throughSeq()).isEqualTo(3);
+    }
+
+    @Test
     void aMemberTextRowAndADoneOrStoppedAnswerAreSentAndOtherRowsAreSkippedButExamined() {
         PassBatch batch = PassBatch.from(List.of(user(1, "a"), answer(2, "stopped", "b"),
                 answer(3, "failed", "partial"), answer(4, "done", "   "), other(5, "card"), other(6, "run"),

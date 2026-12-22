@@ -60,6 +60,18 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.message.notFound"));
     }
 
+    /** 409 {@code chat-message-not-rateable}: not an assistant answer, not finished, or replaced by an edit. */
+    public static ChatProblemException messageNotRateable() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-message-not-rateable",
+                new LocalizedMessage("chat.message.notRateable"));
+    }
+
+    /** 409 {@code chat-message-not-editable}: not a member message, or already replaced by an edit. */
+    public static ChatProblemException messageNotEditable() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-message-not-editable",
+                new LocalizedMessage("chat.message.notEditable"));
+    }
+
     public static ChatProblemException disabled() {
         return new ChatProblemException(HttpStatus.SERVICE_UNAVAILABLE, "chat-disabled",
                 new LocalizedMessage("chat.disabled"));

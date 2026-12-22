@@ -89,6 +89,22 @@ class TurnStoreTest {
     }
 
     @Test
+    void editableSeqHasStreamingAndSupersedeFromReturnWhatTheStatementsSay() {
+        when(jdbc.queryForList(anyString(), eq(Integer.class), eq(messageId), eq(conversation)))
+                .thenReturn(List.of(3), List.of());
+        assertThat(store.editableSeq(conversation, messageId)).contains(3);
+        assertThat(store.editableSeq(conversation, messageId)).isEmpty();
+
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(conversation)))
+                .thenReturn(Boolean.TRUE, Boolean.FALSE);
+        assertThat(store.hasStreaming(conversation)).isTrue();
+        assertThat(store.hasStreaming(conversation)).isFalse();
+
+        when(jdbc.update(anyString(), eq(conversation), eq(3))).thenReturn(4);
+        assertThat(store.supersedeFrom(conversation, 3)).isEqualTo(4);
+    }
+
+    @Test
     void allocateSeqReturnsReservedFirstSeqOrEmpty() {
         when(jdbc.queryForList(anyString(), eq(Integer.class), eq(2), eq(conversation), eq(owner), eq(2)))
                 .thenReturn(List.of(5), List.of());

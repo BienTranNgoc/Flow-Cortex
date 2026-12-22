@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { readDraft, writeDraft } from '../features/chat/chatStorage';
 import { SupportWidget } from '../features/support/SupportWidget';
 import { stubApi } from '../test/fakeApi';
 import { AccountCacheReset } from './AccountCacheReset';
@@ -38,10 +39,12 @@ describe('AccountCacheReset', () => {
     setToken(jwt('a'), true);
     const queryClient = renderReset();
     queryClient.setQueryData(KEY, { conversationId: 'c-a', messages: [] });
+    writeDraft('c1', 'half written');
 
     act(() => setToken(null));
 
     expect(queryClient.getQueryData(KEY)).toBeUndefined();
+    expect(readDraft('c1')).toBe('');
   });
 
   it('drops the cache when another account replaces the token', () => {

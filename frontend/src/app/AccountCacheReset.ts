@@ -1,6 +1,7 @@
 import { useAuthToken } from '@flow-cortex/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import { clearChatStorage } from '../features/chat/chatStorage';
 
 /** The account a token belongs to: its JWT `sub`, or the token itself when it cannot be read. */
 function accountOf(token: string | null): string | null {
@@ -34,9 +35,15 @@ export function useAccountLeft(onLeave: () => void) {
   }, [account]);
 }
 
-/** Empties the query cache when the account is left, so no screen shows the previous account's data. */
+/**
+ * Empties the query cache and the chat drafts and queues kept in the tab when the account is left, so no
+ * screen shows the previous account's data.
+ */
 export function AccountCacheReset() {
   const queryClient = useQueryClient();
-  useAccountLeft(() => queryClient.clear());
+  useAccountLeft(() => {
+    queryClient.clear();
+    clearChatStorage();
+  });
   return null;
 }

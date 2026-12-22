@@ -366,6 +366,40 @@ export interface ChatConversationFolder {
   folderId?: string | null;
 }
 
+export type ChatMessageRatingVerdict =
+  (typeof ChatMessageRatingVerdict)[keyof typeof ChatMessageRatingVerdict];
+
+export const ChatMessageRatingVerdict = {
+  up: 'up',
+  down: 'down',
+} as const;
+
+export interface ChatMessageRating {
+  verdict: ChatMessageRatingVerdict;
+  /**
+   * @maxLength 500
+   * @nullable
+   */
+  reason?: string | null;
+}
+
+export type ChatMessageFeedbackVerdict =
+  (typeof ChatMessageFeedbackVerdict)[keyof typeof ChatMessageFeedbackVerdict];
+
+export const ChatMessageFeedbackVerdict = {
+  up: 'up',
+  down: 'down',
+} as const;
+
+export interface ChatMessageFeedback {
+  verdict: ChatMessageFeedbackVerdict;
+  /**
+   * @maxLength 500
+   * @nullable
+   */
+  reason?: string | null;
+}
+
 export interface ProfileUpdateRequest {
   /**
    * @minLength 0
@@ -2993,6 +3027,11 @@ export interface ChatMessage {
   payload?: JsonNode | null;
   status?: string;
   createdAt?: string;
+  /**
+   * The caller's rating of this answer; null without one
+   * @nullable
+   */
+  feedback?: ChatMessageFeedback;
 }
 
 export interface ChatConversationCreated {
@@ -9942,6 +9981,112 @@ export const moveChatConversation = async (
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(chatConversationFolder),
   });
+};
+
+export type rateChatMessageResponse200 = {
+  data: ChatMessageFeedback;
+  status: 200;
+};
+
+export type rateChatMessageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type rateChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type rateChatMessageResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type rateChatMessageResponseSuccess = rateChatMessageResponse200 & {
+  headers: Headers;
+};
+export type rateChatMessageResponseError = (
+  rateChatMessageResponse400 | rateChatMessageResponse404 | rateChatMessageResponse409
+) & {
+  headers: Headers;
+};
+
+export type rateChatMessageResponse = rateChatMessageResponseSuccess | rateChatMessageResponseError;
+
+export const getRateChatMessageUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages/${messageId}/feedback`;
+};
+
+export const rateChatMessage = async (
+  conversationId: string,
+  messageId: string,
+  chatMessageRating: ChatMessageRating,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<rateChatMessageResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<rateChatMessageResponse>(getRateChatMessageUrl(conversationId, messageId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatMessageRating),
+  });
+};
+
+export type unrateChatMessageResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unrateChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type unrateChatMessageResponseSuccess = unrateChatMessageResponse204 & {
+  headers: Headers;
+};
+export type unrateChatMessageResponseError = unrateChatMessageResponse404 & {
+  headers: Headers;
+};
+
+export type unrateChatMessageResponse =
+  unrateChatMessageResponseSuccess | unrateChatMessageResponseError;
+
+export const getUnrateChatMessageUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages/${messageId}/feedback`;
+};
+
+export const unrateChatMessage = async (
+  conversationId: string,
+  messageId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unrateChatMessageResponse> => {
+  return customFetch<unrateChatMessageResponse>(
+    getUnrateChatMessageUrl(conversationId, messageId),
+    {
+      ...options,
+      method: 'DELETE',
+    },
+  );
 };
 
 export type getOwnProfileResponse200 = {
@@ -18198,6 +18343,94 @@ export const retryChatMessage = async (
   return customFetch<retryChatMessageResponse>(getRetryChatMessageUrl(conversationId, messageId), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type editChatMessageResponse202 = {
+  data: ChatMessageSent;
+  status: 202;
+};
+
+export type editChatMessageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type editChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type editChatMessageResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type editChatMessageResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type editChatMessageResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type editChatMessageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type editChatMessageResponseSuccess = editChatMessageResponse202 & {
+  headers: Headers;
+};
+export type editChatMessageResponseError = (
+  | editChatMessageResponse400
+  | editChatMessageResponse404
+  | editChatMessageResponse409
+  | editChatMessageResponse422
+  | editChatMessageResponse429
+  | editChatMessageResponse503
+) & {
+  headers: Headers;
+};
+
+export type editChatMessageResponse = editChatMessageResponseSuccess | editChatMessageResponseError;
+
+export const getEditChatMessageUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages/${messageId}/edit`;
+};
+
+export const editChatMessage = async (
+  conversationId: string,
+  messageId: string,
+  chatSendMessage: ChatSendMessage,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<editChatMessageResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<editChatMessageResponse>(getEditChatMessageUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatSendMessage),
   });
 };
 

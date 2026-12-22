@@ -148,6 +148,24 @@ class TurnStore {
                 + "WHERE conversation_id = ? AND seq > ?)", Boolean.class, conversationId, seq));
     }
 
+    /** The number of a member message an edit can still replace; empty for any other message. */
+    Optional<Integer> editableSeq(UUID conversationId, UUID messageId) {
+        return jdbcTemplate.queryForList("SELECT seq FROM chat_message WHERE id = ? AND conversation_id = ? "
+                + "AND role = 'user' AND kind = 'text' AND superseded_at IS NULL", Integer.class, messageId,
+                conversationId).stream().findFirst();
+    }
+
+    boolean hasStreaming(UUID conversationId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM chat_message "
+                + "WHERE conversation_id = ? AND status = 'streaming')", Boolean.class, conversationId));
+    }
+
+    /** Marks every live message from {@code seq} on as replaced; the rows stay. */
+    int supersedeFrom(UUID conversationId, int seq) {
+        return jdbcTemplate.update("UPDATE chat_message SET superseded_at = now() WHERE conversation_id = ? "
+                + "AND seq >= ? AND superseded_at IS NULL", conversationId, seq);
+    }
+
     /** Sets {@code stop_requested} on a still-streaming message; the number of rows that took it. */
     int requestStop(UUID conversationId, UUID messageId) {
         return jdbcTemplate.update("UPDATE chat_message SET stop_requested = true WHERE id = ? "
@@ -160,14 +178,14 @@ class TurnStore {
                 + "AND status = 'streaming'", Boolean.class, messageId).stream().findFirst();
     }
 
-    /** The last {@code limit} messages up to {@code untilSeq}, oldest first. */
+    /** The last {@code limit} live messages up to {@code untilSeq}, oldest first. */
     List<Turn> window(UUID conversationId, int untilSeq, int limit) {
         List<Turn> newestFirst = jdbcTemplate.query("SELECT role, kind, status, body, "
                 + "(SELECT string_agg(a->>'fileName', ', ') FROM jsonb_array_elements("
                 + "CASE WHEN jsonb_typeof(payload->'attachments') = 'array' THEN payload->'attachments' "
                 + "ELSE '[]'::jsonb END) a) AS attachment_names, payload->>'workflowName' AS card_name, "
                 + "payload->>'state' AS card_state, payload->>'runId' AS run_id FROM chat_message "
-                + "WHERE conversation_id = ? AND seq <= ? ORDER BY seq DESC LIMIT ?",
+                + "WHERE conversation_id = ? AND seq <= ? AND superseded_at IS NULL ORDER BY seq DESC LIMIT ?",
                 (rs, n) -> new Turn(rs.getString("role"), rs.getString("kind"), rs.getString("status"),
                         rs.getString("body"), rs.getString("attachment_names"), rs.getString("card_name"),
                         rs.getString("card_state"), rs.getString("run_id")), conversationId, untilSeq, limit);
