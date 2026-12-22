@@ -6,17 +6,23 @@ actor "Khách chưa đăng nhập" as Visitor
 actor "Thành viên" as Member
 actor "Chủ hồ sơ" as Owner
 Owner --|> Member
-rectangle "Cộng đồng: hồ sơ, theo dõi, chặn" {
+rectangle "Cộng đồng: hồ sơ, theo dõi, chặn, bảng tin" {
   usecase "UC-CM-01\nBật và chỉnh trang hồ sơ" as Settings
   usecase "UC-CM-02\nXem trang hồ sơ" as View
   usecase "UC-CM-03\nTheo dõi hoặc bỏ theo dõi" as Follow
   usecase "UC-CM-04\nChặn hoặc bỏ chặn" as Block
-  usecase "UC-CM-05\nNhận thông báo có người theo dõi" as Notice
+  usecase "UC-CM-05\nNhận thông báo: theo dõi, trả lời, thích" as Notice
+  usecase "UC-CM-06\nĐọc bảng tin và lưu bài" as Read
+  usecase "UC-CM-07\nĐăng, sửa, xóa bài" as Post
+  usecase "UC-CM-08\nTrả lời và thích" as React
 }
 Visitor -- View
 Member -- View
 Member -- Follow
 Member -- Block
+Member -- Read
 Owner -- Settings
 Owner -- Notice
+Owner -- Post
+Owner -- React
 @enduml

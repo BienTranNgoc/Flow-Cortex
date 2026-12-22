@@ -131,6 +131,84 @@
   font-size: 0.875rem;
 }
 
+/* ===== Posts ============================================================= */
+
+.community-compose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.community-compose .field {
+  width: 100%;
+}
+
+.community-post {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.community-byline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.community-post__body {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.community-post__workflow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.community-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.community-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-images li {
+  position: relative;
+}
+
+.community-images img {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.community-images__remove {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+
 /* ===== Settings ========================================================== */
 
 .community-settings__choice {

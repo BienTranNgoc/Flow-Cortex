@@ -140,6 +140,49 @@ class CommunityRelationsIT extends AbstractCommunityIT {
     }
 
     @Test
+    void unfollowRemovesTheFollowOfAMemberWhoIsNoLongerShown() {
+        Person fan = person("unfollow-gone-fan");
+        Map<String, Person> gone = Map.of("page off", person("unfollow-off"), "suspended",
+                person("unfollow-suspended"), "leaving", person("unfollow-leaving"));
+        gone.values().forEach(member -> follows(fan, member));
+        jdbc.update("UPDATE community_profile SET enabled = false WHERE user_id = ?", gone.get("page off").id());
+        jdbc.update("UPDATE app_user SET status = 'SUSPENDED' WHERE id = ?", gone.get("suspended").id());
+        jdbc.update("UPDATE app_user SET deletion_requested_at = now(), deletion_scheduled_at = now() + interval '30 days'"
+                + " WHERE id = ?", gone.get("leaving").id());
+
+        gone.forEach((state, member) -> {
+            assertThat(call(HttpMethod.DELETE, MEMBERS + member.username() + "/follow", fan.token(), null)
+                    .getStatusCode()).as(state).isEqualTo(HttpStatus.NO_CONTENT);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM community_follow WHERE follower_id = ?"
+                    + " AND member_id = ?", Long.class, fan.id(), member.id())).as(state).isZero();
+        });
+    }
+
+    @Test
+    void aNameTakenFromTheEmailIsNeverShown() {
+        Person member = person("email-member");
+        Person unnamed = person("email-unnamed");
+        Person address = person("email-address");
+        jdbc.update("UPDATE app_user SET name = split_part(email, '@', 1) WHERE id = ?", unnamed.id());
+        jdbc.update("UPDATE app_user SET name = email WHERE id = ?", address.id());
+        follows(unnamed, member);
+        follows(address, member);
+
+        for (Person hidden : List.of(unnamed, address)) {
+            assertThat(page(member, hidden).getBody()).containsEntry("name", hidden.username());
+        }
+        assertThat(list(member, member, "followers").getBody().toString()).contains(unnamed.username())
+                .doesNotContain(localPart(unnamed), localPart(address));
+        await().atMost(WAIT).untilAsserted(() -> assertThat(followTitles(member))
+                .containsExactly(address.username() + " and 1 other followed you"));
+        assertThat(block(member, unnamed).getBody()).containsEntry("name", unnamed.username());
+    }
+
+    private static String localPart(Person person) {
+        return person.email().substring(0, person.email().indexOf('@'));
+    }
+
+    @Test
     void pagesStayStableWhileFollowsArrive() {
         Person member = person("paging-member");
         List<String> expected = new ArrayList<>();

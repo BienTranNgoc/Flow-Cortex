@@ -119,7 +119,7 @@ class NotificationInboxTest {
                 "notification.newFollower.one.title");
         memberExists(true);
         when(repository.inAppEnabled(member)).thenReturn(true);
-        when(repository.newFollowerEnabled(member)).thenReturn(false);
+        when(repository.typeEnabled(member, NotificationTypes.NEW_FOLLOWER)).thenReturn(false);
 
         inbox.on(new GroupedNotification(follower, 1));
         inbox.on(request);

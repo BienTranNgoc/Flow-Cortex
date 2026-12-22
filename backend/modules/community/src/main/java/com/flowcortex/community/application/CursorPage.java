@@ -7,7 +7,7 @@ import java.util.function.Function;
 public record CursorPage<T>(List<T> items, String nextCursor) {
 
     /** Cuts rows read with one past {@code limit} to the page and points the cursor at its last row. */
-    static <T> CursorPage<T> of(List<T> rows, int limit, Function<T, PageCursor> position) {
+    static <T> CursorPage<T> of(List<T> rows, int limit, Function<T, ? extends Cursor> position) {
         if (rows.size() <= limit) {
             return new CursorPage<>(List.copyOf(rows), null);
         }

@@ -324,6 +324,47 @@ export interface AccessTokenResponse {
   expiresIn?: number;
 }
 
+export interface CommunityPostText {
+  /**
+   * @minLength 0
+   * @maxLength 4000
+   */
+  body: string;
+}
+
+export interface CommunityAuthor {
+  username: string;
+  name: string;
+  hasAvatar: boolean;
+}
+
+export interface CommunityPostImage {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+export interface CommunityPostWorkflow {
+  id?: string;
+  name?: string;
+}
+
+export interface CommunityPost {
+  id: string;
+  author: CommunityAuthor;
+  own: boolean;
+  body: string;
+  createdAt: string;
+  editedAt?: string;
+  images: CommunityPostImage[];
+  workflow?: CommunityPostWorkflow;
+  likeCount: number;
+  replyCount: number;
+  liked: boolean;
+  saved: boolean;
+}
+
 export interface SaveCommunityProfile {
   enabled: boolean;
   openToVisitors: boolean;
@@ -3110,6 +3151,32 @@ export interface GoogleAuthorizeResponse {
   authorizationUrl?: string;
 }
 
+export interface NewCommunityPost {
+  /**
+   * @minLength 0
+   * @maxLength 4000
+   */
+  body: string;
+  /**
+   * @minItems 0
+   * @maxItems 4
+   */
+  imageUploadIds?: string[];
+  workflowId?: string;
+}
+
+export interface CommunityReplyText {
+  /**
+   * @minLength 0
+   * @maxLength 1000
+   */
+  body: string;
+}
+
+export interface CreatedCommunityReply {
+  id: string;
+}
+
 export interface CommunityBlock {
   id: string;
   username: string;
@@ -4316,6 +4383,8 @@ export interface PatchBody {
   careEmail?: boolean;
   marketingEmail?: boolean;
   newFollower?: boolean;
+  postReply?: boolean;
+  postLike?: boolean;
 }
 
 export interface NotificationPreferencesView {
@@ -4323,6 +4392,8 @@ export interface NotificationPreferencesView {
   careEmail?: boolean;
   marketingEmail?: boolean;
   newFollower?: boolean;
+  postReply?: boolean;
+  postLike?: boolean;
 }
 
 export type UpdateEntityRequestFields = { [key: string]: unknown };
@@ -6070,6 +6141,24 @@ export interface ConnectorDirectoryEntry {
   state?: string;
 }
 
+export interface CommunityPostPage {
+  items: CommunityPost[];
+  nextCursor?: string;
+}
+
+export interface CommunityReply {
+  id: string;
+  author: CommunityAuthor;
+  own: boolean;
+  body: string;
+  createdAt: string;
+}
+
+export interface CommunityReplyPage {
+  items: CommunityReply[];
+  nextCursor?: string;
+}
+
 export interface MemberProfileResponse {
   username: string;
   name: string;
@@ -7717,6 +7806,28 @@ export type CheckCvParams = {
 
 export type CheckCvBodyOne = {
   cvFile?: Blob | File;
+};
+
+export type ListCommunityPostsParams = {
+  /**
+   * @pattern newest|following|popular|saved
+   */
+  sort?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListCommunityRepliesParams = {
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
 };
 
 export type ListChatConversationsParams = {
@@ -10061,6 +10172,216 @@ export const setPassword = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(setPasswordRequest),
+  });
+};
+
+export type getCommunityPostResponse200 = {
+  data: CommunityPost;
+  status: 200;
+};
+
+export type getCommunityPostResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getCommunityPostResponseSuccess = getCommunityPostResponse200 & {
+  headers: Headers;
+};
+export type getCommunityPostResponseError = getCommunityPostResponse404 & {
+  headers: Headers;
+};
+
+export type getCommunityPostResponse =
+  getCommunityPostResponseSuccess | getCommunityPostResponseError;
+
+export const getGetCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}`;
+};
+
+export const getCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCommunityPostResponse> => {
+  return customFetch<getCommunityPostResponse>(getGetCommunityPostUrl(postId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type editCommunityPostResponse200 = {
+  data: CommunityPost;
+  status: 200;
+};
+
+export type editCommunityPostResponseSuccess = editCommunityPostResponse200 & {
+  headers: Headers;
+};
+export type editCommunityPostResponse = editCommunityPostResponseSuccess;
+
+export const getEditCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}`;
+};
+
+export const editCommunityPost = async (
+  postId: string,
+  communityPostText: CommunityPostText,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<editCommunityPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<editCommunityPostResponse>(getEditCommunityPostUrl(postId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(communityPostText),
+  });
+};
+
+export type deleteCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCommunityPostResponseSuccess = deleteCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type deleteCommunityPostResponse = deleteCommunityPostResponseSuccess;
+
+export const getDeleteCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}`;
+};
+
+export const deleteCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteCommunityPostResponse> => {
+  return customFetch<deleteCommunityPostResponse>(getDeleteCommunityPostUrl(postId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type saveCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type saveCommunityPostResponseSuccess = saveCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type saveCommunityPostResponse = saveCommunityPostResponseSuccess;
+
+export const getSaveCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/save`;
+};
+
+export const saveCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveCommunityPostResponse> => {
+  return customFetch<saveCommunityPostResponse>(getSaveCommunityPostUrl(postId), {
+    ...options,
+    method: 'PUT',
+  });
+};
+
+export type unsaveCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unsaveCommunityPostResponseSuccess = unsaveCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type unsaveCommunityPostResponse = unsaveCommunityPostResponseSuccess;
+
+export const getUnsaveCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/save`;
+};
+
+export const unsaveCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unsaveCommunityPostResponse> => {
+  return customFetch<unsaveCommunityPostResponse>(getUnsaveCommunityPostUrl(postId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type likeCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type likeCommunityPostResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type likeCommunityPostResponseSuccess = likeCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type likeCommunityPostResponseError = likeCommunityPostResponse422 & {
+  headers: Headers;
+};
+
+export type likeCommunityPostResponse =
+  likeCommunityPostResponseSuccess | likeCommunityPostResponseError;
+
+export const getLikeCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/like`;
+};
+
+export const likeCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<likeCommunityPostResponse> => {
+  return customFetch<likeCommunityPostResponse>(getLikeCommunityPostUrl(postId), {
+    ...options,
+    method: 'PUT',
+  });
+};
+
+export type unlikeCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unlikeCommunityPostResponseSuccess = unlikeCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type unlikeCommunityPostResponse = unlikeCommunityPostResponseSuccess;
+
+export const getUnlikeCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/like`;
+};
+
+export const unlikeCommunityPost = async (
+  postId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unlikeCommunityPostResponse> => {
+  return customFetch<unlikeCommunityPostResponse>(getUnlikeCommunityPostUrl(postId), {
+    ...options,
+    method: 'DELETE',
   });
 };
 
@@ -18812,6 +19133,204 @@ export const googleAuthorize = async (
   return customFetch<googleAuthorizeResponse>(getGoogleAuthorizeUrl(), {
     ...options,
     method: 'POST',
+  });
+};
+
+export type listCommunityPostsResponse200 = {
+  data: CommunityPostPage;
+  status: 200;
+};
+
+export type listCommunityPostsResponseSuccess = listCommunityPostsResponse200 & {
+  headers: Headers;
+};
+export type listCommunityPostsResponse = listCommunityPostsResponseSuccess;
+
+export const getListCommunityPostsUrl = (params?: ListCommunityPostsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/community/posts?${stringifiedParams}`
+    : `/api/v1/community/posts`;
+};
+
+export const listCommunityPosts = async (
+  params?: ListCommunityPostsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCommunityPostsResponse> => {
+  return customFetch<listCommunityPostsResponse>(getListCommunityPostsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createCommunityPostResponse201 = {
+  data: CommunityPost;
+  status: 201;
+};
+
+export type createCommunityPostResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createCommunityPostResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type createCommunityPostResponseSuccess = createCommunityPostResponse201 & {
+  headers: Headers;
+};
+export type createCommunityPostResponseError = (
+  createCommunityPostResponse422 | createCommunityPostResponse429
+) & {
+  headers: Headers;
+};
+
+export type createCommunityPostResponse =
+  createCommunityPostResponseSuccess | createCommunityPostResponseError;
+
+export const getCreateCommunityPostUrl = () => {
+  return `/api/v1/community/posts`;
+};
+
+export const createCommunityPost = async (
+  newCommunityPost: NewCommunityPost,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createCommunityPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createCommunityPostResponse>(getCreateCommunityPostUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newCommunityPost),
+  });
+};
+
+export type listCommunityRepliesResponse200 = {
+  data: CommunityReplyPage;
+  status: 200;
+};
+
+export type listCommunityRepliesResponseSuccess = listCommunityRepliesResponse200 & {
+  headers: Headers;
+};
+export type listCommunityRepliesResponse = listCommunityRepliesResponseSuccess;
+
+export const getListCommunityRepliesUrl = (postId: string, params?: ListCommunityRepliesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/community/posts/${postId}/replies?${stringifiedParams}`
+    : `/api/v1/community/posts/${postId}/replies`;
+};
+
+export const listCommunityReplies = async (
+  postId: string,
+  params?: ListCommunityRepliesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCommunityRepliesResponse> => {
+  return customFetch<listCommunityRepliesResponse>(getListCommunityRepliesUrl(postId, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createCommunityReplyResponse201 = {
+  data: CreatedCommunityReply;
+  status: 201;
+};
+
+export type createCommunityReplyResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createCommunityReplyResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type createCommunityReplyResponseSuccess = createCommunityReplyResponse201 & {
+  headers: Headers;
+};
+export type createCommunityReplyResponseError = (
+  createCommunityReplyResponse422 | createCommunityReplyResponse429
+) & {
+  headers: Headers;
+};
+
+export type createCommunityReplyResponse =
+  createCommunityReplyResponseSuccess | createCommunityReplyResponseError;
+
+export const getCreateCommunityReplyUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/replies`;
+};
+
+export const createCommunityReply = async (
+  postId: string,
+  communityReplyText: CommunityReplyText,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createCommunityReplyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createCommunityReplyResponse>(getCreateCommunityReplyUrl(postId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(communityReplyText),
   });
 };
 
@@ -32479,6 +32998,31 @@ export const revoke = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<revokeResponse> => {
   return customFetch<revokeResponse>(getRevokeUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type deleteCommunityReplyResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCommunityReplyResponseSuccess = deleteCommunityReplyResponse204 & {
+  headers: Headers;
+};
+export type deleteCommunityReplyResponse = deleteCommunityReplyResponseSuccess;
+
+export const getDeleteCommunityReplyUrl = (postId: string, replyId: string) => {
+  return `/api/v1/community/posts/${postId}/replies/${replyId}`;
+};
+
+export const deleteCommunityReply = async (
+  postId: string,
+  replyId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteCommunityReplyResponse> => {
+  return customFetch<deleteCommunityReplyResponse>(getDeleteCommunityReplyUrl(postId, replyId), {
     ...options,
     method: 'DELETE',
   });

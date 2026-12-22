@@ -1,6 +1,6 @@
-# Cộng đồng: hồ sơ công khai, theo dõi và chặn
+# Cộng đồng: hồ sơ công khai, theo dõi, chặn và bảng tin
 
-Mỗi thành viên có thể bật một trang tại `/u/{tên người dùng}` gồm tên, ảnh, giới thiệu, tháng tham gia, các quy trình đã xuất bản và số liệu theo dõi. Tính năng nằm sau cờ `community` (`FLOWCORTEX_COMMUNITY_ENABLED`, mặc định tắt); khi tắt, mọi đường dẫn `/api/v1/community/**` trả 503 và không ghi gì.
+Mỗi thành viên có thể bật một trang tại `/u/{tên người dùng}` gồm tên, ảnh, giới thiệu, tháng tham gia, các quy trình đã xuất bản và số liệu theo dõi. Bảng tin tại `/community` dành cho thành viên đã đăng nhập: đăng bài, trả lời, thích, lưu và chép liên kết. Tính năng nằm sau cờ `community` (`FLOWCORTEX_COMMUNITY_ENABLED`, mặc định tắt); khi tắt, mọi đường dẫn `/api/v1/community/**` trả 503 và không ghi gì.
 
 ## Ai xem được gì
 
@@ -15,13 +15,22 @@ Trang tắt cho đến khi chủ hồ sơ bật. Khi đã bật, bốn lựa ch�
 
 Người lạ nhận cùng một lỗi 404 khi tên không tồn tại, trang tắt, tài khoản bị khóa, tài khoản đang chờ xóa, hoặc một trong hai bên đã chặn bên kia. API không trả email, số điện thoại, mã nội bộ của thành viên hay số quy trình riêng tư. Ảnh đại diện được trả bằng byte vì liên kết ký sẵn chứa mã thành viên.
 
+Tên hiển thị trùng với phần trước `@` của email, hoặc là một địa chỉ email, được thay bằng tên người dùng ở mọi trang, danh sách và thông báo. Đây là trường hợp nhà cung cấp đăng nhập không gửi tên. Quy tắc nằm trong hàm SQL `app_user_public_name` nên áp dụng cho cả tên đã lưu từ trước. Trang chia sẻ quy trình, thẻ ở trang Khám phá, đánh giá và danh sách người vào bằng đường dẫn dùng cùng hàm này qua `UserDirectory.findNamesByIds`; ở đó, người chưa có tên người dùng hiện là *Một thành viên* theo ngôn ngữ người đọc. Màn hình quản trị vẫn hiện tên đã lưu. Giới hạn: nếu email đã đổi thì phần đầu của email cũ không còn nhận ra được.
+
+Bài viết, trả lời và số trả lời theo cùng quy tắc: ai xem được hồ sơ của tác giả thì đọc được bài. Riêng tác giả luôn thấy, sửa và xóa được bài của mình, thấy và xóa được trả lời của mình, kể cả khi đã tắt trang. Chặn ẩn bài và trả lời của cả hai bên với nhau. Số lượt thích là tổng, không nêu tên ai. Chặn chỉ áp dụng khi đã đăng nhập: hồ sơ mở cho khách vẫn đọc được khi đăng xuất, và hộp thoại chặn nói rõ điều này.
+
 ## Luồng
 
 - **UC-CM-01 — Bật trang.** Trang Hồ sơ, mục *Trang công khai của bạn*. Cần có tên người dùng trước (422 `COMMUNITY_USERNAME_REQUIRED`). Giới thiệu là văn bản thường, tối đa 300 ký tự.
 - **UC-CM-02 — Xem trang.** Khách bị giới hạn số lần đọc theo địa chỉ mạng.
-- **UC-CM-03 — Theo dõi.** Người theo dõi phải bật trang của mình (422 `COMMUNITY_PROFILE_REQUIRED`), không tự theo dõi mình (422 `COMMUNITY_SELF`), và có giới hạn mỗi giờ (429 kèm `Retry-After`). Lượt theo dõi tạm ngưng tác dụng khi người theo dõi tắt trang.
+- **UC-CM-03 — Theo dõi.** Người theo dõi phải bật trang của mình (422 `COMMUNITY_PROFILE_REQUIRED`), không tự theo dõi mình (422 `COMMUNITY_SELF`), và có giới hạn mỗi giờ (429 kèm `Retry-After`). Lượt theo dõi tạm ngưng tác dụng khi người theo dõi tắt trang. Bỏ theo dõi luôn xóa lượt theo dõi, kể cả khi trang của người kia đã tắt, bị khóa hoặc đang chờ xóa.
 - **UC-CM-04 — Chặn.** Xóa theo dõi hai chiều, ẩn hai chiều, không báo cho bên kia. Bỏ chặn trong cùng mục của trang Hồ sơ; lượt theo dõi cũ không quay lại.
-- **UC-CM-05 — Thông báo.** Một thông báo gộp cho mỗi ngày (giờ Việt Nam); mỗi người theo dõi được nhắc một lần mỗi ngày. Tắt riêng bằng lựa chọn *Người theo dõi mới*.
+- **UC-CM-05 — Thông báo.** Một thông báo gộp cho mỗi ngày (giờ Việt Nam); mỗi người theo dõi được nhắc một lần mỗi ngày. Tắt riêng bằng lựa chọn *Người theo dõi mới*. Mỗi trả lời là một thông báo; lượt thích gộp theo bài và ngày; hai loại này cũng có lựa chọn tắt riêng. Tác giả không nhận thông báo khi không được xem hồ sơ của người thao tác.
+- **UC-CM-06 — Đọc bảng tin.** Bốn thứ tự: mới nhất, đang theo dõi, phổ biến (nhiều lượt thích nhất trong các bài đăng 30 ngày gần đây) và đã lưu. Con trỏ giữ vị trí nên bài mới không làm lặp hay mất bài ở trang sau. Riêng thứ tự phổ biến chỉ đếm lượt thích tới lúc mở trang đầu; nếu lượt thích bị rút giữa chừng, giao diện bỏ bài bị lặp. Liên kết của bài là `/community/posts/{id}`, người mở phải đăng nhập.
+- **UC-CM-07 — Đăng bài.** Văn bản thường tối đa 4000 ký tự, tối đa 4 ảnh, một quy trình đã xuất bản cho mọi người. Cần bật trang của mình (422 `COMMUNITY_PROFILE_REQUIRED`); giới hạn mỗi giờ theo `FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR`. Nội dung chỉ gồm khoảng trắng, kể cả khoảng trắng Unicode và ký tự không hiển thị, bị từ chối (400); trả lời cũng vậy. Ảnh được giữ lại hẳn trước khi ghi bài; không giữ được ảnh thì bài không được đăng. Sửa chỉ đổi phần chữ. Xóa là xóa hẳn cùng ảnh, trả lời và lượt thích. Quy trình bị ẩn, gỡ xuất bản hoặc xóa hiện là không còn khả dụng, không kèm tên và mã.
+- **UC-CM-08 — Trả lời và thích.** Trả lời một cấp, tối đa 1000 ký tự, giới hạn theo `FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR`; người viết xóa được, chưa sửa được. Cột `status` (`visible`, `hidden`) của bài và trả lời đã được mọi truy vấn tôn trọng; chưa có màn hình kiểm duyệt nào đặt giá trị này.
+
+Chưa có: đính kèm kết quả chạy (kho mã chưa có khái niệm chia sẻ kết quả chạy), mục bài viết trên trang hồ sơ, sửa trả lời, đổi ảnh hoặc quy trình khi sửa bài.
 
 Xóa tài khoản xóa mọi hàng cộng đồng theo khóa ngoại. Theo dõi và chặn không phải việc dang dở nên không chặn yêu cầu xóa tài khoản; trang biến mất ngay khi yêu cầu được gửi.
 
@@ -40,7 +49,20 @@ Xóa tài khoản xóa mọi hàng cộng đồng theo khóa ngoại. Theo dõi 
 | Thông báo gộp và lựa chọn tắt | `CommunityRelationsIT.followersOfOneDayShareANotificationAndEachIsNamedOnce`, `theNewFollowerChoiceSilencesOnlyThisNotification` |
 | Xóa tài khoản | `CommunityRelationsIT.removingTheAccountRemovesItsCommunityData` |
 | Cờ tắt | [`CommunitySwitchedOffIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/community/CommunitySwitchedOffIT.java) |
-| Giao diện | [`community.test.tsx`](../../../frontend/src/features/community/community.test.tsx) |
+| Bỏ theo dõi người không còn hiển thị | `CommunityRelationsIT.unfollowRemovesTheFollowOfAMemberWhoIsNoLongerShown` |
+| Không lộ phần đầu của email | `CommunityRelationsIT.aNameTakenFromTheEmailIsNeverShown`, [`WorkflowShareEndpointsIT.aVisitorReadsTheOwnersUsernameOrANeutralWordInsteadOfPartOfTheEmail`](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowShareEndpointsIT.java), [`MarketplaceEndpointsIT.aCardNeverShowsPartOfTheAuthorsEmail`](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/MarketplaceEndpointsIT.java), [`WorkflowReviewEndpointsIT.aReviewNeverShowsPartOfItsWritersEmail`](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowReviewEndpointsIT.java) |
+| Tác giả đã tắt trang vẫn thấy và xóa được bài | `CommunityFeedIT.anAuthorWhoTurnedTheirPageOffStillSeesAndDeletesTheirPostsAndReplies` |
+| Không đăng bài khi không giữ được ảnh | [`PostServiceTest`](../../../backend/modules/community/src/test/java/com/flowcortex/community/application/PostServiceTest.java): `aPostWhoseImagesCannotBeKeptIsNotWritten`, `aFailedWriteLetsItsImagesExpire`, `aWriteThatWentThroughDespiteItsErrorKeepsItsImages` |
+| Nội dung chỉ gồm khoảng trắng Unicode | `CommunityFeedIT.textOfNothingButUnicodeSpacesIsRefused` |
+| Quy trình bị kiểm duyệt rời mọi danh sách của chợ | [`WorkflowModerationGateIT.moderatedWorkflowLeavesEveryMarketplaceRead`](../../../backend/boot/app/src/test/java/com/flowcortex/app/workflow/WorkflowModerationGateIT.java) |
+| Bảng tin cần đăng nhập; người khác không sửa, xóa được | [`CommunityFeedIT`](../../../backend/boot/app/src/test/java/com/flowcortex/app/community/CommunityFeedIT.java): `everyRouteNeedsASignedInMember`, `anotherMemberCannotEditOrDeleteAPostOrReply` |
+| Chặn và quyền riêng tư với bài viết | `CommunityFeedIT.aBlockHidesPostsRepliesAndCountsBothWays`, `postsFollowTheProfileChoicesOfTheirAuthor` |
+| Bài và trả lời bị ẩn | `CommunityFeedIT.aPostOrReplyHiddenByModerationIsNotRead` |
+| Kiểm tra dữ liệu vào, giới hạn mỗi giờ | `CommunityFeedIT.inputIsCheckedAndHourlyLimitsHold` |
+| Phân trang ổn định khi có bài và lượt thích mới | `CommunityFeedIT.everyOrderStaysStableWhilePostsAndLikesArrive` |
+| Quy trình đính kèm không còn khả dụng; ảnh | `CommunityFeedIT.anAttachedWorkflowShowsAsUnavailableOnceItIsNotPublished`, `imagesAreKeptInOrderServedByLinkAndBelongToTheirUploader` |
+| Thông báo trả lời và thích | `CommunityFeedIT.likesOfADayAreGroupedRepliesAreNotAndEachHasItsOwnChoice`, `anAuthorIsNotToldTheNameOfAMemberWhosePageIsClosedToThem` |
+| Giao diện | [`community.test.tsx`](../../../frontend/src/features/community/community.test.tsx), [`feed.test.tsx`](../../../frontend/src/features/community/feed.test.tsx) |
 
 ## Sơ đồ use case
 
@@ -53,3 +75,7 @@ Xóa tài khoản xóa mọi hàng cộng đồng theo khóa ngoại. Theo dõi 
 ![Activity xem hồ sơ, theo dõi và chặn](diagrams/images/activity.svg)
 
 [Nguồn PlantUML](diagrams/source/activity.puml)
+
+![Activity đọc bảng tin, đăng bài, trả lời và thích](diagrams/images/feed-activity.svg)
+
+[Nguồn PlantUML](diagrams/source/feed-activity.puml)

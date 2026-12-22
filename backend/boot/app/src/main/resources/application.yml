@@ -476,11 +476,13 @@ flowcortex:
   # Personal spaces: off means the session space answers 503; spaces are still provisioned at activation.
   spaces:
     enabled: ${FLOWCORTEX_SPACES_ENABLED:false}
-  # Community: off means every /api/v1/community route answers 503 and no member page opens.
+  # Community: off means every /api/v1/community route answers 503 and no member page or feed opens.
   community:
     enabled: ${FLOWCORTEX_COMMUNITY_ENABLED:false}
     follows-per-hour: ${FLOWCORTEX_COMMUNITY_FOLLOWS_PER_HOUR:30}
     visitor-reads-per-minute: ${FLOWCORTEX_COMMUNITY_VISITOR_READS_PER_MINUTE:120}
+    posts-per-hour: ${FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR:10}
+    replies-per-hour: ${FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR:60}
   # Trash: off means the routes answer 503 and the sweep and reminder passes do nothing; recording still works.
   # An entry is purged retention after its delete; the reminder goes out reminder-lead before that.
   trash:

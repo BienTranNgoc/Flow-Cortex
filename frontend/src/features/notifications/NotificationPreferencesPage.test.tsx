@@ -27,7 +27,7 @@ describe('NotificationPreferencesPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('offers the new follower choice only while the community is on', async () => {
+  it('offers the community choices only while the community is on', async () => {
     const calls = stubApi({
       'GET /api/v1/features': { status: 200, body: { community: true } },
       'GET /api/v1/notifications/preferences': {
@@ -44,6 +44,8 @@ describe('NotificationPreferencesPage', () => {
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ newFollower: false }),
     );
+    expect(screen.getByRole('switch', { name: 'Replies to my posts' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Likes on my posts' })).toBeInTheDocument();
     on.unmount();
 
     stubApi({ 'GET /api/v1/notifications/preferences': { status: 200, body: ALL_ON } });

@@ -25,7 +25,7 @@ import { useFeatures } from '../../app/useFeatures';
 
 export type MemberSide = 'followers' | 'following';
 
-const COMMUNITY_KEY = ['community'] as const;
+export const COMMUNITY_KEY = ['community'] as const;
 const OWN_KEY = [...COMMUNITY_KEY, 'me'] as const;
 const BLOCKS_KEY = [...COMMUNITY_KEY, 'blocks'] as const;
 
@@ -36,7 +36,7 @@ const memberKey = (username: string, signedIn: boolean) =>
 const pageParams = (cursor: string | null) => (cursor === null ? {} : { cursor });
 
 /** The server sends null on the last page; the generated type only knows a missing one. */
-const nextCursor = (page: { readonly nextCursor?: string | null | undefined }) =>
+export const nextCursor = (page: { readonly nextCursor?: string | null | undefined }) =>
   page.nextCursor ?? undefined;
 
 /** The refusal code of a community answer, when it carries one. */

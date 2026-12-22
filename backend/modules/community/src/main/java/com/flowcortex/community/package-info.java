@@ -1,5 +1,5 @@
 /**
- * Community module: public member profiles, who follows whom and who blocked whom.
+ * Community module: public member profiles, who follows whom, who blocked whom, and the feed of posts and replies.
  * <p>
  * This is a Spring Modulith application module. It reaches other modules only through their public
  * {@code api} ports, plus the shared libraries. Who has a profile at all is decided by the
@@ -10,6 +10,7 @@
         allowedDependencies = {
                 "user :: api",
                 "profile :: api",
+                "media :: api",
                 "workflow :: api",
                 "notification :: api",
                 "shared :: web",

@@ -36,6 +36,17 @@ final class MemberVisibility {
     private MemberVisibility() {
     }
 
+    /** The writer {@code id} names, as {@code a}, with their {@code m} row while they have a page. */
+    static String joinAuthor(String id) {
+        return " JOIN community_account a ON a.user_id = " + id + " LEFT JOIN community_member m ON m.user_id = " + id
+                + " ";
+    }
+
+    /** What writers may read after {@link #joinAuthor}: their own words always, even with their page off. */
+    static String authorVisible(String id) {
+        return "(" + id + " = " + VIEWER + " OR " + VISIBLE + ")";
+    }
+
     static MapSqlParameterSource params(UUID viewer) {
         return new MapSqlParameterSource("viewer", viewer == null ? null : viewer.toString());
     }

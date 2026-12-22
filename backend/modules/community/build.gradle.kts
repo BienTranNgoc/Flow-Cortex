@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation(project(":modules:user"))
     implementation(project(":modules:profile"))
+    implementation(project(":modules:media"))
     implementation(project(":modules:workflow"))
     implementation(project(":modules:notification"))
     implementation(project(":shared:web"))

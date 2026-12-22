@@ -133,7 +133,7 @@ public class WorkflowModerationService {
     private List<HistoryEntry> entries(UUID workflowId) {
         List<WorkflowModerationAction> actions = history.findByWorkflowIdOrderByCreatedAtDescIdDesc(workflowId);
         Map<UUID, String> names = actions.isEmpty() ? Map.of()
-                : userDirectory.findNamesByIds(actions.stream().map(WorkflowModerationAction::getModeratorId)
+                : userDirectory.findStoredNamesByIds(actions.stream().map(WorkflowModerationAction::getModeratorId)
                         .collect(Collectors.toSet()));
         return actions.stream().map(action -> new HistoryEntry(action.getId(), action.getAction(), action.getSource(),
                 action.getReportId(), action.getModeratorId(), names.get(action.getModeratorId()), action.getReason(),
@@ -156,7 +156,7 @@ public class WorkflowModerationService {
             }
         }
         nameIds.addAll(contactIds);
-        Map<UUID, String> names = userDirectory.findNamesByIds(nameIds);
+        Map<UUID, String> names = userDirectory.findStoredNamesByIds(nameIds);
         Map<UUID, String> emails = userDirectory.findEmailsByIds(contactIds);
         List<ReportView> views = new ArrayList<>(rows.size());
         for (ReportRow row : rows) {

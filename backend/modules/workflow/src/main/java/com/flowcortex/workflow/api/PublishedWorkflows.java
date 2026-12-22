@@ -1,12 +1,14 @@
 package com.flowcortex.workflow.api;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * What one member has in the catalogue of published public workflows. Drafts, private, unlisted, moderated and
- * deleted workflows are never returned nor counted.
+ * Reads of the catalogue of published public workflows. Drafts, private, unlisted, moderated and deleted workflows
+ * are never returned nor counted.
  */
 public interface PublishedWorkflows {
 
@@ -21,4 +23,7 @@ public interface PublishedWorkflows {
     List<PublishedWorkflow> of(UUID ownerId, Instant beforeAt, UUID beforeId, int limit);
 
     long count(UUID ownerId);
+
+    /** The names of those among {@code ids} that are in the catalogue, whoever owns them; any other id is absent. */
+    Map<UUID, String> names(Collection<UUID> ids);
 }

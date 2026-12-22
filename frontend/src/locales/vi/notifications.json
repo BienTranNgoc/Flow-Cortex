@@ -36,6 +36,14 @@
       "label": "Người theo dõi mới",
       "description": "Báo trong ứng dụng khi có thành viên theo dõi bạn. Cần bật thông báo trong ứng dụng."
     },
+    "postReply": {
+      "label": "Trả lời bài viết của tôi",
+      "description": "Báo trong ứng dụng khi có thành viên trả lời bài viết của bạn. Cần bật thông báo trong ứng dụng."
+    },
+    "postLike": {
+      "label": "Lượt thích bài viết của tôi",
+      "description": "Báo trong ứng dụng khi có thành viên thích bài viết của bạn, gộp theo bài và ngày. Cần bật thông báo trong ứng dụng."
+    },
     "careEmail": {
       "label": "Mẹo và lời nhắc qua email",
       "description": "Gợi ý thỉnh thoảng giúp bạn dùng Nodi hiệu quả hơn."

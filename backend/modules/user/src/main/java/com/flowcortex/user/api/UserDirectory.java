@@ -27,8 +27,15 @@ public interface UserDirectory {
     Map<UUID, String> findEmailsByIds(Collection<UUID> ids);
 
     /**
-     * The display name of each id that still has a row, SUSPENDED ones included, in one lookup; an
-     * id with no row is absent from the map. Never exposes an email.
+     * The name other people may read for each id that still has a row, SUSPENDED ones included, in one
+     * lookup; an id with no row is absent from the map. Never exposes an email or its local part: the
+     * username stands in for such a name, and without one a neutral word in the request's language.
      */
     Map<UUID, String> findNamesByIds(Collection<UUID> ids);
+
+    /**
+     * The name stored on each account, which may be part of its email: only for staff screens that may
+     * show the email too. Otherwise as {@link #findNamesByIds}.
+     */
+    Map<UUID, String> findStoredNamesByIds(Collection<UUID> ids);
 }

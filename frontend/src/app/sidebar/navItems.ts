@@ -9,6 +9,7 @@ import {
   Images,
   PlayCircle,
   PlugsConnected,
+  UsersThree,
   type Icon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
@@ -47,6 +48,12 @@ const WORKSPACE_ITEMS: readonly NavEntry[] = [
 
 const CHAT_ENTRY: NavEntry = { to: '/chat', labelKey: 'common.nav.chat', icon: ChatsCircle };
 
+const COMMUNITY_ENTRY: NavEntry = {
+  to: '/community',
+  labelKey: 'common.nav.community',
+  icon: UsersThree,
+};
+
 const BUILD_ITEMS: readonly NavEntry[] = [
   { to: '/workflows', labelKey: 'common.nav.workflows', icon: FlowArrow },
   { to: '/runs', labelKey: 'common.nav.runs', icon: PlayCircle },
@@ -66,17 +73,28 @@ const SYSTEM_ITEMS: readonly NavEntry[] = [
 const toItems = (entries: readonly NavEntry[], t: TFunction): readonly PrimaryNavItem[] =>
   entries.map(({ labelKey, ...rest }) => ({ ...rest, label: t(labelKey) }));
 
+/** The switches that add an entry. */
+interface NavOptions {
+  readonly chat?: boolean;
+  readonly drive?: boolean;
+  readonly community?: boolean;
+}
+
 /** Grouped sidebar navigation (Workspace, Build & Run, Data, System). */
 export function primaryNavGroups(
   t: TFunction = i18n.t,
-  options: { chat?: boolean; drive?: boolean } = {},
+  options: NavOptions = {},
 ): readonly PrimaryNavGroup[] {
   return [
     {
       id: 'workspace',
       label: t('common.nav.groups.workspace'),
       items: toItems(
-        options.chat ? [...WORKSPACE_ITEMS, CHAT_ENTRY] : WORKSPACE_ITEMS,
+        [
+          ...WORKSPACE_ITEMS,
+          ...(options.chat ? [CHAT_ENTRY] : []),
+          ...(options.community ? [COMMUNITY_ENTRY] : []),
+        ],
         t,
       ),
     },
@@ -101,7 +119,7 @@ export function primaryNavGroups(
 /** Flattened primary navigation items in visual group order. */
 export function primaryNavItems(
   t: TFunction = i18n.t,
-  options: { chat?: boolean; drive?: boolean } = {},
+  options: NavOptions = {},
 ): readonly PrimaryNavItem[] {
   return primaryNavGroups(t, options).flatMap((group) => group.items);
 }

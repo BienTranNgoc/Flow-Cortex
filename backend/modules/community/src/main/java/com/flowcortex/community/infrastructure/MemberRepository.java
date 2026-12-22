@@ -49,7 +49,7 @@ public class MemberRepository {
     public record Target(UUID userId, String username, String name) {
     }
 
-    private static final String PRESSED_FOLLOW = "EXISTS (SELECT 1 FROM community_follow pf"
+    static final String PRESSED_FOLLOW = "EXISTS (SELECT 1 FROM community_follow pf"
             + " WHERE pf.follower_id = CAST(:viewer AS uuid) AND pf.member_id = m.user_id)";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -76,7 +76,20 @@ public class MemberRepository {
                         rs.getString("name"))).stream().findFirst();
     }
 
-    /** Whether others can see who this member is, which following someone requires. */
+    /** The name others see for a member whose page is on; the account's own name may hold part of an email. */
+    public Optional<String> displayName(UUID member) {
+        return jdbc.queryForList("SELECT name FROM community_member WHERE user_id = :member",
+                new MapSqlParameterSource("member", member), String.class).stream().findFirst();
+    }
+
+    /** The name {@code viewer} sees on that member's page; empty when the page is not shown to them. */
+    public Optional<String> nameShownTo(UUID viewer, UUID member) {
+        return jdbc.queryForList("SELECT m.name FROM community_member m WHERE m.user_id = :member AND "
+                + MemberVisibility.VISIBLE, MemberVisibility.params(viewer).addValue("member", member), String.class)
+                .stream().findFirst();
+    }
+
+    /** Whether others can see who this member is, which following, posting, replying and liking require. */
     public boolean isListed(UUID userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM community_member"
                 + " WHERE user_id = :user AND profile_privacy <> 'only_me')",

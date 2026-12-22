@@ -105,8 +105,8 @@ class CommunityControllersTest {
     @SuppressWarnings("unchecked")
     void theSwitchRefusesWith503WhileOff() {
         ObjectProvider<CommunityProperties> provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(new CommunityProperties(false, 1, 1),
-                new CommunityProperties(true, 1, 1));
+        when(provider.getIfAvailable()).thenReturn(new CommunityProperties(false, 1, 1, 1, 1),
+                new CommunityProperties(true, 1, 1, 1, 1));
         CommunitySwitchInterceptor interceptor = new CommunitySwitchInterceptor(provider);
 
         assertThatThrownBy(() -> interceptor.preHandle(request, new MockHttpServletResponse(), this))
