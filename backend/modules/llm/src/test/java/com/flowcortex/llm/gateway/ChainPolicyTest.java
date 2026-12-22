@@ -6,6 +6,7 @@ import static com.flowcortex.llm.api.LlmJsonResult.Kind.TIMEOUT;
 import static com.flowcortex.llm.api.LlmJsonResult.Kind.UNREACHABLE;
 import static com.flowcortex.llm.api.LlmJsonResult.Kind.UNUSABLE;
 import static com.flowcortex.llm.api.LlmJsonResult.Kind.UPSTREAM;
+import static com.flowcortex.llm.gateway.ChainPolicy.Mode.CHAT;
 import static com.flowcortex.llm.gateway.ChainPolicy.Mode.JSON;
 import static com.flowcortex.llm.gateway.ChainPolicy.Mode.SPEECH;
 import static com.flowcortex.llm.gateway.ChainPolicy.Verdict.NEXT_MODEL;
@@ -50,6 +51,25 @@ class ChainPolicyTest {
             assertThat(ChainPolicy.next(JSON, 2, 3, kind)).isEqualTo(RETRY_AFTER_WAIT);
             assertThat(ChainPolicy.next(SPEECH, 1, 3, kind)).isEqualTo(RETRY_AFTER_WAIT);
         }
+    }
+
+    @Test
+    void aChatRetriesAnOutageAndMovesOnFromAQuotaOrARejectedRequest() {
+        assertThat(ChainPolicy.next(CHAT, 1, 2, UPSTREAM)).isEqualTo(RETRY_AFTER_WAIT);
+        assertThat(ChainPolicy.next(CHAT, 2, 2, UPSTREAM)).isEqualTo(NEXT_MODEL);
+        assertThat(ChainPolicy.next(CHAT, 1, 2, QUOTA_EXCEEDED)).isEqualTo(NEXT_MODEL);
+        assertThat(ChainPolicy.next(CHAT, 1, 2, REJECTED)).isEqualTo(NEXT_MODEL);
+        assertThat(ChainPolicy.attemptsFor(CHAT, 1, 2)).isEqualTo(2);
+    }
+
+    @Test
+    void aRejectedRequestIsAModelFaultOnlyForItsKeyOrAnUnknownModel() {
+        assertThat(ChainPolicy.modelFault(REJECTED, 401)).isTrue();
+        assertThat(ChainPolicy.modelFault(REJECTED, 403)).isTrue();
+        assertThat(ChainPolicy.modelFault(REJECTED, 404)).isTrue();
+        assertThat(ChainPolicy.modelFault(REJECTED, 400)).isFalse();
+        assertThat(ChainPolicy.modelFault(UNUSABLE, 200)).isFalse();
+        assertThat(ChainPolicy.modelFault(QUOTA_EXCEEDED, 429)).isTrue();
     }
 
     @Test

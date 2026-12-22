@@ -1010,6 +1010,32 @@ erDiagram
 
 Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm (768 chiều với `gemini-embedding-001`, 1024 với `ollama/bge-m3`). Cột `embedding_model` ghi model đã tạo vector; vector và model luôn được ghi cùng nhau, và vector của model khác model đang cấu hình bị bỏ qua cho tới khi job đồng bộ nhúng lại.
 
+## Mô hình chat và sổ sử dụng (`V2026.12.23.320` – `V2026.12.23.321`)
+
+```mermaid
+erDiagram
+  chat_turn_usage {
+    uuid turn_id PK "id tin nhắn trả lời"
+    uuid member_id "INDEX (member_id, created_at)"
+    uuid conversation_id
+    text model_key "NULL khi không rõ"
+    varchar outcome "done | stopped | failed | discarded"
+    varchar error_code "NULL"
+    varchar usage_state "known | partial | unknown"
+    bigint input_tokens "NULL khi unknown"
+    bigint output_tokens "NULL khi unknown"
+    numeric cost_credits "NUMERIC(18,6), NULL khi unknown hoặc chưa có giá"
+    timestamptz created_at "DEFAULT now(), INDEX"
+  }
+  llm_slot_chain {
+    varchar slot PK "hiện chỉ có 'chat'"
+    text_array models "1 đến 5 model theo thứ tự hỏi"
+    timestamptz updated_at
+  }
+```
+
+Hai bảng không có khóa ngoại: dòng sử dụng còn lại sau khi hội thoại bị xóa. Không có dòng `llm_slot_chain` nghĩa là chat dùng mô hình mặc định.
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |

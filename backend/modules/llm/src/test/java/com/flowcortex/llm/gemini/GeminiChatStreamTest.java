@@ -229,6 +229,35 @@ class GeminiChatStreamTest {
     }
 
     @Test
+    void thinkingTokensCountAsOutput() {
+        handler = (call, out) -> event(out, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},"
+                + "\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":7,"
+                + "\"thoughtsTokenCount\":30}}");
+
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Finished(MODEL, 12, 37, List.of()));
+    }
+
+    @Test
+    void aBlockedCutOrCancelledStreamKeepsTheCountItHadReported() {
+        String counted = "\"usageMetadata\":{\"promptTokenCount\":9,\"candidatesTokenCount\":2}}";
+        LlmChatOutcome.Usage usage = new LlmChatOutcome.Usage(9, 2);
+
+        handler = (call, out) -> event(out, "{\"candidates\":[{\"finishReason\":\"SAFETY\"}]," + counted);
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Blocked("SAFETY", usage));
+
+        String partial = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"one\"}]}}]," + counted;
+        handler = (call, out) -> event(out, partial);
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, 0, usage));
+
+        Recorder cancelling = new Recorder();
+        cancelling.cancelAfterFirstText = true;
+        assertThat(client().stream(request(), cancelling)).isEqualTo(new LlmChatOutcome.Cancelled(usage));
+    }
+
+    @Test
     void aMaxTokensFinishIsATruncatedAnswerCarryingItsTextAndTokens() {
         handler = (call, out) -> event(out,
                 "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"cut\"}]},\"finishReason\":\"MAX_TOKENS\"}],"
@@ -354,7 +383,7 @@ class GeminiChatStreamTest {
     }
 
     @Test
-    void aRejectedKeyFailsUpstream() {
+    void aRejectedKeyIsRejectedWithItsStatus() {
         server.removeContext("/");
         server.createContext("/", exchange -> {
             exchange.sendResponseHeaders(403, -1);
@@ -362,14 +391,14 @@ class GeminiChatStreamTest {
         });
 
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED, 403));
         assertThat(meters.get("llm.requests").tag("outcome", "config_error").timer().count()).isEqualTo(1);
     }
 
     @Test
-    void aMissingKeyFailsUpstreamWithoutACall() {
+    void aMissingKeyIsRejectedWithoutACall() {
         assertThat(client("", Duration.ofSeconds(1)).stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
         assertThat(requestBodies).isEmpty();
     }
 
@@ -461,14 +490,14 @@ class GeminiChatStreamTest {
     }
 
     @Test
-    void handlesHttp429And500AsUpstreamFailures() {
+    void anHttp429IsAQuotaRefusalAndA500AnUpstreamFailure() {
         server.removeContext("/");
         server.createContext("/", exchange -> {
             exchange.sendResponseHeaders(429, -1);
             exchange.close();
         });
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED, 429));
 
         server.removeContext("/");
         server.createContext("/", exchange -> {
@@ -476,8 +505,9 @@ class GeminiChatStreamTest {
             exchange.close();
         });
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
-        assertThat(meters.get("llm.requests").tag("outcome", "upstream").timer().count()).isEqualTo(2);
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, 500));
+        assertThat(meters.get("llm.requests").tag("outcome", "quota_exceeded").timer().count()).isEqualTo(1);
+        assertThat(meters.get("llm.requests").tag("outcome", "upstream").timer().count()).isEqualTo(1);
     }
 
     @Test

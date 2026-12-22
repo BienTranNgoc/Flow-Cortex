@@ -64,12 +64,6 @@ public final class SlotGateway implements LlmSlots {
     private static final ExecutorService DEADLINE_THREADS = ContextExecutorService.wrap(
             Executors.newVirtualThreadPerTaskExecutor(), ContextSnapshotFactory.builder().build());
 
-    private static final int UNAUTHORIZED = 401;
-
-    private static final int FORBIDDEN = 403;
-
-    private static final int NOT_FOUND = 404;
-
     /** Waits between attempts; tests replace it so they do not sleep. */
     @FunctionalInterface
     public interface Sleeper {
@@ -431,13 +425,8 @@ public final class SlotGateway implements LlmSlots {
      */
     private static boolean modelFault(Sent<?> sent) {
         AttemptResult<?> result = sent.result();
-        return switch (result.failure()) {
-            case TIMEOUT -> !sent.cut() || sent.fullAttempt();
-            case UPSTREAM, UNREACHABLE, QUOTA_EXCEEDED -> true;
-            case REJECTED -> result.status() == UNAUTHORIZED || result.status() == FORBIDDEN
-                    || result.status() == NOT_FOUND;
-            case UNUSABLE -> false;
-        };
+        boolean cutShort = sent.cut() && !sent.fullAttempt();
+        return !cutShort && ChainPolicy.modelFault(result.failure(), result.status());
     }
 
     /**

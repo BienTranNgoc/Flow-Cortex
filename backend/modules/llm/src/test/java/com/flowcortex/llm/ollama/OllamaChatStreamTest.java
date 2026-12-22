@@ -387,16 +387,16 @@ class OllamaChatStreamTest {
     void httpStatusesMapToTheOllamaFailureKinds() {
         respondWithStatus(429);
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED, 429));
         respondWithStatus(404);
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED, 404));
         respondWithStatus(400);
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED, 400));
         respondWithStatus(500);
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, 500));
     }
 
     @Test

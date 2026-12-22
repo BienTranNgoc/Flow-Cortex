@@ -126,19 +126,20 @@ public final class OllamaChatClient implements LlmChatClient {
                 LOG.warn("llm.request mode=stream outcome={} status={} model={} latency_ms={}",
                         OllamaModelPort.outcome(statusKind), response.statusCode(), model, millisSince(started));
                 return finish(model, OllamaModelPort.outcome(statusKind), started,
-                        new LlmChatOutcome.Failed(statusKind));
+                        new LlmChatOutcome.Failed(statusKind, response.statusCode()));
             }
             watch.touch();
             watch.body = in;
-            return read(model, in, listener, watch, started);
+            Round round = new Round();
+            return read(model, in, round, listener, watch, started)
+                    .withUsage(LlmChatOutcome.Usage.counted(round.inputTokens, round.outputTokens));
         } catch (IOException ex) {
             return ioFailure(model, ex, watch, started);
         }
     }
 
-    private LlmChatOutcome read(String model, InputStream in, LlmChatListener listener, Watch watch, long started)
-            throws IOException {
-        Round round = new Round();
+    private LlmChatOutcome read(String model, InputStream in, Round round, LlmChatListener listener, Watch watch,
+            long started) throws IOException {
         BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
         try {
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
