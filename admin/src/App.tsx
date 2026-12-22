@@ -16,6 +16,8 @@ import { ChatSettingsPage } from './features/chat/ChatSettingsPage';
 import { DocumentEditorPage } from './features/content/DocumentEditorPage';
 import { DocumentsPage } from './features/content/DocumentsPage';
 import { MediaLibraryPage } from './features/content/MediaLibraryPage';
+import { CreditsPage } from './features/credits/CreditsPage';
+import { MemberCreditsPage } from './features/credits/MemberCreditsPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { FeatureSwitchesPage } from './features/featureSwitches/FeatureSwitchesPage';
 import { MediaJobsPage } from './features/mediaJobs/MediaJobsPage';
@@ -51,6 +53,7 @@ const PAGES: Record<string, ReactElement> = {
   '/runs': <RunsPage />,
   '/workflow-reports': <WorkflowReportsPage />,
   '/users': <UsersPage />,
+  '/credits': <CreditsPage />,
   '/providers': <ProvidersPage />,
   '/model-catalog': <ModelCatalogPage />,
   '/sms-outbox': <SmsOutboxPage />,
@@ -83,6 +86,7 @@ const CHILD_PAGES: { parent: string; path: string; element: ReactElement }[] = [
     element: <WorkflowReportDetailPage />,
   },
   { parent: '/users', path: '/users/:userId', element: <UserDetailPage /> },
+  { parent: '/credits', path: '/credits/:userId', element: <MemberCreditsPage /> },
   { parent: '/model-catalog', path: '/model-catalog/:capability', element: <CapabilityPage /> },
   { parent: '/roles', path: '/roles/new', element: <RoleDetailPage /> },
   { parent: '/roles', path: '/roles/:code', element: <RoleDetailPage /> },

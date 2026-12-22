@@ -104,8 +104,7 @@ export const NAV: NavGroup[] = [
         label: 'common.shell.nav.items.credits',
         path: '/credits',
         icon: Coins,
-        disabled: true,
-        tag: COMING_SOON,
+        key: 'user.account.view',
       },
       {
         label: 'common.shell.nav.items.providers',

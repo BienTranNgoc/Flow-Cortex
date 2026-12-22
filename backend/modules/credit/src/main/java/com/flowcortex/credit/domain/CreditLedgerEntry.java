@@ -9,8 +9,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * One movement of credits: a signup {@code grant}, a step's {@code debit}, or its {@code refund}.
- * Append-only; {@code amount} is always positive and the kind gives the direction.
+ * One movement of credits: a signup {@code grant}, a step's {@code debit}, its {@code refund}, or an admin's
+ * {@code adjustment}. Append-only; {@code amount} is positive and the kind gives the direction, except for an
+ * adjustment, whose amount is negative when it took credit away.
  */
 @Entity
 @Table(name = "credit_ledger")
@@ -19,9 +20,10 @@ public class CreditLedgerEntry {
     public static final String GRANT = "grant";
     public static final String DEBIT = "debit";
     public static final String REFUND = "refund";
+    public static final String ADJUSTMENT = "adjustment";
 
-    /** Kinds that add new credit to a wallet; a refund only returns a charge. */
-    public static final Set<String> CREDITING_KINDS = Set.of(GRANT);
+    /** Kinds whose amounts sum to the credit a member was given; a refund only returns a charge. */
+    public static final Set<String> CREDITING_KINDS = Set.of(GRANT, ADJUSTMENT);
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)

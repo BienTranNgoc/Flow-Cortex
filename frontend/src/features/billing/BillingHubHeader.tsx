@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
+import { useFeatures } from '../../app/useFeatures';
 
 export function BillingHubHeader({
   actions,
@@ -11,6 +12,7 @@ export function BillingHubHeader({
   profiles?: boolean;
 }>) {
   const { t } = useTranslation();
+  const { credits } = useFeatures();
   return (
     <header className="billing-hub-header">
       <PageHeading
@@ -25,6 +27,11 @@ export function BillingHubHeader({
         <NavLink className="page-tabs__item" to="/billing/profiles">
           {t('billing.profiles.title')}
         </NavLink>
+        {credits && (
+          <NavLink className="page-tabs__item" to="/billing/credits">
+            {t('credits.ledger.title')}
+          </NavLink>
+        )}
       </nav>
     </header>
   );

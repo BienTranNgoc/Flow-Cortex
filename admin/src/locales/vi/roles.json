@@ -197,7 +197,8 @@
           "suspend": "Tạm khóa tài khoản",
           "delete": "Xóa tài khoản",
           "export": "Xuất danh sách tài khoản",
-          "view_pii": "Xem thông tin liên hệ của thành viên"
+          "view_pii": "Xem thông tin liên hệ của thành viên",
+          "adjust_credit": "Cộng hoặc trừ credit"
         }
       },
       "workflow": {

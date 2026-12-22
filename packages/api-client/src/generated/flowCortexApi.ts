@@ -484,6 +484,7 @@ export const MeResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  useraccountadjust_credit: 'user.account.adjust_credit',
 } as const;
 
 export interface TotpState {
@@ -891,6 +892,7 @@ export const RoleResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  useraccountadjust_credit: 'user.account.adjust_credit',
 } as const;
 
 export interface RoleResponse {
@@ -2581,6 +2583,7 @@ export const StepUpRequestPurpose = {
   ACCOUNT_DELETION: 'ACCOUNT_DELETION',
   TOTP_SETUP: 'TOTP_SETUP',
   TOTP_ENABLE: 'TOTP_ENABLE',
+  CREDIT_ADJUSTMENT: 'CREDIT_ADJUSTMENT',
 } as const;
 
 export interface StepUpRequest {
@@ -3722,6 +3725,24 @@ export interface VatRatePublishedResponse {
   category: string;
   rates: VatRateView[];
   publishedRateId: string;
+}
+
+export interface CreditAdjustmentRequest {
+  amount: number;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  reason: string;
+  idempotencyKey: string;
+  stepUpProof?: string;
+}
+
+export interface CreditAdjustmentResult {
+  id: string;
+  amount: number;
+  balance: number;
+  createdAt: string;
 }
 
 export interface AdminTrendTagCreateRequest {
@@ -5825,6 +5846,30 @@ export interface PageViewDriveItemResponse {
   total: number;
 }
 
+export type CreditLedgerItemType = (typeof CreditLedgerItemType)[keyof typeof CreditLedgerItemType];
+
+export const CreditLedgerItemType = {
+  GIFT: 'GIFT',
+  CHARGE: 'CHARGE',
+  REFUND: 'REFUND',
+  ADJUSTMENT: 'ADJUSTMENT',
+} as const;
+
+export interface CreditLedgerItem {
+  id: string;
+  type: CreditLedgerItemType;
+  amount: number;
+  /** @nullable */
+  runId?: string | null;
+  createdAt: string;
+}
+
+export interface CreditLedgerPage {
+  items: CreditLedgerItem[];
+  /** @nullable */
+  nextCursor?: string | null;
+}
+
 export interface BalanceResponse {
   balance?: number;
   granted?: number;
@@ -6676,6 +6721,41 @@ export interface VatRateTimelineResponse {
   rates: VatRateView[];
 }
 
+export interface MemberCredits {
+  balance: number;
+  granted: number;
+  adjustmentLimit: number;
+}
+
+export type MemberCreditLedgerItemType =
+  (typeof MemberCreditLedgerItemType)[keyof typeof MemberCreditLedgerItemType];
+
+export const MemberCreditLedgerItemType = {
+  GIFT: 'GIFT',
+  CHARGE: 'CHARGE',
+  REFUND: 'REFUND',
+  ADJUSTMENT: 'ADJUSTMENT',
+} as const;
+
+export interface MemberCreditLedgerItem {
+  id: string;
+  type: MemberCreditLedgerItemType;
+  amount: number;
+  /** @nullable */
+  runId?: string | null;
+  createdAt: string;
+  /** @nullable */
+  reason?: string | null;
+  /** @nullable */
+  actorEmail?: string | null;
+}
+
+export interface MemberCreditLedgerPage {
+  items: MemberCreditLedgerItem[];
+  /** @nullable */
+  nextCursor?: string | null;
+}
+
 export interface AdminTrendTaxonomy {
   categories: AdminTrendCategory[];
   tags: AdminTrendTag[];
@@ -6925,6 +7005,7 @@ export const PermissionCatalogEntryKey = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  useraccountadjust_credit: 'user.account.adjust_credit',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -8020,6 +8101,27 @@ export type ListDriveMemoryParams = {
   pageSize?: number;
 };
 
+export type ListCreditLedgerParams = {
+  type?: ListCreditLedgerType;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListCreditLedgerType = (typeof ListCreditLedgerType)[keyof typeof ListCreditLedgerType];
+
+export const ListCreditLedgerType = {
+  GIFT: 'GIFT',
+  CHARGE: 'CHARGE',
+  REFUND: 'REFUND',
+  ADJUSTMENT: 'ADJUSTMENT',
+} as const;
+
 export type ListContentDocumentHistoryParams = {
   /**
    * @minimum 0
@@ -8362,6 +8464,28 @@ export const ListWorkflowReportsStatus = {
   resolved: 'resolved',
   hidden: 'hidden',
   removed: 'removed',
+} as const;
+
+export type ListMemberCreditLedgerParams = {
+  type?: ListMemberCreditLedgerType;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListMemberCreditLedgerType =
+  (typeof ListMemberCreditLedgerType)[keyof typeof ListMemberCreditLedgerType];
+
+export const ListMemberCreditLedgerType = {
+  GIFT: 'GIFT',
+  CHARGE: 'CHARGE',
+  REFUND: 'REFUND',
+  ADJUSTMENT: 'ADJUSTMENT',
 } as const;
 
 export type ListAdminSupportRequestsParams = {
@@ -20911,6 +21035,74 @@ export const publishVatRate = async (
   });
 };
 
+export type adjustMemberCreditsResponse200 = {
+  data: CreditAdjustmentResult;
+  status: 200;
+};
+
+export type adjustMemberCreditsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type adjustMemberCreditsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type adjustMemberCreditsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type adjustMemberCreditsResponseSuccess = adjustMemberCreditsResponse200 & {
+  headers: Headers;
+};
+export type adjustMemberCreditsResponseError = (
+  adjustMemberCreditsResponse403 | adjustMemberCreditsResponse409 | adjustMemberCreditsResponse422
+) & {
+  headers: Headers;
+};
+
+export type adjustMemberCreditsResponse =
+  adjustMemberCreditsResponseSuccess | adjustMemberCreditsResponseError;
+
+export const getAdjustMemberCreditsUrl = (userId: string) => {
+  return `/api/v1/admin/users/${userId}/credits/adjustments`;
+};
+
+export const adjustMemberCredits = async (
+  userId: string,
+  creditAdjustmentRequest: CreditAdjustmentRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<adjustMemberCreditsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<adjustMemberCreditsResponse>(getAdjustMemberCreditsUrl(userId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(creditAdjustmentRequest),
+  });
+};
+
 export type createAdminTrendTagResponse201 = {
   data: AdminTrendTag;
   status: 201;
@@ -27813,6 +28005,42 @@ export const getDriveMemoryText = async (
   });
 };
 
+export type listCreditLedgerResponse200 = {
+  data: CreditLedgerPage;
+  status: 200;
+};
+
+export type listCreditLedgerResponseSuccess = listCreditLedgerResponse200 & {
+  headers: Headers;
+};
+export type listCreditLedgerResponse = listCreditLedgerResponseSuccess;
+
+export const getListCreditLedgerUrl = (params?: ListCreditLedgerParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/credits/ledger?${stringifiedParams}`
+    : `/api/v1/credits/ledger`;
+};
+
+export const listCreditLedger = async (
+  params?: ListCreditLedgerParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCreditLedgerResponse> => {
+  return customFetch<listCreditLedgerResponse>(getListCreditLedgerUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type balanceResponse200 = {
   data: BalanceResponse;
   status: 200;
@@ -29868,6 +30096,70 @@ export const getWorkflowReport = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowReportResponse> => {
   return customFetch<getWorkflowReportResponse>(getGetWorkflowReportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMemberCreditsResponse200 = {
+  data: MemberCredits;
+  status: 200;
+};
+
+export type getMemberCreditsResponseSuccess = getMemberCreditsResponse200 & {
+  headers: Headers;
+};
+export type getMemberCreditsResponse = getMemberCreditsResponseSuccess;
+
+export const getGetMemberCreditsUrl = (userId: string) => {
+  return `/api/v1/admin/users/${userId}/credits`;
+};
+
+export const getMemberCredits = async (
+  userId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMemberCreditsResponse> => {
+  return customFetch<getMemberCreditsResponse>(getGetMemberCreditsUrl(userId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listMemberCreditLedgerResponse200 = {
+  data: MemberCreditLedgerPage;
+  status: 200;
+};
+
+export type listMemberCreditLedgerResponseSuccess = listMemberCreditLedgerResponse200 & {
+  headers: Headers;
+};
+export type listMemberCreditLedgerResponse = listMemberCreditLedgerResponseSuccess;
+
+export const getListMemberCreditLedgerUrl = (
+  userId: string,
+  params?: ListMemberCreditLedgerParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/users/${userId}/credits/ledger?${stringifiedParams}`
+    : `/api/v1/admin/users/${userId}/credits/ledger`;
+};
+
+export const listMemberCreditLedger = async (
+  userId: string,
+  params?: ListMemberCreditLedgerParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMemberCreditLedgerResponse> => {
+  return customFetch<listMemberCreditLedgerResponse>(getListMemberCreditLedgerUrl(userId, params), {
     ...options,
     method: 'GET',
   });

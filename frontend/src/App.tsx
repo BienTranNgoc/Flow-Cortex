@@ -21,6 +21,7 @@ import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
 import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { MemoryPage } from './features/chat/memory/MemoryPage';
+import { CreditLedgerPage } from './features/credits/CreditLedgerPage';
 import { DocsPage } from './features/docs/DocsPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
@@ -207,6 +208,7 @@ export function App() {
               <Route path="profile" element={<ProfilePage />} />
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
+              <Route path="billing/credits" element={<CreditLedgerPage />} />
               <Route
                 path="billing/transactions/:transactionId"
                 element={<TransactionDetailPage />}

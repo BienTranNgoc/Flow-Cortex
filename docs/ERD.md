@@ -759,8 +759,8 @@ erDiagram
     uuid run_id "NULL cho các debit không thuộc workflow run"
     uuid run_step_id "NULL cho các debit không thuộc workflow step"
     smallint attempt "DEFAULT 1, CHECK >= 1"
-    varchar kind "grant | debit | refund"
-    bigint amount "CHECK > 0"
+    varchar kind "grant | debit | refund | adjustment"
+    bigint amount "CHECK > 0; riêng adjustment có dấu, âm là trừ"
     varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
     uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
     uuid scope_id "phạm vi phụ tùy chọn (vd bot_id), no FK"
@@ -784,6 +784,26 @@ erDiagram
 ở trạng thái `reserved` trong một câu SQL CTE nguyên tử. Khi `settle`, phần dư `reserved_amount - actual` được hoàn
 về ví và chỉ ghi một dòng `debit` vào `credit_ledger` khi `actual > 0`. Khi `release`, toàn bộ `reserved_amount` được
 hoàn về ví và không ghi dòng sổ cái nào.
+
+## Điều chỉnh credit (`V2026.12.23.600`)
+
+```mermaid
+erDiagram
+  credit_ledger ||--o| credit_adjustment : "id"
+
+  credit_adjustment {
+    uuid id PK "FK credit_ledger, kiểm tra khi commit"
+    uuid user_id "ví được điều chỉnh, no FK"
+    uuid actor_id "quản trị viên, no FK; UNIQUE cùng idempotency_key"
+    bigint amount "CHECK <> 0; âm là trừ"
+    varchar reason "tối đa 500 ký tự, chỉ quản trị viên đọc được"
+    uuid idempotency_key
+    timestamptz created_at
+  }
+```
+
+Bản ghi này, số dư của `credit_wallet` và dòng `adjustment` trong `credit_ledger` được ghi trong một giao dịch. Xem
+[Sổ credit và điều chỉnh credit](features/credits/README.md).
 
 ## Teammate core (`V2026.12.12.200`)
 

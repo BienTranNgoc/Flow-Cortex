@@ -1,0 +1,26 @@
+.credit-ledger__filters {
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.credit-ledger__filters .billing-field {
+  flex: 0 1 12rem;
+}
+
+.credit-ledger__filters button {
+  margin: 0;
+}
+
+.credit-ledger__more {
+  align-self: center;
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .credit-ledger__filters .billing-field {
+    flex: 1 1 100%;
+  }
+}

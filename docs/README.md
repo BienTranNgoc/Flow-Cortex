@@ -29,7 +29,7 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 - `workflow-management` — tạo, sửa, chia sẻ workflow và lịch sử chạy.
 - [Bảng điều khiển vận hành](features/workflow-operations/README.md) — thống kê lượt chạy và các mục cần xử lý trong admin.
 - [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
-- `billing` — credit, thanh toán và cấu hình thanh toán.
+- `billing` — credit, thanh toán và cấu hình thanh toán. [Sổ credit và điều chỉnh credit](features/credits/README.md) — thành viên xem mọi khoản cộng, trừ; quản trị viên cộng hoặc trừ credit kèm lý do.
 - [Trò chuyện](features/member-chat/README.md) — sửa tin đã gửi, hàng đợi tin, nháp và đánh giá câu trả lời.
 - `communications` — thông báo.
 - `onboarding` — hướng dẫn người dùng mới.
