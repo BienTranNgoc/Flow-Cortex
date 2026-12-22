@@ -1000,6 +1000,25 @@ textarea.chat-card__input {
   padding-left: 1.25rem;
 }
 
+.chat-card__details:not([hidden]),
+.chat-card__failure,
+.chat-card__retry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chat-card__details > *,
+.chat-card__failure > *,
+.chat-card__retry > * {
+  margin: 0;
+}
+
+.chat-card__toggle,
+.chat-card__failure > .chat-button {
+  align-self: flex-start;
+}
+
 .chat-card__started {
   color: var(--ink-3);
 }

@@ -3,7 +3,7 @@ import { strippedLength } from '@flow-cortex/ui-kit';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatProblem } from './chatProblem';
-import { MAX_QUEUED, readDraft, writeDraft } from './chatStorage';
+import { chatAccount, MAX_QUEUED, readDraft, writeDraft } from './chatStorage';
 import { isSubmitKey, nextSendKey, type SendKey } from './composerKeys';
 import { AttachmentPicker } from './stream/AttachmentPicker';
 import { useAttachments, type Attachments } from './stream/useAttachments';
@@ -55,10 +55,11 @@ export function Composer({
     if (focusOnMount) inputRef.current?.focus();
   }, [focusOnMount]);
   const counterId = useId();
+  const [account] = useState(chatAccount);
   const [draft, setDraft] = useState(() => readDraft(draftId));
   const changeDraft = (text: string) => {
     setDraft(text);
-    writeDraft(draftId, text);
+    writeDraft(draftId, text, account);
   };
   const sendKey = useRef<SendKey | null>(null);
   const attachments = useAttachments(MAX_ATTACHMENTS);

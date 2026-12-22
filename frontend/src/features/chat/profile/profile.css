@@ -35,6 +35,11 @@
   font-size: 1.1rem;
 }
 
+.chat-profile__section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 .chat-profile__answers {
   display: flex;
   flex-direction: column;

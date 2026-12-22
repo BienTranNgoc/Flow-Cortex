@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { accountIdOf } from '../../lib/tokenAccount';
 
 const PREFIX = 'chat:';
+/** The account signed in now; a view that writes after a request keeps the one it started with. */
+export const chatAccount = () => accountIdOf(getToken());
 /** Every entry belongs to the account signed in now, so the next one on this tab cannot read it. */
 const keyOf = (kind: 'draft' | 'queue', threadId: string) =>
-  `${PREFIX}${accountIdOf(getToken()) ?? ''}:${kind}:${threadId}`;
+  `${PREFIX}${chatAccount() ?? ''}:${kind}:${threadId}`;
 const draftKey = (threadId: string) => keyOf('draft', threadId);
 const queueKey = (threadId: string) => keyOf('queue', threadId);
 
@@ -47,8 +49,10 @@ function write(key: string, value: string | null) {
 
 export const readDraft = (threadId: string) => read(draftKey(threadId)) ?? '';
 
-export const writeDraft = (threadId: string, text: string) =>
-  write(draftKey(threadId), text === '' ? null : text);
+/** Keeps the draft; does nothing once `account`, whose text it is, is no longer the one signed in. */
+export function writeDraft(threadId: string, text: string, account = chatAccount()) {
+  if (account === chatAccount()) write(draftKey(threadId), text === '' ? null : text);
+}
 
 export function readQueue(threadId: string): QueuedMessage[] {
   try {
@@ -58,8 +62,15 @@ export function readQueue(threadId: string): QueuedMessage[] {
   }
 }
 
-export const writeQueue = (threadId: string, queue: readonly QueuedMessage[]) =>
+/** Keeps the queue; does nothing once `account`, whose messages they are, is no longer the one signed in. */
+export function writeQueue(
+  threadId: string,
+  queue: readonly QueuedMessage[],
+  account = chatAccount(),
+) {
+  if (account !== chatAccount()) return;
   write(queueKey(threadId), queue.length === 0 ? null : JSON.stringify(queue));
+}
 
 /** Drops what the tab kept for a deleted conversation. */
 export function forgetThread(threadId: string) {

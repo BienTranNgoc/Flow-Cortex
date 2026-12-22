@@ -7,6 +7,7 @@ import {
 } from '@flow-cortex/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ONBOARDING_STATUS_KEY } from '../../onboarding/useOnboarding';
+import { chatAccount } from '../chatStorage';
 import { memoryKeys } from '../memory/useChatMemory';
 import { requestInit, unwrapChat } from '../useConversations';
 
@@ -25,7 +26,10 @@ export function useSaveInstructions() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (text: string) => unwrapChat(saveChatInstructions({ text }, requestInit())),
-    onSuccess: ({ text }) => {
+    onMutate: () => chatAccount(),
+    onSuccess: ({ text }, _sent, account) => {
+      // The cache belongs to the account signed in now, which may no longer be the one that saved.
+      if (account !== chatAccount()) return;
       queryClient.setQueryData<ChatMemberProfile>(PROFILE_KEY, (profile) =>
         profile ? { ...profile, instructions: text } : profile,
       );

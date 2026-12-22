@@ -1,3 +1,4 @@
+import type { RunResponse } from '@flow-cortex/api-client';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +7,7 @@ import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import { isLiveRunStatus } from '../workflow/useRunEvents';
 import { threadRunIds } from './cards/cardModel';
+import { loadsUnasked, useFinishedRuns } from './cards/finishedRuns';
 import { runQueryOptions } from './cards/runQuery';
 import { chatProblem } from './chatProblem';
 import { chatTopics } from './stream/topicSet';
@@ -47,8 +49,13 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
   const lastStatus = items[lastIndex]?.status;
 
   const runIds = useMemo(() => threadRunIds(items), [items]);
+  const listedStatus = useFinishedRuns(items);
   const runs = useQueries({
-    queries: runIds.map(runQueryOptions),
+    queries: runIds.map((runId) => ({
+      ...runQueryOptions(runId),
+      enabled: ({ state }: { state: { data: RunResponse | undefined } }) =>
+        loadsUnasked(listedStatus(runId), state.data),
+    })),
     combine: (results) =>
       results.map((result, index) => ({
         runId: runIds[index] ?? '',
@@ -151,6 +158,7 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
                 onEdited={() => logRef.current?.focus()}
                 conversationId={conversationId}
                 message={message}
+                listedStatus={listedStatus}
                 liveText={message.id === undefined ? undefined : live[message.id]}
               />
             ))}

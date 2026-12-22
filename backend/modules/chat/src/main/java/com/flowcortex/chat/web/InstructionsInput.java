@@ -14,16 +14,16 @@ record InstructionsInput(String text) {
 
     static InstructionsInput of(String raw) {
         if (raw == null) {
-            throw refused("chat.instructions.required");
+            throw refused(new LocalizedMessage("chat.instructions.required", MAX_CHARS));
         }
         String text = CONTROL.matcher(LINE_BREAK.matcher(raw).replaceAll("\n")).replaceAll("").strip();
         if (text.codePointCount(0, text.length()) > MAX_CHARS) {
-            throw refused("chat.instructions.tooLong");
+            throw refused(new LocalizedMessage("chat.instructions.tooLong", MAX_CHARS));
         }
         return new InstructionsInput(text);
     }
 
-    private static ChatProblemException refused(String key) {
-        return ChatProblemException.validationFailed(Map.of("text", new LocalizedMessage(key, MAX_CHARS)));
+    private static ChatProblemException refused(LocalizedMessage reason) {
+        return ChatProblemException.validationFailed(Map.of("text", reason));
     }
 }

@@ -17,8 +17,12 @@ rectangle "Trò chuyện" {
   usecase "Khôi phục bản trước" as Restore
   usecase "Tải về thành tệp" as Export
   usecase "Tắt hoặc bật ghi nhớ" as Switch
-  usecase "UC-CHAT-06\nTìm và đọc cuộc trò chuyện\n(cần lý do, ghi audit)" as ReadLog
+  usecase "UC-CHAT-06\nTheo dõi lượt chạy" as Follow
+  usecase "Chạy lại bước lỗi" as RetryStep
+  usecase "UC-CHAT-07\nTìm và đọc cuộc trò chuyện\n(cần lý do, ghi audit)" as ReadLog
 }
+Member -- Follow
+Member -- RetryStep
 Member -- Profile
 Member -- Instruct
 Member -- Memory

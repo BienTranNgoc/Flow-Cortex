@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { setToken } from '@flow-cortex/api-client';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../../test/fakeApi';
-import { readQueue, writeQueue } from '../chatStorage';
+import { jwt } from '../../../test/jwt';
+import { clearChatStorage, readDraft, readQueue, writeDraft, writeQueue } from '../chatStorage';
 import { ThreadPane } from '../ThreadPane';
 
 const THREAD = '/api/v1/chat/conversations/c1/messages';
@@ -30,6 +32,8 @@ function stubServer(initial: Row[]) {
     rows: initial,
     sent: [] as { text: string; key: string | null }[],
     refusal: null as { status: number; body: unknown } | null,
+    /** Holds every send back until it settles. */
+    beforeSend: undefined as Promise<void> | undefined,
   };
   vi.stubGlobal(
     'fetch',
@@ -43,6 +47,7 @@ function stubServer(initial: Row[]) {
         return new Response(JSON.stringify(state.rows), { status: 200 });
       }
       if (path === THREAD && method === 'POST') {
+        await state.beforeSend;
         if (state.refusal) {
           return new Response(JSON.stringify(state.refusal.body), { status: state.refusal.status });
         }
@@ -75,6 +80,7 @@ function renderThread() {
   return { ...view, endAnswer };
 }
 
+const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
 const queue = () => screen.getByRole('region', { name: /Waiting to send/ });
 const queued = () => within(queue()).getAllByRole('listitem').map((item) => item.textContent);
 
@@ -88,6 +94,7 @@ const STREAMING = () => [row(1, 'user', 'Hi'), row(2, 'assistant', '', 'streamin
 
 describe('send queue', () => {
   afterEach(() => {
+    setToken(null);
     vi.unstubAllGlobals();
   });
 
@@ -150,8 +157,7 @@ describe('send queue', () => {
     await endAnswer(server, 'done');
 
     expect(await within(queue()).findByRole('alert')).toHaveTextContent('Limit reached.');
-    const posts = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST');
-    expect(posts).toHaveLength(1);
+    expect(posts()).toHaveLength(1);
     expect(queued()).toHaveLength(1);
   });
 
@@ -162,10 +168,39 @@ describe('send queue', () => {
 
     await waitFor(() => expect(server.sent).toEqual([{ text: 'kept', key: 'kept-key' }]));
   });
+
+  it.each([
+    ['another account signs in', () => setToken(jwt('b'), true)],
+    ['the member signs out', () => setToken(null)],
+  ])('stores and sends nothing more when %s while a message is on its way', async (_, leave) => {
+    setToken(jwt('a'), true);
+    writeQueue('c1', [
+      { key: 'k1', text: 'first', attachments: [] },
+      { key: 'k2', text: 'private to a', attachments: [] },
+    ]);
+    const server = stubServer([row(1, 'user', 'Hi'), row(2, 'assistant', 'Answer')]);
+    let accept = () => {};
+    server.beforeSend = new Promise<void>((resolve) => (accept = resolve));
+    const { endAnswer } = renderThread();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+
+    act(() => {
+      leave();
+      clearChatStorage();
+    });
+    accept();
+    await waitFor(() => expect(server.sent.map((item) => item.text)).toEqual(['first']));
+    await endAnswer(server, 'done');
+    await waitFor(() => expect(screen.getAllByText('Answer')).toHaveLength(2));
+
+    expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith('chat:'))).toEqual([]);
+    expect(posts()).toHaveLength(1);
+  });
 });
 
 describe('composer draft', () => {
   afterEach(() => {
+    setToken(null);
     vi.unstubAllGlobals();
   });
 
@@ -184,5 +219,24 @@ describe('composer draft', () => {
     await waitFor(() => expect(input).toHaveValue(''));
     expect(server.sent.map((item) => item.text)).toEqual(['half written']);
     expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it('of the next account is left alone when a send of the account before it ends', async () => {
+    setToken(jwt('a'), true);
+    const server = stubServer([row(1, 'user', 'Hi'), row(2, 'assistant', 'Answer')]);
+    let accept = () => {};
+    server.beforeSend = new Promise<void>((resolve) => (accept = resolve));
+    renderThread();
+    await screen.findByText('Answer');
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    await userEvent.type(input, 'from a{Enter}');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+
+    act(() => setToken(jwt('b'), true));
+    writeDraft('c1', 'from b');
+    accept();
+    await waitFor(() => expect(input).toHaveValue(''));
+
+    expect(readDraft('c1')).toBe('from b');
   });
 });

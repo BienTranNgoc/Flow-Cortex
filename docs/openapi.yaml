@@ -25875,6 +25875,11 @@ components:
           type: boolean
           description: "The member's own switch: off stops both learning and using\
             \ the facts"
+        factsPerTurn:
+          type: integer
+          format: int32
+          description: "While remembering is on, an answer uses this many facts: the\
+            \ first ones of the list"
     ChatMemoryFactVersion:
       type: object
       properties:

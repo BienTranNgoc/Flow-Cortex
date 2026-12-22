@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -122,12 +123,14 @@ public class MemoryFactStore {
      * Applies the verdicts in order, inside the caller's transaction and after {@link #lockMember}. An {@code add}
      * inserts or replaces by key and is refused for a new key once the owner holds {@code cap} facts; an
      * {@code update} only changes a fact that exists, so a fact deleted meanwhile stays deleted; a {@code delete}
-     * removes by key. {@code known} is what the model was shown: a fact the member rewrote since then is left as
-     * the member wrote it. A topic is only filled in, never moved.
+     * removes by key. {@code known} is what the model was shown and {@code oldest} when the first message it read
+     * was written: a fact the member rewrote after either is left as it is. A verdict that repeats the member's own
+     * text changes nothing, so the fact stays theirs. A topic is only filled in, never moved.
      */
-    Applied apply(UUID ownerId, List<Verdict> verdicts, List<Fact> known, int cap) {
+    Applied apply(UUID ownerId, List<Verdict> verdicts, List<Fact> known, Instant oldest, int cap) {
         Map<String, Fact> held = new HashMap<>();
         all(ownerId).forEach(fact -> held.put(fact.key(), fact));
+        Map<UUID, Instant> edits = lastEdits(ownerId);
         int added = 0;
         int updated = 0;
         int deleted = 0;
@@ -141,7 +144,8 @@ public class MemoryFactStore {
                 } else if (verdict.op() == Op.ADD) {
                     dropped++;
                 }
-            } else if (rewrittenSince(now, known)) {
+            } else if (rewrittenSince(now, known)
+                    || edits.containsKey(now.id()) && !oldest.isAfter(edits.get(now.id()))) {
                 continue;
             } else if (verdict.op() == Op.DELETE) {
                 deleted += jdbcTemplate.update("DELETE FROM chat_memory_fact WHERE id = ?", now.id());
@@ -149,11 +153,34 @@ public class MemoryFactStore {
             } else {
                 MemoryTopic topic = now.topic() == MemoryTopic.OTHER && verdict.topic() != null ? verdict.topic()
                         : now.topic();
+                if (BY_MEMBER.equals(now.source()) && says(now, topic, verdict.label(), verdict.value())) {
+                    continue;
+                }
                 held.put(verdict.key(), overwrite(now, topic, verdict.label(), verdict.value(), LEARNED));
                 updated++;
             }
         }
         return new Applied(added, updated, deleted, dropped);
+    }
+
+    private static boolean says(Fact fact, MemoryTopic topic, String label, String value) {
+        return fact.topic() == topic && fact.label().equals(label) && fact.value().equals(value);
+    }
+
+    /**
+     * When the member last edited or restored each of the owner's facts, by fact id; a fact they never touched has
+     * no entry. An edit a pass has since replaced still counts, read from the version that keeps it.
+     * shortcut: an edit older than the kept versions is not found, store the time on the fact if that limit drops.
+     */
+    Map<UUID, Instant> lastEdits(UUID ownerId) {
+        Map<UUID, Instant> edits = new HashMap<>();
+        jdbcTemplate.query("SELECT f.id, greatest(max(CASE WHEN f.source = 'member' THEN f.updated_at END), "
+                + "max(CASE WHEN v.source = 'member' THEN v.written_at END)) AS edited_at FROM chat_memory_fact f "
+                + "LEFT JOIN chat_memory_fact_version v ON v.fact_id = f.id "
+                + "WHERE f.owner_id = ? AND 'member' IN (f.source, v.source) GROUP BY f.id",
+                (RowCallbackHandler) rs -> edits.put(rs.getObject("id", UUID.class),
+                        rs.getTimestamp("edited_at").toInstant()), ownerId);
+        return edits;
     }
 
     private static boolean rewrittenSince(Fact now, List<Fact> known) {
@@ -220,7 +247,7 @@ public class MemoryFactStore {
 
     /** Writes the new text over {@code now}, whose old text becomes a version unless nothing in it changes. */
     private Fact overwrite(Fact now, MemoryTopic topic, String label, String value, String source) {
-        if (now.topic() != topic || !now.label().equals(label) || !now.value().equals(value)) {
+        if (!says(now, topic, label, value)) {
             versions.keep(now.id());
         }
         jdbcTemplate.update("UPDATE chat_memory_fact SET topic = ?, label = ?, value = ?, source = ?, "

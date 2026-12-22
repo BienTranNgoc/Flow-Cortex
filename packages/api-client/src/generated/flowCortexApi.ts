@@ -6221,6 +6221,8 @@ export interface ChatMemoryList {
   enabled?: boolean;
   /** The member's own switch: off stops both learning and using the facts */
   memberEnabled?: boolean;
+  /** While remembering is on, an answer uses this many facts: the first ones of the list */
+  factsPerTurn?: number;
 }
 
 export type ChatMemoryFactVersionTopic =

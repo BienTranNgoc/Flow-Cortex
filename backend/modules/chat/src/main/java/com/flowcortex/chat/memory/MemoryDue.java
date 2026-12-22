@@ -23,7 +23,8 @@ public class MemoryDue {
             rs.getObject("owner_id", UUID.class), rs.getInt("memory_through_seq"));
 
     private static final RowMapper<Row> ROW = (rs, rowNum) -> new Row(rs.getInt("seq"), rs.getString("role"),
-            rs.getString("kind"), rs.getString("status"), rs.getString("body"), rs.getBoolean("superseded"));
+            rs.getString("kind"), rs.getString("status"), rs.getString("body"), rs.getBoolean("superseded"),
+            rs.getTimestamp("created_at").toInstant());
 
     private final JdbcTemplate jdbcTemplate;
     private final ChatMemorySwitch memorySwitch;
@@ -82,8 +83,8 @@ public class MemoryDue {
 
     /** The conversation's rows after {@code cursor}, oldest first. */
     List<Row> rowsAfter(UUID conversationId, int cursor) {
-        return jdbcTemplate.query("SELECT seq, role, kind, status, body, superseded_at IS NOT NULL AS superseded "
-                + "FROM chat_message "
+        return jdbcTemplate.query("SELECT seq, role, kind, status, body, superseded_at IS NOT NULL AS superseded, "
+                + "created_at FROM chat_message "
                 + "WHERE conversation_id = ? AND seq > ? ORDER BY seq", ROW, conversationId, cursor);
     }
 
