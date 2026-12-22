@@ -12,7 +12,9 @@ import { LoginPage } from './features/auth/LoginPage';
 import { useMeQuery } from './features/auth/useAuth';
 import { AdminAccountsPage } from './features/adminAccounts/AdminAccountsPage';
 import { AuditLogPage } from './features/audit/AuditLogPage';
+import { ChatLogPage } from './features/chat/ChatLogPage';
 import { ChatSettingsPage } from './features/chat/ChatSettingsPage';
+import { ChatUsagePage } from './features/chat/ChatUsagePage';
 import { DocumentEditorPage } from './features/content/DocumentEditorPage';
 import { DocumentsPage } from './features/content/DocumentsPage';
 import { MediaLibraryPage } from './features/content/MediaLibraryPage';
@@ -71,6 +73,8 @@ const PAGES: Record<string, ReactElement> = {
   '/support/requests': <RequestsInboxPage />,
   '/support/settings': <SupportSettingsPage />,
   '/chat/settings': <ChatSettingsPage />,
+  '/chat/usage': <ChatUsagePage />,
+  '/chat/conversations': <ChatLogPage />,
   '/content/documents': <DocumentsPage />,
   '/content/media': <MediaLibraryPage />,
   '/content/trend-taxonomy': <TrendTaxonomyPage />,

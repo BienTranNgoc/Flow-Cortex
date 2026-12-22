@@ -970,6 +970,10 @@ flowcortex:
       workers: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:2}
       max-facts: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:100}
       facts-per-turn: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:50}
+    # Lets an admin who holds chat.conversation.view read a member's conversation, with a reason and an audit
+    # row for each read. Off: both routes answer 503.
+    admin-log:
+      enabled: ${FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED:false}
   # Media engine: the one home of every media timeout and limit (MediaProperties
   # has no code defaults). The kill switch works like the workflow one above —
   # env var + restart. S3_* is provider-neutral, so another S3-compatible store

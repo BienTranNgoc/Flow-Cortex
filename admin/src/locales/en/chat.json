@@ -15,5 +15,110 @@
     "stateOff": "Turned off",
     "changedBy": "{{state}} by {{who}} at {{at}}",
     "changedAt": "{{state}} at {{at}}"
+  },
+  "usage": {
+    "eyebrow": "Chat",
+    "title": "Chat usage and cost",
+    "description": "Turns, tokens and cost of the member chat. Days follow Vietnam time. Cost is in credits, at the price in force when each turn ran; members are not charged from this table.",
+    "from": "From day",
+    "to": "To day",
+    "last30": "Last 30 days",
+    "rangeReversed": "The start day must not be after the end day.",
+    "empty": "No chat turns in this range.",
+    "none": "No data",
+    "atLeast": "at least {{value}}",
+    "summary": "Totals for the range",
+    "incomplete": "Some turns are missing a count or a price, so figures marked “at least” are lower bounds. Turns not counted and turns without a price are listed apart and never count as zero.",
+    "cards": {
+      "turns": "Turns",
+      "tokens": "Tokens in / out",
+      "cost": "Cost (credits)",
+      "uncounted": "Not counted / no price",
+      "uncountedHint": "{{partial}} more counted only in part"
+    },
+    "columns": {
+      "day": "Day",
+      "model": "Model",
+      "member": "Member",
+      "turns": "Turns",
+      "partial": "Counted in part",
+      "unknown": "Not counted",
+      "unpriced": "No price",
+      "input": "Tokens in",
+      "output": "Tokens out",
+      "cost": "Cost (credits)"
+    },
+    "byDay": "By day",
+    "byModel": "By model",
+    "byMember": "By member",
+    "unknownModel": "Model not recorded",
+    "deletedMember": "Deleted account",
+    "capped": "The file holds the {{shown}} costliest of {{total}} {{noun}}.",
+    "dayNoun_one": "day",
+    "dayNoun_other": "days",
+    "modelNoun_one": "model",
+    "modelNoun_other": "models",
+    "memberNoun_one": "member",
+    "memberNoun_other": "members"
+  },
+  "log": {
+    "eyebrow": "Chat",
+    "title": "Conversation log",
+    "description": "Find a member's conversation and read it. Every read needs a reason and is recorded in the audit log with your name.",
+    "searchLabel": "Member email, member ID or conversation ID",
+    "searchHint": "Exact match only. Message text cannot be searched.",
+    "search": "Find",
+    "switchedOff": "Reading member conversations is switched off on this server.",
+    "notFound": "No conversation matches this email or ID.",
+    "tableLabel": "Conversations found",
+    "deletedMember": "Deleted account",
+    "noun_one": "conversation",
+    "noun_other": "conversations",
+    "read": "Read",
+    "readTarget": "Read conversation {{id}}",
+    "columns": {
+      "member": "Member",
+      "id": "Conversation ID",
+      "messages": "Messages",
+      "created": "Started",
+      "lastActivity": "Last activity",
+      "action": "Action"
+    },
+    "dialog": {
+      "title": "Why do you need to read this conversation?",
+      "description": "Your reason, your name, the member and the conversation are written to the audit log before the messages open.",
+      "reason": "Reason ({{min}}-{{max}} characters)",
+      "reasonInvalid": "Enter a reason of at least {{min}} characters.",
+      "cancel": "Cancel",
+      "confirm": "Record and read",
+      "working": "Opening…",
+      "failed": "Could not open the conversation. Try again.",
+      "missing": "This conversation no longer exists.",
+      "unavailable": "The read could not be recorded or is switched off, so nothing was opened."
+    },
+    "thread": {
+      "back": "Back to the results",
+      "meta": "{{member}} · conversation {{id}}",
+      "empty": "This conversation has no messages.",
+      "list": "Messages",
+      "member": "Member",
+      "assistant": "Nodi",
+      "superseded": "Replaced by an edit",
+      "ratedUp": "Rated good",
+      "ratedDown": "Rated bad",
+      "ratingReason": "Rating reason: {{reason}}",
+      "noText": "No text",
+      "data": "Attached data",
+      "kind": {
+        "card": "Card",
+        "run": "Run",
+        "error": "Error"
+      },
+      "status": {
+        "streaming": "Still answering",
+        "stopped": "Stopped",
+        "failed": "Failed"
+      }
+    }
   }
 }

@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Quản trị viên|
+start
+:Nhập email, ID thành viên hoặc ID hội thoại;
+|Máy chủ|
+if (Có quyền chat.conversation.view?) then (Không)
+  :Từ chối (403);
+  stop
+else (Có)
+endif
+if (Cờ đọc nhật ký đang bật?) then (Không)
+  :Báo tính năng đang tắt (503);
+  stop
+else (Có)
+endif
+:Trả danh sách hội thoại, không có nội dung;
+|Quản trị viên|
+:Chọn hội thoại và nhập lý do;
+|Máy chủ|
+if (Lý do từ 10 đến 500 ký tự\nvà hội thoại tồn tại?) then (Không)
+  :Từ chối, không trả nội dung;
+  stop
+else (Có)
+endif
+:Ghi audit: ai, của ai, cuộc nào, lý do;
+if (Ghi audit thành công?) then (Không)
+  :Từ chối (503), không trả nội dung;
+  stop
+else (Có)
+endif
+:Trả nội dung;
+|Quản trị viên|
+:Đọc tin, nhãn đã thay thế và đánh giá;
+stop
+@enduml

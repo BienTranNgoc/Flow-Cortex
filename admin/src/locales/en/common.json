@@ -114,7 +114,9 @@
         "contentDocuments": "Documents",
         "contentMedia": "Media library",
         "trendTaxonomy": "Trend taxonomy",
-        "chatSettings": "Settings"
+        "chatSettings": "Settings",
+        "chatUsage": "Usage & cost",
+        "chatConversations": "Conversation log"
       }
     },
     "noAccess": {

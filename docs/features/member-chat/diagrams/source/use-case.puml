@@ -17,6 +17,7 @@ rectangle "Trò chuyện" {
   usecase "Khôi phục bản trước" as Restore
   usecase "Tải về thành tệp" as Export
   usecase "Tắt hoặc bật ghi nhớ" as Switch
+  usecase "UC-CHAT-06\nTìm và đọc cuộc trò chuyện\n(cần lý do, ghi audit)" as ReadLog
 }
 Member -- Profile
 Member -- Instruct
@@ -24,6 +25,8 @@ Member -- Memory
 Member -- Restore
 Member -- Export
 Member -- Switch
+actor "Quản trị viên" as Admin
+Admin -- ReadLog
 Member -- Rate
 Member -- Reason
 Member -- Unrate

@@ -14,6 +14,7 @@ import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatOutcome.Cancelled;
 import com.flowcortex.llm.api.LlmChatOutcome.Failed;
 import com.flowcortex.llm.api.LlmChatOutcome.Finished;
+import com.flowcortex.llm.api.LlmChatOutcome.Usage;
 import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmChatTurn;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
@@ -50,6 +51,7 @@ class ChatGatewayTest {
     private List<String> chain = List.of(LITE, FLASH);
     private Set<String> unkeyed = Set.of();
     private Map<String, Boolean> flags = Map.of();
+    private Runnable duringWait = () -> { };
 
     private static final class Listener implements LlmChatListener {
         private final List<String> texts = new ArrayList<>();
@@ -75,8 +77,10 @@ class ChatGatewayTest {
             asked.add(request.model());
             return script.remove().apply(to);
         }, () -> chain, model -> !unkeyed.contains(model), ids -> flags, cooldown,
-                new ChatChainProperties(DEFAULT, 2, List.of(WAIT)), waits::add,
-                new SlotTelemetry(meters, ObservationRegistry.NOOP)).open();
+                new ChatChainProperties(DEFAULT, 2, List.of(WAIT)), wait -> {
+                    waits.add(wait);
+                    duringWait.run();
+                }, new SlotTelemetry(meters, ObservationRegistry.NOOP)).open();
     }
 
     private static LlmChatRequest request() {
@@ -237,6 +241,50 @@ class ChatGatewayTest {
         assertThat(turn.stream(request(), listener)).isEqualTo(new Cancelled());
 
         assertThat(asked).containsExactly(LITE);
+    }
+
+    @Test
+    void aStopPressedDuringTheRetryWaitAsksNothingMoreAndKeepsTheCount() {
+        duringWait = () -> listener.cancelled = true;
+        answers(new Failed(Kind.TIMEOUT, 0, new Usage(40, 6)));
+
+        assertThat(open().stream(request(), listener)).isEqualTo(new Cancelled(new Usage(40, 6)));
+
+        assertThat(asked).containsExactly(LITE);
+        assertThat(waits).containsExactly(WAIT);
+    }
+
+    @Test
+    void anAttemptThatUsedTokensIsReportedWhenARetryAnswers() {
+        answers(new Failed(Kind.UPSTREAM, 0, new Usage(40, 6)), finished());
+        LlmChatTurn turn = open();
+
+        assertThat(turn.stream(request(), listener)).isEqualTo(finished());
+
+        assertThat(asked).containsExactly(LITE, LITE);
+        assertThat(turn.abandonedUsage()).isTrue();
+    }
+
+    @Test
+    void anUncountedAttemptIsReportedWhenTheNextModelAnswers() {
+        answers(new Failed(Kind.UNREACHABLE), new Failed(Kind.TIMEOUT), finished());
+        LlmChatTurn turn = open();
+
+        turn.stream(request(), listener);
+
+        assertThat(asked).containsExactly(LITE, LITE, FLASH);
+        assertThat(turn.abandonedUsage()).isTrue();
+    }
+
+    @Test
+    void refusedAndUnreachableAttemptsUsedNoTokens() {
+        answers(new Failed(Kind.UPSTREAM, 503), new Failed(Kind.UNREACHABLE), finished());
+        LlmChatTurn turn = open();
+
+        turn.stream(request(), listener);
+
+        assertThat(asked).containsExactly(LITE, LITE, FLASH);
+        assertThat(turn.abandonedUsage()).isFalse();
     }
 
     @Test

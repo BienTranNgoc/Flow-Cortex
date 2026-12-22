@@ -1,6 +1,6 @@
 # Kiểm thử sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn và ghi nhớ
 
-Danh mục ca tiêu biểu cho [UC-CHAT-01](README.md#uc-chat-01--đánh-giá-câu-trả-lời), [UC-CHAT-02](README.md#uc-chat-02--sửa-tin-đã-gửi), [UC-CHAT-03](README.md#uc-chat-03--hàng-đợi-tin-và-nháp), [UC-CHAT-04](README.md#uc-chat-04--nodi-biết-gì-về-bạn) và [UC-CHAT-05](README.md#uc-chat-05--quản-lý-những-điều-nodi-nhớ). Ghi kết quả theo [hướng dẫn kiểm thử](../../TESTING.md).
+Danh mục ca tiêu biểu cho [UC-CHAT-01](README.md#uc-chat-01--đánh-giá-câu-trả-lời), [UC-CHAT-02](README.md#uc-chat-02--sửa-tin-đã-gửi), [UC-CHAT-03](README.md#uc-chat-03--hàng-đợi-tin-và-nháp), [UC-CHAT-04](README.md#uc-chat-04--nodi-biết-gì-về-bạn), [UC-CHAT-05](README.md#uc-chat-05--quản-lý-những-điều-nodi-nhớ) và [UC-CHAT-06](README.md#uc-chat-06--quản-trị-viên-đọc-cuộc-trò-chuyện-có-kiểm-soát). Ghi kết quả theo [hướng dẫn kiểm thử](../../TESTING.md).
 
 ## Unit
 
@@ -10,6 +10,7 @@ Danh mục ca tiêu biểu cho [UC-CHAT-01](README.md#uc-chat-01--đánh-giá-c�
 - **CHAT-UT-04 · UC-CHAT-04.** Giới hạn độ dài chỉ dẫn và khối dữ liệu trong prompt. [MemberProfileControllerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/web/MemberProfileControllerTest.java), [MemberBlockTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/personal/MemberBlockTest.java)
 - **CHAT-UT-05 · UC-CHAT-05.** Bản cũ được giữ khi nội dung đổi, chủ đề đã có không bị chuyển, điều vừa sửa không bị lượt học ghi đè. `aLearnedChangeKeepsTheOldTextAsAVersionAndTheTopicTheFactAlreadyHas`, `aFactTheMemberRewroteAfterThePassReadItIsLeftAlone` trong [MemoryFactStoreTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/memory/MemoryFactStoreTest.java)
 - **CHAT-UT-06 · UC-CHAT-05.** Nội dung sửa sai độ dài, sai chủ đề hoặc có thông tin liên hệ bị từ chối đúng trường. [FactEditTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/memory/FactEditTest.java)
+- **CHAT-UT-07 · UC-CHAT-06.** Audit được ghi trước khi tải tin; ghi lỗi thì không tải gì. `theReadIsRecordedWithWhoWhoseWhichAndWhyBeforeAnyMessageIsLoaded`, `whenTheAuditRowCannotBeWrittenNoMessageIsLoaded` trong [AdminChatLogControllerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/web/AdminChatLogControllerTest.java)
 
 ## Integration (chạy trong CI)
 
@@ -20,6 +21,7 @@ Danh mục ca tiêu biểu cho [UC-CHAT-01](README.md#uc-chat-01--đánh-giá-c�
 - **CHAT-IT-05 · UC-CHAT-02.** Tiêu đề tự đặt đổi theo tin đầu tiên, tiêu đề tự chọn được giữ. `editingTheFirstMessageRenamesAnAutomaticTitleSoItsOldWordsAreNotFound`, `editingTheFirstMessageKeepsATitleTheMemberChose` trong [ChatEditIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatEditIT.java)
 - **CHAT-IT-06 · UC-CHAT-04.** Chỉ dẫn tới mô hình dưới dạng dữ liệu và hết tác dụng khi xóa; mỗi người chỉ thấy dữ liệu của mình; khách bị từ chối. [ChatProfileIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatProfileIT.java)
 - **CHAT-IT-07 · UC-CHAT-05.** Sửa, khôi phục, tải về, giới hạn 20 bản, xóa kèm các bản trước; công tắc ngừng cả học lẫn dùng và giữ nguyên điều đã nhớ; người khác và khách bị từ chối. [ChatMemoryControlIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatMemoryControlIT.java)
+- **CHAT-IT-08 · UC-CHAT-06.** Cờ mặc định tắt; audit và nhãn; tìm theo email hoặc ID nhưng không theo nội dung; chủ cuộc trò chuyện, vai trò thiếu quyền và khách bị từ chối. `aReadIsAuditedAndReplacedMessagesAndRatingsAreLabelled`, `anAuditRowThatCannotBeWrittenRefusesTheRead`, `aConversationIsFoundByEmailMemberIdOrItsOwnIdButNeverByItsWords`, `theSwitchIsOffByDefaultAndThenNothingIsReadOrRecorded`, `theOwnerAStaffRoleWithoutTheKeyAndAGuestMayNotSearchOrRead` trong [AdminChatLogIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/AdminChatLogIT.java)
 
 ## Component
 
@@ -29,6 +31,7 @@ Danh mục ca tiêu biểu cho [UC-CHAT-01](README.md#uc-chat-01--đánh-giá-c�
 - **CHAT-CT-04 · UC-CHAT-03.** Đăng xuất xóa nháp và hàng đợi. [AccountCacheReset.test.tsx](../../../frontend/src/app/AccountCacheReset.test.tsx)
 - **CHAT-CT-05 · UC-CHAT-04.** Liệt kê từng phần kèm chỗ sửa, lưu và xóa chỉ dẫn, đổi câu trả lời lúc bắt đầu, thử lại khi lỗi. [MemberProfilePage.test.tsx](../../../frontend/src/features/chat/profile/MemberProfilePage.test.tsx)
 - **CHAT-CT-06 · UC-CHAT-05.** Nhóm theo chủ đề, sửa tại chỗ, bản trước và khôi phục, công tắc, tải về, tiêu điểm sau khi sửa hoặc xóa. [MemoryPage.test.tsx](../../../frontend/src/features/chat/memory/MemoryPage.test.tsx)
+- **CHAT-CT-07 · UC-CHAT-06.** Lý do ngắn không gửi yêu cầu; nhãn tin đã thay thế và đánh giá; cờ tắt; không ghi được audit. [ChatLogPage.test.tsx](../../../admin/src/features/chat/ChatLogPage.test.tsx)
 
 ## Thủ công
 

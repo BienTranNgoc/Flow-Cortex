@@ -100,6 +100,14 @@ public final class ChatGateway implements LlmChats {
         return failed.kind().name().toLowerCase(Locale.ROOT);
     }
 
+    /** An error status is a refusal, which is not billed; a stream that broke or timed out may have been. */
+    private static boolean mayHaveUsedTokens(LlmChatOutcome.Failed failed) {
+        return failed.usage() != null || failed.status() == 0 && switch (failed.kind()) {
+            case TIMEOUT, UPSTREAM, UNUSABLE -> true;
+            case UNREACHABLE, QUOTA_EXCEEDED, REJECTED -> false;
+        };
+    }
+
     private final class Turn implements LlmChatTurn {
 
         private List<String> models;
@@ -108,9 +116,16 @@ public final class ChatGateway implements LlmChats {
 
         private String asked;
 
+        private boolean abandonedUsage;
+
         @Override
         public String model() {
             return asked;
+        }
+
+        @Override
+        public boolean abandonedUsage() {
+            return abandonedUsage;
         }
 
         @Override
@@ -146,6 +161,7 @@ public final class ChatGateway implements LlmChats {
                     if (listener.cancelled()) {
                         return new LlmChatOutcome.Cancelled(failed.usage());
                     }
+                    abandonedUsage |= mayHaveUsedTokens(failed);
                     telemetry.chatFallback(SLOT, model, reason(failed));
                 }
             }
@@ -173,6 +189,7 @@ public final class ChatGateway implements LlmChats {
                 if (heard.cancelled()) {
                     return new LlmChatOutcome.Cancelled(failed.usage());
                 }
+                abandonedUsage |= mayHaveUsedTokens(failed);
             }
         }
 

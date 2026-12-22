@@ -20,7 +20,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Lược đồ tham số của bước workflow](features/workflow-step-params/README.md) — `GET /api/v1/step-types` công bố tham số, model, tier và bảng giá của từng loại bước (49 loại, loại nào cũng có lược đồ khai báo); backend kiểm tra tham số và ghim model hoặc tier khi lưu bước, khóa loại của bước đã lưu, và admin đặt tier cho dòng model. `llm.text` đã định tuyến theo ghim; các loại bước cũ vẫn giữ nguyên.
 - [Bước văn bản, đọc tài liệu và xuất tệp](features/workflow-document-steps/README.md) — chữ cố định, kiểm tra văn bản, lưu mẫu, đọc PDF, DOCX, XLSX tải lên và xuất XLSX, DOCX, PDF, CSV. Tám loại bước đều miễn phí và chạy trong backend.
 - [Bước sinh văn bản `llm.text` và định tuyến ghim](features/llm-text/README.md) — bước `llm.text` chạy inline trên `Pool.PROVIDER` ở chế độ `text` hoặc `json`, định tuyến xác định qua `ModelCatalog` (`model` > `tier` > mặc định) và tính phí kết hợp (kiểm tra số dư theo `TextPrices` trước khi chạy, trừ credit theo token thực tế trong giao dịch hoàn tất bước).
-- [Mô hình chat và sổ sử dụng](features/chat-models/README.md) — quản trị viên chọn và xếp thứ tự mô hình cho chat của thành viên; mỗi lượt chat ghi mô hình, token, chi phí và kết cục vào `chat_turn_usage`.
+- [Mô hình chat và sổ sử dụng](features/chat-models/README.md) — quản trị viên chọn và xếp thứ tự mô hình cho chat của thành viên; mỗi lượt chat ghi mô hình, token, chi phí và kết cục vào `chat_turn_usage`, xem và xuất ở trang mức dùng.
 
 ## Danh mục mở rộng
 
@@ -31,7 +31,7 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 - [Bảng điều khiển vận hành](features/workflow-operations/README.md) — thống kê lượt chạy và các mục cần xử lý trong admin.
 - [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
 - `billing` — credit, thanh toán và cấu hình thanh toán. [Sổ credit và điều chỉnh credit](features/credits/README.md) — thành viên xem mọi khoản cộng, trừ; quản trị viên cộng hoặc trừ credit kèm lý do. [Nạp credit](features/credit-topup/README.md) — chọn gói, thanh toán tại cổng thử và xem kết quả.
-- [Trò chuyện](features/member-chat/README.md) — sửa tin đã gửi, hàng đợi tin, nháp và đánh giá câu trả lời.
+- [Trò chuyện](features/member-chat/README.md) — sửa tin đã gửi, hàng đợi tin, nháp, đánh giá câu trả lời và nhật ký hội thoại có kiểm soát cho quản trị viên.
 - [Cộng đồng](features/community/README.md) — trang hồ sơ công khai `/u/{tên}`, theo dõi, chặn và quyền riêng tư, sau cờ `community` (mặc định tắt).
 - `communications` — thông báo.
 - `onboarding` — hướng dẫn người dùng mới.

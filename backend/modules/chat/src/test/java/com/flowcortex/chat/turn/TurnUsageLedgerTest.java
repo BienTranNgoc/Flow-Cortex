@@ -71,6 +71,21 @@ class TurnUsageLedgerTest {
     }
 
     @Test
+    void aCountedAnswerAfterAnAbandonedAttemptIsPartial() {
+        LlmChatTurn turn = mock(LlmChatTurn.class);
+        when(turn.model()).thenReturn(MODEL);
+        when(turn.abandonedUsage()).thenReturn(true);
+        when(turn.stream(any(), any())).thenReturn(new LlmChatOutcome.Finished("v", 10, 2, List.of()));
+        when(costs.credits(MODEL, 10, 2)).thenReturn(Optional.of(new BigDecimal("0.036000")));
+        TurnUsage usage = new TurnUsage(turn);
+        usage.stream(null, null);
+
+        ledger.record(job, "done", null, usage);
+
+        assertThat(written()).containsExactly("done", null, "partial", 10, 2, new BigDecimal("0.036000"));
+    }
+
+    @Test
     void anUnreadablePriceKeepsTheTokensWithoutACost() {
         when(costs.credits(anyString(), anyLong(), anyLong())).thenThrow(new IllegalStateException("prices"));
 

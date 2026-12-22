@@ -71,6 +71,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
         operationManager.remove(Permission.PAYMENT_SETTING_UPDATE.key());
         operationManager.remove(Permission.SYSTEM_AUDIT_LOG_EXPORT.key());
         operationManager.remove(Permission.USER_ACCOUNT_ADJUST_CREDIT.key());
+        operationManager.remove(Permission.CHAT_CONVERSATION_VIEW.key());
 
         assertThat(keysOf("OPERATION_MANAGER")).contains(Permission.PAYMENT_SETTING_VIEW.key(),
                         Permission.CONTENT_DOCUMENT_VIEW.key(), Permission.CONTENT_DOCUMENT_MANAGE.key(),
@@ -173,6 +174,12 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
         assertThat(keysOf("PLATFORM_OPERATOR")).contains(Permission.MODERATION_CONTENT_HIDE.key())
                 .doesNotContain(Permission.MODERATION_REPORT_VIEW.key(), Permission.MODERATION_REPORT_RESOLVE.key());
         assertThat(keysOf("CONTENT_EDITOR")).doesNotContainAnyElementsOf(moderationKeys);
+    }
+
+    @Test
+    void noRoleIsGrantedTheKeyThatReadsMemberConversations() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM role_permission WHERE permission_key = ?", Integer.class,
+                Permission.CHAT_CONVERSATION_VIEW.key())).isZero();
     }
 
     @Test

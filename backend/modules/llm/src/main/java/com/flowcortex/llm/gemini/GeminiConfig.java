@@ -7,6 +7,7 @@ import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmEmbeddingClient;
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
+import com.flowcortex.llm.api.ModelDescriptors;
 import com.flowcortex.llm.ark.ArkFiles;
 import com.flowcortex.llm.ark.ArkModelPort;
 import com.flowcortex.llm.catalog.SlotChainStore;
@@ -83,8 +84,9 @@ class GeminiConfig {
 
     @Bean
     LlmChatClient llmChatClient(GeminiProperties properties, OllamaProperties ollamaProperties,
-            HttpClient geminiHttpClient, MeterRegistry meters) {
-        return new VendorRoutingLlmChatClient(new GeminiChatClient(properties, geminiHttpClient, meters),
+            HttpClient geminiHttpClient, MeterRegistry meters, ModelDescriptors descriptors) {
+        return new VendorRoutingLlmChatClient(
+                new GeminiChatClient(properties, geminiHttpClient, meters, descriptors),
                 OllamaChatClient.create(ollamaProperties, geminiHttpClient, meters));
     }
 

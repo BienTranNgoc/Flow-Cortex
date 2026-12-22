@@ -59,7 +59,7 @@ class ChatChainIT extends ChatItSupport {
     }
 
     @Test
-    void theChosenChainServesATurnFallsBackAndTheUsageOfItsRoundsIsSummedAndPriced() {
+    void aTurnThatFellBackSumsItsRoundsAndIsPartialForTheAttemptsItGaveUp() {
         seedFlashPrices();
         assertThat(put(login(admin.email()), List.of(LITE, FLASH)).getStatusCode()).isEqualTo(HttpStatus.OK);
         UserView owner = member("chain-fallback");
@@ -77,7 +77,7 @@ class ChatChainIT extends ChatItSupport {
         assertThat(stub.requests).extracting(LlmChatRequest::model).containsExactly(LITE, LITE, FLASH, FLASH);
         assertThat(usage).containsEntry("member_id", owner.id()).containsEntry("conversation_id", conversation)
                 .containsEntry("model_key", FLASH).containsEntry("outcome", "done").containsEntry("error_code", null)
-                .containsEntry("usage_state", "known").containsEntry("input_tokens", 100L)
+                .containsEntry("usage_state", "partial").containsEntry("input_tokens", 100L)
                 .containsEntry("output_tokens", 20L);
         assertThat((BigDecimal) usage.get("cost_credits")).isEqualByComparingTo("0.36");
     }

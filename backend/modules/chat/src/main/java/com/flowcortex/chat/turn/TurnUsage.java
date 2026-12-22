@@ -11,9 +11,9 @@ import java.util.Locale;
 final class TurnUsage implements LlmChatClient {
 
     enum State {
-        /** Every round came with the provider's final count. */
+        /** Every round came with the provider's final count, and no attempt that used tokens was given up. */
         KNOWN,
-        /** Some round had no count or was cut before its final one; the tokens are a lower bound. */
+        /** Some round or given-up attempt was not counted, or was cut early; the tokens are a lower bound. */
         PARTIAL,
         /** No round had a count. */
         UNKNOWN;
@@ -69,6 +69,6 @@ final class TurnUsage implements LlmChatClient {
         if (!counted) {
             return State.UNKNOWN;
         }
-        return gaps ? State.PARTIAL : State.KNOWN;
+        return gaps || turn.abandonedUsage() ? State.PARTIAL : State.KNOWN;
     }
 }

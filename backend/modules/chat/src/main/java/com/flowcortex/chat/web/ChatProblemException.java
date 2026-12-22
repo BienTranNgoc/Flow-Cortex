@@ -83,6 +83,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.disabled"));
     }
 
+    /** 503 {@code chat-log-disabled}: the server does not let admins read member conversations. */
+    public static ChatProblemException logDisabled() {
+        return new ChatProblemException(HttpStatus.SERVICE_UNAVAILABLE, "chat-log-disabled",
+                new LocalizedMessage("chat.log.disabled"));
+    }
+
     public static ChatProblemException turnInProgress() {
         return new ChatProblemException(HttpStatus.CONFLICT, "chat-turn-in-progress",
                 new LocalizedMessage("chat.turn.inProgress"));

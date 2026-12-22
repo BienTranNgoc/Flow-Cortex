@@ -1,6 +1,8 @@
 import {
   BookOpen,
   Books,
+  ChartBar,
+  ChatCenteredText,
   ChatsCircle,
   ChatText,
   ClipboardText,
@@ -276,6 +278,18 @@ export const NAV: NavGroup[] = [
         path: '/chat/settings',
         icon: ChatsCircle,
         key: 'platform.setting.view',
+      },
+      {
+        label: 'common.shell.nav.items.chatUsage',
+        path: '/chat/usage',
+        icon: ChartBar,
+        key: 'ai.model.view',
+      },
+      {
+        label: 'common.shell.nav.items.chatConversations',
+        path: '/chat/conversations',
+        icon: ChatCenteredText,
+        key: 'chat.conversation.view',
       },
     ],
   },

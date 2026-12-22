@@ -44,6 +44,12 @@ class UserDirectoryImpl implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<UUID> findIdByEmail(String email) {
+        return userRepository.findIdByEmail(email);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, String> findEmailsByIds(Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return Map.of();
