@@ -1,4 +1,4 @@
-"""Composes a generated vertical clip with approved speech for Product Video."""
+"""Composes a generated vertical clip with approved speech for Ad Video."""
 
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def _run_ffmpeg_compose(
         video.unlink(missing_ok=True)
         raise PermanentError(
             "contract_violation",
-            "the generated Product Video could not be composed",
+            "the generated Ad Video could not be composed",
         )
 
 
@@ -444,6 +444,6 @@ def _verify_video(
             raise ValueError
     except (KeyError, TypeError, ValueError) as exc:
         raise PermanentError(
-            "contract_violation", "the rendered video does not meet the Product Video contract"
+            "contract_violation", "the rendered video does not meet the Ad Video contract"
         ) from exc
     return round(duration, 3)

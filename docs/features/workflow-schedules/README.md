@@ -6,15 +6,15 @@ Slice này bổ sung ở backend cờ `schedules` (cuối thân `FeaturesRespons
 
 ## Cờ `schedules`
 
-- Biến môi trường `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` (thuộc tính `flowcortex.workflow.schedules.enabled`, mặc định `false`) đọc lúc khởi động. Đổi giá trị cần khởi động lại máy chủ; thành viên có thể thấy giá trị cũ tối đa 30 giây vì `useFeatures` giữ kết quả 30 giây.
+- Biến môi trường `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` (thuộc tính `flowcortex.workflow.schedules.enabled`) đọc lúc khởi động: mặc định `false` ở môi trường cục bộ (`.env.example`, `docker-compose.yml`, `application.yml`) và mặc định `true` trong cấu hình triển khai `compose.aws.yaml` (có thể tắt nhanh bằng `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED=false` như kill-switch). Đổi giá trị cần khởi động lại máy chủ; thành viên có thể thấy giá trị cũ tối đa 30 giây vì `useFeatures` giữ kết quả 30 giây.
 - Cờ tắt thì mọi tuyến lịch trả `503` `feature.turnedOff`, kể cả `GET /api/v1/schedules` của người chưa có lịch, nên câu trả lời không tiết lộ lịch có tồn tại hay không.
 - Cờ chưa đọc xong hoặc đọc lỗi thì giao diện không hiện gì và không gửi yêu cầu lịch nào. Trang admin Feature Switches hiện hàng `schedules` chỉ đọc, nhãn "Schedules" và "Lịch chạy".
 
 ## UC-WF-SCH-01 — Đặt lịch cho workflow
 
-- **Tác nhân** — Thành viên xem được workflow có `startInput` là `text`, trừ Product Video.
+- **Tác nhân** — Thành viên xem được workflow có `startInput` là `text`, trừ Ad Video.
 - **Luồng chính** — Bảng "Run on a schedule" gửi `GET /schedule`. Khi chưa có lịch (`404`) bảng hiện biểu mẫu trống, không báo lỗi. Biểu mẫu có tần suất `daily`, `weekly`, `monthly`; thứ trong tuần chỉ với `weekly`; ngày trong tháng 1 đến 28 chỉ với `monthly`; giờ theo lưới 15 phút; múi giờ mặc định `Asia/Ho_Chi_Minh`; ô nội dung tối đa 10000 ký tự; ô xác nhận chi phí; công tắc `active`. "Save schedule" gửi `PUT /schedule`, thân bỏ `dayOfWeek` nếu không phải `weekly` và bỏ `dayOfMonth` nếu không phải `monthly`.
-- **Luồng thay thế** — Nội dung dài 10001 ký tự: bộ đếm báo lỗi và không gửi yêu cầu. Workflow có `startInput` là `link`, `image`, `upload` hoặc là Product Video không hiện bảng.
+- **Luồng thay thế** — Nội dung dài 10001 ký tự: bộ đếm báo lỗi và không gửi yêu cầu. Workflow có `startInput` là `link`, `image`, `upload` hoặc là Ad Video không hiện bảng.
 
 ## UC-WF-SCH-02 — Tạm dừng, tiếp tục, chạy ngay, xóa
 

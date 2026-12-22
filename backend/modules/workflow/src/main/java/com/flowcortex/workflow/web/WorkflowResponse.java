@@ -22,7 +22,7 @@ import java.util.UUID;
  */
 record WorkflowResponse(
         UUID id, String name, WorkflowVisibility visibility, Instant createdAt, Instant updatedAt,
-        List<WorkflowStepResponse> steps, Long estimatedCredits,
+        List<WorkflowStepResponse> steps, @Schema(nullable = true) Long estimatedCredits,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean available,
         @Schema(allowableValues = {"draft", "published"}) String status,
         @Schema(nullable = true) UUID publishedVersionId, @Schema(nullable = true) Integer servedVersion,
