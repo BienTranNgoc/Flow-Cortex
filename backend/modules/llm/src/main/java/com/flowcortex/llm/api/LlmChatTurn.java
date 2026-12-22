@@ -15,4 +15,11 @@ public interface LlmChatTurn extends LlmChatClient {
      * the first request.
      */
     String model();
+
+    /**
+     * True once an attempt that may have used tokens was given up for another one. The returned outcomes do not
+     * carry those tokens, so the sum of their usage is a lower bound. An attempt the provider refused, or that
+     * never reached it, used none.
+     */
+    boolean abandonedUsage();
 }

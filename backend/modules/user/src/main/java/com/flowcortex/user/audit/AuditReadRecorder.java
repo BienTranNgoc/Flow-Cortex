@@ -2,6 +2,7 @@ package com.flowcortex.user.audit;
 
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
+import com.flowcortex.user.api.AdminReadAudit;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -13,7 +14,7 @@ import tools.jackson.databind.JsonNode;
  * unrecorded. The caller passes the client address and user agent as plain strings.
  */
 @Component
-public class AuditReadRecorder {
+public class AuditReadRecorder implements AdminReadAudit {
 
     private final JdbcAdminAuditWriter writer;
     private final AdminAuditActorReader actorReader;
@@ -23,6 +24,7 @@ public class AuditReadRecorder {
         this.actorReader = actorReader;
     }
 
+    @Override
     public void recordOrRefuse(UUID actorId, String action, String resourceType, String resourceId, String label,
             JsonNode summary, String clientAddress, String userAgent) {
         AdminAuditEntry entry = new AdminAuditEntry(actorId, actorReader.read(actorId), action, resourceType,

@@ -146,7 +146,8 @@
       "system": "System",
       "ai": "AI",
       "payment": "Payments",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "chat": "Chat"
     },
     "features": {
       "user": {
@@ -185,6 +186,9 @@
       "moderation": {
         "report": "Workflow reports",
         "content": "Workflow content"
+      },
+      "chat": {
+        "conversation": "Member conversations"
       }
     },
     "actions": {
@@ -288,6 +292,11 @@
         },
         "content": {
           "hide": "Hide or remove workflows"
+        }
+      },
+      "chat": {
+        "conversation": {
+          "view": "Read member conversations"
         }
       }
     }

@@ -7,6 +7,8 @@ import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
+import com.flowcortex.llm.api.ModelDescriptor;
+import com.flowcortex.llm.api.ModelDescriptors;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.io.BufferedReader;
@@ -77,9 +79,13 @@ final class GeminiChatClient implements LlmChatClient {
 
     private final MeterRegistry meters;
 
+    private final ModelDescriptors descriptors;
+
     private final String endpointTemplate;
 
-    GeminiChatClient(GeminiProperties properties, HttpClient http, MeterRegistry meters) {
+    GeminiChatClient(GeminiProperties properties, HttpClient http, MeterRegistry meters,
+            ModelDescriptors descriptors) {
+        this.descriptors = descriptors;
         this.properties = properties;
         this.http = http;
         this.meters = meters;
@@ -259,7 +265,21 @@ final class GeminiChatClient implements LlmChatClient {
         return UriComponentsBuilder.fromUriString(endpointTemplate).buildAndExpand(model).encode().toUri();
     }
 
-    private static ObjectNode body(LlmChatRequest request) {
+    /**
+     * A budget caps the thinking, so a model with levels gets its weakest one, as {@link GeminiThinkingFloor} does
+     * for the slots. A model without a descriptor gets the budget as configured.
+     */
+    private void putThinking(ObjectNode config, String model, int budget) {
+        ModelDescriptor.Thinking thinking = descriptors.describe(model).map(ModelDescriptor::thinking).orElse(null);
+        if (thinking == null || thinking.knob() == ModelDescriptor.Knob.BUDGET) {
+            config.putObject("thinkingConfig").put("thinkingBudget", budget);
+        } else if (thinking.knob() == ModelDescriptor.Knob.LEVEL) {
+            config.putObject("thinkingConfig")
+                    .put("thinkingLevel", thinking.values().getFirst().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    private ObjectNode body(LlmChatRequest request) {
         ObjectNode body = JSON.createObjectNode();
         ArrayNode instruction = body.putObject("systemInstruction").putArray("parts");
         if (request.systemInstruction() != null) {
@@ -300,7 +320,7 @@ final class GeminiChatClient implements LlmChatClient {
         config.put("temperature", request.temperature());
         config.put("maxOutputTokens", request.maxOutputTokens());
         if (request.thinkingBudget() != null) {
-            config.putObject("thinkingConfig").put("thinkingBudget", request.thinkingBudget());
+            putThinking(config, request.model(), request.thinkingBudget());
         }
         return body;
     }

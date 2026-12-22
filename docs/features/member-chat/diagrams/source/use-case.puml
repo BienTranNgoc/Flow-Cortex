@@ -11,7 +11,10 @@ rectangle "Trò chuyện" {
   usecase "UC-CHAT-03\nXếp hàng tin" as Queue
   usecase "Bỏ tin đang chờ" as Remove
   usecase "Gửi tiếp hàng đợi bị giữ" as Resume
+  usecase "UC-CHAT-04\nTìm và đọc cuộc trò chuyện\n(cần lý do, ghi audit)" as ReadLog
 }
+actor "Quản trị viên" as Admin
+Admin -- ReadLog
 Member -- Rate
 Member -- Reason
 Member -- Unrate

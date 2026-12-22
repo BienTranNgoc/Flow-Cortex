@@ -114,7 +114,9 @@
         "contentDocuments": "Tài liệu",
         "contentMedia": "Thư viện media",
         "trendTaxonomy": "Phân loại mẫu trend",
-        "chatSettings": "Cài đặt"
+        "chatSettings": "Cài đặt",
+        "chatUsage": "Mức dùng và chi phí",
+        "chatConversations": "Nhật ký hội thoại"
       }
     },
     "noAccess": {

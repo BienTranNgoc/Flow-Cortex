@@ -12,6 +12,8 @@ flowchart LR
   admin --> set["Chọn, xếp thứ tự, xóa về mặc định<br/>(ai.model.update, ghi audit)"]
   member([Thành viên]) --> ask["Gửi tin nhắn trong Trò chuyện"]
   ask -. ghi .-> ledger[("chat_turn_usage")]
+  admin --> report["Xem và xuất báo cáo mức dùng<br/>(ai.model.view)"]
+  ledger -. đọc .-> report
 ```
 
 ## Luồng một lượt chat
@@ -36,6 +38,8 @@ flowchart TD
 
 - Lỗi kết nối và quá giờ: thử lại một lần sau 1 giây, rồi chuyển mô hình (`flowcortex.llm.chat.attempts`, `retry-waits`). Hết hạn mức hoặc bị từ chối: chuyển ngay. Lỗi được tính vào bộ nghỉ mô hình dùng chung với các slot khác.
 - `flowcortex.chat.turn-timeout` vẫn giới hạn cả lượt.
+- Thành viên bấm dừng trong lúc chờ thử lại thì không hỏi thêm mô hình nào.
+- Mô hình Gemini có mô tả dùng mức suy nghĩ (`LEVEL`) nhận mức thấp nhất của nó; mô hình dùng ngân sách (`BUDGET`) hoặc chưa có mô tả nhận `thinkingBudget`.
 
 ## Chọn mô hình
 
@@ -48,26 +52,38 @@ API: `GET` và `PUT /api/v1/admin/ai/chat-chain`.
 | `usage_state` | Ý nghĩa |
 |---|---|
 | `known` | Nhà cung cấp trả số token của mọi vòng. Token là tổng các vòng, kể cả vòng gọi công cụ. |
-| `partial` | Có vòng bị cắt hoặc không có số đếm. Token và chi phí là mức tối thiểu. |
+| `partial` | Có vòng bị cắt, không có số đếm, hoặc có lần thử lỗi có thể đã tốn token trước khi thử lại hay chuyển mô hình. Token của lần thử đó không được cộng, nên token và chi phí là mức tối thiểu. |
 | `unknown` | Không có số đếm nào. Token và chi phí là `NULL`, không phải 0. |
 
 - `outcome`: `done`, `stopped`, `failed`, hoặc `discarded` (lượt có trả lời nhưng không ai giữ lại).
 - `cost_credits` tính theo bảng giá `text` tại lúc ghi, chưa làm tròn lên. Mô hình chưa có giá thì để `NULL`. Sổ này không trừ credit của thành viên.
 - Ghi sổ lỗi chỉ ghi log `chat.usage outcome=write_failed`; câu trả lời thành viên đã nhận giữ nguyên.
 
+## Báo cáo mức dùng và chi phí
+
+Trang **Trò chuyện > Mức dùng và chi phí** (`/chat/usage`, quyền `ai.model.view`) cộng sổ sử dụng theo ngày, theo mô hình và theo thành viên (có phân trang).
+
+- Ngày tính theo giờ Việt Nam. Mặc định 30 ngày gần nhất, tối đa 366 ngày.
+- Lượt đếm một phần, lượt không đếm được và lượt chưa có giá nằm ở cột riêng. Tổng thiếu các lượt đó được ghi "ít nhất"; không có số nào thì ghi "Không có số liệu", không ghi 0.
+- Mỗi bảng xuất được CSV, tối đa 1000 dòng. Ô không có số liệu để trống.
+- Chi phí tính bằng credit theo bảng giá lúc lượt chạy, không phải tiền nhà cung cấp thu.
+
+API: `GET /api/v1/admin/chat/usage`, `/usage/members`, `/usage/export?by=day|model|member`.
+
 ## Giới hạn
 
-- Mô hình mặc định `gemini-3.5-flash` chưa có mô tả và giá, nên lượt chạy bằng mô hình này có token nhưng không có chi phí.
-- Lần thử lỗi đã được thử lại hoặc chuyển mô hình không cộng vào sổ.
-- Chưa có trang xem báo cáo sử dụng.
+- Mô hình mặc định `gemini-3.5-flash` chưa có mô tả và giá, nên lượt chạy bằng mô hình này có token nhưng không có chi phí, và không xếp được vào danh sách. Google đã đánh dấu mô hình này ngừng khuyến nghị và chuyển yêu cầu sang `gemini-3.6-flash`; đổi mô hình mặc định là quyết định riêng.
 
 ## Ca kiểm thử
 
 | Ca | Kiểm thử |
 |---|---|
 | Thử lại rồi chuyển mô hình; không chuyển sau chữ đầu tiên hoặc lời gọi công cụ; các vòng sau giữ mô hình; bỏ mô hình đang nghỉ, thiếu khóa, đang tắt | [ChatGatewayTest](../../../backend/modules/llm/src/test/java/com/flowcortex/llm/gateway/ChatGatewayTest.java): `anOutageIsRetriedAfterTheWaitThenTheNextModelAnswers`, `aFailureAfterTheFirstTextIsNeitherRetriedNorMovedOnButCountsForTheCooldown`, `aFailureAfterAToolCallIsNotMovedOn`, `laterRoundsStayOnTheModelThatAnsweredEvenWhenItFails`, `aCoolingModelIsSkippedButTheLastOneNever`, `modelsWithNoKeyOrSwitchedOffAreLeftOut` |
+| Lần thử lỗi có thể đã tốn token được báo lại; lần bị từ chối thì không; dừng trong lúc chờ thử lại | [ChatGatewayTest](../../../backend/modules/llm/src/test/java/com/flowcortex/llm/gateway/ChatGatewayTest.java): `anAttemptThatUsedTokensIsReportedWhenARetryAnswers`, `anUncountedAttemptIsReportedWhenTheNextModelAnswers`, `refusedAndUnreachableAttemptsUsedNoTokens`, `aStopPressedDuringTheRetryWaitAsksNothingMoreAndKeepsTheCount` |
+| Mức suy nghĩ lấy từ mô tả mô hình | [GeminiChatStreamTest](../../../backend/modules/llm/src/test/java/com/flowcortex/llm/gemini/GeminiChatStreamTest.java): `aModelDescribedWithLevelsGetsItsWeakestLevelInsteadOfTheBudget` |
+| Báo cáo: tổng theo ngày, mô hình, thành viên; số thiếu không thành 0; CSV; người không có quyền | [AdminChatUsageIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/AdminChatUsageIT.java), [AdminChatUsageControllerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/web/AdminChatUsageControllerTest.java), [ChatUsagePage.test.tsx](../../../admin/src/features/chat/ChatUsagePage.test.tsx) |
 | Cộng token mọi vòng công cụ; lượt lỗi, dừng, bị chặn | [TurnRunnerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/turn/TurnRunnerTest.java): `theUsageOfATurnIsTheSumOfEveryToolRound`, `aFailureAfterACountedRoundIsPartialAndAFailureWithNoCountIsUnknown`, `aStoppedTurnKeepsTheCountSeenSoFarAsPartialAndABlockedOneItsFinalCount` |
-| Không có số đếm thì ghi `NULL`; lỗi ghi sổ không làm hỏng lượt | [TurnUsageLedgerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/turn/TurnUsageLedgerTest.java): `aTurnWithNoCountIsUnknownWithNullsNeverZero`, `aFailedWriteIsSwallowed` |
-| Từ lúc chọn mô hình tới dòng sổ có giá; audit; người không có quyền; dữ liệu sai | [ChatChainIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatChainIT.java): `theChosenChainServesATurnFallsBackAndTheUsageOfItsRoundsIsSummedAndPriced`, `aUsageRowThatCannotBeWrittenLeavesTheAnswerDone`, `anAdminReadsSetsAndClearsTheChainAndEachChangeIsAudited`, `aMemberAndAnAnonymousCallerMayNeitherReadNorSetTheChain`, `aModelThatCannotCallToolsATooLongChainAndAMissingListAreBadRequests` |
+| Không có số đếm thì ghi `NULL`; lỗi ghi sổ không làm hỏng lượt | [TurnUsageLedgerTest](../../../backend/modules/chat/src/test/java/com/flowcortex/chat/turn/TurnUsageLedgerTest.java): `aTurnWithNoCountIsUnknownWithNullsNeverZero`, `aCountedAnswerAfterAnAbandonedAttemptIsPartial`, `aFailedWriteIsSwallowed` |
+| Từ lúc chọn mô hình tới dòng sổ có giá; audit; người không có quyền; dữ liệu sai | [ChatChainIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/ChatChainIT.java): `aTurnThatFellBackSumsItsRoundsAndIsPartialForTheAttemptsItGaveUp`, `aUsageRowThatCannotBeWrittenLeavesTheAnswerDone`, `anAdminReadsSetsAndClearsTheChainAndEachChangeIsAudited`, `aMemberAndAnAnonymousCallerMayNeitherReadNorSetTheChain`, `aModelThatCannotCallToolsATooLongChainAndAMissingListAreBadRequests` |
 | Lượt bị bỏ dở được ghi `unknown` | [TurnSweeperIT](../../../backend/boot/app/src/test/java/com/flowcortex/app/chat/TurnSweeperIT.java) |
 | Giao diện: thêm, xếp bằng bàn phím, xóa về mặc định, lỗi máy chủ, chỉ xem, thử lại | [ChatChainView.test.tsx](../../../admin/src/features/modelCatalog/ChatChainView.test.tsx) |

@@ -484,6 +484,7 @@ export const MeResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  chatconversationview: 'chat.conversation.view',
 } as const;
 
 export interface TotpState {
@@ -891,6 +892,7 @@ export const RoleResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  chatconversationview: 'chat.conversation.view',
 } as const;
 
 export interface RoleResponse {
@@ -6925,6 +6927,7 @@ export const PermissionCatalogEntryKey = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
+  chatconversationview: 'chat.conversation.view',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -7058,6 +7061,90 @@ export interface ContentDocumentRevision {
   /** @nullable */
   authorEmail?: string | null;
   createdAt: string;
+}
+
+export interface ChatUsageTally {
+  turns: number;
+  partialTurns: number;
+  unknownTurns: number;
+  unpricedTurns: number;
+  /** @nullable */
+  inputTokens: number | null;
+  /** @nullable */
+  outputTokens: number | null;
+  /** @nullable */
+  costCredits: number | null;
+}
+
+export interface ChatUsageDay {
+  day: string;
+  usage: ChatUsageTally;
+}
+
+export interface ChatUsageModel {
+  /** @nullable */
+  modelKey: string | null;
+  usage: ChatUsageTally;
+}
+
+export interface AdminChatUsage {
+  from: string;
+  to: string;
+  total: ChatUsageTally;
+  days: ChatUsageDay[];
+  models: ChatUsageModel[];
+}
+
+export interface AdminChatUsageMember {
+  memberId: string;
+  /** @nullable */
+  email: string | null;
+  usage: ChatUsageTally;
+}
+
+export interface PageViewAdminChatUsageMember {
+  items: AdminChatUsageMember[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface AdminChatConversation {
+  id: string;
+  memberId: string;
+  /** @nullable */
+  memberEmail: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  messages: number;
+}
+
+export interface PageViewAdminChatConversation {
+  items: AdminChatConversation[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface AdminChatLogMessage {
+  id: string;
+  role: string;
+  kind: string;
+  status: string;
+  /** @nullable */
+  body: string | null;
+  /** @nullable */
+  payload: JsonNode | null;
+  createdAt: string;
+  superseded: boolean;
+  /** @nullable */
+  feedback: ChatMessageFeedback | null;
+}
+
+export interface AdminChatLog {
+  conversation: AdminChatConversation;
+  title: string;
+  messages: AdminChatLogMessage[];
 }
 
 export interface AuditLogItem {
@@ -8662,6 +8749,66 @@ export type ListContentDocumentRevisionsParams = {
    * @maximum 100
    */
   size?: number;
+};
+
+export type GetAdminChatUsageParams = {
+  from?: string;
+  to?: string;
+};
+
+export type ListAdminChatUsageMembersParams = {
+  from?: string;
+  to?: string;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ExportAdminChatUsageParams = {
+  /**
+   * @pattern day|model|member
+   */
+  by: ExportAdminChatUsageBy;
+  from?: string;
+  to?: string;
+};
+
+export type ExportAdminChatUsageBy =
+  (typeof ExportAdminChatUsageBy)[keyof typeof ExportAdminChatUsageBy];
+
+export const ExportAdminChatUsageBy = {
+  day: 'day',
+  model: 'model',
+  member: 'member',
+} as const;
+
+export type ListAdminChatConversationsParams = {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q: string;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ReadAdminChatConversationParams = {
+  reason: string;
 };
 
 export type ListAuditLogParams = {
@@ -30708,6 +30855,193 @@ export const getContentDocumentRevision = async (
 ): Promise<getContentDocumentRevisionResponse> => {
   return customFetch<getContentDocumentRevisionResponse>(
     getGetContentDocumentRevisionUrl(slug, id),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getAdminChatUsageResponse200 = {
+  data: AdminChatUsage;
+  status: 200;
+};
+
+export type getAdminChatUsageResponseSuccess = getAdminChatUsageResponse200 & {
+  headers: Headers;
+};
+export type getAdminChatUsageResponse = getAdminChatUsageResponseSuccess;
+
+export const getGetAdminChatUsageUrl = (params?: GetAdminChatUsageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/chat/usage?${stringifiedParams}`
+    : `/api/v1/admin/chat/usage`;
+};
+
+export const getAdminChatUsage = async (
+  params?: GetAdminChatUsageParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminChatUsageResponse> => {
+  return customFetch<getAdminChatUsageResponse>(getGetAdminChatUsageUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminChatUsageMembersResponse200 = {
+  data: PageViewAdminChatUsageMember;
+  status: 200;
+};
+
+export type listAdminChatUsageMembersResponseSuccess = listAdminChatUsageMembersResponse200 & {
+  headers: Headers;
+};
+export type listAdminChatUsageMembersResponse = listAdminChatUsageMembersResponseSuccess;
+
+export const getListAdminChatUsageMembersUrl = (params?: ListAdminChatUsageMembersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/chat/usage/members?${stringifiedParams}`
+    : `/api/v1/admin/chat/usage/members`;
+};
+
+export const listAdminChatUsageMembers = async (
+  params?: ListAdminChatUsageMembersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminChatUsageMembersResponse> => {
+  return customFetch<listAdminChatUsageMembersResponse>(getListAdminChatUsageMembersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAdminChatUsageResponse200 = {
+  data: string;
+  status: 200;
+};
+
+export type exportAdminChatUsageResponseSuccess = exportAdminChatUsageResponse200 & {
+  headers: Headers;
+};
+export type exportAdminChatUsageResponse = exportAdminChatUsageResponseSuccess;
+
+export const getExportAdminChatUsageUrl = (params: ExportAdminChatUsageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/chat/usage/export?${stringifiedParams}`
+    : `/api/v1/admin/chat/usage/export`;
+};
+
+export const exportAdminChatUsage = async (
+  params: ExportAdminChatUsageParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAdminChatUsageResponse> => {
+  return customFetch<exportAdminChatUsageResponse>(getExportAdminChatUsageUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminChatConversationsResponse200 = {
+  data: PageViewAdminChatConversation;
+  status: 200;
+};
+
+export type listAdminChatConversationsResponseSuccess = listAdminChatConversationsResponse200 & {
+  headers: Headers;
+};
+export type listAdminChatConversationsResponse = listAdminChatConversationsResponseSuccess;
+
+export const getListAdminChatConversationsUrl = (params: ListAdminChatConversationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/chat/conversations?${stringifiedParams}`
+    : `/api/v1/admin/chat/conversations`;
+};
+
+export const listAdminChatConversations = async (
+  params: ListAdminChatConversationsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminChatConversationsResponse> => {
+  return customFetch<listAdminChatConversationsResponse>(getListAdminChatConversationsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type readAdminChatConversationResponse200 = {
+  data: AdminChatLog;
+  status: 200;
+};
+
+export type readAdminChatConversationResponseSuccess = readAdminChatConversationResponse200 & {
+  headers: Headers;
+};
+export type readAdminChatConversationResponse = readAdminChatConversationResponseSuccess;
+
+export const getReadAdminChatConversationUrl = (
+  id: string,
+  params: ReadAdminChatConversationParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/chat/conversations/${id}/log?${stringifiedParams}`
+    : `/api/v1/admin/chat/conversations/${id}/log`;
+};
+
+export const readAdminChatConversation = async (
+  id: string,
+  params: ReadAdminChatConversationParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readAdminChatConversationResponse> => {
+  return customFetch<readAdminChatConversationResponse>(
+    getReadAdminChatConversationUrl(id, params),
     {
       ...options,
       method: 'GET',

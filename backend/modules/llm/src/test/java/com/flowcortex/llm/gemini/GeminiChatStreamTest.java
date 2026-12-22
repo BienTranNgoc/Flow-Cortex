@@ -9,6 +9,7 @@ import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
+import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -31,6 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -102,7 +105,7 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta"), Duration.ofSeconds(2),
                 readTimeout, Duration.ofSeconds(20));
         return new GeminiChatClient(properties, HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(properties.connectTimeout()).build(), meters);
+                .connectTimeout(properties.connectTimeout()).build(), meters, new SeededModelDescriptors());
     }
 
     private GeminiChatClient client() {
@@ -302,6 +305,19 @@ class GeminiChatStreamTest {
         assertThat(config.path("maxOutputTokens").asInt()).isEqualTo(4096);
     }
 
+    @ParameterizedTest
+    @CsvSource({"gemini-3.5-flash-lite, MINIMAL", "gemini-3.8-flash, LOW"})
+    void aModelDescribedWithLevelsGetsItsWeakestLevelInsteadOfTheBudget(String model, String level) {
+        handler = (call, out) -> event(out, lastChunk("ok"));
+
+        client().stream(new LlmChatRequest(model, null, List.of(new LlmTurn.User("Hi")), List.of(), 0.4, 4096, "en",
+                1024), new Recorder());
+
+        JsonNode thinking = JSON.readTree(requestBodies.getFirst()).path("generationConfig").path("thinkingConfig");
+        assertThat(thinking.path("thinkingLevel").asString("")).isEqualTo(level);
+        assertThat(thinking.has("thinkingBudget")).isFalse();
+    }
+
     @Test
     void cancellingBetweenChunksStopsReading() {
         handler = (call, out) -> {
@@ -376,7 +392,8 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + closedPort + "/v1beta"), Duration.ofSeconds(2),
                 Duration.ofSeconds(2), Duration.ofSeconds(2));
         GeminiChatClient unreachable = new GeminiChatClient(properties,
-                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters);
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters,
+                new SeededModelDescriptors());
 
         assertThat(unreachable.stream(request(), new Recorder()))
                 .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UNREACHABLE));
@@ -474,7 +491,8 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/"), Duration.ofSeconds(2),
                 Duration.ofSeconds(10), Duration.ofSeconds(20));
         GeminiChatClient slashClient = new GeminiChatClient(trailingSlash,
-                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters);
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters,
+                new SeededModelDescriptors());
 
         handler = (call, out) -> {
             out.write("event: message\r\n".getBytes(StandardCharsets.UTF_8));

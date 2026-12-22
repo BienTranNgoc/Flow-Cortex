@@ -14722,6 +14722,171 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/chat/usage:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: getAdminChatUsage
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatUsage"
+  /api/v1/admin/chat/usage/members:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: listAdminChatUsageMembers
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewAdminChatUsageMember"
+  /api/v1/admin/chat/usage/export:
+    get:
+      tags:
+      - admin-chat-usage-controller
+      operationId: exportAdminChatUsage
+      parameters:
+      - name: by
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - day
+          - model
+          - member
+          pattern: day|model|member
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+  /api/v1/admin/chat/conversations:
+    get:
+      tags:
+      - admin-chat-log-controller
+      operationId: listAdminChatConversations
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 0
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 21474836
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewAdminChatConversation"
+  /api/v1/admin/chat/conversations/{id}/log:
+    get:
+      tags:
+      - admin-chat-log-controller
+      operationId: readAdminChatConversation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: reason
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatLog"
   /api/v1/admin/audit-log:
     get:
       tags:
@@ -15838,6 +16003,7 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - chat.conversation.view
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -16487,6 +16653,7 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - chat.conversation.view
         permissionsVersion:
           type: integer
           format: int32
@@ -26274,6 +26441,7 @@ components:
           - moderation.report.view
           - moderation.report.resolve
           - moderation.content.hide
+          - chat.conversation.view
         module:
           type: string
         feature:
@@ -26590,6 +26758,234 @@ components:
       - sections
       - seoMeta
       - version
+    AdminChatUsage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/ChatUsageTally"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatUsageDay"
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatUsageModel"
+      required:
+      - days
+      - from
+      - models
+      - to
+      - total
+    ChatUsageDay:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - day
+      - usage
+    ChatUsageModel:
+      type: object
+      properties:
+        modelKey:
+          type:
+          - string
+          - "null"
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - modelKey
+      - usage
+    ChatUsageTally:
+      type: object
+      properties:
+        turns:
+          type: integer
+          format: int64
+        partialTurns:
+          type: integer
+          format: int64
+        unknownTurns:
+          type: integer
+          format: int64
+        unpricedTurns:
+          type: integer
+          format: int64
+        inputTokens:
+          type:
+          - integer
+          - "null"
+          format: int64
+        outputTokens:
+          type:
+          - integer
+          - "null"
+          format: int64
+        costCredits:
+          type:
+          - number
+          - "null"
+      required:
+      - costCredits
+      - inputTokens
+      - outputTokens
+      - partialTurns
+      - turns
+      - unknownTurns
+      - unpricedTurns
+    AdminChatUsageMember:
+      type: object
+      properties:
+        memberId:
+          type: string
+          format: uuid
+        email:
+          type:
+          - string
+          - "null"
+        usage:
+          $ref: "#/components/schemas/ChatUsageTally"
+      required:
+      - email
+      - memberId
+      - usage
+    PageViewAdminChatUsageMember:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatUsageMember"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    AdminChatConversation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        memberEmail:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        lastActivityAt:
+          type: string
+          format: date-time
+        messages:
+          type: integer
+          format: int32
+      required:
+      - createdAt
+      - id
+      - lastActivityAt
+      - memberEmail
+      - memberId
+      - messages
+    PageViewAdminChatConversation:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatConversation"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    AdminChatLog:
+      type: object
+      properties:
+        conversation:
+          $ref: "#/components/schemas/AdminChatConversation"
+        title:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatLogMessage"
+      required:
+      - conversation
+      - messages
+      - title
+    AdminChatLogMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        kind:
+          type: string
+        status:
+          type: string
+        body:
+          type:
+          - string
+          - "null"
+        payload:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/JsonNode"
+        createdAt:
+          type: string
+          format: date-time
+        superseded:
+          type: boolean
+        feedback:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/ChatMessageFeedback"
+      required:
+      - body
+      - createdAt
+      - feedback
+      - id
+      - kind
+      - payload
+      - role
+      - status
+      - superseded
     AuditLogItem:
       type: object
       properties:

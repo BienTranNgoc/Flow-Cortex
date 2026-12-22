@@ -52,6 +52,7 @@ export const ACTION_LABEL_KEYS = {
   'moderation.report.view': 'roles.catalog.actions.moderation.report.view',
   'moderation.report.resolve': 'roles.catalog.actions.moderation.report.resolve',
   'moderation.content.hide': 'roles.catalog.actions.moderation.content.hide',
+  'chat.conversation.view': 'roles.catalog.actions.chat.conversation.view',
 } satisfies Record<PermissionKey, string>;
 
 const ACTION_KEYS: Readonly<Record<string, string>> = ACTION_LABEL_KEYS;

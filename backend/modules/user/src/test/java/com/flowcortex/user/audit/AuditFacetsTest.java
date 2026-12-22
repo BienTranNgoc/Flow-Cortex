@@ -37,7 +37,8 @@ class AuditFacetsTest {
         AuditFacets facets = new AuditFacets(mapping);
 
         assertThat(facets.actions()).containsExactly(
-                "audit_log.export", "settings.update", "user.export", "user.reveal_identity");
-        assertThat(facets.resourceTypes()).containsExactly("audit_log", "settings", "user");
+                "audit_log.export", "chat_conversation.read", "settings.update", "user.export",
+                "user.reveal_identity");
+        assertThat(facets.resourceTypes()).containsExactly("audit_log", "chat_conversation", "settings", "user");
     }
 }

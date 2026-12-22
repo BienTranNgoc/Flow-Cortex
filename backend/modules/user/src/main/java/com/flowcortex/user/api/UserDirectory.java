@@ -20,6 +20,9 @@ public interface UserDirectory {
 
     Optional<CurrentUser> findById(UUID id);
 
+    /** The id of the account with exactly this email, ignoring case, SUSPENDED ones included. For admin routes. */
+    Optional<UUID> findIdByEmail(String email);
+
     /**
      * The email of each id that still has a row, SUSPENDED ones included, in one lookup; an id with
      * no row is absent from the map. Not the suspension gate {@link #findById} is.

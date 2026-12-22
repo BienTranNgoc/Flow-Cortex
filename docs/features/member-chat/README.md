@@ -12,7 +12,7 @@ Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa t
 - **Luồng chính** — Nút "Câu trả lời tốt" hoặc "Câu trả lời chưa tốt" dưới một câu trả lời đã xong hoặc đã dừng lưu ngay (`PUT .../messages/{messageId}/feedback`). Sau đó thành viên có thể thêm lý do, tối đa 500 ký tự.
 - **Đổi và bỏ** — Bấm nút còn lại đổi đánh giá và bỏ lý do cũ. Bấm lại nút đang chọn xóa đánh giá (`DELETE`, gọi lặp lại vẫn trả `204`). Mỗi thành viên có đúng một đánh giá cho mỗi tin.
 - **Từ chối** — `409` `chat-message-not-rateable` khi tin không phải câu trả lời dạng văn bản, chưa xong, bị lỗi hoặc đã bị thay thế.
-- **Phạm vi** — Đánh giá chỉ được lưu; chưa có trang quản trị nào đọc dữ liệu này.
+- **Phạm vi** — Quản trị viên chỉ thấy đánh giá khi đọc một cuộc trò chuyện theo [UC-CHAT-04](#uc-chat-04--quản-trị-viên-đọc-cuộc-trò-chuyện-có-kiểm-soát); chưa có báo cáo tổng hợp đánh giá.
 
 ## UC-CHAT-02 — Sửa tin đã gửi
 
@@ -31,3 +31,14 @@ Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa t
 ![Hoạt động](diagrams/images/activity.svg)
 
 [Nguồn PlantUML](diagrams/source/activity.puml) · [Kiểm thử](testing.md)
+
+## UC-CHAT-04 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
+
+- **Điều kiện** — Cờ `FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED` bật (mặc định tắt; khi tắt API trả `503` `chat-log-disabled`) và người gọi có quyền `chat.conversation.view`. Quyền này không được gán sẵn cho vai trò nào; vai trò quản trị tối cao có mọi quyền nên vẫn đọc được khi cờ bật.
+- **Tìm** — Trang **Trò chuyện > Nhật ký hội thoại** (`/chat/conversations`) nhận đúng email, ID thành viên hoặc ID hội thoại. Không tìm theo nội dung; kết quả không hiện tiêu đề.
+- **Đọc** — Nhập lý do từ 10 đến 500 ký tự. Dòng audit `chat_conversation.read` (ai đọc, của ai, cuộc nào, lý do) được ghi trước; ghi lỗi thì trả `503` và không trả nội dung. Mỗi lần mở là một dòng audit.
+- **Hiển thị** — Tin đã thay thế và đánh giá có nhãn riêng. Chỉ đọc, không có nút xuất.
+
+![Đọc có kiểm soát](diagrams/images/admin-log-activity.svg)
+
+[Nguồn PlantUML](diagrams/source/admin-log-activity.puml)

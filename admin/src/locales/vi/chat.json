@@ -15,5 +15,110 @@
     "stateOff": "Tắt",
     "changedBy": "{{state}} bởi {{who}} lúc {{at}}",
     "changedAt": "{{state}} lúc {{at}}"
+  },
+  "usage": {
+    "eyebrow": "Trò chuyện",
+    "title": "Mức dùng và chi phí trò chuyện",
+    "description": "Số lượt, token và chi phí của chat thành viên. Ngày tính theo giờ Việt Nam. Chi phí tính bằng credit theo giá lúc lượt chat chạy; bảng này không trừ credit của thành viên.",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "last30": "30 ngày gần nhất",
+    "rangeReversed": "Ngày bắt đầu không được sau ngày kết thúc.",
+    "empty": "Không có lượt chat nào trong khoảng này.",
+    "none": "Không có số liệu",
+    "atLeast": "ít nhất {{value}}",
+    "summary": "Tổng của khoảng thời gian",
+    "incomplete": "Một số lượt thiếu số đếm hoặc thiếu giá, nên số ghi “ít nhất” là mức tối thiểu. Lượt không đếm được và lượt chưa có giá được liệt kê riêng, không bao giờ tính là 0.",
+    "cards": {
+      "turns": "Số lượt",
+      "tokens": "Token vào / ra",
+      "cost": "Chi phí (credit)",
+      "uncounted": "Không đếm được / chưa có giá",
+      "uncountedHint": "Thêm {{partial}} lượt chỉ đếm được một phần"
+    },
+    "columns": {
+      "day": "Ngày",
+      "model": "Mô hình",
+      "member": "Thành viên",
+      "turns": "Số lượt",
+      "partial": "Đếm một phần",
+      "unknown": "Không đếm được",
+      "unpriced": "Chưa có giá",
+      "input": "Token vào",
+      "output": "Token ra",
+      "cost": "Chi phí (credit)"
+    },
+    "byDay": "Theo ngày",
+    "byModel": "Theo mô hình",
+    "byMember": "Theo thành viên",
+    "unknownModel": "Không ghi nhận mô hình",
+    "deletedMember": "Tài khoản đã xóa",
+    "capped": "Tệp chứa {{shown}} dòng tốn nhất trong {{total}} {{noun}}.",
+    "dayNoun_one": "ngày",
+    "dayNoun_other": "ngày",
+    "modelNoun_one": "mô hình",
+    "modelNoun_other": "mô hình",
+    "memberNoun_one": "thành viên",
+    "memberNoun_other": "thành viên"
+  },
+  "log": {
+    "eyebrow": "Trò chuyện",
+    "title": "Nhật ký hội thoại",
+    "description": "Tìm và đọc hội thoại của một thành viên. Mỗi lần đọc cần lý do và được ghi vào nhật ký kiểm toán kèm tên của bạn.",
+    "searchLabel": "Email thành viên, ID thành viên hoặc ID hội thoại",
+    "searchHint": "Chỉ khớp chính xác. Không tìm được theo nội dung tin nhắn.",
+    "search": "Tìm",
+    "switchedOff": "Máy chủ này đang tắt việc đọc hội thoại của thành viên.",
+    "notFound": "Không có hội thoại nào khớp email hoặc ID này.",
+    "tableLabel": "Hội thoại tìm thấy",
+    "deletedMember": "Tài khoản đã xóa",
+    "noun_one": "hội thoại",
+    "noun_other": "hội thoại",
+    "read": "Đọc",
+    "readTarget": "Đọc hội thoại {{id}}",
+    "columns": {
+      "member": "Thành viên",
+      "id": "ID hội thoại",
+      "messages": "Số tin",
+      "created": "Bắt đầu",
+      "lastActivity": "Hoạt động cuối",
+      "action": "Thao tác"
+    },
+    "dialog": {
+      "title": "Vì sao bạn cần đọc hội thoại này?",
+      "description": "Lý do, tên của bạn, thành viên và hội thoại được ghi vào nhật ký kiểm toán trước khi mở tin nhắn.",
+      "reason": "Lý do ({{min}}-{{max}} ký tự)",
+      "reasonInvalid": "Hãy nhập lý do có ít nhất {{min}} ký tự.",
+      "cancel": "Hủy",
+      "confirm": "Ghi lại và đọc",
+      "working": "Đang mở…",
+      "failed": "Không mở được hội thoại. Hãy thử lại.",
+      "missing": "Hội thoại này không còn tồn tại.",
+      "unavailable": "Không ghi được nhật ký hoặc tính năng đang tắt, nên chưa mở nội dung nào."
+    },
+    "thread": {
+      "back": "Quay lại kết quả",
+      "meta": "{{member}} · hội thoại {{id}}",
+      "empty": "Hội thoại này chưa có tin nhắn.",
+      "list": "Tin nhắn",
+      "member": "Thành viên",
+      "assistant": "Nodi",
+      "superseded": "Đã bị thay khi sửa tin",
+      "ratedUp": "Đánh giá tốt",
+      "ratedDown": "Đánh giá chưa tốt",
+      "ratingReason": "Lý do đánh giá: {{reason}}",
+      "noText": "Không có văn bản",
+      "data": "Dữ liệu kèm theo",
+      "kind": {
+        "card": "Thẻ",
+        "run": "Lượt chạy",
+        "error": "Lỗi"
+      },
+      "status": {
+        "streaming": "Đang trả lời",
+        "stopped": "Đã dừng",
+        "failed": "Thất bại"
+      }
+    }
   }
 }
