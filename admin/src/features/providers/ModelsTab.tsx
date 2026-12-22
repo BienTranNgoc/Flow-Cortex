@@ -39,7 +39,13 @@ function DeleteDialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
+    dialog.addEventListener('click', onBackdropClick);
+    return () => dialog.removeEventListener('click', onBackdropClick);
   }, []);
 
   return (
@@ -48,9 +54,6 @@ function DeleteDialog({
       className="cortex-admin-account-dialog providers-dialog"
       aria-labelledby={titleId}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dialogRef.current?.close();
-      }}
     >
       <div className="providers-dialog__body">
         <h2 id={titleId}>{t('providers.delete.title', { name: entry.displayName })}</h2>
@@ -258,11 +261,7 @@ export function ModelsTab({ canUpdate, providerKeys }: ModelsTabProps) {
         )}
       </div>
 
-      {notice && (
-        <p role="status" className="cortex-admin-form-success">
-          {notice}
-        </p>
-      )}
+      {notice && <output className="cortex-admin-form-success">{notice}</output>}
 
       {query.isError && (
         <div className="cortex-admin-error">

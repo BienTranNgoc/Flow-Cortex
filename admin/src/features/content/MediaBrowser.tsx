@@ -1,5 +1,5 @@
 import { ApiError, type ContentMediaItem } from '@flow-cortex/api-client';
-import { useId, useState, type ChangeEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pager, Timestamp } from '../../app/AdminList';
 import { activeLocale } from '../../lib/i18n';
@@ -22,8 +22,8 @@ interface MediaBrowserProps {
 export function MediaBrowser({ canUpload, onChoose }: MediaBrowserProps) {
   const { t } = useTranslation();
   const filterId = useId();
-  const fileId = useId();
   const refusalId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<MediaFilter>('');
   const [page, setPage] = useState(0);
   const [progress, setProgress] = useState<{ name: string; percent: number } | null>(null);
@@ -84,15 +84,25 @@ export function MediaBrowser({ canUpload, onChoose }: MediaBrowserProps) {
         </div>
         {canUpload && (
           <div className="cortex-admin-field">
-            <label htmlFor={fileId}>{t('content.media.upload.label')}</label>
             <input
-              id={fileId}
+              ref={fileInputRef}
               type="file"
+              hidden
               accept={ACCEPT}
               disabled={upload.isPending}
-              aria-describedby={refusal ? refusalId : undefined}
               onChange={onFile}
             />
+            <button
+              type="button"
+              className="cortex-admin-btn cortex-admin-btn--primary"
+              aria-disabled={upload.isPending}
+              aria-describedby={refusal ? refusalId : undefined}
+              onClick={() => {
+                if (!upload.isPending) fileInputRef.current?.click();
+              }}
+            >
+              {t('content.media.upload.button')}
+            </button>
           </div>
         )}
       </div>

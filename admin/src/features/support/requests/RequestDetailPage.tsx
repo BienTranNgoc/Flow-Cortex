@@ -120,7 +120,10 @@ function RequestView({
   onImageFailed: () => void;
 }>) {
   const { t } = useTranslation();
+  const me = useMeQuery().data;
   const open = request.allowedStatuses.length > 0;
+  const canReply = can(me, 'support.ticket.reply');
+  const canClose = can(me, 'support.ticket.close');
   return (
     <div className="request-detail">
       <section className="request-summary" aria-labelledby="request-subject">
@@ -167,7 +170,7 @@ function RequestView({
             </dd>
           </div>
         </dl>
-        <StatusMenu request={request} refresh={refresh} />
+        {canClose && <StatusMenu request={request} refresh={refresh} />}
       </section>
 
       <section className="request-section" aria-labelledby="request-thread">
@@ -181,12 +184,13 @@ function RequestView({
 
       <Conversation request={request} />
 
-      {open && (
+      {open && canReply && (
         <ReplyForm
           key={request.number}
           request={request}
           refresh={refresh}
           blocked={request.requester.deleted}
+          canClose={canClose}
         />
       )}
     </div>
@@ -369,9 +373,7 @@ function AssigneePicker({
           {error}
         </p>
       )}
-      <p role="status" className="request-announcement">
-        {announcement}
-      </p>
+      <output className="request-announcement">{announcement}</output>
     </form>
   );
 }
@@ -498,9 +500,7 @@ function StatusMenu({
             )}
           </div>
         )}
-        <p role="status" className="request-announcement">
-          {announcement}
-        </p>
+        <output className="request-announcement">{announcement}</output>
       </div>
     </div>
   );
@@ -544,7 +544,13 @@ function ReplyForm({
   request,
   refresh,
   blocked,
-}: Readonly<{ request: AdminSupportRequestDetail; refresh: Refresh; blocked: boolean }>) {
+  canClose,
+}: Readonly<{
+  request: AdminSupportRequestDetail;
+  refresh: Refresh;
+  blocked: boolean;
+  canClose: boolean;
+}>) {
   const { t } = useTranslation();
   const reply = useReply(request.number);
   const submitKey = useSubmitKey();
@@ -553,6 +559,12 @@ function ReplyForm({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState('');
   const [status, setStatus] = useState<AdminSupportRequestReplyStatus>('waiting_member');
+  const availableStatuses = canClose
+    ? REPLY_STATUSES
+    : REPLY_STATUSES.filter((value) => value !== 'resolved');
+  const effectiveStatus: AdminSupportRequestReplyStatus = availableStatuses.includes(status)
+    ? status
+    : 'waiting_member';
   const [files, setFiles] = useState<File[]>([]);
   const [refused, setRefused] = useState<string[]>([]);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -588,7 +600,7 @@ function ReplyForm({
     try {
       const uploadIds = await uploaded(files);
       const result = await reply.mutateAsync({
-        body: { body: text, uploadIds, status },
+        body: { body: text, uploadIds, status: effectiveStatus },
         key: submitKey.current(),
       });
       submitKey.reset();
@@ -598,9 +610,9 @@ function ReplyForm({
       setAnnouncement(
         t('support.requests.replied', { label: t(`support.requests.status.${result.status}`) }),
       );
-    } catch (caught) {
-      const next = replyFailure(caught, t);
-      const code = supportProblemCode(caught);
+    } catch (error_) {
+      const next = replyFailure(error_, t);
+      const code = supportProblemCode(error_);
       if (code === 'idempotency-key-reused') submitKey.reset();
       if (code === 'request-closed' || code === 'requester-deleted') void refresh();
       setFailure(next);
@@ -652,13 +664,13 @@ function ReplyForm({
 
           <fieldset className="request-reply-status">
             <legend>{t('support.requests.replyStatus')}</legend>
-            {REPLY_STATUSES.map((value) => (
+            {availableStatuses.map((value) => (
               <label key={value}>
                 <input
                   type="radio"
                   name={`${formId}-status`}
                   value={value}
-                  checked={status === value}
+                  checked={effectiveStatus === value}
                   aria-disabled={busy}
                   onChange={() => {
                     if (busyRef.current) return;
@@ -743,9 +755,7 @@ function ReplyForm({
           <button type="submit" className="cortex-admin-btn cortex-admin-btn--primary" aria-disabled={busy || blocked}>
             {busy ? t('support.requests.sending') : t('support.requests.send')}
           </button>
-          <p role="status" className="request-announcement">
-            {announcement}
-          </p>
+          <output className="request-announcement">{announcement}</output>
         </div>
       </form>
     </section>

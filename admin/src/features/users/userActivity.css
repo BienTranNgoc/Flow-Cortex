@@ -21,6 +21,7 @@
 }
 
 .cortex-admin-activity__table th {
+  background: var(--admin-card-surface-2);
   color: var(--admin-ink-3);
   font-size: 0.72rem;
   font-weight: 700;

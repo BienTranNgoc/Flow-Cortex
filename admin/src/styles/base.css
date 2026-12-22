@@ -1329,7 +1329,7 @@ html:has(dialog.cortex-admin-nav--drawer[open]) {
 
 .cortex-admin-table th {
   color: var(--admin-ink-3);
-  background: var(--admin-paper-3);
+  background: var(--admin-paper);
   font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.06em;

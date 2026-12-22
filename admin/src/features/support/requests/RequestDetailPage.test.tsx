@@ -1,10 +1,15 @@
 import { setToken, type AdminSupportRequestDetail } from '@flow-cortex/api-client';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { renderRoute, stubApi } from '../../../test/fakeApi';
+import { ADMIN_ME, renderRoute, settled, staffMe, stubApi as baseStubApi, type Handler } from '../../../test/fakeApi';
 import { RequestDetailPage } from './RequestDetailPage';
 
+const ME = 'GET /api/v1/auth/me';
 const DETAIL_PATH = '/api/v1/admin/support/requests/12';
+
+function stubApi(routes: Record<string, Handler>) {
+  return baseStubApi({ [ME]: { status: 200, body: ADMIN_ME }, ...routes });
+}
 
 function detail(overrides: Partial<AdminSupportRequestDetail> = {}): AdminSupportRequestDetail {
   return {
@@ -119,5 +124,46 @@ describe('RequestDetailPage', () => {
     const keys = sentHeaders(`${DETAIL_PATH}/messages`, 'POST').map((h) => h.get('Idempotency-Key'));
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('hides Resolved radio, StatusMenu, and AssigneePicker when caller only has view + reply', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('AGENT', ['support.ticket.view', 'support.ticket.reply']) },
+      [`GET ${DETAIL_PATH}`]: { status: 200, body: detail() },
+    });
+    const { queryClient } = renderDetail();
+
+    expect(await screen.findByRole('textbox', { name: 'Reply' })).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.getByRole('radio', { name: 'Waiting for member' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Resolved' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Change status')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Assign to')).not.toBeInTheDocument();
+  });
+
+  it('shows StatusMenu but hides ReplyForm when caller has view + close without reply', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('CLOSER', ['support.ticket.view', 'support.ticket.close']) },
+      [`GET ${DETAIL_PATH}`]: { status: 200, body: detail() },
+    });
+    const { queryClient } = renderDetail();
+
+    expect(await screen.findByLabelText('Change status')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
+  });
+
+  it('shows AssigneePicker but hides ReplyForm and StatusMenu when caller has view + assign only', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('DISPATCHER', ['support.ticket.view', 'support.ticket.assign']) },
+      [`GET ${DETAIL_PATH}`]: { status: 200, body: detail() },
+      'GET /api/v1/admin/support/assignees': { status: 200, body: [] },
+    });
+    const { queryClient } = renderDetail();
+
+    expect(await screen.findByLabelText('Assign to')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Change status')).not.toBeInTheDocument();
   });
 });

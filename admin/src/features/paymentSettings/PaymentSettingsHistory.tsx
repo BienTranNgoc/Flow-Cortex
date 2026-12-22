@@ -1,6 +1,7 @@
 import type { PaymentSettingView } from '@flow-cortex/api-client';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pager } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
 import { TableRegion } from '../../app/TableRegion';
 import { formatVietnamTime } from '../support/vietnamTime';
@@ -18,7 +19,6 @@ export function PaymentSettingsHistory({ settings }: Readonly<PaymentSettingsHis
   const [page, setPage] = useState(0);
   const query = usePaymentSettingHistory({ key, page }, true);
   const data = query.data;
-  const pages = data ? Math.max(1, Math.ceil(data.total / HISTORY_PAGE_SIZE)) : 1;
 
   const show = (setting: string, value: string | null | undefined) =>
     value === null || value === undefined
@@ -59,7 +59,7 @@ export function PaymentSettingsHistory({ settings }: Readonly<PaymentSettingsHis
           </button>
         </div>
       )}
-      {data && data.items.length === 0 && (
+      {data?.items.length === 0 && (
         <EmptyState
           title={t('paymentSettings.history.emptyTitle')}
           description={t(
@@ -102,29 +102,13 @@ export function PaymentSettingsHistory({ settings }: Readonly<PaymentSettingsHis
               </tbody>
             </table>
           </TableRegion>
-          <div className="payment-history__pager">
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--ghost"
-              aria-label={t('paymentSettings.history.previousLabel')}
-              disabled={page === 0}
-              onClick={() => setPage((value) => value - 1)}
-            >
-              {t('paymentSettings.history.previous')}
-            </button>
-            <span className="payment-muted">
-              {t('paymentSettings.history.pageOf', { page: page + 1, pages })}
-            </span>
-            <button
-              type="button"
-              className="cortex-admin-btn cortex-admin-btn--ghost"
-              aria-label={t('paymentSettings.history.nextLabel')}
-              disabled={page + 1 >= pages}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              {t('paymentSettings.history.next')}
-            </button>
-          </div>
+          <Pager
+            page={page}
+            size={HISTORY_PAGE_SIZE}
+            total={data.total}
+            nounKey="paymentSettings.history.noun"
+            onPageChange={setPage}
+          />
         </>
       )}
     </div>

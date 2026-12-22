@@ -28,19 +28,21 @@ export function ProvidersPage() {
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const target =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? TABS.length - 1
-          : step === undefined
-            ? undefined
-            : (index + step + TABS.length) % TABS.length;
+    let target: number | undefined;
+    if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = TABS.length - 1;
+    } else if (step !== undefined) {
+      target = (index + step + TABS.length) % TABS.length;
+    }
     if (target === undefined) return;
     event.preventDefault();
     const next = TABS[target]!;
     setActive(next);
-    tabRefs.current[next]?.focus();
+    const nextTab = tabRefs.current[next];
+    nextTab?.focus();
+    nextTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   return (

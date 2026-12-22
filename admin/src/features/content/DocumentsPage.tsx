@@ -4,9 +4,11 @@ import { Link } from 'react-router-dom';
 import { Timestamp } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
 import { PageHeading } from '../../app/PageHeading';
+import { StatusPill } from '../../app/StatusPill';
 import { TableRegion } from '../../app/TableRegion';
 import { usePageTitle } from '../../app/usePageTitle';
 import './content.css';
+import { documentStatus } from './documentStatus';
 import { documentTitle } from './documentTitle';
 import { useDocumentsQuery } from './useContentDocuments';
 
@@ -54,6 +56,7 @@ export function DocumentsPage() {
                 <th scope="col">{t('content.documents.columns.document')}</th>
                 <th scope="col">{t('content.documents.columns.draft')}</th>
                 <th scope="col">{t('content.documents.columns.published')}</th>
+                <th scope="col">{t('content.documents.columns.status')}</th>
               </tr>
             </thead>
             <tbody>
@@ -73,6 +76,7 @@ function DocumentRow({
   language,
 }: Readonly<{ document: ContentDocumentSummary; language: string }>) {
   const { t } = useTranslation();
+  const status = documentStatus(document);
   return (
     <tr>
       <td data-label={t('content.documents.columns.document')}>
@@ -102,6 +106,9 @@ function DocumentRow({
         ) : (
           t('content.documents.notPublished')
         )}
+      </td>
+      <td data-label={t('content.documents.columns.status')}>
+        <StatusPill tone={status.tone} label={t(`content.documents.status.${status.key}`)} />
       </td>
     </tr>
   );

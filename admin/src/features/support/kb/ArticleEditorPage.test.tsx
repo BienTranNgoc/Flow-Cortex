@@ -3,8 +3,22 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import i18n from '../../../lib/i18n';
-import { renderRoute, settled, stubApi, type FakeReply } from '../../../test/fakeApi';
+import {
+  ADMIN_ME,
+  renderRoute,
+  settled,
+  staffMe,
+  stubApi as baseStubApi,
+  type FakeReply,
+  type Handler,
+} from '../../../test/fakeApi';
 import { ArticleEditorPage } from './ArticleEditorPage';
+
+const ME = 'GET /api/v1/auth/me';
+
+function stubApi(routes: Record<string, Handler>) {
+  return baseStubApi({ [ME]: { status: 200, body: ADMIN_ME }, ...routes });
+}
 
 const GROUPS: FakeReply = {
   status: 200,
@@ -355,5 +369,49 @@ describe('ArticleEditorPage', () => {
         'Tiêu đề cần 1–150 ký tự',
       );
     });
+  });
+
+  it('blocks direct access to /support/articles/new when lacking content.help_article.manage', async () => {
+    stubApi({
+      [ME]: { status: 200, body: staffMe('VIEWER', ['content.help_article.view']) },
+    });
+    renderEditor('/support/articles/new');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You do not have permission to create guide articles.',
+    );
+    expect(screen.queryByRole('button', { name: 'Create article' })).not.toBeInTheDocument();
+  });
+
+  it('reads an existing article with only article view permission', async () => {
+    const calls = stubApi({
+      [ME]: { status: 200, body: staffMe('VIEWER', ['content.help_article.view']) },
+      'GET /api/v1/admin/support/kb/articles/a1': { status: 200, body: article() },
+    });
+    const { queryClient } = renderEditor('/support/articles/a1');
+
+    expect(await screen.findByDisplayValue('Đổi mật khẩu')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.getByText('You can read this article but not change it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.path === '/api/v1/admin/support/kb/groups')).toHaveLength(0);
+  });
+
+  it('keeps the read-only article visible if the topics request returns 403', async () => {
+    stubApi({
+      [ME]: {
+        status: 200,
+        body: staffMe('VIEWER', ['content.help_article.view', 'content.help_topic.view']),
+      },
+      'GET /api/v1/admin/support/kb/groups': { status: 403, body: {} },
+      'GET /api/v1/admin/support/kb/articles/a1': { status: 200, body: article() },
+    });
+    const { queryClient } = renderEditor('/support/articles/a1');
+
+    expect(await screen.findByDisplayValue('Đổi mật khẩu')).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.getByLabelText('Title')).toHaveAttribute('readonly');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

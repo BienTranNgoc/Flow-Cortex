@@ -14,6 +14,8 @@
     "empty": "No capabilities are catalogued yet.",
     "emptyHint": "Capabilities are added by a release, one for each step type the engine runs.",
     "tableLabel": "Capabilities table",
+    "noun_one": "capability",
+    "noun_other": "capabilities",
     "uncatalogued": {
       "title_one": "{{count}} step type has no catalog row:",
       "title_other": "{{count}} step types have no catalog row:",
@@ -40,6 +42,8 @@
     "intro": "Facts the platform ships for each model it knows. They change with a release, not here.",
     "empty": "No model descriptors are shipped.",
     "tableLabel": "Model descriptors table",
+    "noun_one": "descriptor",
+    "noun_other": "descriptors",
     "columns": {
       "id": "Model id",
       "provider": "Provider",

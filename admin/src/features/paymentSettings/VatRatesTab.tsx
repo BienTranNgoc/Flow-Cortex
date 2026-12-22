@@ -62,37 +62,41 @@ export function VatRatesTab({ canUpdate }: Readonly<VatRatesTabProps>) {
       {query.isSuccess && (
         <>
           <section className="cortex-admin-panel vat-current" aria-labelledby="vat-current-title">
-            <h2 id="vat-current-title">{t('paymentSettings.vat.currentTitle')}</h2>
-            {current ? (
-              <>
-                <p className="vat-current__rate">{bpsToPercent(current.rateBps)}</p>
-                <p className="payment-muted">
-                  {t('paymentSettings.vat.since', { date: current.validFrom })}
-                </p>
-                <p className="vat-current__note">
-                  {current.sourceNote ?? t('paymentSettings.vat.noNote')}
-                </p>
-              </>
-            ) : (
-              <p className="payment-muted">{t('paymentSettings.vat.notSet')}</p>
-            )}
-            {canUpdate ? (
-              <button
-                ref={openerRef}
-                type="button"
-                className="cortex-admin-btn cortex-admin-btn--primary"
-                onClick={() => setDialogOpen(true)}
-              >
-                {t('paymentSettings.vat.setRate')}
-              </button>
-            ) : (
-              <p className="payment-muted">{t('paymentSettings.vat.readOnly')}</p>
-            )}
-            {lastSet && (
-              <output className="payment-muted" aria-live="polite">
-                {lastSet}
-              </output>
-            )}
+            <div className="vat-current__info">
+              <h2 id="vat-current-title">{t('paymentSettings.vat.currentTitle')}</h2>
+              {current ? (
+                <>
+                  <p className="vat-current__rate">{bpsToPercent(current.rateBps)}</p>
+                  <p className="payment-muted">
+                    {t('paymentSettings.vat.since', { date: current.validFrom })}
+                  </p>
+                  <p className="vat-current__note">
+                    {current.sourceNote ?? t('paymentSettings.vat.noNote')}
+                  </p>
+                </>
+              ) : (
+                <p className="payment-muted">{t('paymentSettings.vat.notSet')}</p>
+              )}
+            </div>
+            <div className="vat-current__actions">
+              {canUpdate ? (
+                <button
+                  ref={openerRef}
+                  type="button"
+                  className="cortex-admin-btn cortex-admin-btn--primary"
+                  onClick={() => setDialogOpen(true)}
+                >
+                  {t('paymentSettings.vat.setRate')}
+                </button>
+              ) : (
+                <p className="payment-muted">{t('paymentSettings.vat.readOnly')}</p>
+              )}
+              {lastSet && (
+                <output className="payment-muted" aria-live="polite">
+                  {lastSet}
+                </output>
+              )}
+            </div>
           </section>
 
           <section aria-labelledby="vat-timeline-title" className="vat-timeline">

@@ -69,7 +69,9 @@
     "previewEmpty": "Nội dung xem trước hiện ở đây.",
     "noGroups": "Chưa có chủ đề nào — tạo chủ đề trước khi viết bài.",
     "toGroups": "Đến trang Chủ đề",
-    "notFound": "Bài viết này không còn tồn tại."
+    "notFound": "Bài viết này không còn tồn tại.",
+    "readOnly": "Bạn chỉ có thể xem bài viết này, không thể sửa.",
+    "createForbidden": "Bạn không có quyền tạo bài hướng dẫn mới."
   },
   "groups": {
     "eyebrow": "Hỗ trợ",
@@ -94,7 +96,8 @@
     "renamed": "Đã đổi tên thành {{name}}",
     "movedUp": "Đã chuyển {{name}} lên vị trí {{position}}",
     "movedDown": "Đã chuyển {{name}} xuống vị trí {{position}}",
-    "deleted": "Đã xoá chủ đề {{name}}"
+    "deleted": "Đã xoá chủ đề {{name}}",
+    "readOnly": "Bạn chỉ có thể xem danh sách chủ đề, không thể thay đổi."
   },
   "settings": {
     "eyebrow": "Hỗ trợ",
@@ -106,7 +109,8 @@
     "changedBy": "{{state}} bởi {{email}} lúc {{at}}",
     "changedAt": "{{state}} lúc {{at}}",
     "envDisabled": "Đang tắt bởi cấu hình máy chủ",
-    "ceilingReached": "Tạm dừng: đã đạt giới hạn {{ceiling}} câu hôm nay"
+    "ceilingReached": "Tạm dừng: đã đạt giới hạn {{ceiling}} câu hôm nay",
+    "readOnly": "Bạn chỉ có thể xem cài đặt trợ lý, không thể thay đổi."
   },
   "requests": {
     "inboxTitle": "Yêu cầu hỗ trợ",
@@ -141,6 +145,8 @@
     "searchPlaceholder": "Tiêu đề hoặc số yêu cầu",
     "clearSearch": "Xoá tìm kiếm",
     "clearFilters": "Bỏ tất cả bộ lọc",
+    "moreFilters": "Bộ lọc khác",
+    "moreFiltersCount": "Bộ lọc khác ({{count}})",
     "withCount": "{{label}} ({{n}})",
     "allAssignees": "Tất cả người phụ trách",
     "assignedToMe": "Giao cho tôi",

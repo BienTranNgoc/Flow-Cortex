@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PageHeading } from '../../app/PageHeading';
 import { can } from '../../app/permissions';
 import { usePageTitle } from '../../app/usePageTitle';
 import { activeLocale } from '../../lib/i18n';
@@ -40,7 +41,7 @@ function isStale(error: unknown): boolean {
 }
 
 function isSourceLocale(value: string | null): value is SourceLocale {
-  return SOURCE_LOCALES.some((locale) => locale === value);
+  return value !== null && (SOURCE_LOCALES as readonly string[]).includes(value);
 }
 
 function StatusBlock({ view }: Readonly<{ view: AdminOnboardingSample }>) {
@@ -245,12 +246,22 @@ function TranslationField(props: Readonly<TranslationFieldProps>) {
   const inputId = useId();
   const stale = isStale(error);
   const serverErrors = fieldErrors(error);
-  const message = stale
-    ? undefined
-    : (serverErrors.input ??
-      serverErrors.locale ??
-      (error ? ((error instanceof ApiError && error.problem?.detail) || t('onboarding.common.saveFailed')) : undefined));
+  let message: string | undefined;
+  if (!stale) {
+    const fallbackError =
+      error instanceof ApiError && error.problem?.detail
+        ? error.problem.detail
+        : t('onboarding.common.saveFailed');
+    message = serverErrors.input ?? serverErrors.locale ?? (error ? fallbackError : undefined);
+  }
   const language = t(`onboarding.locale.${locale}`, { defaultValue: locale });
+  const describedBy = [
+    `${inputId}-hint`,
+    message ? `${inputId}-error` : undefined,
+    stale ? `${inputId}-stale` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className="onboarding-sample-translation">
@@ -264,7 +275,7 @@ function TranslationField(props: Readonly<TranslationFieldProps>) {
           lang={locale}
           readOnly={!canUpdate}
           aria-invalid={message ? true : undefined}
-          aria-describedby={`${inputId}-hint${message ? ` ${inputId}-error` : ''}${stale ? ` ${inputId}-stale` : ''}`}
+          aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
         />
         <small id={`${inputId}-hint`} className="onboarding-sample-hint">
@@ -339,13 +350,11 @@ export function OnboardingSamplePage() {
 
   return (
     <main>
-      <div className="cortex-admin-page-heading">
-        <div>
-          <p className="cortex-admin-eyebrow">{t('onboarding.eyebrow')}</p>
-          <h1>{t('onboarding.title')}</h1>
-          <p className="cortex-admin-page-description">{t('onboarding.description')}</p>
-        </div>
-      </div>
+      <PageHeading
+        eyebrow={t('onboarding.eyebrow')}
+        title={t('onboarding.title')}
+        description={t('onboarding.description')}
+      />
 
       {sampleQuery.isPending && (
         <div className="onboarding-sample-loading">

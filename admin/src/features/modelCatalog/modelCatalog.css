@@ -25,6 +25,7 @@
   }
 
   .model-catalog-page .cortex-admin-page-heading {
+    flex: none;
     margin-bottom: 0.75rem;
   }
 
@@ -37,37 +38,31 @@
 
 .model-catalog-tabs {
   display: flex;
-  gap: 0.25rem;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 0 0.75rem;
   border-bottom: 1px solid var(--admin-card-edge);
   margin-bottom: 0.75rem;
-  overflow-x: auto;
 }
 
 .model-catalog-tab-button {
   min-height: var(--admin-hit-min);
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface);
   color: var(--admin-ink-3);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    color var(--dur-quick) var(--ease-standard),
-    background var(--dur-quick) var(--ease-standard);
 }
 
 .model-catalog-tab-button[aria-selected='true'] {
+  background: var(--admin-chrome-active);
+  border-color: var(--admin-primary);
   color: var(--admin-primary);
-  border-bottom-color: var(--admin-primary);
-}
-
-.model-catalog-tab-button:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: -2px;
-  border-radius: var(--radius-sm);
 }
 
 @media (hover: hover) {
@@ -268,10 +263,4 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .model-catalog-tab-button {
-    transition: none;
-  }
 }

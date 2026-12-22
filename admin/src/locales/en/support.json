@@ -69,7 +69,9 @@
     "previewEmpty": "The preview appears here.",
     "noGroups": "There are no topics yet — create a topic before writing an article.",
     "toGroups": "Go to Topics",
-    "notFound": "This article no longer exists."
+    "notFound": "This article no longer exists.",
+    "readOnly": "You can read this article but not change it.",
+    "createForbidden": "You do not have permission to create guide articles."
   },
   "groups": {
     "eyebrow": "Support",
@@ -94,7 +96,8 @@
     "renamed": "Renamed to {{name}}",
     "movedUp": "Moved {{name}} up to position {{position}}",
     "movedDown": "Moved {{name}} down to position {{position}}",
-    "deleted": "Deleted topic {{name}}"
+    "deleted": "Deleted topic {{name}}",
+    "readOnly": "You can view topics but not change them."
   },
   "settings": {
     "eyebrow": "Support",
@@ -106,7 +109,8 @@
     "changedBy": "{{state}} by {{email}} at {{at}}",
     "changedAt": "{{state}} at {{at}}",
     "envDisabled": "Turned off by the server configuration",
-    "ceilingReached": "Paused: today's limit of {{ceiling}} questions was reached"
+    "ceilingReached": "Paused: today's limit of {{ceiling}} questions was reached",
+    "readOnly": "You can view assistant settings but not change them."
   },
   "requests": {
     "inboxTitle": "Support requests",
@@ -141,6 +145,8 @@
     "searchPlaceholder": "Subject or request number",
     "clearSearch": "Clear search",
     "clearFilters": "Clear filters",
+    "moreFilters": "More filters",
+    "moreFiltersCount": "More filters ({{count}})",
     "withCount": "{{label}} ({{n}})",
     "allAssignees": "All assignees",
     "assignedToMe": "Assigned to me",
