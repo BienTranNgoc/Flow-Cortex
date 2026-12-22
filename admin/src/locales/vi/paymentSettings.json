@@ -137,6 +137,8 @@
     "emptyTitle": "Chưa có thay đổi nào",
     "emptyDescription": "Chưa có cài đặt thanh toán nào được thay đổi.",
     "emptyFilteredDescription": "Cài đặt này chưa được thay đổi.",
+    "noun_one": "thay đổi",
+    "noun_other": "thay đổi",
     "pageOf": "Trang {{page}} / {{pages}}",
     "previous": "Trước",
     "next": "Sau",

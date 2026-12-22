@@ -3,12 +3,12 @@
   align-items: center;
   gap: 0.45rem;
   height: 34px;
-  padding-inline: 0.75rem;
+  padding-inline: var(--sp-3);
   border: 1px solid var(--line-3);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-pill);
   background: var(--paper);
   color: var(--ink);
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-decoration: none;

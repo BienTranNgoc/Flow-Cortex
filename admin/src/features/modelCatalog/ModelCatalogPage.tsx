@@ -2,6 +2,7 @@ import type { CatalogCapabilityList } from '@flow-cortex/api-client';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Pager } from '../../app/AdminList';
 import { EmptyState } from '../../app/EmptyState';
 import { PageHeading } from '../../app/PageHeading';
 import { StatusPill } from '../../app/StatusPill';
@@ -14,16 +15,17 @@ import './modelCatalog.css';
 
 type TabId = 'capabilities' | 'descriptors';
 const TABS: readonly TabId[] = ['capabilities', 'descriptors'];
+const PAGE_SIZE = 10;
 
 /** The server's `uncatalogued` list: registered engine types that have no catalog row yet. */
 function UncataloguedNotice({ keys }: Readonly<{ keys: readonly string[] }>) {
   const { t } = useTranslation();
   if (keys.length === 0) return null;
   return (
-    <div className="cortex-admin-disabled-banner" role="status">
+    <output className="cortex-admin-disabled-banner">
       <strong>{t('modelCatalog.capabilities.uncatalogued.title', { count: keys.length })}</strong>{' '}
       {t('modelCatalog.capabilities.uncatalogued.body')} <code>{keys.join(', ')}</code>
-    </div>
+    </output>
   );
 }
 
@@ -39,6 +41,11 @@ function CapabilitiesTab({
   onRetry: () => void;
 }>) {
   const { t } = useTranslation();
+  const [page, setPage] = useState(0);
+  const allRows = list?.capabilities ?? [];
+  const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const visibleRows = allRows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const columns = {
     capability: t('modelCatalog.capabilities.columns.capability'),
     category: t('modelCatalog.capabilities.columns.category'),
@@ -88,7 +95,7 @@ function CapabilitiesTab({
               </tr>
             </thead>
             <tbody>
-              {list.capabilities.map((row) => (
+              {visibleRows.map((row) => (
                 <tr key={row.capability}>
                   <td data-label={columns.capability}>
                     <Link
@@ -135,6 +142,15 @@ function CapabilitiesTab({
           </table>
         </TableRegion>
       )}
+      {allRows.length > 0 && (
+        <Pager
+          page={safePage}
+          size={PAGE_SIZE}
+          total={allRows.length}
+          nounKey="modelCatalog.capabilities.noun"
+          onPageChange={setPage}
+        />
+      )}
     </section>
   );
 }
@@ -150,19 +166,21 @@ export function ModelCatalogPage() {
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const target =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? TABS.length - 1
-          : step === undefined
-            ? undefined
-            : (index + step + TABS.length) % TABS.length;
+    let target: number | undefined;
+    if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = TABS.length - 1;
+    } else if (step !== undefined) {
+      target = (index + step + TABS.length) % TABS.length;
+    }
     if (target === undefined) return;
     event.preventDefault();
     const next = TABS[target]!;
     setActive(next);
-    tabRefs.current[next]?.focus();
+    const nextTab = tabRefs.current[next];
+    nextTab?.focus();
+    nextTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   return (

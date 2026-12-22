@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AdminList } from '../../../app/AdminList';
+import { can } from '../../../app/permissions';
 import { usePageTitle } from '../../../app/usePageTitle';
+import { useMeQuery } from '../../auth/useAuth';
 import { RequestTime } from '../requests/RequestTime';
 import './kb.css';
 import { useArticlesQuery } from './useKnowledgeBase';
@@ -15,6 +17,7 @@ export function ArticlesPage() {
   const { t } = useTranslation();
   usePageTitle(t('support.articles.title'));
   const [status, setStatus] = useState<AdminSupportKbArticleSummaryStatus | ''>('');
+  const canManage = can(useMeQuery().data, 'content.help_article.manage');
   const query = useArticlesQuery(status);
   const featuredCount = query.data?.publishedFeaturedCount;
   const statusLabel = (value: string) =>
@@ -30,9 +33,11 @@ export function ArticlesPage() {
           <h1>{t('support.articles.title')}</h1>
           <p className="cortex-admin-page-description">{t('support.articles.description')}</p>
         </div>
-        <Link className="support-link-button" to="/support/articles/new">
-          {t('support.articles.newArticle')}
-        </Link>
+        {canManage && (
+          <Link className="support-link-button" to="/support/articles/new">
+            {t('support.articles.newArticle')}
+          </Link>
+        )}
       </div>
 
       {featuredCount !== undefined && featuredCount < FEATURED_SLOTS && (

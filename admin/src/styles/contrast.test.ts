@@ -67,7 +67,7 @@ function flatten(scheme: Scheme, name: string, base: string): string {
   return overlay && pct ? mix(token(scheme, overlay), base, Number(pct)) : value;
 }
 
-const surfaces = ['paper', 'paper-2', 'paper-3', 'chrome-hover', 'chrome-active'];
+const surfaces = ['paper', 'paper-2', 'paper-3', 'card-surface', 'chrome-hover', 'chrome-active'];
 
 const textPairs: [string, string][] = [
   ...['ink', 'ink-3'].flatMap((text) => surfaces.map((s): [string, string] => [text, s])),

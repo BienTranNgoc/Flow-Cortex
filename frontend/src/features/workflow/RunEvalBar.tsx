@@ -1,4 +1,5 @@
 import type { RunFeedbackRequestVerdict, RunFeedbackResponse } from '@flow-cortex/api-client';
+import { ThumbsUp } from '@phosphor-icons/react/dist/csr/ThumbsUp';
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RunEvalDialog } from './RunEvalDialog';
@@ -23,12 +24,7 @@ function Thumb({ verdict, label, compact, buttonRef, onPress }: Readonly<ThumbPr
       aria-haspopup="dialog"
       onClick={onPress}
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-        <path
-          fill="currentColor"
-          d="M1 21h4V9H1v12Zm22-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L14.2 1 7.6 7.6C7.2 7.9 7 8.4 7 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2Z"
-        />
-      </svg>
+      <ThumbsUp size={20} weight="regular" aria-hidden="true" />
       {!compact && <span>{label}</span>}
     </button>
   );

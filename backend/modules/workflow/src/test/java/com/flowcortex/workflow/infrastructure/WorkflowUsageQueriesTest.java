@@ -62,7 +62,7 @@ class WorkflowUsageQueriesTest {
         });
 
         List<WorkflowUsageQueries.WorkflowRow> rows = queries.pageWorkflows(
-                new AdminWorkflowFilter("published", "100%_\\x"), 2, 25);
+                new AdminWorkflowFilter("published", "100%_\\x", false), 2, 25, Instant.EPOCH);
 
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).createdAt()).isEqualTo(created);
@@ -80,8 +80,8 @@ class WorkflowUsageQueriesTest {
         when(jdbc.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Long.class)))
                 .thenReturn(9L, null);
 
-        assertThat(queries.countWorkflows(new AdminWorkflowFilter(null, null))).isEqualTo(9L);
-        assertThat(queries.countWorkflows(new AdminWorkflowFilter("draft", null))).isZero();
+        assertThat(queries.countWorkflows(new AdminWorkflowFilter(null, null, false))).isEqualTo(9L);
+        assertThat(queries.countWorkflows(new AdminWorkflowFilter("draft", null, false))).isZero();
     }
 
     @Test

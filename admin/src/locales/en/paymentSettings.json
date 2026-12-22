@@ -137,6 +137,8 @@
     "emptyTitle": "No changes yet",
     "emptyDescription": "No payment setting has been changed.",
     "emptyFilteredDescription": "This setting has not been changed.",
+    "noun_one": "change",
+    "noun_other": "changes",
     "pageOf": "Page {{page}} of {{pages}}",
     "previous": "Previous",
     "next": "Next",

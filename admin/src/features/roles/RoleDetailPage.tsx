@@ -1,5 +1,6 @@
 import { ApiError, type PermissionCatalogEntry, type RoleResponse } from '@flow-cortex/api-client';
 import { ArrowLeft } from '@phosphor-icons/react';
+import type { TFunction } from 'i18next';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -166,6 +167,98 @@ interface RoleEditorProps {
   readonly onReload: () => Promise<void>;
 }
 
+function roleNote(
+  t: TFunction,
+  flags: { superAdmin: boolean; endUser: boolean; canManage: boolean; system: boolean },
+): string | undefined {
+  if (flags.superAdmin) return t('roles.detail.notes.superAdmin');
+  if (flags.endUser) return t('roles.detail.notes.endUser');
+  if (!flags.canManage) return t('roles.detail.notes.readOnly');
+  if (flags.system) return t('roles.detail.notes.system');
+  return undefined;
+}
+
+function roleSubmitLabel(t: TFunction, isNew: boolean, saving: boolean): string {
+  if (isNew) {
+    return t(saving ? 'roles.detail.actions.creating' : 'roles.detail.actions.create');
+  }
+  return t(saving ? 'roles.detail.actions.saving' : 'roles.detail.actions.save');
+}
+
+function validateRoleFields(
+  t: TFunction,
+  textEditable: boolean,
+  trimmedName: string,
+  trimmedDescription: string,
+): FieldErrors {
+  const errors: { name?: string; description?: string } = {};
+  if (!textEditable) return errors;
+  if (trimmedName === '') {
+    errors.name = t('roles.detail.errors.nameRequired');
+  } else if (trimmedName.length > NAME_MAX) {
+    errors.name = t('roles.detail.errors.nameTooLong', { max: NAME_MAX });
+  }
+  if (trimmedDescription.length > DESCRIPTION_MAX) {
+    errors.description = t('roles.detail.errors.descriptionTooLong', { max: DESCRIPTION_MAX });
+  }
+  return errors;
+}
+
+type SaveStage = 'create' | 'permissions' | 'rename';
+
+function formatRoleNotice(t: TFunction, notice: Notice | null): string | null {
+  if (!notice) return null;
+  if (notice.kind === 'created') return t('roles.detail.notice.created', { name: notice.name });
+  if (notice.kind === 'renamed') return t('roles.detail.notice.renamed', { name: notice.name });
+  return t('roles.detail.notice.saved', { name: notice.name, count: notice.count });
+}
+
+function isRoleDirty(
+  isNew: boolean,
+  trimmedName: string,
+  trimmedDescription: string,
+  keysSize: number,
+  textChanged: boolean,
+  keysChanged: boolean,
+): boolean {
+  if (isNew) return trimmedName !== '' || trimmedDescription !== '' || keysSize > 0;
+  return textChanged || keysChanged;
+}
+
+function classifyRoleApiError(
+  t: TFunction,
+  error: unknown,
+  stage: SaveStage,
+): { problem: SaveProblem; fields?: FieldErrors } {
+  if (!(error instanceof ApiError)) {
+    return { problem: { kind: 'error', message: t('roles.detail.errors.generic') } };
+  }
+  const { status, problem: body } = error;
+  if (stage === 'permissions' && status === 409) {
+    return { problem: { kind: 'stale' } };
+  }
+  if (status === 422) {
+    return {
+      problem: {
+        kind: 'refused',
+        message: body?.detail ?? t('roles.detail.errors.generic'),
+        entries: Object.entries(body?.errors ?? {}),
+      },
+    };
+  }
+  if (status === 400 && body?.errors) {
+    const fields: FieldErrors = {
+      ...(body.errors.name ? { name: body.errors.name } : {}),
+      ...(body.errors.description ? { description: body.errors.description } : {}),
+    };
+    return {
+      problem: { kind: 'error', message: body.detail ?? t('roles.detail.errors.generic') },
+      fields,
+    };
+  }
+  return { problem: { kind: 'error', message: body?.detail ?? t('roles.detail.errors.generic') } };
+}
+
 function RoleEditor({
   role,
   catalog,
@@ -213,20 +306,18 @@ function RoleEditor({
   const textChanged =
     textEditable && (trimmedName !== baseline.name || trimmedDescription !== baseline.description);
   const keysChanged = keysEditable && !sameKeys(keys, baseline.keys);
-  const dirty = isNew
-    ? trimmedName !== '' || trimmedDescription !== '' || keys.size > 0
-    : textChanged || keysChanged;
+  const dirty = isRoleDirty(
+    isNew,
+    trimmedName,
+    trimmedDescription,
+    keys.size,
+    textChanged,
+    keysChanged,
+  );
   useLeaveGuard(canManage && dirty && !left, t('roles.detail.leaveConfirm'));
 
   const validate = (): boolean => {
-    const errors: { name?: string; description?: string } = {};
-    if (textEditable) {
-      if (trimmedName === '') errors.name = t('roles.detail.errors.nameRequired');
-      else if (trimmedName.length > NAME_MAX)
-        errors.name = t('roles.detail.errors.nameTooLong', { max: NAME_MAX });
-      if (trimmedDescription.length > DESCRIPTION_MAX)
-        errors.description = t('roles.detail.errors.descriptionTooLong', { max: DESCRIPTION_MAX });
-    }
+    const errors = validateRoleFields(t, textEditable, trimmedName, trimmedDescription);
     setFieldErrors(errors);
     if (errors.name || errors.description) return false;
     const missing = missingViewFeatures(catalog, keys);
@@ -240,28 +331,10 @@ function RoleEditor({
     return true;
   };
 
-  const classify = (error: unknown, stage: 'create' | 'permissions' | 'rename'): SaveProblem => {
-    if (!(error instanceof ApiError)) {
-      return { kind: 'error', message: t('roles.detail.errors.generic') };
-    }
-    const { status, problem: body } = error;
-    if (stage === 'permissions' && status === 409) {
-      return { kind: 'stale' };
-    }
-    if (status === 422) {
-      return {
-        kind: 'refused',
-        message: body?.detail ?? t('roles.detail.errors.generic'),
-        entries: Object.entries(body?.errors ?? {}),
-      };
-    }
-    if (status === 400 && body?.errors) {
-      setFieldErrors({
-        ...(body.errors.name ? { name: body.errors.name } : {}),
-        ...(body.errors.description ? { description: body.errors.description } : {}),
-      });
-    }
-    return { kind: 'error', message: body?.detail ?? t('roles.detail.errors.generic') };
+  const classify = (error: unknown, stage: SaveStage): SaveProblem => {
+    const classified = classifyRoleApiError(t, error, stage);
+    if (classified.fields) setFieldErrors(classified.fields);
+    return classified.problem;
   };
 
   const save = async () => {
@@ -271,7 +344,7 @@ function RoleEditor({
     if (!validate()) return;
     const sortedKeys = [...keys].sort((a, b) => a.localeCompare(b));
     setSaving(true);
-    let stage: 'create' | 'permissions' | 'rename' = 'create';
+    let stage: SaveStage = 'create';
     let permissionsSaved = false;
     try {
       if (isNew) {
@@ -354,27 +427,9 @@ function RoleEditor({
     await onReload();
   };
 
-  const noticeText =
-    notice &&
-    {
-      created: () => t('roles.detail.notice.created', { name: notice.name }),
-      saved: () =>
-        t('roles.detail.notice.saved', {
-          name: notice.name,
-          count: notice.kind === 'saved' ? notice.count : 0,
-        }),
-      renamed: () => t('roles.detail.notice.renamed', { name: notice.name }),
-    }[notice.kind]();
+  const noticeText = formatRoleNotice(t, notice);
 
-  const note = superAdmin
-    ? t('roles.detail.notes.superAdmin')
-    : endUser
-      ? t('roles.detail.notes.endUser')
-      : !canManage
-        ? t('roles.detail.notes.readOnly')
-        : system
-          ? t('roles.detail.notes.system')
-          : undefined;
+  const note = roleNote(t, { superAdmin, endUser, canManage, system });
 
   return (
     <div className="roles-page roles-detail">
@@ -397,9 +452,9 @@ function RoleEditor({
       {canManage && <RbacRuntimeNotice runtime={runtime} />}
       {note && <p className="roles-detail__note">{note}</p>}
       {noticeText && (
-        <p role="status" className="cortex-admin-form-success">
+        <output className="cortex-admin-form-success">
           {noticeText}
-        </p>
+        </output>
       )}
       {refreshFailed && (
         <div className="cortex-admin-error roles-detail__banner" role="alert">
@@ -501,9 +556,7 @@ function RoleEditor({
               className="cortex-admin-btn cortex-admin-btn--primary"
               disabled={!editable || saving || (!isNew && !dirty)}
             >
-              {isNew
-                ? t(saving ? 'roles.detail.actions.creating' : 'roles.detail.actions.create')
-                : t(saving ? 'roles.detail.actions.saving' : 'roles.detail.actions.save')}
+              {roleSubmitLabel(t, isNew, saving)}
             </button>
             {role && !system && (
               <button

@@ -359,6 +359,12 @@ services:
       # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_TEXT_TIMEOUT:
+      # The embedding model for CV job recommendations (ollama/<tag> embeds on Ollama), its call timeout, and the
+      # job-feed sync's embed budget and strong-match threshold; unset leaves the yml defaults.
+      FLOWCORTEX_EMBEDDING_MODEL:
+      FLOWCORTEX_EMBEDDING_TIMEOUT:
+      FLOWCORTEX_CVCHECK_EMBED_BUDGET:
+      FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:
       # The local TTS service (profile local-tts) for the dub-speech slot (a model id starting tts/): off while
       # the base URL is empty. The dub voice and speech-slot variables have no value here either.
       TTS_BASE_URL: ${TTS_BASE_URL:-}

@@ -8,16 +8,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  padding-bottom: 0.75rem;
   margin-bottom: 1rem;
   border-bottom: 1px solid var(--admin-card-edge);
 }
 
 .payment-tab {
   min-height: var(--admin-control-h);
-  padding: 0.35rem 1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface);
   color: var(--admin-ink-3);
   font: inherit;
   font-weight: 600;
@@ -29,18 +30,13 @@
   background: var(--admin-chrome-hover);
 }
 
-.payment-tab:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: -2px;
-}
-
 .payment-tab[aria-selected='true'] {
-  border-bottom-color: var(--admin-primary);
-  color: var(--admin-ink);
+  background: var(--admin-chrome-active);
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
 }
 
 .payment-group {
-  max-width: 48rem;
   margin-bottom: 1.5rem;
 }
 
@@ -191,14 +187,6 @@
   overflow-wrap: anywhere;
 }
 
-.payment-history__pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
 .vat-tab {
   display: flex;
   flex-direction: column;
@@ -210,8 +198,23 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.vat-current__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.5rem;
-  max-width: 48rem;
+  min-width: 0;
+}
+
+.vat-current__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  flex: none;
 }
 
 .vat-current h2,
@@ -247,7 +250,24 @@
   font-weight: 600;
 }
 
+.vat-timeline td:nth-child(1),
+.vat-timeline td:nth-child(2),
+.vat-timeline td:nth-child(3) {
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
+  .vat-current {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .vat-current__actions {
+    align-items: flex-end;
+  }
+
   .payment-row__head {
     flex-direction: row;
     align-items: flex-start;

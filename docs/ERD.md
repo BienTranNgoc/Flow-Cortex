@@ -963,10 +963,11 @@ erDiagram
     timestamptz published_at "NULL"
     timestamptz synced_at "DEFAULT now(), INDEX (synced_at DESC)"
     real_array embedding "REAL[], NULL"
+    varchar embedding_model "VARCHAR(64), NULL"
   }
 ```
 
-Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector 768 chiều cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm.
+Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm (768 chiều với `gemini-embedding-001`, 1024 với `ollama/bge-m3`). Cột `embedding_model` ghi model đã tạo vector; vector và model luôn được ghi cùng nhau, và vector của model khác model đang cấu hình bị bỏ qua cho tới khi job đồng bộ nhúng lại.
 
 ## Các bảng dự kiến
 

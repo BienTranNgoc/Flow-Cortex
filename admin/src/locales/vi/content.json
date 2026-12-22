@@ -46,7 +46,13 @@
     "columns": {
       "document": "Tài liệu",
       "draft": "Bản nháp",
-      "published": "Đã xuất bản"
+      "published": "Đã xuất bản",
+      "status": "Trạng thái"
+    },
+    "status": {
+      "unpublished": "Chưa xuất bản",
+      "draftAhead": "Có nháp mới",
+      "synced": "Đã đồng bộ"
     },
     "version": "Phiên bản {{version}}",
     "noDraft": "Chưa có bản nháp",
@@ -181,7 +187,7 @@
       "video": "Video"
     },
     "upload": {
-      "label": "Tải lên ảnh hoặc video",
+      "button": "+ Tải tệp lên",
       "progress": "Đang tải lên {{name}} — {{percent}}%",
       "progressLabel": "Tiến độ tải lên {{name}}"
     },

@@ -14,6 +14,8 @@
     "empty": "Chưa có năng lực nào trong danh mục.",
     "emptyHint": "Năng lực được thêm theo từng bản phát hành, mỗi loại bước mà công cụ chạy có một dòng.",
     "tableLabel": "Bảng năng lực",
+    "noun_one": "năng lực",
+    "noun_other": "năng lực",
     "uncatalogued": {
       "title_one": "{{count}} loại bước chưa có dòng trong danh mục:",
       "title_other": "{{count}} loại bước chưa có dòng trong danh mục:",
@@ -40,6 +42,8 @@
     "intro": "Thông tin nền tảng cung cấp sẵn cho từng mô hình đã biết. Thông tin này đổi theo bản phát hành, không đổi tại đây.",
     "empty": "Chưa có mô tả mô hình nào được cung cấp.",
     "tableLabel": "Bảng mô tả mô hình",
+    "noun_one": "mô tả",
+    "noun_other": "mô tả",
     "columns": {
       "id": "Mã mô hình",
       "provider": "Nhà cung cấp",

@@ -12,6 +12,7 @@ final class CvRagRetriever {
 
     static final String TASK_DOCUMENT = "RETRIEVAL_DOCUMENT";
     static final String TASK_QUERY = "RETRIEVAL_QUERY";
+    /** The default strong-match threshold, tuned for Gemini; {@code flowcortex.cvcheck.semantic-match-threshold}. */
     static final double SEMANTIC_MATCH_THRESHOLD = 0.65;
     static final int MIN_SEMANTIC_MATCHES = 3;
 
@@ -88,6 +89,7 @@ final class CvRagRetriever {
     static List<ScoredJob> rank(
             List<JobPosting> postings,
             float[] queryEmbedding,
+            String embeddingModel,
             String role,
             String level,
             List<String> skills,
@@ -102,15 +104,16 @@ final class CvRagRetriever {
         for (JobPosting job : postings) {
             String key = job.source() + "::" + job.externalId();
             JobPosting prev = unique.get(key);
-            if (prev == null || (prev.embedding() == null && job.embedding() != null)) {
+            if (prev == null
+                    || (usableVector(prev, embeddingModel) == null && usableVector(job, embeddingModel) != null)) {
                 unique.put(key, job);
             }
         }
 
         boolean hasQueryVector = queryEmbedding != null && queryEmbedding.length > 0;
         return unique.values().stream()
-                .map(job -> scoreOne(job, queryEmbedding, hasQueryVector, roleTokens, levelLower, skills,
-                        lowerSkills, locationTokens))
+                .map(job -> scoreOne(job, usableVector(job, embeddingModel), queryEmbedding, hasQueryVector,
+                        roleTokens, levelLower, skills, lowerSkills, locationTokens))
                 .sorted(Comparator.comparingDouble(ScoredJob::hybridScore)
                         .thenComparingInt(ScoredJob::lexicalScore)
                         .reversed())
@@ -118,15 +121,24 @@ final class CvRagRetriever {
                 .toList();
     }
 
-    static boolean hasStrongSemanticMatches(List<ScoredJob> ranked) {
+    static boolean hasStrongSemanticMatches(List<ScoredJob> ranked, double threshold) {
         long strongCount = ranked.stream()
-                .filter(s -> s.semanticScore() >= SEMANTIC_MATCH_THRESHOLD)
+                .filter(s -> s.semanticScore() >= threshold)
                 .count();
         return strongCount >= MIN_SEMANTIC_MATCHES;
     }
 
+    /**
+     * The posting's vector when the configured model made it, else null: a vector of another model, or one with
+     * no model, lives in another space and is never compared with the query vector.
+     */
+    private static float[] usableVector(JobPosting job, String embeddingModel) {
+        return embeddingModel != null && embeddingModel.equals(job.embeddingModel()) ? job.embedding() : null;
+    }
+
     private static ScoredJob scoreOne(
             JobPosting job,
+            float[] jobEmbedding,
             float[] queryEmbedding,
             boolean hasQueryVector,
             List<String> roleTokens,
@@ -174,8 +186,8 @@ final class CvRagRetriever {
 
         double semantic = 0.0;
         double hybrid;
-        if (hasQueryVector && job.embedding() != null) {
-            semantic = Math.max(0.0, cosineSimilarity(queryEmbedding, job.embedding()));
+        if (hasQueryVector && jobEmbedding != null) {
+            semantic = Math.max(0.0, cosineSimilarity(queryEmbedding, jobEmbedding));
             hybrid = WEIGHT_SEMANTIC * semantic + WEIGHT_LOCATION * locScore + WEIGHT_KEYWORD * kwScore;
         } else {
             hybrid = 0.30 * locScore + 0.70 * kwScore;

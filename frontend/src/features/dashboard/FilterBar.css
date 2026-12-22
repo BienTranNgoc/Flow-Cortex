@@ -11,10 +11,10 @@
 .dashboard-filter__chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sp-2);
   padding: 0.35rem 0.85rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-3);
   font-size: 0.82rem;
@@ -46,8 +46,8 @@
   min-width: 22px;
   padding: 0 0.4rem;
   height: 20px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink-5) 25%, transparent);
+  border-radius: var(--radius-pill);
+  background: var(--paper-3);
   color: var(--ink-2);
   font-size: 0.7rem;
   font-weight: 700;

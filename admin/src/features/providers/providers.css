@@ -18,13 +18,14 @@
   margin-bottom: 0.25rem;
 }
 
-/* Wide screens: the page itself stays put and the table region (or the cards) is the one vertical scroller. */
+/* Wide screens: lock height only for the table tab so the table region is the one vertical scroller; cards scroll naturally with the page. */
 @media (min-width: 1024px) {
-  .providers-page {
-    height: calc(100svh - 3.5rem - 2 * clamp(1rem, 2.4vw, 2rem));
+  .providers-page:has(.cortex-admin-table-wrapper) {
+    height: calc(100svh - var(--admin-topbar-h) - 2 * var(--admin-content-pad));
   }
 
   .providers-page .cortex-admin-page-heading {
+    flex: none;
     margin-bottom: 0.75rem;
   }
 
@@ -33,45 +34,35 @@
     min-height: 0;
     overflow: auto;
   }
-
-  .providers-panel > .providers-tab:has(.providers-category) {
-    overflow-y: auto;
-  }
 }
 
 .providers-tabs {
   display: flex;
-  gap: 0.25rem;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 0 0.75rem;
   border-bottom: 1px solid var(--admin-card-edge);
   margin-bottom: 0.75rem;
-  overflow-x: auto;
 }
 
 .providers-tab-button {
   min-height: var(--admin-hit-min);
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface);
   color: var(--admin-ink-3);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    color var(--dur-quick) var(--ease-standard),
-    background var(--dur-quick) var(--ease-standard);
 }
 
 .providers-tab-button[aria-selected='true'] {
+  background: var(--admin-chrome-active);
+  border-color: var(--admin-primary);
   color: var(--admin-primary);
-  border-bottom-color: var(--admin-primary);
-}
-
-.providers-tab-button:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: -2px;
-  border-radius: var(--radius-sm);
 }
 
 @media (hover: hover) {
@@ -159,6 +150,7 @@
 .providers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
   gap: 1rem;
 }
 
@@ -204,10 +196,18 @@
   margin-top: 0.25rem;
 }
 
+.providers-slot {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-paper);
+}
+
 .providers-slot__name {
-  margin: 0 0 0.25rem;
+  margin: 0 0 0.35rem;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--admin-ink-3);
 }
 
 .providers-slot__models {
@@ -283,10 +283,4 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .providers-tab-button {
-    transition: none;
-  }
 }

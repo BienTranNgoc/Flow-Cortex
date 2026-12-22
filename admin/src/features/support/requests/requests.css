@@ -18,6 +18,14 @@
   flex-wrap: wrap;
 }
 
+.request-more-filters-toggle {
+  display: none;
+}
+
+.request-secondary-filters {
+  display: contents;
+}
+
 /*
  * A select is as wide as its longest option and never shrinks, so a label is never cut: the row
  * wraps instead. The search box keeps room for its placeholder and takes what is left.
@@ -298,6 +306,22 @@
     align-items: stretch;
   }
 
+  .request-more-filters-toggle {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  .request-secondary-filters {
+    display: none;
+  }
+
+  .request-secondary-filters--open {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
   .request-toolbar .cortex-admin-field,
   .request-toolbar .cortex-admin-btn,
   .request-bulk .cortex-admin-field,
@@ -332,6 +356,26 @@
   flex-direction: column;
   gap: 1.5rem;
   max-width: 56rem;
+}
+
+@media (min-width: 1024px) {
+  .request-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+    max-width: none;
+  }
+
+  .request-detail > .request-summary {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 1rem;
+  }
+
+  .request-detail > .request-section {
+    grid-column: 1;
+  }
 }
 
 .request-summary,

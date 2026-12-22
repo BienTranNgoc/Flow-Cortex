@@ -2,10 +2,14 @@ import { setToken, type AdminChatSettings } from '@flow-cortex/api-client';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../lib/i18n';
-import { renderRoute, settled, stubApi } from '../../test/fakeApi';
+import { ADMIN_ME, renderRoute, settled, staffMe, stubApi } from '../../test/fakeApi';
 import { ChatSettingsPage } from './ChatSettingsPage';
 
 const SETTINGS_PATH = '/api/v1/admin/chat/settings';
+const ME_PATH = '/api/v1/auth/me';
+
+const ADMIN_UPDATER = ADMIN_ME;
+const ADMIN_VIEWER = staffMe('OPERATION_MANAGER', ['platform.setting.view']);
 
 const SETTINGS: AdminChatSettings = {
   enabled: true,
@@ -30,6 +34,7 @@ afterEach(() => {
 describe('ChatSettingsPage', () => {
   it('switches chat off and shows who switched it and when', async () => {
     const calls = stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
       [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
       [`PUT ${SETTINGS_PATH}`]: {
         status: 200,
@@ -55,6 +60,7 @@ describe('ChatSettingsPage', () => {
 
   it('keeps focus on the switch and sends one change while the first is saving', async () => {
     const calls = stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
       [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
       [`PUT ${SETTINGS_PATH}`]: () => new Promise(() => {}),
     });
@@ -73,7 +79,10 @@ describe('ChatSettingsPage', () => {
   it('shows only the time when the author is not recorded', async () => {
     const withoutAuthor: Partial<AdminChatSettings> = { ...SETTINGS };
     delete withoutAuthor.updatedBy;
-    stubApi({ [`GET ${SETTINGS_PATH}`]: { status: 200, body: withoutAuthor } });
+    stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
+      [`GET ${SETTINGS_PATH}`]: { status: 200, body: withoutAuthor },
+    });
     const { queryClient } = renderSettings();
 
     expect(await screen.findByText('Turned on at 10/19/2026, 13:00')).toBeInTheDocument();
@@ -83,6 +92,7 @@ describe('ChatSettingsPage', () => {
 
   it('shows no last-change line when the switch was never touched', async () => {
     stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
       [`GET ${SETTINGS_PATH}`]: { status: 200, body: { enabled: true } satisfies AdminChatSettings },
     });
     const { queryClient } = renderSettings();
@@ -94,6 +104,7 @@ describe('ChatSettingsPage', () => {
 
   it('says so when saving fails', async () => {
     stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
       [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
       [`PUT ${SETTINGS_PATH}`]: { status: 400, body: { title: 'Bad request', status: 400 } },
     });
@@ -105,6 +116,24 @@ describe('ChatSettingsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Please try again.');
   });
 
+  it('shows read-only status without a switch when caller lacks platform.setting.update', async () => {
+    stubApi({
+      [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_VIEWER },
+      [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
+    });
+    const { queryClient } = renderSettings();
+
+    expect(
+      await screen.findByText('Turned on by admin@nodi.vn at 10/19/2026, 13:00'),
+    ).toBeInTheDocument();
+    await settled(queryClient);
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByText('Turned on')).toBeInTheDocument();
+    expect(
+      screen.getByText('Changing this setting needs the platform settings update permission.'),
+    ).toBeInTheDocument();
+  });
+
   describe('in Vietnamese', () => {
     beforeEach(async () => {
       await i18n.changeLanguage('vi');
@@ -114,7 +143,10 @@ describe('ChatSettingsPage', () => {
     });
 
     it('labels the switch and the last change in Vietnamese', async () => {
-      stubApi({ [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() } });
+      stubApi({
+        [`GET ${ME_PATH}`]: { status: 200, body: ADMIN_UPDATER },
+        [`GET ${SETTINGS_PATH}`]: { status: 200, body: settings() },
+      });
       renderSettings();
 
       expect(await screen.findByRole('switch', { name: 'Trò chuyện' })).toBeChecked();

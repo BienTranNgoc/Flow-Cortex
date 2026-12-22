@@ -20,7 +20,9 @@ import {
   USER_STATES,
   type UsersParams,
 } from './usersQueryParams';
+import { Pager } from '../../app/AdminList';
 import { usePageTitle } from '../../app/usePageTitle';
+import './users.css';
 import { PageHeading } from '../../app/PageHeading';
 import { MetricCard } from '../../app/MetricCard';
 import { EmptyState } from '../../app/EmptyState';
@@ -105,9 +107,6 @@ export function UsersPage() {
   const exportRefused = exportError instanceof ApiError && exportError.status === 422;
   const page = usersQuery.data;
   const stats = statsQuery.data;
-  const pages = page ? Math.max(1, Math.ceil(page.total / page.size), page.page + 1) : 1;
-  const hasPrevious = params.page > 0;
-  const hasNext = page !== undefined && params.page + 1 < pages;
   const filtered = isFiltered(params);
   const count = (value: number | undefined) =>
     value === undefined ? '—' : formatNumber(value, locale);
@@ -258,7 +257,7 @@ export function UsersPage() {
 
       {showCreateForm && (
         <form
-          className="cortex-admin-panel"
+          className="cortex-admin-panel cortex-admin-users__create-form"
           onSubmit={onCreate}
           noValidate
           aria-label={t('users.create.form')}
@@ -269,64 +268,68 @@ export function UsersPage() {
               <p>{t('users.create.hint')}</p>
             </div>
           </header>
-          <div className="cortex-admin-field">
-            <label htmlFor="new-user-email">{t('users.create.email')}</label>
-            <input id="new-user-email" type="email" autoComplete="off" {...register('email')} />
-            {errors.email?.message && (
-              <p className="cortex-admin-form-error" role="alert">
-                {t(errors.email.message)}
-              </p>
-            )}
-            {createError?.errors?.email && (
-              <p className="cortex-admin-form-error" role="alert">
-                {createError.errors.email}
-              </p>
-            )}
-          </div>
-          <div className="cortex-admin-field">
-            <label htmlFor="new-user-password">{t('users.create.password')}</label>
-            <input
-              id="new-user-password"
-              type="password"
-              autoComplete="new-password"
-              {...register('password')}
-            />
-            {errors.password?.message && (
-              <p className="cortex-admin-form-error" role="alert">
-                {t(errors.password.message)}
-              </p>
-            )}
-          </div>
-          <div className="cortex-admin-field">
-            <label htmlFor="new-user-name">{t('users.create.name')}</label>
-            <input id="new-user-name" {...register('name')} />
-            {errors.name?.message && (
-              <p className="cortex-admin-form-error" role="alert">
-                {t(errors.name.message)}
-              </p>
-            )}
-          </div>
-          <div className="cortex-admin-field">
-            <label htmlFor="new-user-role">{t('users.create.role')}</label>
-            <select id="new-user-role" {...register('role')}>
-              <RoleOptions
-                roles={assignable.length > 0 ? assignable : DEFAULT_CREATE_ROLES}
-                names={names}
+          <div className="cortex-admin-users__create-grid">
+            <div className="cortex-admin-field">
+              <label htmlFor="new-user-email">{t('users.create.email')}</label>
+              <input id="new-user-email" type="email" autoComplete="off" {...register('email')} />
+              {errors.email?.message && (
+                <p className="cortex-admin-form-error" role="alert">
+                  {t(errors.email.message)}
+                </p>
+              )}
+              {createError?.errors?.email && (
+                <p className="cortex-admin-form-error" role="alert">
+                  {createError.errors.email}
+                </p>
+              )}
+            </div>
+            <div className="cortex-admin-field">
+              <label htmlFor="new-user-password">{t('users.create.password')}</label>
+              <input
+                id="new-user-password"
+                type="password"
+                autoComplete="new-password"
+                {...register('password')}
               />
-            </select>
+              {errors.password?.message && (
+                <p className="cortex-admin-form-error" role="alert">
+                  {t(errors.password.message)}
+                </p>
+              )}
+            </div>
+            <div className="cortex-admin-field">
+              <label htmlFor="new-user-name">{t('users.create.name')}</label>
+              <input id="new-user-name" {...register('name')} />
+              {errors.name?.message && (
+                <p className="cortex-admin-form-error" role="alert">
+                  {t(errors.name.message)}
+                </p>
+              )}
+            </div>
+            <div className="cortex-admin-field">
+              <label htmlFor="new-user-role">{t('users.create.role')}</label>
+              <select id="new-user-role" {...register('role')}>
+                <RoleOptions
+                  roles={assignable.length > 0 ? assignable : DEFAULT_CREATE_ROLES}
+                  names={names}
+                />
+              </select>
+            </div>
           </div>
           {createError && !createError.errors && (
             <p className="cortex-admin-form-error" role="alert">
               {createError.detail}
             </p>
           )}
-          <button
-            type="submit"
-            className="cortex-admin-btn cortex-admin-btn--primary"
-            disabled={createMutation.isPending}
-          >
-            {createMutation.isPending ? t('users.create.submitting') : t('users.create.submit')}
-          </button>
+          <div className="cortex-admin-users__form-actions">
+            <button
+              type="submit"
+              className="cortex-admin-btn cortex-admin-btn--primary"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending ? t('users.create.submitting') : t('users.create.submit')}
+            </button>
+          </div>
         </form>
       )}
 
@@ -440,34 +443,13 @@ export function UsersPage() {
           </TableRegion>
         )}
         {page && (page.items.length > 0 || page.page > 0) && (
-          <nav className="cortex-admin-pager" aria-label={t('users.pagination.label')}>
-            <button
-              type="button"
-              className="cortex-admin-btn"
-              aria-label={t('users.pagination.previous')}
-              aria-disabled={!hasPrevious}
-              onClick={() => hasPrevious && change({ page: params.page - 1 })}
-            >
-              {t('users.pagination.previous')}
-            </button>
-            <span>
-              {t('users.pagination.summary', {
-                page: formatNumber(params.page + 1, locale),
-                pages: formatNumber(pages, locale),
-                count: page.total,
-                total: formatNumber(page.total, locale),
-              })}
-            </span>
-            <button
-              type="button"
-              className="cortex-admin-btn"
-              aria-label={t('users.pagination.next')}
-              aria-disabled={!hasNext}
-              onClick={() => hasNext && change({ page: params.page + 1 })}
-            >
-              {t('users.pagination.next')}
-            </button>
-          </nav>
+          <Pager
+            page={params.page}
+            size={page.size}
+            total={page.total}
+            nounKey="users.noun"
+            onPageChange={(nextPage) => change({ page: nextPage })}
+          />
         )}
       </section>
     </div>

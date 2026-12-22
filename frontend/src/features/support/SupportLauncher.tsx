@@ -29,39 +29,74 @@ function HeadsetMascot() {
       focusable="false"
     >
       <path
+        d="M10.5 29C10.5 14.5 18 8.5 28 8.5S45.5 14.5 45.5 29"
+        stroke="var(--nodi-ink)"
+        strokeWidth="5.2"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path
+        className="support-mascot__headset"
+        d="M10.5 29C10.5 14.5 18 8.5 28 8.5S45.5 14.5 45.5 29"
+        strokeWidth="2.8"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path
         className="support-mascot__body"
-        d="M12 34C12 21 19 13 28 13S44 21 44 34Q41 37 38.5 34Q36 37 33.3 34Q30.6 37 28 34Q25.4 37 22.7 34Q20 37 17.5 34Q15 37 12 34Z"
+        d="M12 37.5C12 22 18.8 14.5 28 14.5C37.2 14.5 44 22 44 37.5Q40 42 36 38.4Q32 42 28 38.4Q24 42 20 38.4Q16 42 12 37.5Z"
         strokeWidth="2.4"
         strokeLinejoin="round"
       />
-      <circle className="support-mascot__eye" cx="23" cy="25" r="4.4" strokeWidth="1.8" />
-      <circle className="support-mascot__eye" cx="33" cy="25" r="4.4" strokeWidth="1.8" />
-      <circle className="support-mascot__pupil" cx="22.4" cy="25.6" r="2" />
-      <circle className="support-mascot__pupil" cx="32.4" cy="25.6" r="2" />
       <path
-        className="support-mascot__headset"
-        d="M10 27C10 15 46 15 46 27"
-        strokeWidth="3.4"
+        d="M16.5 26Q18.8 19.2 24.5 17.6"
         fill="none"
+        stroke="var(--nodi-eye)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        opacity="0.88"
+      />
+      <circle cx="17.5" cy="33.5" r="1.7" fill="var(--nodi-cheek, #5174ff)" opacity="0.85" />
+      <circle className="support-mascot__eye" cx="23.2" cy="27.8" r="4.5" strokeWidth="1.9" />
+      <circle className="support-mascot__eye" cx="32.8" cy="27.8" r="4.5" strokeWidth="1.9" />
+      <circle className="support-mascot__pupil" cx="23.8" cy="28.2" r="2.2" />
+      <circle className="support-mascot__pupil" cx="32.2" cy="28.2" r="2.2" />
+      <circle cx="22.8" cy="27.1" r="0.9" fill="var(--nodi-eye)" />
+      <circle cx="31.2" cy="27.1" r="0.9" fill="var(--nodi-eye)" />
+      <path
+        d="M25.6 33.8Q28 36 30.4 33.8"
+        fill="none"
+        stroke="var(--nodi-ink)"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        className="support-mascot__earcup"
+        d="M12.2 24.5C8.6 24.5 7 27 7 30.2C7 33.4 8.6 35.8 12.2 35.8Z"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        className="support-mascot__earcup"
+        d="M43.8 24.5C47.4 24.5 49 27 49 30.2C49 33.4 47.4 35.8 43.8 35.8Z"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M46.2 34.8C45.2 39.2 41.4 41.4 36.2 41.4"
+        fill="none"
+        stroke="var(--nodi-ink)"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
       <rect
         className="support-mascot__earcup"
-        x="6.5"
-        y="24"
-        width="6"
-        height="10"
-        rx="2.6"
-        strokeWidth="1.6"
-      />
-      <rect
-        className="support-mascot__earcup"
-        x="43.5"
-        y="24"
-        width="6"
-        height="10"
-        rx="2.6"
-        strokeWidth="1.6"
+        x="31.8"
+        y="39.6"
+        width="5.2"
+        height="3.4"
+        rx="1.7"
+        strokeWidth="1.5"
       />
     </svg>
   );

@@ -1,4 +1,5 @@
 import { ApiError, type AdminAccountResponse } from '@flow-cortex/api-client';
+import { ArrowsClockwise } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -172,7 +173,8 @@ export function AdminAccountsPage() {
             />
           </div>
           <button type="button" className="cortex-admin-btn" onClick={() => query.refetch()}>
-            {t('adminAccounts.refresh')}
+            <ArrowsClockwise size={16} aria-hidden="true" />
+            <span>{t('adminAccounts.refresh')}</span>
           </button>
         </div>
 

@@ -4,6 +4,8 @@
   "description": "Quản lý quyền truy cập và vai trò của tài khoản. Lịch sử tài khoản được giữ lại khi quyền truy cập bị tạm ngưng.",
   "addUser": "Thêm người dùng",
   "cancel": "Hủy",
+  "noun_one": "tài khoản",
+  "noun_other": "tài khoản",
   "roleOptions": {
     "MEMBER": "Thành viên",
     "ADMIN": "Quản trị viên",

@@ -4,7 +4,9 @@ import type { TFunction } from 'i18next';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { can } from '../../../app/permissions';
 import { usePageTitle } from '../../../app/usePageTitle';
+import { useMeQuery } from '../../auth/useAuth';
 import { supportProblemCode } from '../unwrapSupport';
 import './kb.css';
 import {
@@ -47,6 +49,8 @@ function groupProblem(error: unknown, t: TFunction): string {
 export function TopicGroupsPage() {
   const { t } = useTranslation();
   usePageTitle(t('support.groups.title'));
+  const me = useMeQuery().data;
+  const canManage = can(me, 'content.help_topic.manage');
   const groupsQuery = useGroupsQuery();
   const create = useCreateGroupMutation();
   const rename = useRenameGroupMutation();
@@ -135,33 +139,35 @@ export function TopicGroupsPage() {
         </div>
       </div>
 
-      <form className="support-inline-form" onSubmit={onCreate} noValidate>
-        <div className="cortex-admin-field">
-          <label htmlFor={newNameId}>{t('support.groups.newLabel')}</label>
-          <input
-            id={newNameId}
-            className="support-input"
-            value={newName}
-            maxLength={MAX_NAME}
-            aria-invalid={newNameInvalid || undefined}
-            aria-describedby={newNameInvalid ? `${newNameId}-error` : undefined}
-            onChange={(event) => setNewName(event.target.value)}
-          />
-          {newNameInvalid && (
-            <p id={`${newNameId}-error`} role="alert">
-              {t('support.groups.name')}
-            </p>
-          )}
-        </div>
-        <button type="submit" className="cortex-admin-btn cortex-admin-btn--primary" aria-disabled={busy}>
-          {t('support.groups.add')}
-        </button>
-      </form>
+      {!canManage && me !== undefined && <p className="support-hint">{t('support.groups.readOnly')}</p>}
+
+      {canManage && (
+        <form className="support-inline-form" onSubmit={onCreate} noValidate>
+          <div className="cortex-admin-field">
+            <label htmlFor={newNameId}>{t('support.groups.newLabel')}</label>
+            <input
+              id={newNameId}
+              className="support-input"
+              value={newName}
+              maxLength={MAX_NAME}
+              aria-invalid={newNameInvalid || undefined}
+              aria-describedby={newNameInvalid ? `${newNameId}-error` : undefined}
+              onChange={(event) => setNewName(event.target.value)}
+            />
+            {newNameInvalid && (
+              <p id={`${newNameId}-error`} role="alert">
+                {t('support.groups.name')}
+              </p>
+            )}
+          </div>
+          <button type="submit" className="cortex-admin-btn cortex-admin-btn--primary" aria-disabled={busy}>
+            {t('support.groups.add')}
+          </button>
+        </form>
+      )}
 
       {problem && <p role="alert">{problem}</p>}
-      <p role="status" className="support-announcement">
-        {announcement}
-      </p>
+      <output className="support-announcement">{announcement}</output>
 
       {groupsQuery.isPending && <output>{t('support.common.loading')}</output>}
       {groupsQuery.isError && !groupsQuery.data && (
@@ -182,6 +188,7 @@ export function TopicGroupsPage() {
               first={index === 0}
               last={index === groups.length - 1}
               busy={busy}
+              canManage={canManage}
               upId={buttonId(group.id, -1)}
               downId={buttonId(group.id, 1)}
               deleteId={deleteId(group.id)}
@@ -222,6 +229,7 @@ function GroupRow({
   first,
   last,
   busy,
+  canManage,
   upId,
   downId,
   deleteId,
@@ -233,6 +241,7 @@ function GroupRow({
   first: boolean;
   last: boolean;
   busy: boolean;
+  canManage: boolean;
   upId: string;
   downId: string;
   deleteId: string;
@@ -260,75 +269,79 @@ function GroupRow({
           {t('support.groups.articleCount', { count: group.articleCount })}
         </span>
       </div>
-      <form
-        className="support-inline-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          const parsed = parseName(name);
-          if (parsed === null) {
-            setInvalid(true);
-            return;
-          }
-          setInvalid(false);
-          if (parsed !== group.name) onRename(parsed);
-        }}
-      >
-        <div className="cortex-admin-field">
-          <label className="cortex-admin-visually-hidden" htmlFor={inputId}>
-            {t('support.groups.nameLabel', { name: group.name })}
-          </label>
-          <input
-            id={inputId}
-            className="support-input"
-            value={name}
-            maxLength={MAX_NAME}
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? errorId : undefined}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {invalid && (
-            <p id={errorId} role="alert">
-              {t('support.groups.name')}
-            </p>
-          )}
-        </div>
-        <button type="submit" className="cortex-admin-btn" aria-disabled={busy || unchanged}>
-          {t('support.groups.rename')}
-        </button>
-      </form>
-      <div className="support-actions">
-        <button
-          id={upId}
-          type="button"
-          className="cortex-admin-btn"
-          aria-label={t('support.groups.moveUp', { name: group.name })}
-          aria-disabled={busy || first}
-          onClick={() => !first && onMove(-1)}
-        >
-          {t('support.groups.up')}
-        </button>
-        <button
-          id={downId}
-          type="button"
-          className="cortex-admin-btn"
-          aria-label={t('support.groups.moveDown', { name: group.name })}
-          aria-disabled={busy || last}
-          onClick={() => !last && onMove(1)}
-        >
-          {t('support.groups.down')}
-        </button>
-        <button
-          id={deleteId}
-          type="button"
-          className="cortex-admin-btn cortex-admin-btn--danger"
-          aria-label={t('support.groups.remove', { name: group.name })}
-          aria-disabled={busy}
-          onClick={onDelete}
-        >
-          {t('support.groups.delete')}
-        </button>
-      </div>
+      {canManage && (
+        <>
+          <form
+            className="support-inline-form"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = parseName(name);
+              if (parsed === null) {
+                setInvalid(true);
+                return;
+              }
+              setInvalid(false);
+              if (parsed !== group.name) onRename(parsed);
+            }}
+          >
+            <div className="cortex-admin-field">
+              <label className="cortex-admin-visually-hidden" htmlFor={inputId}>
+                {t('support.groups.nameLabel', { name: group.name })}
+              </label>
+              <input
+                id={inputId}
+                className="support-input"
+                value={name}
+                maxLength={MAX_NAME}
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? errorId : undefined}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {invalid && (
+                <p id={errorId} role="alert">
+                  {t('support.groups.name')}
+                </p>
+              )}
+            </div>
+            <button type="submit" className="cortex-admin-btn" aria-disabled={busy || unchanged}>
+              {t('support.groups.rename')}
+            </button>
+          </form>
+          <div className="support-actions">
+            <button
+              id={upId}
+              type="button"
+              className="cortex-admin-btn"
+              aria-label={t('support.groups.moveUp', { name: group.name })}
+              aria-disabled={busy || first}
+              onClick={() => !first && onMove(-1)}
+            >
+              {t('support.groups.up')}
+            </button>
+            <button
+              id={downId}
+              type="button"
+              className="cortex-admin-btn"
+              aria-label={t('support.groups.moveDown', { name: group.name })}
+              aria-disabled={busy || last}
+              onClick={() => !last && onMove(1)}
+            >
+              {t('support.groups.down')}
+            </button>
+            <button
+              id={deleteId}
+              type="button"
+              className="cortex-admin-btn cortex-admin-btn--danger"
+              aria-label={t('support.groups.remove', { name: group.name })}
+              aria-disabled={busy}
+              onClick={onDelete}
+            >
+              {t('support.groups.delete')}
+            </button>
+          </div>
+        </>
+      )}
     </li>
   );
 }

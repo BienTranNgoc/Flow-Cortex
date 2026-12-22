@@ -8,16 +8,17 @@ description: >-
   token name without its `--admin-` prefix, except the unprefixed `line-*`,
   `input-border` and `nodi-*` groups.
 colors:
-  paper: '#f7f9fc'
+  paper: '#f7f8fa'
   paper-2: '#ffffff'
-  paper-3: '#eef1f6'
+  paper-3: '#eef1f5'
   btn-bg: '#ffffff'
   btn-bg-hover: '#f1f4f9'
   input-bg: '#ffffff'
   chrome-hover: '#f1f4f8'
   chrome-border: '#e6e9ed'
+  border-subtle: '#e6e9ed'
   card-surface: '#ffffff'
-  card-surface-2: '#f7f9fc'
+  card-surface-2: '#f7f8fa'
   ink: '#0c1620'
   ink-2: '#1c2530'
   ink-3: '#2b3641'
@@ -61,9 +62,9 @@ The admin console has two themes. Light is the default (`:root` in `tokens.css`)
 
 ## Colors
 
-- Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on `paper`, `paper-2`, `paper-3`, `chrome-hover` and `chrome-active`.
-- Surface: `paper` is the page, `paper-2` the sidebar, topbar and cards, `paper-3` a sunken well, `chrome-hover` a hovered navigation entry, `chrome-active` (`primary-soft`) the current entry, `input-bg` a field.
-- Border: `chrome-border` (also `card-edge`) is the decorative edge of the sidebar, topbar and cards, with no contrast floor. `input-border` is the field edge and holds 3:1 on `paper` and `paper-2`.
+- Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on `paper`, `paper-2`, `paper-3`, `card-surface`, `chrome-hover` and `chrome-active`.
+- Surface: three-tier flat surfaces matching the member SPA — light uses `#f7f8fa` (`paper`), `#ffffff` (`paper-2` / `card-surface`), `#eef1f5` (`paper-3`); dark uses cold slate `#0e1419` (`paper`), `#161d24` (`paper-2` / `card-surface`), `#1d2630` (`paper-3`). `chrome-hover` is a hovered navigation entry, `chrome-active` (`primary-soft`) the current entry, `input-bg` a field.
+- Border: `border-subtle` / `chrome-border` (also `card-edge`, `#e6e9ed` light / `#25303c` dark) is the decorative hairline edge of the sidebar, topbar, tables and cards, with no contrast floor. `input-border` (`#5a6b78` light / `#687886` dark) is the field edge and holds 3:1 on `paper` and `paper-2`.
 - Status: each pill pairs a foreground with its soft background (`warning`, `green`, `red`); `info` and `muted` pills use `pill-info-bg` and `pill-muted-bg`, translucent fills over `card-surface-2`. Every pair holds 4.5:1.
 - Links use `primary`. Hover and press on a primary button use `primary-hover`.
 - In the workflow operations pages, `blue` and `blue-soft` indicate active or informational status.
@@ -72,11 +73,11 @@ The admin console has two themes. Light is the default (`:root` in `tokens.css`)
 
 ## Typography
 
-One family, `--admin-font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Controls inherit it.
+One family, `--admin-font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Controls inherit it. Shared spacing (`--sp-1..7`) and type (`--fs-xs..2xl`) scales mirror the member SPA. Page titles and metric readouts use `-0.02em` tracking (`tabular-nums` on numeric counters).
 
 ## Layout
 
-Pages stay free of horizontal scroll at 375, 768 and 1280px. `--admin-control-h` (36px) sets the height of inputs, buttons and icon buttons; it becomes `--admin-hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries are `--admin-hit-min` everywhere. Adjacent controls stay 8px apart.
+Pages stay free of horizontal scroll at 375, 768 and 1280px. `--admin-control-h` (36px) sets the height of inputs, buttons, topbar triggers and icon buttons; it becomes `--admin-hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `--admin-hit-min` (44px) in both pinned and collapsed rail modes (square 44×44px icon tiles centered in the rail, tooltip with `--admin-shadow`). Adjacent controls stay 8px apart.
 
 The support inbox keeps its filter toolbar on one row from 1280px, wraps it below that and stacks one control per row at 720px or less, where table rows become labelled cards with the selection checkbox first. From 1024px the table region scrolls inside the page (its height is the viewport minus the toolbar and bulk bar), so the page itself does not scroll. Selection checkboxes are 24px and take the `--admin-focus-ring` on keyboard focus.
 
@@ -95,7 +96,7 @@ Hover and press take `dur-quick` (120ms) on `ease-standard`; settling and the dr
 ## Components
 
 - Field: `input-bg` fill, `input-border` edge, `ink` text, `ink-3` placeholder.
-- Button: `btn-bg` fill, `chrome-border` outline; the primary button is a solid `primary` fill with `primary-foreground` text and `primary-hover` on hover and press.
+- Button: `btn-bg` fill, `border-subtle` / `line-2` outline (`.cortex-admin-btn--secondary` for subtle hairline); the primary button is a solid `primary` fill with `primary-foreground` text and `primary-hover` on hover and press. Disabled buttons flatten onto `paper-3` with `ink-4` text instead of dimming opacity.
 - Pill: foreground on its soft partner, fully rounded.
 - Card: `card-surface` fill, `card-edge` edge, `--admin-shadow-sm`.
 - Icons: Phosphor, for every interface and navigation icon. The one exception is the ui-kit `ThemeToggle`, which keeps its inline SVG; brand and provider marks keep their own artwork.

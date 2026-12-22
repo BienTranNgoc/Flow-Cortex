@@ -29,11 +29,12 @@ public class CvJobPostingRepository {
         String sql = """
                 INSERT INTO cv_job_postings
                     (source, external_id, role_key, title, company, location, salary,
-                     work_mode, tags, description, apply_url, published_at, synced_at, embedding)
+                     work_mode, tags, description, apply_url, published_at, synced_at, embedding,
+                     embedding_model)
                 VALUES
                     (:source, :externalId, :roleKey, :title, :company, :location, :salary,
                      :workMode, :tags, :description, :applyUrl, :publishedAt, :syncedAt,
-                     CAST(:embedding AS real[]))
+                     CAST(:embedding AS real[]), :embeddingModel)
                 ON CONFLICT (source, external_id, role_key) DO UPDATE SET
                     title = EXCLUDED.title,
                     company = EXCLUDED.company,
@@ -45,7 +46,9 @@ public class CvJobPostingRepository {
                     apply_url = EXCLUDED.apply_url,
                     published_at = EXCLUDED.published_at,
                     synced_at = EXCLUDED.synced_at,
-                    embedding = COALESCE(EXCLUDED.embedding, cv_job_postings.embedding)
+                    embedding = COALESCE(EXCLUDED.embedding, cv_job_postings.embedding),
+                    embedding_model = CASE WHEN EXCLUDED.embedding IS NULL THEN cv_job_postings.embedding_model
+                                           ELSE EXCLUDED.embedding_model END
                 """;
         Timestamp syncedTs = Timestamp.from(syncedAt);
         MapSqlParameterSource[] batch = postings.stream()
@@ -63,7 +66,9 @@ public class CvJobPostingRepository {
                         .addValue("applyUrl", p.applyUrl())
                         .addValue("publishedAt", p.publishedAt() == null ? null : Timestamp.from(p.publishedAt()))
                         .addValue("syncedAt", syncedTs)
-                        .addValue("embedding", formatRealArray(p.embedding()), Types.VARCHAR))
+                        .addValue("embedding", formatRealArray(p.embedding()), Types.VARCHAR)
+                        .addValue("embeddingModel", formatRealArray(p.embedding()) == null ? null : p.embeddingModel(),
+                                Types.VARCHAR))
                 .toArray(MapSqlParameterSource[]::new);
         return jdbc.batchUpdate(sql, batch).length;
     }
@@ -76,7 +81,7 @@ public class CvJobPostingRepository {
     public List<JobPosting> findFreshByRoleKey(String roleKey, Instant minSyncedAt, int limit) {
         String sql = """
                 SELECT source, external_id, title, company, location, salary, work_mode,
-                       tags, description, apply_url, published_at, embedding
+                       tags, description, apply_url, published_at, embedding, embedding_model
                 FROM cv_job_postings
                 WHERE role_key = :roleKey AND synced_at >= :minSyncedAt
                 ORDER BY COALESCE(published_at, synced_at) DESC
@@ -92,7 +97,7 @@ public class CvJobPostingRepository {
     public List<JobPosting> findAllFresh(Instant minSyncedAt, int limit) {
         String sql = """
                 SELECT source, external_id, title, company, location, salary, work_mode,
-                       tags, description, apply_url, published_at, embedding
+                       tags, description, apply_url, published_at, embedding, embedding_model
                 FROM cv_job_postings
                 WHERE synced_at >= :minSyncedAt
                 ORDER BY COALESCE(published_at, synced_at) DESC
@@ -132,6 +137,45 @@ public class CvJobPostingRepository {
                         + "GROUP BY role_key ORDER BY MAX(synced_at) DESC LIMIT :limit",
                 new MapSqlParameterSource("limit", limit),
                 (rs, rowNum) -> rs.getString(1));
+    }
+
+    /** A stored posting that needs a new vector, with the row id {@link #updateEmbedding} takes. */
+    public record StalePosting(java.util.UUID id, JobPosting posting) {
+    }
+
+    /** Rows with no vector or a vector of another (or no) model, oldest sync first, at most {@code limit}. */
+    public List<StalePosting> findStale(String model, int limit) {
+        String sql = """
+                SELECT id, source, external_id, title, company, location, salary, work_mode,
+                       tags, description, apply_url, published_at, embedding, embedding_model
+                FROM cv_job_postings
+                WHERE embedding IS NULL OR embedding_model IS DISTINCT FROM :model
+                ORDER BY synced_at ASC
+                LIMIT :limit
+                """;
+        return jdbc.query(sql, new MapSqlParameterSource("model", model).addValue("limit", limit),
+                (rs, rowNum) -> new StalePosting(rs.getObject("id", java.util.UUID.class), mapRow(rs, rowNum)));
+    }
+
+    /** How many stored postings carry a vector of {@code model}; it changes when a sync embeds or prunes. */
+    public long countEmbedded(String model) {
+        Long count = jdbc.queryForObject(
+                "SELECT count(*) FROM cv_job_postings WHERE embedding IS NOT NULL AND embedding_model = :model",
+                new MapSqlParameterSource("model", model), Long.class);
+        return count == null ? 0 : count;
+    }
+
+    /** Writes the vector and its model together; nothing when the vector is empty. */
+    public int updateEmbedding(java.util.UUID id, float[] vector, String model) {
+        String formatted = formatRealArray(vector);
+        if (formatted == null) {
+            return 0;
+        }
+        return jdbc.update("UPDATE cv_job_postings SET embedding = CAST(:embedding AS real[]), "
+                + "embedding_model = :model WHERE id = :id",
+                new MapSqlParameterSource("id", id)
+                        .addValue("embedding", formatted, Types.VARCHAR)
+                        .addValue("model", model));
     }
 
     static String formatRealArray(float[] vector) {
@@ -195,6 +239,7 @@ public class CvJobPostingRepository {
                 rs.getString("description"),
                 rs.getString("apply_url"),
                 pub == null ? null : pub.toInstant(),
-                readEmbedding(rs));
+                readEmbedding(rs),
+                rs.getString("embedding_model"));
     }
 }

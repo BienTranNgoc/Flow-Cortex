@@ -4,6 +4,8 @@
   "description": "Manage account access and roles. Account history is preserved when access is suspended.",
   "addUser": "Add user",
   "cancel": "Cancel",
+  "noun_one": "account",
+  "noun_other": "accounts",
   "roleOptions": {
     "MEMBER": "Member",
     "ADMIN": "Admin",

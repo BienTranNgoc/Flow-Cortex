@@ -122,33 +122,35 @@ function ConditionRow({ condition, canUpdate }: Readonly<ConditionRowProps>) {
           </span>
         </div>
 
-        <div className="cortex-admin-field">
-          <label htmlFor={viId}>{t('settings.deletionConditions.messageVi')}</label>
-          <textarea
-            id={viId}
-            rows={3}
-            maxLength={MESSAGE_MAX}
-            value={messageVi}
-            readOnly={!canUpdate}
-            aria-describedby={describedBy}
-            onChange={(event) => edit(() => setMessageVi(event.target.value))}
-          />
-        </div>
+        <div className="settings-condition-messages">
+          <div className="cortex-admin-field">
+            <label htmlFor={viId}>{t('settings.deletionConditions.messageVi')}</label>
+            <textarea
+              id={viId}
+              rows={3}
+              maxLength={MESSAGE_MAX}
+              value={messageVi}
+              readOnly={!canUpdate}
+              aria-describedby={describedBy}
+              onChange={(event) => edit(() => setMessageVi(event.target.value))}
+            />
+          </div>
 
-        <div className="cortex-admin-field">
-          <label htmlFor={enId}>{t('settings.deletionConditions.messageEn')}</label>
-          <textarea
-            id={enId}
-            rows={3}
-            maxLength={MESSAGE_MAX}
-            value={messageEn}
-            readOnly={!canUpdate}
-            aria-describedby={describedBy}
-            onChange={(event) => edit(() => setMessageEn(event.target.value))}
-          />
-          <span className="settings-muted">
-            {t('settings.deletionConditions.messageLimit', { max: MESSAGE_MAX })}
-          </span>
+          <div className="cortex-admin-field">
+            <label htmlFor={enId}>{t('settings.deletionConditions.messageEn')}</label>
+            <textarea
+              id={enId}
+              rows={3}
+              maxLength={MESSAGE_MAX}
+              value={messageEn}
+              readOnly={!canUpdate}
+              aria-describedby={describedBy}
+              onChange={(event) => edit(() => setMessageEn(event.target.value))}
+            />
+            <span className="settings-muted">
+              {t('settings.deletionConditions.messageLimit', { max: MESSAGE_MAX })}
+            </span>
+          </div>
         </div>
 
         <p className="settings-muted">{change}</p>
@@ -202,7 +204,7 @@ export function DeletionConditionsSection({ canUpdate }: Readonly<DeletionCondit
       {query.isError && conditions && (
         <p className="cortex-admin-pill cortex-admin-pill--warning">{t('settings.refreshFailed')}</p>
       )}
-      {conditions && conditions.length === 0 && (
+      {conditions?.length === 0 && (
         <p className="settings-muted">{t('settings.deletionConditions.empty')}</p>
       )}
       {conditions && conditions.length > 0 && (

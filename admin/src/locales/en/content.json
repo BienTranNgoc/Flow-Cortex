@@ -46,7 +46,13 @@
     "columns": {
       "document": "Document",
       "draft": "Draft",
-      "published": "Published"
+      "published": "Published",
+      "status": "Status"
+    },
+    "status": {
+      "unpublished": "Unpublished",
+      "draftAhead": "New draft",
+      "synced": "Synced"
     },
     "version": "Version {{version}}",
     "noDraft": "No draft yet",
@@ -181,7 +187,7 @@
       "video": "Videos"
     },
     "upload": {
-      "label": "Upload an image or video",
+      "button": "+ Upload file",
       "progress": "Uploading {{name}} — {{percent}}%",
       "progressLabel": "Upload progress of {{name}}"
     },

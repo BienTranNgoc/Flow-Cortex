@@ -3,6 +3,7 @@ package com.flowcortex.cvcheck.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -20,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -149,8 +151,8 @@ class CvJobFeedSyncJobTest {
     }
 
     @Test
-    void theLeaseCoversTheWorstCaseOfEveryWeeklyRoleWaitingFetchingAndEmbedding() {
-        assertThat(job.lease()).isEqualTo(Duration.ofMinutes(16));
+    void theLeaseCoversTheWorstCaseOfEveryWeeklyRoleWaitingFetchingAndEmbeddingAndTheStalePass() {
+        assertThat(job.lease()).isEqualTo(Duration.ofMinutes(16).plus(CvJobFeedSyncJob.EMBED_BUDGET));
     }
 
     @Test
@@ -178,10 +180,15 @@ class CvJobFeedSyncJobTest {
             public boolean configured() {
                 return true;
             }
+
+            @Override
+            public String model() {
+                return "test-embedding";
+            }
         };
 
         CvJobFeedSyncJob syncJob = new CvJobFeedSyncJob(feed, repository, embeddingClient, INTERVAL,
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1), CvJobFeedSyncJob.EMBED_BUDGET, System::nanoTime);
 
         List<JobPosting> stored = syncJob.fetchAndStoreForRole("java developer", "Java Developer", "Hanoi");
 
@@ -217,6 +224,11 @@ class CvJobFeedSyncJobTest {
             @Override
             public boolean configured() {
                 return true;
+            }
+
+            @Override
+            public String model() {
+                return "test-embedding";
             }
         };
 
@@ -259,6 +271,11 @@ class CvJobFeedSyncJobTest {
             public boolean configured() {
                 return true;
             }
+
+            @Override
+            public String model() {
+                return "test-embedding";
+            }
         };
         CvJobFeedSyncJob withEmbedder = new CvJobFeedSyncJob(feed, repository, emptyEmbedder, INTERVAL);
         when(feed.searchVietnamJobs("Java", "Hanoi")).thenReturn(List.of(preEmbedded, POSTING));
@@ -266,5 +283,172 @@ class CvJobFeedSyncJobTest {
         assertThat(result).hasSize(2);
         assertThat(result.get(0).embedding()).containsExactly(0.5f);
         assertThat(result.get(1).embedding()).isNull();
+    }
+
+    private static final String MODEL = "test-embedding";
+
+    private static final float[] VECTOR = new float[]{0.6f, 0.8f};
+
+    /**
+     * A batching embedding client of {@link #MODEL}: records each batch's size, moves the fake clock on by
+     * {@code perBatch} for each batch, and answers {@link #VECTOR} for every text, or nothing when it fails.
+     */
+    private static final class BatchingEmbedder implements LlmEmbeddingClient {
+
+        private final int batchSize;
+        private final boolean fails;
+        private final AtomicLong clock;
+        private final Duration perBatch;
+        private final List<Integer> batches = new ArrayList<>();
+
+        BatchingEmbedder(int batchSize, boolean fails, AtomicLong clock, Duration perBatch) {
+            this.batchSize = batchSize;
+            this.fails = fails;
+            this.clock = clock;
+            this.perBatch = perBatch;
+        }
+
+        @Override
+        public Optional<float[]> embed(String text, String taskType) {
+            throw new AssertionError("the sync embeds through embedAll");
+        }
+
+        @Override
+        public List<Optional<float[]>> embedAll(List<String> texts, String taskType) {
+            assertThat(texts.size()).isLessThanOrEqualTo(batchSize);
+            assertThat(taskType).isEqualTo(CvRagRetriever.TASK_DOCUMENT);
+            batches.add(texts.size());
+            clock.addAndGet(perBatch.toNanos());
+            return texts.stream().map(t -> fails ? Optional.<float[]>empty() : Optional.of(VECTOR)).toList();
+        }
+
+        @Override
+        public int batchSize() {
+            return batchSize;
+        }
+
+        @Override
+        public boolean configured() {
+            return true;
+        }
+
+        @Override
+        public String model() {
+            return MODEL;
+        }
+    }
+
+    private static List<JobPosting> postings(String prefix, int count) {
+        List<JobPosting> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            out.add(new JobPosting("TopCV", prefix + i, "Java Developer " + i, "VNG", "Hanoi", "", "",
+                    List.of("Java"), "Backend", "https://ex/" + prefix + i, Instant.now()));
+        }
+        return out;
+    }
+
+    private static List<CvJobPostingRepository.StalePosting> stale(int count) {
+        List<CvJobPostingRepository.StalePosting> out = new ArrayList<>();
+        for (JobPosting p : postings("st-", count)) {
+            out.add(new CvJobPostingRepository.StalePosting(UUID.randomUUID(),
+                    p.withEmbedding(new float[]{1f, 0f, 0f}, "gemini-embedding-001")));
+        }
+        return out;
+    }
+
+    private CvJobFeedSyncJob withEmbedder(BatchingEmbedder embedder, AtomicLong clock) {
+        return new CvJobFeedSyncJob(feed, repository, embedder, INTERVAL, Duration.ofSeconds(1),
+                Duration.ofSeconds(10), clock::get);
+    }
+
+    @Test
+    void newPostingsAreEmbeddedInBatchesAndTaggedWithTheModel() {
+        when(feed.configured()).thenReturn(true);
+        when(repository.findFreshByRoleKey(eq("java developer"), any(), anyInt())).thenReturn(List.of());
+        when(feed.searchVietnamJobs("Java Developer", "Hanoi")).thenReturn(postings("b-", 5));
+        AtomicLong clock = new AtomicLong();
+        BatchingEmbedder embedder = new BatchingEmbedder(2, false, clock, Duration.ofSeconds(1));
+
+        List<JobPosting> stored = withEmbedder(embedder, clock)
+                .fetchAndStoreForRole("java developer", "Java Developer", "Hanoi");
+
+        assertThat(embedder.batches).containsExactly(2, 2, 1);
+        assertThat(stored).hasSize(5).allSatisfy(p -> {
+            assertThat(p.embedding()).containsExactly(VECTOR);
+            assertThat(p.embeddingModel()).isEqualTo(MODEL);
+        });
+        verify(repository).upsertForRole(eq("java developer"), eq(stored), any());
+    }
+
+    @Test
+    void theWeeklyRunReembedsStalePostingsInBatchesWithinTheCap() {
+        when(feed.configured()).thenReturn(false);
+        List<CvJobPostingRepository.StalePosting> rows = stale(3);
+        when(repository.findStale(MODEL, CvJobFeedSyncJob.MAX_EMBED_PER_SYNC)).thenReturn(rows);
+        when(repository.updateEmbedding(any(), any(), any())).thenReturn(1);
+        AtomicLong clock = new AtomicLong();
+        BatchingEmbedder embedder = new BatchingEmbedder(2, false, clock, Duration.ofSeconds(1));
+
+        withEmbedder(embedder, clock).run();
+
+        assertThat(embedder.batches).containsExactly(2, 1);
+        for (CvJobPostingRepository.StalePosting row : rows) {
+            verify(repository).updateEmbedding(row.id(), VECTOR, MODEL);
+        }
+        verify(repository, times(1)).findStale(MODEL, CvJobFeedSyncJob.MAX_EMBED_PER_SYNC);
+    }
+
+    @Test
+    void theStalePassReadsTheNextPageAfterAFullOne() {
+        when(feed.configured()).thenReturn(false);
+        int cap = CvJobFeedSyncJob.MAX_EMBED_PER_SYNC;
+        List<CvJobPostingRepository.StalePosting> full = stale(cap);
+        List<CvJobPostingRepository.StalePosting> rest = stale(10);
+        when(repository.findStale(MODEL, cap)).thenReturn(full, rest);
+        when(repository.updateEmbedding(any(), any(), any())).thenReturn(1);
+        AtomicLong clock = new AtomicLong();
+        BatchingEmbedder embedder = new BatchingEmbedder(16, false, clock, Duration.ZERO);
+
+        withEmbedder(embedder, clock).run();
+
+        verify(repository, times(cap + 10)).updateEmbedding(any(), eq(VECTOR), eq(MODEL));
+        verify(repository, times(2)).findStale(MODEL, cap);
+    }
+
+    @Test
+    void theStalePassStopsWhenTheBudgetEnds() {
+        when(feed.configured()).thenReturn(false);
+        List<CvJobPostingRepository.StalePosting> rows = stale(5);
+        when(repository.findStale(MODEL, CvJobFeedSyncJob.MAX_EMBED_PER_SYNC)).thenReturn(rows);
+        when(repository.updateEmbedding(any(), any(), any())).thenReturn(1);
+        AtomicLong clock = new AtomicLong();
+        BatchingEmbedder embedder = new BatchingEmbedder(2, false, clock, Duration.ofSeconds(6));
+
+        withEmbedder(embedder, clock).run();
+
+        assertThat(embedder.batches).containsExactly(2, 2);
+        verify(repository, times(4)).updateEmbedding(any(), eq(VECTOR), eq(MODEL));
+        verify(repository, never()).updateEmbedding(eq(rows.get(4).id()), any(), any());
+        verify(repository, times(1)).findStale(any(), anyInt());
+        verify(repository).deleteStale(any());
+    }
+
+    @Test
+    void anEmbedFailureStoresPostingsWithoutAVectorAndTheSyncFinishes() {
+        when(feed.configured()).thenReturn(true);
+        when(repository.findDistinctRoleKeys(anyInt())).thenReturn(List.of("java developer"));
+        when(feed.searchVietnamJobs("java developer", "Vietnam")).thenReturn(postings("f-", 3));
+        when(repository.findStale(MODEL, CvJobFeedSyncJob.MAX_EMBED_PER_SYNC)).thenReturn(stale(2));
+        AtomicLong clock = new AtomicLong();
+        BatchingEmbedder embedder = new BatchingEmbedder(16, true, clock, Duration.ofSeconds(1));
+
+        withEmbedder(embedder, clock).run();
+
+        verify(repository).upsertForRole(eq("java developer"), argThat(stored ->
+                stored.size() == 3 && stored.stream()
+                        .allMatch(p -> p.embedding() == null && p.embeddingModel() == null)), any());
+        verify(repository, never()).updateEmbedding(any(), any(), any());
+        verify(repository, times(1)).findStale(any(), anyInt());
+        verify(repository).deleteStale(any());
     }
 }

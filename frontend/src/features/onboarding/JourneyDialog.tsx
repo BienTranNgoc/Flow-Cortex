@@ -1,3 +1,4 @@
+import { X } from '@phosphor-icons/react/dist/csr/X';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import './onboarding.css';
@@ -53,15 +54,7 @@ export function JourneyDialog({
           aria-label={t('onboarding.close')}
           onClick={onClose}
         >
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-            <path
-              d="M3 3l10 10M13 3L3 13"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
+          <X size={16} weight="regular" aria-hidden="true" />
         </button>
         <h2 id={titleId} ref={titleRef} tabIndex={-1} className="onboarding-dialog__title">
           {title}
