@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,6 +72,8 @@ class MemoryFactStoreTest {
         when(rs.getString("label")).thenReturn("Brand");
         when(rs.getString("value")).thenReturn("Acme");
         when(rs.getTimestamp("updated_at")).thenReturn(Timestamp.from(NOW));
+        when(rs.getString("topic")).thenReturn("brand");
+        when(rs.getString("source")).thenReturn("member");
 
         when(jdbc.query(anyString(), any(RowMapper.class), eq(owner), eq(5))).thenAnswer(inv -> {
             RowMapper<Fact> mapper = inv.getArgument(1);
@@ -80,37 +84,63 @@ class MemoryFactStoreTest {
             return List.of(mapper.mapRow(rs, 0));
         });
 
-        Fact expected = new Fact(factId, "brand", "Brand", "Acme", NOW);
+        Fact expected = new Fact(factId, "brand", "Brand", "Acme", NOW, MemoryTopic.BRAND, "member");
         assertThat(store.newest(owner, 5)).containsExactly(expected);
         assertThat(store.all(owner)).containsExactly(expected);
     }
 
     @Test
-    void applyHandlesDeleteUpdateCapEnforcementAndUpsertInsertOrReplace() {
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(owner))).thenReturn(1);
+    void applyAddsReplacesDeletesAndDropsANewKeyAtTheCap() {
+        Fact kept = learned("kept", MemoryTopic.OTHER);
+        Fact gone = learned("gone", MemoryTopic.OTHER);
+        holds(kept, gone);
+        when(jdbc.update(anyString(), eq(gone.id()))).thenReturn(1);
 
-        Verdict addNew = new Verdict(Op.ADD, "k1", "L1", "V1");
-        Verdict addReplace = new Verdict(Op.ADD, "k2", "L2", "V2");
-        Verdict addAtCapReplace = new Verdict(Op.ADD, "k3", "L3", "V3");
-        Verdict addAtCapDrop = new Verdict(Op.ADD, "k4", "L4", "V4");
-        Verdict updateHit = new Verdict(Op.UPDATE, "k5", "L5", "V5");
-        Verdict updateMiss = new Verdict(Op.UPDATE, "k6", "L6", "V6");
-        Verdict deleteHit = new Verdict(Op.DELETE, "k7", null, null);
+        Applied applied = store.apply(owner, List.of(new Verdict(Op.ADD, "kept", "L", "V", MemoryTopic.BRAND),
+                new Verdict(Op.ADD, "new", "L1", "V1"), new Verdict(Op.ADD, "over", "L2", "V2"),
+                new Verdict(Op.UPDATE, "missing", "L3", "V3"), new Verdict(Op.DELETE, "gone", null, null),
+                new Verdict(Op.DELETE, "missing", null, null)), List.of(kept, gone), 3);
 
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), any(UUID.class), eq(owner), eq("k1"), eq("L1"),
-                eq("V1"))).thenReturn(Boolean.TRUE);
-        when(jdbc.queryForObject(anyString(), eq(Boolean.class), any(UUID.class), eq(owner), eq("k2"), eq("L2"),
-                eq("V2"))).thenReturn(Boolean.FALSE);
-        when(jdbc.update(anyString(), eq("L3"), eq("V3"), eq(owner), eq("k3"))).thenReturn(1);
-        when(jdbc.update(anyString(), eq("L4"), eq("V4"), eq(owner), eq("k4"))).thenReturn(0);
-        when(jdbc.update(anyString(), eq("L5"), eq("V5"), eq(owner), eq("k5"))).thenReturn(1);
-        when(jdbc.update(anyString(), eq("L6"), eq("V6"), eq(owner), eq("k6"))).thenReturn(0);
-        when(jdbc.update(anyString(), eq(owner), eq("k7"))).thenReturn(1);
+        assertThat(applied).isEqualTo(new Applied(1, 1, 1, 1));
+        verify(jdbc).update(anyString(), eq("brand"), eq("L"), eq("V"), eq("learned"), eq(kept.id()));
+        verify(jdbc).update(anyString(), any(UUID.class), eq(owner), eq("new"), eq("L1"), eq("V1"), eq("other"),
+                eq("learned"));
+    }
 
-        Applied applied = store.apply(owner,
-                List.of(addReplace, addNew, addAtCapReplace, addAtCapDrop, updateHit, updateMiss, deleteHit), 2);
+    @Test
+    void aLearnedChangeKeepsTheOldTextAsAVersionAndTheTopicTheFactAlreadyHas() {
+        Fact tone = learned("tone", MemoryTopic.STYLE);
+        holds(tone);
 
-        assertThat(applied).isEqualTo(new Applied(1, 3, 1, 1));
+        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "new", MemoryTopic.WORK)), List.of(tone), 9);
+        verify(jdbc).update(contains("INSERT INTO chat_memory_fact_version"), eq(tone.id()));
+        verify(jdbc).update(anyString(), eq("style"), eq("Label"), eq("new"), eq("learned"), eq(tone.id()));
+
+        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "Value")), List.of(tone), 9);
+        verify(jdbc, times(1)).update(contains("INSERT INTO chat_memory_fact_version"), eq(tone.id()));
+    }
+
+    @Test
+    void aFactTheMemberRewroteAfterThePassReadItIsLeftAlone() {
+        UUID id = UUID.randomUUID();
+        Fact shown = new Fact(id, "tone", "Label", "old", NOW);
+        Fact edited = new Fact(id, "tone", "Label", "mine", NOW.plusSeconds(5), MemoryTopic.STYLE, "member");
+        List<Verdict> verdicts = List.of(new Verdict(Op.UPDATE, "tone", "Label", "stale"),
+                new Verdict(Op.DELETE, "tone", null, null));
+        holds(edited);
+
+        assertThat(store.apply(owner, verdicts, List.of(shown), 9)).isEqualTo(new Applied(0, 0, 0, 0));
+        assertThat(store.apply(owner, verdicts.subList(0, 1), List.of(edited), 9))
+                .isEqualTo(new Applied(0, 1, 0, 0));
+    }
+
+    private static Fact learned(String key, MemoryTopic topic) {
+        return new Fact(UUID.randomUUID(), key, "Label", "Value", NOW, topic, "learned");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void holds(Fact... facts) {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(owner))).thenReturn(List.of(facts));
     }
 
     @Test

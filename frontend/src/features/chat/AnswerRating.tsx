@@ -43,7 +43,15 @@ export function AnswerRating({ conversationId, messageId, feedback }: Readonly<A
         },
       });
     } else {
-      rate.mutate({ verdict }, { onSuccess: () => setOpen(true) });
+      rate.mutate(
+        { verdict },
+        {
+          onSuccess: () => {
+            setReason('');
+            setOpen(true);
+          },
+        },
+      );
     }
   };
 

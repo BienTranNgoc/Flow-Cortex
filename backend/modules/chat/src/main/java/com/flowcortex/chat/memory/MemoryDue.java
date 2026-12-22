@@ -39,15 +39,24 @@ public class MemoryDue {
     record Claimed(UUID id, UUID ownerId, int throughSeq) {
     }
 
-    /** An ended turn: marks the conversation due while remembering is on, or moves its cursor past while off. */
+    /**
+     * An ended turn: marks the conversation due while remembering is on, or moves its cursor past while it is off
+     * for everyone or for the conversation's owner.
+     */
     public void turnEnded(UUID conversationId, String status, Instant now) {
-        DueRule.Action action = DueRule.onTurnEnded(memorySwitch.enabled(), status);
+        DueRule.Action action = DueRule.onTurnEnded(memorySwitch.enabled() && !ownerOptedOut(conversationId), status);
         if (action == DueRule.Action.MARK_DUE) {
             markDue(conversationId, now);
         } else if (action == DueRule.Action.SKIP_PAST) {
             jdbcTemplate.update("UPDATE chat_conversation SET memory_through_seq = "
                     + "GREATEST(memory_through_seq, next_seq - 1) WHERE id = ?", conversationId);
         }
+    }
+
+    private boolean ownerOptedOut(UUID conversationId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM chat_conversation c "
+                + "JOIN chat_memory_setting s ON s.owner_id = c.owner_id AND NOT s.enabled WHERE c.id = ?)",
+                Boolean.class, conversationId));
     }
 
     /** Sets the due time to {@code now + debounce} unless one is already set: the first ended turn fixes it. */
@@ -58,14 +67,16 @@ public class MemoryDue {
 
     /**
      * Leases up to {@code limit} conversations that are due and not leased, oldest due first. Rows another caller
-     * has locked are skipped, so two callers never take the same row.
+     * has locked are skipped, so two callers never take the same row. A conversation of a member who switched
+     * remembering off is never leased, even when a turn that ended meanwhile marked it due.
      */
     List<Claimed> claim(Instant now, int limit) {
         Timestamp at = Timestamp.from(now);
         return jdbcTemplate.query("UPDATE chat_conversation SET memory_lease_until = ? WHERE id IN ("
-                + "SELECT id FROM chat_conversation WHERE memory_due_at <= ? "
-                + "AND (memory_lease_until IS NULL OR memory_lease_until < ?) "
-                + "ORDER BY memory_due_at LIMIT ? FOR UPDATE SKIP LOCKED) RETURNING id, owner_id, memory_through_seq",
+                + "SELECT c.id FROM chat_conversation c WHERE c.memory_due_at <= ? "
+                + "AND (c.memory_lease_until IS NULL OR c.memory_lease_until < ?) "
+                + "AND NOT EXISTS (SELECT 1 FROM chat_memory_setting s WHERE s.owner_id = c.owner_id AND NOT s.enabled) "
+                + "ORDER BY c.memory_due_at LIMIT ? FOR UPDATE SKIP LOCKED) RETURNING id, owner_id, memory_through_seq",
                 CLAIMED, Timestamp.from(now.plus(properties.lease())), at, at, limit);
     }
 

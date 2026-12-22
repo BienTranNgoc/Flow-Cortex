@@ -289,6 +289,19 @@ class TurnServiceTest {
         order.verify(quota).charge(owner);
         order.verify(runner).start(any());
         verify(store, never()).retitleDefault(any(), any(), any(), any());
+        verify(store, never()).retitle(any(), any(), any());
+    }
+
+    @Test
+    void anEditOfTheOpeningMessageMovesTheAutomaticTitleToTheNewText() {
+        sendable();
+        UUID edited = UUID.randomUUID();
+        when(store.editableSeq(conversation, edited)).thenReturn(Optional.of(1));
+        when(store.openingText(conversation, edited)).thenReturn(Optional.of("old\nwords"));
+
+        service.edit(owner, conversation, edited, "k", "new\nwords", null, "vi");
+
+        verify(store).retitle(conversation, "old words", "new words");
     }
 
     @Test

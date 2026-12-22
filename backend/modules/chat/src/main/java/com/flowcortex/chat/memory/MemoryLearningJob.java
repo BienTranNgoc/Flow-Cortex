@@ -4,6 +4,7 @@ import com.flowcortex.chat.config.ChatMemoryProperties;
 import com.flowcortex.chat.config.ChatMemorySwitch;
 import com.flowcortex.chat.memory.MemoryDue.Claimed;
 import com.flowcortex.chat.memory.MemoryFactStore.Applied;
+import com.flowcortex.chat.memory.MemoryFactStore.Fact;
 import com.flowcortex.chat.memory.PassOutcome.Action;
 import com.flowcortex.chat.memory.VerdictParser.Parsed;
 import com.flowcortex.jobs.api.ClusterJob;
@@ -150,8 +151,10 @@ public class MemoryLearningJob implements ClusterJob {
         PassBatch batch = PassBatch.from(due.rowsAfter(row.id(), row.throughSeq()), row.throughSeq());
         LlmJsonResult result = null;
         Parsed parsed = null;
+        List<Fact> known = List.of();
         if (!batch.sent().isEmpty()) {
-            result = ask(row, batch);
+            known = facts.all(row.ownerId());
+            result = ask(known, batch);
             if (result == null) {
                 return;
             }
@@ -167,7 +170,7 @@ public class MemoryLearningJob implements ClusterJob {
         if (outcome.action() == Action.KEEP_CURSOR) {
             due.clear(row.id(), row.throughSeq());
         } else if (outcome.action() == Action.ADVANCE || outcome.action() == Action.APPLY) {
-            applied = commit(row, outcome, parsed, now);
+            applied = commit(row, outcome, parsed, known, now);
             if (applied == null) {
                 applied = NOTHING;
                 label = "discarded";
@@ -177,8 +180,8 @@ public class MemoryLearningJob implements ClusterJob {
     }
 
     /** The model's answer; a refused request reads as a failure, and null means the worker was interrupted. */
-    private LlmJsonResult ask(Claimed row, PassBatch batch) {
-        String userText = LearningPrompt.userText(facts.all(row.ownerId()), batch);
+    private LlmJsonResult ask(List<Fact> known, PassBatch batch) {
+        String userText = LearningPrompt.userText(known, batch);
         try {
             return llm.generateJson(new LlmSlotRequest(MemorySlot.NAME, LearningPrompt.SYSTEM, userText,
                     LearningPrompt.SCHEMA, 0.0));
@@ -192,7 +195,7 @@ public class MemoryLearningJob implements ClusterJob {
     }
 
     /** Member lock first, then the cursor move; null when the cursor moved or the conversation went. */
-    private Applied commit(Claimed row, PassOutcome outcome, Parsed parsed, Instant now) {
+    private Applied commit(Claimed row, PassOutcome outcome, Parsed parsed, List<Fact> known, Instant now) {
         return transactions.execute(status -> {
             facts.lockMember(row.ownerId());
             if (due.finish(row.id(), row.throughSeq(), outcome.throughSeq(), outcome.dueNow(), now) == 0) {
@@ -200,7 +203,7 @@ public class MemoryLearningJob implements ClusterJob {
                 return null;
             }
             if (outcome.action() == Action.APPLY) {
-                return facts.apply(row.ownerId(), parsed.verdicts(), properties.maxFacts());
+                return facts.apply(row.ownerId(), parsed.verdicts(), known, properties.maxFacts());
             }
             return NOTHING;
         });

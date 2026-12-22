@@ -158,12 +158,13 @@ class MemoryLearningJobTest {
         List<Row> rows = List.of(
                 new Row(1, "user", "text", "done", "My brand is Acme"),
                 new Row(2, "assistant", "text", "done", "Got it"));
-        when(facts.all(owner)).thenReturn(List.of(new Fact(UUID.randomUUID(), "tone", "Tone", "Casual", NOW)));
+        List<Fact> known = List.of(new Fact(UUID.randomUUID(), "tone", "Tone", "Casual", NOW));
+        when(facts.all(owner)).thenReturn(known);
 
         when(due.rowsAfter(cApply, 0)).thenReturn(rows);
         when(due.cursorOf(cApply)).thenReturn(0);
         when(due.finish(eq(cApply), eq(0), eq(2), eq(false), eq(NOW))).thenReturn(1);
-        when(facts.apply(eq(owner), any(), eq(100))).thenReturn(new Applied(1, 0, 0, 0));
+        when(facts.apply(eq(owner), any(), any(), eq(100))).thenReturn(new Applied(1, 0, 0, 0));
 
         when(due.rowsAfter(cEmpty, 0)).thenReturn(List.of());
         when(due.cursorOf(cEmpty)).thenReturn(0);
@@ -205,7 +206,7 @@ class MemoryLearningJobTest {
             awaitFinished(i);
         }
 
-        verify(facts).apply(eq(owner), any(), eq(100));
+        verify(facts).apply(eq(owner), any(), eq(known), eq(100));
         verify(due).clear(cRejected, 0);
         assertThat(meters.counter(MemoryLearningJob.PASSES, "outcome", "applied").count()).isEqualTo(1.0);
         assertThat(meters.counter(MemoryLearningJob.PASSES, "outcome", "advanced").count()).isEqualTo(1.0);

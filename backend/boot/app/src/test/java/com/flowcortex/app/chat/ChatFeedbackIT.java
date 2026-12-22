@@ -90,6 +90,21 @@ class ChatFeedbackIT extends ChatItSupport {
     }
 
     @Test
+    void anAnswerAnEditReplacedCannotBeRated() {
+        UserView owner = member("rate-replaced");
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID answer = seedMessage(conversation, 1, "assistant", "a", "done");
+        jdbcTemplate.update("UPDATE chat_message SET superseded_at = now() WHERE id = ?", answer);
+
+        ResponseEntity<Problem> refused = rate(token, conversation, answer, new Rating("up", null), Problem.class);
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(refused.getBody().type()).isEqualTo(PROBLEMS.resolve("chat-message-not-rateable"));
+        assertThat(rows("chat_message_feedback", "message_id", answer)).isZero();
+    }
+
+    @Test
     void deletingTheConversationDeletesItsRatings() {
         UserView owner = member("rate-delete");
         String token = login(owner.email());

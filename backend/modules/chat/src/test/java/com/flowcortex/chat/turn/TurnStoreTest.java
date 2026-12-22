@@ -102,6 +102,12 @@ class TurnStoreTest {
 
         when(jdbc.update(anyString(), eq(conversation), eq(3))).thenReturn(4);
         assertThat(store.supersedeFrom(conversation, 3)).isEqualTo(4);
+
+        when(jdbc.queryForList(anyString(), eq(String.class), eq(messageId), eq(conversation)))
+                .thenReturn(List.of("hello"));
+        assertThat(store.openingText(conversation, messageId)).contains("hello");
+        store.retitle(conversation, "Old", "New");
+        verify(jdbc).update(anyString(), eq("New"), eq(conversation), eq("Old"));
     }
 
     @Test

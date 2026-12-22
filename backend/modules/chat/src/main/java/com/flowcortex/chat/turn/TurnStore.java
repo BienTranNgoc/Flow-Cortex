@@ -124,6 +124,12 @@ class TurnStore {
                 + "AND title IN (?, ?)", title, conversationId, defaultTitles[0], defaultTitles[1]);
     }
 
+    /** Changes the title only while it is still {@code from}. */
+    void retitle(UUID conversationId, String from, String to) {
+        jdbcTemplate.update("UPDATE chat_conversation SET title = ?, updated_at = now() WHERE id = ? AND title = ?",
+                to, conversationId, from);
+    }
+
     Optional<StoredMessage> message(UUID id) {
         return jdbcTemplate.query("SELECT id, seq, role, kind, body, payload::text AS payload, status, created_at "
                 + "FROM chat_message WHERE id = ?", MESSAGE, id).stream().findFirst();
@@ -152,6 +158,14 @@ class TurnStore {
     Optional<Integer> editableSeq(UUID conversationId, UUID messageId) {
         return jdbcTemplate.queryForList("SELECT seq FROM chat_message WHERE id = ? AND conversation_id = ? "
                 + "AND role = 'user' AND kind = 'text' AND superseded_at IS NULL", Integer.class, messageId,
+                conversationId).stream().findFirst();
+    }
+
+    /** The text of a member message when it opens the thread; empty when a live member message comes before it. */
+    Optional<String> openingText(UUID conversationId, UUID messageId) {
+        return jdbcTemplate.queryForList("SELECT m.body FROM chat_message m WHERE m.id = ? AND m.conversation_id = ? "
+                + "AND NOT EXISTS (SELECT 1 FROM chat_message e WHERE e.conversation_id = m.conversation_id "
+                + "AND e.role = 'user' AND e.superseded_at IS NULL AND e.seq < m.seq)", String.class, messageId,
                 conversationId).stream().findFirst();
     }
 
