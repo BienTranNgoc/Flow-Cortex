@@ -15,6 +15,7 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useMeQuery } from '../auth/useAuth';
 import { runStatusLabel } from '../runs/runStatus';
+import { ExportWorkflowButton } from './ExportWorkflowButton';
 import { useAdminWorkflowReport } from './useAdminWorkflows';
 import { workflowStatusLabel } from './workflowStatus';
 
@@ -64,6 +65,9 @@ export function WorkflowReportPage() {
               tone={workflow.status === 'published' ? 'success' : 'muted'}
               label={workflowStatusLabel(t, workflow.status)}
             />
+            {can(me, 'workflow.workflow.manage') && (
+              <ExportWorkflowButton workflowId={workflow.id} />
+            )}
             {can(me, 'workflow.run.view') && (
               <Link
                 className="cortex-admin-btn cortex-admin-btn--primary"

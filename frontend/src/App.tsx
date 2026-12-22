@@ -64,6 +64,7 @@ import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
+import { SharedWorkflowPage } from './features/workflow/sharing/SharedWorkflowPage';
 import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderPage';
 
 /** A route's page area; keyed by path so navigating away from a failed page clears it. */
@@ -156,6 +157,8 @@ export function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/email/unsubscribe/:token" element={<EmailUnsubscribePage />} />
+            {/* Not behind RequireAuth: a share link shows its preview signed out. */}
+            <Route path="/w/:key" element={<SharedWorkflowPage />} />
             {/* Signs in through RequireAuth, yet stays outside PasswordSetupGate and the app Layout. */}
             <Route path="/oauth/authorize" element={<OAuthConsentRoute />} />
             <Route

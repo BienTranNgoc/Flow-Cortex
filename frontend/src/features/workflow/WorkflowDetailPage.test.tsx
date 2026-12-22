@@ -13,6 +13,9 @@ import {
 import { FakeXhr } from '../../test/fakeXhr';
 import { WorkflowDetailPage } from './WorkflowDetailPage';
 
+// These tests look for the start form's own alert and Retry; the reviews below it are tested on their own.
+vi.mock('./reviews/WorkflowReviews', () => ({ WorkflowReviews: () => null }));
+
 const CHECK: WorkflowResponse = {
   id: 'w1',
   name: 'Check a video file',
