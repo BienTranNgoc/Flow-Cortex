@@ -583,7 +583,7 @@
     "approvalModeLabel": "Approval mode",
     "approvalManual": "Manual",
     "approvalAuto": "Auto-approve",
-    "approvalAutoHint": "Automatically approves script and keyframe checkpoints so the video runs end to end without pausing.",
+    "approvalAutoHint": "Automatically approves the script checkpoint so the video runs end to end without pausing.",
     "tabPreset": "Presets",
     "tabUpload": "Upload",
     "tabNote": "Describe",
