@@ -51,23 +51,23 @@ class PreferencesControllerTest {
     @Test
     void getReturnsCurrentPreferencesView() {
         currentUserExists();
-        when(service.get(userId)).thenReturn(new Preferences(true, false, true));
+        when(service.get(userId)).thenReturn(new Preferences(true, false, true, false));
 
         PreferencesView view = controller.get(jwt);
 
-        assertThat(view).isEqualTo(new PreferencesView(true, false, true));
+        assertThat(view).isEqualTo(new PreferencesView(true, false, true, false));
     }
 
     @Test
     void updateAppliesValidPatchAndReturnsView() {
         currentUserExists();
-        when(service.update(userId, new PreferencePatch(false, null, true)))
-                .thenReturn(new Preferences(false, true, true));
+        when(service.update(userId, new PreferencePatch(false, null, true, null)))
+                .thenReturn(new Preferences(false, true, true, true));
 
         PreferencesView view = controller.update(jwt, Map.of("inApp", false, "marketingEmail", true), Locale.ENGLISH);
 
-        assertThat(view).isEqualTo(new PreferencesView(false, true, true));
-        assertThat(new PatchBody(false, null, true).inApp()).isFalse();
+        assertThat(view).isEqualTo(new PreferencesView(false, true, true, true));
+        assertThat(new PatchBody(false, null, true, null).inApp()).isFalse();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.infrastructure;
 
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.PublishedWorkflows.PublishedWorkflow;
 import com.flowcortex.workflow.application.MarketplaceQuery.Browse;
 import com.flowcortex.workflow.domain.Workflow;
 import java.sql.ResultSet;
@@ -56,6 +57,8 @@ public class MarketplaceQueries {
             COALESCE(t.rating_count, 0) AS rating_count, COALESCE(t.rating_sum, 0) AS rating_sum
             """;
     private static final String PUBLISHED_AT = "COALESCE(pv.published_at, w.created_at)";
+    private static final String PUBLISHED_BY = CATALOGUE
+            + " AND w.moderation_status = 'visible' AND w.owner_id = :owner";
     private static final String AVERAGE = "t.rating_sum::numeric / NULLIF(t.rating_count, 0)";
     private static final String MEMBERS_THEN_RATING = "COALESCE(s.members_30d, 0) DESC, " + AVERAGE
             + " DESC NULLS LAST, w.id DESC";
@@ -227,6 +230,28 @@ public class MarketplaceQueries {
                        count(DISTINCT w.owner_id) FILTER (WHERE w.owner_id <> :systemOwner) AS builders
                   FROM workflow w WHERE\s""" + CATALOGUE,
                 base(), (rs, row) -> new Stats(rs.getLong("workflows"), rs.getLong("builders")));
+    }
+
+    /** One owner's catalogue workflows after the position given, last published first; a moderated one is left out. */
+    public List<PublishedWorkflow> publishedBy(UUID owner, Instant beforeAt, UUID beforeId, int limit) {
+        MapSqlParameterSource params = base().addValue("owner", owner).addValue("limit", limit);
+        String after = "";
+        if (beforeAt != null) {
+            after = " AND (" + PUBLISHED_AT + ", w.id) < (:beforeAt, :beforeId)";
+            params.addValue("beforeAt", OffsetDateTime.ofInstant(beforeAt, ZoneOffset.UTC))
+                    .addValue("beforeId", beforeId);
+        }
+        return jdbc.query("SELECT w.id, w.name, " + PUBLISHED_AT + " AS published_at FROM workflow w"
+                + " LEFT JOIN workflow_version pv ON pv.id = w.published_version_id WHERE " + PUBLISHED_BY + after
+                + " ORDER BY " + PUBLISHED_AT + " DESC, w.id DESC LIMIT :limit", params,
+                (rs, row) -> new PublishedWorkflow(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getTimestamp("published_at").toInstant()));
+    }
+
+    public long countPublishedBy(UUID owner) {
+        Long count = jdbc.queryForObject("SELECT count(*) FROM workflow w WHERE " + PUBLISHED_BY,
+                base().addValue("owner", owner), Long.class);
+        return count == null ? 0 : count;
     }
 
     /** The caller's own workflows that are not deleted, drafts included. */

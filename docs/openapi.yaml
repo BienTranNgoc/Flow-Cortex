@@ -601,6 +601,80 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}/follow:
+    put:
+      tags:
+      - community-members-controller
+      operationId: followCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: "following, also when the caller already was"
+        "422":
+          description: COMMUNITY_SELF or COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - community-members-controller
+      operationId: unfollowCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: "not following, whoever the name belongs to"
+  /api/v1/community/me:
+    get:
+      tags:
+      - own-community-controller
+      operationId: getOwnCommunityProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnCommunityProfile"
+    put:
+      tags:
+      - own-community-controller
+      operationId: saveOwnCommunityProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveCommunityProfile"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnCommunityProfile"
+        "422":
+          description: COMMUNITY_USERNAME_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/folders/{id}:
     put:
       tags:
@@ -5673,6 +5747,24 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}/block:
+    post:
+      tags:
+      - community-members-controller
+      operationId: blockCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityBlock"
   /api/v1/client-errors:
     post:
       tags:
@@ -9133,7 +9225,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationPreferencesView"
         "400":
-          description: "empty body, or a field that is not one of the three booleans"
+          description: "empty body, or a field that is not one of the four booleans"
           content:
             application/problem+json:
               schema:
@@ -12745,6 +12837,172 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}:
+    get:
+      tags:
+      - community-members-controller
+      operationId: getCommunityMember
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberProfileResponse"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/members/{username}/workflows:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityMemberWorkflows
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberWorkflowPage"
+  /api/v1/community/members/{username}/following:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityFollowing
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityMemberPage"
+  /api/v1/community/members/{username}/followers:
+    get:
+      tags:
+      - community-members-controller
+      operationId: listCommunityFollowers
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityMemberPage"
+  /api/v1/community/members/{username}/avatar:
+    get:
+      tags:
+      - community-members-controller
+      operationId: getCommunityMemberAvatar
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+  /api/v1/community/me/blocks:
+    get:
+      tags:
+      - own-community-controller
+      operationId: listCommunityBlocks
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityBlockPage"
   /api/v1/chat/opening:
     get:
       tags:
@@ -15097,6 +15355,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/me/blocks/{blockId}:
+    delete:
+      tags:
+      - own-community-controller
+      operationId: unblockCommunityMember
+      parameters:
+      - name: blockId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: "unknown block, or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/memory/{id}:
     delete:
       tags:
@@ -15576,6 +15855,36 @@ components:
         expiresIn:
           type: integer
           format: int64
+    SaveCommunityProfile:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        openToVisitors:
+          type: boolean
+        bio:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - bio
+      - enabled
+      - openToVisitors
+    OwnCommunityProfile:
+      type: object
+      properties:
+        username:
+          type: string
+        enabled:
+          type: boolean
+        openToVisitors:
+          type: boolean
+        bio:
+          type: string
+      required:
+      - bio
+      - enabled
+      - openToVisitors
     ChatFolderName:
       type: object
       properties:
@@ -19577,6 +19886,24 @@ components:
       properties:
         authorizationUrl:
           type: string
+    CommunityBlock:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        name:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+      required:
+      - blockedAt
+      - id
+      - name
+      - username
     Attachment:
       type: object
       properties:
@@ -21298,6 +21625,8 @@ components:
           type: boolean
         marketingEmail:
           type: boolean
+        newFollower:
+          type: boolean
     NotificationPreferencesView:
       type: object
       properties:
@@ -21306,6 +21635,8 @@ components:
         careEmail:
           type: boolean
         marketingEmail:
+          type: boolean
+        newFollower:
           type: boolean
     UpdateEntityRequest:
       type: object
@@ -23724,8 +24055,11 @@ components:
           type: boolean
         schedules:
           type: boolean
+        community:
+          type: boolean
       required:
       - chat
+      - community
       - credits
       - drive
       - emailConfirmation
@@ -24381,6 +24715,117 @@ components:
           type: string
         state:
           type: string
+    MemberProfileResponse:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        bio:
+          type: string
+        joinedMonth:
+          type: string
+          example: 2026-12
+        hasAvatar:
+          type: boolean
+        self:
+          type: boolean
+        following:
+          type: boolean
+        followsYou:
+          type: boolean
+        listsOpen:
+          type: boolean
+        followerCount:
+          type: integer
+          format: int64
+        followingCount:
+          type: integer
+          format: int64
+        workflowCount:
+          type: integer
+          format: int64
+      required:
+      - bio
+      - following
+      - followsYou
+      - hasAvatar
+      - joinedMonth
+      - listsOpen
+      - name
+      - self
+      - username
+    MemberWorkflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - publishedAt
+    MemberWorkflowPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberWorkflow"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityMember:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        hasAvatar:
+          type: boolean
+        open:
+          type: boolean
+        self:
+          type: boolean
+        following:
+          type: boolean
+      required:
+      - following
+      - hasAvatar
+      - name
+      - open
+      - self
+      - username
+    CommunityMemberPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityMember"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityBlockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityBlock"
+        nextCursor:
+          type: string
+      required:
+      - items
     ChatOpening:
       type: object
       properties:

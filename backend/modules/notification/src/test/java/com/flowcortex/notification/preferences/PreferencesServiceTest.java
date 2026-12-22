@@ -33,7 +33,7 @@ class PreferencesServiceTest {
 
         Preferences result = service.get(userId);
 
-        assertThat(result).isEqualTo(new Preferences(false, true, false));
+        assertThat(result).isEqualTo(new Preferences(false, true, false, false));
     }
 
     @Test
@@ -42,12 +42,15 @@ class PreferencesServiceTest {
         when(subscriptions.subscribed(userId, MailCategory.CARE)).thenReturn(false);
         when(subscriptions.subscribed(userId, MailCategory.PROMOTIONAL)).thenReturn(true);
 
-        Preferences result = service.update(userId, new PreferencePatch(false, false, true));
+        when(repository.newFollower(userId)).thenReturn(true);
+
+        Preferences result = service.update(userId, new PreferencePatch(false, false, true, true));
 
         verify(repository).setInApp(userId, false, NOW);
+        verify(repository).setNewFollower(userId, true, NOW);
         verify(subscriptions).setSubscribed(userId, MailCategory.CARE, false);
         verify(subscriptions).setSubscribed(userId, MailCategory.PROMOTIONAL, true);
-        assertThat(result).isEqualTo(new Preferences(false, false, true));
+        assertThat(result).isEqualTo(new Preferences(false, false, true, true));
     }
 
     @Test
@@ -56,12 +59,15 @@ class PreferencesServiceTest {
         when(subscriptions.subscribed(userId, MailCategory.CARE)).thenReturn(true);
         when(subscriptions.subscribed(userId, MailCategory.PROMOTIONAL)).thenReturn(true);
 
-        Preferences result = service.update(userId, new PreferencePatch(null, null, null));
+        when(repository.newFollower(userId)).thenReturn(true);
+
+        Preferences result = service.update(userId, new PreferencePatch(null, null, null, null));
 
         verify(repository).inApp(userId);
+        verify(repository).newFollower(userId);
         verify(subscriptions).subscribed(userId, MailCategory.CARE);
         verify(subscriptions).subscribed(userId, MailCategory.PROMOTIONAL);
         verifyNoMoreInteractions(repository, subscriptions);
-        assertThat(result).isEqualTo(new Preferences(true, true, true));
+        assertThat(result).isEqualTo(new Preferences(true, true, true, true));
     }
 }

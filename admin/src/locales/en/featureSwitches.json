@@ -44,6 +44,10 @@
     "schedules": {
       "label": "Schedules",
       "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
+    },
+    "community": {
+      "label": "Community",
+      "help": "Members can turn on a profile page, follow and block each other."
     }
   }
 }

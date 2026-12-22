@@ -4,6 +4,7 @@ import enAuth from '../locales/en/auth.json';
 import enBilling from '../locales/en/billing.json';
 import enChat from '../locales/en/chat.json';
 import enCommon from '../locales/en/common.json';
+import enCommunity from '../locales/en/community.json';
 import enCredits from '../locales/en/credits.json';
 import enDashboard from '../locales/en/dashboard.json';
 import enDrive from '../locales/en/drive.json';
@@ -31,6 +32,7 @@ import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
 import viChat from '../locales/vi/chat.json';
 import viCommon from '../locales/vi/common.json';
+import viCommunity from '../locales/vi/community.json';
 import viCredits from '../locales/vi/credits.json';
 import viCvCheck from '../locales/vi/cvCheck.json';
 import viDashboard from '../locales/vi/dashboard.json';
@@ -85,6 +87,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     entities: viEntities,
     sharing: viSharing,
     reviews: viReviews,
+    community: viCommunity,
   },
   en: {
     common: enCommon,
@@ -114,6 +117,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     entities: enEntities,
     sharing: enSharing,
     reviews: enReviews,
+    community: enCommunity,
   },
 });
 

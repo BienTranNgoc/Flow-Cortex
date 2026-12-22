@@ -1,12 +1,15 @@
 package com.flowcortex.notification.application;
 
+import com.flowcortex.notification.api.GroupedNotification;
 import com.flowcortex.notification.api.NotificationRequested;
+import com.flowcortex.notification.api.NotificationTypes;
 import com.flowcortex.notification.application.DeliveryDecision.Outcome;
 import com.flowcortex.notification.infrastructure.NotificationRepository;
 import com.flowcortex.user.api.UserDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Set;
+import java.util.function.IntSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -14,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Delivers a {@link NotificationRequested} after the producer's transaction commits, in its own
+ * Delivers a {@link NotificationRequested} or a {@link GroupedNotification} after the producer's transaction commits, in its own
  * transaction, retried by the event publication registry when it fails. Storing is idempotent by id.
  * The recipient is looked up through the email lookup, not {@code findById}: the latter throws for a
  * suspended member, who still exists and still gets the notification.
@@ -44,21 +47,32 @@ class NotificationInbox {
         deliver(request);
     }
 
+    @ApplicationModuleListener
+    void on(GroupedNotification group) {
+        deliver(group.notification(), () -> repository.upsertGroup(group, Instant.now(clock)));
+    }
+
     @Transactional
     void deliver(NotificationRequested request) {
+        deliver(request, () -> repository.insert(request, Instant.now(clock)));
+    }
+
+    private void deliver(NotificationRequested request, IntSupplier write) {
         boolean recipientExists = userDirectory.findEmailsByIds(Set.of(request.memberId()))
                 .containsKey(request.memberId());
-        boolean inAppEnabled = recipientExists && repository.inAppEnabled(request.memberId());
-        Outcome decision = DeliveryDecision.decide(recipientExists, inAppEnabled);
+        boolean enabled = recipientExists && repository.inAppEnabled(request.memberId())
+                && (!NotificationTypes.NEW_FOLLOWER.equals(request.type())
+                        || repository.newFollowerEnabled(request.memberId()));
+        Outcome decision = DeliveryDecision.decide(recipientExists, enabled);
         switch (decision) {
-            case STORE -> store(request);
+            case STORE -> store(request, write);
             case SUPPRESSED -> log(request, "suppressed", 0);
             default -> log(request, "recipient_gone", 0);
         }
     }
 
-    private void store(NotificationRequested request) {
-        if (repository.insert(request, Instant.now(clock)) == 0) {
+    private void store(NotificationRequested request, IntSupplier write) {
+        if (write.getAsInt() == 0) {
             log(request, "duplicate", 0);
             return;
         }

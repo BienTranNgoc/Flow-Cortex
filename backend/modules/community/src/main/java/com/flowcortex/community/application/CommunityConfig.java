@@ -1,0 +1,26 @@
+package com.flowcortex.community.application;
+
+import com.flowcortex.shared.ratelimit.RateLimitDefinition;
+import java.time.Duration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** The module's settings and its budgets, shared by every backend instance. */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(CommunityProperties.class)
+public class CommunityConfig {
+
+    public static final String FOLLOW = "community-follow-member";
+    public static final String VISITOR_READ = "community-visitor-read";
+
+    @Bean
+    RateLimitDefinition communityFollowLimit(CommunityProperties properties) {
+        return new RateLimitDefinition(FOLLOW, properties.followsPerHour(), Duration.ofHours(1));
+    }
+
+    @Bean
+    RateLimitDefinition communityVisitorReadLimit(CommunityProperties properties) {
+        return new RateLimitDefinition(VISITOR_READ, properties.visitorReadsPerMinute(), Duration.ofMinutes(1));
+    }
+}

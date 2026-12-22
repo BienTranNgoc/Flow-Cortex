@@ -44,6 +44,10 @@
     "schedules": {
       "label": "Lịch chạy",
       "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
+    },
+    "community": {
+      "label": "Cộng đồng",
+      "help": "Thành viên có thể bật trang hồ sơ, theo dõi và chặn nhau."
     }
   }
 }

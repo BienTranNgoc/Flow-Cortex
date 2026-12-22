@@ -1,0 +1,83 @@
+{
+  "page": {
+    "loading": "Loading the profile…",
+    "failed": "This profile could not be loaded.",
+    "missingTitle": "Profile not found",
+    "missing": "This profile does not exist or is not shown to you.",
+    "home": "Go to the home page",
+    "offTitle": "Your profile page is off",
+    "off": "Nobody else can see it. Turn it on in your profile settings.",
+    "settings": "Open profile settings",
+    "joined": "Joined {{month}}",
+    "followsYou": "Follows you",
+    "sections": "Profile sections",
+    "follow": "Follow",
+    "unfollow": "Unfollow",
+    "signIn": "Sign in",
+    "signInToFollow": "Sign in to follow"
+  },
+  "section": {
+    "workflows": {
+      "label": "Published workflows",
+      "counted_one": "{{shown}} published workflow",
+      "counted_other": "{{shown}} published workflows",
+      "empty": "No published workflows yet."
+    },
+    "followers": {
+      "label": "Followers",
+      "counted_one": "{{shown}} follower",
+      "counted_other": "{{shown}} followers",
+      "empty": "No followers to show."
+    },
+    "following": {
+      "label": "Following",
+      "counted_one": "{{shown}} following",
+      "counted_other": "{{shown}} following",
+      "empty": "Not following anyone you can see."
+    }
+  },
+  "list": {
+    "loading": "Loading…",
+    "failed": "The list could not be loaded.",
+    "more": "Load more",
+    "you": "You",
+    "following": "You follow them"
+  },
+  "block": {
+    "action": "Block",
+    "title": "Block {{name}}",
+    "message": "You stop following each other and neither of you can see the other's profile. They are not told.",
+    "confirm": "Block",
+    "blocking": "Blocking…",
+    "doneTitle": "You blocked {{name}}",
+    "done": "You can unblock them here or later in your profile settings.",
+    "undo": "Unblock",
+    "unblock": "Unblock",
+    "unblockName": "Unblock {{name}}"
+  },
+  "settings": {
+    "title": "Your public page",
+    "hint": "Off until you turn it on. It shows your name, photo, bio, the month you joined and your published workflows. Your email and phone are never shown.",
+    "loadFailed": "Your page settings could not be loaded.",
+    "enabled": "Turn on my page",
+    "address": "Your page address is {{address}}",
+    "usernameFirst": "Choose a username above first. It is the address of your page.",
+    "visitors": "Let people read it without signing in",
+    "visitorsHint": "Works only while “Who can see your profile” is set to everyone.",
+    "bio": "Bio",
+    "bioHint": "Plain text, up to {{max}} characters.",
+    "save": "Save page settings",
+    "saving": "Saving…",
+    "saved": "✓ Page settings saved",
+    "view": "View my page",
+    "blockedTitle": "Members you blocked",
+    "blockedEmpty": "You have not blocked anyone."
+  },
+  "privacy": {
+    "hint": "These decide who sees each part of your page while it is on.",
+    "profile": "With “Followers”, only people who already follow you can open the page, and nobody new can find it.",
+    "activity": "Who can open your follower and following lists. They stay closed while your statistics are hidden.",
+    "message": "No effect yet: members cannot message each other.",
+    "stats": "The number of followers, members you follow and published workflows."
+  }
+}

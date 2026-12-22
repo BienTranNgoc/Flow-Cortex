@@ -1,0 +1,22 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Khách chưa đăng nhập" as Visitor
+actor "Thành viên" as Member
+actor "Chủ hồ sơ" as Owner
+Owner --|> Member
+rectangle "Cộng đồng: hồ sơ, theo dõi, chặn" {
+  usecase "UC-CM-01\nBật và chỉnh trang hồ sơ" as Settings
+  usecase "UC-CM-02\nXem trang hồ sơ" as View
+  usecase "UC-CM-03\nTheo dõi hoặc bỏ theo dõi" as Follow
+  usecase "UC-CM-04\nChặn hoặc bỏ chặn" as Block
+  usecase "UC-CM-05\nNhận thông báo có người theo dõi" as Notice
+}
+Visitor -- View
+Member -- View
+Member -- Follow
+Member -- Block
+Owner -- Settings
+Owner -- Notice
+@enduml
