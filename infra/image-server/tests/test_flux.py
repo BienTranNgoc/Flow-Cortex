@@ -6,6 +6,7 @@ import io
 import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -54,6 +55,54 @@ def test_pipeline_receives_the_t4_recipe() -> None:
         {**expected, "generator": "gen-41"},
         {**expected, "generator": "gen-42"},
     ]
+
+
+class FakeVae:
+    def __init__(self) -> None:
+        self.enabled: list[str] = []
+
+    def enable_slicing(self) -> None:
+        self.enabled.append("slicing")
+
+    def enable_tiling(self) -> None:
+        self.enabled.append("tiling")
+
+
+class FakeLoadedPipeline:
+    def __init__(self) -> None:
+        self.vae = FakeVae()
+        self.placement: list[str] = []
+
+    def to(self, device: str) -> FakeLoadedPipeline:
+        self.placement.append(device)
+        return self
+
+    def enable_model_cpu_offload(self) -> None:
+        self.placement.append("cpu offload")
+
+
+def test_loaded_pipeline_stays_on_the_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    pipe = FakeLoadedPipeline()
+
+    def fake_module(name: str, **members: Any) -> None:
+        module = ModuleType(name)
+        vars(module).update(members)
+        monkeypatch.setitem(sys.modules, name, module)
+
+    def loads(result: Any) -> Any:
+        return SimpleNamespace(from_pretrained=lambda *args, **kwargs: result)
+
+    fake_module("torch", float16="float16")
+    fake_module(
+        "diffusers", BitsAndBytesConfig=dict, FluxPipeline=loads(pipe),
+        FluxTransformer2DModel=loads("transformer"),
+    )
+    fake_module("transformers", BitsAndBytesConfig=dict, T5EncoderModel=loads("t5"))
+
+    flux_engine.load_flux_engine()
+
+    assert pipe.placement == ["cuda"]
+    assert pipe.vae.enabled == ["slicing", "tiling"]
 
 
 def test_default_model_id_and_env_override(monkeypatch: pytest.MonkeyPatch) -> None:

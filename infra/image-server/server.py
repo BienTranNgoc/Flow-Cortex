@@ -132,7 +132,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "body too large")
                 return
             request = json.loads(self.rfile.read(length))
-        except (ValueError, UnicodeDecodeError):
+        except ValueError:
             self._error(HTTPStatus.BAD_REQUEST, "body must be JSON")
             return
         if not isinstance(request, dict):
