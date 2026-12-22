@@ -3,6 +3,7 @@ package com.flowcortex.app.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.user.pii.PiiMask;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -86,6 +87,53 @@ class AdminChatUsageIT extends ChatItSupport {
         assertThat(file.getHeaders().getContentType().toString()).startsWith("text/csv");
         assertThat(file.getHeaders().getFirst("X-Total-Count")).isEqualTo("2");
         assertThat(file.getBody()).contains("\"" + heavy.email() + "\",\"3\",\"1\",\"1\",\"0\",\"1010\",\"101\"");
+    }
+
+    private List<Map<String, Object>> exportsBy(UserView actor) {
+        return jdbcTemplate.queryForList("SELECT resource_type, change_summary ->> 'from' AS first_day, "
+                + "change_summary ->> 'rowCount' AS row_count FROM admin_audit_event "
+                + "WHERE actor_user_id = ? AND action = 'chat_usage.export'", actor.id());
+    }
+
+    @Test
+    void withoutTheIdentityKeyEmailsAreMaskedAndTheExportIsNotRecorded() {
+        UserView heavy = member("usage-masked");
+        seed(heavy.id(), UUID.randomUUID());
+        UserView operator = userService.createUser(admin.id(), uniqueEmail("usage-no-pii"), "password123", "Staff",
+                "PLATFORM_OPERATOR");
+        String token = login(operator.email());
+
+        String members = get(token, PATH + "/members" + RANGE, String.class).getBody();
+        String file = get(token, PATH + "/export" + RANGE + "&by=member", String.class).getBody();
+
+        assertThat(members).contains(PiiMask.email(heavy.email())).doesNotContain(heavy.email());
+        assertThat(file).contains(PiiMask.email(heavy.email())).doesNotContain(heavy.email());
+        assertThat(exportsBy(operator)).isEmpty();
+    }
+
+    @Test
+    void anExportWithFullEmailsIsRecordedAndRefusedWhenItCannotBe() {
+        UserView heavy = member("usage-recorded");
+        seed(heavy.id(), UUID.randomUUID());
+        String token = login(admin.email());
+
+        get(token, PATH + "/export" + RANGE + "&by=day", String.class);
+        assertThat(exportsBy(admin)).isEmpty();
+        assertThat(get(token, PATH + "/export" + RANGE + "&by=member", String.class).getBody())
+                .contains(heavy.email());
+        assertThat(exportsBy(admin)).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("resource_type", "chat_usage").containsEntry("first_day", "2031-03-01")
+                .containsEntry("row_count", "2"));
+
+        jdbcTemplate.execute("ALTER TABLE admin_audit_event RENAME TO admin_audit_event_away");
+        ResponseEntity<String> refused;
+        try {
+            refused = get(token, PATH + "/export" + RANGE + "&by=member", String.class);
+        } finally {
+            jdbcTemplate.execute("ALTER TABLE admin_audit_event_away RENAME TO admin_audit_event");
+        }
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(refused.getBody()).doesNotContain(heavy.email());
     }
 
     @Test

@@ -28,6 +28,8 @@ import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.ChatWorkflowView;
+import com.flowcortex.workflow.api.CheckedAnswers;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
@@ -42,6 +44,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -159,6 +162,56 @@ class ChatToolsTest {
         assertThat(refusal.path("message").asString()).contains("workflow's own page");
         assertThat(inputs).extracting(node -> node.path("name").asString()).containsExactly("document");
         assertThat(inputs.get(0).path("description").asString()).contains("cannot be attached in chat");
+    }
+
+    @Test
+    void aWorkflowWithAnInputFormIsProposedWithItsCheckedAnswers() {
+        List<InputField> fields = List.of(new InputField("topic", "Topic", "What it is about", "short_text", true,
+                null, null, null, null, null));
+        ChatWorkflowView formFlow = formFlow(fields);
+        catalog(formFlow);
+        cardWillBeStored();
+        when(workflows.checkAnswers(fields, Map.of("topic", "Tea"))).thenReturn(
+                new CheckedAnswers(Map.of("Topic", "Tea", "Tone", "Warm"), Map.of("topic", "Tea", "tone", "Warm"),
+                        Map.of()));
+
+        JsonNode inputs = JSON.readTree(tools.call(context(0), "get_workflow_inputs",
+                "{\"workflowId\":\"" + formFlow.id() + "\"}").json()).path("inputs");
+        JsonNode proposed = propose(context(0), "{\"workflowId\":\"" + formFlow.id()
+                + "\",\"values\":[{\"name\":\"topic\",\"value\":\"Tea\"}]}");
+        assertThat(proposed.path("proposed").asBoolean()).as(proposed.toString()).isTrue();
+
+        assertThat(inputs.get(0).path("name").asString()).isEqualTo("topic");
+        assertThat(inputs.get(0).path("required").asBoolean()).isTrue();
+        ArgumentCaptor<String> card = ArgumentCaptor.forClass(String.class);
+        verify(cards).append(any(), any(), anyString(), card.capture());
+        JsonNode stored = JSON.readTree(card.getValue());
+        assertThat(stored.path("values").path("topic").asString()).isEqualTo("Tea");
+        assertThat(stored.path("values").path("tone").asString()).as("the default the card shows").isEqualTo("Warm");
+        assertThat(stored.path("answers")).extracting(answer -> answer.path("label").asString() + "="
+                + answer.path("value").asString()).containsExactlyInAnyOrder("Topic=Tea", "Tone=Warm");
+    }
+
+    @Test
+    void refusedAnswersAndAFormThatNeedsAFileStoreNoCard() {
+        List<InputField> fields = List.of(new InputField("topic", "Topic", null, "short_text", true, null, null,
+                null, null, null));
+        ChatWorkflowView formFlow = formFlow(fields);
+        ChatWorkflowView fileFlow = formFlow(List.of(new InputField("photo", "Photo", null, "file", true, null, null,
+                null, null, null)));
+        catalog(formFlow, fileFlow);
+        when(workflows.checkAnswers(fields, Map.of())).thenReturn(new CheckedAnswers(Map.of(), Map.of(),
+                Map.of("values.topic", new LocalizedMessage("workflow.form.value.required"))));
+
+        JsonNode refused = propose(context(0), "{\"workflowId\":\"" + formFlow.id() + "\"}");
+
+        assertRefused(refused, "fields");
+        assertThat(refused.path("fields").get(0).asString()).isEqualTo("values.topic");
+        assertRefused(propose(context(1), "{\"workflowId\":\"" + fileFlow.id() + "\"}"), "document");
+    }
+
+    private static ChatWorkflowView formFlow(List<InputField> fields) {
+        return new ChatWorkflowView(UUID.randomUUID(), "Form", List.of("echo"), "form", null, fields);
     }
 
     @Test
@@ -708,7 +761,7 @@ class ChatToolsTest {
                 .isEqualTo("tool-failed");
     }
 
-    // The literals the model saw before the registry existed; the registry must keep offering exactly these.
+    // The literals the model saw before the registry existed, plus the answers of an input form in the proposal.
     private static final String PREVIOUS_FIND_DESCRIPTION = "Looks up the workflows the member can run: id, name, "
             + "step types and what input each takes (text, image or ad_video).";
     private static final String PREVIOUS_FIND_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"query\":{\"type\":"
@@ -720,6 +773,10 @@ class ChatToolsTest {
     private static final String PREVIOUS_PROPOSE_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":"
             + "{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},\"inputText\":"
             + "{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose inputKind is text.\"},"
+            + "\"values\":{\"type\":\"ARRAY\",\"description\":\"The answers, for a workflow whose inputKind is form: "
+            + "one entry per field, named as get_workflow_inputs names it.\",\"items\":{\"type\":\"OBJECT\","
+            + "\"properties\":{\"name\":{\"type\":\"STRING\"},\"value\":{\"type\":\"STRING\"}},"
+            + "\"required\":[\"name\",\"value\"]}},"
             + "\"adVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
             + "inputKind is ad_video.\",\"properties\":{\"productName\":{\"type\":\"STRING\"},"
             + "\"description\":{\"type\":\"STRING\"},\"cta\":{\"type\":\"STRING\"},\"price\":{\"type\":\"STRING\"},"

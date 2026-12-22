@@ -20,6 +20,7 @@ const workflow = (name: string, types: readonly string[]): WorkflowResponse => (
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: types.map((type, index) => step(type, index + 1)),
 });
 

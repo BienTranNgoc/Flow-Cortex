@@ -256,7 +256,7 @@ class ScheduleTick {
         }
         telemetry.lag(row.getNextRunAt(), now);
         try {
-            runs.startRun(row.getOwnerId(), row.getWorkflowId(), row.getInput(), null, null, null,
+            StoredInputStart.start(runs, row.getOwnerId(), row.getWorkflowId(), row.getInput(), row.isFormInput(),
                     row.isAcknowledgeCost(), claimed.requestKey());
         } catch (RuntimeException refusal) {
             refuse(row, claimed, refusal, tally, now);

@@ -60,8 +60,9 @@ Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định t�
 ## UC-CHAT-06 — Quản trị viên đọc cuộc trò chuyện có kiểm soát
 
 - **Điều kiện** — Cờ `FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED` bật (mặc định tắt; khi tắt API trả `503` `chat-log-disabled`) và người gọi có quyền `chat.conversation.view`. Quyền này không được gán sẵn cho vai trò nào; vai trò quản trị tối cao có mọi quyền nên vẫn đọc được khi cờ bật.
-- **Tìm** — Trang **Trò chuyện > Nhật ký hội thoại** (`/chat/conversations`) nhận đúng email, ID thành viên hoặc ID hội thoại. Không tìm theo nội dung; kết quả không hiện tiêu đề.
+- **Tìm** — Trang **Trò chuyện > Nhật ký hội thoại** (`/chat/conversations`) nhận đúng email, ID thành viên hoặc ID hội thoại. Không tìm theo nội dung; kết quả không hiện tiêu đề. Người đọc thiếu quyền `user.account.view_pii` vẫn tìm được bằng đúng email nhưng chỉ thấy email đã che, cả trong kết quả lẫn khi mở hội thoại. Từ khóa tìm và lý do đọc đi trong thân `POST`, không nằm trên địa chỉ, nên không vào log truy cập của máy chủ web.
 - **Đọc** — Nhập lý do từ 10 đến 500 ký tự. Dòng audit `chat_conversation.read` (ai đọc, của ai, cuộc nào, lý do) được ghi trước; ghi lỗi thì trả `503` và không trả nội dung. Mỗi lần mở là một dòng audit.
+- **Từng trang** — Nội dung trả 50 tin mỗi trang. Trang sau cần mã của lần đọc đã ghi, đúng người đọc và đúng cuộc trò chuyện, trong vòng một giờ; thiếu một trong các điều đó trả `404` `chat-log-read-ended` và phải nhập lý do lại.
 - **Hiển thị** — Tin đã thay thế và đánh giá có nhãn riêng. Chỉ đọc, không có nút xuất.
 
 ![Đọc có kiểm soát](diagrams/images/admin-log-activity.svg)

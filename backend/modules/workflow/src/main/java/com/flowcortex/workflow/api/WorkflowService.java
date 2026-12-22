@@ -1,6 +1,7 @@
 package com.flowcortex.workflow.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -34,6 +35,16 @@ public interface WorkflowService {
      * unknown, deleted or hidden from the caller.
      */
     WorkflowView updateWorkflow(UUID callerId, UUID workflowId, UpdateWorkflow update);
+
+    /**
+     * Replaces the input form of a workflow the caller owns; an empty list removes it. 422 with one reason per field
+     * that is not sound, and while a step reads a field the new form no longer holds as text; other refusals as for
+     * {@link #updateWorkflow}. Members served a version keep that version's form until a new one is published.
+     */
+    WorkflowView setInputForm(UUID callerId, UUID workflowId, List<InputField> fields);
+
+    /** Checks {@code values} against {@code fields} without starting anything. */
+    CheckedAnswers checkAnswers(List<InputField> fields, Map<String, Object> values);
 
     /** Soft-deletes a workflow the caller owns; refusals as for {@link #updateWorkflow}. */
     void deleteWorkflow(UUID callerId, UUID workflowId);

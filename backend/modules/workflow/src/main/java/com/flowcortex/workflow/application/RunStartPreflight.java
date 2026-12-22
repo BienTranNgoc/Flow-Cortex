@@ -4,9 +4,11 @@ import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
+import com.flowcortex.workflow.application.ServedDefinitions.ServedSteps;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -65,15 +67,24 @@ class RunStartPreflight {
                 .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.notFound", workflowId)));
     }
 
+    /** The input form a run of {@code workflow} is started with; empty for a workflow without one. */
+    List<InputField> inputFields(UUID ownerId, Workflow workflow) {
+        return servedDefinitions.inputFieldsFor(workflow, ownerId);
+    }
+
+    /** The steps and the input form a run of {@code workflow} starts from, read once. */
+    ServedSteps served(UUID ownerId, Workflow workflow) {
+        return servedDefinitions.served(workflow, ownerId);
+    }
+
     /**
-     * The steps a run of {@code workflow} would execute, once the media and dub availability and every start guard
-     * have passed.
+     * The steps of {@code served}, once the media and dub availability and every start guard have passed.
      * @throws LocalizedStatusException 503 when a remote step needs the media engine while it is off
      * @throws LocalizedStatusException the refusal of the first step type, an iterate step's children included,
      *     that may not run now
      */
-    List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
-        return checkSteps(ownerId, workflow, acknowledgeCost, ClipClaimMode.CLAIM);
+    List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, ServedSteps served, boolean acknowledgeCost) {
+        return checkSteps(ownerId, workflow, served, acknowledgeCost, ClipClaimMode.CLAIM);
     }
 
     /**
@@ -81,12 +92,12 @@ class RunStartPreflight {
      * checked, never claimed, so no place is held for a run that never links.
      */
     List<WorkflowStep> checkStepsWithoutClaim(UUID ownerId, Workflow workflow, boolean acknowledgeCost) {
-        return checkSteps(ownerId, workflow, acknowledgeCost, ClipClaimMode.CHECK_ONLY);
+        return checkSteps(ownerId, workflow, served(ownerId, workflow), acknowledgeCost, ClipClaimMode.CHECK_ONLY);
     }
 
-    private List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, boolean acknowledgeCost,
-            ClipClaimMode claimMode) {
-        List<WorkflowStep> stepDefs = servedDefinitions.stepsFor(workflow, ownerId);
+    private List<WorkflowStep> checkSteps(UUID ownerId, Workflow workflow, ServedSteps served,
+            boolean acknowledgeCost, ClipClaimMode claimMode) {
+        List<WorkflowStep> stepDefs = served.steps();
         // Refused up front: a run whose remote step would only fail media_disabled later.
         if (stepDefs.stream().anyMatch(step -> registry.isRemote(step.getType())) && !mediaJobs.isEnabled()) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE, new LocalizedMessage("media.disabled"));
@@ -97,6 +108,8 @@ class RunStartPreflight {
         if (unavailable.isPresent()) {
             throw unavailable.get().unavailableRefusal();
         }
+        InputFormSteps.check(served.inputFields(), RunStartGuards.defsOf(stepDefs),
+                registry::snapshotsRunInputs);
         claimMode.around(
                 () -> runStartGuards.check(ownerId, workflow.getId(), stepDefs, new StartContext(acknowledgeCost)));
         return stepDefs;

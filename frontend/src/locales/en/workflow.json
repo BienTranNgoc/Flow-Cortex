@@ -772,6 +772,14 @@
     "stopping": "Stopping…",
     "failed": "Couldn't stop the run. Try again."
   },
+  "form": {
+    "optional": "(optional)",
+    "notChosen": "Not chosen",
+    "yes": "Yes",
+    "no": "No",
+    "required": "Answer this field.",
+    "changed": "The owner changed this form. Check your answers and start again."
+  },
   "incomplete": {
     "summary": "This workflow can't run yet.",
     "summaryStep": "This workflow can't run yet: step {{order}} is not fully configured.",

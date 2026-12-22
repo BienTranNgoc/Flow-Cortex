@@ -30,8 +30,18 @@ if (Ghi audit thành công?) then (Không)
   stop
 else (Có)
 endif
-:Trả nội dung;
+:Trả 50 tin đầu và mã lần đọc;
 |Quản trị viên|
 :Đọc tin, nhãn đã thay thế và đánh giá;
+while (Tải thêm tin?) is (Có)
+  |Máy chủ|
+  if (Mã lần đọc đúng người, đúng cuộc,\nchưa quá một giờ?) then (Không)
+    :Từ chối (404), cần nhập lý do lại;
+    stop
+  else (Có)
+  endif
+  :Trả 50 tin tiếp theo;
+  |Quản trị viên|
+endwhile (Không)
 stop
 @enduml

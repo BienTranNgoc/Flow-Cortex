@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import java.util.List;
@@ -44,6 +45,20 @@ class WorkflowSnapshotsTest {
         assertThat(bare.get("name").isNull()).isTrue();
         assertThat(bare.get("config").isNull()).isTrue();
         assertThat(bare.get("inputRef").isNull()).isTrue();
+    }
+
+    @Test
+    void theInputFormIsWrittenOnlyWhenThereIsOneAndIsReadBack() {
+        assertThat(WorkflowSnapshots.of(workflow, List.of()).has("inputForm")).isFalse();
+        List<InputField> fields = List.of(new InputField("topic", "Topic", null, "short_text", true, null, 20, null,
+                null, null));
+
+        workflow.setInputForm(InputForm.write(fields));
+        JsonNode snapshot = WorkflowSnapshots.of(workflow, List.of());
+
+        assertThat(WorkflowSnapshots.inputFieldsOf(snapshot)).isEqualTo(fields);
+        workflow.setInputForm(null);
+        assertThat(WorkflowSnapshots.sameInputForm(snapshot, WorkflowSnapshots.of(workflow, List.of()))).isFalse();
     }
 
     @Test

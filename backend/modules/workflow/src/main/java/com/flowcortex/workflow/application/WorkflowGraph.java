@@ -41,7 +41,8 @@ final class WorkflowGraph {
             WorkflowStep step = steps.get(i);
             StepExecutor.InputPolicy policy = policyOf.apply(step.getType(), step.getConfig());
             boolean first = before == null;
-            boolean readsRunInput = first || policy != StepExecutor.InputPolicy.RESOLVED;
+            boolean readsRunInput = first || policy != StepExecutor.InputPolicy.RESOLVED
+                    || StepReferences.inputKey(step.getInputRef()).isPresent();
             nodes.add(new WorkflowGraphView.Node(step.getId(), step.getStepOrder(), step.getName(), step.getType(),
                     modeOf.apply(step.getType()), readsRunInput));
             StepReferences.Problem problem = broken.get(step.getId());

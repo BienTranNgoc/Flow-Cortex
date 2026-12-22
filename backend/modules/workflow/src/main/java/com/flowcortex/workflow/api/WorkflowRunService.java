@@ -3,6 +3,7 @@ package com.flowcortex.workflow.api;
 import com.flowcortex.shared.web.PageView;
 import java.util.UUID;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Public API backing {@code /api/v1/workflows/{id}/runs} (start), {@code /api/v1/runs/{id}}
@@ -45,6 +46,16 @@ public interface WorkflowRunService {
      */
     RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, boolean acknowledgeCost, String requestKey);
+
+    /**
+     * Starts a run of a workflow with an input form from {@code values}, one entry per answered field by its key; the
+     * other overloads refuse such a workflow and this one refuses a workflow without a form, so an answer never
+     * reaches a step as something else. A file is {@code {uploadId, name}}. {@code requestKey} as above.
+     * @throws com.flowcortex.shared.web.UnprocessableEntityException {@code INPUT_FORM_INVALID} with one reason per
+     *         refused field ({@code values.key}), or {@code INPUT_FORM_CHANGED} when the workflow has no form
+     */
+    RunView startRun(UUID currentUserId, UUID workflowId, Map<String, Object> values, RunOptions options,
+            boolean acknowledgeCost, String requestKey);
 
     /** {@link #startRun(UUID, UUID, String, UUID, String)} without an upload: a workflow whose first step takes text. */
     RunView startRun(UUID currentUserId, UUID workflowId, String input);

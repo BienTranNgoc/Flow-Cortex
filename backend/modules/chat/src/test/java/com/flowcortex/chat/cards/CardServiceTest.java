@@ -195,6 +195,17 @@ class CardServiceTest {
     }
 
     @Test
+    void aCardOfAnInputFormStartsWithItsAnswersAndNeverAsText() {
+        storedCard(payload("pending", ",\"values\":{\"topic\":\"Tea\"}"));
+        runWillStart();
+        when(runs.startRun(eq(owner), eq(workflow), eq(Map.of("topic", "Tea")), isNull(), anyBoolean(), anyString()))
+                .thenReturn(new RunView(runId, workflow, owner, "running", "Tea", null, NOW, null, List.of()));
+
+        assertThat(service.confirm(owner, conversation, message, NO_EDITS).runId()).isEqualTo(runId);
+        verify(runs, never()).startRun(any(), any(), any(), any(), any(), any(), anyBoolean(), any());
+    }
+
+    @Test
     void aCardWithoutEstimateOrExpiryConfirmsAsBeforeWithoutReadingTheEstimate() {
         storedCard(payload("pending", ""));
         runWillStart();

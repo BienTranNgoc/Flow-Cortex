@@ -25,6 +25,7 @@ const AD_VIDEO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'upload',
+  inputFields: [],
   steps: [
     { id: 's1', stepOrder: 1, name: 'Generate script', type: 'provider-script', mode: 'remote' },
   ],

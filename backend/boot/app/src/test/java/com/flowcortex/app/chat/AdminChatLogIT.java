@@ -2,7 +2,9 @@ package com.flowcortex.app.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.flowcortex.shared.security.authz.Permission;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.user.pii.PiiMask;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,12 +38,18 @@ class AdminChatLogIT extends ChatItSupport {
     }
 
     private ResponseEntity<Map> find(String token, String q) {
-        return restTemplate.exchange(PATH + "?q={q}", HttpMethod.GET, new HttpEntity<>(bearer(token)), Map.class, q);
+        return restTemplate.exchange(PATH + "/search", HttpMethod.POST,
+                new HttpEntity<>(Map.of("q", q), bearer(token)), Map.class);
     }
 
     private <T> ResponseEntity<T> read(String token, UUID id, String reason, Class<T> type) {
-        return restTemplate.exchange(PATH + "/{id}/log?reason={reason}", HttpMethod.GET,
-                new HttpEntity<>(bearer(token)), type, id, reason);
+        return restTemplate.exchange(PATH + "/{id}/log", HttpMethod.POST,
+                new HttpEntity<>(Map.of("reason", reason), bearer(token)), type, id);
+    }
+
+    private <T> ResponseEntity<T> page(String token, UUID id, Object readId, Object after, Class<T> type) {
+        return restTemplate.exchange(PATH + "/{id}/log/{readId}?after={after}", HttpMethod.GET,
+                new HttpEntity<>(bearer(token)), type, id, readId, after);
     }
 
     private List<Map<String, Object>> auditOf(UUID conversation) {
@@ -118,6 +126,37 @@ class AdminChatLogIT extends ChatItSupport {
     }
 
     @Test
+    void aReaderWithoutTheIdentityKeyFindsAMemberByEmailButSeesItMasked() {
+        String role = "IT_CHAT_LOG_NO_PII";
+        jdbcTemplate.update("INSERT INTO role (code, name, staff, super_admin, system, sort_order) "
+                + "VALUES (?, 'Chat log without PII', true, false, false, 1000)", role);
+        jdbcTemplate.update("INSERT INTO role_permission (role_code, permission_key) VALUES (?, ?)", role,
+                Permission.CHAT_CONVERSATION_VIEW.key());
+        UserView reader = null;
+        try {
+            UserView owner = member("log-masked");
+            UUID conversation = conversation(owner.id(), "Thread");
+            reader = userService.createUser(admin.id(), uniqueEmail("log-reader"), "password123", "Staff", role);
+            String token = login(reader.email());
+
+            ResponseEntity<Map> found = find(token, owner.email());
+            ResponseEntity<Map> opened = read(token, conversation, REASON, Map.class);
+
+            assertThat((List<Map<String, Object>>) found.getBody().get("items")).singleElement()
+                    .satisfies(row -> assertThat(row).containsEntry("memberEmail", PiiMask.email(owner.email())));
+            assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(String.valueOf(opened.getBody())).contains(PiiMask.email(owner.email()))
+                    .doesNotContain(owner.email());
+        } finally {
+            if (reader != null) {
+                jdbcTemplate.update("UPDATE app_user SET role = 'MEMBER' WHERE id = ?", reader.id());
+            }
+            jdbcTemplate.update("DELETE FROM role_permission WHERE role_code = ?", role);
+            jdbcTemplate.update("DELETE FROM role WHERE code = ?", role);
+        }
+    }
+
+    @Test
     void theSwitchIsOffByDefaultAndThenNothingIsReadOrRecorded() {
         logSwitch.on(false);
         UUID conversation = conversation(member("log-off").id(), "Thread");
@@ -159,8 +198,70 @@ class AdminChatLogIT extends ChatItSupport {
                     .isEqualTo(HttpStatus.FORBIDDEN);
             assertThat(find(token, conversation.toString()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         }
-        assertThat(restTemplate.getForEntity(PATH + "?q=x", String.class).getStatusCode())
+        assertThat(restTemplate.postForEntity(PATH + "/search", Map.of("q", "x"), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(auditOf(conversation)).isEmpty();
+    }
+
+    @Test
+    void aReasonOrAnEmailInTheAddressIsNotAccepted() {
+        UUID conversation = conversation(member("log-address").id(), "Thread");
+        HttpEntity<Void> asAdmin = new HttpEntity<>(bearer(login(admin.email())));
+
+        assertThat(restTemplate.exchange(PATH + "?q=a@example.com", HttpMethod.GET, asAdmin, String.class)
+                .getStatusCode().is4xxClientError()).isTrue();
+        assertThat(restTemplate.exchange(PATH + "/{id}/log?reason={reason}", HttpMethod.GET, asAdmin, String.class,
+                conversation, REASON).getStatusCode().is4xxClientError()).isTrue();
+        assertThat(auditOf(conversation)).isEmpty();
+    }
+
+    @Test
+    void aLongConversationIsReadPageByPageUnderOneAuditRow() {
+        UUID conversation = conversation(member("log-pages").id(), "Long");
+        for (int seq = 1; seq <= 120; seq++) {
+            seedMessage(conversation, seq, "user", "m" + seq, "done");
+        }
+        String token = login(admin.email());
+
+        Map<String, Object> first = read(token, conversation, REASON, Map.class).getBody();
+        Map<String, Object> second = page(token, conversation, first.get("readId"), first.get("nextAfter"),
+                Map.class).getBody();
+        Map<String, Object> last = page(token, conversation, first.get("readId"), second.get("nextAfter"),
+                Map.class).getBody();
+
+        assertThat(bodies(first)).hasSize(50).startsWith("m1");
+        assertThat(bodies(second)).hasSize(50).startsWith("m51");
+        assertThat(bodies(last)).hasSize(20).endsWith("m120");
+        assertThat(last).containsEntry("nextAfter", null);
+        assertThat(auditOf(conversation)).hasSize(1);
+    }
+
+    private static List<Object> bodies(Map<String, Object> page) {
+        return ((List<Map<String, Object>>) page.get("messages")).stream().map(message -> message.get("body")).toList();
+    }
+
+    @Test
+    void aPageNeedsARecordedReadOfThisConversationByThisAdminInTheLastHour() {
+        UUID conversation = conversation(member("log-page-refused").id(), "Thread");
+        UUID other = conversation(member("log-page-other").id(), "Other");
+        seedMessage(conversation, 1, "user", "secret words", "done");
+        seedMessage(other, 1, "user", "other words", "done");
+        String token = login(admin.email());
+        String colleague = login(userService.createInitialAdmin(uniqueEmail("log-colleague"), "password123",
+                "Colleague").email());
+        Object readId = read(token, conversation, REASON, Map.class).getBody().get("readId");
+
+        assertThat(page(token, conversation, readId, 0, String.class).getBody()).contains("secret words");
+        for (ResponseEntity<Problem> refused : List.of(
+                page(token, conversation, UUID.randomUUID(), 0, Problem.class),
+                page(token, other, readId, 0, Problem.class),
+                page(colleague, conversation, readId, 0, Problem.class))) {
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(refused.getBody().code()).isEqualTo("chat-log-read-ended");
+        }
+        jdbcTemplate.update("UPDATE chat_log_read SET opened_at = now() - interval '61 minutes' WHERE id = ?::uuid",
+                readId);
+        assertThat(page(token, conversation, readId, 0, Problem.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

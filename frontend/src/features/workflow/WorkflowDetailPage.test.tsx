@@ -27,6 +27,7 @@ const CHECK: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'upload',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' }],
 };
 
@@ -41,6 +42,7 @@ const ECHO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
 
@@ -64,6 +66,7 @@ const INCOMPLETE: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [
     { id: 'ws1', stepOrder: 1, name: 'Echo step 1', type: 'echo', mode: 'inline' },
     { id: 'ws2', stepOrder: 2, name: 'Echo step 2', type: 'echo', mode: 'inline' },
@@ -163,6 +166,7 @@ describe('WorkflowDetailPage', () => {
       bookmarked: false,
       owned: false,
       startInput: 'upload',
+      inputFields: [],
       steps: [
         { id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' },
         { id: 'ws2', stepOrder: 2, name: 'Pull the audio', type: 'extract_audio', mode: 'remote' },

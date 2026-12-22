@@ -5,6 +5,7 @@ import com.flowcortex.user.api.UserDirectory;
 import com.flowcortex.user.infrastructure.AppUserRepository;
 import com.flowcortex.user.infrastructure.UserEmail;
 import com.flowcortex.user.infrastructure.UserName;
+import com.flowcortex.user.pii.PiiMask;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -55,6 +56,13 @@ class UserDirectoryImpl implements UserDirectory {
             return Map.of();
         }
         return userRepository.findEmailsByIdIn(ids).stream().collect(Collectors.toMap(UserEmail::id, UserEmail::email));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> findMaskedEmailsByIds(Collection<UUID> ids) {
+        return findEmailsByIds(ids).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> PiiMask.email(entry.getValue())));
     }
 
     @Override

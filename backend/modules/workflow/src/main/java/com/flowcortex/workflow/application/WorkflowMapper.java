@@ -63,7 +63,7 @@ public final class WorkflowMapper {
                 steps.stream().map(WorkflowStep::getType).allMatch(isAvailableType),
                 wire(workflow.getStatus().name()), publishedVersionId, servedVersion, workflow.isAllowFork(),
                 workflow.getForkCount(), workflow.getForkedFromId(), startInput(steps, snapshotsRunInputs),
-                workflow.isGenerateInsight(), bookmarked);
+                workflow.isGenerateInsight(), bookmarked, null, InputForm.read(workflow.getInputForm()));
     }
 
     private static String startInput(List<WorkflowStep> steps, Predicate<String> snapshotsRunInputs) {
@@ -103,7 +103,7 @@ public final class WorkflowMapper {
                         .toList(),
                 view.available(), view.status(), view.publishedVersionId(), view.servedVersion(), view.allowFork(),
                 view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked(),
-                pricedBeforeStripping);
+                pricedBeforeStripping, view.inputFields());
     }
 
     static WorkflowStepView toStepView(WorkflowStep step, Predicate<String> isRemoteType) {

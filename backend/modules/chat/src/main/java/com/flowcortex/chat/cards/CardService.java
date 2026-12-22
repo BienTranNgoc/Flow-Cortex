@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -43,6 +44,7 @@ public class CardService {
     static final String KEY_PREFIX = "chat-card:";
 
     private static final Logger LOG = LoggerFactory.getLogger(CardService.class);
+    private static final TypeReference<Map<String, Object>> VALUES = new TypeReference<>() { };
 
     private final CardStore cards;
     private final WorkflowRunService runs;
@@ -207,6 +209,10 @@ public class CardService {
                 return adVideoRuns.start(ownerId, draft, uploadIds, acknowledgeCost, key);
             }
             UUID workflowId = UUID.fromString(card.path("workflowId").asString());
+            if (card.path("values").isObject()) {
+                return runs.startRun(ownerId, workflowId, json.convertValue(card.path("values"), VALUES), null,
+                        acknowledgeCost, key);
+            }
             if (uploads.isEmpty()) {
                 return runs.startRun(ownerId, workflowId, card.path("input").asString(), null, null, null,
                         acknowledgeCost, key);

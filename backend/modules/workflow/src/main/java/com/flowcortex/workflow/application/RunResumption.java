@@ -338,7 +338,8 @@ public class RunResumption {
         String options = original.getOptions();
         RunView view = transactionTemplate.execute(status -> {
             WorkflowRun created = workflowRunRepository.save(new WorkflowRun(newRunId, original.getWorkflowId(),
-                    callerId, original.getInput(), options, Instant.now()));
+                    callerId, original.getInput(), options, Instant.now())
+                    .withInputValues(original.getInputValues()));
             if (!copies.isEmpty()) {
                 mediaJobs.bindRunInputs(newRunId, copies);
             }

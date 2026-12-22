@@ -278,8 +278,9 @@ class BatchDispatcher {
                 BatchRunRow row = claimedRows.get(index);
                 RunView run;
                 try {
-                    run = runService.startRun(batch.getOwnerId(), batch.getWorkflowId(), row.getInput(), null,
-                            null, null, batch.isAcknowledgeCost(), requestKey(batchId, row));
+                    run = StoredInputStart.start(runService, batch.getOwnerId(), batch.getWorkflowId(),
+                            row.getInput(), batch.isFormInput(), batch.isAcknowledgeCost(),
+                            requestKey(batchId, row));
                 } catch (RuntimeException refusal) {
                     if (!handleRefusal(batch, row, refusal, claimedRows.subList(index + 1, claimedRows.size()))) {
                         return;

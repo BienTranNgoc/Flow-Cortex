@@ -12,6 +12,7 @@ import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,10 +39,10 @@ class WorkflowReadinessReaderImpl implements WorkflowReadinessReader {
     public WorkflowReadiness readinessOf(UUID callerId, UUID workflowId) {
         Workflow workflow = writeAccess.requireOwned(Caller.member(callerId), workflowId);
         List<WorkflowStep> steps = workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId());
-        Map<Integer, LocalizedMessage> incomplete = guard.faults(steps.stream()
-                .map(step -> new StepDef(step.getStepOrder(), step.getName(), step.getType(), step.getConfig(),
-                        step.getInputRef()))
-                .toList());
+        List<StepDef> defs = RunStartGuards.defsOf(steps);
+        Map<Integer, LocalizedMessage> incomplete = new TreeMap<>(guard.faults(defs));
+        InputFormSteps.faults(InputForm.read(workflow.getInputForm()), defs, registry::snapshotsRunInputs)
+                .forEach(incomplete::putIfAbsent);
         List<Fault> faults = new ArrayList<>();
         if (steps.isEmpty()) {
             incomplete.values().forEach(message -> faults.add(new Fault(0, null, Kind.INCOMPLETE, message)));

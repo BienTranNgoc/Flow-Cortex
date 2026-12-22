@@ -772,6 +772,14 @@
     "stopping": "Đang dừng…",
     "failed": "Không dừng được lượt chạy. Hãy thử lại."
   },
+  "form": {
+    "optional": "(không bắt buộc)",
+    "notChosen": "Chưa chọn",
+    "yes": "Có",
+    "no": "Không",
+    "required": "Hãy trả lời ô này.",
+    "changed": "Chủ quy trình đã đổi biểu mẫu này. Hãy kiểm tra câu trả lời rồi chạy lại."
+  },
   "incomplete": {
     "summary": "Quy trình này chưa chạy được.",
     "summaryStep": "Quy trình này chưa chạy được: bước {{order}} chưa được cấu hình đầy đủ.",

@@ -4,6 +4,7 @@ import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunStartGuard.StartContext;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowRun;
@@ -116,7 +117,9 @@ class WorkflowCallStepExecutor implements StepExecutor {
 
         StepExecutorRegistry executors = registry.getObject();
         Optional<Workflow> found = workflows.findVisibleTo(namedId, ownerId);
-        List<WorkflowStep> steps = found.isPresent() ? served.stepsFor(found.get(), ownerId) : List.of();
+        ServedDefinitions.ServedSteps definition = found.map(workflow -> served.served(workflow, ownerId))
+                .orElseGet(() -> new ServedDefinitions.ServedSteps(List.of(), null, List.of()));
+        List<WorkflowStep> steps = definition.steps();
         List<String> types = steps.stream().map(WorkflowStep::getType).toList();
         refuseIf(WorkflowCallRules.refusal(new WorkflowCallRules.CallFacts(namedId, parent.getWorkflowId(),
                 ancestors, parentDepth, found.isPresent(),
@@ -127,9 +130,25 @@ class WorkflowCallStepExecutor implements StepExecutor {
                 workflowsEnabled, mediaJobs.isEnabled())));
 
         Workflow workflow = found.orElseThrow();
-        checkGuards(ownerId, workflow, steps);
-        return RunCreation.NewRun.child(workflow.getId(), ownerId, steps, context.input(), parent.getOptions(),
-                parent.getId(), context.stepId(), context.attempt(), (short) (parentDepth + 1));
+        List<InputField> fields = definition.inputFields();
+        InputAnswers answers = fields.isEmpty() ? null : answersOf(fields, context.input());
+        checkGuards(ownerId, workflow, steps, fields);
+        return RunCreation.NewRun.child(workflow.getId(), ownerId, steps,
+                answers == null ? context.input() : answers.text(), parent.getOptions(), parent.getId(),
+                context.stepId(), context.attempt(), (short) (parentDepth + 1))
+                .withInputValues(answers == null ? null : answers.valuesJson());
+    }
+
+    /** A called workflow with an input form reads its answers from a JSON object, one entry per field key. */
+    private static InputAnswers answersOf(List<InputField> fields, String input) {
+        try {
+            return InputAnswers.check(fields, input);
+        } catch (UnprocessableEntityException e) {
+            String refused = String.join(", ", e.getErrors().keySet());
+            throw new StepFailedException("workflow_call_child_input", "The called workflow has an input form; this "
+                    + "step's input must be a JSON object that answers it"
+                    + (refused.isEmpty() ? "" : ". Not accepted: " + refused), e);
+        }
     }
 
     private List<UUID> ancestorWorkflowIds(WorkflowRun parent) {
@@ -144,8 +163,9 @@ class WorkflowCallStepExecutor implements StepExecutor {
         return ids;
     }
 
-    private void checkGuards(UUID ownerId, Workflow workflow, List<WorkflowStep> steps) {
+    private void checkGuards(UUID ownerId, Workflow workflow, List<WorkflowStep> steps, List<InputField> fields) {
         try {
+            InputFormSteps.check(fields, RunStartGuards.defsOf(steps), registry.getObject()::snapshotsRunInputs);
             guards.getObject().check(ownerId, workflow.getId(), steps, new StartContext(true));
         } catch (InsufficientCreditsException e) {
             throw new StepFailedException(InsufficientCreditsException.CODE,

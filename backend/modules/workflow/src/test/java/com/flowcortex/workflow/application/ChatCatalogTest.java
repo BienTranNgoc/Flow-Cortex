@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.CheckedAnswers;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.WorkflowCostEstimator;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
@@ -17,7 +19,9 @@ import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowVersionRepository;
 import jakarta.validation.Validation;
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -95,6 +99,20 @@ class ChatCatalogTest {
 
         assertThat(service.listChatCatalog(memberId)).singleElement()
                 .satisfies(entry -> assertThat(entry.estimatedCredits()).isNull());
+    }
+
+    @Test
+    void checkedAnswersStartTheSameRunAfterADefaultChanges() {
+        CheckedAnswers card = service.checkAnswers(List.of(shortText("tone", "Warm"), shortText("note", null)),
+                Map.of());
+
+        assertThat(card.answers()).containsExactly(Map.entry("tone", "Warm"));
+        assertThat(InputAnswers.check(List.of(shortText("tone", "Cold"), shortText("note", "New")),
+                new HashMap<>(card.values())).values()).containsExactly(Map.entry("tone", "Warm"));
+    }
+
+    private static InputField shortText(String key, String defaultValue) {
+        return new InputField(key, key, null, InputField.SHORT_TEXT, false, defaultValue, null, null, null, null);
     }
 
     private Workflow visible(UUID id, String name, String... types) {

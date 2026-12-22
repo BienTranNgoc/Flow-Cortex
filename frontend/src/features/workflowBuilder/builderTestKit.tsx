@@ -184,6 +184,7 @@ export function stubBuilderApi(options: BuilderApiOptions = {}): BuilderApi {
     generateInsight: false,
     forkCount: 0,
     startInput: 'text',
+    inputFields: [],
     steps: state.steps.map((seed, index) => stepView(seed, index)),
     status: state.status,
     ...(options.estimatedCredits === undefined

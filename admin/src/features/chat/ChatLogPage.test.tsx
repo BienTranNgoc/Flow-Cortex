@@ -6,8 +6,9 @@ import { renderRoute, staffMe, stubApi } from '../../test/fakeApi';
 import { stubDialogElement } from '../../test/dialog';
 import { ChatLogPage } from './ChatLogPage';
 
-const LIST = 'GET /api/v1/admin/chat/conversations';
-const READ = 'GET /api/v1/admin/chat/conversations/c-1/log';
+const LIST = 'POST /api/v1/admin/chat/conversations/search';
+const READ = 'POST /api/v1/admin/chat/conversations/c-1/log';
+const PAGE = 'GET /api/v1/admin/chat/conversations/c-1/log/r-1';
 const REASON = 'Ticket 1234, wrong answer';
 
 const CONVERSATION = {
@@ -30,6 +31,8 @@ const message = {
   feedback: null,
 };
 const LOG: AdminChatLog = {
+  readId: 'r-1',
+  nextAfter: null,
   conversation: CONVERSATION,
   title: 'Price question',
   messages: [
@@ -71,7 +74,8 @@ describe('ChatLogPage', () => {
     const user = userEvent.setup();
     await searchAndOpen(user);
 
-    expect(calls[0]?.query.get('q')).toBe('lan@example.com');
+    expect(calls[0]?.body).toMatchObject({ q: 'lan@example.com' });
+    expect(calls[0]?.query.toString()).toBe('');
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByRole('textbox'), 'short');
     await user.click(within(dialog).getByRole('button', { name: 'Record and read' }));
@@ -83,7 +87,8 @@ describe('ChatLogPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Record and read' }));
 
     expect(await screen.findByRole('heading', { name: 'Price question' })).toHaveFocus();
-    expect(calls.at(-1)?.query.get('reason')).toBe(REASON);
+    expect(calls.at(-1)?.body).toEqual({ reason: REASON });
+    expect(calls.at(-1)?.query.toString()).toBe('');
     const [replaced, live, answer] = within(
       screen.getByRole('list', { name: 'Messages' }),
     ).getAllByRole('listitem');
@@ -97,6 +102,38 @@ describe('ChatLogPage', () => {
     await user.click(screen.getByRole('button', { name: 'Back to the results' }));
     expect(screen.queryByText('second try')).not.toBeInTheDocument();
     expect(screen.getByText('lan@example.com')).toBeInTheDocument();
+  });
+
+  it('loads later messages under the same read and asks for a reason again once it ended', async () => {
+    let reply: { status: number; body: unknown } = { status: 500, body: { status: 500 } };
+    const calls = stubApi({
+      [LIST]: { status: 200, body: FOUND },
+      [READ]: { status: 200, body: { ...LOG, nextAfter: 3 } },
+      [PAGE]: () => reply,
+    });
+    const user = userEvent.setup();
+    await searchAndOpen(user);
+    await user.type(screen.getByRole('textbox', { name: /Reason/ }), REASON);
+    await user.click(screen.getByRole('button', { name: 'Record and read' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Load later messages' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the later messages');
+
+    reply = {
+      status: 200,
+      body: { messages: [{ ...message, id: '4', body: 'a later one' }], nextAfter: 4 },
+    };
+    await user.click(screen.getByRole('button', { name: 'Load later messages' }));
+    expect(await screen.findByText('a later one')).toBeInTheDocument();
+    expect(screen.getByText('second try')).toBeInTheDocument();
+    expect(calls.at(-1)?.query.get('after')).toBe('3');
+
+    reply = { status: 404, body: { status: 404, code: 'chat-log-read-ended' } };
+    await user.click(screen.getByRole('button', { name: 'Load later messages' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('ended after one hour');
+    await user.click(screen.getByRole('button', { name: 'Read again' }));
+    expect(screen.getByRole('textbox', { name: /Reason/ })).toHaveValue('');
+    expect(screen.queryByText('a later one')).not.toBeInTheDocument();
   });
 
   it('opens nothing and says why when the read cannot be recorded', async () => {

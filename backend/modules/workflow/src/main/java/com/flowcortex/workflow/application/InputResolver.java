@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +30,23 @@ class InputResolver {
      * @param priorOutputs step_order -> output, for steps already completed in this run
      */
     String resolve(int stepOrder, String inputRef, String runInput, Map<Integer, String> priorOutputs) {
+        return resolve(stepOrder, inputRef, runInput, null, priorOutputs);
+    }
+
+    /**
+     * The same for a run started with an input form: {@code {input:key}} reads one answer, on the first step too, and
+     * a field left empty reads as empty text.
+     * @param formValues the run's answers by field key, or {@code null} for a run without a form
+     */
+    String resolve(int stepOrder, String inputRef, String runInput, Map<String, String> formValues,
+            Map<Integer, String> priorOutputs) {
+        Optional<String> key = StepReferences.inputKey(inputRef);
+        if (key.isPresent()) {
+            if (formValues == null) {
+                throw new IllegalStateException("input_ref " + inputRef + " needs a run started with an input form");
+            }
+            return formValues.getOrDefault(key.get(), "");
+        }
         if (stepOrder == 1) {
             return runInput;
         }

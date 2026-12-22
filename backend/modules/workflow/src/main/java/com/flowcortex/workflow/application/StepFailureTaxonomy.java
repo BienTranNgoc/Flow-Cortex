@@ -126,6 +126,7 @@ final class StepFailureTaxonomy {
                 "workflow_call_not_found", "workflow_call_unsupported", "workflow_call_child_empty",
                 "workflow_call_needs_upload", "workflow_call_has_checkpoint", "workflow_call_invalid_config",
                 "workflow_call_child_incomplete", "workflow_call_child_connector_not_owner", "workflow_call_child_capability_off",
+                "workflow_call_child_input",
                 "load_template_not_found",
                 "load_template_invalid_template", "connector_url_outside_base_url", "connector_invalid_request",
                 "iterate_config_invalid", "image_config_invalid", "llm_config_invalid", "step_config_invalid",

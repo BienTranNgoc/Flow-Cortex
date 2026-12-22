@@ -49,6 +49,18 @@ class StepReferencesTest {
     }
 
     @Test
+    void aFieldReferenceNamesAFormFieldAndNoStep() {
+        assertThat(StepReferences.inputKey("{input:topic}")).contains("topic");
+        assertThat(StepReferences.inputKey("{step:topic}")).isEmpty();
+        assertThat(StepReferences.inputKey("{input:Topic}")).isEmpty();
+        assertThat(StepReferences.inputKey(null)).isEmpty();
+
+        List<Step> steps = List.of(step(1, "topic", null), step(2, null, "{input:topic}"));
+        assertThat(StepReferences.analyze(steps)).isEmpty();
+        assertThat(StepReferences.canonicalize("{input:topic}", steps)).isEqualTo("{input:topic}");
+    }
+
+    @Test
     void textOutsideTheGrammarIsMalformed() {
         for (String text : List.of(
                 "{step: 2}", "{step:draft }", "{step:draft.}", "step:draft", "{step:a.b[x]}", "{step:}",
