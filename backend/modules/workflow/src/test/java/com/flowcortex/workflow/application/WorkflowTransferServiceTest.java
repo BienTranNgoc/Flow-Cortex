@@ -555,6 +555,12 @@ class WorkflowTransferServiceTest {
         return new WorkflowDataEntry(UUID.randomUUID(), workflowId, key, dataType, value, value.length(), NOW);
     }
 
+    private static WorkflowDataEntry marked(UUID workflowId, String key, String dataType, String value) {
+        WorkflowDataEntry row = row(workflowId, key, dataType, value);
+        row.markReadableByRunners(true);
+        return row;
+    }
+
     private static WorkflowDataStore.Seed seed(String key, String dataType, String json) throws Exception {
         return new WorkflowDataStore.Seed(key, dataType, DataStoreJson.mapper().readTree(json));
     }
@@ -573,11 +579,12 @@ class WorkflowTransferServiceTest {
     }
 
     @Test
-    void exportCarriesTheWorkflowsDataStoreRowsSortedByKey() {
+    void exportCarriesTheMarkedDataStoreRowsSortedByKeyAndNoOther() {
         Workflow workflow = exportable();
-        when(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(workflow.getId())).thenReturn(List.of(
-                row(workflow.getId(), "promo", "template", "{\"data\":{\"brief\":\"Spring sale\"}}"),
-                row(workflow.getId(), "notes", "json", "[1,2]")));
+        when(dataEntryRepository.findMarked(workflow.getId())).thenReturn(List.of(
+                marked(workflow.getId(), "promo", "template", "{\"data\":{\"brief\":\"Spring sale\"}}"),
+                row(workflow.getId(), "private", "json", "\"token-123\""),
+                marked(workflow.getId(), "notes", "json", "[1,2]")));
 
         JsonNode entries = service.export(ADMIN, workflow.getId()).artifact().get("dataStore");
 
@@ -599,8 +606,8 @@ class WorkflowTransferServiceTest {
     void anExportWhoseValueNestsPastTheReadLimitIsRefusedAsNotPortable() {
         Workflow workflow = exportable();
         String deep = "[".repeat(WorkflowArtifacts.MAX_NESTING_DEPTH) + "]".repeat(WorkflowArtifacts.MAX_NESTING_DEPTH);
-        when(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(workflow.getId()))
-                .thenReturn(List.of(row(workflow.getId(), "deep", "json", deep)));
+        when(dataEntryRepository.findMarked(workflow.getId()))
+                .thenReturn(List.of(marked(workflow.getId(), "deep", "json", deep)));
 
         assertRefusedWith(() -> service.export(ADMIN, workflow.getId()), "ARTIFACT_NOT_PORTABLE");
     }
@@ -682,8 +689,8 @@ class WorkflowTransferServiceTest {
     @Test
     void anExportedWorkflowWithRowsReviewsAndImportsItsRows() {
         Workflow workflow = exportable();
-        when(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(workflow.getId())).thenReturn(List.of(
-                row(workflow.getId(), "promo", "template", "{\"data\":{\"price\":2.50}}")));
+        when(dataEntryRepository.findMarked(workflow.getId())).thenReturn(List.of(
+                marked(workflow.getId(), "promo", "template", "{\"data\":{\"price\":2.50}}")));
         byte[] file = service.export(ADMIN, workflow.getId()).artifact().toString().getBytes(StandardCharsets.UTF_8);
 
         ReviewView review = service.review(ADMIN, file);

@@ -11,10 +11,10 @@ class WorkStepExecutors {
 
     private final List<StepExecutor> all;
 
-    WorkStepExecutors(SaveTemplateStepExecutor saveTemplate, DocumentReadStepExecutor documentRead,
-            MediaJobs mediaJobs, DeliverySteps delivery) {
+    WorkStepExecutors(SaveTemplateStepExecutor saveTemplate, DataStoreSetStepExecutor dataStoreSet,
+            DocumentReadStepExecutor documentRead, MediaJobs mediaJobs, DeliverySteps delivery) {
         List<StepExecutor> executors = new ArrayList<>(List.of(new FixedTextStepExecutor(),
-                new TextValidateStepExecutor(), saveTemplate, documentRead));
+                new TextValidateStepExecutor(), saveTemplate, dataStoreSet, documentRead));
         for (ExportStepExecutor.Format format : ExportStepExecutor.Format.values()) {
             executors.add(new ExportStepExecutor(format, mediaJobs));
         }

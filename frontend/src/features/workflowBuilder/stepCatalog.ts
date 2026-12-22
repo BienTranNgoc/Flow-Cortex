@@ -38,6 +38,7 @@ export const STEP_CATALOG: readonly StepCatalogEntry[] = [
   entry('text.validate', 'basic'),
   entry('load_template', 'basic'),
   entry('save_template', 'basic'),
+  entry('data_store.set', 'basic'),
   entry('document.read', 'basic'),
   entry('xlsx.export', 'basic'),
   entry('docx.export', 'basic'),

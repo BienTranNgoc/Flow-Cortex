@@ -955,6 +955,36 @@
       } ],
       "pinRequired" : false
     },
+    "data_store.set" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "key",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "text",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 32000,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "derive" : {
       "declared" : true,
       "closed" : false,

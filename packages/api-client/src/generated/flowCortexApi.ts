@@ -224,18 +224,36 @@ export interface ReviewResponse {
 }
 
 export interface PutDataEntryRequest {
-  /** Any JSON value */
-  value: unknown;
+  /** Any JSON value; required unless valueText is given */
+  value?: unknown;
+  /**
+   * The value written as JSON text, in place of value, for a client whose own numbers would lose digits
+   * @nullable
+   */
+  valueText?: string | null;
   /** @nullable */
   dataType?: string | null;
+  /**
+   * Whether runs started by other members may read the entry; left out to keep the entry's mark (a new entry is not readable)
+   * @nullable
+   */
+  readableByRunners?: boolean | null;
+  /**
+   * The updatedAt the caller last saw, or null for a key they saw no entry under; the write is refused with DATA_STORE_CONFLICT when it is no longer so. Left out to write over any entry
+   * @nullable
+   */
+  expectedUpdatedAt?: string | null;
 }
 
 export interface DataEntryResponse {
   key?: string;
   /** Any JSON value */
   value: unknown;
+  /** The value as JSON text, with every digit of its numbers */
+  valueText: string;
   dataType?: string;
   sizeBytes?: number;
+  readableByRunners: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -4882,9 +4900,17 @@ export interface Fault {
   message: string;
 }
 
+export interface WorkflowReadinessWarning {
+  stepOrder: number;
+  stepId: string;
+  message: string;
+}
+
 export interface WorkflowReadinessResponse {
   ready: boolean;
   faults: Fault[];
+  /** What will fail a step unless it is put right before the run; never blocks a run */
+  warnings: WorkflowReadinessWarning[];
   unavailableTypes: string[];
 }
 
@@ -5029,6 +5055,7 @@ export interface DataEntrySummary {
   key?: string;
   dataType?: string;
   sizeBytes?: number;
+  readableByRunners: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -7966,6 +7993,13 @@ export type ApiTokenDailyLimitResponse = ProblemDetail;
  */
 export type IdempotencyKeyParameter = string;
 
+export type DeleteWorkflowDataParams = {
+  /**
+   * The updatedAt the caller last saw; an entry changed since is kept and answers DATA_STORE_CONFLICT. Left out to delete whatever is there
+   */
+  expectedUpdatedAt?: string;
+};
+
 export type GetAdminAiCatalogModelParams = {
   /**
    * @minLength 0
@@ -10309,16 +10343,33 @@ export type deleteWorkflowDataResponseError = (
 export type deleteWorkflowDataResponse =
   deleteWorkflowDataResponseSuccess | deleteWorkflowDataResponseError;
 
-export const getDeleteWorkflowDataUrl = (id: string, key: string) => {
-  return `/api/v1/workflows/${id}/data/${key}`;
+export const getDeleteWorkflowDataUrl = (
+  id: string,
+  key: string,
+  params?: DeleteWorkflowDataParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/data/${key}?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/data/${key}`;
 };
 
 export const deleteWorkflowData = async (
   id: string,
   key: string,
+  params?: DeleteWorkflowDataParams,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<deleteWorkflowDataResponse> => {
-  return customFetch<deleteWorkflowDataResponse>(getDeleteWorkflowDataUrl(id, key), {
+  return customFetch<deleteWorkflowDataResponse>(getDeleteWorkflowDataUrl(id, key, params), {
     ...options,
     method: 'DELETE',
   });

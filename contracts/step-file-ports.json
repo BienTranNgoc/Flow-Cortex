@@ -159,6 +159,12 @@
       "source" : false,
       "remoteSourcesOnly" : false
     },
+    "data_store.set" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "derive" : {
       "inputs" : [ {
         "key" : "video",

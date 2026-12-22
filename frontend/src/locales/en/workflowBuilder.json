@@ -87,6 +87,9 @@
     "APPROVAL_CHECKPOINT": "Approval checkpoint",
     "qa": {
       "review": "Questions for a reviewer"
+    },
+    "data_store": {
+      "set": "Save to the data store"
     }
   },
   "page": {
@@ -288,7 +291,7 @@
     "fit": "Fit",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME} or {data:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -300,7 +303,8 @@
       "readsPrevious": "reads the previous step",
       "readsRunInput": "reads the run input",
       "problems_one": "{{count}} problem: {{kinds}}",
-      "problems_other": "{{count}} problems: {{kinds}}"
+      "problems_other": "{{count}} problems: {{kinds}}",
+      "readsData": "reads the data store"
     }
   },
   "readsFrom": {
@@ -324,13 +328,16 @@
       "UNKNOWN_STEP": "reads a missing step",
       "AMBIGUOUS_NAME": "name is not unique",
       "NOT_EARLIER": "reads a later step"
-    }
+    },
+    "labelWithData": "Earlier steps and data store entries",
+    "noMatchWithData": "No step or data store entry matches",
+    "dataOption": "Data store: {{key}}"
   },
   "problems": {
     "region": "Problems with this step",
     "stored": " (stored: {{reference}})",
     "kinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME} or {data:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -404,7 +411,9 @@
     "addStep": "Add step",
     "loading": "Checking if the workflow can run",
     "failed": "Could not check if the workflow can run",
-    "retry": "Retry"
+    "retry": "Retry",
+    "warnings_one": "{{count}} thing to check before you run",
+    "warnings_other": "{{count}} things to check before you run"
   },
   "pin": {
     "group": "Model selection",
@@ -584,6 +593,12 @@
           "label": "Column with the labels",
           "values": "Columns with the numbers"
         }
+      },
+      "data_store": {
+        "set": {
+          "key": "Data store key",
+          "text": "Text to save (empty = the step's input)"
+        }
       }
     }
   },
@@ -659,7 +674,8 @@
     "advancedHint": "The settings as JSON. A valid edit here replaces the values in the form.",
     "loading": "Loading the settings form",
     "catalogFailed": "The settings form could not be loaded, so the JSON editor is shown.",
-    "catalogRetry": "Retry"
+    "catalogRetry": "Retry",
+    "dataStoreTextCopied": "Text written here is part of the step: it is copied along when the workflow is copied or exported, even if the entry is private."
   },
   "addDialog": {
     "title": "Add step: {{type}}",

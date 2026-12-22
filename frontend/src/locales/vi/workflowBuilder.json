@@ -87,6 +87,9 @@
     "APPROVAL_CHECKPOINT": "Điểm duyệt",
     "qa": {
       "review": "Câu hỏi cho người duyệt"
+    },
+    "data_store": {
+      "set": "Lưu vào kho dữ liệu"
     }
   },
   "page": {
@@ -288,7 +291,7 @@
     "fit": "Vừa khung",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN} hoặc {data:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -300,7 +303,8 @@
       "readsPrevious": "đọc kết quả của bước trước",
       "readsRunInput": "đọc đầu vào của lượt chạy",
       "problems_one": "{{count}} vấn đề: {{kinds}}",
-      "problems_other": "{{count}} vấn đề: {{kinds}}"
+      "problems_other": "{{count}} vấn đề: {{kinds}}",
+      "readsData": "đọc kho dữ liệu"
     }
   },
   "readsFrom": {
@@ -324,13 +328,16 @@
       "UNKNOWN_STEP": "đọc một bước không tồn tại",
       "AMBIGUOUS_NAME": "tên không duy nhất",
       "NOT_EARLIER": "đọc một bước đứng sau"
-    }
+    },
+    "labelWithData": "Các bước đứng trước và mục của kho dữ liệu",
+    "noMatchWithData": "Không có bước hay mục nào khớp",
+    "dataOption": "Kho dữ liệu: {{key}}"
   },
   "problems": {
     "region": "Vấn đề của bước này",
     "stored": " (đang lưu: {{reference}})",
     "kinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN} hoặc {data:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -404,7 +411,9 @@
     "addStep": "Thêm bước",
     "loading": "Đang kiểm tra quy trình có chạy được không",
     "failed": "Không kiểm tra được quy trình có chạy được không",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "warnings_one": "{{count}} việc nên kiểm tra trước khi chạy",
+    "warnings_other": "{{count}} việc nên kiểm tra trước khi chạy"
   },
   "pin": {
     "group": "Chọn model",
@@ -584,6 +593,12 @@
           "label": "Cột chứa nhãn",
           "values": "Các cột chứa số liệu"
         }
+      },
+      "data_store": {
+        "set": {
+          "key": "Khóa trong kho dữ liệu",
+          "text": "Văn bản cần lưu (để trống = đầu vào của bước)"
+        }
       }
     }
   },
@@ -659,7 +674,8 @@
     "advancedHint": "Cài đặt dưới dạng JSON. Một chỉnh sửa hợp lệ ở đây sẽ thay các giá trị trong biểu mẫu.",
     "loading": "Đang tải biểu mẫu cài đặt",
     "catalogFailed": "Không tải được biểu mẫu cài đặt nên đang hiện trình sửa JSON.",
-    "catalogRetry": "Thử lại"
+    "catalogRetry": "Thử lại",
+    "dataStoreTextCopied": "Văn bản viết ở đây là một phần của bước: nó được chép theo khi quy trình được sao chép hoặc xuất ra tệp, kể cả khi mục trong kho là riêng tư."
   },
   "addDialog": {
     "title": "Thêm bước: {{type}}",

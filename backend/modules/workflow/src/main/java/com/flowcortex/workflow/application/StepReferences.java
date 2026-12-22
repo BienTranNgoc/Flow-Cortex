@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
 /**
  * The one grammar and analysis of a step's {@code input_ref}: {@code {step:HEAD}} or
  * {@code {step:HEAD.PATH}}, HEAD a step order (digits) or an exact step name, PATH dotted fields
- * with optional {@code [n]} indexes. Pure: no I/O, no persistence shape.
+ * with optional {@code [n]} indexes. {@link DataStoreReferences} holds the other form a step may read, which names no
+ * step and is never a problem here. Pure: no I/O, no persistence shape.
  */
 public final class StepReferences {
 
@@ -115,7 +116,8 @@ public final class StepReferences {
     /** The order of the step {@code step} reads, empty when it has no reference or the reference is broken. */
     static OptionalInt resolve(Step step, List<Step> steps) {
         Map<UUID, Problem> problems = analyze(steps);
-        if (problems.containsKey(step.id()) || step.inputRef() == null || step.inputRef().isBlank()) {
+        if (problems.containsKey(step.id()) || step.inputRef() == null || step.inputRef().isBlank()
+                || DataStoreReferences.keyOf(step.inputRef()).isPresent()) {
             return OptionalInt.empty();
         }
         Reference reference = parse(step.inputRef()).orElseThrow();
@@ -153,7 +155,7 @@ public final class StepReferences {
 
     private static Problem problemOf(Step step, Map<Integer, Integer> orders, Map<String, List<Step>> byName) {
         String text = step.inputRef();
-        if (text == null || text.isBlank()) {
+        if (text == null || text.isBlank() || DataStoreReferences.keyOf(text).isPresent()) {
             return null;
         }
         Optional<Reference> parsed = parse(text);

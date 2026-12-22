@@ -13,6 +13,7 @@ erDiagram
   app_user ||--o{ step_up_proof : "user_id, ON DELETE CASCADE"
   app_user ||--o{ personal_access_token : "user_id, ON DELETE CASCADE"
   workflow ||--|{ workflow_step : "workflow_id"
+  workflow ||--o{ workflow_data_store : "workflow_id"
   workflow ||--o{ workflow_run : "workflow_id"
   workflow_run ||--o{ workflow : "sample_run_id, ON DELETE SET NULL"
   workflow_run ||--|{ run_step : "run_id"
@@ -69,7 +70,18 @@ erDiagram
     varchar name
     varchar type "inline, provider remote, media remote, APPROVAL_CHECKPOINT or qa.review"
     jsonb config
-    varchar input_ref "{step:K.field}; NULL = previous step's output"
+    varchar input_ref "{step:K.field} or {data:KEY}; NULL = previous step's output"
+  }
+  workflow_data_store {
+    uuid id PK
+    uuid workflow_id FK
+    text key "UNIQUE (workflow_id, key), at most 100 per workflow"
+    text data_type "json by default; text, template or the owner's own word"
+    jsonb value "at most 524288 bytes as compact JSON"
+    int size_bytes
+    boolean readable_by_runners "DEFAULT false; only marked entries are read by other members' runs and carried by copies"
+    timestamptz created_at
+    timestamptz updated_at "moves on every write; an edit names the one it saw"
   }
   workflow_run {
     uuid id PK
@@ -91,6 +103,7 @@ erDiagram
     uuid origin_step_id "NULL; the first step this one does over again, no FK; partial index"
     jsonb config "copied from workflow_step when the run starts; dispatch reads only this copy"
     varchar input_ref "copied from workflow_step when the run starts"
+    uuid reused_from_step_id FK "NULL; the step of an earlier run a retry carried this one over from"
     varchar status "pending | running | completed | error — claim = UPDATE ... WHERE status = 'pending'"
     text input "resolved input"
     text output

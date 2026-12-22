@@ -12,6 +12,7 @@ import { ApiError } from '@flow-cortex/api-client';
 import type { ProblemKind, StepFiles, WorkflowStepResponse } from '@flow-cortex/api-client';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
+import { useDataStore } from '../workflow/dataStore/useDataStore';
 import {
   stepEditBody,
   storedConfig,
@@ -141,6 +142,13 @@ export function StepPanel({
   const configRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const lastBody = useRef<StepEditBody | null>(null);
+
+  // Without the list the picker still offers the steps, and a key can be typed.
+  const store = useDataStore(workflowId ?? '', Boolean(workflowId));
+  const dataKeys = useMemo(
+    () => (store.data?.entries ?? []).flatMap((entry) => entry.key ?? []).sort(),
+    [store.data],
+  );
 
   const storedName = step.name ?? '';
   const storedRef = step.inputRef ?? '';
@@ -543,6 +551,7 @@ export function StepPanel({
           value={inputRef}
           onChange={setInputRef}
           steps={steps}
+          dataKeys={dataKeys}
           order={order}
           open={pickerOpen}
           onOpenChange={setPickerOpen}
@@ -556,7 +565,7 @@ export function StepPanel({
           )}
         />
         <RefusalLine refusal={refRefusal} id={`${refId}-error`} />
-        {order > 1 && (
+        {(order > 1 || dataKeys.length > 0) && (
           <button type="button" disabled={gone} onClick={openPicker}>
             {t('workflowBuilder.readsFrom.open')}
           </button>

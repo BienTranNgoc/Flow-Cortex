@@ -258,6 +258,15 @@ describe('ParamForm: other kinds', () => {
     expect(last()).toEqual({ ok: true, value: { child: { type: 'echo' } } });
   });
 
+  it('says beside the text of a data store step that copies and exports carry it', () => {
+    renderForm('data_store.set');
+
+    expect(screen.getByRole('textbox', { name: /^Text to save/ })).toHaveAccessibleDescription(
+      /copied along when the workflow is copied or exported/,
+    );
+    expect(box('Data store key')).not.toHaveAccessibleDescription(/copied along/);
+  });
+
   it('edits a boolean as a switch', async () => {
     const { last, user } = renderForm('connector.call', {
       config: { connector: 'crm', url: 'https://x.test' },

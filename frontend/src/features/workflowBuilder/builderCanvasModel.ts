@@ -42,6 +42,8 @@ export interface CanvasStep {
   readonly problems: readonly ProblemKind[];
   /** Order of the step this one reads through a `reference` or `outputInput` edge. */
   readonly source: number | null;
+  /** The step reads neither a step nor the run input: its reference names a data-store entry. */
+  readonly readsData: boolean;
 }
 
 export interface CanvasLink {
@@ -122,13 +124,16 @@ export function canvasModel(
     const reads = links.find(
       (link) => link.target === id && (link.kind === 'reference' || link.kind === 'outputInput'),
     );
+    const problems = problemsByStep.get(id) ?? [];
     return {
       id,
       order: index + 1,
       position: stepPosition(index + 1),
       node,
-      problems: problemsByStep.get(id) ?? [],
+      problems,
       source: reads ? (orderOf.get(reads.source) ?? null) : null,
+      readsData:
+        !node.readsRunInput && problems.length === 0 && !links.some((link) => link.target === id),
     };
   });
 
@@ -185,6 +190,7 @@ export function nodeLabel(
   source: number | null,
   problems: readonly ProblemKind[],
   t: TFunction,
+  readsData = false,
 ): string {
   const order = node.stepOrder ?? 1;
   const typeLabel = stepTypeLabel(t, node.type ?? '');
@@ -193,6 +199,7 @@ export function nodeLabel(
   if (name) parts.push(typeLabel);
   if (node.mode === 'remote') parts.push(t('workflowBuilder.canvas.node.remote'));
   if (source !== null) parts.push(t('workflowBuilder.canvas.node.readsFrom', { order: source }));
+  else if (readsData) parts.push(t('workflowBuilder.canvas.node.readsData'));
   else if (order > 1) parts.push(t('workflowBuilder.canvas.node.readsPrevious'));
   else if (node.readsRunInput) parts.push(t('workflowBuilder.canvas.node.readsRunInput'));
   if (problems.length > 0) {

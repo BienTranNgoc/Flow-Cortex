@@ -47,6 +47,7 @@ const LABEL_KEYS: Record<string, string> = {
   'text.validate': 'workflow.step.label.text_validate',
   load_template: 'workflow.step.label.load_template',
   save_template: 'workflow.step.label.save_template',
+  'data_store.set': 'workflow.step.label.data_store_set',
   'document.read': 'workflow.step.label.document_read',
   'xlsx.export': 'workflow.step.label.xlsx_export',
   'docx.export': 'workflow.step.label.docx_export',

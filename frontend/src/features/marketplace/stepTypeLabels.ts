@@ -20,6 +20,7 @@ export const LABELLED_STEP_TYPES: readonly string[] = [
   'text.validate',
   'load_template',
   'save_template',
+  'data_store.set',
   'document.read',
   'xlsx.export',
   'docx.export',

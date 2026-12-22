@@ -208,6 +208,7 @@ function CanvasBody({
                 step.source,
                 step.problems,
                 t,
+                step.readsData,
               ),
               problems: step.problems,
             },

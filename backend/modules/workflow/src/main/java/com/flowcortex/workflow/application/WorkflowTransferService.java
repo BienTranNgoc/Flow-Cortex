@@ -132,7 +132,10 @@ public class WorkflowTransferService {
         this.outboundTable = outboundTable;
     }
 
-    /** The artifact of the live definition of any workflow but Ad Video; the caller has verified the ADMIN role. */
+    /**
+     * The artifact of the live definition of any workflow but Ad Video, with the data-store entries its owner marked
+     * readable by runners; the caller has verified the ADMIN role.
+     */
     @Transactional(readOnly = true)
     public Exported export(UUID adminId, UUID workflowId) {
         Workflow workflow = workflowRepository.findActiveById(workflowId)
@@ -142,7 +145,7 @@ public class WorkflowTransferService {
         }
         List<StepDefinition> steps = WorkflowCarry.of(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflowId));
         List<WorkflowDataStore.Seed> entries =
-                WorkflowCarry.seedsOf(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(workflowId));
+                WorkflowCarry.seedsOf(dataEntryRepository.findMarked(workflowId));
         ObjectNode artifact = WorkflowArtifacts.write(workflow.getName(), steps, entries, clock.instant());
         byte[] bytes = artifact.toString().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_ARTIFACT_BYTES) {

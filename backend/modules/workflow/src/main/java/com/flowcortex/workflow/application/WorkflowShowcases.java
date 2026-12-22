@@ -27,6 +27,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -97,11 +98,14 @@ public class WorkflowShowcases {
     private final MediaJobs mediaJobs;
     private final StepExecutorRegistry registry;
     private final SampleInputGuard inputGuard;
+    private final PrivateEntryGuard privateEntries;
     private final TransactionTemplate transactions;
 
     WorkflowShowcases(WorkflowRepository workflows, WorkflowWriteAccess writeAccess, WorkflowShowcaseStore store,
             WorkflowRunRepository runs, RunStepRepository steps, CoverImages covers, MediaJobs mediaJobs,
-            StepExecutorRegistry registry, SampleInputGuard inputGuard, TransactionTemplate transactions) {
+            StepExecutorRegistry registry, SampleInputGuard inputGuard, PrivateEntryGuard privateEntries,
+            TransactionTemplate transactions) {
+        this.privateEntries = privateEntries;
         this.workflows = workflows;
         this.writeAccess = writeAccess;
         this.store = store;
@@ -157,7 +161,8 @@ public class WorkflowShowcases {
      *
      * @throws NotFoundException when it is not a run of this workflow by its owner, or was deleted
      * @throws ConflictException when the run did not complete
-     * @throws LocalizedStatusException 422 when its last step left nothing that can be shown, or repeats the input
+     * @throws LocalizedStatusException 422 when its last step left nothing that can be shown, or repeats the input, or
+     *         when the run read a data-store entry that is not marked readable by runners
      */
     public SamplePreview previewSample(UUID callerId, UUID workflowId, UUID runId) {
         Content content = checkedContent(callerId, workflowId, runId);
@@ -221,6 +226,11 @@ public class WorkflowShowcases {
                 || (content.text() != null && SampleInputGuard.repeatsInput(content.text(), run.getInput()))) {
             throw nothingToShow();
         }
+        String privateKey = privateEntries.privateKeys(List.of(runId)).get(runId);
+        if (privateKey != null) {
+            throw new LocalizedStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    new LocalizedMessage("workflow.sample.privateEntry", privateKey));
+        }
         return content;
     }
 
@@ -242,13 +252,21 @@ public class WorkflowShowcases {
         List<UUID> runIds = rows.stream().map(ShowcaseRow::sampleRunId).filter(id -> id != null).toList();
         Map<UUID, RunStep> lastSteps = runIds.isEmpty() ? Map.of() : steps.findLastSteps(runIds).stream()
                 .collect(Collectors.toMap(RunStep::getRunId, Function.identity()));
+        Map<UUID, Content> contents = new HashMap<>();
+        for (ShowcaseRow row : rows) {
+            Content content = row.sampleRunId() == null ? null : content(lastSteps.get(row.sampleRunId()));
+            if (content != null && content.hash().equals(row.sampleHash())) {
+                contents.put(row.sampleRunId(), content);
+            }
+        }
+        // Read again on every view: an owner who takes the mark off an entry takes the samples that read it down.
+        contents.keySet().removeAll(privateEntries.privateKeys(contents.keySet()).keySet());
         List<Showcase> showcases = new ArrayList<>(rows.size());
         for (ShowcaseRow row : rows) {
             boolean owned = row.ownerId().equals(callerId);
             String coverUrl = row.coverAssetId() == null ? null : links.get(coverOf(row));
-            Content content = row.sampleRunId() == null ? null : content(lastSteps.get(row.sampleRunId()));
-            Sample sample = content == null || !content.hash().equals(row.sampleHash()) ? null
-                    : sample(content, owned, textMax, filesMax);
+            Content content = contents.get(row.sampleRunId());
+            Sample sample = content == null ? null : sample(content, owned, textMax, filesMax);
             if (coverUrl != null || sample != null) {
                 showcases.add(new Showcase(row.workflowId(), coverUrl,
                         owned && coverUrl != null ? row.coverAssetId() : null, sample));

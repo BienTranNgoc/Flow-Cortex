@@ -39,7 +39,7 @@ flowchart TD
 - **Tệp có mật khẩu** lỗi `document_encrypted`, tệp `.doc` hoặc `.xls` cũ lỗi `document_old_format`, bản quét không có chữ lỗi `document_no_text`.
 - **Mẫu so khớp** của `text.validate` chạy bằng RE2 (thời gian tuyến tính, không quay lui). Khi lưu, bước từ chối nhìn trước/nhìn sau, tham chiếu ngược, lặp chiếm giữ, nhóm nguyên tử và mẫu có số lần lặp nhân lên quá 10.000 trạng thái. Lúc chạy vẫn dừng sau 1 giây với lỗi `text_pattern_too_slow`. Văn bản quá 200.000 ký tự luôn không đạt vì quá dài và không được tìm tiếp.
 - **Số trong bảng xuất** dài quá 900 chữ số khi viết đầy đủ (`1e999999999`), hoặc cộng lại quá 2.000.000 chữ số, lỗi `export_too_large`; quy tắc 900 chữ số dùng chung với kho dữ liệu.
-- **Lưu mẫu** chỉ chạy được trong lượt chạy của chủ quy trình; người khác nhận `save_template_not_owner`.
+- **Lưu mẫu** chỉ chạy được trong lượt chạy của chủ quy trình; người khác nhận `save_template_not_owner`. Mẫu mới chưa cho người khác đọc: chủ quy trình bật ở [Kho dữ liệu](../workflow-data-store/README.md) thì `load_template` trong lượt chạy của họ mới đọc được.
 - **CSV và XLSX** nhận mảng các hàng (`[{"cột": giá trị}]`), hoặc đối tượng có `rows` hay `json` chứa mảng đó. Ô chữ bắt đầu bằng `=`, `+`, `-`, `@` được vô hiệu hóa: thêm dấu nháy đơn trong CSV, kiểu "quote prefix" trong XLSX. Ô số giữ nguyên là số.
 - **DOCX và PDF** nhận văn bản (nhận diện tiêu đề `#` và gạch đầu dòng) tối đa 10.000 đoạn, hoặc bảng tối đa 2.000 hàng và 20 cột. PDF tối đa 200 trang, nhúng phông Be Vietnam Pro (giấy phép OFL) nên hiện đủ dấu tiếng Việt; ký tự phông không có được thay bằng `?`.
 - `document.read` và bốn bước xuất cần kho tệp, nên không chạy được khi media tắt; bảng chọn bước ẩn chúng khi đó.

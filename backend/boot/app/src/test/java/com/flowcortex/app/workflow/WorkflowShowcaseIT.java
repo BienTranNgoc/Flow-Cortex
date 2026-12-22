@@ -87,6 +87,24 @@ class WorkflowShowcaseIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aSampleOfARunThatReadADataStoreEntryShowsOnlyWhileTheEntryIsMarked() {
+        UUID runId = run(owner.id(), "completed", "in", "Hello");
+        jdbc.update("UPDATE run_step SET input_ref = '{data:notes}', input = 'token-1234567' WHERE run_id = ?", runId);
+        jdbc.update("INSERT INTO workflow_data_store (id, workflow_id, key, data_type, value, size_bytes, created_at, "
+                + "updated_at) VALUES (?, ?, 'notes', 'text', '\"token-1234567\"', 15, now(), now())",
+                UUID.randomUUID(), workflowId);
+        assertThat(preview(token, runId).getStatusCode().value()).isEqualTo(422);
+
+        jdbc.update("UPDATE workflow_data_store SET readable_by_runners = true WHERE workflow_id = ?", workflowId);
+        assertThat(pin(runId).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(showcase(viewer).get("sample")).isNotNull();
+
+        jdbc.update("UPDATE workflow_data_store SET readable_by_runners = false WHERE workflow_id = ?", workflowId);
+        assertThat(showcase(viewer).get("sample")).isNull();
+        assertThat(cards(viewer)).isEmpty();
+    }
+
+    @Test
     void onlyThePreviewedResultIsPinnedAndShown() {
         UUID runId = run(owner.id(), "completed", "in", "the first result");
         Map<String, Object> preview = preview(token, runId).getBody();

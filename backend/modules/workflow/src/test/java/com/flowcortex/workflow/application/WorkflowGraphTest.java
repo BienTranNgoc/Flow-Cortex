@@ -54,6 +54,17 @@ class WorkflowGraphTest {
     }
 
     @Test
+    void aStepReadingTheDataStoreHasNoEdgeNoProblemAndNoRunInput() {
+        List<WorkflowStep> steps = List.of(echo(1, "a", "{data:brand}"), echo(2, "b", "{data:tone}"));
+
+        WorkflowGraphView view = project(steps);
+
+        assertThat(view.nodes()).extracting(WorkflowGraphView.Node::readsRunInput).containsExactly(false, false);
+        assertThat(view.edges()).isEmpty();
+        assertThat(view.problems()).isEmpty();
+    }
+
+    @Test
     void aNamedReferenceDrawsAReferenceEdgeAndNoPreviousEdge() {
         List<WorkflowStep> steps = List.of(echo(1, "draft", null), echo(2, "voice", null),
                 echo(3, "mix", "{step:draft.title}"));
