@@ -19,6 +19,7 @@ class CheckoutOrderRepository {
     private static final String SELECT = """
             SELECT o.transaction_id, t.order_ref, t.request_ref, o.item_ref, t.description, t.amount_vnd, o.credits,
                 t.provider, t.status, t.provider_result_code, o.pay_url, t.created_at, o.expires_at,
+                o.withdrawn_at IS NOT NULL AS withdrawn, o.held_at IS NOT NULL AS held,
                 o.fulfilled_status IS NOT DISTINCT FROM t.status AS credited,
                 o.expires_at <= :now AND NOT EXISTS (SELECT 1 FROM payment_webhook_event w
                     WHERE w.disposition = 'accepted' AND w.applied_at IS NULL
@@ -69,10 +70,26 @@ class CheckoutOrderRepository {
                 new MapSqlParameterSource("id", transactionId).addValue("payUrl", payUrl));
     }
 
-    void close(UUID transactionId, Instant now) {
-        jdbc.update("UPDATE payment_checkout_order SET closed_at = :now "
-                + "WHERE transaction_id = :id AND closed_at IS NULL",
-                new MapSqlParameterSource("id", transactionId).addValue("now", Timestamp.from(now)));
+    /**
+     * Closes the order, and withdraws it when no money arrived: it can no longer be paid or credited. False, and
+     * nothing changes, while an answer to a pending payment is still to be applied, since that may be the money.
+     * Call it inside a transaction: the payment row is locked first, so an answer is applied either before this
+     * reads the status or after the order is withdrawn.
+     */
+    boolean close(UUID transactionId, Instant now) {
+        MapSqlParameterSource params = new MapSqlParameterSource("id", transactionId)
+                .addValue("now", Timestamp.from(now));
+        jdbc.queryForList("SELECT id FROM payment_transaction WHERE id = :id FOR UPDATE", params);
+        return jdbc.update("""
+                UPDATE payment_checkout_order o SET closed_at = :now,
+                    withdrawn_at = CASE WHEN t.status IN ('pending', 'failed', 'expired')
+                        THEN CAST(:now AS timestamptz) END
+                FROM payment_transaction t
+                WHERE t.id = o.transaction_id AND o.transaction_id = :id AND o.closed_at IS NULL
+                    AND NOT (t.status = 'pending' AND EXISTS (SELECT 1 FROM payment_webhook_event w
+                        WHERE w.disposition = 'accepted' AND w.applied_at IS NULL
+                            AND w.event -> 'reference' ->> 'operationRef' = t.order_ref))
+                """, params) == 1;
     }
 
     private Optional<CheckoutOrder> find(String condition, MapSqlParameterSource params) {
@@ -89,7 +106,8 @@ class CheckoutOrderRepository {
         return new CheckoutOrder(rs.getObject("transaction_id", UUID.class), rs.getString("order_ref"),
                 rs.getString("request_ref"), rs.getString("item_ref"), rs.getString("description"),
                 rs.getLong("amount_vnd"), rs.getLong("credits"), rs.getString("provider"),
-                CheckoutState.of(status, rs.getString("provider_result_code"), rs.getBoolean("past_expiry")),
+                CheckoutState.of(status, rs.getString("provider_result_code"), rs.getBoolean("past_expiry"),
+                        rs.getBoolean("withdrawn"), rs.getBoolean("held")),
                 rs.getString("pay_url"), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("expires_at").toInstant(), rs.getBoolean("credited"));
     }

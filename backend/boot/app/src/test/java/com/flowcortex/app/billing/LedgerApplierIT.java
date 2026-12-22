@@ -108,6 +108,8 @@ class LedgerApplierIT extends AbstractPostgresBootTest {
         }
         jdbc.update("DELETE FROM payment_transaction_event WHERE transaction_id IN "
                 + "(SELECT id FROM payment_transaction WHERE user_id = ?)", user);
+        jdbc.update("DELETE FROM payment_review WHERE transaction_id IN "
+                + "(SELECT id FROM payment_transaction WHERE user_id = ?)", user);
         jdbc.update("DELETE FROM payment_transaction WHERE user_id = ?", user);
     }
 

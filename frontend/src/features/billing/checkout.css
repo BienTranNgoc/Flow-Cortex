@@ -35,8 +35,26 @@
   min-width: 0;
 }
 
+.pricing-plans {
+  margin-top: 2rem;
+}
+
+.pricing-plans__benefits {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.125rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.billing-detail__credit-status {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
 .topup-package p,
-.topup-package h2 {
+.topup-package h2,
+.topup-package h3 {
   margin: 0;
   overflow-wrap: anywhere;
 }

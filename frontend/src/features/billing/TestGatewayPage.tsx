@@ -7,7 +7,13 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { OrderFacts } from './OrderFacts';
 import { TestPaymentNotice } from './TestPaymentNotice';
-import { isOrderClosed, resultPath, useAnswerTestPayment, useCheckoutOrder } from './useCheckout';
+import {
+  isOrderClosed,
+  orderRefOf,
+  resultPath,
+  useAnswerTestPayment,
+  useCheckoutOrder,
+} from './useCheckout';
 import './billing.css';
 import './checkout.css';
 
@@ -17,7 +23,7 @@ const TOPUP_PATH = '/billing/topup';
 export function TestGatewayPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { orderRef = '' } = useParams();
+  const orderRef = orderRefOf(useParams().orderRef);
   const lookup = useCheckoutOrder(orderRef);
   const answer = useAnswerTestPayment(orderRef);
   const order = lookup.data?.kind === 'found' ? lookup.data.order : undefined;
@@ -39,7 +45,7 @@ export function TestGatewayPage() {
     <div className="billing-page checkout-page">
       <PageHeading title={t('billing.testGateway.title')} />
       <TestPaymentNotice />
-      {lookup.isPending && <Skeleton shape="card" count={1} />}
+      {orderRef !== '' && lookup.isPending && <Skeleton shape="card" count={1} />}
       {lookup.isError && !order && (
         <StatusBlock
           kind="error"
@@ -47,7 +53,9 @@ export function TestGatewayPage() {
           action={{ label: t('billing.topup.retry'), onClick: () => void lookup.refetch() }}
         />
       )}
-      {(lookup.data?.kind === 'notFound' || order?.testPayment === false) && (
+      {(orderRef === '' ||
+        lookup.data?.kind === 'notFound' ||
+        order?.testPayment === false) && (
         <StatusBlock
           kind="empty"
           message={t('billing.checkout.notFound')}

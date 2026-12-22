@@ -14,6 +14,11 @@ import { useEffect, useRef } from 'react';
 import { newUuidV4 } from '../support/uuid';
 
 const POLL_MS = 2_000;
+const ORDER_REF = /^fc_[0-9a-f]{32}$/;
+
+/** The order reference an address names, or empty when it has another shape and must not reach an API path. */
+export const orderRefOf = (value: string | null | undefined) =>
+  value && ORDER_REF.test(value) ? value : '';
 
 export type OrderLookup =
   | { readonly kind: 'found'; readonly order: CheckoutOrderResponse }
@@ -38,7 +43,11 @@ export function useTopupPackages(enabled: boolean) {
   });
 }
 
-/** Opens the order of a package. A failed attempt keeps its key, so a retry cannot open a second order. */
+/**
+ * Opens the order of a package. The key is kept while no answer came back, so the retry gets the order that may
+ * already be open. Any answer ends the attempt: after a refusal the same key would only return the closed order,
+ * and an order that still waits is continued by the server whatever the key.
+ */
 export function useOpenTopup() {
   const keys = useRef(new Map<string, string>());
   return useMutation({
@@ -47,8 +56,8 @@ export function useOpenTopup() {
       keys.current.set(packageId, idempotencyKey);
       return unwrap(openTopupCheckout({ packageId, idempotencyKey }, authHeaders()));
     },
-    onSuccess: (_order, packageId) => {
-      keys.current.delete(packageId);
+    onSettled: (_order, error, packageId) => {
+      if (error === null || error instanceof ApiError) keys.current.delete(packageId);
     },
   });
 }

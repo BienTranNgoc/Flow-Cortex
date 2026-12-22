@@ -59,8 +59,9 @@ public enum Permission {
     MODERATION_REPORT_VIEW("moderation.report.view", false),
     MODERATION_REPORT_RESOLVE("moderation.report.resolve", false),
     MODERATION_CONTENT_HIDE("moderation.content.hide", false),
+    CHAT_CONVERSATION_VIEW("chat.conversation.view", false),
     USER_ACCOUNT_ADJUST_CREDIT("user.account.adjust_credit", false),
-    CHAT_CONVERSATION_VIEW("chat.conversation.view", false);
+    PAYMENT_REVIEW_VIEW("payment.review.view", false);
 
     private static final Map<String, Permission> BY_KEY =
             Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(Permission::key, Function.identity()));

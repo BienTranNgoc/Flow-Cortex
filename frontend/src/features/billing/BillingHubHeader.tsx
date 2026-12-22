@@ -21,6 +21,9 @@ export function BillingHubHeader({
         actions={actions}
       />
       <nav className="page-tabs page-tabs--pills" aria-label={t('billing.hub.navigation')}>
+        <NavLink className="page-tabs__item" to="/pricing">
+          {t('billing.pricing.title')}
+        </NavLink>
         {checkout && (
           <NavLink className="page-tabs__item" to="/billing/topup">
             {t('billing.topup.title')}

@@ -31,6 +31,7 @@ import { RolesPage } from './features/roles/RolesPage';
 import { PhoneVerificationStatusPage } from './features/phoneVerification/PhoneVerificationStatusPage';
 import { ProvidersPage } from './features/providers/ProvidersPage';
 import { RunDetailPage } from './features/runs/RunDetailPage';
+import { PaymentReviewsPage } from './features/paymentReviews/PaymentReviewsPage';
 import { PaymentSettingsPage } from './features/paymentSettings/PaymentSettingsPage';
 import { RunsPage } from './features/runs/RunsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -68,6 +69,7 @@ const PAGES: Record<string, ReactElement> = {
   '/roles': <RolesPage />,
   '/audit': <AuditLogPage />,
   '/payment-settings': <PaymentSettingsPage />,
+  '/payment-reviews': <PaymentReviewsPage />,
   '/support/articles': <ArticlesPage />,
   '/support/groups': <TopicGroupsPage />,
   '/support/requests': <RequestsInboxPage />,

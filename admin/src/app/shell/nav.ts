@@ -126,6 +126,12 @@ export const NAV: NavGroup[] = [
         icon: CreditCard,
         key: 'payment.setting.view',
       },
+      {
+        label: 'common.shell.nav.items.paymentReviews',
+        path: '/payment-reviews',
+        icon: ListChecks,
+        key: 'payment.review.view',
+      },
     ],
   },
   {

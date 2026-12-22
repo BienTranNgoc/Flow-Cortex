@@ -9,10 +9,14 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
+import { TestPaymentNotice } from './TestPaymentNotice';
+import { resultPath } from './useCheckout';
 import { useTransaction } from './useTransactions';
 import './billing.css';
+import './checkout.css';
 
 const HISTORY_PATH = '/billing/transactions';
+const TEST_PROVIDER = 'test';
 const CODED_EVENTS: ReadonlySet<string> = new Set(['payment_failed', 'payment_expired']);
 const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' };
 
@@ -54,10 +58,28 @@ export function TransactionDetailPage() {
           />
         )}
         {lookup.data?.kind === 'found' && (
-          <TransactionDetails transaction={lookup.data.transaction} />
+          <>
+            {lookup.data.transaction.provider === TEST_PROVIDER && <TestPaymentNotice />}
+            <TransactionDetails transaction={lookup.data.transaction} />
+          </>
         )}
       </section>
     </div>
+  );
+}
+
+/** What the payment buys and, once money arrived, where that credit is. */
+function Credits({ of }: Readonly<{ of: TransactionDetailResponse }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {t('billing.checkout.credits', { amount: formatNumber(of.credits ?? 0, activeLocale()) })}
+      {of.creditStatus && (
+        <span className="billing-detail__credit-status">
+          {t(`billing.detail.creditStatus.${of.creditStatus}`)}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -77,6 +99,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
       value: t('billing.amount', { amount: formatNumber(transaction.amountVnd, locale) }),
     },
     { key: 'status', value: <StatusChip status={transaction.status} /> },
+    ...(transaction.credits === null ? [] : [{ key: 'credits', value: <Credits of={transaction} /> }]),
     { key: 'openedAt', value: dateTime(transaction.openedAt) },
     { key: 'paidAt', value: transaction.succeededAt ? dateTime(transaction.succeededAt) : none },
     { key: 'payType', value: transaction.providerPayType ?? none },
@@ -99,6 +122,16 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               </div>
             ))}
           </dl>
+          <nav className="checkout-actions" aria-label={t('billing.result.next')}>
+            {transaction.status === 'pending' && transaction.credits !== null && (
+              <Link to={resultPath(transaction.orderRef)} className="action-link">
+                {t('billing.detail.openOrder')}
+              </Link>
+            )}
+            <Link to={`${HISTORY_PATH}/${transaction.id}/terms`} className="action-link">
+              {t('billing.terms.link')}
+            </Link>
+          </nav>
         </section>
         <RefundBlock transactionId={transaction.id} />
       </div>

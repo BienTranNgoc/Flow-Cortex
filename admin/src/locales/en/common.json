@@ -95,6 +95,7 @@
         "providers": "Model Providers",
         "modelCatalog": "Model catalog",
         "paymentSettings": "Payment settings",
+        "paymentReviews": "Payments to check",
         "users": "Users",
         "smsOutbox": "SMS Outbox",
         "phoneVerification": "Phone verification",

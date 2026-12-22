@@ -8,7 +8,10 @@ import java.util.UUID;
 /** The paid top-ups whoever keeps the credit reads after a {@link PaymentStatusChangedEvent}, and settles. */
 public interface PaidTopups {
 
-    /** The top-up as it stands now; empty for a payment that is not a top-up or was never paid. */
+    /**
+     * The top-up as it stands now; empty for a payment that is not a top-up or was never paid, and for a held
+     * order, whose money came after it closed or after its own refund and waits for a person instead.
+     */
     Optional<PaidTopup> find(UUID transactionId);
 
     /**

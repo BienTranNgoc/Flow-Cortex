@@ -805,11 +805,12 @@ erDiagram
 Bản ghi này, số dư của `credit_wallet` và dòng `adjustment` trong `credit_ledger` được ghi trong một giao dịch. Xem
 [Sổ credit và điều chỉnh credit](features/credits/README.md).
 
-## Nạp credit (`V2026.12.23.610`, `V2026.12.23.611`)
+## Nạp credit (`V2026.12.23.610` – `V2026.12.23.612`)
 
 ```mermaid
 erDiagram
   payment_transaction ||--o| payment_checkout_order : "transaction_id"
+  payment_transaction ||--o{ payment_review : "transaction_id"
   payment_transaction ||--o{ credit_ledger : "source_id (no FK)"
   payment_transaction ||--o| credit_purchase_reversal : "payment_id (no FK)"
 
@@ -822,7 +823,19 @@ erDiagram
     text pay_url "tối đa 2048 ký tự"
     timestamptz expires_at "CHECK > created_at"
     timestamptz closed_at "NULL khi đơn còn được dùng tiếp"
+    timestamptz withdrawn_at "có giá trị khi đơn đóng trước lúc tiền đến; đơn không được trả nữa"
+    timestamptz held_at "có giá trị khi tiền cần người xử lý; đơn không bao giờ được cộng credit"
     text fulfilled_status "trạng thái thanh toán đã được phản ánh vào ví"
+    timestamptz created_at
+  }
+  payment_review {
+    uuid id PK
+    uuid transaction_id "FK payment_transaction; UNIQUE cùng reason, event_key"
+    text reason "paid_after_close, partial_refund, refund_before_payment"
+    text event_key "nhận diện một lần hoàn tiền; cố định với tiền đến muộn"
+    text provider_result_code
+    bigint stated_amount_vnd "số tiền nhà cung cấp báo"
+    text evidence_ref "mã thông báo hoặc query:mã yêu cầu"
     timestamptz created_at
   }
   credit_purchase_reversal {

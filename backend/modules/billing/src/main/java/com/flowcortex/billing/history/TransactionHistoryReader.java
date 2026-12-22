@@ -40,7 +40,8 @@ public class TransactionHistoryReader {
     /** One payment with the facts the provider reported and the timeline of what happened to it. */
     public record Detail(UUID id, String kind, String description, long amountVnd, String status, Instant openedAt,
             Instant succeededAt, String orderRef, String provider, String instrument, String providerPayType,
-            String providerTransactionId, String outcomeCode, List<TimelineEvent> timeline) {
+            String providerTransactionId, String outcomeCode, Long credits, String creditStatus,
+            List<TimelineEvent> timeline) {
     }
 
     /** Newest first by opening time, then id; two queries on {@code idx_payment_transaction_user_created}. */
@@ -58,18 +59,26 @@ public class TransactionHistoryReader {
     }
 
     public Optional<Detail> findOwn(UUID user, UUID transactionId) {
-        return find("user_id = :user AND id = :key", user, transactionId);
+        return find("t.user_id = :user AND t.id = :key", user, transactionId);
     }
 
     public Optional<Detail> findOwnByOrder(UUID user, String orderRef) {
-        return find("user_id = :user AND order_ref = :key", user, orderRef);
+        return find("t.user_id = :user AND t.order_ref = :key", user, orderRef);
     }
 
     private Optional<Detail> find(String condition, UUID user, Object key) {
         MapSqlParameterSource params = new MapSqlParameterSource("user", user).addValue("key", key);
-        Optional<Detail> payment = jdbc.query("SELECT id, kind, description, amount_vnd, status, created_at, "
-                + "succeeded_at, order_ref, provider, instrument, provider_pay_type, provider_transaction_id "
-                + "FROM payment_transaction WHERE " + condition, params, (rs, i) -> detail(rs)).stream().findFirst();
+        Optional<Detail> payment = jdbc.query("""
+                SELECT t.id, t.kind, t.description, t.amount_vnd, t.status, t.created_at, t.succeeded_at, t.order_ref,
+                    t.provider, t.instrument, t.provider_pay_type, t.provider_transaction_id, o.credits,
+                    CASE WHEN o.held_at IS NOT NULL AND t.status IN ('refunded', 'disputed') THEN NULL
+                        WHEN o.held_at IS NOT NULL THEN 'held'
+                        WHEN o.transaction_id IS NULL OR t.status IN ('pending', 'failed', 'expired') THEN NULL
+                        WHEN o.fulfilled_status IS DISTINCT FROM t.status THEN 'waiting'
+                        WHEN t.status IN ('refunded', 'disputed') THEN 'taken_back'
+                        ELSE 'added' END AS credit_status
+                FROM payment_transaction t LEFT JOIN payment_checkout_order o ON o.transaction_id = t.id
+                WHERE\s""" + condition, params, (rs, i) -> detail(rs)).stream().findFirst();
         return payment.map(this::withTimeline);
     }
 
@@ -86,7 +95,7 @@ public class TransactionHistoryReader {
         return new Detail(payment.id(), payment.kind(), payment.description(), payment.amountVnd(), payment.status(),
                 payment.openedAt(), payment.succeededAt(), payment.orderRef(), payment.provider(),
                 payment.instrument(), payment.providerPayType(), payment.providerTransactionId(),
-                composed.outcomeCode(), composed.events());
+                composed.outcomeCode(), payment.credits(), payment.creditStatus(), composed.events());
     }
 
     private static Row row(ResultSet rs) throws SQLException {
@@ -99,7 +108,8 @@ public class TransactionHistoryReader {
         Row row = row(rs);
         return new Detail(row.id(), row.kind(), row.description(), row.amountVnd(), row.status(), row.openedAt(),
                 row.succeededAt(), rs.getString("order_ref"), rs.getString("provider"), rs.getString("instrument"),
-                rs.getString("provider_pay_type"), rs.getString("provider_transaction_id"), null, List.of());
+                rs.getString("provider_pay_type"), rs.getString("provider_transaction_id"), null,
+                rs.getObject("credits", Long.class), rs.getString("credit_status"), List.of());
     }
 
     private static MoneyStatus status(String wire) {

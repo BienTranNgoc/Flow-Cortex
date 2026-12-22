@@ -13,6 +13,7 @@ final class TestGatewayResultCodes {
             "failed", new CodeRule(Optional.of(MoneyStatus.FAILED), "customer"),
             "cancelled", new CodeRule(Optional.of(MoneyStatus.FAILED), "customer"),
             "expired", new CodeRule(Optional.of(MoneyStatus.EXPIRED), "customer"),
+            "partially_refunded", new CodeRule(Optional.of(MoneyStatus.PARTIALLY_REFUNDED), "none"),
             "refunded", new CodeRule(Optional.of(MoneyStatus.REFUNDED), "none"));
 
     private TestGatewayResultCodes() {

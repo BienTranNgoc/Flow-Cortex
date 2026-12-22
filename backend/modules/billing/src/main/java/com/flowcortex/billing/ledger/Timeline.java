@@ -13,7 +13,8 @@ public final class Timeline {
     private static final String PAID = "paid";
     private static final String FAILED = "payment_failed";
     private static final String EXPIRED = "payment_expired";
-    private static final List<String> KIND_ORDER = List.of(OPENED, PAID, FAILED, EXPIRED);
+    private static final List<String> KIND_ORDER = List.of(OPENED, PAID, FAILED, EXPIRED,
+            MoneyStatus.PARTIALLY_REFUNDED.wire(), MoneyStatus.REFUNDED.wire(), MoneyStatus.DISPUTED.wire());
 
     private Timeline() {
     }
@@ -55,7 +56,8 @@ public final class Timeline {
             case SUCCEEDED -> Optional.of(new TimelineEvent(entry.occurredAt(), PAID, null));
             case FAILED -> Optional.of(new TimelineEvent(entry.occurredAt(), FAILED, codeOf(entry.reason())));
             case EXPIRED -> Optional.of(new TimelineEvent(entry.occurredAt(), EXPIRED, codeOf(entry.reason())));
-            case PARTIALLY_REFUNDED, REFUNDED, DISPUTED -> Optional.empty();
+            case PARTIALLY_REFUNDED, REFUNDED, DISPUTED ->
+                    Optional.of(new TimelineEvent(entry.occurredAt(), entry.to().wire(), null));
         };
     }
 

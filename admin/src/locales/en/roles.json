@@ -181,7 +181,8 @@
         "model": "AI models"
       },
       "payment": {
-        "setting": "Payment settings"
+        "setting": "Payment settings",
+        "review": "Payments to check"
       },
       "moderation": {
         "report": "Workflow reports",
@@ -284,6 +285,9 @@
         "setting": {
           "view": "View payment settings",
           "update": "Change payment settings"
+        },
+        "review": {
+          "view": "View payments to check"
         }
       },
       "moderation": {

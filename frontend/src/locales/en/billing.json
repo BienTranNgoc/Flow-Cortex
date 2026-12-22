@@ -167,7 +167,44 @@
     "REFUNDED": {
       "title": "Refunded",
       "text": "This payment was refunded and the credits of the order are taken back."
+    },
+    "HELD": {
+      "title": "We are checking this payment",
+      "text": "This payment needs a check, so its credits are not in your wallet. A member of our staff will look at it."
+    },
+    "HELD_REFUNDED": {
+      "title": "Refunded",
+      "text": "This payment was refunded. No credits were added for it, so your wallet did not change."
     }
+  },
+  "pricing": {
+    "title": "Pricing",
+    "plans": "Subscription plans",
+    "plansNote": "Subscriptions are not open yet. The prices below are for reference.",
+    "packages": "Credit packages",
+    "popular": "Popular",
+    "free": "Free",
+    "perMonth": "{{price}} / month",
+    "perYear": "{{price}} / year",
+    "creditsPerMonth": "{{amount}} credits each month",
+    "noPrice": "No price yet.",
+    "notOpen": "Not open yet",
+    "notOpenNamed": "{{name}}: not open yet",
+    "plansEmpty": "There are no subscription plans right now.",
+    "plansError": "Could not load the subscription plans.",
+    "retry": "Retry"
+  },
+  "terms": {
+    "link": "View the terms you accepted",
+    "title": "Terms you accepted",
+    "back": "Back to the payment",
+    "recorded": "This is the version recorded when you opened this payment on {{date}}.",
+    "reconstructed": "This is the version that was in force when you opened this payment on {{date}}.",
+    "no_record": "No version was recorded for this payment. This is the version published now.",
+    "notFound": "We could not find this payment.",
+    "unavailable": "There are no terms to show for this payment right now.",
+    "loadError": "We could not load the terms.",
+    "retry": "Retry"
   },
   "history": {
     "visibleCount": "Showing {{shown}} of {{total}} transactions",
@@ -204,6 +241,7 @@
       "kind": "Type",
       "amount": "Amount",
       "status": "Status",
+      "credits": "Credits",
       "openedAt": "Opened",
       "paidAt": "Paid",
       "payType": "Pay type",
@@ -217,7 +255,17 @@
       "paid": "Payment received",
       "payment_failed": "Payment failed",
       "payment_expired": "Payment expired",
+      "partially_refunded": "Partly refunded",
+      "refunded": "Refunded",
+      "disputed": "Payment disputed",
       "code": "Provider code {{code}}"
+    },
+    "openOrder": "Open the order",
+    "creditStatus": {
+      "waiting": "Being added to your wallet",
+      "added": "Added to your wallet",
+      "taken_back": "Taken back",
+      "held": "Not added, waiting for a check"
     }
   },
   "refund": {

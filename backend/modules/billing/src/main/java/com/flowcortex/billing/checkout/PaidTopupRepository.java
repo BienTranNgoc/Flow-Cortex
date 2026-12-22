@@ -16,10 +16,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 class PaidTopupRepository implements PaidTopups {
 
+    /** Money for a held order is left out: it waits for a person and is never credited here. */
     private static final String PAID_TOPUPS = """
             SELECT t.id, t.user_id, o.credits, t.status, t.status IN ('refunded', 'disputed') AS reversed
             FROM payment_transaction t JOIN payment_checkout_order o ON o.transaction_id = t.id
-            WHERE t.kind = 'topup' AND t.status IN ('succeeded', 'partially_refunded', 'refunded', 'disputed')
+            WHERE t.kind = 'topup' AND o.held_at IS NULL
+                AND t.status IN ('succeeded', 'partially_refunded', 'refunded', 'disputed')
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
