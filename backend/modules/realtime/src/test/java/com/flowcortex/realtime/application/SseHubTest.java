@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class SseHubTest {
 
@@ -76,6 +77,39 @@ class SseHubTest {
     }
 
     @Test
+    void anAcceptedStreamIsWrittenToAtOnceWithNoEventAndNoHeartbeat() {
+        SseHub hub = hub();
+        RecordingSink sink = new RecordingSink();
+
+        hub.register(user, RUN_A, FAR, null, sink);
+
+        await().atMost(WAIT).until(() -> sink.openings.get() == 1);
+        assertThat(sink.frames).isEmpty();
+        assertThat(sink.threads).allMatch(name -> name.startsWith("realtime-hub-"));
+    }
+
+    @Test
+    void theOpeningCommentComesBeforeTheReplayAndTakesNoPlaceFromPendingEvents() {
+        SseHub hub = hub(Duration.ofHours(1), 5, 3);
+        RecordingSink first = new RecordingSink();
+        hub.register(user, RUN_A, FAR, null, first);
+        for (int i = 0; i < 3; i++) {
+            hub.onEvent("run:a", "run.updated", String.valueOf(i));
+        }
+        await().atMost(WAIT).until(() -> first.frames.size() == 3);
+        RecordingSink second = new RecordingSink();
+        second.block = new CountDownLatch(1);
+
+        hub.register(user, RUN_A, FAR, first.frames.get(0).id(), second);
+        hub.onEvent("run:a", "run.updated", "3");
+        second.block.countDown();
+
+        await().atMost(WAIT).until(() -> second.frames.size() == 3);
+        assertThat(second.openings.get()).isEqualTo(1);
+        assertThat(second.frames).extracting(SseFrame::data).containsExactly("1", "2", "3");
+    }
+
+    @Test
     void eventsReachAStreamInTheOrderTheyWereReceived() {
         SseHub hub = hub();
         RecordingSink sink = new RecordingSink();
@@ -114,6 +148,30 @@ class SseHubTest {
     }
 
     @Test
+    void aReconnectWhoseFirstWriteFailsLeavesNoStreamBehind() {
+        SseHub hub = hub(Duration.ofHours(1), 5, 20_000);
+        RecordingSink first = new RecordingSink();
+        hub.register(user, RUN_A, FAR, null, first);
+        hub.onEvent("run:a", "run.updated", "0");
+        await().atMost(WAIT).until(() -> first.frames.size() == 1);
+        String seen = first.frames.get(0).id();
+        first.closeFromTransport();
+        // A long replay keeps register() busy while the first write already fails on a hub thread.
+        for (int i = 1; i < 20_000; i++) {
+            hub.onEvent("run:a", "run.updated", "x");
+        }
+
+        for (int i = 0; i < 200; i++) {
+            RecordingSink failing = new RecordingSink();
+            failing.failWith = new IOException("broken pipe");
+            hub.register(UUID.randomUUID(), RUN_A, FAR, seen, failing);
+            await().atMost(WAIT).untilTrue(failing.completed);
+        }
+
+        assertThat((Set<?>) ReflectionTestUtils.getField(hub, "streams")).isEmpty();
+    }
+
+    @Test
     void aStreamBeyondTheUsersCapIsRefusedAndNeverWrittenTo() {
         SseHub hub = hub(Duration.ofMillis(50), 1, 100);
         assertThat(hub.register(user, RUN_A, FAR, null, new RecordingSink())).isEqualTo(Admission.OPENED);
@@ -122,7 +180,7 @@ class SseHubTest {
         assertThat(hub.register(user, RUN_A, FAR, null, refused)).isEqualTo(Admission.LIMIT_REACHED);
 
         hub.onEvent("run:a", "run.updated", "{}");
-        assertThat(refused.frames).isEmpty();
+        assertThat(refused.threads).isEmpty();
         assertThat(refused.completed.get()).isFalse();
     }
 
@@ -395,7 +453,9 @@ class SseHubTest {
 
     private static final class RecordingSink implements StreamSink {
 
+        /** Every frame but the opening comment, which {@link #openings} counts. */
         final List<SseFrame> frames = new CopyOnWriteArrayList<>();
+        final AtomicInteger openings = new AtomicInteger();
         final List<String> threads = new CopyOnWriteArrayList<>();
         final AtomicBoolean completed = new AtomicBoolean();
         final AtomicInteger closes = new AtomicInteger();
@@ -416,6 +476,10 @@ class SseHubTest {
             }
             if (failWith != null) {
                 throw failWith;
+            }
+            if ("open".equals(frame.comment()) && frames.isEmpty()) {
+                openings.incrementAndGet();
+                return;
             }
             frames.add(frame);
         }

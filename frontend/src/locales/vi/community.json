@@ -76,7 +76,7 @@
   "compose": {
     "label": "Viết bài",
     "body": "Bạn muốn chia sẻ điều gì?",
-    "images": "Hình ảnh",
+    "images": "Chọn ảnh",
     "imagesHint": "Tối đa {{count}} ảnh PNG, JPEG hoặc WebP, mỗi ảnh {{max}} MB. Ai xem được hồ sơ của bạn đều xem được chữ và ảnh.",
     "imageAlt": "Ảnh đã chọn {{n}}",
     "removeImage": "Bỏ ảnh {{n}}",

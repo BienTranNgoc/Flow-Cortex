@@ -144,6 +144,10 @@
   width: 100%;
 }
 
+.community-compose__choose {
+  align-self: flex-start;
+}
+
 .community-post {
   display: flex;
   flex: 1;

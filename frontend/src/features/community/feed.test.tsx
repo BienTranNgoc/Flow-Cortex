@@ -60,6 +60,8 @@ const openPost = () =>
     <Route path="/community" element={<p>The feed</p>} />,
   );
 
+const imageInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+
 describe('community feed', () => {
   let restoreDialog: () => void;
   beforeEach(() => {
@@ -92,7 +94,7 @@ describe('community feed', () => {
       'Hello',
     );
     await userEvent.upload(
-      screen.getByLabelText('Images'),
+      imageInput(),
       new File(['x'], 'photo.png', { type: 'image/png' }),
     );
     expect(screen.getByRole('img', { name: 'Chosen image 1' })).toBeInTheDocument();
@@ -119,7 +121,7 @@ describe('community feed', () => {
     await userEvent.type(text, 'Hello');
 
     await userEvent.upload(
-      screen.getByLabelText('Images'),
+      imageInput(),
       [1, 2, 3, 4, 5].map((n) => new File(['x'], `${n}.png`, { type: 'image/png' })),
     );
     expect(screen.getByRole('alert')).toHaveTextContent('A post holds up to 4 images.');
@@ -130,6 +132,36 @@ describe('community feed', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Post' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(text).toHaveValue('Hello');
+  });
+
+  it('chooses images with a labelled button that opens the hidden file input', async () => {
+    api();
+    openFeed();
+    const button = await screen.findByRole('button', { name: 'Choose images' });
+    expect(button).toHaveAccessibleDescription(/Up to 4 images/);
+    expect(imageInput()).not.toBeVisible();
+    const opened = vi.spyOn(imageInput(), 'click');
+
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the focus back to the image button after an image is removed from a full post', async () => {
+    api();
+    openFeed();
+    const button = await screen.findByRole('button', { name: 'Choose images' });
+    await userEvent.upload(
+      imageInput(),
+      [1, 2, 3, 4].map((n) => new File(['x'], `${n}.png`, { type: 'image/png' })),
+    );
+    expect(button).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove image 4' }));
+
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
   });
 
   it('asks for a page before posting, and still shows the feed', async () => {
