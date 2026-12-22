@@ -18,10 +18,21 @@ final class GeminiEmbeddingClient implements LlmEmbeddingClient {
 
     private final GeminiProperties properties;
     private final RestClient client;
+    private final String model;
 
     GeminiEmbeddingClient(GeminiProperties properties, RestClient client) {
+        this(properties, client, MODEL);
+    }
+
+    GeminiEmbeddingClient(GeminiProperties properties, RestClient client, String model) {
         this.properties = properties;
         this.client = client;
+        this.model = model;
+    }
+
+    @Override
+    public String model() {
+        return model;
     }
 
     @Override
@@ -30,9 +41,9 @@ final class GeminiEmbeddingClient implements LlmEmbeddingClient {
             return Optional.empty();
         }
         String clipped = text.length() > MAX_TEXT_CHARS ? text.substring(0, MAX_TEXT_CHARS) : text;
-        byte[] body = GeminiAttempts.JSON.writeValueAsBytes(requestBody(clipped, taskType));
+        byte[] body = GeminiAttempts.JSON.writeValueAsBytes(requestBody(model, clipped, taskType));
         Attempt sent = GeminiAttempts.send(client, properties.apiKey(), body,
-                properties.endpoint() + "/models/{model}:embedContent", MODEL);
+                properties.endpoint() + "/models/{model}:embedContent", model);
         if (!sent.ok()) {
             LOG.warn("gemini.embed failed kind={} status={}", sent.kind(), sent.status());
             return Optional.empty();
@@ -45,9 +56,9 @@ final class GeminiEmbeddingClient implements LlmEmbeddingClient {
         return properties.hasApiKey();
     }
 
-    private static ObjectNode requestBody(String text, String taskType) {
+    private static ObjectNode requestBody(String model, String text, String taskType) {
         ObjectNode root = GeminiAttempts.JSON.createObjectNode();
-        root.put("model", "models/" + MODEL);
+        root.put("model", "models/" + model);
         root.putObject("content").putArray("parts").addObject().put("text", text);
         if (taskType != null && !taskType.isBlank()) {
             root.put("taskType", taskType);

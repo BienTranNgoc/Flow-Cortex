@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -36,6 +37,8 @@ public class CvJobRecommendationService {
     private static final int RAG_POOL_LIMIT = 500;
     private static final int CANDIDATE_POOL_SIZE = 15;
     private static final int TOP_RESULTS = 6;
+    /** The embedded count of a request with no query vector, which reads no count. */
+    private static final long NOT_COUNTED = -1;
 
     private static final LlmEmbeddingClient NOOP_EMBEDDING = new LlmEmbeddingClient() {
         @Override
@@ -46,6 +49,11 @@ public class CvJobRecommendationService {
         @Override
         public boolean configured() {
             return false;
+        }
+
+        @Override
+        public String model() {
+            return "";
         }
     };
 
@@ -83,6 +91,7 @@ public class CvJobRecommendationService {
     private final CvJobPostingRepository repository;
     private final CvJobFeedSyncJob syncJob;
     private final LlmEmbeddingClient embeddingClient;
+    private final double semanticMatchThreshold;
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, CachedPool> poolCache = new ConcurrentHashMap<>();
 
@@ -90,16 +99,30 @@ public class CvJobRecommendationService {
         this(llm, repository, syncJob, NOOP_EMBEDDING);
     }
 
-    @Autowired
     CvJobRecommendationService(
             LlmSlots llm,
             CvJobPostingRepository repository,
             CvJobFeedSyncJob syncJob,
             LlmEmbeddingClient embeddingClient) {
+        this(llm, repository, syncJob, embeddingClient, CvRagRetriever.SEMANTIC_MATCH_THRESHOLD);
+    }
+
+    /**
+     * @param semanticMatchThreshold the semantic score a posting needs to count as a strong match; it depends on
+     *                               the embedding model's score scale, so it is configured with the model
+     */
+    @Autowired
+    CvJobRecommendationService(
+            LlmSlots llm,
+            CvJobPostingRepository repository,
+            CvJobFeedSyncJob syncJob,
+            LlmEmbeddingClient embeddingClient,
+            @Value("${flowcortex.cvcheck.semantic-match-threshold:0.65}") double semanticMatchThreshold) {
         this.llm = llm;
         this.repository = repository;
         this.syncJob = syncJob;
         this.embeddingClient = embeddingClient;
+        this.semanticMatchThreshold = semanticMatchThreshold;
     }
 
     public Outcome recommend(String primaryRole, String seniority, List<String> topSkills, String location) {
@@ -156,11 +179,14 @@ public class CvJobRecommendationService {
             float[] queryVector,
             Instant now,
             Instant cutoff) {
+        // A sync that embeds, re-embeds or prunes postings changes this count, and a cached pool read before it
+        // would keep their old vectors; without a query vector the stored vectors are not used, so no count.
+        long embedded = queryVector == null ? NOT_COUNTED : repository.countEmbedded(embeddingClient.model());
         if (queryVector != null) {
             CachedPool allFreshPool = poolCache.get(ALL_FRESH_CACHE_KEY);
             List<JobPosting> allFresh;
             Optional<Instant> allFreshSyncedAt;
-            if (allFreshPool != null && allFreshPool.expiresAt().isAfter(now)) {
+            if (usable(allFreshPool, now, embedded)) {
                 allFresh = allFreshPool.jobs();
                 allFreshSyncedAt = allFreshPool.syncedAt();
             } else {
@@ -169,14 +195,14 @@ public class CvJobRecommendationService {
                 if (!allFresh.isEmpty()) {
                     putPool(ALL_FRESH_CACHE_KEY,
                             new CachedPool(allFresh, allFreshSyncedAt,
-                                    allFreshSyncedAt.orElse(now).plus(syncJob.refreshWindow())),
+                                    allFreshSyncedAt.orElse(now).plus(syncJob.refreshWindow()), embedded),
                             now);
                 }
             }
             if (!allFresh.isEmpty()) {
                 List<ScoredJob> ragRanked = CvRagRetriever.rank(
-                        allFresh, queryVector, role, level, skills, loc, CANDIDATE_POOL_SIZE);
-                if (CvRagRetriever.hasStrongSemanticMatches(ragRanked)) {
+                        allFresh, queryVector, embeddingClient.model(), role, level, skills, loc, CANDIDATE_POOL_SIZE);
+                if (CvRagRetriever.hasStrongSemanticMatches(ragRanked, semanticMatchThreshold)) {
                     return new RetrievalResult(ragRanked, allFreshSyncedAt, true);
                 }
             }
@@ -186,7 +212,7 @@ public class CvJobRecommendationService {
         List<JobPosting> roleJobs;
         Optional<Instant> syncedAt;
         CachedPool pool = poolCache.get(roleKey);
-        if (pool != null && pool.expiresAt().isAfter(now)) {
+        if (usable(pool, now, embedded)) {
             roleJobs = pool.jobs();
             syncedAt = pool.syncedAt();
         } else {
@@ -201,8 +227,8 @@ public class CvJobRecommendationService {
                 }
             }
             if (!roleJobs.isEmpty()) {
-                putPool(roleKey, new CachedPool(roleJobs, syncedAt, syncedAt.orElse(now).plus(syncJob.refreshWindow())),
-                        now);
+                putPool(roleKey, new CachedPool(roleJobs, syncedAt, syncedAt.orElse(now).plus(syncJob.refreshWindow()),
+                        embedded), now);
             }
         }
 
@@ -210,7 +236,7 @@ public class CvJobRecommendationService {
             return new RetrievalResult(List.of(), syncedAt, false);
         }
         List<ScoredJob> candidates = CvRagRetriever.rank(
-                roleJobs, queryVector, role, level, skills, loc, CANDIDATE_POOL_SIZE);
+                roleJobs, queryVector, embeddingClient.model(), role, level, skills, loc, CANDIDATE_POOL_SIZE);
         return new RetrievalResult(candidates, syncedAt, servedFromStore);
     }
 
@@ -397,8 +423,20 @@ public class CvJobRecommendationService {
     private record RetrievalResult(List<ScoredJob> candidates, Optional<Instant> syncedAt, boolean cached) {
     }
 
-    /** The postings of one role, shared by every member; nothing derived from a member's profile is kept here. */
-    private record CachedPool(List<JobPosting> jobs, Optional<Instant> syncedAt, Instant expiresAt) {
+    /**
+     * A cached pool serves while it has not expired and, when {@code embedded} was counted, while the number of
+     * stored vectors of the configured model still equals the one it was read with.
+     */
+    private static boolean usable(CachedPool pool, Instant now, long embedded) {
+        return pool != null && pool.expiresAt().isAfter(now)
+                && (embedded == NOT_COUNTED || pool.embedded() == embedded);
+    }
+
+    /**
+     * The postings of one role, shared by every member; nothing derived from a member's profile is kept here.
+     * {@code embedded} is the count of stored vectors of the configured model when it was read.
+     */
+    private record CachedPool(List<JobPosting> jobs, Optional<Instant> syncedAt, Instant expiresAt, long embedded) {
     }
 
     public sealed interface Outcome permits Outcome.Found, Outcome.Refused {
