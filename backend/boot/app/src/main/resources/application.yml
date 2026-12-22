@@ -498,6 +498,8 @@ flowcortex:
   # open-ended row with effective_from = T.
   credits:
     enabled: ${FLOWCORTEX_CREDITS_ENABLED:false}
+    # The most credit an admin may add to or remove from a member in one adjustment.
+    adjustment-limit: ${FLOWCORTEX_CREDITS_ADJUSTMENT_LIMIT:10000}
   # Payments region gate: off places nobody, shadow only counts callers outside Vietnam,
   # enforce refuses them on payment-opening handlers. The mode is the configured layer of the console
   # setting payment.region_gate.mode: a value stored there wins. The refresh pace is for the registry download.

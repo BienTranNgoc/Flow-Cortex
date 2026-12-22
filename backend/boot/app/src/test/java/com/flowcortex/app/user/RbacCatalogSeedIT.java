@@ -58,7 +58,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
 
         List<String> orderedKeys = jdbc.queryForList("SELECT key FROM permission ORDER BY sort_order", String.class);
         assertThat(orderedKeys).isEqualTo(Arrays.stream(Permission.values()).map(Permission::key).toList());
-        assertThat(orderedKeys).hasSize(46);
+        assertThat(orderedKeys).hasSize(47);
         assertThat(orderedKeys.subList(40, 43)).containsExactly(
                 "system.audit_log.view", "system.audit_log.export", "user.account.view_pii");
     }
@@ -70,6 +70,7 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
         operationManager.remove(Permission.WORKFLOW_WORKFLOW_MANAGE.key());
         operationManager.remove(Permission.PAYMENT_SETTING_UPDATE.key());
         operationManager.remove(Permission.SYSTEM_AUDIT_LOG_EXPORT.key());
+        operationManager.remove(Permission.USER_ACCOUNT_ADJUST_CREDIT.key());
 
         assertThat(keysOf("OPERATION_MANAGER")).contains(Permission.PAYMENT_SETTING_VIEW.key(),
                         Permission.CONTENT_DOCUMENT_VIEW.key(), Permission.CONTENT_DOCUMENT_MANAGE.key(),
@@ -107,6 +108,11 @@ class RbacCatalogSeedIT extends AbstractUserModuleIT {
                 "SELECT count(*) FROM role_permission WHERE permission_key = ?", Integer.class,
                 Permission.PAYMENT_SETTING_UPDATE.key());
         assertThat(paymentUpdateHolders).isZero();
+
+        Integer creditAdjustHolders = jdbc.queryForObject(
+                "SELECT count(*) FROM role_permission WHERE permission_key = ?", Integer.class,
+                Permission.USER_ACCOUNT_ADJUST_CREDIT.key());
+        assertThat(creditAdjustHolders).isZero();
     }
 
     @Test

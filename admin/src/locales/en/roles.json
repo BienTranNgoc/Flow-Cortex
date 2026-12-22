@@ -197,7 +197,8 @@
           "suspend": "Suspend accounts",
           "delete": "Delete accounts",
           "export": "Export accounts",
-          "view_pii": "Reveal member contact details"
+          "view_pii": "Reveal member contact details",
+          "adjust_credit": "Add or remove credit"
         }
       },
       "workflow": {

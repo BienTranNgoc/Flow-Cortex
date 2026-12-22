@@ -6,9 +6,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.api.CreditAccounts;
+import com.flowcortex.credit.application.CreditLedgerPages;
+import com.flowcortex.credit.domain.LedgerEntryType;
+import com.flowcortex.credit.domain.LedgerLine;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.CurrentUser;
 import com.flowcortex.user.api.UserDirectory;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -20,7 +25,8 @@ class CreditsControllerTest {
 
     private final CreditAccounts creditAccounts = mock(CreditAccounts.class);
     private final UserDirectory userDirectory = mock(UserDirectory.class);
-    private final CreditsController controller = new CreditsController(creditAccounts, userDirectory);
+    private final CreditLedgerPages ledger = mock(CreditLedgerPages.class);
+    private final CreditsController controller = new CreditsController(creditAccounts, ledger, userDirectory);
     private final UUID userId = UUID.randomUUID();
     private final Jwt jwt = mock(Jwt.class);
 
@@ -56,5 +62,26 @@ class CreditsControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo(new CreditsController.BalanceResponse(120L, 500L));
+    }
+
+    @Test
+    void theLedgerIsTheCallersOwnAndAnswers503WhileCreditsAreSwitchedOff() {
+        when(creditAccounts.enabled()).thenReturn(false);
+        assertThatThrownBy(() -> controller.ledger(jwt, null, null, null, null, 50))
+                .isInstanceOf(ResponseStatusException.class);
+
+        when(creditAccounts.enabled()).thenReturn(true);
+        when(jwt.getSubject()).thenReturn(userId.toString());
+        when(userDirectory.findById(userId)).thenReturn(Optional.of(
+                new CurrentUser(userId, userId, "a@b.com", "Alice", "MEMBER", "ACTIVE", true, false)));
+        LedgerLine line = new LedgerLine(UUID.randomUUID(), LedgerEntryType.ADJUSTMENT, -5, null,
+                Instant.parse("2026-12-23T00:00:00Z"), "staff only", UUID.randomUUID());
+        when(ledger.page(userId, new CreditLedgerPages.Query(null, null, null, null, 50)))
+                .thenReturn(new CreditLedgerPages.Page(List.of(line), "next"));
+
+        var page = controller.ledger(jwt, null, null, null, null, 50);
+
+        assertThat(page).isEqualTo(new CreditsController.CreditLedgerPage(List.of(new CreditsController.CreditLedgerItem(
+                line.id(), LedgerEntryType.ADJUSTMENT, -5, null, line.createdAt())), "next"));
     }
 }

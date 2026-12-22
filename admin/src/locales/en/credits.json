@@ -1,0 +1,96 @@
+{
+  "eyebrow": "Credits & billing",
+  "title": "Credits & wallets",
+  "description": "Find a member to see their balance and credit ledger, or to add or remove credit.",
+  "retry": "Retry",
+  "search": {
+    "label": "Find a member",
+    "placeholder": "Name, email or username",
+    "submit": "Search",
+    "clear": "Clear"
+  },
+  "members": {
+    "tableLabel": "Members",
+    "noun_one": "member",
+    "noun_other": "members",
+    "loading": "Loading members…",
+    "loadError": "Could not load the members.",
+    "empty": "No member matches this search.",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "wallet": "Wallet",
+    "open": "Open wallet",
+    "openLabel": "Open the wallet of {{name}}"
+  },
+  "member": {
+    "title": "Member wallet",
+    "fallback": "this member",
+    "back": "All members",
+    "loading": "Loading the wallet…",
+    "loadError": "Could not load this wallet.",
+    "notFound": "This member does not exist.",
+    "turnedOff": "Credits are turned off, so no wallet can be read or changed.",
+    "balance": "Balance",
+    "granted": "Credit given",
+    "grantedHint": "Signup gift plus adjustments"
+  },
+  "form": {
+    "title": "Add or remove credit",
+    "hint": "The member sees the entry in their credit ledger, without your name or the reason.",
+    "direction": "Action",
+    "add": "Add credit",
+    "remove": "Remove credit",
+    "amount": "Credits",
+    "amountHint": "At most {{limit}} per adjustment.",
+    "amountInvalid": "Enter a whole number from 1 to {{limit}}.",
+    "reason": "Reason",
+    "reasonHint": "Kept with the adjustment and in the audit log.",
+    "reasonRequired": "Enter a reason.",
+    "review": "Continue",
+    "done": "Done. The balance is now {{balance}} credits.",
+    "failed": "The adjustment could not be made. Try again."
+  },
+  "confirm": {
+    "title": "Confirm the adjustment",
+    "add": "Add {{amount}} credits to {{name}}. The balance becomes {{balance}}.",
+    "remove": "Remove {{amount}} credits from {{name}}. The balance becomes {{balance}}.",
+    "password": "Your password",
+    "cancel": "Cancel",
+    "submit": "Confirm",
+    "working": "Sending…"
+  },
+  "type": {
+    "GIFT": "Gift",
+    "CHARGE": "Charge",
+    "REFUND": "Refund",
+    "ADJUSTMENT": "Adjustment"
+  },
+  "ledger": {
+    "title": "Credit ledger",
+    "hint": "Everything that added or took credit, newest first.",
+    "filters": "Filter credit entries",
+    "allTypes": "All types",
+    "from": "From",
+    "to": "To",
+    "clear": "Clear filters",
+    "reversed": "The first day must not be after the last day.",
+    "loading": "Loading entries…",
+    "loadError": "Could not load the entries.",
+    "empty": "No credit has been added or used yet.",
+    "noMatch": "No entry matches these filters.",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "loadMoreError": "Could not load more entries. Try again.",
+    "openRun": "Open run",
+    "deletedAccount": "Deleted account",
+    "columns": {
+      "time": "Time",
+      "type": "Type",
+      "amount": "Credits",
+      "run": "Run",
+      "actor": "Made by",
+      "reason": "Reason"
+    }
+  }
+}

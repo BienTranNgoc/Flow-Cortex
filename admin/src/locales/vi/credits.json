@@ -1,0 +1,96 @@
+{
+  "eyebrow": "Credit & thanh toán",
+  "title": "Credit & ví",
+  "description": "Tìm thành viên để xem số dư và sổ credit, hoặc để cộng, trừ credit.",
+  "retry": "Thử lại",
+  "search": {
+    "label": "Tìm thành viên",
+    "placeholder": "Tên, email hoặc tên đăng nhập",
+    "submit": "Tìm",
+    "clear": "Xóa"
+  },
+  "members": {
+    "tableLabel": "Thành viên",
+    "noun_one": "thành viên",
+    "noun_other": "thành viên",
+    "loading": "Đang tải thành viên…",
+    "loadError": "Không thể tải danh sách thành viên.",
+    "empty": "Không có thành viên nào khớp.",
+    "name": "Tên",
+    "email": "Email",
+    "role": "Vai trò",
+    "wallet": "Ví",
+    "open": "Mở ví",
+    "openLabel": "Mở ví của {{name}}"
+  },
+  "member": {
+    "title": "Ví của thành viên",
+    "fallback": "thành viên này",
+    "back": "Tất cả thành viên",
+    "loading": "Đang tải ví…",
+    "loadError": "Không thể tải ví này.",
+    "notFound": "Thành viên này không tồn tại.",
+    "turnedOff": "Tính năng credit đang tắt nên không thể xem hoặc thay đổi ví.",
+    "balance": "Số dư",
+    "granted": "Credit đã cấp",
+    "grantedHint": "Quà đăng ký cộng các lần điều chỉnh"
+  },
+  "form": {
+    "title": "Cộng hoặc trừ credit",
+    "hint": "Thành viên thấy bút toán trong sổ credit của họ, không thấy tên bạn hay lý do.",
+    "direction": "Thao tác",
+    "add": "Cộng credit",
+    "remove": "Trừ credit",
+    "amount": "Số credit",
+    "amountHint": "Tối đa {{limit}} mỗi lần điều chỉnh.",
+    "amountInvalid": "Hãy nhập số nguyên từ 1 đến {{limit}}.",
+    "reason": "Lý do",
+    "reasonHint": "Được lưu cùng lần điều chỉnh và trong nhật ký quản trị.",
+    "reasonRequired": "Hãy nhập lý do.",
+    "review": "Tiếp tục",
+    "done": "Đã xong. Số dư hiện tại là {{balance}} credit.",
+    "failed": "Không thể điều chỉnh. Hãy thử lại."
+  },
+  "confirm": {
+    "title": "Xác nhận điều chỉnh",
+    "add": "Cộng {{amount}} credit cho {{name}}. Số dư sẽ là {{balance}}.",
+    "remove": "Trừ {{amount}} credit của {{name}}. Số dư sẽ là {{balance}}.",
+    "password": "Mật khẩu của bạn",
+    "cancel": "Hủy",
+    "submit": "Xác nhận",
+    "working": "Đang gửi…"
+  },
+  "type": {
+    "GIFT": "Quà tặng",
+    "CHARGE": "Trừ phí",
+    "REFUND": "Hoàn lại",
+    "ADJUSTMENT": "Điều chỉnh"
+  },
+  "ledger": {
+    "title": "Sổ credit",
+    "hint": "Mọi khoản cộng và trừ credit, mới nhất trước.",
+    "filters": "Lọc bút toán credit",
+    "allTypes": "Tất cả các loại",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "clear": "Xóa bộ lọc",
+    "reversed": "Ngày bắt đầu không được sau ngày kết thúc.",
+    "loading": "Đang tải bút toán…",
+    "loadError": "Không thể tải các bút toán.",
+    "empty": "Chưa có khoản credit nào được cộng hoặc sử dụng.",
+    "noMatch": "Không có bút toán nào khớp bộ lọc.",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải…",
+    "loadMoreError": "Không thể tải thêm bút toán. Hãy thử lại.",
+    "openRun": "Mở lượt chạy",
+    "deletedAccount": "Tài khoản đã xóa",
+    "columns": {
+      "time": "Thời gian",
+      "type": "Loại",
+      "amount": "Credit",
+      "run": "Lượt chạy",
+      "actor": "Người thực hiện",
+      "reason": "Lý do"
+    }
+  }
+}

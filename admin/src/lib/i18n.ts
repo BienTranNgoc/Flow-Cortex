@@ -5,6 +5,7 @@ import enAuth from '../locales/en/auth.json';
 import enChat from '../locales/en/chat.json';
 import enCommon from '../locales/en/common.json';
 import enContent from '../locales/en/content.json';
+import enCredits from '../locales/en/credits.json';
 import enDashboard from '../locales/en/dashboard.json';
 import enFeatureSwitches from '../locales/en/featureSwitches.json';
 import enMediaJobs from '../locales/en/mediaJobs.json';
@@ -28,6 +29,7 @@ import viAuth from '../locales/vi/auth.json';
 import viChat from '../locales/vi/chat.json';
 import viCommon from '../locales/vi/common.json';
 import viContent from '../locales/vi/content.json';
+import viCredits from '../locales/vi/credits.json';
 import viDashboard from '../locales/vi/dashboard.json';
 import viFeatureSwitches from '../locales/vi/featureSwitches.json';
 import viMediaJobs from '../locales/vi/mediaJobs.json';
@@ -62,6 +64,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflows: viWorkflows,
     workflowReports: viWorkflowReports,
     mediaJobs: viMediaJobs,
+    credits: viCredits,
     dashboard: viDashboard,
     smsOutbox: viSmsOutbox,
     phoneVerification: viPhoneVerification,
@@ -87,6 +90,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflows: enWorkflows,
     workflowReports: enWorkflowReports,
     mediaJobs: enMediaJobs,
+    credits: enCredits,
     dashboard: enDashboard,
     smsOutbox: enSmsOutbox,
     phoneVerification: enPhoneVerification,

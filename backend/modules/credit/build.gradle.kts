@@ -14,6 +14,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     // The signup grant listens to the user-created event through the persistent publication registry.
     implementation("org.springframework.modulith:spring-modulith-starter-jpa")
+    // OpenAPI annotations; :boot:app brings springdoc at runtime, so compile-only here.
+    compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
 }
 
 tasks.withType<Test> {

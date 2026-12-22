@@ -7400,6 +7400,49 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/users/{userId}/credits/adjustments:
+    post:
+      tags:
+      - admin-credits-controller
+      operationId: adjustMemberCredits
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditAdjustmentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditAdjustmentResult"
+        "403":
+          description: forbidden (needs user.account.adjust_credit) or STEP_UP_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: IDEMPOTENCY_KEY_REUSED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: CREDIT_ADJUSTMENT_AMOUNT or CREDIT_ADJUSTMENT_BELOW_ZERO (errors.amount)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/trend/taxonomy/tags:
     post:
       tags:
@@ -12207,6 +12250,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MemoryTextResponse"
+  /api/v1/credits/ledger:
+    get:
+      tags:
+      - credits-controller
+      operationId: listCreditLedger
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditLedgerPage"
   /api/v1/credits/balance:
     get:
       tags:
@@ -13858,6 +13950,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WorkflowReportDetailResponse"
+  /api/v1/admin/users/{userId}/credits:
+    get:
+      tags:
+      - admin-credits-controller
+      operationId: getMemberCredits
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberCredits"
+  /api/v1/admin/users/{userId}/credits/ledger:
+    get:
+      tags:
+      - admin-credits-controller
+      operationId: listMemberCreditLedger
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberCreditLedgerPage"
   /api/v1/admin/trend/taxonomy:
     get:
       tags:
@@ -15754,6 +15920,7 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - user.account.adjust_credit
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -16403,6 +16570,7 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
+            - user.account.adjust_credit
         permissionsVersion:
           type: integer
           format: int32
@@ -18854,6 +19022,7 @@ components:
           - ACCOUNT_DELETION
           - TOTP_SETUP
           - TOTP_ENABLE
+          - CREDIT_ADJUSTMENT
       required:
       - password
       - purpose
@@ -20568,6 +20737,45 @@ components:
       - id
       - rateBps
       - validFrom
+    CreditAdjustmentRequest:
+      type: object
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        idempotencyKey:
+          type: string
+          format: uuid
+        stepUpProof:
+          type: string
+      required:
+      - amount
+      - idempotencyKey
+      - reason
+    CreditAdjustmentResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        balance:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - balance
+      - createdAt
+      - id
     AdminTrendTagCreateRequest:
       type: object
       properties:
@@ -24064,6 +24272,48 @@ components:
       - page
       - size
       - total
+    CreditLedgerItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+        amount:
+          type: integer
+          format: int64
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - createdAt
+      - id
+      - type
+    CreditLedgerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditLedgerItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     BalanceResponse:
       type: object
       properties:
@@ -25596,6 +25846,72 @@ components:
       - category
       - jurisdiction
       - rates
+    MemberCredits:
+      type: object
+      properties:
+        balance:
+          type: integer
+          format: int64
+        granted:
+          type: integer
+          format: int64
+        adjustmentLimit:
+          type: integer
+          format: int64
+      required:
+      - adjustmentLimit
+      - balance
+      - granted
+    MemberCreditLedgerItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - GIFT
+          - CHARGE
+          - REFUND
+          - ADJUSTMENT
+        amount:
+          type: integer
+          format: int64
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        reason:
+          type:
+          - string
+          - "null"
+        actorEmail:
+          type:
+          - string
+          - "null"
+      required:
+      - amount
+      - createdAt
+      - id
+      - type
+    MemberCreditLedgerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberCreditLedgerItem"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - items
     AdminTrendTaxonomy:
       type: object
       properties:
@@ -26065,6 +26381,7 @@ components:
           - moderation.report.view
           - moderation.report.resolve
           - moderation.content.hide
+          - user.account.adjust_credit
         module:
           type: string
         feature:

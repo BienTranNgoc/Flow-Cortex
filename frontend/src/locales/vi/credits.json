@@ -23,5 +23,40 @@
       "critical": "Số dư rất thấp. Các lượt chạy có thể sớm bị từ chối.",
       "exhausted": "Bạn đã hết Credit. Các lượt chạy bị từ chối cho đến khi có thêm."
     }
+  },
+  "ledger": {
+    "title": "Sổ Credit",
+    "tableLabel": "Các bút toán Credit",
+    "column": {
+      "date": "Ngày",
+      "description": "Loại",
+      "kind": "Lượt chạy",
+      "amount": "Credit"
+    },
+    "type": {
+      "GIFT": "Quà tặng",
+      "CHARGE": "Trừ phí",
+      "REFUND": "Hoàn lại",
+      "ADJUSTMENT": "Điều chỉnh"
+    },
+    "openRun": "Mở lượt chạy",
+    "noRun": "Không thuộc lượt chạy nào",
+    "filters": {
+      "label": "Lọc bút toán Credit",
+      "type": "Loại",
+      "allTypes": "Tất cả các loại",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "clear": "Xóa bộ lọc",
+      "reversed": "Ngày bắt đầu không được sau ngày kết thúc."
+    },
+    "empty": "Chưa có khoản Credit nào được cộng hoặc sử dụng.",
+    "noMatch": "Không có bút toán nào khớp bộ lọc.",
+    "loadError": "Không thể tải sổ Credit của bạn.",
+    "retry": "Thử lại",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải…",
+    "loadMoreError": "Không thể tải thêm bút toán. Hãy thử lại.",
+    "turnedOff": "Tính năng Credit đang tắt."
   }
 }
