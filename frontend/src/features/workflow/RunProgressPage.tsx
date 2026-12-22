@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BusyRegion } from '../../app/BusyRegion';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
@@ -676,6 +676,10 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
         fileName={fileName}
       />
     );
+  }
+
+  if (steps.length > 0 && steps.every((s) => s.type === 'evaluate_cv')) {
+    return <Navigate to="/runs" replace />;
   }
 
   return (

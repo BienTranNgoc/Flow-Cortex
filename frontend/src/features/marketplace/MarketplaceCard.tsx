@@ -8,6 +8,7 @@ import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { formatCredits } from '../credits/formatCredits';
+import { isBuiltinCvCheckWorkflow } from '../dashboard/cvCheckCardFilter';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
 import { useBookmarkToggle } from './useMarketplace';
@@ -59,7 +60,15 @@ export function MarketplaceCard({ item, saved }: Readonly<MarketplaceCardProps>)
   }, [serverState]);
 
   const pressed = pressedState ?? serverState;
-  const name = workflow.name ?? t('workflow.marketplace.card.untitled');
+  const isBuiltinCv = isBuiltinCvCheckWorkflow(workflow);
+  const name = isBuiltinCv
+    ? t('cvCheck.card.title', 'CV Checker')
+    : (workflow.name ?? t('workflow.marketplace.card.untitled'));
+  const href = isBuiltinCv
+    ? '/check-cv'
+    : workflow.id
+      ? `/workflows/${workflow.id}`
+      : '/workflows';
   const steps = workflow.steps?.length ?? 0;
   const locale = activeLocale();
   const cover = coverForWorkflow(workflow);
@@ -93,10 +102,7 @@ export function MarketplaceCard({ item, saved }: Readonly<MarketplaceCardProps>)
           <WorkflowIcon icon={iconForWorkflow(workflow.name)} size={18} />
         </span>
         <h3 className="mp-card__title">
-          <Link
-            to={workflow.id ? `/workflows/${workflow.id}` : '/workflows'}
-            className="mp-card__link"
-          >
+          <Link to={href} className="mp-card__link">
             {name}
           </Link>
         </h3>

@@ -14,6 +14,16 @@ export function isBuiltinCvCheckWorkflow(
   return BUILTIN_CV_WORKFLOW_NAMES.has(normalized);
 }
 
+export function isBuiltinCvWorkflowName(name: string | null | undefined): boolean {
+  if (!name) return false;
+  return BUILTIN_CV_WORKFLOW_NAMES.has(name.trim().toLowerCase());
+}
+
+export function normalizeBuiltinCvWorkflowName(name: string | null | undefined): string {
+  if (!name) return '';
+  return isBuiltinCvWorkflowName(name) ? 'CV Checker' : name;
+}
+
 const SEARCH_TERMS = [
   'cv',
   'cv checker',
