@@ -30,13 +30,15 @@ export function ModalShell({
       ref={dialogRef}
       className="assets-dialog"
       aria-labelledby={titleId}
+      // React passes on the cancel and close of a confirmation opened inside this dialog; only its own count.
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onCancel();
       }}
       // A browser may close the dialog on a repeated Escape despite `preventDefault`.
-      onClose={() => {
-        if (!open) return;
+      onClose={(event) => {
+        if (!open || event.target !== event.currentTarget) return;
         if (busy) dialogRef.current?.showModal();
         else onCancel();
       }}

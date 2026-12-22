@@ -51,5 +51,36 @@
     "runs": "Runs",
     "failed": "Failed"
   },
+  "transfer": {
+    "export": "Export file",
+    "exporting": "Exporting…",
+    "exportFailed": "Could not export this workflow. Try again.",
+    "import": "Import file",
+    "importTitle": "Import a workflow",
+    "file": "Workflow file",
+    "fileHint": "A JSON file exported from FlowCortex, at most {{max}} MB. Nothing is created until you confirm.",
+    "tooLarge": "This file is too large.",
+    "unreadable": "Could not read this file. Choose it again.",
+    "notJson": "This file is not valid JSON.",
+    "reviewing": "Checking the file…",
+    "reviewFailed": "Could not check this file. Try again.",
+    "preview": "File preview",
+    "steps_one": "{{n}} step",
+    "steps_other": "{{n}} steps",
+    "blocked": "This file cannot be imported. Fix the blocking issues and choose it again.",
+    "canImport": "Ready to import as your draft until {{time}}.",
+    "issues": "Issues",
+    "severity": {
+      "blocking": "Blocking",
+      "advisory": "Note"
+    },
+    "atStep": "Step {{n}}: {{message}}",
+    "outbound": "Addresses this workflow calls",
+    "acknowledge": "I checked these addresses and want to import the workflow.",
+    "cancel": "Cancel",
+    "confirm": "Import as draft",
+    "importing": "Importing…",
+    "importFailed": "Could not import this workflow. Try again."
+  },
   "metadata": "Timestamps"
 }

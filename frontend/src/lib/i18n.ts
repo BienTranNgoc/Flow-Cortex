@@ -24,6 +24,8 @@ import enSchedules from '../locales/en/schedules.json';
 import enBatches from '../locales/en/batches.json';
 import enRunResume from '../locales/en/runResume.json';
 import enWorkflowActions from '../locales/en/workflowActions.json';
+import enSharing from '../locales/en/sharing.json';
+import enReviews from '../locales/en/reviews.json';
 import viAssets from '../locales/vi/assets.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
@@ -49,6 +51,8 @@ import viSchedules from '../locales/vi/schedules.json';
 import viBatches from '../locales/vi/batches.json';
 import viRunResume from '../locales/vi/runResume.json';
 import viWorkflowActions from '../locales/vi/workflowActions.json';
+import viSharing from '../locales/vi/sharing.json';
+import viReviews from '../locales/vi/reviews.json';
 
 export type { Locale } from '@flow-cortex/i18n';
 
@@ -79,6 +83,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: viWorkflowActions,
     assets: viAssets,
     entities: viEntities,
+    sharing: viSharing,
+    reviews: viReviews,
   },
   en: {
     common: enCommon,
@@ -106,6 +112,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     workflowActions: enWorkflowActions,
     assets: enAssets,
     entities: enEntities,
+    sharing: enSharing,
+    reviews: enReviews,
   },
 });
 

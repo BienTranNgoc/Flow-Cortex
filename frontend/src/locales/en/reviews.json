@@ -1,0 +1,91 @@
+{
+  "heading": "Reviews",
+  "close": "Close",
+  "cancel": "Cancel",
+  "you": "You",
+  "deletedAuthor": "Deleted account",
+  "imageAlt": "Review image {{n}}",
+  "stars_one": "{{count}} star",
+  "stars_other": "{{count}} stars",
+  "summary_one": "{{average}} out of 5 from {{n}} review",
+  "summary_other": "{{average}} out of 5 from {{n}} reviews",
+  "mine": {
+    "heading": "Your review",
+    "hint": "You can review this workflow after you complete a run of it.",
+    "write": "Write a review",
+    "edit": "Edit review",
+    "delete": "Delete review",
+    "deleting": "Deleting",
+    "deleteTitle": "Delete your review?",
+    "deleteMessage": "Your rating, comment and images are removed for good.",
+    "deleteFailed": "Could not delete your review. Try again.",
+    "loadError": "Could not load your review.",
+    "saved": "Review saved.",
+    "deleted": "Review deleted."
+  },
+  "form": {
+    "label": "Write a review",
+    "rating": "Rating",
+    "ratingMissing": "Choose a rating.",
+    "body": "Comment (optional)",
+    "images": "Images (optional)",
+    "imagesHint": "Up to {{count}} images, JPG, PNG or WebP, at most {{max}} MB each.",
+    "removeImage": "Remove image {{n}}",
+    "uploading": "Uploading images",
+    "save": "Save review",
+    "saving": "Saving",
+    "failed": "Could not save your review. Try again.",
+    "image": {
+      "type": "{{name}} is not a JPG, PNG or WebP image.",
+      "size": "{{name}} is empty or larger than {{max}} MB.",
+      "tooMany": "A review holds at most {{max}} images.",
+      "failed": "Could not upload {{name}}. Try again."
+    }
+  },
+  "list": {
+    "sort": "Sort by",
+    "newest": "Newest",
+    "helpful": "Most helpful",
+    "rating": "Rating",
+    "allRatings": "All ratings",
+    "loading": "Loading reviews",
+    "loadError": "Could not load the reviews.",
+    "empty": "No reviews yet.",
+    "noMatch": "No reviews with this rating.",
+    "more": "Show more reviews"
+  },
+  "helpful": {
+    "button": "Helpful ({{n}})",
+    "named_one": "The review by {{name}} is helpful, {{count}} mark",
+    "named_other": "The review by {{name}} is helpful, {{count}} marks",
+    "count_one": "{{n}} person found this helpful",
+    "count_other": "{{n}} people found this helpful",
+    "failed": "Could not save your mark. Try again."
+  },
+  "report": {
+    "open": "Report",
+    "workflow": "Report {{name}}",
+    "review": "Report the review by {{name}}",
+    "checking": "Checking for an earlier report",
+    "reasonLabel": "What is wrong?",
+    "reasonMissing": "Choose a reason.",
+    "details": "Details (optional)",
+    "send": "Send report",
+    "sending": "Sending",
+    "failed": "Could not send the report. Try again.",
+    "done": "You reported this. Our staff will review it.",
+    "reason": {
+      "spam": "Spam",
+      "harmful": "Harmful content",
+      "scam": "Scam",
+      "inappropriate": "Inappropriate content",
+      "copyright": "Copyright violation",
+      "pii_data_leak": "Exposes personal data",
+      "misleading": "Misleading",
+      "harassment": "Harassment",
+      "misinformation": "False information",
+      "nsfw": "Adult content",
+      "other": "Something else"
+    }
+  }
+}

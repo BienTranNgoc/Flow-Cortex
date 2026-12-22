@@ -1,0 +1,22 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu" as Owner
+actor "Người có đường dẫn" as Visitor
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+rectangle "Chia sẻ, đánh giá và chuyển workflow" {
+  usecase "UC-WF-SR-01\nQuản lý đường dẫn chia sẻ" as Share
+  usecase "UC-WF-SR-02\nMở workflow từ đường dẫn" as OpenLink
+  usecase "UC-WF-SR-03\nBáo cáo workflow" as Report
+  usecase "UC-WF-SR-04\nViết và đọc đánh giá" as Review
+  usecase "UC-WF-SR-05\nXuất và nhập tệp workflow" as Transfer
+}
+Owner -- Share
+Visitor -- OpenLink
+Member -- OpenLink
+Member -- Report
+Member -- Review
+Admin -- Transfer
+@enduml

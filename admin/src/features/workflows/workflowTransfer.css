@@ -1,0 +1,32 @@
+.workflow-import {
+  overflow-y: auto;
+}
+
+.workflow-import__body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.4rem;
+}
+
+.workflow-import__body h2,
+.workflow-import__body h3,
+.workflow-import__body h4 {
+  margin: 0;
+}
+
+.workflow-import__body li {
+  overflow-wrap: anywhere;
+}
+
+.workflow-import__acknowledge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workflow-import__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

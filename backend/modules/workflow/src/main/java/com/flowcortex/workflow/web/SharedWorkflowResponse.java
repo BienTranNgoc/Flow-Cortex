@@ -8,6 +8,7 @@ import java.util.UUID;
 /** What a share link shows: no key, owner id, step configuration or cost. */
 record SharedWorkflowResponse(UUID id, String name, @Schema(nullable = true) String authorName, List<Step> steps) {
 
+    @Schema(name = "SharedWorkflowStep")
     record Step(int stepOrder, String name, String type) {
     }
 

@@ -165,7 +165,7 @@ export interface ReviewRequest {
    * @minimum 1
    * @maximum 5
    */
-  rating?: string;
+  rating?: number;
   /**
    * @maxLength 5000
    * @nullable
@@ -4472,9 +4472,15 @@ export interface ReviewListItemResponse {
   authorName?: string | null;
 }
 
+export interface ReviewPageMeta {
+  total: number;
+  page: number;
+  size: number;
+}
+
 export interface ReviewPageResponse {
   data: ReviewListItemResponse[];
-  meta: Meta;
+  meta: ReviewPageMeta;
 }
 
 export type ReviewSummaryResponseDistribution = { [key: string]: number };
@@ -4658,9 +4664,29 @@ export interface DataEntryListResponse {
   maxValueBytes?: number;
 }
 
+export interface AccessLogEntry {
+  id?: string;
+  accessedAt?: string;
+  /** @nullable */
+  userId?: string | null;
+  /** @nullable */
+  name?: string | null;
+  /** @nullable */
+  network?: string | null;
+  /** @nullable */
+  userAgent?: string | null;
+}
+
+export interface AccessLogMeta {
+  hasMore?: boolean;
+  /** @nullable */
+  nextCursor?: string | null;
+  total7d: number;
+}
+
 export interface AccessLogPageResponse {
-  data?: Entry[];
-  meta?: Meta;
+  data?: AccessLogEntry[];
+  meta?: AccessLogMeta;
 }
 
 export interface WorkflowCountsResponse {
@@ -4668,12 +4694,18 @@ export interface WorkflowCountsResponse {
   saved: number;
 }
 
+export interface SharedWorkflowStep {
+  stepOrder?: number;
+  name?: string;
+  type?: string;
+}
+
 export interface SharedWorkflowResponse {
   id?: string;
   name?: string;
   /** @nullable */
   authorName?: string | null;
-  steps?: Step[];
+  steps?: SharedWorkflowStep[];
 }
 
 export interface Item {
@@ -13064,6 +13096,40 @@ export const createReviewImageUpload = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(uploadRequest),
+  });
+};
+
+export type getMyWorkflowReportResponse200 = {
+  data: ReportWorkflowResponse;
+  status: 200;
+};
+
+export type getMyWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getMyWorkflowReportResponseSuccess = getMyWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type getMyWorkflowReportResponseError = getMyWorkflowReportResponse404 & {
+  headers: Headers;
+};
+
+export type getMyWorkflowReportResponse =
+  getMyWorkflowReportResponseSuccess | getMyWorkflowReportResponseError;
+
+export const getGetMyWorkflowReportUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/report`;
+};
+
+export const getMyWorkflowReport = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyWorkflowReportResponse> => {
+  return customFetch<getMyWorkflowReportResponse>(getGetMyWorkflowReportUrl(id), {
+    ...options,
+    method: 'GET',
   });
 };
 

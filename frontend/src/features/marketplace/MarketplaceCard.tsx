@@ -10,6 +10,7 @@ import { problemDetailOf } from '../../lib/problemMessage';
 import { formatCredits } from '../credits/formatCredits';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
+import { ReportWorkflowButton } from '../workflow/reviews/ReportWorkflowButton';
 import { useBookmarkToggle } from './useMarketplace';
 import './MarketplaceCard.css';
 
@@ -110,6 +111,9 @@ export function MarketplaceCard({ item, saved }: Readonly<MarketplaceCardProps>)
         >
           <BookmarkSimple size={18} weight={pressed ? 'fill' : 'regular'} aria-hidden="true" />
         </button>
+        {workflow.id && !workflow.owned && (
+          <ReportWorkflowButton workflowId={workflow.id} name={name} />
+        )}
       </div>
       {item && (
         <p className="mp-card__author">

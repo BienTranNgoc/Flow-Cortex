@@ -10,6 +10,7 @@ import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
+import { ShareWorkflowButton } from '../workflow/sharing/ShareWorkflowButton';
 import { AddStepDialog } from './AddStepDialog';
 import { slotsOf } from './fileRefs';
 import {
@@ -730,12 +731,15 @@ function BuilderEditor({ workflow }: Readonly<BuilderEditorProps>) {
       <PageHeading
         title={workflow.name ?? ''}
         actions={
-          <WorkflowSettings
-            workflowId={workflowId}
-            name={workflow.name ?? ''}
-            onRenamed={recordRename}
-            enqueue={enqueue}
-          />
+          <>
+            <ShareWorkflowButton workflow={workflow} />
+            <WorkflowSettings
+              workflowId={workflowId}
+              name={workflow.name ?? ''}
+              onRenamed={recordRename}
+              enqueue={enqueue}
+            />
+          </>
         }
       />
       <StatusLine workflow={workflow} />
