@@ -22,7 +22,10 @@ export function InstructionsForm({ saved }: Readonly<{ saved: string }>) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (over || !changed || save.isPending) return;
-    save.mutate(draft, { onSuccess: ({ text }) => setDraft(text) });
+    // What was typed since the press is not saved yet, so only the text sent gives way to the stored one.
+    save.mutate(draft, {
+      onSuccess: ({ text }) => setDraft((current) => (current === draft ? text : current)),
+    });
   };
 
   return (

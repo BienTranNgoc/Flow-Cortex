@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { AnswerRating } from './AnswerRating';
 import { readCard, readRunId } from './cards/cardModel';
 import { ConfirmCard } from './cards/ConfirmCard';
+import type { ListedStatus } from './cards/finishedRuns';
 import { RunCard } from './cards/RunCard';
 import { chatProblem } from './chatProblem';
 import { EditMessageForm } from './EditMessageForm';
@@ -141,6 +142,8 @@ interface MessageItemProps {
   canEdit: boolean;
   /** An edit was taken and the thread read back, so this message is gone from it. */
   onEdited: () => void;
+  /** What the run history says of a run in the thread. */
+  listedStatus: (runId: string) => ListedStatus;
   /** The text of this answer as streamed so far, while it is still being written. */
   liveText?: string | undefined;
   /** Whether this is the last message of the thread: only then can a failed answer be retried. */
@@ -152,6 +155,7 @@ export function MessageItem({
   message,
   canEdit,
   onEdited,
+  listedStatus,
   liveText,
   isLast,
 }: Readonly<MessageItemProps>) {
@@ -191,7 +195,7 @@ export function MessageItem({
         </div>
         <div className="chat-message__content">
           <Speaker role="assistant" />
-          <RunCard runId={runId} />
+          <RunCard runId={runId} listed={listedStatus(runId)} />
         </div>
       </li>
     );

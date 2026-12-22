@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.flowcortex.chat.config.ChatMemoryProperties;
 import com.flowcortex.chat.memory.MemoryDue;
 import com.flowcortex.chat.memory.MemoryLearningJob;
+import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.user.api.UserView;
 import java.time.Duration;
 import java.time.Instant;
@@ -216,6 +217,52 @@ class ChatMemoryControlIT extends ChatItSupport {
         assertThat(list(token).items()).extracting(FactView::value).containsExactly("mine");
     }
 
+    @Test
+    void messagesOlderThanAnEditNeverUndoItAndNewerOnesStillMay() {
+        UserView lan = member("control-edit-order");
+        String token = login(lan.email());
+        UUID tone = fact(lan.id(), "tone", "Tone", "friendly");
+        String before = marker();
+        String elsewhere = marker();
+        String after = marker();
+        UUID conversation = talk(lan.id(), before);
+        UUID other = talk(lan.id(), elsewhere);
+        edit(token, tone, new Edit("style", "Tone", "mine"), FactView.class);
+        seedMessage(conversation, 3, "user", "Be formal from now on " + after, "done");
+        seedMessage(conversation, 4, "assistant", "Sure " + after, "done");
+        slots.script(before, toneUpdate("stale"));
+        slots.script(elsewhere, toneUpdate("stale"));
+        slots.script(after, toneUpdate("formal"));
+
+        learn(conversation);
+        assertThat(list(token).items()).extracting(FactView::value).containsExactly("mine");
+
+        learn(conversation);
+        assertThat(list(token).items()).extracting(FactView::value).containsExactly("formal");
+
+        // The present text is learned by now; the edit it replaced still outranks what was said before it.
+        learn(other);
+        assertThat(list(token).items()).extracting(FactView::value).containsExactly("formal");
+        assertThat(versions(token, tone)).extracting(Version::value).containsExactly("mine", "friendly");
+    }
+
+    @Test
+    void messagesOlderThanARestoreNeverUndoIt() {
+        UserView lan = member("control-restore-order");
+        String token = login(lan.email());
+        UUID tone = fact(lan.id(), "tone", "Tone", "friendly");
+        String marker = marker();
+        UUID conversation = talk(lan.id(), marker);
+        edit(token, tone, new Edit("style", "Tone", "calm"), FactView.class);
+        restore(token, tone, 1, FactView.class);
+        slots.script(marker, ChatTestConfig.ScriptedSlots.answered(
+                "{\"ops\":[{\"op\":\"delete\",\"factKey\":\"tone\"}]}"));
+
+        learn(conversation);
+
+        assertThat(list(token).items()).extracting(FactView::value).containsExactly("friendly");
+    }
+
     // ---- the member's switch --------------------------------------------------------------------------------
 
     @Test
@@ -291,6 +338,11 @@ class ChatMemoryControlIT extends ChatItSupport {
         seedMessage(id, 1, "user", "My shop is called Lan Coffee " + marker, "done");
         seedMessage(id, 2, "assistant", "Nice " + marker, "done");
         return id;
+    }
+
+    private static LlmJsonResult toneUpdate(String value) {
+        return ChatTestConfig.ScriptedSlots.answered("{\"ops\":[{\"op\":\"update\",\"factKey\":\"tone\","
+                + "\"label\":\"Tone\",\"value\":\"" + value + "\"}]}");
     }
 
     private int claim(UUID conversation) {

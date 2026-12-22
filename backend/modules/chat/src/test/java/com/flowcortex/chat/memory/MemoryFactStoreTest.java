@@ -99,7 +99,7 @@ class MemoryFactStoreTest {
         Applied applied = store.apply(owner, List.of(new Verdict(Op.ADD, "kept", "L", "V", MemoryTopic.BRAND),
                 new Verdict(Op.ADD, "new", "L1", "V1"), new Verdict(Op.ADD, "over", "L2", "V2"),
                 new Verdict(Op.UPDATE, "missing", "L3", "V3"), new Verdict(Op.DELETE, "gone", null, null),
-                new Verdict(Op.DELETE, "missing", null, null)), List.of(kept, gone), 3);
+                new Verdict(Op.DELETE, "missing", null, null)), List.of(kept, gone), NOW, 3);
 
         assertThat(applied).isEqualTo(new Applied(1, 1, 1, 1));
         verify(jdbc).update(anyString(), eq("brand"), eq("L"), eq("V"), eq("learned"), eq(kept.id()));
@@ -112,11 +112,12 @@ class MemoryFactStoreTest {
         Fact tone = learned("tone", MemoryTopic.STYLE);
         holds(tone);
 
-        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "new", MemoryTopic.WORK)), List.of(tone), 9);
+        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "new", MemoryTopic.WORK)), List.of(tone),
+                NOW, 9);
         verify(jdbc).update(contains("INSERT INTO chat_memory_fact_version"), eq(tone.id()));
         verify(jdbc).update(anyString(), eq("style"), eq("Label"), eq("new"), eq("learned"), eq(tone.id()));
 
-        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "Value")), List.of(tone), 9);
+        store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "Value")), List.of(tone), NOW, 9);
         verify(jdbc, times(1)).update(contains("INSERT INTO chat_memory_fact_version"), eq(tone.id()));
     }
 
@@ -129,9 +130,45 @@ class MemoryFactStoreTest {
                 new Verdict(Op.DELETE, "tone", null, null));
         holds(edited);
 
-        assertThat(store.apply(owner, verdicts, List.of(shown), 9)).isEqualTo(new Applied(0, 0, 0, 0));
-        assertThat(store.apply(owner, verdicts.subList(0, 1), List.of(edited), 9))
+        Instant later = NOW.plusSeconds(9);
+        assertThat(store.apply(owner, verdicts, List.of(shown), later, 9)).isEqualTo(new Applied(0, 0, 0, 0));
+        assertThat(store.apply(owner, verdicts.subList(0, 1), List.of(edited), later, 9))
                 .isEqualTo(new Applied(0, 1, 0, 0));
+    }
+
+    @Test
+    void onlyAMessageNewerThanTheMembersLastEditChangesOrDeletesTheFact() throws Exception {
+        // The present text is learned: the edit it replaced is known from its version only.
+        Fact tone = learned("tone", MemoryTopic.STYLE);
+        holds(tone);
+        editedAt(tone.id(), NOW);
+        List<Verdict> update = List.of(new Verdict(Op.UPDATE, "tone", "Label", "other"));
+        List<Verdict> delete = List.of(new Verdict(Op.DELETE, "tone", null, null));
+
+        assertThat(store.apply(owner, update, List.of(tone), NOW, 9)).isEqualTo(new Applied(0, 0, 0, 0));
+        assertThat(store.apply(owner, delete, List.of(tone), NOW.minusSeconds(1), 9))
+                .isEqualTo(new Applied(0, 0, 0, 0));
+        assertThat(store.apply(owner, update, List.of(tone), NOW.plusMillis(1), 9))
+                .isEqualTo(new Applied(0, 1, 0, 0));
+    }
+
+    @Test
+    void aVerdictThatRepeatsTheMembersOwnTextLeavesTheFactTheirs() {
+        Fact mine = new Fact(factId, "tone", "Label", "mine", NOW, MemoryTopic.STYLE, "member");
+        holds(mine);
+
+        assertThat(store.apply(owner, List.of(new Verdict(Op.UPDATE, "tone", "Label", "mine")), List.of(mine),
+                NOW.plusSeconds(1), 9)).isEqualTo(new Applied(0, 0, 0, 0));
+    }
+
+    private void editedAt(UUID id, Instant at) throws Exception {
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getObject("id", UUID.class)).thenReturn(id);
+        when(rs.getTimestamp("edited_at")).thenReturn(Timestamp.from(at));
+        doAnswer(inv -> {
+            inv.getArgument(1, RowCallbackHandler.class).processRow(rs);
+            return null;
+        }).when(jdbc).query(contains("edited_at"), any(RowCallbackHandler.class), eq(owner));
     }
 
     private static Fact learned(String key, MemoryTopic topic) {

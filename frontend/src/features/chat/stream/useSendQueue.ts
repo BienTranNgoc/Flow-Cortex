@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { chatProblem, type ChatProblem } from '../chatProblem';
-import { MAX_QUEUED, readQueue, writeQueue, type QueuedMessage } from '../chatStorage';
+import { chatAccount, MAX_QUEUED, readQueue, writeQueue, type QueuedMessage } from '../chatStorage';
 import { useSendMessage } from '../useConversations';
 
 interface SendQueueOptions {
@@ -30,11 +30,13 @@ export interface SendQueue {
 /**
  * Messages written while an answer runs, kept in the tab and sent one at a time, oldest first, while
  * their thread is open. A message leaves the queue only after the server took it; its key makes a
- * send repeated after a reload start nothing new.
+ * send repeated after a reload start nothing new. The queue belongs to the account it started with: once
+ * another one is signed in, nothing more is sent or stored.
  */
 export function useSendQueue({ conversationId, ready, failed, reload }: SendQueueOptions): SendQueue {
   const { t } = useTranslation();
   const send = useSendMessage(conversationId).mutateAsync;
+  const [account] = useState(chatAccount);
   const [items, setItems] = useState(() => readQueue(conversationId));
   const itemsRef = useRef(items);
   const [sendingKey, setSendingKey] = useState<string | null>(null);
@@ -46,10 +48,10 @@ export function useSendQueue({ conversationId, ready, failed, reload }: SendQueu
   const change = useCallback(
     (next: QueuedMessage[]) => {
       itemsRef.current = next;
-      writeQueue(conversationId, next);
+      writeQueue(conversationId, next, account);
       setItems(next);
     },
-    [conversationId],
+    [account, conversationId],
   );
 
   const add = useCallback(
@@ -70,7 +72,7 @@ export function useSendQueue({ conversationId, ready, failed, reload }: SendQueu
 
   const sendNext = useCallback(async () => {
     const next = itemsRef.current[0];
-    if (!next || sending.current) return;
+    if (!next || sending.current || chatAccount() !== account) return;
     sending.current = true;
     setSendingKey(next.key);
     setProblem(null);
@@ -86,7 +88,7 @@ export function useSendQueue({ conversationId, ready, failed, reload }: SendQueu
       sending.current = false;
       setSendingKey(null);
     }
-  }, [change, send, t]);
+  }, [account, change, send, t]);
 
   const held = items.length > 0 && (failed || problem !== null);
   const due = ready && !held && sendingKey === null && items.length > 0;

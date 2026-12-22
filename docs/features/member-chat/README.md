@@ -1,6 +1,6 @@
-# Trò chuyện: sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn và ghi nhớ
+# Trò chuyện: sửa tin, hàng đợi, nháp, đánh giá, chỉ dẫn, ghi nhớ và lượt chạy
 
-Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa tin đã gửi để hỏi lại từ đó, viết tiếp trong lúc trợ lý đang trả lời, giữ nháp đang soạn và chấm điểm câu trả lời. Ở `/chat/profile` họ xem mọi thứ Nodi biết về mình và viết chỉ dẫn riêng; ở `/chat/memory` họ quản lý những điều Nodi nhớ. Các thao tác này không có cờ riêng: chúng theo công tắc trò chuyện sẵn có (`flowcortex.chat.enabled` và công tắc trong trang quản trị). Đánh giá vẫn dùng được khi việc gửi tin đang tạm tắt.
+Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa tin đã gửi để hỏi lại từ đó, viết tiếp trong lúc trợ lý đang trả lời, giữ nháp đang soạn, chấm điểm câu trả lời, theo dõi lượt chạy và chạy lại bước lỗi. Ở `/chat/profile` họ xem mọi thứ Nodi biết về mình và viết chỉ dẫn riêng; ở `/chat/memory` họ quản lý những điều Nodi nhớ. Các thao tác này không có cờ riêng: chúng theo công tắc trò chuyện sẵn có (`flowcortex.chat.enabled` và công tắc trong trang quản trị). Đánh giá vẫn dùng được khi việc gửi tin đang tạm tắt.
 
 ![Use case](diagrams/images/use-case.svg)
 
@@ -28,7 +28,7 @@ Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa t
 - **Gửi lần lượt** — Câu trả lời xong hoặc bị dừng thì tin đầu tiên được gửi; tin kế tiếp chờ câu trả lời của tin đó.
 - **Giữ lại** — Câu trả lời lỗi, hoặc máy chủ từ chối một tin trong hàng, thì hàng đợi dừng và hiện lý do. "Gửi tiếp" gửi tin đầu tiên; thử lại câu trả lời lỗi thành công cũng cho hàng đợi chạy tiếp.
 - **Nháp** — Ô soạn giữ nháp riêng cho từng cuộc trò chuyện và cho cuộc trò chuyện mới, và xóa nháp khi gửi. Ảnh đang đính kèm không nằm trong nháp.
-- **Nơi lưu** — `sessionStorage` của thẻ trình duyệt, theo từng tài khoản: còn sau khi tải lại trang, mất khi đóng thẻ, và bị xóa khi đăng xuất hoặc đổi tài khoản. Hàng đợi chỉ gửi khi cuộc trò chuyện đang mở. Mỗi tin mang sẵn `Idempotency-Key`, nên tải lại giữa lúc gửi không tạo lượt trùng.
+- **Nơi lưu** — `sessionStorage` của thẻ trình duyệt, theo từng tài khoản: còn sau khi tải lại trang, mất khi đóng thẻ, và bị xóa khi đăng xuất hoặc đổi tài khoản. Hàng đợi chỉ gửi khi cuộc trò chuyện đang mở. Mỗi tin mang sẵn `Idempotency-Key`, nên tải lại giữa lúc gửi không tạo lượt trùng. Hàng đợi và nháp gắn với tài khoản đã tạo ra chúng: đăng xuất hoặc đổi tài khoản giữa lúc gửi thì phần còn lại không được gửi và không được lưu cho tài khoản mới.
 
 ![Hoạt động](diagrams/images/activity.svg)
 
@@ -37,7 +37,9 @@ Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa t
 ## UC-CHAT-04 — Nodi biết gì về bạn
 
 - **Trang** — `/chat/profile` liệt kê mọi thông tin về thành viên mà Nodi dùng khi trả lời: chỉ dẫn riêng, câu trả lời lúc bắt đầu, giai đoạn sử dụng và những điều được nhớ. Mỗi phần có chỗ sửa; giai đoạn được suy ra từ phần bắt đầu và các lần chạy nên trang chỉ dẫn tới `/runs`.
-- **Chỉ dẫn riêng** — Tối đa 1500 ký tự (`PUT /api/v1/chat/profile/instructions`), có hiệu lực từ câu trả lời tiếp theo. Lưu ô trống là xóa.
+- **Chỉ dẫn riêng** — Tối đa 1500 ký tự (`PUT /api/v1/chat/profile/instructions`), có hiệu lực từ câu trả lời tiếp theo. Lưu ô trống là xóa. Chữ gõ thêm trong lúc đang lưu được giữ lại để lưu lần sau.
+- **Điều đang dùng** — Mỗi câu trả lời chỉ dùng những điều thay đổi gần đây nhất (`flowcortex.chat.memory.facts-per-turn`, mặc định 50; API trả về ở `factsPerTurn`). Khi có nhiều hơn, trang tách riêng phần đang dùng và phần vẫn nhớ nhưng chưa dùng.
+- **Đổi tài khoản** — Khi một tài khoản khác được dùng trên cùng thẻ trình duyệt, trang này và `/chat/memory` bắt đầu lại từ đầu; chữ đang gõ và hộp xác nhận của người trước không còn.
 - **An toàn** — Chỉ dẫn vào prompt dưới dạng dữ liệu của thành viên, nằm giữa hai dấu phân cách, không phải quy tắc hệ thống. Dấu phân cách do thành viên tự gõ bị loại bỏ. Nội dung không được ghi vào log.
 - **Công tắc ghi nhớ** — Không ảnh hưởng tới chỉ dẫn và câu trả lời lúc bắt đầu, chỉ ảnh hưởng tới những điều được nhớ.
 
@@ -46,7 +48,7 @@ Trong một cuộc trò chuyện (`/chat/:conversationId`), thành viên sửa t
 Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định tắt). Trang `/chat/memory` xem và sửa được cả khi công tắc này tắt.
 
 - **Chủ đề** — Thương hiệu, khán giả, phong cách, nội dung, cách làm việc và khác. Mô hình xếp chủ đề khi học. Khi học lại, Nodi chỉ điền chủ đề cho điều đang ở nhóm "Khác", không chuyển nhóm đã có.
-- **Sửa** — Tên tối đa 80 ký tự, nội dung tối đa 300 ký tự. Email và số điện thoại bị từ chối, giống như khi Nodi tự học. Lượt học đang chạy không ghi đè điều mà thành viên vừa sửa; các lượt học sau vẫn có thể cập nhật.
+- **Sửa** — Tên tối đa 80 ký tự, nội dung tối đa 300 ký tự. Email và số điện thoại bị từ chối, giống như khi Nodi tự học. Tin nhắn cũ hơn lần sửa hoặc khôi phục gần nhất không bao giờ ghi đè hay xóa điều đó, dù lượt học chạy muộn hơn; tin nhắn mới hơn vẫn có thể cập nhật. Lượt học gặp cả hai loại tin thì dừng ở thời điểm sửa và học phần sau trong lượt kế tiếp.
 - **Bản trước** — Mỗi lần nội dung thay đổi, bản cũ được giữ lại, tối đa 20 bản gần nhất. Khôi phục một bản cũng giữ lại bản vừa bị thay.
 - **Xóa** — Xóa một điều là xóa luôn mọi bản trước của nó. Các tin nhắn đã gửi trước lúc xóa không được học lại.
 - **Tải về** — `GET /api/v1/chat/memory/export` trả tệp JSON gồm mọi điều được nhớ và các bản trước.
@@ -55,4 +57,16 @@ Phần học chạy khi `flowcortex.chat.memory.enabled` bật (mặc định t�
 
 ![Hoạt động ghi nhớ](diagrams/images/memory-activity.svg)
 
-[Nguồn PlantUML](diagrams/source/memory-activity.puml) · [Kiểm thử](testing.md)
+[Nguồn PlantUML](diagrams/source/memory-activity.puml)
+
+## UC-CHAT-06 — Theo dõi lượt chạy và chạy lại bước lỗi
+
+- **Theo dõi** — Thẻ lượt chạy hiện trạng thái từng bước và cập nhật theo sự kiện `run.updated`. Bước lỗi hiện lý do và gợi ý xử lý. Liên kết tới trang lượt chạy luôn có.
+- **Lượt đã kết thúc** — Thẻ chỉ hiện trạng thái, lấy từ một lần đọc lịch sử chạy cho cả cuộc trò chuyện. Các bước chỉ tải khi bấm "Xem các bước". Lượt không có trong kết quả đó, hoặc khi không đọc được lịch sử, thì tải các bước ngay.
+- **Chạy lại bước** — "Chạy lại bước này" hiện giá ước tính và chờ xác nhận. Khi xác nhận, giá được đọc lại: nếu đã đổi thì thẻ hiện giá mới và chờ bấm lần nữa. Sau đó thẻ gọi `POST /api/v1/runs/{id}/steps/{stepId}/retry`. Thiếu Credit thì hiện từ chối, kèm "Vẫn chạy" nếu số dư còn dương.
+- **Khi không có nút** — Lỗi mà chạy lại không khắc phục được, bước chờ người duyệt, lượt đã hủy, và lượt Ad Video (theo cùng quy tắc với trang lượt chạy).
+- **Thẻ đã thay thế** — Sửa tin làm thẻ lượt chạy phía sau biến mất khỏi luồng tin cùng mọi thao tác của nó; lượt chạy vẫn xem được ở `/runs`.
+
+![Hoạt động lượt chạy](diagrams/images/run-activity.svg)
+
+[Nguồn PlantUML](diagrams/source/run-activity.puml) · [Kiểm thử](testing.md)

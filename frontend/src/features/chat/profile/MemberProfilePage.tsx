@@ -1,7 +1,9 @@
+import { useAuthToken, type ChatMemoryFact } from '@flow-cortex/api-client';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '../../../app/Skeleton';
+import { accountIdOf } from '../../../lib/tokenAccount';
 import '../chat.css';
 import { ChatSectionNav } from '../ChatSectionNav';
 import { useMemoryFacts } from '../memory/useChatMemory';
@@ -54,8 +56,39 @@ function Section({ title, children }: Readonly<{ title: string; children: ReactN
   );
 }
 
+/** The remembered facts, newest change first; the ones past `perTurn` are kept but reach no answer. */
+function Facts({ items, perTurn }: Readonly<{ items: readonly ChatMemoryFact[]; perTurn: number }>) {
+  const { t } = useTranslation();
+  const list = (facts: readonly ChatMemoryFact[], label?: string) => (
+    <ul className="chat-profile__facts" aria-label={label}>
+      {facts.map((fact) => (
+        <li key={fact.id}>
+          <strong>{fact.label}</strong>: {fact.value}
+        </li>
+      ))}
+    </ul>
+  );
+  if (items.length <= perTurn) return list(items);
+  const used = t('chat.profile.facts.used');
+  const unused = t('chat.profile.facts.unused');
+  return (
+    <>
+      <p className="chat-profile__hint">{t('chat.profile.facts.limit', { count: perTurn })}</p>
+      <h3>{used}</h3>
+      {list(items.slice(0, perTurn), used)}
+      <h3>{unused}</h3>
+      {list(items.slice(perTurn), unused)}
+    </>
+  );
+}
+
 /** Everything the assistant is told about the member, each part with the place to change it. */
 export function MemberProfilePage() {
+  // Another account on this tab starts over, not with the text typed for the one before it.
+  return <Profile key={accountIdOf(useAuthToken())} />;
+}
+
+function Profile() {
   const { t } = useTranslation();
   const profile = useMemberProfile();
   const facts = useMemoryFacts();
@@ -89,13 +122,10 @@ export function MemberProfilePage() {
           {items.length === 0 ? (
             <p className="chat-profile__hint">{t('chat.memory.empty')}</p>
           ) : (
-            <ul className="chat-profile__facts">
-              {items.map((fact) => (
-                <li key={fact.id}>
-                  <strong>{fact.label}</strong>: {fact.value}
-                </li>
-              ))}
-            </ul>
+            <Facts
+              items={items}
+              perTurn={(factsUsed ? facts.data?.factsPerTurn : undefined) ?? items.length}
+            />
           )}
         </Loaded>
         <Link to="/chat/memory" className="chat-link">

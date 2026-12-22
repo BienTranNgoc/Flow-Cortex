@@ -11,7 +11,7 @@ if (Ghi nhớ bật cho hệ thống\nvà cho thành viên?) then (Có)
   if (Thành viên đã tắt ghi nhớ\nhoặc vừa xóa điều đã nhớ?) then (Có)
     :Bỏ kết quả lượt học;
   else (Không)
-    :Giữ bản cũ rồi lưu nội dung mới,\nbỏ qua điều thành viên vừa sửa;
+    :Giữ bản cũ rồi lưu nội dung mới,\nbỏ qua điều thành viên đã sửa\nsau những tin được học;
   endif
 else (Không)
   :Bỏ qua, không học lại về sau;

@@ -148,7 +148,9 @@ public class MemoryLearningJob implements ClusterJob {
     }
 
     private void learn(Claimed row, Instant now) {
-        PassBatch batch = PassBatch.from(due.rowsAfter(row.id(), row.throughSeq()), row.throughSeq());
+        List<PassBatch.Row> rows = due.rowsAfter(row.id(), row.throughSeq());
+        // Read after the rows, so an edit missing here is later than every one of them.
+        PassBatch batch = PassBatch.from(rows, row.throughSeq(), facts.lastEdits(row.ownerId()).values());
         LlmJsonResult result = null;
         Parsed parsed = null;
         List<Fact> known = List.of();
@@ -170,7 +172,7 @@ public class MemoryLearningJob implements ClusterJob {
         if (outcome.action() == Action.KEEP_CURSOR) {
             due.clear(row.id(), row.throughSeq());
         } else if (outcome.action() == Action.ADVANCE || outcome.action() == Action.APPLY) {
-            applied = commit(row, outcome, parsed, known, now);
+            applied = commit(row, outcome, batch, parsed, known, now);
             if (applied == null) {
                 applied = NOTHING;
                 label = "discarded";
@@ -195,7 +197,8 @@ public class MemoryLearningJob implements ClusterJob {
     }
 
     /** Member lock first, then the cursor move; null when the cursor moved or the conversation went. */
-    private Applied commit(Claimed row, PassOutcome outcome, Parsed parsed, List<Fact> known, Instant now) {
+    private Applied commit(Claimed row, PassOutcome outcome, PassBatch batch, Parsed parsed, List<Fact> known,
+            Instant now) {
         return transactions.execute(status -> {
             facts.lockMember(row.ownerId());
             if (due.finish(row.id(), row.throughSeq(), outcome.throughSeq(), outcome.dueNow(), now) == 0) {
@@ -203,7 +206,7 @@ public class MemoryLearningJob implements ClusterJob {
                 return null;
             }
             if (outcome.action() == Action.APPLY) {
-                return facts.apply(row.ownerId(), parsed.verdicts(), known, properties.maxFacts());
+                return facts.apply(row.ownerId(), parsed.verdicts(), known, batch.oldest(), properties.maxFacts());
             }
             return NOTHING;
         });

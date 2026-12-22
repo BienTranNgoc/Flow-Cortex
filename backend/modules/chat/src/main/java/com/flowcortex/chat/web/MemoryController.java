@@ -1,5 +1,6 @@
 package com.flowcortex.chat.web;
 
+import com.flowcortex.chat.config.ChatMemoryProperties;
 import com.flowcortex.chat.config.ChatMemorySwitch;
 import com.flowcortex.chat.memory.FactEdit;
 import com.flowcortex.chat.memory.FactVersions.Version;
@@ -48,15 +49,17 @@ class MemoryController {
     private final MemoryFactStore facts;
     private final ChatCaller caller;
     private final ChatMemorySwitch memorySwitch;
+    private final ChatMemoryProperties properties;
 
     private final JsonMapper json;
     private final Clock clock;
 
-    MemoryController(MemoryFactStore facts, ChatCaller caller, ChatMemorySwitch memorySwitch, JsonMapper json,
-            Clock clock) {
+    MemoryController(MemoryFactStore facts, ChatCaller caller, ChatMemorySwitch memorySwitch,
+            ChatMemoryProperties properties, JsonMapper json, Clock clock) {
         this.facts = facts;
         this.caller = caller;
         this.memorySwitch = memorySwitch;
+        this.properties = properties;
         this.json = json;
         this.clock = clock;
     }
@@ -80,7 +83,9 @@ class MemoryController {
             @Schema(description = "Whether remembering is on for this service; the list shows and changes either way")
             boolean enabled,
             @Schema(description = "The member's own switch: off stops both learning and using the facts")
-            boolean memberEnabled) {
+            boolean memberEnabled,
+            @Schema(description = "While remembering is on, an answer uses this many facts: the first ones of the list")
+            int factsPerTurn) {
     }
 
     @Schema(name = "ChatMemoryFactEdit")
@@ -122,7 +127,7 @@ class MemoryController {
     FactList list(@AuthenticationPrincipal Jwt jwt) {
         UUID owner = caller.require(jwt).id();
         return new FactList(facts.all(owner).stream().map(FactView::of).toList(), memorySwitch.enabled(),
-                !facts.optedOut(owner));
+                !facts.optedOut(owner), properties.factsPerTurn());
     }
 
     @Operation(operationId = "saveChatMemorySettings", description = "Off keeps every fact but neither learns new ones "

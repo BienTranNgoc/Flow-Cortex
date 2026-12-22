@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.chat.config.ChatMemoryProperties;
 import com.flowcortex.chat.config.ChatMemorySwitch;
 import com.flowcortex.chat.memory.MemoryFactStore;
 import com.flowcortex.chat.memory.MemoryFactStore.Fact;
@@ -20,6 +21,7 @@ import com.flowcortex.chat.web.MemoryController.FactView;
 import com.flowcortex.chat.web.MemoryController.SettingsBody;
 import com.flowcortex.user.api.CurrentUser;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -39,7 +41,8 @@ class MemoryControllerTest {
     private final ChatCaller caller = mock(ChatCaller.class);
     private final ChatMemorySwitch memorySwitch = mock(ChatMemorySwitch.class);
     private final MemoryController controller = new MemoryController(facts, caller, memorySwitch,
-            JsonMapper.builder().build(), Clock.fixed(NOW, ZoneOffset.UTC));
+            new ChatMemoryProperties(true, Duration.ofMinutes(5), Duration.ofMinutes(5), Duration.ofSeconds(30), 2,
+                    100, 50), JsonMapper.builder().build(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final UUID owner = UUID.randomUUID();
     private final UUID factId = UUID.randomUUID();
@@ -61,6 +64,7 @@ class MemoryControllerTest {
         FactList list = controller.list(jwt);
         assertThat(list.enabled()).isTrue();
         assertThat(list.memberEnabled()).isTrue();
+        assertThat(list.factsPerTurn()).isEqualTo(50);
         assertThat(list.items()).containsExactly(new FactView(factId, "other", "Brand", "Acme", "learned", NOW));
 
         when(facts.deleteOne(owner, factId)).thenReturn(true, false);

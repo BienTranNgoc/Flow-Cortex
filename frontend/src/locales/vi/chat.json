@@ -218,7 +218,14 @@
     "review": "Cần duyệt",
     "outputs": "Kết quả:",
     "results": "Mở kết quả",
-    "open": "Mở lượt chạy"
+    "open": "Mở lượt chạy",
+    "showSteps": "Xem các bước",
+    "hideSteps": "Ẩn các bước",
+    "retryStep": "Chạy lại bước này",
+    "retryStepNamed": "Chạy lại bước này: {{name}}",
+    "confirmRetry": "Chạy lại bước",
+    "cancelRetry": "Hủy",
+    "noPrice": "Chưa có giá cho bước này."
   },
   "memory": {
     "title": "Nodi nhớ gì về bạn",
@@ -324,6 +331,10 @@
     "facts": {
       "title": "Những điều được nhớ",
       "off": "Ghi nhớ đang tắt nên Nodi không dùng những điều này.",
+      "limit_one": "Mỗi câu trả lời dùng {{count}} điều thay đổi gần đây nhất. Muốn dùng lại một điều cũ hơn, hãy sửa điều đó.",
+      "limit_other": "Mỗi câu trả lời dùng {{count}} điều thay đổi gần đây nhất. Muốn dùng lại một điều cũ hơn, hãy sửa điều đó.",
+      "used": "Đang dùng khi trả lời",
+      "unused": "Vẫn nhớ nhưng hiện chưa dùng",
       "link": "Thay đổi những gì Nodi nhớ"
     }
   },

@@ -1,6 +1,8 @@
+import { useAuthToken } from '@flow-cortex/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../../../app/Skeleton';
+import { accountIdOf } from '../../../lib/tokenAccount';
 import '../chat.css';
 import { ChatSectionNav } from '../ChatSectionNav';
 import { DeleteAllMemoryDialog } from './DeleteAllMemoryDialog';
@@ -14,6 +16,11 @@ const SKELETON_ROWS = 4;
 
 /** Lets a member see, correct, export and delete what the assistant remembered about them, or switch it off. */
 export function MemoryPage() {
+  // Another account on this tab starts over: no open form or delete question of the one before it stays.
+  return <Memory key={accountIdOf(useAuthToken())} />;
+}
+
+function Memory() {
   const { t } = useTranslation();
   const facts = useMemoryFacts();
   const removeOne = useDeleteFact();

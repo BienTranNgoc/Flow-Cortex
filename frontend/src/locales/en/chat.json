@@ -218,7 +218,14 @@
     "review": "Review needed",
     "outputs": "Results:",
     "results": "Open results",
-    "open": "Open run"
+    "open": "Open run",
+    "showSteps": "Show steps",
+    "hideSteps": "Hide steps",
+    "retryStep": "Retry this step",
+    "retryStepNamed": "Retry this step: {{name}}",
+    "confirmRetry": "Run step again",
+    "cancelRetry": "Cancel",
+    "noPrice": "No price is available for this step."
   },
   "memory": {
     "title": "What Nodi remembers",
@@ -324,6 +331,10 @@
     "facts": {
       "title": "Remembered facts",
       "off": "Remembering is off, so Nodi does not use these facts.",
+      "limit_one": "An answer uses the {{count}} most recently changed fact. To bring an older one back, edit it.",
+      "limit_other": "An answer uses the {{count}} most recently changed facts. To bring an older one back, edit it.",
+      "used": "Used in answers now",
+      "unused": "Remembered but not used now",
       "link": "Change what Nodi remembers"
     }
   },

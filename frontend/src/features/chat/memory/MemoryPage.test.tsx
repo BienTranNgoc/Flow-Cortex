@@ -1,6 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { setToken } from '@flow-cortex/api-client';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AccountCacheReset } from '../../../app/AccountCacheReset';
 import { renderRoute, stubApi, type Handler } from '../../../test/fakeApi';
+import { jwt } from '../../../test/jwt';
 import { saveTextFile } from '../../workflow/browser';
 import { MemoryPage } from './MemoryPage';
 
@@ -16,6 +19,14 @@ Blob.prototype.text ??= function text(this: Blob) {
   });
 };
 
+// jsdom has no showModal/close.
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+  this.open = false;
+};
+
 const MEMORY = '/api/v1/chat/memory';
 const AT = '2026-12-01T10:00:00Z';
 const TONE = { id: 'f1', topic: 'other', label: 'Tone', value: 'friendly', source: 'learned', updatedAt: AT };
@@ -26,11 +37,19 @@ function renderPage(routes: Record<string, Handler>, list: object = {}) {
     [`GET ${MEMORY}`]: { status: 200, body: { items: [TONE, SHOP], enabled: true, memberEnabled: true, ...list } },
     ...routes,
   });
-  renderRoute('/chat/memory', '/chat/memory', <MemoryPage />);
+  renderRoute(
+    '/chat/memory',
+    '/chat/memory',
+    <>
+      <AccountCacheReset />
+      <MemoryPage />
+    </>,
+  );
   return calls;
 }
 
 afterEach(() => {
+  setToken(null);
   vi.unstubAllGlobals();
   vi.mocked(saveTextFile).mockClear();
 });
@@ -158,6 +177,23 @@ describe('MemoryPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Download as a file' }));
 
     await waitFor(() => expect(saveTextFile).toHaveBeenCalledWith('nodi-memory.json', '{"facts":[]}'));
+  });
+
+  it("drops the delete-all question when another account takes the tab, so it cannot empty that member's memory", async () => {
+    setToken(jwt('a'), true);
+    let items = [TONE];
+    const calls = renderPage({
+      [`GET ${MEMORY}`]: () => ({ status: 200, body: { items, enabled: true, memberEnabled: true } }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete all' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    items = [SHOP];
+    act(() => setToken(jwt('b'), true));
+
+    expect(await screen.findByText('Lan Coffee')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'DELETE')).toEqual([]);
   });
 
   it('deletes a fact and moves focus to the next one shown', async () => {
