@@ -75,9 +75,12 @@ public class WorkflowTransferService {
     public record Exported(ObjectNode artifact, String filename) {
     }
 
-    /** What a review answers; {@code message} of each issue is resolved in the caller's language by the web layer. */
+    /**
+     * What a review answers; {@code message} of each issue is resolved in the caller's language by the web layer.
+     * {@code dataStoreKeys} names the data store entries the import writes, sorted.
+     */
     public record ReviewView(UUID token, Instant expiresAt, String workflowName, int stepCount, boolean blocked,
-            boolean outbound, List<IssueView> issues, List<TargetView> outboundTargets) {
+            boolean outbound, List<IssueView> issues, List<TargetView> outboundTargets, List<String> dataStoreKeys) {
     }
 
     /** {@code severity} is {@code blocking} or {@code advisory}; {@code stepOrder} and {@code field} may be null. */
@@ -180,7 +183,8 @@ public class WorkflowTransferService {
                 reviewJson(graded), graded.outbound(), body.length, now, now.plus(REVIEW_TTL)));
         return new ReviewView(row.getToken(), row.getExpiresAt(), artifact.name(), artifact.steps().size(),
                 graded.blocked(), graded.outbound(), graded.issues().stream().map(WorkflowTransferService::view).toList(),
-                graded.targets().stream().map(WorkflowTransferService::view).toList());
+                graded.targets().stream().map(WorkflowTransferService::view).toList(),
+                artifact.dataStore().stream().map(WorkflowDataStore.Seed::key).sorted().toList());
     }
 
     /**

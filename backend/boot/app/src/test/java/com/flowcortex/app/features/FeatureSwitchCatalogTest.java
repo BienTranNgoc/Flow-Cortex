@@ -113,7 +113,8 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true),
                 Arguments.of("community", "flowcortex.community.enabled", true),
                 Arguments.of("checkout", "flowcortex.billing.checkout.enabled", true),
-                Arguments.of("testPayments", "flowcortex.billing.test-gateway.enabled", true));
+                Arguments.of("testPayments", "flowcortex.billing.test-gateway.enabled", true),
+                Arguments.of("trash", "flowcortex.trash.enabled", true));
     }
 
     @ParameterizedTest

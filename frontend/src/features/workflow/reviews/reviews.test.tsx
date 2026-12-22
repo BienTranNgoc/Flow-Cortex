@@ -155,7 +155,7 @@ describe('workflow reviews', () => {
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete your review?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Delete your review?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete review' }));
 
     expect(await screen.findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe('workflow reviews', () => {
       [`POST ${REVIEWS}/r1/report`]: { status: 200, body: { reported: true } },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Report the review by Mai' }));
-    await userEvent.click(screen.getByRole('radio', { name: 'Harassment' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Harassment' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
 
     expect(await screen.findByText(/You reported this/)).toBeInTheDocument();
@@ -210,6 +210,22 @@ describe('workflow reviews', () => {
     expect(screen.getByText('No reviews yet.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Write a review' })).not.toBeInTheDocument();
     expect(calls.some((call) => call.path.endsWith('/mine'))).toBe(false);
+  });
+
+  it('says the member review is loading until the answer arrives', async () => {
+    let answer: (reply: { status: number; body: unknown }) => void = () => {};
+    show({
+      [`GET ${REVIEWS}/mine`]: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    expect(await screen.findByText('Loading your review')).toBeInTheDocument();
+
+    answer(NONE);
+
+    expect(await screen.findByRole('button', { name: 'Write a review' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading your review')).not.toBeInTheDocument();
   });
 
   it('shows nothing on a private workflow', () => {

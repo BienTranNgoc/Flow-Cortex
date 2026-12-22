@@ -108,6 +108,7 @@
     "delete": "Xóa quy trình",
     "deleteTitle": "Xóa quy trình này?",
     "deleteMessage": "\"{{name}}\" sẽ bị xóa. Các lần chạy trước vẫn xem được.",
+    "deleteToTrashMessage": "\"{{name}}\" sẽ được chuyển vào Thùng rác. Lịch chạy tạm dừng và liên kết chia sẻ ngừng hoạt động. Các lần chạy trước vẫn xem được.",
     "deleteConfirm": "Xóa",
     "deleting": "Đang xóa"
   },

@@ -14,6 +14,7 @@
   margin: 0;
 }
 
+.workflow-import__file,
 .workflow-import__body li {
   overflow-wrap: anywhere;
 }

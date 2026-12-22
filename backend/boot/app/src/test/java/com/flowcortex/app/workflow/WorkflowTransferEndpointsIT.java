@@ -194,7 +194,8 @@ class WorkflowTransferEndpointsIT extends AbstractWorkflowHttpIT {
                 .getBody();
         assertThat(file).contains("\"dataStore\"");
         ResponseEntity<Map> review = review(token, file, null);
-        assertThat(review.getBody()).containsEntry("blocked", false);
+        assertThat(review.getBody()).containsEntry("blocked", false)
+                .containsEntry("dataStoreKeys", List.of("notes", "promo"));
         ResponseEntity<Map> created = exchange(HttpMethod.POST, ADMIN + "/import", token,
                 Map.of("token", review.getBody().get("token")));
 

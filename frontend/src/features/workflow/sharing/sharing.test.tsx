@@ -147,6 +147,12 @@ function LoginProbe() {
   return <p>{`return to ${(state as { from?: string } | null)?.from}`}</p>;
 }
 
+/** `/verify-phone` reads the page to go back to as a location, not as a string. */
+function PhoneProbe() {
+  const { state } = useLocation();
+  return <p>{`return to ${(state as { from?: { pathname?: string } } | null)?.from?.pathname}`}</p>;
+}
+
 function openLink(reply: Handler, routes: Record<string, Handler> = {}) {
   stubApi({ [`GET ${API}/by-key/k1`]: reply, ...routes });
   renderRoute(
@@ -198,6 +204,26 @@ describe('shared link page', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ phoneVerificationRequired: true }, '/verify-phone', 'return to /w/k1'],
+    [{ accountDeletion: { status: 'pending' } }, '/account-deletion', 'Deletion page'],
+  ])('sends a held member (%o) to %s instead of showing a refusal', async (me, path, text) => {
+    setToken('t', true);
+    stubApi({
+      'GET /api/v1/auth/me': { status: 200, body: { id: 'u1', ...me } },
+      [`GET ${API}/by-key/k1`]: { status: 403, body: { status: 403 } },
+    });
+    renderRoute(
+      '/w/:key',
+      '/w/k1',
+      <SharedWorkflowPage />,
+      <Route path={path} element={path === '/verify-phone' ? <PhoneProbe /> : <p>{text}</p>} />,
+    );
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('takes the button away when the link dies before it is pressed', async () => {

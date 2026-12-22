@@ -38,6 +38,7 @@ import com.flowcortex.workflow.api.WorkflowReadinessReader;
 import com.flowcortex.workflow.api.WorkflowView;
 import com.flowcortex.workflow.api.WorkflowVisibility;
 import com.flowcortex.workflow.application.Caller;
+import com.flowcortex.workflow.application.ShareExpiry;
 import com.flowcortex.workflow.application.StepTypesView;
 import com.flowcortex.workflow.application.WorkflowDataStore;
 import com.flowcortex.workflow.application.WorkflowExamples;
@@ -88,7 +89,8 @@ class WorkflowFeaturesControllerTest {
         http.addHeader("User-Agent", "JUnit");
 
         ShareSettingsView settings = new ShareSettingsView(WorkflowVisibility.UNLISTED, "k1", now, now);
-        when(sharing.setVisibility(eq(Caller.member(userId)), eq(wfId), eq(WorkflowVisibility.UNLISTED), eq(null), any()))
+        when(sharing.setVisibility(eq(Caller.member(userId)), eq(wfId), eq(WorkflowVisibility.UNLISTED),
+                eq(ShareExpiry.KEEP), any()))
                 .thenReturn(settings);
         assertThat(controller.setVisibility(jwt, wfId, new SetVisibilityRequest("unlisted", null), http)
                 .getBody().shareKey()).isEqualTo("k1");

@@ -75,6 +75,8 @@ import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesLayout } from './features/notifications/NotificationPreferencesLayout';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
+import { TrashFeatureGate } from './features/trash/TrashFeatureGate';
+import { TrashPage } from './features/trash/TrashPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
 import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
@@ -267,6 +269,14 @@ export function App() {
               <Route
                 path="entities/:entityId/edit"
                 element={<EntityFormPage key="edit" mode="edit" />}
+              />
+              <Route
+                path="trash"
+                element={
+                  <TrashFeatureGate>
+                    <TrashPage />
+                  </TrashFeatureGate>
+                }
               />
               <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />

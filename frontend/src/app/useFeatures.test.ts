@@ -21,6 +21,7 @@ const ALL_OFF = {
   community: false,
   checkout: false,
   testPayments: false,
+  trash: false,
 };
 
 function setup() {

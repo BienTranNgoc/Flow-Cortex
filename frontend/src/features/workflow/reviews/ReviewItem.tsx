@@ -6,11 +6,16 @@ import {
 import { Star } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LazyDialog } from '../../../app/LazyDialog';
 import { formatDateTime, formatNumber } from '../../../lib/format';
 import { activeLocale } from '../../../lib/i18n';
 import { problemDetailOf } from '../../../lib/problemMessage';
-import { ReportDialog } from './ReportDialog';
 import { useHelpful, useReportReview } from './useReviews';
+
+const loadReportDialog = () =>
+  import('./ReportDialog').then((module) => ({
+    default: module.ReportDialog<ReportRequestReason>,
+  }));
 
 const REASONS = Object.values(ReportRequestReason);
 const REVIEW_DATE = { dateStyle: 'medium' } as const;
@@ -109,16 +114,20 @@ export function ReviewItem({ workflowId, review }: Readonly<ReviewItemProps>) {
       {helpful.isError && (
         <p role="alert">{problemDetailOf(helpful.error) ?? t('reviews.helpful.failed')}</p>
       )}
-      <ReportDialog
-        open={reporting}
-        title={t('reviews.report.review', { name: author })}
-        reasons={REASONS}
-        pending={report.isPending}
-        error={report.error}
-        reported={report.isSuccess}
-        onSubmit={(body) => report.mutate(body)}
-        onClose={() => setReporting(false)}
-      />
+      <LazyDialog open={reporting} load={loadReportDialog} onClose={() => setReporting(false)}>
+        {(ReportDialog) => (
+          <ReportDialog
+            open={reporting}
+            title={t('reviews.report.review', { name: author })}
+            reasons={REASONS}
+            pending={report.isPending}
+            error={report.error}
+            reported={report.isSuccess}
+            onSubmit={(body) => report.mutate(body)}
+            onClose={() => setReporting(false)}
+          />
+        )}
+      </LazyDialog>
     </li>
   );
 }

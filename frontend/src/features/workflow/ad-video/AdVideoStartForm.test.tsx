@@ -12,7 +12,7 @@ import { WorkflowDetailPage } from '../WorkflowDetailPage';
 // These tests look for the start form's own alert and Retry; the reviews below it are tested on their own.
 vi.mock('../reviews/WorkflowReviews', () => ({ WorkflowReviews: () => null }));
 
-const AD_VIDEO_ID ='9aa35334-b672-4b6c-93e8-1a4c2cc14301';
+const AD_VIDEO_ID = '9aa35334-b672-4b6c-93e8-1a4c2cc14301';
 
 const AD_VIDEO: WorkflowResponse = {
   id: AD_VIDEO_ID,

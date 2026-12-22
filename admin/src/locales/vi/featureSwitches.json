@@ -56,6 +56,10 @@
     "testPayments": {
       "label": "Cổng thanh toán thử",
       "help": "Đơn hàng được thanh toán thử, không có tiền thật. Không thể bật ở môi trường production."
+    },
+    "trash": {
+      "label": "Thùng rác",
+      "help": "Thành viên có thể khôi phục quy trình và tài sản đã xóa trong một thời gian giới hạn."
     }
   }
 }

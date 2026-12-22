@@ -27,6 +27,8 @@ import enRunResume from '../locales/en/runResume.json';
 import enWorkflowActions from '../locales/en/workflowActions.json';
 import enSharing from '../locales/en/sharing.json';
 import enReviews from '../locales/en/reviews.json';
+import enTrash from '../locales/en/trash.json';
+import enShowcase from '../locales/en/showcase.json';
 import viAssets from '../locales/vi/assets.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
@@ -55,6 +57,8 @@ import viRunResume from '../locales/vi/runResume.json';
 import viWorkflowActions from '../locales/vi/workflowActions.json';
 import viSharing from '../locales/vi/sharing.json';
 import viReviews from '../locales/vi/reviews.json';
+import viTrash from '../locales/vi/trash.json';
+import viShowcase from '../locales/vi/showcase.json';
 
 export type { Locale } from '@flow-cortex/i18n';
 
@@ -88,6 +92,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     sharing: viSharing,
     reviews: viReviews,
     community: viCommunity,
+    trash: viTrash,
+    showcase: viShowcase,
   },
   en: {
     common: enCommon,
@@ -118,6 +124,8 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     sharing: enSharing,
     reviews: enReviews,
     community: enCommunity,
+    trash: enTrash,
+    showcase: enShowcase,
   },
 });
 

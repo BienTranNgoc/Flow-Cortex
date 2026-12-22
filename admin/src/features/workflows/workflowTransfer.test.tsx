@@ -1,5 +1,5 @@
 import { setToken, type ImportReviewResponse } from '@flow-cortex/api-client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { stubDialogElement } from '../../test/dialog';
@@ -27,6 +27,7 @@ function review(overrides: Partial<ImportReviewResponse> = {}): ImportReviewResp
     outbound: false,
     issues: [],
     outboundTargets: [],
+    dataStoreKeys: [],
     ...overrides,
   };
 }
@@ -118,6 +119,33 @@ describe('workflow import and export', () => {
     expect(calls.find((call) => call.path.endsWith('/import'))?.body).toMatchObject({
       acknowledgeOutboundTargets: true,
     });
+  });
+
+  it('names the data store entries the import writes', async () => {
+    const { dialog } = await pick({
+      [REVIEW]: { status: 200, body: review({ dataStoreKeys: ['notes', 'promo'] }) },
+    });
+
+    expect(await within(dialog).findByText('2 data store entries will be created')).toBeInTheDocument();
+    expect(within(dialog).getByText('notes')).toBeInTheDocument();
+    expect(within(dialog).getByText('promo')).toBeInTheDocument();
+  });
+
+  it('checks the same file again when it is chosen a second time', async () => {
+    const { calls, dialog } = await pick({ [REVIEW]: { status: 200, body: review() } });
+    await within(dialog).findByText('Moved workflow');
+    expect(within(dialog).getByText('Chosen file: workflow.json')).toBeInTheDocument();
+    const input = within(dialog).getByLabelText<HTMLInputElement>('Workflow file');
+    expect(input.value).toBe('');
+
+    await userEvent.upload(
+      input,
+      new File(['{"formatVersion":1}'], 'workflow.json', { type: 'application/json' }),
+    );
+
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path.endsWith('/review'))).toHaveLength(2),
+    );
   });
 
   it('refuses a file that is not JSON without sending it', async () => {

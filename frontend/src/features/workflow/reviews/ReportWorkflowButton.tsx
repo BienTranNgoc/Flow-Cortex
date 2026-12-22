@@ -2,9 +2,14 @@ import { ReportWorkflowRequestReason } from '@flow-cortex/api-client';
 import { Flag } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ReportDialog } from './ReportDialog';
+import { LazyDialog } from '../../../app/LazyDialog';
 import { useMyWorkflowReport, useReportWorkflow } from './useReviews';
 import './reviews.css';
+
+const loadReportDialog = () =>
+  import('./ReportDialog').then((module) => ({
+    default: module.ReportDialog<ReportWorkflowRequestReason>,
+  }));
 
 const REASONS = Object.values(ReportWorkflowRequestReason);
 
@@ -37,18 +42,22 @@ export function ReportWorkflowButton({ workflowId, name }: Readonly<ReportWorkfl
       >
         <Flag size={18} aria-hidden="true" />
       </button>
-      <ReportDialog
-        open={open}
-        title={label}
-        reasons={REASONS}
-        pending={report.isPending}
-        error={report.error}
-        reported={mine.data?.reported ?? false}
-        // A failed lookup still shows the form: a repeated report is harmless on the server.
-        checking={mine.isLoading}
-        onSubmit={(body) => report.mutate(body)}
-        onClose={() => setOpen(false)}
-      />
+      <LazyDialog open={open} load={loadReportDialog} onClose={() => setOpen(false)}>
+        {(ReportDialog) => (
+          <ReportDialog
+            open={open}
+            title={label}
+            reasons={REASONS}
+            pending={report.isPending}
+            error={report.error}
+            reported={mine.data?.reported ?? false}
+            // A failed lookup still shows the form: a repeated report is harmless on the server.
+            checking={mine.isLoading}
+            onSubmit={(body) => report.mutate(body)}
+            onClose={() => setOpen(false)}
+          />
+        )}
+      </LazyDialog>
     </>
   );
 }

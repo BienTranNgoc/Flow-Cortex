@@ -1826,6 +1826,8 @@ describe('RunProgressPage', () => {
         '/api/v1/capabilities',
         '/api/v1/runs/r1',
         '/api/v1/runs/r1/inputs',
+        // Read by the sample control, not by the link.
+        '/api/v1/workflows/w1',
       ]);
     });
 

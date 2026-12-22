@@ -9,6 +9,7 @@ import {
   Images,
   PlayCircle,
   PlugsConnected,
+  Trash,
   type Icon,
 } from '@phosphor-icons/react';
 import type { TFunction } from 'i18next';
@@ -59,6 +60,14 @@ const DATA_ITEMS: readonly NavEntry[] = [
 
 const DRIVE_ENTRY: NavEntry = { to: '/drive', labelKey: 'common.nav.drive', icon: HardDrives };
 
+const TRASH_ENTRY: NavEntry = { to: '/trash', labelKey: 'common.nav.trash', icon: Trash };
+
+interface NavOptions {
+  chat?: boolean;
+  drive?: boolean;
+  trash?: boolean;
+}
+
 const SYSTEM_ITEMS: readonly NavEntry[] = [
   { to: '/integrations', labelKey: 'common.nav.integrations', icon: PlugsConnected },
 ];
@@ -69,7 +78,7 @@ const toItems = (entries: readonly NavEntry[], t: TFunction): readonly PrimaryNa
 /** Grouped sidebar navigation (Workspace, Build & Run, Data, System). */
 export function primaryNavGroups(
   t: TFunction = i18n.t,
-  options: { chat?: boolean; drive?: boolean } = {},
+  options: NavOptions = {},
 ): readonly PrimaryNavGroup[] {
   return [
     {
@@ -88,7 +97,14 @@ export function primaryNavGroups(
     {
       id: 'data',
       label: t('common.nav.groups.data'),
-      items: toItems(options.drive ? [...DATA_ITEMS, DRIVE_ENTRY] : DATA_ITEMS, t),
+      items: toItems(
+        [
+          ...DATA_ITEMS,
+          ...(options.drive ? [DRIVE_ENTRY] : []),
+          ...(options.trash ? [TRASH_ENTRY] : []),
+        ],
+        t,
+      ),
     },
     {
       id: 'system',
@@ -101,7 +117,7 @@ export function primaryNavGroups(
 /** Flattened primary navigation items in visual group order. */
 export function primaryNavItems(
   t: TFunction = i18n.t,
-  options: { chat?: boolean; drive?: boolean } = {},
+  options: NavOptions = {},
 ): readonly PrimaryNavItem[] {
   return primaryNavGroups(t, options).flatMap((group) => group.items);
 }

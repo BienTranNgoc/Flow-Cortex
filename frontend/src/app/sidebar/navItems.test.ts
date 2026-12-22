@@ -89,4 +89,15 @@ describe('primaryNavItems', () => {
     expect(drive?.to).toBe('/drive');
     expect(drive?.icon).toBe(HardDrives);
   });
+
+  it('ends the data entries with Trash only while its option is on', () => {
+    const on = primaryNavItems(undefined, { drive: true, trash: true });
+    const at = on.findIndex((item) => item.to === '/trash');
+
+    expect(on[at]?.label).toBe('Trash');
+    expect(on[at - 1]?.to).toBe('/drive');
+    expect(primaryNavItems(undefined, { drive: true }).some((item) => item.to === '/trash')).toBe(
+      false,
+    );
+  });
 });

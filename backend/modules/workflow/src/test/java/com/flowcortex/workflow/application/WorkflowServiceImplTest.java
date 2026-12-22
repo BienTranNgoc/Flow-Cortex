@@ -52,6 +52,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** {@link WorkflowServiceImpl}. */
 class WorkflowServiceImplTest {
 
+    private final WorkflowTrash trash = mock(WorkflowTrash.class);
     private final WorkflowRepository workflowRepository = mock(WorkflowRepository.class);
     private final WorkflowStepRepository workflowStepRepository = mock(WorkflowStepRepository.class);
     private final MediaJobs mediaJobs = mock(MediaJobs.class);
@@ -64,7 +65,7 @@ class WorkflowServiceImplTest {
     private final WorkflowBookmarkRepository bookmarkRepository = mock(WorkflowBookmarkRepository.class);
     private final com.flowcortex.workflow.api.WorkflowCostEstimator costs =
             mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class);
-    private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+    private final WorkflowServiceImpl service = new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository,
             registry, writeAccess,
             new VersionWriter(versionRepository, workflowRepository, workflowStepRepository),
             new ServedDefinitions(workflowStepRepository, versionRepository),
@@ -437,6 +438,7 @@ class WorkflowServiceImplTest {
 
             service.deleteWorkflow(admin, workflow.getId());
             assertThat(workflow.getDeletedAt()).isNotNull();
+            verify(trash).deleted(workflow, CLEO);
 
             for (var write : memberWrites(service, BEN, workflow)) {
                 assertThatThrownBy(write).isInstanceOf(RuntimeException.class);
@@ -493,7 +495,7 @@ class WorkflowServiceImplTest {
                 java.time.Clock.systemUTC());
         StepExecutorRegistry connectorRegistry =
                 new StepExecutorRegistry(List.of(new EchoStepExecutor(), connectorCall, driveRead));
-        return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, connectorRegistry,
+        return new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository, connectorRegistry,
                 new WorkflowWriteAccess(workflowRepository, connectorRegistry,
                         Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
                         CatalogFixtures.messages()),
@@ -719,7 +721,7 @@ class WorkflowServiceImplTest {
                 new RemoteStepExecutor("probe", mediaJobs, clock),
                 new RemoteStepExecutor("mystery_capability", mediaJobs, clock),
                 new RemoteStepExecutor("render_video", mediaJobs, clock)));
-        WorkflowServiceImpl lenient = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+        WorkflowServiceImpl lenient = new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository,
                 withUndeclaredType,
                 new WorkflowWriteAccess(workflowRepository, withUndeclaredType,
                         Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
@@ -1107,7 +1109,7 @@ class WorkflowServiceImplTest {
                 new ModelOption("nano-banana", "fal", null, null, null)));
         when(workflowRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(workflowStepRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        return new WorkflowServiceImpl(workflowRepository, workflowStepRepository, imageRegistry,
+        return new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository, imageRegistry,
                 new WorkflowWriteAccess(workflowRepository, imageRegistry,
                         Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
                         CatalogFixtures.messages(), imageModels),
@@ -1592,7 +1594,7 @@ class WorkflowServiceImplTest {
     }
 
     private final CapabilityModels models = mock(CapabilityModels.class);
-    private final WorkflowServiceImpl pinning = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+    private final WorkflowServiceImpl pinning = new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository,
             registry,
             new WorkflowWriteAccess(workflowRepository, registry,
                     Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
@@ -1695,7 +1697,7 @@ class WorkflowServiceImplTest {
     void updateStepKeepsAnIterateChildWhenOnlyOtherSettingsChange() {
         StepExecutorRegistry iterating = new StepExecutorRegistry(List.of(new EchoStepExecutor(),
                 new IterateStepExecutor(mock(com.flowcortex.workflow.infrastructure.RunStepRepository.class))));
-        WorkflowServiceImpl iterateService = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
+        WorkflowServiceImpl iterateService = new WorkflowServiceImpl(trash, workflowRepository, workflowStepRepository,
                 iterating,
                 new WorkflowWriteAccess(workflowRepository, iterating,
                         Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,

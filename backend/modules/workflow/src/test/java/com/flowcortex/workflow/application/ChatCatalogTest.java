@@ -30,8 +30,8 @@ class ChatCatalogTest {
     private final StepExecutorRegistry registry =
             new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC());
     private final WorkflowVersionRepository versionRepository = mock(WorkflowVersionRepository.class);
-    private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, workflowStepRepository,
-            registry,
+    private final WorkflowServiceImpl service = new WorkflowServiceImpl(mock(WorkflowTrash.class),
+            workflowRepository, workflowStepRepository, registry,
             new WorkflowWriteAccess(workflowRepository, registry,
                     Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
                     CatalogFixtures.messages()),

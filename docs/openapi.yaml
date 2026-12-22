@@ -176,6 +176,54 @@ paths:
           description: No Content
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/sample:
+    put:
+      tags:
+      - workflow-showcase-controller
+      description: 409 when the result is no longer the previewed one.
+      operationId: pinWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    delete:
+      tags:
+      - workflow-showcase-controller
+      operationId: unpinWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/reviews/{reviewId}/helpful:
     put:
       tags:
@@ -404,6 +452,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+  /api/v1/workflows/{id}/cover:
+    put:
+      tags:
+      - workflow-showcase-controller
+      operationId: setWorkflowCover
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
+        "429":
+          $ref: "#/components/responses/ApiTokenDailyLimit"
+    delete:
+      tags:
+      - workflow-showcase-controller
+      operationId: removeWorkflowCover
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
         "429":
           $ref: "#/components/responses/ApiTokenDailyLimit"
   /api/v1/workflows/{id}/bookmark:
@@ -10504,6 +10599,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VisibilityAuditPageResponse"
+  /api/v1/workflows/{id}/showcase:
+    get:
+      tags:
+      - workflow-showcase-controller
+      operationId: getWorkflowShowcase
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShowcaseResponse"
   /api/v1/workflows/{id}/sharing:
     get:
       tags:
@@ -10585,6 +10699,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PageViewScheduleFireResponse"
+  /api/v1/workflows/{id}/sample/preview:
+    get:
+      tags:
+      - workflow-showcase-controller
+      description: What viewers would see if the owner pinned this run; its contentHash
+        confirms the pin.
+      operationId: previewWorkflowSample
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: runId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SamplePreviewResponse"
   /api/v1/workflows/{id}/reviews:
     get:
       tags:
@@ -10990,6 +11131,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AccessLogPageResponse"
+  /api/v1/workflows/showcases:
+    get:
+      tags:
+      - workflow-showcase-controller
+      description: "A workflow without a cover or a sample, or that the caller cannot\
+        \ read, is absent. Sample texts are cut for a card."
+      operationId: listWorkflowShowcases
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShowcaseResponse"
   /api/v1/workflows/counts:
     get:
       tags:
@@ -16264,6 +16432,69 @@ components:
       - timezone
       - updatedAt
       - workflowId
+    SampleRequest:
+      type: object
+      properties:
+        runId:
+          type: string
+          format: uuid
+        contentHash:
+          type: string
+          pattern: "[0-9a-f]{64}"
+      required:
+      - contentHash
+      - runId
+    ShowcaseResponse:
+      type: object
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        coverUrl:
+          type:
+          - string
+          - "null"
+        coverAssetId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        sample:
+          $ref: "#/components/schemas/WorkflowSample"
+      required:
+      - workflowId
+    WorkflowSample:
+      type: object
+      properties:
+        runId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        text:
+          type:
+          - string
+          - "null"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowSampleFile"
+      required:
+      - files
+    WorkflowSampleFile:
+      type: object
+      properties:
+        name:
+          type: string
+        mime:
+          type:
+          - string
+          - "null"
+        url:
+          type: string
+      required:
+      - name
+      - url
     HelpfulRequest:
       type: object
       properties:
@@ -16381,6 +16612,14 @@ components:
           format: date-time
       required:
       - value
+    CoverRequest:
+      type: object
+      properties:
+        assetId:
+          type: string
+          format: uuid
+      required:
+      - assetId
     BookmarkRequest:
       type: object
       properties:
@@ -21550,8 +21789,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OutboundTargetResponse"
+        dataStoreKeys:
+          type: array
+          description: Keys of the data store entries the import writes
+          items:
+            type: string
       required:
       - blocked
+      - dataStoreKeys
       - expiresAt
       - issues
       - outbound
@@ -22444,6 +22689,8 @@ components:
           - string
           - "null"
           format: date-time
+          description: Absent keeps the current expiry of a live link; null removes
+            it
       required:
       - visibility
     RenameVersionRequest:
@@ -23008,6 +23255,16 @@ components:
       - scheduledAt
       - status
       - trigger
+    SamplePreviewResponse:
+      type: object
+      properties:
+        contentHash:
+          type: string
+        sample:
+          $ref: "#/components/schemas/WorkflowSample"
+      required:
+      - contentHash
+      - sample
     ReviewListItemResponse:
       type: object
       properties:
@@ -23648,6 +23905,17 @@ components:
         deletedAt:
           type: string
           format: date-time
+        deletedBy:
+          type: string
+          description: Whether the member or someone of the staff deleted it
+          enum:
+          - member
+          - staff
+        deletedByName:
+          type:
+          - string
+          - "null"
+          description: The member's own display name; null when staff deleted it
         expiresAt:
           type: string
           format: date-time
@@ -23659,6 +23927,7 @@ components:
           minimum: 0
       required:
       - deletedAt
+      - deletedBy
       - expiresAt
       - id
       - location
@@ -25001,6 +25270,8 @@ components:
           type: boolean
         testPayments:
           type: boolean
+        trash:
+          type: boolean
       required:
       - chat
       - checkout
@@ -25017,6 +25288,7 @@ components:
       - supportAssistant
       - supportWidget
       - testPayments
+      - trash
       - uploadContentCheck
     EntityKindCounts:
       type: object

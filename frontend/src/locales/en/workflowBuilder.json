@@ -108,6 +108,7 @@
     "delete": "Delete workflow",
     "deleteTitle": "Delete this workflow?",
     "deleteMessage": "\"{{name}}\" will be deleted. Its past runs stay readable.",
+    "deleteToTrashMessage": "\"{{name}}\" will move to the Trash. Its schedules pause and its share link stops working. Its past runs stay readable.",
     "deleteConfirm": "Delete",
     "deleting": "Deleting"
   },

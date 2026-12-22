@@ -18,6 +18,7 @@ const ALL_OFF: FeaturesResponse = {
   community: false,
   checkout: false,
   testPayments: false,
+  trash: false,
 };
 
 /**
