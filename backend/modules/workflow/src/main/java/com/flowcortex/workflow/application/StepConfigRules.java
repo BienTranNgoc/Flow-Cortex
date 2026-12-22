@@ -59,6 +59,8 @@ final class StepConfigRules {
         rules.put(FixedTextStepExecutor.TYPE, FixedTextStepExecutor::fault);
         rules.put(TextValidateStepExecutor.TYPE, TextCheck::fault);
         rules.put(SaveTemplateStepExecutor.TYPE, SaveTemplateStepExecutor::fault);
+        rules.put(TableStepExecutor.COMPUTE, TableStepConfig::computeFault);
+        rules.put(TableStepExecutor.CHART, TableStepConfig::chartFault);
         return Collections.unmodifiableMap(rules);
     }
 }

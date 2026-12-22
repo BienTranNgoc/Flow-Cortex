@@ -183,7 +183,7 @@ class TelegramRulesTest {
             Refusal refusal = TelegramRules.classifyRefusal(code, "Bad Gateway", null);
             assertThat(refusal.kind()).isEqualTo(Refusal.Kind.UPSTREAM_UNAVAILABLE);
             assertThat(refusal.exception().reason()).isEqualTo(Reason.UPSTREAM_UNAVAILABLE);
-            assertThat(refusal.exception().retryable()).isTrue();
+            assertThat(refusal.exception().retryable()).as("may have been posted").isFalse();
         }
     }
 

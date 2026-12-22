@@ -7,10 +7,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.user.domain.AppUser;
+import com.flowcortex.user.domain.Role;
+import com.flowcortex.user.domain.UserStatus;
 import com.flowcortex.user.infrastructure.AppUserRepository;
 import com.flowcortex.user.infrastructure.UserEmail;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,24 @@ class UserDirectoryImplTest {
                 Map.entry(suspended, "suspended@example.com"));
         verify(repository).findEmailsByIdIn(ids);
         verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void aConfirmedEmailIsGivenOnlyForAnActiveAccountThatConfirmedIt() {
+        UUID id = UUID.randomUUID();
+        AppUser user = new AppUser(id, id, "a@example.com", "hash", "A", Role.MEMBER, UserStatus.ACTIVE);
+        when(repository.findById(id)).thenReturn(Optional.of(user));
+
+        assertThat(directory.findConfirmedEmail(id)).contains("a@example.com");
+
+        user.changeStatus(UserStatus.SUSPENDED);
+        assertThat(directory.findConfirmedEmail(id)).isEmpty();
+
+        AppUser unconfirmed = mock(AppUser.class);
+        when(unconfirmed.getStatus()).thenReturn(UserStatus.ACTIVE);
+        when(repository.findById(id)).thenReturn(Optional.of(unconfirmed));
+        assertThat(directory.findConfirmedEmail(id)).isEmpty();
+        assertThat(directory.findConfirmedEmail(UUID.randomUUID())).isEmpty();
     }
 
     @Test

@@ -15,6 +15,9 @@ const ALL_OFF: FeaturesResponse = {
   chat: false,
   drive: false,
   schedules: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
 };
 
 /**

@@ -214,6 +214,12 @@
       "source" : false,
       "remoteSourcesOnly" : false
     },
+    "email.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "evaluate_cv" : {
       "inputs" : null,
       "outputs" : null,
@@ -568,6 +574,12 @@
       "source" : true,
       "remoteSourcesOnly" : false
     },
+    "slack.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
     "still" : {
       "inputs" : [ {
         "key" : "image",
@@ -584,6 +596,24 @@
       } ],
       "source" : true,
       "remoteSourcesOnly" : true
+    },
+    "table.chart" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "table.compute" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "telegram.deliver" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
     },
     "text.validate" : {
       "inputs" : null,

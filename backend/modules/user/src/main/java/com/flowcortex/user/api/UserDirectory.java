@@ -31,4 +31,10 @@ public interface UserDirectory {
      * id with no row is absent from the map. Never exposes an email.
      */
     Map<UUID, String> findNamesByIds(Collection<UUID> ids);
+
+    /**
+     * The email of an active account whose owner has confirmed it; empty for an unconfirmed, suspended or unknown
+     * account. It is the only address content a member produced may be mailed to.
+     */
+    Optional<String> findConfirmedEmail(UUID id);
 }

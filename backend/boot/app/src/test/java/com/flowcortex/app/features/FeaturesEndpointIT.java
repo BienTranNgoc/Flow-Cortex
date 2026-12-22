@@ -165,7 +165,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
         private TestRestTemplate nestedRestTemplate;
 
         @Test
-        void theSchedulesSwitchReadsTrueAndComesLast() {
+        void theSchedulesSwitchReadsTrueAndOnlyTheDeliveryOnesFollow() {
             ResponseEntity<FeaturesView> response =
                     nestedRestTemplate.getForEntity("/api/v1/features", FeaturesView.class);
             ResponseEntity<String> raw = nestedRestTemplate.getForEntity("/api/v1/features", String.class);
@@ -174,7 +174,8 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, false, false, false, false, false, false,
                             false, false, true));
-            assertThat(raw.getBody()).endsWith("\"schedules\":true}");
+            assertThat(raw.getBody()).endsWith("\"schedules\":true,\"telegramDelivery\":false,"
+                    + "\"emailDelivery\":false,\"slackDelivery\":false}");
         }
     }
 }

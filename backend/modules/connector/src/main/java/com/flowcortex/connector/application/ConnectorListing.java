@@ -26,13 +26,15 @@ public final class ConnectorListing {
     private ConnectorListing() {
     }
 
-    /** Empty when the row's kind cannot be told: neither Google, Telegram nor a Custom API connection. */
+    /** Empty when the row's kind cannot be told: neither Google, Telegram, Slack nor a Custom API connection. */
     public static Optional<Item> item(ConnectorConnection connection) {
         Map<String, Object> metadata = connection.metadata() == null ? Map.of() : connection.metadata();
         return switch (connection.provider()) {
             case ConnectorDirectory.GOOGLE -> Optional.of(item(connection, ConnectorDirectory.GOOGLE, text(metadata, "email")));
             case ConnectorDirectory.TELEGRAM ->
                     Optional.of(item(connection, ConnectorDirectory.TELEGRAM, text(metadata, "botUsername")));
+            case ConnectorDirectory.SLACK ->
+                    Optional.of(item(connection, ConnectorDirectory.SLACK, text(metadata, "label")));
             default -> ConnectorDirectory.HTTP.equals(metadata.get(METADATA_KIND))
                     ? Optional.of(item(connection, ConnectorDirectory.HTTP, text(metadata, "label")))
                     : Optional.empty();

@@ -9,7 +9,7 @@ import {
   parseSpeechOutput,
   parseStoryboardOutput,
 } from './ad-video/adVideoSchemas';
-import { runningAdvice } from './runResultModel';
+import { readText, runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
 import { StepFailureActions } from './StepFailureActions';
@@ -216,7 +216,7 @@ export function CompletedAdVideoStepDetail({
   const headingId = `${id}-name`;
   const type = step.type;
   const completed = step.status === 'completed';
-  const output = completed ? step.editedOutput ?? step.output : undefined;
+  const output = completed ? readText(step.editedOutput ?? step.output) : undefined;
   const script = type === 'generate_script' ? parseAdVideoScriptOutput(output) : null;
   const storyboard = type === 'generate_storyboard' ? parseStoryboardOutput(output) : null;
   const stepOrder = step.stepOrder;
@@ -442,7 +442,7 @@ export function StepDetail({
   const displayedArtifacts = isAdVideo
     ? visibleAdVideoArtifacts(step.type, artifacts)
     : artifacts;
-  const shownOutput = step.editedOutput ?? step.output;
+  const shownOutput = readText(step.editedOutput ?? step.output);
   const storyboard =
     isAdVideo && step.type === 'generate_storyboard'
       ? parseStoryboardOutput(shownOutput)
@@ -541,7 +541,7 @@ export function StepDetail({
           <StepDownloads
             runId={runId}
             stepOrder={stepOrder}
-            output={step.output}
+            output={readText(step.output)}
             details={details}
             fileName={fileName}
           />

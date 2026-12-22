@@ -584,6 +584,9 @@ export function StepPanel({
       {workflowId && step.id && (
         <StepPriceLine workflowId={workflowId} stepId={step.id} type={step.type ?? ''} />
       )}
+      {step.type?.endsWith('.deliver') && (
+        <p className="wb-params__none">{t('workflowBuilder.form.deliveryOwnRuns')}</p>
+      )}
       {settingsView === 'pending' && (
         <BusyRegion label={t('workflowBuilder.form.loading')}>
           <Skeleton shape="row" count={3} />

@@ -5677,6 +5677,24 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TelegramConnection"
+  /api/v1/connectors/slack/connect:
+    post:
+      tags:
+      - slack-connector-controller
+      operationId: connectSlack
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlackConnectRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SlackConnection"
   /api/v1/connectors/http:
     get:
       tags:
@@ -6398,6 +6416,11 @@ paths:
         schema:
           type: string
           format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetryBatchRequest"
       responses:
         "401":
           description: Unauthorized
@@ -15482,6 +15505,7 @@ components:
           - workflowIncomplete
           - textInputOnly
           - connectorNotOwned
+          - deliveryNotReady
           - ruleInvalid
         nextRunAt:
           type:
@@ -18661,6 +18685,8 @@ components:
           format: int32
         acknowledgeCost:
           type: boolean
+        acknowledgeRepeat:
+          type: boolean
     CreateScriptRevisionRequest:
       type: object
       properties:
@@ -19813,6 +19839,28 @@ components:
           format: int64
         usageEnabled:
           type: boolean
+    SlackConnectRequest:
+      type: object
+      properties:
+        webhookUrl:
+          type: string
+          maxLength: 300
+          minLength: 0
+        label:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - webhookUrl
+    SlackConnection:
+      type: object
+      properties:
+        provider:
+          type: string
+        label:
+          type: string
+        usageEnabled:
+          type: boolean
     SaveRequest:
       type: object
       properties:
@@ -20145,6 +20193,11 @@ components:
       - legalName
       - type
       - updatedAt
+    RetryBatchRequest:
+      type: object
+      properties:
+        acknowledgeRepeat:
+          type: boolean
     StepUpProofRequest:
       type: object
       properties:
@@ -23257,6 +23310,7 @@ components:
           - workflowIncomplete
           - textInputOnly
           - connectorNotOwned
+          - deliveryNotReady
           - ruleInvalid
         nextRunAt:
           type:
@@ -24051,19 +24105,28 @@ components:
           type: boolean
         schedules:
           type: boolean
+        telegramDelivery:
+          type: boolean
+        emailDelivery:
+          type: boolean
+        slackDelivery:
+          type: boolean
       required:
       - chat
       - credits
       - drive
       - emailConfirmation
+      - emailDelivery
       - onboarding
       - passwordReset
       - personalAccessTokens
       - phoneVerification
       - runCancellation
       - schedules
+      - slackDelivery
       - supportAssistant
       - supportWidget
+      - telegramDelivery
       - uploadContentCheck
     EntityKindCounts:
       type: object

@@ -44,6 +44,18 @@
     "schedules": {
       "label": "Schedules",
       "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
+    },
+    "telegramDelivery": {
+      "label": "Send results to Telegram",
+      "help": "Workflows can send a result to the runner's own Telegram bot. The Telegram connector must be on too."
+    },
+    "emailDelivery": {
+      "label": "Send results by email",
+      "help": "Workflows can send a result to the runner's confirmed email address."
+    },
+    "slackDelivery": {
+      "label": "Send results to Slack",
+      "help": "Workflows can send a result to the runner's own Slack webhook. The Slack connector must be on too."
     }
   }
 }

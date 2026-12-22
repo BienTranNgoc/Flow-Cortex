@@ -18,6 +18,9 @@ const ALL_OFF = {
   chat: false,
   drive: false,
   schedules: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
 };
 
 function setup() {

@@ -61,6 +61,17 @@ function renderForm(type: string, options: Options = {}) {
 
 const box = (name: string) => screen.getByRole('textbox', { name });
 
+describe('ParamForm: table.chart', () => {
+  it('names each choice in words and stores the wire value', async () => {
+    const { last, user } = renderForm('table.chart');
+    const type = screen.getByRole('combobox', { name: /Chart type/ });
+
+    await user.selectOptions(type, 'Pie');
+
+    expect(last().value).toMatchObject({ type: 'pie' });
+  });
+});
+
 describe('ParamForm: llm.text', () => {
   it('renders a labelled control per declared field, a textarea for long text', () => {
     renderForm('llm.text');

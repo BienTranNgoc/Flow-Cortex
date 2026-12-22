@@ -46,6 +46,13 @@ public interface WorkflowRunService {
     RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, boolean acknowledgeCost, String requestKey);
 
+    /**
+     * Starts a run that does {@code rerunOf} over again, idempotent per owner by {@code requestKey}: a delivery step
+     * of it knows what the earlier run sent, and repeats that only when the member agreed to.
+     */
+    RunView startRerun(UUID currentUserId, UUID workflowId, String input, boolean acknowledgeCost, String requestKey,
+            RerunOf rerunOf);
+
     /** {@link #startRun(UUID, UUID, String, UUID, String)} without an upload: a workflow whose first step takes text. */
     RunView startRun(UUID currentUserId, UUID workflowId, String input);
 

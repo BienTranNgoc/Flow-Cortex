@@ -31,7 +31,18 @@ final class WorkStepParamSchemas {
         schemas.put(ExportStepExecutor.Format.DOCX.type(), () -> StepParamSchema.closed(fileName(), title()));
         schemas.put(ExportStepExecutor.Format.PDF.type(), () -> StepParamSchema.closed(fileName(), title()));
         schemas.put(ExportStepExecutor.Format.CSV.type(), () -> StepParamSchema.closed(fileName()));
+        schemas.put(TableStepExecutor.COMPUTE, TableStepConfig::computeSchema);
+        schemas.put(TableStepExecutor.CHART, TableStepConfig::chartSchema);
+        schemas.put(DeliveryStepExecutor.TELEGRAM, () -> StepParamSchema.closed(message(),
+                ParamField.bool("attachFile").withDefault(false)));
+        schemas.put(DeliveryStepExecutor.EMAIL, () -> StepParamSchema.closed(
+                ParamField.text("subject").withMaxLength(EmailDeliveryChannel.MAX_SUBJECT), message()));
+        schemas.put(DeliveryStepExecutor.SLACK, () -> StepParamSchema.closed(message()));
         return schemas;
+    }
+
+    private static ParamField message() {
+        return ParamField.text("message").withMaxLength(DeliveryStepExecutor.MAX_MESSAGE);
     }
 
     private static ParamField fileName() {

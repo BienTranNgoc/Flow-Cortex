@@ -49,6 +49,33 @@ const SENTENCE_KEYS: Record<string, string> = {
   export_needs_table: 'workflow.stepError.export_needs_table',
   export_empty: 'workflow.stepError.export_empty',
   export_too_large: 'workflow.stepError.export_too_large',
+  delivery_no_text: 'workflow.stepError.delivery_no_text',
+  delivery_no_file: 'workflow.stepError.delivery_no_file',
+  delivery_file_too_large: 'workflow.stepError.delivery_file_too_large',
+  delivery_unclear: 'workflow.stepError.delivery_unclear',
+  delivery_daily_limit: 'workflow.stepError.delivery_daily_limit',
+  delivery_no_chat: 'workflow.stepError.delivery_no_chat',
+  delivery_email_unverified: 'workflow.stepError.delivery_email_unverified',
+  workflow_call_child_delivery_not_ready:
+    'workflow.stepError.workflow_call_child_delivery_not_ready',
+  table_needs_table: 'workflow.stepError.table_needs_table',
+  table_column_missing: 'workflow.stepError.table_column_missing',
+  table_expression_invalid: 'workflow.stepError.table_expression_invalid',
+  table_not_a_number: 'workflow.stepError.table_not_a_number',
+  table_too_large: 'workflow.stepError.table_too_large',
+};
+
+const DELIVERY_STEP = /\.deliver$/;
+
+/** What a code of any step means for one that sends a message: it may have left before the step was closed. */
+const DELIVERY_KEYS: Record<string, string> = {
+  lease_expired: 'workflow.stepError.delivery_reaped',
+  run_timeout: 'workflow.stepError.delivery_reaped',
+  connector_not_connected: 'workflow.stepError.delivery_not_connected',
+  connector_usage_disabled: 'workflow.stepError.delivery_not_connected',
+  connector_reconnect_needed: 'workflow.stepError.delivery_not_connected',
+  connector_refused: 'workflow.stepError.delivery_refused',
+  connector_turned_off: 'workflow.stepError.delivery_switched_off',
 };
 
 /** One failed check of a text, in the line shape the backend `TextCheck` writes. */
@@ -130,6 +157,20 @@ const MESSAGE_DETAILS: Record<
       return reasons.includes(null) ? null : { reasons: reasons.join('; ') };
     },
   },
+  table_column_missing: {
+    key: 'workflow.stepError.table_column_missing_name',
+    parse: (message) => {
+      const column = /^No column named: ([^]+)$/.exec(message)?.[1];
+      return column ? { column } : null;
+    },
+  },
+  table_not_a_number: {
+    key: 'workflow.stepError.table_not_a_number_cell',
+    parse: (message) => {
+      const [, row, column] = /^Not a number in row (\d+) of column: ([^]+)$/.exec(message) ?? [];
+      return row && column ? { row, column } : null;
+    },
+  },
   speech_too_long: {
     key: 'workflow.stepError.speech_too_long_scene',
     parse: (message, t) => {
@@ -198,6 +239,11 @@ export function stepErrorSentence(
   stepType?: string,
   category?: string,
 ): string {
+  const deliveryKey =
+    code && stepType && DELIVERY_STEP.test(stepType) ? DELIVERY_KEYS[code] : undefined;
+  if (deliveryKey) {
+    return t(deliveryKey);
+  }
   if (code && REAPED_CODES.has(code) && !remote) {
     return t(REAPED_INLINE);
   }

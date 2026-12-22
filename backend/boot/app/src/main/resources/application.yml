@@ -437,6 +437,11 @@ flowcortex:
       api-base-url: https://api.telegram.org
       read-timeout: 8s
       send-timeout: 15s
+    # Off means connecting Slack answers 503 and no message leaves for Slack. hooks.slack.com must also be on the
+    # egress proxy's allowlist.
+    slack:
+      enabled: ${FLOWCORTEX_CONNECTORS_SLACK_ENABLED:false}
+      send-timeout: 15s
     # Off means every Google route and call answers 503 and no request leaves for Google (disconnect and the
     # callback still answer). On needs the client and the redirect URI, or startup fails. *.googleapis.com must
     # stay on the egress proxy's allowlist; drive.readonly is a restricted scope, so a public launch needs Google's
@@ -579,6 +584,13 @@ flowcortex:
     # Workflow schedules: off answers 503 on every schedule route, as no timer fires a schedule yet.
     schedules:
       enabled: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:false}
+    # Delivery steps: a run's result to the member who started it, over their own Telegram bot, confirmed email or
+    # Slack webhook. Off: a workflow with that step answers 503. Telegram and Slack also need their connector switch.
+    delivery:
+      telegram-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_TELEGRAM_ENABLED:false}
+      email-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_ENABLED:false}
+      email-daily-limit: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_DAILY_LIMIT:20}
+      slack-enabled: ${FLOWCORTEX_WORKFLOW_DELIVERY_SLACK_ENABLED:false}
     # A picked-up step must report within this window (a heartbeat every 30 s)
     # or the reaper closes it as lease_expired; the reaper runs every interval.
     lease-seconds: 120

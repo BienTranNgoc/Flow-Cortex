@@ -102,21 +102,21 @@ describe('step list and palette', () => {
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    await within(dialog).findByText('49 step types');
+    await within(dialog).findByText('54 step types');
     await user.type(within(dialog).getByRole('searchbox', { name: 'Search step types' }), 'tts');
 
     expect(within(dialog).getByRole('status')).toHaveTextContent('1 step type');
     expect(typeButtons(dialog).map((button) => button.textContent)).toEqual(['Text to speech']);
   });
 
-  it('lists 20 of 49 types while media is off, with no video op, document reader or export', async () => {
+  it('lists 25 of 54 types while media is off, with no video op, document reader or export', async () => {
     stubBuilderApi({ media: false, steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
 
-    expect(await within(dialog).findByText('20 step types')).toBeInTheDocument();
+    expect(await within(dialog).findByText('25 step types')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Fetch video from a link' })).toBeNull();
     for (const type of ['document.read', 'xlsx.export', 'docx.export', 'pdf.export', 'csv.export']) {
       const name = stepTypeLabel((key, options) => i18n.t(key, options), type);
@@ -133,15 +133,15 @@ describe('step list and palette', () => {
     expect(within(dialog).getByRole('button', { name: 'Generate images' })).toBeInTheDocument();
   });
 
-  it('lists all 49 offered types while only ad video is off', async () => {
+  it('lists all 54 offered types while only ad video is off', async () => {
     stubBuilderApi({ adVideo: false, steps: [{ id: 'a' }] });
     open();
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
 
-    expect(await within(dialog).findByText('49 step types')).toBeInTheDocument();
-    expect(typeButtons(dialog)).toHaveLength(49);
+    expect(await within(dialog).findByText('54 step types')).toBeInTheDocument();
+    expect(typeButtons(dialog)).toHaveLength(54);
   });
 
   it('lists llm.text, image.gen and the 11 file-reading video ops while media is on', async () => {
@@ -150,7 +150,7 @@ describe('step list and palette', () => {
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    await within(dialog).findByText('49 step types');
+    await within(dialog).findByText('54 step types');
     const labels = typeButtons(dialog).map((button) => button.textContent);
 
     expect(labels).toEqual(expect.arrayContaining(['Generate text with AI', 'Generate images']));
@@ -186,7 +186,7 @@ describe('step list and palette', () => {
     const user = userEvent.setup();
 
     const dialog = await openPalette(user);
-    expect(await within(dialog).findByText('49 step types')).toBeInTheDocument();
+    expect(await within(dialog).findByText('54 step types')).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Could not load the step types from the server/),
     ).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('step list and palette', () => {
     await act(async () => {
       release();
     });
-    expect(await within(dialog).findByText('49 step types')).toBeInTheDocument();
+    expect(await within(dialog).findByText('54 step types')).toBeInTheDocument();
   });
 
   it('keeps a media step that is already in the workflow while media is off', async () => {

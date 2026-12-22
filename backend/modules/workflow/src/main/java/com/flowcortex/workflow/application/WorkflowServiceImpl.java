@@ -493,7 +493,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     }
 
     /**
-     * A step that reads a member connector (a connector call, a drive read) runs with the workflow owner's
+     * A step that reads a member connector (a connector call, a drive read, a delivery) runs with the owner's
      * credential, so only the owner may add or edit one; an admin passes {@link WorkflowWriteAccess#lockForWrite} on
      * any workflow but is refused here.
      */

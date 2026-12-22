@@ -44,6 +44,18 @@
     "schedules": {
       "label": "Lịch chạy",
       "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
+    },
+    "telegramDelivery": {
+      "label": "Gửi kết quả qua Telegram",
+      "help": "Quy trình có thể gửi kết quả tới bot Telegram của người chạy. Cần bật cả kết nối Telegram."
+    },
+    "emailDelivery": {
+      "label": "Gửi kết quả qua email",
+      "help": "Quy trình có thể gửi kết quả tới email đã xác nhận của người chạy."
+    },
+    "slackDelivery": {
+      "label": "Gửi kết quả qua Slack",
+      "help": "Quy trình có thể gửi kết quả tới webhook Slack của người chạy. Cần bật cả kết nối Slack."
     }
   }
 }

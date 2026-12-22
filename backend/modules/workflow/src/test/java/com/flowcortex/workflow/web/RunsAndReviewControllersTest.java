@@ -144,13 +144,13 @@ class RunsAndReviewControllersTest {
         when(regen.regenerate(userId, runId, stepId, 0)).thenReturn(rich);
         assertThat(controller.regenerateChild(jwt, runId, stepId, 0).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        when(resumption.retryRun(userId, runId, null, false)).thenReturn(rich);
+        when(resumption.retryRun(userId, runId, null, false, false)).thenReturn(rich);
         assertThat(controller.retryRun(jwt, runId, null).getStatusCode()).isEqualTo(HttpStatus.OK);
-        when(resumption.retryRun(userId, runId, 2, true)).thenReturn(rich);
-        assertThat(controller.retryRun(jwt, runId, new RetryRunRequest(2, true)).getStatusCode())
+        when(resumption.retryRun(userId, runId, 2, true, false)).thenReturn(rich);
+        assertThat(controller.retryRun(jwt, runId, new RetryRunRequest(2, true, null)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
-        when(resumption.retryRun(userId, runId, 1, false)).thenReturn(rich);
-        assertThat(controller.retryRun(jwt, runId, new RetryRunRequest(1, false)).getStatusCode())
+        when(resumption.retryRun(userId, runId, 1, false, true)).thenReturn(rich);
+        assertThat(controller.retryRun(jwt, runId, new RetryRunRequest(1, false, true)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 
         RunInputView inputView = new RunInputView("img", "image", "image/png", "https://secret/1", now);

@@ -2,6 +2,7 @@ package com.flowcortex.workflow.application;
 
 import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.workflow.api.RerunOf;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowRun;
@@ -10,9 +11,14 @@ import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
 import io.micrometer.tracing.Tracer;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -27,22 +33,27 @@ class RunCreation {
 
     /**
      * A run to create; the parent fields are null (and {@code callDepth} 0) for a run a member started, and
-     * {@code requestKey} is null for a child run.
+     * {@code requestKey} is null for a child run. {@code rerunOf} is null for a run that repeats no earlier one.
      */
     record NewRun(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
             String optionsJson, String stepInputJson, List<MediaAssetInput> copies, UUID parentRunId,
-            UUID parentStepId, Short parentStepAttempt, short callDepth, String requestKey) {
+            UUID parentStepId, Short parentStepAttempt, short callDepth, String requestKey, RerunOf rerunOf) {
 
         static NewRun started(UUID runId, UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, String stepInputJson, List<MediaAssetInput> copies, String requestKey) {
             return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies, null,
-                    null, null, (short) 0, requestKey);
+                    null, null, (short) 0, requestKey, null);
+        }
+
+        NewRun repeating(RerunOf earlier) {
+            return new NewRun(runId, workflowId, ownerId, steps, input, optionsJson, stepInputJson, copies,
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, requestKey, earlier);
         }
 
         static NewRun child(UUID workflowId, UUID ownerId, List<WorkflowStep> steps, String input,
                 String optionsJson, UUID parentRunId, UUID parentStepId, short parentStepAttempt, short callDepth) {
             return new NewRun(UUID.randomUUID(), workflowId, ownerId, steps, input, optionsJson, null, List.of(),
-                    parentRunId, parentStepId, parentStepAttempt, callDepth, null);
+                    parentRunId, parentStepId, parentStepAttempt, callDepth, null, null);
         }
     }
 
@@ -75,6 +86,7 @@ class RunCreation {
         StepExecutorRegistry steps = registry.getObject();
         String traceId = CurrentTrace.idFor(tracer.getIfAvailable(() -> Tracer.NOOP));
         return transactionTemplate.execute(status -> {
+            Map<String, Deque<RunStep>> earlier = deliveriesOfEarlierRun(newRun);
             WorkflowRun run = workflowRunRepository.save(toRun(newRun).withTraceId(traceId));
             if (!newRun.copies().isEmpty()) {
                 mediaJobs.bindRunInputs(run.getId(), newRun.copies());
@@ -88,14 +100,16 @@ class RunCreation {
             for (int index = 0; index < newRun.steps().size(); index++) {
                 WorkflowStep stepDef = newRun.steps().get(index);
                 String stepInput = steps.snapshotsUpload(types, index) ? newRun.stepInputJson() : null;
-                runSteps.add(new RunStep(
+                RunStep step = new RunStep(
                         UUID.randomUUID(),
                         run.getId(),
                         stepDef.getStepOrder(),
                         stepDef.getType(),
                         stepInput,
                         stepDef.getConfig(),
-                        StepReferences.canonicalize(stepDef.getInputRef(), referenceSteps)));
+                        StepReferences.canonicalize(stepDef.getInputRef(), referenceSteps));
+                Deque<RunStep> sameType = earlier.get(stepDef.getType());
+                runSteps.add(sameType == null || sameType.isEmpty() ? step : step.repeating(sameType.poll()));
             }
             runSteps = runStepRepository.saveAll(runSteps);
             runUpdates.touched(run.getId());
@@ -108,10 +122,32 @@ class RunCreation {
         });
     }
 
+    /**
+     * The steps, by type and in step order, of the run this one does over again, that sent a message or called a
+     * workflow that may have: the run named by {@code rerunOf}, or the last one the same calling step started.
+     * shortcut: the n-th step of a type is taken for the n-th of that type, so a workflow whose steps of one type
+     * were reordered between the two runs pairs them wrongly; store the definition step's id on run_step then.
+     */
+    private Map<String, Deque<RunStep>> deliveriesOfEarlierRun(NewRun newRun) {
+        if (newRun.steps().stream().noneMatch(step -> DeliveryRepeats.mayDeliver(step.getType()))) {
+            return Map.of();
+        }
+        Optional<UUID> earlierRun = Optional.empty();
+        if (newRun.rerunOf() != null) {
+            earlierRun = Optional.of(newRun.rerunOf().runId());
+        } else if (newRun.parentStepId() != null) {
+            earlierRun = workflowRunRepository.findLatestCalledBy(newRun.parentStepId(), newRun.workflowId());
+        }
+        return earlierRun.map(runStepRepository::findByRunIdOrderByStepOrderAsc).orElse(List.of()).stream()
+                .filter(step -> DeliveryRepeats.mayDeliver(step.getType()))
+                .collect(Collectors.groupingBy(RunStep::getType, Collectors.toCollection(ArrayDeque::new)));
+    }
+
     private static WorkflowRun toRun(NewRun newRun) {
         if (newRun.parentRunId() == null) {
             return new WorkflowRun(newRun.runId(), newRun.workflowId(), newRun.ownerId(), newRun.input(),
-                    newRun.optionsJson(), Instant.now(), newRun.requestKey());
+                    newRun.optionsJson(), Instant.now(), newRun.requestKey())
+                    .withRepeatConfirmedAt(newRun.rerunOf() == null ? null : newRun.rerunOf().repeatConfirmedAt());
         }
         return WorkflowRun.child(newRun.runId(), newRun.workflowId(), newRun.ownerId(), newRun.input(),
                 newRun.optionsJson(), Instant.now(), newRun.parentRunId(), newRun.parentStepId(),

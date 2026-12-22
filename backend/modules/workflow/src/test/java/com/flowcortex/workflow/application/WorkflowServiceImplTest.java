@@ -536,6 +536,28 @@ class WorkflowServiceImplTest {
     }
 
     @Test
+    void anAdminCannotAddOrEditADeliveryStepOnAnotherMembersWorkflow() {
+        WorkflowServiceImpl connectorService = serviceKnowingConnectorCalls();
+        Caller admin = Caller.admin(CLEO);
+        Workflow workflow = stored(published(ANA, true));
+
+        for (String type : List.of("telegram.deliver", "slack.deliver", "email.deliver")) {
+            WorkflowStep send = new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Send", type, null,
+                    null);
+            when(workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(List.of(send));
+            when(workflowStepRepository.findById(send.getId())).thenReturn(Optional.of(send));
+
+            assertThatThrownBy(() -> connectorService.addStep(admin, workflow.getId(),
+                    new NewStep("Send", type, null, "{\"message\":\"Any text\"}")))
+                    .as(type).satisfies(e -> assertStatus(e, HttpStatus.FORBIDDEN));
+            assertThatThrownBy(() -> connectorService.updateStep(admin, workflow.getId(), send.getId(),
+                    new StepEdit(null, "{\"message\":\"Any text\"}", null)))
+                    .as(type).satisfies(e -> assertStatus(e, HttpStatus.FORBIDDEN));
+        }
+        verify(workflowStepRepository, never()).save(any());
+    }
+
+    @Test
     void anAdminStillEditsOtherStepsAndDeletesOrReordersAConnectorCallStepOfAnotherMember() {
         WorkflowServiceImpl connectorService = serviceKnowingConnectorCalls();
         Caller admin = Caller.admin(CLEO);

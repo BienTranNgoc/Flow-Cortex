@@ -63,6 +63,10 @@ public class BatchRun {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** When the member agreed that a retry batch sends again what its parent's runs sent; {@code null} for never. */
+    @Column(name = "repeat_confirmed_at", updatable = false)
+    private Instant repeatConfirmedAt;
+
     @Column(name = "finished_at", updatable = false)
     private Instant finishedAt;
 
@@ -86,6 +90,16 @@ public class BatchRun {
         this.status = RUNNING;
         this.totalRows = totalRows;
         this.createdAt = createdAt;
+    }
+
+    /** Stores the member's agreement on a batch that is not stored yet; {@code null} records none. */
+    public BatchRun withRepeatConfirmedAt(Instant confirmedAt) {
+        this.repeatConfirmedAt = confirmedAt;
+        return this;
+    }
+
+    public Instant getRepeatConfirmedAt() {
+        return repeatConfirmedAt;
     }
 
     public UUID getId() {

@@ -82,6 +82,8 @@
     "notFinished": "A batch can be retried once it has finished.",
     "alreadyRetried": "This batch was already retried.",
     "openRetry": "Open the retry batch",
+    "repeat": "Some failed rows already sent a message, or may have. Retrying sends those messages again.",
+    "sendAgain": "Send them again",
     "noFailedRows": "This batch has no failed rows left to retry.",
     "failed": "Something went wrong. Try again.",
     "retry": "Retry",

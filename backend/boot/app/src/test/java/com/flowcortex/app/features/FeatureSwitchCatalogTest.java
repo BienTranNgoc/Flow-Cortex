@@ -110,7 +110,10 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("onboarding", "flowcortex.onboarding.enabled", true),
                 Arguments.of("chat", "flowcortex.chat.enabled", true),
                 Arguments.of("drive", "flowcortex.spaces.enabled", true),
-                Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true));
+                Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true),
+                Arguments.of("telegramDelivery", "flowcortex.workflow.delivery.telegram-enabled", true),
+                Arguments.of("emailDelivery", "flowcortex.workflow.delivery.email-enabled", true),
+                Arguments.of("slackDelivery", "flowcortex.workflow.delivery.slack-enabled", true));
     }
 
     @ParameterizedTest

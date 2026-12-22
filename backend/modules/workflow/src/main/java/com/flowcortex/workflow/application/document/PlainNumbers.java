@@ -17,10 +17,15 @@ public final class PlainNumbers {
 
     /** The plain digits of a decimal; 0 for any other node, which is never longer in plain digits than in JSON. */
     static long digits(JsonNode node) {
-        if (!node.isBigDecimal()) {
-            return 0;
-        }
-        BigDecimal number = node.decimalValue();
+        return node.isBigDecimal() ? digits(node.decimalValue()) : 0;
+    }
+
+    /** Whether {@code number} passes {@link #MAX_DIGITS}. */
+    public static boolean isLong(BigDecimal number) {
+        return digits(number) > MAX_DIGITS;
+    }
+
+    private static long digits(BigDecimal number) {
         long precision = number.precision();
         long scale = number.scale();
         return Math.max(precision, Math.max(precision - scale, scale));

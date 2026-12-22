@@ -319,6 +319,28 @@ class WorkflowCallStepExecutorTest {
         assertFails(contextFor(childWorkflowId), "workflow_call_child_connector_not_owner");
     }
 
+    /** The runner owns the called workflow, but its input is what the author of the calling one wrote. */
+    @Test
+    void anotherMembersWorkflowCannotReachTheRunnersOwnDeliveryStep() {
+        parentAtDepth(0, null);
+        Workflow own = new Workflow(childWorkflowId, owner, "My alerts", true);
+        List<WorkflowStep> send = List.of(new WorkflowStep(UUID.randomUUID(), childWorkflowId, (short) 1, "Send",
+                "slack.deliver", null));
+        when(workflows.findVisibleTo(childWorkflowId, owner)).thenReturn(Optional.of(own));
+        when(served.stepsFor(own, owner)).thenReturn(send);
+        when(registry.isAvailable(any(), any())).thenReturn(true);
+        when(mediaJobs.isEnabled()).thenReturn(true);
+        when(workflows.findById(parentWorkflowId))
+                .thenReturn(Optional.of(new Workflow(parentWorkflowId, UUID.randomUUID(), "Public", true)));
+
+        assertFails(contextFor(childWorkflowId), "workflow_call_child_connector_not_owner");
+
+        when(workflows.findById(parentWorkflowId))
+                .thenReturn(Optional.of(new Workflow(parentWorkflowId, owner, "Mine", true)));
+        executor(true).execute(contextFor(childWorkflowId));
+        verify(creation).create(any());
+    }
+
     @Test
     void aChildWithASwitchedOffCapabilityFailsChildCapabilityOffAndCreatesNothing() {
         parentAtDepth(0, null);

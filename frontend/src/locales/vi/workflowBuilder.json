@@ -25,6 +25,19 @@
     "csv": {
       "export": "Xuất ra CSV"
     },
+    "telegram": {
+      "deliver": "Gửi tới Telegram của tôi"
+    },
+    "email": {
+      "deliver": "Gửi tới email của tôi"
+    },
+    "slack": {
+      "deliver": "Gửi tới Slack của tôi"
+    },
+    "table": {
+      "compute": "Sắp xếp, lọc và tính tổng bảng",
+      "chart": "Vẽ biểu đồ"
+    },
     "iterate": "Lặp cho từng mục",
     "workflow": {
       "call": "Chạy quy trình khác"
@@ -529,6 +542,74 @@
     "byType": {
       "fetch_video": {
         "url": "Liên kết video"
+      },
+      "telegram": {
+        "deliver": {
+          "message": "Tin nhắn (để trống = đầu vào của bước này)",
+          "attachFile": "Đính kèm tệp của bước gần nhất phía trước"
+        }
+      },
+      "email": {
+        "deliver": {
+          "subject": "Tiêu đề thư",
+          "message": "Nội dung (để trống = đầu vào của bước này)"
+        }
+      },
+      "slack": {
+        "deliver": {
+          "message": "Tin nhắn (để trống = đầu vào của bước này)"
+        }
+      },
+      "table": {
+        "compute": {
+          "filters": "Chỉ giữ hàng thỏa mãn (mọi điều kiện)",
+          "column": "Cột",
+          "op": "Điều kiện",
+          "value": "Giá trị",
+          "computed": "Cột tính toán",
+          "name": "Tên cột mới",
+          "expression": "Công thức, ví dụ [Giá] * [Số lượng]",
+          "groupBy": "Nhóm theo các cột",
+          "aggregates": "Số tổng hợp của mỗi nhóm",
+          "fn": "Phép tổng hợp",
+          "as": "Tên cột tổng hợp",
+          "sort": "Sắp xếp theo",
+          "direction": "Chiều sắp xếp",
+          "limit": "Giữ tối đa số hàng này"
+        },
+        "chart": {
+          "type": "Loại biểu đồ",
+          "title": "Tiêu đề biểu đồ",
+          "label": "Cột chứa nhãn",
+          "values": "Các cột chứa số liệu"
+        }
+      }
+    }
+  },
+  "paramChoices": {
+    "table": {
+      "compute": {
+        "eq": "bằng",
+        "neq": "khác",
+        "gt": "lớn hơn",
+        "gte": "từ mức này trở lên",
+        "lt": "nhỏ hơn",
+        "lte": "từ mức này trở xuống",
+        "contains": "có chứa chữ",
+        "empty": "đang trống",
+        "not_empty": "không trống",
+        "sum": "Tổng",
+        "average": "Trung bình",
+        "count": "Số lượng",
+        "min": "Nhỏ nhất",
+        "max": "Lớn nhất",
+        "asc": "Nhỏ đến lớn",
+        "desc": "Lớn đến nhỏ"
+      },
+      "chart": {
+        "bar": "Cột",
+        "line": "Đường",
+        "pie": "Tròn"
       }
     }
   },
@@ -557,6 +638,7 @@
   "form": {
     "settings": "Cài đặt",
     "noSettings": "Bước này không có cài đặt.",
+    "deliveryOwnRuns": "Bước này gửi cho bạn và chỉ hoạt động trong lượt chạy do chính bạn bắt đầu. Người khác không chạy được quy trình có bước này.",
     "required": "Bắt buộc",
     "remove": "Xóa",
     "removeSetting": "Xóa {{key}}",

@@ -162,6 +162,15 @@
   --auth-progress-to: #e25c3a;
   --auth-progress-on: #3a1503;
 
+  /* Series colours of a result chart, and the ink of a number drawn on them. */
+  --chart-1: #1d4ed8;
+  --chart-2: #b45309;
+  --chart-3: #166534;
+  --chart-4: #7c3aed;
+  --chart-5: #0e7490;
+  --chart-6: #be123c;
+  --chart-on: #ffffff;
+
   /* Typography */
   --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
   --fs-xs: 0.75rem;
@@ -204,6 +213,14 @@
   --input-border: #687886;
   --input-border-hover: #81919e;
   --edge: var(--input-border);
+
+  --chart-1: #60a5fa;
+  --chart-2: #f59e0b;
+  --chart-3: #4ade80;
+  --chart-4: #c084fc;
+  --chart-5: #22d3ee;
+  --chart-6: #fb7185;
+  --chart-on: #061016;
 
   --primary: #35e5e0;
   --primary-foreground: #061016;

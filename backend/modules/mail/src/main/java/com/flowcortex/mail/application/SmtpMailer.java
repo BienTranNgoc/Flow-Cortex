@@ -56,6 +56,11 @@ class SmtpMailer implements Mailer {
         return deliver(mail, mail == null || mail.key() == null ? null : mail.key().category());
     }
 
+    @Override
+    public boolean available() {
+        return transport.getIfAvailable() != null;
+    }
+
     /**
      * The send pipeline with the category as a parameter, so the care and promotional paths can be driven
      * before the catalog holds a key of those categories.

@@ -12,7 +12,8 @@
  * purpose for the dub steps) and through its {@code image} port (the {@code image.gen} step), on the connector module only through its {@code api} port (to call a
  * member's saved HTTP connector), on the settings module only through its {@code api} port (the run
  * cancellation switch), on the notification module only through its {@code api} port (the bell for a
- * paused or unstarted scheduled run), plus the shared libraries.
+ * paused or unstarted scheduled run), on the mail module only through its {@code api} port (the email
+ * delivery step), plus the shared libraries.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Workflow",
@@ -27,6 +28,7 @@
                 "connector :: api",
                 "settings :: api",
                 "notification :: api",
+                "mail :: api",
                 "cvcheck :: api",
                 "shared :: web",
                 "shared :: security",
