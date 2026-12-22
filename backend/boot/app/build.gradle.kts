@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":modules:notification"))
     implementation(project(":modules:mail"))
     implementation(project(":modules:trash"))
+    implementation(project(":modules:community"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
     implementation(project(":shared:ratelimit"))

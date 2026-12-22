@@ -32,6 +32,10 @@
       "label": "In-app notifications",
       "description": "Show updates in the bell and on the notifications page."
     },
+    "newFollower": {
+      "label": "New followers",
+      "description": "Tell me in the app when a member follows me. Needs in-app notifications on."
+    },
     "careEmail": {
       "label": "Tips and reminders by email",
       "description": "Occasional help to get the most out of Nodi."

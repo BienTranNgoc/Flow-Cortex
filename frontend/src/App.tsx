@@ -23,6 +23,9 @@ import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
+import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
+import { MemberPage } from './features/community/MemberPage';
+import { VisitorFrame } from './features/community/VisitorFrame';
 import { ConfirmEmailPage } from './features/auth/ConfirmEmailPage';
 import { EmailUnsubscribePage } from './features/auth/EmailUnsubscribePage';
 import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
@@ -206,16 +209,18 @@ export function App() {
           </Route>
           <Route
             element={
-              <RequireAuth>
-                <PasswordSetupGate>
-                  <PendingDeletionGate>
-                    <PhoneGate>
-                      <Layout />
-                      <OnboardingFlowWhenOn />
-                    </PhoneGate>
-                  </PendingDeletionGate>
-                </PasswordSetupGate>
-              </RequireAuth>
+              <VisitorFrame>
+                <RequireAuth>
+                  <PasswordSetupGate>
+                    <PendingDeletionGate>
+                      <PhoneGate>
+                        <Layout />
+                        <OnboardingFlowWhenOn />
+                      </PhoneGate>
+                    </PendingDeletionGate>
+                  </PasswordSetupGate>
+                </RequireAuth>
+              </VisitorFrame>
             }
           >
             <Route element={<ContainedOutlet />}>
@@ -269,6 +274,14 @@ export function App() {
                   <DriveFeatureGate>
                     <DrivePage />
                   </DriveFeatureGate>
+                }
+              />
+              <Route
+                path="u/:username"
+                element={
+                  <CommunityFeatureGate>
+                    <MemberPage />
+                  </CommunityFeatureGate>
                 }
               />
               <Route path="docs" element={<DocsPage />} />

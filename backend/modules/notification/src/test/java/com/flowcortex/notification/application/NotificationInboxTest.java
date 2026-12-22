@@ -8,7 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.notification.api.GroupedNotification;
 import com.flowcortex.notification.api.NotificationRequested;
+import com.flowcortex.notification.api.NotificationTypes;
 import com.flowcortex.notification.infrastructure.NotificationRepository;
 import com.flowcortex.user.api.UserActivatedEvent;
 import com.flowcortex.user.api.UserDirectory;
@@ -93,6 +95,37 @@ class NotificationInboxTest {
         inbox.on(request);
 
         verify(repository, never()).insert(any(), any());
+    }
+
+    @Test
+    void aGrownGroupIsStoredAndSignalledAndAnOldOneIsNot() {
+        GroupedNotification grown = new GroupedNotification(request, 3);
+        GroupedNotification late = new GroupedNotification(request, 2);
+        memberExists(true);
+        when(repository.inAppEnabled(member)).thenReturn(true);
+        when(repository.upsertGroup(grown, NOW)).thenReturn(1);
+        when(repository.upsertGroup(late, NOW)).thenReturn(0);
+
+        inbox.on(grown);
+        inbox.on(late);
+
+        verify(signals).changed(member);
+        verify(repository).trim(member, Audience.MEMBER, 3);
+    }
+
+    @Test
+    void theNewFollowerChoiceStopsOnlyThatType() {
+        NotificationRequested follower = NotificationRequested.of(member, NotificationTypes.NEW_FOLLOWER,
+                "notification.newFollower.one.title");
+        memberExists(true);
+        when(repository.inAppEnabled(member)).thenReturn(true);
+        when(repository.newFollowerEnabled(member)).thenReturn(false);
+
+        inbox.on(new GroupedNotification(follower, 1));
+        inbox.on(request);
+
+        verify(repository, never()).upsertGroup(any(), any());
+        verify(repository).insert(request, NOW);
     }
 
     @Test

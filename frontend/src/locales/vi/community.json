@@ -1,0 +1,83 @@
+{
+  "page": {
+    "loading": "Đang tải hồ sơ…",
+    "failed": "Không tải được hồ sơ này.",
+    "missingTitle": "Không tìm thấy hồ sơ",
+    "missing": "Hồ sơ này không tồn tại hoặc không hiển thị với bạn.",
+    "home": "Về trang chủ",
+    "offTitle": "Trang hồ sơ của bạn đang tắt",
+    "off": "Chưa ai khác xem được trang này. Hãy bật trong cài đặt hồ sơ.",
+    "settings": "Mở cài đặt hồ sơ",
+    "joined": "Tham gia {{month}}",
+    "followsYou": "Đang theo dõi bạn",
+    "sections": "Các mục của hồ sơ",
+    "follow": "Theo dõi",
+    "unfollow": "Bỏ theo dõi",
+    "signIn": "Đăng nhập",
+    "signInToFollow": "Đăng nhập để theo dõi"
+  },
+  "section": {
+    "workflows": {
+      "label": "Quy trình đã xuất bản",
+      "counted_one": "{{shown}} quy trình đã xuất bản",
+      "counted_other": "{{shown}} quy trình đã xuất bản",
+      "empty": "Chưa có quy trình nào được xuất bản."
+    },
+    "followers": {
+      "label": "Người theo dõi",
+      "counted_one": "{{shown}} người theo dõi",
+      "counted_other": "{{shown}} người theo dõi",
+      "empty": "Chưa có người theo dõi nào để hiển thị."
+    },
+    "following": {
+      "label": "Đang theo dõi",
+      "counted_one": "{{shown}} đang theo dõi",
+      "counted_other": "{{shown}} đang theo dõi",
+      "empty": "Chưa theo dõi ai mà bạn xem được."
+    }
+  },
+  "list": {
+    "loading": "Đang tải…",
+    "failed": "Không tải được danh sách.",
+    "more": "Tải thêm",
+    "you": "Bạn",
+    "following": "Bạn đang theo dõi"
+  },
+  "block": {
+    "action": "Chặn",
+    "title": "Chặn {{name}}",
+    "message": "Hai bên ngừng theo dõi nhau và không xem được hồ sơ của nhau. Người đó không được báo.",
+    "confirm": "Chặn",
+    "blocking": "Đang chặn…",
+    "doneTitle": "Bạn đã chặn {{name}}",
+    "done": "Bạn có thể bỏ chặn tại đây hoặc sau này trong cài đặt hồ sơ.",
+    "undo": "Bỏ chặn",
+    "unblock": "Bỏ chặn",
+    "unblockName": "Bỏ chặn {{name}}"
+  },
+  "settings": {
+    "title": "Trang công khai của bạn",
+    "hint": "Trang tắt cho đến khi bạn bật. Trang hiện tên, ảnh, giới thiệu, tháng tham gia và các quy trình đã xuất bản. Email và số điện thoại không bao giờ hiện.",
+    "loadFailed": "Không tải được cài đặt trang của bạn.",
+    "enabled": "Bật trang của tôi",
+    "address": "Địa chỉ trang của bạn là {{address}}",
+    "usernameFirst": "Hãy chọn tên người dùng ở trên trước. Đó là địa chỉ của trang.",
+    "visitors": "Cho người chưa đăng nhập xem",
+    "visitorsHint": "Chỉ có tác dụng khi “Ai xem được hồ sơ của bạn” là mọi người.",
+    "bio": "Giới thiệu",
+    "bioHint": "Văn bản thường, tối đa {{max}} ký tự.",
+    "save": "Lưu cài đặt trang",
+    "saving": "Đang lưu…",
+    "saved": "✓ Đã lưu cài đặt trang",
+    "view": "Xem trang của tôi",
+    "blockedTitle": "Những người bạn đã chặn",
+    "blockedEmpty": "Bạn chưa chặn ai."
+  },
+  "privacy": {
+    "hint": "Các lựa chọn này quyết định ai xem được từng phần của trang khi trang đang bật.",
+    "profile": "Với “Người theo dõi”, chỉ những người đang theo dõi bạn mở được trang, người mới không tìm thấy.",
+    "activity": "Ai mở được danh sách người theo dõi và đang theo dõi. Hai danh sách này đóng khi bạn ẩn số liệu.",
+    "message": "Chưa có tác dụng: thành viên chưa nhắn tin được cho nhau.",
+    "stats": "Số người theo dõi, số người bạn theo dõi và số quy trình đã xuất bản."
+  }
+}

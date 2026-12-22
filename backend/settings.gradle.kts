@@ -29,6 +29,7 @@ include(
     ":modules:notification",
     ":modules:trend",
     ":modules:trash",
+    ":modules:community",
     ":shared:web",
     ":shared:security",
     ":shared:ratelimit",

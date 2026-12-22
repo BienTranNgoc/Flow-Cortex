@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The member's three choices: the in-app flag is stored here, the two email switches are the mail lists. */
+/** The member's choices: the in-app and new-follower flags are stored here, the two email switches are the mail lists. */
 @Service
 @Transactional
 class PreferencesService {
@@ -24,20 +24,23 @@ class PreferencesService {
     }
 
     /** The member's choices; every one is on until changed. */
-    record Preferences(boolean inApp, boolean careEmail, boolean marketingEmail) {
+    record Preferences(boolean inApp, boolean careEmail, boolean marketingEmail, boolean newFollower) {
     }
 
     @Transactional(readOnly = true)
     Preferences get(UUID userId) {
         return new Preferences(repository.inApp(userId),
                 subscriptions.subscribed(userId, MailCategory.CARE),
-                subscriptions.subscribed(userId, MailCategory.PROMOTIONAL));
+                subscriptions.subscribed(userId, MailCategory.PROMOTIONAL), repository.newFollower(userId));
     }
 
     /** Applies the choices the patch names in one transaction and returns the full set. */
     Preferences update(UUID userId, PreferencePatch patch) {
         if (patch.inApp() != null) {
             repository.setInApp(userId, patch.inApp(), Instant.now(clock));
+        }
+        if (patch.newFollower() != null) {
+            repository.setNewFollower(userId, patch.newFollower(), Instant.now(clock));
         }
         if (patch.careEmail() != null) {
             subscriptions.setSubscribed(userId, MailCategory.CARE, patch.careEmail());

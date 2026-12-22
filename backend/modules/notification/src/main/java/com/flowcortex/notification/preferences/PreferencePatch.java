@@ -4,9 +4,9 @@ import java.util.Map;
 
 /**
  * The choices a PATCH sets; a null component is one the request did not name. The body is read as a
- * plain map because a typed body would silently ignore a field outside the three.
+ * plain map because a typed body would silently ignore a field outside the four.
  */
-record PreferencePatch(Boolean inApp, Boolean careEmail, Boolean marketingEmail) {
+record PreferencePatch(Boolean inApp, Boolean careEmail, Boolean marketingEmail, Boolean newFollower) {
 
     static final String BODY = "body";
 
@@ -21,6 +21,7 @@ record PreferencePatch(Boolean inApp, Boolean careEmail, Boolean marketingEmail)
         Boolean inApp = null;
         Boolean careEmail = null;
         Boolean marketingEmail = null;
+        Boolean newFollower = null;
         for (Map.Entry<String, Object> entry : body.entrySet()) {
             if (!(entry.getValue() instanceof Boolean value)) {
                 return refused(entry.getKey());
@@ -29,12 +30,13 @@ record PreferencePatch(Boolean inApp, Boolean careEmail, Boolean marketingEmail)
                 case "inApp" -> inApp = value;
                 case "careEmail" -> careEmail = value;
                 case "marketingEmail" -> marketingEmail = value;
+                case "newFollower" -> newFollower = value;
                 default -> {
                     return refused(entry.getKey());
                 }
             }
         }
-        return new Parsed(new PreferencePatch(inApp, careEmail, marketingEmail), null);
+        return new Parsed(new PreferencePatch(inApp, careEmail, marketingEmail, newFollower), null);
     }
 
     private static Parsed refused(String field) {

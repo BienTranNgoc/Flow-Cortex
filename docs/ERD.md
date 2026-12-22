@@ -1099,6 +1099,44 @@ erDiagram
 
 Hai bảng không có khóa ngoại: dòng sử dụng còn lại sau khi hội thoại bị xóa. Không có dòng `llm_slot_chain` nghĩa là chat dùng mô hình mặc định.
 
+## Cộng đồng (`V2026.12.23.500` – `V2026.12.23.501`)
+
+```mermaid
+erDiagram
+  app_user ||--o| community_profile : "bật trang"
+  app_user ||--o{ community_follow : "theo dõi"
+  app_user ||--o{ community_block : "chặn"
+  app_user ||--o{ community_follow_notice : "được báo"
+  community_profile {
+    uuid user_id PK, FK
+    boolean enabled "DEFAULT false"
+    boolean open_to_visitors "DEFAULT false"
+    varchar bio "varchar(300), DEFAULT ''"
+    timestamptz updated_at
+  }
+  community_follow {
+    uuid id PK
+    uuid follower_id FK "UNIQUE (follower_id, member_id), CHECK khác member_id"
+    uuid member_id FK
+    timestamptz created_at
+  }
+  community_block {
+    uuid id PK
+    uuid blocker_id FK "UNIQUE (blocker_id, blocked_id), CHECK khác blocked_id"
+    uuid blocked_id FK
+    varchar username "bản chụp lúc chặn"
+    text name "bản chụp lúc chặn"
+    timestamptz created_at
+  }
+  community_follow_notice {
+    uuid member_id PK, FK
+    uuid follower_id PK, FK
+    date day "ngày gần nhất đã báo cặp này"
+  }
+```
+
+Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true).
+
 ## Các bảng dự kiến
 
 | Bảng | Mục đích | Hạng mục triển khai |
