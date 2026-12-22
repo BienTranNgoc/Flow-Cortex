@@ -18,6 +18,7 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Thử lại và chạy tiếp lượt chạy](features/run-resume/README.md) — bước lỗi có Thử lại, Đặt lại và Thực thi; lượt chạy đã kết thúc có Thử lại lượt chạy từ một bước. Backend kiểm tra số dư tín dụng trước khi thử lại hoặc thực thi một bước, và mỗi từ chối 404 hoặc 409 mang một `code` máy đọc được.
 - [Lược đồ tham số của bước workflow](features/workflow-step-params/README.md) — `GET /api/v1/step-types` công bố tham số, model, tier và bảng giá của từng loại bước (39 loại, 7 lược đồ khai báo); backend kiểm tra tham số và ghim model hoặc tier khi lưu bước, khóa loại của bước đã lưu, và admin đặt tier cho dòng model. `llm.text` đã định tuyến theo ghim; các loại bước cũ vẫn giữ nguyên.
 - [Bước sinh văn bản `llm.text` và định tuyến ghim](features/llm-text/README.md) — bước `llm.text` chạy inline trên `Pool.PROVIDER` ở chế độ `text` hoặc `json`, định tuyến xác định qua `ModelCatalog` (`model` > `tier` > mặc định) và tính phí kết hợp (kiểm tra số dư theo `TextPrices` trước khi chạy, trừ credit theo token thực tế trong giao dịch hoàn tất bước).
+- [Mô hình chat và sổ sử dụng](features/chat-models/README.md) — quản trị viên chọn và xếp thứ tự mô hình cho chat của thành viên; mỗi lượt chat ghi mô hình, token, chi phí và kết cục vào `chat_turn_usage`.
 
 ## Danh mục mở rộng
 

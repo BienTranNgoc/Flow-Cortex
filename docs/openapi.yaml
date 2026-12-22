@@ -1820,6 +1820,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/ai/chat-chain:
+    get:
+      tags:
+      - admin-ai-chat-chain-controller
+      operationId: getAdminAiChatChain
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChain"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - admin-ai-chat-chain-controller
+      operationId: replaceAdminAiChatChain
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceChatChainRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatChain"
+        "400":
+          description: validation-failed (errors)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/ai/capabilities/{capability}:
     get:
       tags:
@@ -16696,6 +16755,65 @@ components:
       - supportsAudio
       - supportsVision
       - updatedAt
+    ReplaceChatChainRequest:
+      type: object
+      properties:
+        models:
+          type: array
+          items:
+            type: string
+            maxLength: 128
+            minLength: 0
+          maxItems: 5
+          minItems: 0
+      required:
+      - models
+    ChatChain:
+      type: object
+      properties:
+        slot:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+        defaultModel:
+          type: string
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatChainCandidate"
+        updatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - candidates
+      - defaultModel
+      - models
+      - slot
+    ChatChainCandidate:
+      type: object
+      properties:
+        modelKey:
+          type: string
+        providerKey:
+          type: string
+        adapterStatus:
+          type: string
+          enum:
+          - PROVIDER_NOT_REGISTERED
+          - PROVIDER_NOT_CONFIGURED
+          - MODEL_NOT_ACCEPTED
+          - READY
+        active:
+          type: boolean
+      required:
+      - active
+      - adapterStatus
+      - modelKey
+      - providerKey
     CatalogCapabilityRequest:
       type: object
       properties:

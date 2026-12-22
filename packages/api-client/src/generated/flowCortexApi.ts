@@ -1169,6 +1169,42 @@ export interface AiModel {
   updatedAt: string;
 }
 
+export interface ReplaceChatChainRequest {
+  /**
+   * @minItems 0
+   * @maxItems 5
+   * @items.minLength 0
+   * @items.maxLength 128
+   */
+  models: string[];
+}
+
+export type ChatChainCandidateAdapterStatus =
+  (typeof ChatChainCandidateAdapterStatus)[keyof typeof ChatChainCandidateAdapterStatus];
+
+export const ChatChainCandidateAdapterStatus = {
+  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
+  READY: 'READY',
+} as const;
+
+export interface ChatChainCandidate {
+  modelKey: string;
+  providerKey: string;
+  adapterStatus: ChatChainCandidateAdapterStatus;
+  active: boolean;
+}
+
+export interface ChatChain {
+  slot: string;
+  models: string[];
+  defaultModel: string;
+  candidates: ChatChainCandidate[];
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
 export interface CatalogCapabilityRequest {
   /**
    * @minLength 1
@@ -11726,6 +11762,115 @@ export const deleteAdminAiModel = async (
   return customFetch<deleteAdminAiModelResponse>(getDeleteAdminAiModelUrl(modelKey), {
     ...options,
     method: 'DELETE',
+  });
+};
+
+export type getAdminAiChatChainResponse200 = {
+  data: ChatChain;
+  status: 200;
+};
+
+export type getAdminAiChatChainResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getAdminAiChatChainResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getAdminAiChatChainResponseSuccess = getAdminAiChatChainResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiChatChainResponseError = (
+  getAdminAiChatChainResponse401 | getAdminAiChatChainResponse403
+) & {
+  headers: Headers;
+};
+
+export type getAdminAiChatChainResponse =
+  getAdminAiChatChainResponseSuccess | getAdminAiChatChainResponseError;
+
+export const getGetAdminAiChatChainUrl = () => {
+  return `/api/v1/admin/ai/chat-chain`;
+};
+
+export const getAdminAiChatChain = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiChatChainResponse> => {
+  return customFetch<getAdminAiChatChainResponse>(getGetAdminAiChatChainUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type replaceAdminAiChatChainResponse200 = {
+  data: ChatChain;
+  status: 200;
+};
+
+export type replaceAdminAiChatChainResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiChatChainResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type replaceAdminAiChatChainResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type replaceAdminAiChatChainResponseSuccess = replaceAdminAiChatChainResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiChatChainResponseError = (
+  | replaceAdminAiChatChainResponse400
+  | replaceAdminAiChatChainResponse401
+  | replaceAdminAiChatChainResponse403
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiChatChainResponse =
+  replaceAdminAiChatChainResponseSuccess | replaceAdminAiChatChainResponseError;
+
+export const getReplaceAdminAiChatChainUrl = () => {
+  return `/api/v1/admin/ai/chat-chain`;
+};
+
+export const replaceAdminAiChatChain = async (
+  replaceChatChainRequest: ReplaceChatChainRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiChatChainResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiChatChainResponse>(getReplaceAdminAiChatChainUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replaceChatChainRequest),
   });
 };
 
