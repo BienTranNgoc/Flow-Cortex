@@ -1400,6 +1400,7 @@ export type WorkflowResponseStartInput =
 export const WorkflowResponseStartInput = {
   link: 'link',
   image: 'image',
+  document: 'document',
   upload: 'upload',
   text: 'text',
 } as const;

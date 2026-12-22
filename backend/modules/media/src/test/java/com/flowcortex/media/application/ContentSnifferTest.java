@@ -73,6 +73,15 @@ class ContentSnifferTest {
     }
 
     @Test
+    void aDocumentIsAPdfAZipOrAPasswordProtectedOfficeFile() {
+        assertThat(ContentSniffer.matches("document", "%PDF-1.7".getBytes(StandardCharsets.US_ASCII))).isTrue();
+        assertThat(ContentSniffer.matches("document", bytes(0x50, 0x4B, 0x03, 0x04))).isTrue();
+        assertThat(ContentSniffer.matches("document", bytes(0xD0, 0xCF, 0x11, 0xE0))).isTrue();
+        assertThat(ContentSniffer.matches("document", "MZ executable".getBytes(StandardCharsets.US_ASCII))).isFalse();
+        assertThat(ContentSniffer.matches("video", bytes(0x50, 0x4B, 0x03, 0x04))).isFalse();
+    }
+
+    @Test
     void anEmptyPrefixOrAnUnknownKindNeverMatches() {
         assertThat(ContentSniffer.matches("video", new byte[0])).isFalse();
         assertThat(ContentSniffer.matches("text", ftyp("isom"))).isFalse();

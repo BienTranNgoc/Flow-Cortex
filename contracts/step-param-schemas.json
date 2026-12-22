@@ -937,6 +937,24 @@
       } ],
       "pinRequired" : false
     },
+    "csv.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "derive" : {
       "declared" : true,
       "closed" : false,
@@ -1225,6 +1243,54 @@
       } ],
       "pinRequired" : false
     },
+    "document.read" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "sheet",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 31,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "docx.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "title",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "drive.read" : {
       "declared" : true,
       "closed" : true,
@@ -1388,6 +1454,24 @@
         "maxLength" : null,
         "maxItems" : null,
         "default" : true,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "fixed.text" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "text",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 32000,
+        "maxItems" : null,
+        "default" : null,
         "closed" : null,
         "fields" : [ ]
       } ],
@@ -2479,6 +2563,36 @@
       "fields" : [ ],
       "pinRequired" : false
     },
+    "pdf.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "title",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "probe" : {
       "declared" : true,
       "closed" : false,
@@ -2797,6 +2911,24 @@
       } ],
       "pinRequired" : false
     },
+    "save_template" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "key",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "separate_audio" : {
       "declared" : true,
       "closed" : false,
@@ -2977,6 +3109,72 @@
       } ],
       "pinRequired" : false
     },
+    "text.validate" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "minLength",
+        "kind" : "integer",
+        "required" : false,
+        "choices" : null,
+        "min" : 0,
+        "max" : 200000,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "maxLength",
+        "kind" : "integer",
+        "required" : false,
+        "choices" : null,
+        "min" : 1,
+        "max" : 200000,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "required",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 50,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "forbidden",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 50,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "pattern",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 500,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "translate" : {
       "declared" : true,
       "closed" : false,
@@ -3000,6 +3198,36 @@
         "min" : null,
         "max" : null,
         "maxLength" : 36,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "xlsx.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "sheetName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 31,
         "maxItems" : null,
         "default" : null,
         "closed" : null,

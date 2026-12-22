@@ -56,6 +56,9 @@ final class StepConfigRules {
         rules.put(FetchVideoConfig.TYPE, FetchVideoConfig::fault);
         rules.put(ImageGenStepExecutor.TYPE, ImageGenConfig::fault);
         rules.put(LlmTextStepExecutor.TYPE, LlmTextConfig::fault);
+        rules.put(FixedTextStepExecutor.TYPE, FixedTextStepExecutor::fault);
+        rules.put(TextValidateStepExecutor.TYPE, TextCheck::fault);
+        rules.put(SaveTemplateStepExecutor.TYPE, SaveTemplateStepExecutor::fault);
         return Collections.unmodifiableMap(rules);
     }
 }

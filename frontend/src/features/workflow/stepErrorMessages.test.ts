@@ -136,6 +136,19 @@ describe('stepErrorSentence', () => {
       'load_template_not_found',
       'load_template_invalid_template',
       'load_template_missing_input',
+      'step_config_invalid',
+      'text_validation_failed',
+      'text_pattern_too_slow',
+      'save_template_invalid',
+      'save_template_not_owner',
+      'document_encrypted',
+      'document_old_format',
+      'document_unreadable',
+      'document_no_text',
+      'document_sheet_not_found',
+      'export_needs_table',
+      'export_empty',
+      'export_too_large',
     ];
 
     expect(backendCodes.filter((code) => !KNOWN_STEP_ERROR_CODES.includes(code))).toEqual([]);
@@ -294,6 +307,26 @@ describe('recoveryKey', () => {
   it('gives no advice for none or a missing recovery', () => {
     expect(recoveryKey('none')).toBeNull();
     expect(recoveryKey(undefined)).toBeNull();
+  });
+
+  describe('text_validation_failed', () => {
+    const fromServer =
+      'Too short: 8 of at least 10 characters.\nMissing words: a&b, giảm giá.\nPattern not matched.';
+
+    it('names every failed check in the member language', () => {
+      expect(stepErrorSentence('text_validation_failed', fromServer, false, vi, 'vi')).toBe(
+        'Văn bản không đạt các điều kiện của bước này: có 8 ký tự, cần ít nhất 10; thiếu a&b, giảm giá; không khớp mẫu quy định.',
+      );
+      expect(stepErrorSentence('text_validation_failed', fromServer, false, en, 'en')).toContain(
+        'it has 8 characters, at least 10 are needed; it lacks a&b, giảm giá;',
+      );
+    });
+
+    it('falls back to the plain sentence for a line it does not know', () => {
+      expect(stepErrorSentence('text_validation_failed', 'Odd.', false, en, 'en')).toBe(
+        enWorkflow.stepError.text_validation_failed,
+      );
+    });
   });
 
   describe('load_template_missing_input', () => {

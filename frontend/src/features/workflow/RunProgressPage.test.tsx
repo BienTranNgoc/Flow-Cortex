@@ -3543,6 +3543,29 @@ describe('RunProgressPage', () => {
       expect(screen.getAllByAltText(/Input image/)).toHaveLength(2);
     });
 
+    it('counts an uploaded document as a document, not as an image', async () => {
+      renderWide(textRun({ input: '' }), {
+        'GET /api/v1/runs/r1/inputs': {
+          status: 200,
+          body: [
+            {
+              bindingKey: 'media',
+              kind: 'document',
+              mimeType: 'application/pdf',
+              url: 'http://localhost:9000/in/a.pdf',
+              expiresAt: '2099-01-01T00:00:00Z',
+            },
+          ],
+        },
+      });
+
+      await screen.findByRole('link', { name: 'Open the uploaded document' });
+      press(await inputNode());
+
+      expect(await within(inputPanel()!).findByText('1 document')).toBeInTheDocument();
+      expect(within(inputPanel()!).queryByText('1 image')).not.toBeInTheDocument();
+    });
+
     it('shows no JSON rows for a file run that holds a JSON reference', async () => {
       renderWide(
         run([step({ id: 's1', status: 'completed' })], {

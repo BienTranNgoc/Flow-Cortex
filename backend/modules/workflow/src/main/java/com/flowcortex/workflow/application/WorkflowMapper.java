@@ -77,6 +77,9 @@ public final class WorkflowMapper {
         if ("ingest_image".equals(first.getType())) {
             return "image";
         }
+        if (DocumentReadStepExecutor.TYPE.equals(first.getType())) {
+            return "document";
+        }
         return snapshotsRunInputs.test(first.getType()) ? "upload" : "text";
     }
 

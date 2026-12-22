@@ -17076,6 +17076,7 @@ components:
           enum:
           - link
           - image
+          - document
           - upload
           - text
         generateInsight:

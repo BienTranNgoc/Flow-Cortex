@@ -63,6 +63,14 @@ class ChatCatalogTest {
     }
 
     @Test
+    void aWorkflowThatStartsByReadingADocumentTakesADocument() {
+        visible(UUID.randomUUID(), "Summary", "document.read", "echo");
+
+        assertThat(service.listChatCatalog(memberId)).singleElement()
+                .satisfies(entry -> assertThat(entry.inputKind()).isEqualTo("document"));
+    }
+
+    @Test
     void theAdVideoWorkflowIsItsOwnKindWhateverItsFirstStep() {
         visible(AdVideoWorkflow.ID, "Ad Video", "generate_script", "render_video");
 

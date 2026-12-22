@@ -36,7 +36,43 @@ const SENTENCE_KEYS: Record<string, string> = {
   load_template_not_found: 'workflow.stepError.load_template_not_found',
   load_template_invalid_template: 'workflow.stepError.load_template_invalid_template',
   load_template_missing_input: 'workflow.stepError.load_template_missing_input',
+  step_config_invalid: 'workflow.stepError.step_config_invalid',
+  text_validation_failed: 'workflow.stepError.text_validation_failed',
+  text_pattern_too_slow: 'workflow.stepError.text_pattern_too_slow',
+  save_template_invalid: 'workflow.stepError.save_template_invalid',
+  save_template_not_owner: 'workflow.stepError.save_template_not_owner',
+  document_encrypted: 'workflow.stepError.document_encrypted',
+  document_old_format: 'workflow.stepError.document_old_format',
+  document_unreadable:'workflow.stepError.document_unreadable',
+  document_no_text: 'workflow.stepError.document_no_text',
+  document_sheet_not_found: 'workflow.stepError.document_sheet_not_found',
+  export_needs_table: 'workflow.stepError.export_needs_table',
+  export_empty: 'workflow.stepError.export_empty',
+  export_too_large: 'workflow.stepError.export_too_large',
 };
+
+/** One failed check of a text, in the line shape the backend `TextCheck` writes. */
+const TEXT_CHECK_LINES: readonly { shape: RegExp; key: string; names: readonly string[] }[] = [
+  { shape: /^Too short: (\d+) of at least (\d+) characters\.$/, key: 'short', names: ['actual', 'limit'] },
+  { shape: /^Too long: (\d+) of at most (\d+) characters\.$/, key: 'long', names: ['actual', 'limit'] },
+  { shape: /^Missing words: (.+)\.$/, key: 'missing', names: ['words'] },
+  { shape: /^Forbidden words: (.+)\.$/, key: 'forbidden', names: ['words'] },
+  { shape: /^Pattern not matched\.$/, key: 'pattern', names: [] },
+];
+
+function textCheckReason(line: string, t: TFunction): string | null {
+  for (const { shape, key, names } of TEXT_CHECK_LINES) {
+    const match = shape.exec(line);
+    if (match) {
+      const values = Object.fromEntries(names.map((name, index) => [name, match[index + 1] ?? '']));
+      return t(`workflow.stepError.textCheck.${key}`, {
+        ...values,
+        interpolation: { escapeValue: false },
+      });
+    }
+  }
+  return null;
+}
 
 export const KNOWN_STEP_ERROR_CODES: readonly string[] = Object.keys(SENTENCE_KEYS);
 
@@ -85,6 +121,13 @@ const MESSAGE_DETAILS: Record<
       const match = /^Required input missing: (.+)\.$/.exec(message);
       const fields = match?.[1];
       return fields ? { fields } : null;
+    },
+  },
+  text_validation_failed: {
+    key: 'workflow.stepError.text_validation_failed_reasons',
+    parse: (message, t) => {
+      const reasons = message.split('\n').map((line) => textCheckReason(line, t));
+      return reasons.includes(null) ? null : { reasons: reasons.join('; ') };
     },
   },
   speech_too_long: {
