@@ -810,6 +810,81 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/messages/{messageId}/feedback:
+    put:
+      tags:
+      - message-controller
+      operationId: rateChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMessageRating"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessageFeedback"
+        "400":
+          description: "validation-failed (errors.verdict, errors.reason)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-message-not-rateable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - message-controller
+      operationId: unrateChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/profile:
     get:
       tags:
@@ -5893,6 +5968,78 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: chat-turn-in-progress or chat-turn-not-retryable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: idempotency-key-reused
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: chat-quota (resumeAt)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: chat-disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/conversations/{conversationId}/messages/{messageId}/edit:
+    post:
+      tags:
+      - message-controller
+      operationId: editChatMessage
+      parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSendMessage"
+        required: true
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessageSent"
+        "400":
+          description: "validation-failed (errors.text, errors.attachments, errors.Idempotency-Key)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-conversation-not-found or chat-message-not-found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: chat-turn-in-progress or chat-message-not-editable
           content:
             application/problem+json:
               schema:
@@ -15468,6 +15615,36 @@ components:
           - "null"
           format: uuid
           description: The folder to file into; null returns the conversation to Recent
+    ChatMessageRating:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+      required:
+      - verdict
+    ChatMessageFeedback:
+      type: object
+      properties:
+        verdict:
+          type: string
+          enum:
+          - up
+          - down
+        reason:
+          type:
+          - string
+          - "null"
+          maxLength: 500
+      required:
+      - verdict
     ProfileUpdateRequest:
       type: object
       properties:
@@ -19457,6 +19634,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        feedback:
+          type: "null"
+          $ref: "#/components/schemas/ChatMessageFeedback"
+          description: The caller's rating of this answer; null without one
     ChatSendMessage:
       type: object
       properties:

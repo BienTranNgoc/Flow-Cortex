@@ -116,7 +116,40 @@
     "tryAgain": "Thử lại",
     "stopped": "Đã dừng"
   },
+  "edit": {
+    "open": "Sửa tin nhắn",
+    "short": "Sửa",
+    "label": "Sửa tin nhắn của bạn",
+    "hint": "Khi gửi lại, tin này được thay thế và mọi nội dung phía sau sẽ được ẩn.",
+    "send": "Gửi lại",
+    "cancel": "Huỷ"
+  },
+  "rating": {
+    "label": "Đánh giá câu trả lời này",
+    "up": "Câu trả lời tốt",
+    "down": "Câu trả lời chưa tốt",
+    "addReason": "Thêm lý do",
+    "editReason": "Sửa lý do",
+    "reason": {
+      "up": "Điều gì tốt? (không bắt buộc)",
+      "down": "Điều gì chưa ổn? (không bắt buộc)"
+    },
+    "over": "Lý do tối đa {{max}} ký tự.",
+    "save": "Lưu lý do",
+    "saving": "Đang lưu…",
+    "skip": "Đóng"
+  },
+  "queue": {
+    "heading": "Đang chờ gửi ({{count}}/{{max}})",
+    "images": "Ảnh: {{count}}",
+    "remove": "Bỏ",
+    "removeLabel": "Bỏ khỏi hàng đợi: {{text}}",
+    "heldFailed": "Câu trả lời vừa rồi bị lỗi nên các tin này đang được giữ lại.",
+    "resume": "Gửi tiếp",
+    "full": "Hàng đợi chứa tối đa {{max}} tin. Hãy bỏ bớt một tin hoặc chờ câu trả lời xong."
+  },
   "composer": {
+    "queue": "Xếp hàng",
     "followUp": "Nhập tin nhắn tiếp theo hoặc yêu cầu chỉnh sửa…",
     "label": "Tin nhắn",
     "placeholder": "Mô tả bạn muốn tạo gì…",

@@ -1,0 +1,73 @@
+import { z } from 'zod';
+
+const PREFIX = 'chat:';
+const draftKey = (threadId: string) => `${PREFIX}draft:${threadId}`;
+const queueKey = (threadId: string) => `${PREFIX}queue:${threadId}`;
+
+/** The draft slot of the composer that has no conversation yet. */
+export const NEW_THREAD = 'new';
+
+/** At most this many messages wait behind a running answer. */
+export const MAX_QUEUED = 5;
+
+const queuedMessages = z
+  .array(
+    z.object({
+      /** The idempotency key the message is sent with, so a repeated send starts one turn. */
+      key: z.string().min(1),
+      text: z.string().min(1),
+      attachments: z.array(z.object({ uploadId: z.string(), fileName: z.string() })),
+    }),
+  )
+  .max(MAX_QUEUED);
+
+export type QueuedMessage = z.infer<typeof queuedMessages>[number];
+
+function read(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string | null) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
+  } catch {
+    // shortcut: a full or blocked storage keeps the text in memory only, so leaving the thread loses it.
+  }
+}
+
+export const readDraft = (threadId: string) => read(draftKey(threadId)) ?? '';
+
+export const writeDraft = (threadId: string, text: string) =>
+  write(draftKey(threadId), text === '' ? null : text);
+
+export function readQueue(threadId: string): QueuedMessage[] {
+  try {
+    return queuedMessages.parse(JSON.parse(read(queueKey(threadId)) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+export const writeQueue = (threadId: string, queue: readonly QueuedMessage[]) =>
+  write(queueKey(threadId), queue.length === 0 ? null : JSON.stringify(queue));
+
+/** Drops what the tab kept for a deleted conversation. */
+export function forgetThread(threadId: string) {
+  writeDraft(threadId, '');
+  writeQueue(threadId, []);
+}
+
+/** Drops every kept draft and queue, so the next account on this tab never sees them. */
+export function clearChatStorage() {
+  try {
+    const keys = Object.keys(window.sessionStorage).filter((key) => key.startsWith(PREFIX));
+    for (const key of keys) window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage is blocked, so nothing was kept.
+  }
+}

@@ -943,6 +943,47 @@ Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asse
 `uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
 `waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
 
+## Tin nhắn trò chuyện và đánh giá (`V2026.11.09.001`, `V2026.12.23.300` – `V2026.12.23.301`)
+
+Sơ đồ chỉ gồm các bảng giữ luồng tin. Cột ghim, thư mục và lịch ghi nhớ của `chat_conversation` nằm trong `V2026.11.24.400` và `V2026.12.06.200`.
+
+```mermaid
+erDiagram
+  app_user ||--o{ chat_conversation : "owner_id (no FK)"
+  chat_conversation ||--o{ chat_message : "conversation_id, ON DELETE CASCADE"
+  chat_message ||--o{ chat_message_feedback : "message_id, ON DELETE CASCADE"
+
+  chat_conversation {
+    uuid id PK
+    uuid owner_id "app_user, no FK"
+    varchar title "varchar(80)"
+    int next_seq "hands out message numbers"
+    timestamptz last_activity_at
+  }
+  chat_message {
+    uuid id PK
+    uuid conversation_id FK "UNIQUE (conversation_id, seq)"
+    int seq
+    varchar role "user | assistant"
+    varchar kind "text | card | run | error"
+    text body
+    jsonb payload "attachments, a card or a run reference"
+    varchar status "streaming | done | stopped | failed; one streaming row per conversation"
+    timestamptz superseded_at "set when an edit replaced the row; NULL = live"
+    timestamptz created_at
+  }
+  chat_message_feedback {
+    uuid message_id PK, FK
+    uuid member_id PK "app_user, no FK"
+    varchar verdict "up | down"
+    varchar reason "NULL = none; varchar(500)"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+Hàng có `superseded_at` được giữ lại nhưng bị bỏ qua khi đọc luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi cho mô hình và phần học để ghi nhớ.
+
 ## Kho việc làm cho CV Checker (`V2026.12.03.470` – `V2026.12.03.471`, `V2026.12.16.200`)
 
 ```mermaid

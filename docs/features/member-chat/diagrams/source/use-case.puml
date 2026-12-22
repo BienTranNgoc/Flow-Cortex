@@ -1,0 +1,22 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+rectangle "Trò chuyện" {
+  usecase "UC-CHAT-01\nĐánh giá câu trả lời" as Rate
+  usecase "Thêm hoặc sửa lý do" as Reason
+  usecase "Bỏ đánh giá" as Unrate
+  usecase "UC-CHAT-02\nSửa tin đã gửi" as Edit
+  usecase "UC-CHAT-03\nXếp hàng tin" as Queue
+  usecase "Bỏ tin đang chờ" as Remove
+  usecase "Gửi tiếp hàng đợi bị giữ" as Resume
+}
+Member -- Rate
+Member -- Reason
+Member -- Unrate
+Member -- Edit
+Member -- Queue
+Member -- Remove
+Member -- Resume
+@enduml
