@@ -10,6 +10,9 @@
     },
     "load_template": "Nạp mẫu",
     "save_template": "Lưu thành mẫu",
+    "data_store": {
+      "set": "Lưu vào kho dữ liệu"
+    },
     "document": {
       "read": "Đọc tài liệu tải lên"
     },
@@ -275,7 +278,7 @@
     "fit": "Vừa khung",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN} hoặc {data:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -286,6 +289,7 @@
       "readsFrom": "đọc kết quả của bước {{order}}",
       "readsPrevious": "đọc kết quả của bước trước",
       "readsRunInput": "đọc đầu vào của lượt chạy",
+      "readsData": "đọc kho dữ liệu",
       "problems_one": "{{count}} vấn đề: {{kinds}}",
       "problems_other": "{{count}} vấn đề: {{kinds}}"
     }
@@ -303,6 +307,9 @@
     "label": "Các bước đứng trước",
     "none": "Chưa có bước nào đứng trước để đọc",
     "noMatch": "Không có bước nào khớp",
+    "labelWithData": "Các bước đứng trước và mục của kho dữ liệu",
+    "noMatchWithData": "Không có bước hay mục nào khớp",
+    "dataOption": "Kho dữ liệu: {{key}}",
     "results_one": "{{count}} kết quả",
     "results_other": "{{count}} kết quả",
     "option": "Bước {{order}}: {{name}} ({{type}})",
@@ -317,7 +324,7 @@
     "region": "Vấn đề của bước này",
     "stored": " (đang lưu: {{reference}})",
     "kinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN} hoặc {data:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -385,6 +392,8 @@
     "ready": "Sẵn sàng chạy",
     "fix_one": "{{count}} việc cần sửa",
     "fix_other": "{{count}} việc cần sửa",
+    "warnings_one": "{{count}} việc nên kiểm tra trước khi chạy",
+    "warnings_other": "{{count}} việc nên kiểm tra trước khi chạy",
     "workflow": "Quy trình",
     "step": "Bước {{order}} {{name}}",
     "goTo": "Đi tới bước",
@@ -530,6 +539,12 @@
     "byType": {
       "fetch_video": {
         "url": "Liên kết video"
+      },
+      "data_store": {
+        "set": {
+          "key": "Khóa trong kho dữ liệu",
+          "text": "Văn bản cần lưu (để trống = đầu vào của bước)"
+        }
       }
     }
   },
@@ -558,6 +573,7 @@
   "form": {
     "settings": "Cài đặt",
     "noSettings": "Bước này không có cài đặt.",
+    "dataStoreTextCopied": "Văn bản viết ở đây là một phần của bước: nó được chép theo khi quy trình được sao chép hoặc xuất ra tệp, kể cả khi mục trong kho là riêng tư.",
     "required": "Bắt buộc",
     "remove": "Xóa",
     "removeSetting": "Xóa {{key}}",

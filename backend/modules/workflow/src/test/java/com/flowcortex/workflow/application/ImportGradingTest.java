@@ -49,6 +49,24 @@ class ImportGradingTest {
     }
 
     @Test
+    void aStepReadingAnEntryTheFileDoesNotCarryIsAdvisory() {
+        WorkflowArtifact artifact = new WorkflowArtifact(1, AT, "Demo",
+                List.of(new StepDefinition(1, null, "echo", null, "{data:brand}"),
+                        new StepDefinition(2, null, "echo", null, "{data:notes}")),
+                List.of(entry("brand", "json", "1")));
+
+        Review review = ImportGrading.grade(artifact, Map.of(), Map.of(), List.of(), List.of());
+
+        assertThat(review.blocked()).isFalse();
+        assertThat(review.issues()).singleElement().satisfies(issue -> {
+            assertThat(issue.code()).isEqualTo("data_store_key_missing");
+            assertThat(issue.severity()).isEqualTo(Severity.ADVISORY);
+            assertThat(issue.stepOrder()).isEqualTo(2);
+            assertThat(issue.message().args()).containsExactly(2, "notes");
+        });
+    }
+
+    @Test
     void anUnknownTypeIsBlockingOnType() {
         Review review = grade(2, Map.of("steps[1].type", "unknown capability"), Map.of());
 

@@ -37,6 +37,7 @@ Chủ sở hữu gửi workflow bằng đường dẫn, thành viên đánh giá
 
 - **Tác nhân** — Quản trị viên có quyền `workflow.workflow.manage`.
 - **Xuất** — Mở báo cáo của một workflow trong trang quản trị rồi nhấn **Xuất tệp**.
+- **Kho dữ liệu** — Tệp xuất và bản sao chỉ mang theo các mục chủ quy trình đã cho người khác đọc ([Kho dữ liệu](../workflow-data-store/README.md)).
 - **Nhập** — Nhấn **Nhập tệp** ở danh sách workflow. Máy chủ kiểm tra tệp trước; giao diện hiện tên, số bước, số mục và tên các mục kho dữ liệu sẽ được ghi, vấn đề và địa chỉ ngoài. Workflow chỉ được tạo, thành bản nháp của quản trị viên, sau khi xác nhận.
 - **Luồng thay thế** — Có lỗi chặn: không nhập được. Có địa chỉ ngoài: phải đánh dấu đã kiểm tra.
 

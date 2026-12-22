@@ -43,8 +43,9 @@ class SaveTemplateStepExecutorTest {
         when(run.getWorkflowId()).thenReturn(WORKFLOW);
         when(runs.findById(RUN)).thenReturn(Optional.of(run));
         when(provider.getObject()).thenReturn(store);
-        when(store.put(any(), any(), any(), any(), any())).thenAnswer(call -> new WorkflowDataStore.Entry(
-                call.getArgument(2), call.getArgument(3), "template", 12, Instant.EPOCH, Instant.EPOCH));
+        when(store.put(any(), any(), any(), any(JsonNode.class), any())).thenAnswer(call -> new WorkflowDataStore.Entry(
+                call.getArgument(2), call.getArgument(3), "template", 12, false, Instant.EPOCH,
+                Instant.EPOCH));
     }
 
     private String execute(String input, String config) {
@@ -79,7 +80,7 @@ class SaveTemplateStepExecutorTest {
 
     @Test
     void aMemberWhoDoesNotOwnTheWorkflowIsRefused() {
-        when(store.put(any(), any(), any(), any(), any())).thenThrow(new LocalizedStatusException(
+        when(store.put(any(), any(), any(), any(JsonNode.class), any())).thenThrow(new LocalizedStatusException(
                 HttpStatus.FORBIDDEN, new LocalizedMessage("workflow.notOwner")));
 
         assertThatThrownBy(() -> execute("{}", CONFIG)).isInstanceOfSatisfying(StepFailedException.class,

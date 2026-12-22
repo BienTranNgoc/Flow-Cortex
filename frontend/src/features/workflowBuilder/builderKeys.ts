@@ -7,6 +7,7 @@ export const builderKeys = {
   readiness: (id: string) => ['workflows', id, 'readiness'] as const,
   estimate: (id: string) => ['workflows', id, 'estimate'] as const,
   diff: (id: string) => ['workflows', id, 'diff'] as const,
+  dataStore: (id: string) => ['workflows', id, 'data'] as const,
 };
 
 /**

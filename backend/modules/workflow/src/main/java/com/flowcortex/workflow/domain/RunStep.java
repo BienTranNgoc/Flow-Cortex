@@ -118,6 +118,10 @@ public class RunStep {
     @Column(name = "item_index", updatable = false)
     private Short itemIndex;
 
+    /** The step of an earlier run this one was carried over from; {@code null} when it ran itself. */
+    @Column(name = "reused_from_step_id", updatable = false)
+    private UUID reusedFromStepId;
+
     /** Written only by {@code RunStepRepository#applyEdit}, so no entity flush can put a stale copy back. */
     @Column(name = "edited_output", updatable = false)
     private String editedOutput;
@@ -179,6 +183,12 @@ public class RunStep {
         step.editDiffPct = editDiffPct;
         step.editSeq = editSeq;
         return step;
+    }
+
+    /** Names the step a {@link #reused} one copies; without it, what that step read elsewhere cannot be found. */
+    public RunStep reusedFrom(UUID stepId) {
+        this.reusedFromStepId = stepId;
+        return this;
     }
 
     /**

@@ -10,6 +10,9 @@
     },
     "load_template": "Load template",
     "save_template": "Save as template",
+    "data_store": {
+      "set": "Save to the data store"
+    },
     "document": {
       "read": "Read an uploaded document"
     },
@@ -275,7 +278,7 @@
     "fit": "Fit",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME} or {data:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -286,6 +289,7 @@
       "readsFrom": "reads from step {{order}}",
       "readsPrevious": "reads the previous step",
       "readsRunInput": "reads the run input",
+      "readsData": "reads the data store",
       "problems_one": "{{count}} problem: {{kinds}}",
       "problems_other": "{{count}} problems: {{kinds}}"
     }
@@ -303,6 +307,9 @@
     "label": "Earlier steps",
     "none": "No earlier step to read from",
     "noMatch": "No step matches",
+    "labelWithData": "Earlier steps and data store entries",
+    "noMatchWithData": "No step or data store entry matches",
+    "dataOption": "Data store: {{key}}",
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "option": "Step {{order}}: {{name}} ({{type}})",
@@ -317,7 +324,7 @@
     "region": "Problems with this step",
     "stored": " (stored: {{reference}})",
     "kinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME} or {data:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -385,6 +392,8 @@
     "ready": "Ready to run",
     "fix_one": "{{count}} thing to fix",
     "fix_other": "{{count}} things to fix",
+    "warnings_one": "{{count}} thing to check before you run",
+    "warnings_other": "{{count}} things to check before you run",
     "workflow": "Workflow",
     "step": "Step {{order}} {{name}}",
     "goTo": "Go to step",
@@ -530,6 +539,12 @@
     "byType": {
       "fetch_video": {
         "url": "Video link"
+      },
+      "data_store": {
+        "set": {
+          "key": "Data store key",
+          "text": "Text to save (empty = the step's input)"
+        }
       }
     }
   },
@@ -558,6 +573,7 @@
   "form": {
     "settings": "Settings",
     "noSettings": "This step has no settings.",
+    "dataStoreTextCopied": "Text written here is part of the step: it is copied along when the workflow is copied or exported, even if the entry is private.",
     "required": "Required",
     "remove": "Remove",
     "removeSetting": "Remove {{key}}",

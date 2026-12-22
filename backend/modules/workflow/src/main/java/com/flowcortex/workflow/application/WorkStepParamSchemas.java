@@ -24,6 +24,9 @@ final class WorkStepParamSchemas {
                 ParamField.text("pattern").withMaxLength(TextCheck.MAX_PATTERN_LENGTH)));
         schemas.put(SaveTemplateStepExecutor.TYPE, () -> StepParamSchema.closed(
                 ParamField.text("key").asRequired().withMaxLength(SaveTemplateStepExecutor.MAX_KEY_LENGTH)));
+        schemas.put(DataStoreSetStepExecutor.TYPE, () -> StepParamSchema.closed(
+                ParamField.text("key").asRequired().withMaxLength(SaveTemplateStepExecutor.MAX_KEY_LENGTH),
+                ParamField.text("text").withMaxLength(DataStoreSetStepExecutor.MAX_TEXT_LENGTH)));
         schemas.put(DocumentReadStepExecutor.TYPE, () -> StepParamSchema.closed(
                 ParamField.text("sheet").withMaxLength(ExportStepExecutor.MAX_SHEET_NAME)));
         schemas.put(ExportStepExecutor.Format.XLSX.type(), () -> StepParamSchema.closed(fileName(),

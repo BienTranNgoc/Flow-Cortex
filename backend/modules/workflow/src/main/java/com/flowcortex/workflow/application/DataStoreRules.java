@@ -66,6 +66,10 @@ final class DataStoreRules {
 
     private DataStoreRules() {}
 
+    static boolean validKey(String key) {
+        return KEY.matcher(key).matches();
+    }
+
     /** The compact UTF-8 length of the value, independent of how the client formatted it. */
     static int sizeOf(JsonNode value) {
         try {

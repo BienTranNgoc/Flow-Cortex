@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderRoute } from '../../test/fakeApi';
 import { stubBuilderApi, writes, type StepSeed } from './builderTestKit';
@@ -73,6 +73,36 @@ describe('ReferencePicker', () => {
     expect(screen.getByText('No earlier step to read from')).toBeVisible();
     expect(screen.queryByRole('option')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reads from' })).toBeNull();
+  });
+
+  it('offers the data store keys after the steps and writes the whole reference', async () => {
+    stubBuilderApi({ steps: STEPS, dataKeys: ['tone', 'brand.name'] });
+    const user = await openPanel('Name2');
+    await screen.findByRole('button', { name: 'Reads from' });
+
+    await user.type(field(), '@');
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Step 1: Name1 (Echo)',
+        'Data store: brand.name',
+        'Data store: tone',
+      ]),
+    );
+    await user.type(field(), 'ton');
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    const input = field() as HTMLInputElement;
+    expect(input).toHaveValue('{data:tone}');
+    expect(input.selectionStart).toBe('{data:tone}'.length);
+  });
+
+  it('lets the first step read the data store too', async () => {
+    stubBuilderApi({ steps: STEPS, dataKeys: ['tone'] });
+    const user = await openPanel('Name1');
+
+    await user.click(await screen.findByRole('button', { name: 'Reads from' }));
+
+    expect(screen.getByRole('option', { name: 'Data store: tone' })).toBeVisible();
   });
 
   it('closes on Escape and keeps the at-sign and the focus', async () => {

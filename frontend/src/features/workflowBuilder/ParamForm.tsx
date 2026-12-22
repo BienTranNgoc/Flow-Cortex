@@ -363,7 +363,11 @@ function Shell({
 function TextControl({ field, path, ctx }: Readonly<NodeProps>) {
   const { t } = useTranslation();
   const counterId = field.maxLength !== null ? `${ctx.idBase}-${pathKey(path)}-counter` : undefined;
-  const wiring = useWiring(path, ctx, counterId);
+  const noteId =
+    ctx.type === 'data_store.set' && pathKey(path) === 'text'
+      ? `${ctx.idBase}-text-note`
+      : undefined;
+  const wiring = useWiring(path, ctx, [noteId, counterId].filter(Boolean).join(' '));
   const stored = getIn(ctx.state.config, path);
   const shown = stored === undefined ? text(field.default) : text(stored);
   const props = {
@@ -384,11 +388,18 @@ function TextControl({ field, path, ctx }: Readonly<NodeProps>) {
       messageId={wiring.messageId}
       message={wiring.message}
       aside={
-        counterId !== undefined && (
-          <span id={counterId} className="wb-params__counter">
-            {t('workflowBuilder.form.counter', { used: codePoints(shown), max: field.maxLength })}
-          </span>
-        )
+        <>
+          {counterId !== undefined && (
+            <span id={counterId} className="wb-params__counter">
+              {t('workflowBuilder.form.counter', { used: codePoints(shown), max: field.maxLength })}
+            </span>
+          )}
+          {noteId !== undefined && (
+            <p id={noteId} className="wb-advanced__hint">
+              {t('workflowBuilder.form.dataStoreTextCopied')}
+            </p>
+          )}
+        </>
       }
     >
       {long ? (

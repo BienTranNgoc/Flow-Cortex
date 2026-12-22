@@ -64,9 +64,10 @@ class WorkflowShowcasesTest {
     private final RunStepRepository steps = mock(RunStepRepository.class);
     private final CoverImages covers = mock(CoverImages.class);
     private final MediaJobs mediaJobs = mock(MediaJobs.class);
+    private final PrivateEntryGuard privateEntries = mock(PrivateEntryGuard.class);
     private final WorkflowShowcases showcases = new WorkflowShowcases(workflows, writeAccess, store, runs, steps,
             covers, mediaJobs, new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), new SampleInputGuard(mediaJobs),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+            privateEntries, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
     private final UUID owner = UUID.randomUUID();
     private final UUID viewer = UUID.randomUUID();
@@ -100,6 +101,20 @@ class WorkflowShowcasesTest {
                 new Showcase(workflowId, "https://cover", null, new Sample(null, "a caption", List.of())));
         assertThat(showcases.one(owner, workflowId)).isEqualTo(
                 new Showcase(workflowId, "https://cover", assetId, new Sample(runId, "a caption", List.of())));
+    }
+
+    @Test
+    void aRunThatReadAPrivateDataStoreEntryIsRefusedAndTakenDownWhenTheMarkGoes() {
+        lastStep("a caption", null);
+        pin();
+        assertThat(showcases.one(viewer, workflowId).sample()).isNotNull();
+
+        when(privateEntries.privateKeys(anyCollection())).thenReturn(Map.of(runId, "notes"));
+
+        assertThat(showcases.one(viewer, workflowId).sample()).isNull();
+        assertUnprocessable(() -> showcases.previewSample(owner, workflowId, runId), "workflow.sample.privateEntry");
+        assertUnprocessable(() -> showcases.pinSample(owner, workflowId, runId, pinnedHash),
+                "workflow.sample.privateEntry");
     }
 
     @Test

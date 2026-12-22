@@ -3,7 +3,10 @@ package com.flowcortex.workflow.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.workflow.domain.WorkflowRun;
 import java.util.Map;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,9 +24,27 @@ import org.springframework.stereotype.Component;
 class InputResolver {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final DataStoreReads dataStore;
+
+    @Autowired
+    InputResolver(DataStoreReads dataStore) {
+        this.dataStore = dataStore;
+    }
+
+    /** Without a data store: only references to steps resolve. */
+    InputResolver() {
+        this(null);
+    }
+
+    /** {@link #resolve} for a step of {@code run}, which may also read an entry of the workflow's data store. */
+    String resolveFor(WorkflowRun run, int stepOrder, String inputRef, Map<Integer, String> priorOutputs) {
+        Optional<String> key = dataStore == null ? Optional.empty() : DataStoreReferences.keyOf(inputRef);
+        return key.isPresent() ? dataStore.read(run.getId(), key.get())
+                : resolve(stepOrder, inputRef, run.getInput(), priorOutputs);
+    }
 
     /**
-     * @param stepOrder    1-based position of the step being resolved
+     * @param stepOrder   1-based position of the step being resolved
      * @param inputRef     raw {@code input_ref}, or {@code null}/blank for the default (previous output)
      * @param runInput     the run's own input (used for step 1 only)
      * @param priorOutputs step_order -> output, for steps already completed in this run

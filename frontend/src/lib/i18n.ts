@@ -29,6 +29,7 @@ import enSharing from '../locales/en/sharing.json';
 import enReviews from '../locales/en/reviews.json';
 import enTrash from '../locales/en/trash.json';
 import enShowcase from '../locales/en/showcase.json';
+import enDataStore from '../locales/en/dataStore.json';
 import viAssets from '../locales/vi/assets.json';
 import viAuth from '../locales/vi/auth.json';
 import viBilling from '../locales/vi/billing.json';
@@ -59,6 +60,7 @@ import viSharing from '../locales/vi/sharing.json';
 import viReviews from '../locales/vi/reviews.json';
 import viTrash from '../locales/vi/trash.json';
 import viShowcase from '../locales/vi/showcase.json';
+import viDataStore from '../locales/vi/dataStore.json';
 
 export type { Locale } from '@flow-cortex/i18n';
 
@@ -94,6 +96,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     community: viCommunity,
     trash: viTrash,
     showcase: viShowcase,
+    dataStore: viDataStore,
   },
   en: {
     common: enCommon,
@@ -126,6 +129,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     community: enCommunity,
     trash: enTrash,
     showcase: enShowcase,
+    dataStore: enDataStore,
   },
 });
 

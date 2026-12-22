@@ -350,7 +350,7 @@ public class RunResumption {
                 carried.add(RunStep.reused(newStepId, newRunId, step.getStepOrder(), step.getType(), step.getInput(),
                         step.getConfig(), step.getInputRef(), step.getOutput(), reusedOutputs.get(step.getId()),
                         step.getStartedAt(), step.getFinishedAt(), step.getEditedOutput(), step.getEditedAt(),
-                        step.getEditDiffPct(), step.getEditedOutput() == null ? 0 : 1));
+                        step.getEditDiffPct(), step.getEditedOutput() == null ? 0 : 1).reusedFrom(step.getId()));
             }
             for (RunStep step : tail) {
                 carried.add(new RunStep(UUID.randomUUID(), newRunId, step.getStepOrder(), step.getType(),

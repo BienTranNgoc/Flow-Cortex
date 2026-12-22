@@ -82,6 +82,14 @@ describe('builderCanvasModel', () => {
     expect(label).toBe('Step 3 of 5: Greet, Translate, reads the previous step');
   });
 
+  it('says a step with no edge, no problem and no run input reads the data store', () => {
+    const { steps } = canvasModel({ ...graph, edges: [], problems: [] });
+
+    expect(canvasModel(graph).steps.some((step) => step.readsData)).toBe(false);
+    expect(steps[2]?.readsData).toBe(true);
+    expect(nodeLabel(steps[2]!.node, 3, null, [], t, true)).toMatch(/, reads the data store$/);
+  });
+
   it('ends the label with the problem count and what is wrong', () => {
     const label = nodeLabel(graph.nodes![2]!, 3, null, ['NOT_EARLIER'], t);
 

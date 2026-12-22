@@ -15,6 +15,7 @@ Chủ sở hữu chọn một ảnh trong Thư viện làm ảnh bìa và ghim m
 - **Quy tắc chính: sự đồng ý** — Yêu cầu ghim mang theo mã băm của bản xem trước. Kết quả đã đổi thì trả `409` và hộp thoại hiện bản mới. Mã băm được lưu cùng quy trình: nếu kết quả bị sửa sau khi ghim, kết quả mẫu tự ẩn cho đến khi chủ sở hữu xác nhận lại.
 - **Tệp** — Từ chối bước nhận tệp tải lên (`ingest_image`, `ingest_video`) và mọi tệp có nội dung giống hệt một tệp đầu vào của lần chạy. Không so sánh được tệp thì cũng từ chối.
 - **Văn bản** — Lớp bảo vệ thứ hai: từ chối khi kết quả trùng toàn bộ đầu vào, hoặc chứa một giá trị đầu vào từ 12 ký tự trở lên. Trước khi so sánh, máy chủ giải mã chuỗi JSON, chuẩn hóa Unicode, gộp khoảng trắng và bỏ phân biệt hoa thường. Lớp này không nhận ra nội dung được viết lại, dịch hoặc nằm trong tệp, vì vậy việc xem trước vẫn là lớp bảo vệ chính.
+- **Kho dữ liệu** — Từ chối, và ẩn khi đang hiện, nếu lần chạy đã đọc một mục của [kho dữ liệu](../workflow-data-store/README.md) chưa mở cho người khác, trực tiếp, qua quy trình được gọi hoặc trong bước dùng lại từ lần chạy trước. Không xét nội dung kết quả.
 - **Luồng thay thế** — Không phải lần chạy của mình hoặc của quy trình này: `404`. Chưa hoàn thành: `409`. Bước cuối không có gì hiện được hoặc lặp lại đầu vào: `422`. Xóa lần chạy thì kết quả mẫu biến mất.
 
 ![Activity ghim kết quả mẫu](diagrams/images/activity-pin-sample.svg)

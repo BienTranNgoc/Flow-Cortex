@@ -29,6 +29,8 @@ interface ReferencePickerProps {
   readonly onChange: (value: string) => void;
   /** Every step of the workflow in order; the picker lists the ones before `order`. */
   readonly steps: readonly PickerStep[];
+  /** Keys of the workflow's data store, listed after the steps. */
+  readonly dataKeys?: readonly string[];
   /** One-based order of the step whose reference is edited. */
   readonly order: number;
   readonly open: boolean;
@@ -39,19 +41,27 @@ interface ReferencePickerProps {
   readonly describedBy?: string | undefined;
 }
 
+/** One row of the list: an earlier step, or a data-store key. */
+type PickerOption =
+  | { readonly id: string; readonly step: PickerStep }
+  | { readonly id: string; readonly dataKey: string };
+
+const NO_KEYS: readonly string[] = [];
+
 // An `@` and what follows it up to the caret, the part a choice replaces.
 const TRIGGER = /@([^\s@{}]*)$/;
 
 /**
  * The input-reference field as an ARIA 1.2 combobox: `@`, or the "Reads from" button, lists the
- * steps before this one nearest first. Whatever follows the chosen head is typed freely, since step
- * types publish no declared outputs to suggest.
+ * steps before this one nearest first, then the keys of the data store. Whatever follows a chosen
+ * step is typed freely, since step types publish no declared outputs to suggest.
  */
 export function ReferencePicker({
   id,
   value,
   onChange,
   steps,
+  dataKeys = NO_KEYS,
   order,
   open,
   onOpenChange,
@@ -74,20 +84,27 @@ export function ReferencePicker({
   );
   const needle = query.trim().toLocaleLowerCase();
   const options = useMemo(
-    () =>
-      earlier.filter(
-        (step) =>
-          needle === '' ||
-          (step.name ?? '').toLocaleLowerCase().includes(needle) ||
-          String(step.order).includes(needle) ||
-          stepTypeLabel(t, step.type ?? '')
-            .toLocaleLowerCase()
-            .includes(needle),
-      ),
-    [earlier, needle, t],
+    (): PickerOption[] => [
+      ...earlier
+        .filter(
+          (step) =>
+            needle === '' ||
+            (step.name ?? '').toLocaleLowerCase().includes(needle) ||
+            String(step.order).includes(needle) ||
+            stepTypeLabel(t, step.type ?? '')
+              .toLocaleLowerCase()
+              .includes(needle),
+        )
+        .map((step) => ({ id: step.id, step })),
+      ...dataKeys
+        .filter((key) => key.toLocaleLowerCase().includes(needle))
+        .map((dataKey) => ({ id: `data-${dataKey}`, dataKey })),
+    ],
+    [earlier, dataKeys, needle, t],
   );
+  const offersNothing = earlier.length === 0 && dataKeys.length === 0;
 
-  // Puts the caret before the closing brace once the chosen text is in the field.
+  // Puts the caret where a path would be typed once the chosen text is in the field.
   useLayoutEffect(() => {
     if (caret.current === null) return;
     fieldRef.current?.setSelectionRange(caret.current, caret.current);
@@ -109,11 +126,13 @@ export function ReferencePicker({
     setActive(-1);
   }, [open]);
 
-  const choose = (step: PickerStep) => {
-    const text = referenceText(step.order, steps);
+  const choose = (option: PickerOption) => {
+    const isStep = 'step' in option;
+    const text = isStep ? referenceText(option.step.order, steps) : `{data:${option.dataKey}}`;
     const start = anchor ?? 0;
     const end = anchor === null ? value.length : anchor + 1 + query.length;
-    caret.current = start + text.length - 1;
+    // A path may follow a step inside the braces; an entry is always read whole.
+    caret.current = start + text.length - (isStep ? 1 : 0);
     onChange(value.slice(0, start) + text + value.slice(end));
     close();
     fieldRef.current?.focus();
@@ -162,19 +181,20 @@ export function ReferencePicker({
     }
   };
 
-  const optionId = (step: PickerStep) => `${listId}-${step.id}`;
-  const activeStep = options[active];
+  const optionId = (option: PickerOption) => `${listId}-${option.id}`;
+  const activeOption = options[active];
   const shown = open && !readOnly;
   const noMatch = options.length === 0;
-  let status = '';
-  if (shown && earlier.length > 0) {
-    status = noMatch
-      ? t('workflowBuilder.picker.noMatch')
-      : t('workflowBuilder.picker.results', { count: options.length });
-  }
-  const emptyText = t(
-    earlier.length === 0 ? 'workflowBuilder.picker.none' : 'workflowBuilder.picker.noMatch',
+  const noMatchText = t(
+    dataKeys.length === 0
+      ? 'workflowBuilder.picker.noMatch'
+      : 'workflowBuilder.picker.noMatchWithData',
   );
+  let status = '';
+  if (shown && !offersNothing) {
+    status = noMatch ? noMatchText : t('workflowBuilder.picker.results', { count: options.length });
+  }
+  const emptyText = offersNothing ? t('workflowBuilder.picker.none') : noMatchText;
 
   return (
     <>
@@ -186,7 +206,7 @@ export function ReferencePicker({
         aria-haspopup="listbox"
         aria-expanded={shown}
         aria-controls={shown ? listId : undefined}
-        aria-activedescendant={shown && activeStep ? optionId(activeStep) : undefined}
+        aria-activedescendant={shown && activeOption ? optionId(activeOption) : undefined}
         value={value}
         readOnly={readOnly}
         onChange={change}
@@ -211,7 +231,11 @@ export function ReferencePicker({
           <ul
             id={listId}
             role="listbox"
-            aria-label={t('workflowBuilder.picker.label')}
+            aria-label={t(
+              dataKeys.length === 0
+                ? 'workflowBuilder.picker.label'
+                : 'workflowBuilder.picker.labelWithData',
+            )}
             className="wb-picker"
             // Keys stay in the field (aria-activedescendant); the list only takes the pointer. Choosing on
             // mousedown, with the default prevented, keeps focus in the field so its blur never closes the list first.
@@ -222,16 +246,18 @@ export function ReferencePicker({
               if (picked) choose(picked);
             }}
           >
-            {options.map((step, index) => (
+            {options.map((option, index) => (
               <li
-                key={step.id}
-                id={optionId(step)}
+                key={option.id}
+                id={optionId(option)}
                 role="option"
                 aria-selected={index === active}
                 data-index={index}
                 className="wb-picker__option"
               >
-                {optionText(t, step)}
+                {'step' in option
+                  ? optionText(t, option.step)
+                  : t('workflowBuilder.picker.dataOption', { key: option.dataKey })}
               </li>
             ))}
           </ul>

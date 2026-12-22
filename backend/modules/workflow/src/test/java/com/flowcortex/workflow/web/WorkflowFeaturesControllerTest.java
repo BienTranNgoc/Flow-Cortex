@@ -147,8 +147,8 @@ class WorkflowFeaturesControllerTest {
         WorkflowDataStore dataStore = mock(WorkflowDataStore.class);
         WorkflowDataStoreController dsController = new WorkflowDataStoreController(dataStore, users);
         WorkflowDataStore.Entry entry = new WorkflowDataStore.Entry(
-                "k1", new ObjectMapper().readTree("{\"a\":1}"), "json", 7, now, now);
-        WorkflowDataStore.Summary summary = new WorkflowDataStore.Summary("k1", "json", 7, now, now);
+                "k1", new ObjectMapper().readTree("{\"a\":1}"), "json", 7, true, now, now);
+        WorkflowDataStore.Summary summary = new WorkflowDataStore.Summary("k1", "json", 7, true, now, now);
         when(dataStore.list(Caller.member(userId), wfId))
                 .thenReturn(new WorkflowDataStore.Listing(List.of(summary), 100, 65536));
         assertThat(dsController.listWorkflowData(jwt, wfId).getBody().entries()).hasSize(1);
@@ -156,12 +156,16 @@ class WorkflowFeaturesControllerTest {
         when(dataStore.get(Caller.member(userId), wfId, "k1")).thenReturn(entry);
         assertThat(dsController.getWorkflowData(jwt, wfId, "k1").getBody().key()).isEqualTo("k1");
 
-        when(dataStore.put(eq(Caller.member(userId)), eq(wfId), eq("k1"), any(), any())).thenReturn(entry);
-        assertThat(dsController.putWorkflowData(jwt, wfId, "k1", "{\"value\":{\"a\":1}}").getBody().key())
-                .isEqualTo("k1");
+        when(dataStore.put(eq(Caller.member(userId)), eq(wfId), eq("k1"), any(WorkflowDataStore.Change.class), any()))
+                .thenReturn(entry);
+        assertThat(dsController.putWorkflowData(jwt, wfId, "k1", "{\"value\":{\"a\":1}}").getBody().valueText())
+                .isEqualTo("{\"a\":1}");
 
-        assertThat(dsController.deleteWorkflowData(jwt, wfId, "k1").getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        verify(dataStore).delete(Caller.member(userId), wfId, "k1");
+        assertThat(dsController.deleteWorkflowData(jwt, wfId, "k1", now).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        verify(dataStore).delete(Caller.member(userId), wfId, "k1", WorkflowDataStore.Seen.at(now));
+        dsController.deleteWorkflowData(jwt, wfId, "k1", null);
+        verify(dataStore).delete(Caller.member(userId), wfId, "k1", WorkflowDataStore.Seen.UNCHECKED);
 
         WorkflowGraphs graphs = mock(WorkflowGraphs.class);
         WorkflowGraphController graphController = new WorkflowGraphController(graphs, users);
@@ -190,6 +194,7 @@ class WorkflowFeaturesControllerTest {
         WorkflowReadiness readiness = new WorkflowReadiness(false,
                 List.of(new WorkflowReadiness.Fault(1, stepId, WorkflowReadiness.Kind.INCOMPLETE,
                         new LocalizedMessage("fault"))),
+                List.of(new WorkflowReadiness.Warning(1, stepId, new LocalizedMessage("warning"))),
                 List.of("video"));
         when(readinessReader.readinessOf(userId, wfId)).thenReturn(readiness);
         assertThat(readinessController.getWorkflowReadiness(jwt, wfId, Locale.ENGLISH).getBody().faults())
