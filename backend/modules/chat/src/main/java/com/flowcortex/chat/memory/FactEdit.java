@@ -16,18 +16,21 @@ public record FactEdit(MemoryTopic topic, String label, String value) {
         if (known.isEmpty()) {
             errors.put("topic", new LocalizedMessage("chat.memory.topic.invalid"));
         }
-        String cleanLabel = text("label", label, VerdictParser.MAX_LABEL, errors);
-        String cleanValue = text("value", value, VerdictParser.MAX_VALUE, errors);
+        String cleanLabel = text("label", label, VerdictParser.MAX_LABEL,
+                new LocalizedMessage("chat.memory.label.invalid", VerdictParser.MAX_LABEL), errors);
+        String cleanValue = text("value", value, VerdictParser.MAX_VALUE,
+                new LocalizedMessage("chat.memory.value.invalid", VerdictParser.MAX_VALUE), errors);
         if (!errors.isEmpty()) {
             throw ChatProblemException.validationFailed(errors);
         }
         return new FactEdit(known.orElseThrow(), cleanLabel, cleanValue);
     }
 
-    private static String text(String field, String raw, int max, Map<String, LocalizedMessage> errors) {
+    private static String text(
+            String field, String raw, int max, LocalizedMessage invalid, Map<String, LocalizedMessage> errors) {
         String clean = FactText.sanitize(raw, Integer.MAX_VALUE);
         if (clean.isEmpty() || clean.codePointCount(0, clean.length()) > max) {
-            errors.put(field, new LocalizedMessage("chat.memory." + field + ".invalid", max));
+            errors.put(field, invalid);
         } else if (FactText.looksLikeContact(clean)) {
             errors.put(field, new LocalizedMessage("chat.memory.contact"));
         }
