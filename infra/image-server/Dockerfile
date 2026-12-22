@@ -3,13 +3,9 @@
 # host through colab.ipynb and is not built here.
 FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY requirements-fixture.txt .
-RUN pip install -r requirements-fixture.txt
-
 COPY server.py flux_engine.py ./
 
 RUN useradd --system --uid 10001 --no-create-home imageserver

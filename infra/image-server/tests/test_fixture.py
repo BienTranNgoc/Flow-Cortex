@@ -44,8 +44,10 @@ def test_count_and_distinct_images_per_index() -> None:
 
 def test_same_seed_same_bytes_different_seed_different_bytes() -> None:
     engine = server.FixtureEngine()
-    assert engine.generate("a cat", 1, 64, 64, 5) == engine.generate("a cat", 1, 64, 64, 5)
-    assert engine.generate("a cat", 1, 64, 64, 5) != engine.generate("a cat", 1, 64, 64, 6)
+    first = engine.generate("a cat", 1, 64, 64, 5)
+    again = engine.generate("a cat", 1, 64, 64, 5)
+    assert first == again
+    assert first != engine.generate("a cat", 1, 64, 64, 6)
 
 
 def test_every_listed_size_renders() -> None:
