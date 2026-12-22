@@ -2,17 +2,20 @@ import { ListWorkflowReviewsSort } from '@flow-cortex/api-client';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
+import { LazyDialog } from '../../../app/LazyDialog';
 import { Skeleton } from '../../../app/Skeleton';
 import { StatusBlock } from '../../../app/StatusBlock';
 import { formatNumber } from '../../../lib/format';
 import { activeLocale } from '../../../lib/i18n';
 import { problemDetailOf } from '../../../lib/problemMessage';
-import { ConfirmDialog } from '../../drive/shared/ConfirmDialog';
 import type { WorkflowSlotProps } from '../detailSlots/slotProps';
 import { ReviewForm } from './ReviewForm';
 import { ReviewImages, ReviewItem, Stars } from './ReviewItem';
 import { useDeleteReview, useMyReview, useReviewList, useReviewSummary } from './useReviews';
 import './reviews.css';
+
+const loadConfirmDialog = () =>
+  import('../../drive/shared/ConfirmDialog').then((module) => ({ default: module.ConfirmDialog }));
 
 const SORTS = Object.values(ListWorkflowReviewsSort);
 const STARS = [5, 4, 3, 2, 1] as const;
@@ -94,6 +97,11 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
       <h3 ref={headingRef} tabIndex={-1}>
         {t('reviews.mine.heading')}
       </h3>
+      {mine.isPending && (
+        <BusyRegion label={t('reviews.mine.loading')}>
+          <Skeleton shape="row" />
+        </BusyRegion>
+      )}
       {mine.isError && (
         <StatusBlock
           kind="error"
@@ -152,19 +160,25 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
         </>
       )}
       <output className="review-hint">{status && t(`reviews.mine.${status}`)}</output>
-      <ConfirmDialog
-        open={confirming}
-        title={t('reviews.mine.deleteTitle')}
-        message={t('reviews.mine.deleteMessage')}
-        confirmLabel={t('reviews.mine.delete')}
-        busyLabel={t('reviews.mine.deleting')}
-        error={
-          remove.isError ? (problemDetailOf(remove.error) ?? t('reviews.mine.deleteFailed')) : null
-        }
-        busy={remove.isPending}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => remove.mutate(undefined, { onSuccess: () => finish('deleted') })}
-      />
+      <LazyDialog open={confirming} load={loadConfirmDialog} onClose={() => setConfirming(false)}>
+        {(ConfirmDialog) => (
+          <ConfirmDialog
+            open={confirming}
+            title={t('reviews.mine.deleteTitle')}
+            message={t('reviews.mine.deleteMessage')}
+            confirmLabel={t('reviews.mine.delete')}
+            busyLabel={t('reviews.mine.deleting')}
+            error={
+              remove.isError
+                ? (problemDetailOf(remove.error) ?? t('reviews.mine.deleteFailed'))
+                : null
+            }
+            busy={remove.isPending}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => remove.mutate(undefined, { onSuccess: () => finish('deleted') })}
+          />
+        )}
+      </LazyDialog>
     </div>
   );
 }

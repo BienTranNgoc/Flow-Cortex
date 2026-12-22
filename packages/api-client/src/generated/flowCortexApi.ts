@@ -151,6 +151,36 @@ export interface ScheduleResponse {
   updatedAt: string;
 }
 
+export interface SampleRequest {
+  runId: string;
+  /** @pattern [0-9a-f]{64} */
+  contentHash: string;
+}
+
+export interface WorkflowSampleFile {
+  name: string;
+  /** @nullable */
+  mime?: string | null;
+  url: string;
+}
+
+export interface WorkflowSample {
+  /** @nullable */
+  runId?: string | null;
+  /** @nullable */
+  text?: string | null;
+  files: WorkflowSampleFile[];
+}
+
+export interface ShowcaseResponse {
+  workflowId: string;
+  /** @nullable */
+  coverUrl?: string | null;
+  /** @nullable */
+  coverAssetId?: string | null;
+  sample?: WorkflowSample;
+}
+
 export interface HelpfulRequest {
   helpful: boolean;
 }
@@ -207,6 +237,10 @@ export interface DataEntryResponse {
   sizeBytes?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface CoverRequest {
+  assetId: string;
 }
 
 export interface BookmarkRequest {
@@ -3485,6 +3519,8 @@ export interface ImportReviewResponse {
   outbound: boolean;
   issues: ImportIssueResponse[];
   outboundTargets: OutboundTargetResponse[];
+  /** Keys of the data store entries the import writes */
+  dataStoreKeys: string[];
 }
 
 export interface ModerationRequest {
@@ -4089,7 +4125,10 @@ export const SetVisibilityRequestVisibility = {
 export interface SetVisibilityRequest {
   /** @pattern private|unlisted|public */
   visibility: SetVisibilityRequestVisibility;
-  /** @nullable */
+  /**
+   * Absent keeps the current expiry of a live link; null removes it
+   * @nullable
+   */
   expiresAt?: string | null;
 }
 
@@ -4496,6 +4535,11 @@ export interface PageViewScheduleFireResponse {
   total: number;
 }
 
+export interface SamplePreviewResponse {
+  contentHash: string;
+  sample: WorkflowSample;
+}
+
 export interface ReviewListItemResponse {
   id: string;
   rating: number;
@@ -4827,6 +4871,16 @@ export interface UserStats {
   newLast7Days?: number;
 }
 
+/**
+ * Whether the member or someone of the staff deleted it
+ */
+export type TrashItemDeletedBy = (typeof TrashItemDeletedBy)[keyof typeof TrashItemDeletedBy];
+
+export const TrashItemDeletedBy = {
+  member: 'member',
+  staff: 'staff',
+} as const;
+
 export interface TrashItem {
   /** The owning module's item type key */
   type: string;
@@ -4836,6 +4890,13 @@ export interface TrashItem {
   /** Where the item lived before it was deleted */
   location: string;
   deletedAt: string;
+  /** Whether the member or someone of the staff deleted it */
+  deletedBy: TrashItemDeletedBy;
+  /**
+   * The member's own display name; null when staff deleted it
+   * @nullable
+   */
+  deletedByName?: string | null;
   /** When the sweep deletes the item for good */
   expiresAt: string;
   /**
@@ -5598,6 +5659,7 @@ export interface FeaturesResponse {
   chat: boolean;
   drive: boolean;
   schedules: boolean;
+  trash: boolean;
 }
 
 export interface EntityKindCounts {
@@ -7557,6 +7619,10 @@ export type ListWorkflowScheduleRunsParams = {
   size?: number;
 };
 
+export type PreviewWorkflowSampleParams = {
+  runId: string;
+};
+
 export type ListWorkflowReviewsParams = {
   /**
    * @pattern newest|helpful
@@ -7602,6 +7668,14 @@ export type DiffWorkflowVersionsParams = {
 export type GetWorkflowAccessLogParams = {
   limit?: number;
   cursor?: string;
+};
+
+export type ListWorkflowShowcasesParams = {
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  ids: string[];
 };
 
 export type ListBookmarkedWorkflowsParams = {
@@ -8961,6 +9035,99 @@ export const deleteWorkflowSchedule = async (
   });
 };
 
+export type pinWorkflowSampleResponse200 = {
+  data: ShowcaseResponse;
+  status: 200;
+};
+
+export type pinWorkflowSampleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type pinWorkflowSampleResponseSuccess = pinWorkflowSampleResponse200 & {
+  headers: Headers;
+};
+export type pinWorkflowSampleResponseError = pinWorkflowSampleResponse429 & {
+  headers: Headers;
+};
+
+export type pinWorkflowSampleResponse =
+  pinWorkflowSampleResponseSuccess | pinWorkflowSampleResponseError;
+
+export const getPinWorkflowSampleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/sample`;
+};
+
+/**
+ * 409 when the result is no longer the previewed one.
+ */
+export const pinWorkflowSample = async (
+  id: string,
+  sampleRequest: SampleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pinWorkflowSampleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<pinWorkflowSampleResponse>(getPinWorkflowSampleUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sampleRequest),
+  });
+};
+
+export type unpinWorkflowSampleResponse200 = {
+  data: ShowcaseResponse;
+  status: 200;
+};
+
+export type unpinWorkflowSampleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type unpinWorkflowSampleResponseSuccess = unpinWorkflowSampleResponse200 & {
+  headers: Headers;
+};
+export type unpinWorkflowSampleResponseError = unpinWorkflowSampleResponse429 & {
+  headers: Headers;
+};
+
+export type unpinWorkflowSampleResponse =
+  unpinWorkflowSampleResponseSuccess | unpinWorkflowSampleResponseError;
+
+export const getUnpinWorkflowSampleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/sample`;
+};
+
+export const unpinWorkflowSample = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unpinWorkflowSampleResponse> => {
+  return customFetch<unpinWorkflowSampleResponse>(getUnpinWorkflowSampleUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
 export type setWorkflowReviewHelpfulResponse200 = {
   data: HelpfulResponse;
   status: 200;
@@ -9314,6 +9481,96 @@ export const deleteWorkflowData = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<deleteWorkflowDataResponse> => {
   return customFetch<deleteWorkflowDataResponse>(getDeleteWorkflowDataUrl(id, key), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setWorkflowCoverResponse200 = {
+  data: ShowcaseResponse;
+  status: 200;
+};
+
+export type setWorkflowCoverResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowCoverResponseSuccess = setWorkflowCoverResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowCoverResponseError = setWorkflowCoverResponse429 & {
+  headers: Headers;
+};
+
+export type setWorkflowCoverResponse =
+  setWorkflowCoverResponseSuccess | setWorkflowCoverResponseError;
+
+export const getSetWorkflowCoverUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/cover`;
+};
+
+export const setWorkflowCover = async (
+  id: string,
+  coverRequest: CoverRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowCoverResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowCoverResponse>(getSetWorkflowCoverUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coverRequest),
+  });
+};
+
+export type removeWorkflowCoverResponse200 = {
+  data: ShowcaseResponse;
+  status: 200;
+};
+
+export type removeWorkflowCoverResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type removeWorkflowCoverResponseSuccess = removeWorkflowCoverResponse200 & {
+  headers: Headers;
+};
+export type removeWorkflowCoverResponseError = removeWorkflowCoverResponse429 & {
+  headers: Headers;
+};
+
+export type removeWorkflowCoverResponse =
+  removeWorkflowCoverResponseSuccess | removeWorkflowCoverResponseError;
+
+export const getRemoveWorkflowCoverUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/cover`;
+};
+
+export const removeWorkflowCover = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeWorkflowCoverResponse> => {
+  return customFetch<removeWorkflowCoverResponse>(getRemoveWorkflowCoverUrl(id), {
     ...options,
     method: 'DELETE',
   });
@@ -25092,6 +25349,30 @@ export const getWorkflowVisibilityAudit = async (
   );
 };
 
+export type getWorkflowShowcaseResponse200 = {
+  data: ShowcaseResponse;
+  status: 200;
+};
+
+export type getWorkflowShowcaseResponseSuccess = getWorkflowShowcaseResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowShowcaseResponse = getWorkflowShowcaseResponseSuccess;
+
+export const getGetWorkflowShowcaseUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/showcase`;
+};
+
+export const getWorkflowShowcase = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowShowcaseResponse> => {
+  return customFetch<getWorkflowShowcaseResponse>(getGetWorkflowShowcaseUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getWorkflowSharingResponse200 = {
   data: ShareSettingsResponse;
   status: 200;
@@ -25188,6 +25469,46 @@ export const listWorkflowScheduleRuns = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listWorkflowScheduleRunsResponse> => {
   return customFetch<listWorkflowScheduleRunsResponse>(getListWorkflowScheduleRunsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type previewWorkflowSampleResponse200 = {
+  data: SamplePreviewResponse;
+  status: 200;
+};
+
+export type previewWorkflowSampleResponseSuccess = previewWorkflowSampleResponse200 & {
+  headers: Headers;
+};
+export type previewWorkflowSampleResponse = previewWorkflowSampleResponseSuccess;
+
+export const getPreviewWorkflowSampleUrl = (id: string, params: PreviewWorkflowSampleParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/sample/preview?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/sample/preview`;
+};
+
+/**
+ * What viewers would see if the owner pinned this run; its contentHash confirms the pin.
+ */
+export const previewWorkflowSample = async (
+  id: string,
+  params: PreviewWorkflowSampleParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewWorkflowSampleResponse> => {
+  return customFetch<previewWorkflowSampleResponse>(getPreviewWorkflowSampleUrl(id, params), {
     ...options,
     method: 'GET',
   });
@@ -25662,6 +25983,50 @@ export const getWorkflowAccessLog = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowAccessLogResponse> => {
   return customFetch<getWorkflowAccessLogResponse>(getGetWorkflowAccessLogUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowShowcasesResponse200 = {
+  data: ShowcaseResponse[];
+  status: 200;
+};
+
+export type listWorkflowShowcasesResponseSuccess = listWorkflowShowcasesResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowShowcasesResponse = listWorkflowShowcasesResponseSuccess;
+
+export const getListWorkflowShowcasesUrl = (params: ListWorkflowShowcasesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['ids'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/showcases?${stringifiedParams}`
+    : `/api/v1/workflows/showcases`;
+};
+
+/**
+ * A workflow without a cover or a sample, or that the caller cannot read, is absent. Sample texts are cut for a card.
+ */
+export const listWorkflowShowcases = async (
+  params: ListWorkflowShowcasesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowShowcasesResponse> => {
+  return customFetch<listWorkflowShowcasesResponse>(getListWorkflowShowcasesUrl(params), {
     ...options,
     method: 'GET',
   });

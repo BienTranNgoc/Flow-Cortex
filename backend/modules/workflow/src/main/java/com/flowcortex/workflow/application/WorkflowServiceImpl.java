@@ -52,6 +52,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     private static final ObjectMapper CONFIG_READER =
             new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
+    private final WorkflowTrash trash;
     private final WorkflowRepository workflowRepository;
     private final WorkflowStepRepository workflowStepRepository;
     private final StepExecutorRegistry registry;
@@ -61,10 +62,11 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     private final WorkflowCostEstimator costs;
     private final WorkflowBookmarkRepository bookmarks;
 
-    WorkflowServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
-            StepExecutorRegistry registry, WorkflowWriteAccess writeAccess, VersionWriter versionWriter,
-            ServedDefinitions servedDefinitions, WorkflowCostEstimator costs,
-            WorkflowBookmarkRepository bookmarks) {
+    WorkflowServiceImpl(WorkflowTrash trash, WorkflowRepository workflowRepository,
+            WorkflowStepRepository workflowStepRepository, StepExecutorRegistry registry,
+            WorkflowWriteAccess writeAccess, VersionWriter versionWriter, ServedDefinitions servedDefinitions,
+            WorkflowCostEstimator costs, WorkflowBookmarkRepository bookmarks) {
+        this.trash = trash;
         this.costs = costs;
         this.bookmarks = bookmarks;
         this.workflowRepository = workflowRepository;
@@ -234,6 +236,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         Workflow workflow = writeAccess.lockForWrite(caller, workflowId);
         workflow.markDeleted();
         workflowRepository.save(workflow);
+        trash.deleted(workflow, caller.userId());
     }
 
     @Override

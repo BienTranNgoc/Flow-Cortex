@@ -44,6 +44,10 @@
     "schedules": {
       "label": "Schedules",
       "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
+    },
+    "trash": {
+      "label": "Trash",
+      "help": "Members can restore deleted workflows and assets for a limited time."
     }
   }
 }

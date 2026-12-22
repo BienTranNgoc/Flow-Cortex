@@ -34,6 +34,7 @@ export function ImportWorkflowDialog({ onClose }: Readonly<{ onClose: () => void
   const [fileProblem, setFileProblem] = useState<'tooLarge' | 'notJson' | 'unreadable' | null>(
     null,
   );
+  const [fileName, setFileName] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   // A slower read of an earlier pick must not replace the preview of the current one.
   const pick = useRef(0);
@@ -45,7 +46,10 @@ export function ImportWorkflowDialog({ onClose }: Readonly<{ onClose: () => void
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    // Browsers fire no change for the file already in the field, so a corrected file could not be picked again.
+    event.target.value = '';
     const current = ++pick.current;
+    setFileName(file?.name ?? null);
     review.reset();
     create.reset();
     setAcknowledged(false);
@@ -104,6 +108,11 @@ export function ImportWorkflowDialog({ onClose }: Readonly<{ onClose: () => void
             {t('workflows.transfer.fileHint', { max: IMPORT_MAX_BYTES / (1024 * 1024) })}
           </p>
         </div>
+        {fileName && (
+          <p className="workflow-import__file">
+            {t('workflows.transfer.chosen', { name: fileName })}
+          </p>
+        )}
         {review.isPending && <p role="status">{t('workflows.transfer.reviewing')}</p>}
         {fileProblem && (
           <p className="cortex-admin-form-error" role="alert">
@@ -185,6 +194,21 @@ function Preview({ preview }: Readonly<{ preview: ImportReviewResponse }>) {
                   ? t('workflows.transfer.atStep', { n: issue.stepOrder, message: issue.message })
                   : issue.message}
               </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {preview.dataStoreKeys.length > 0 && (
+        <>
+          <h4>
+            {t('workflows.transfer.dataStore', {
+              count: preview.dataStoreKeys.length,
+              n: formatNumber(preview.dataStoreKeys.length, locale),
+            })}
+          </h4>
+          <ul>
+            {preview.dataStoreKeys.map((key, index) => (
+              <li key={`${key}-${index}`}>{key}</li>
             ))}
           </ul>
         </>

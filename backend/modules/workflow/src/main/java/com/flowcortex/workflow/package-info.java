@@ -12,7 +12,8 @@
  * purpose for the dub steps) and through its {@code image} port (the {@code image.gen} step), on the connector module only through its {@code api} port (to call a
  * member's saved HTTP connector), on the settings module only through its {@code api} port (the run
  * cancellation switch), on the notification module only through its {@code api} port (the bell for a
- * paused or unstarted scheduled run), plus the shared libraries.
+ * paused or unstarted scheduled run), on the trash module only through its {@code api} port (a deleted
+ * workflow goes to its owner's Trash), plus the shared libraries.
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Workflow",
@@ -28,6 +29,7 @@
                 "settings :: api",
                 "notification :: api",
                 "cvcheck :: api",
+                "trash :: api",
                 "shared :: web",
                 "shared :: security",
                 "shared :: ratelimit"

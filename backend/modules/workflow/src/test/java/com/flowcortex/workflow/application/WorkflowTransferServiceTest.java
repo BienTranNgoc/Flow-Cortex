@@ -612,6 +612,7 @@ class WorkflowTransferServiceTest {
 
         ReviewView view = service.review(ADMIN, body);
 
+        assertThat(view.dataStoreKeys()).containsExactly("promo");
         ArgumentCaptor<WorkflowImportReview> stored = ArgumentCaptor.forClass(WorkflowImportReview.class);
         verify(reviewRepository).saveAndFlush(stored.capture());
         assertThat(view.blocked()).isFalse();

@@ -19,6 +19,7 @@
     "deleteTitle": "Delete your review?",
     "deleteMessage": "Your rating, comment and images are removed for good.",
     "deleteFailed": "Could not delete your review. Try again.",
+    "loading": "Loading your review",
     "loadError": "Could not load your review.",
     "saved": "Review saved.",
     "deleted": "Review deleted."

@@ -19,6 +19,7 @@
     "deleteTitle": "Xóa đánh giá của bạn?",
     "deleteMessage": "Số sao, nhận xét và ảnh của bạn sẽ bị xóa vĩnh viễn.",
     "deleteFailed": "Không xóa được đánh giá. Hãy thử lại.",
+    "loading": "Đang tải đánh giá của bạn",
     "loadError": "Không tải được đánh giá của bạn.",
     "saved": "Đã lưu đánh giá.",
     "deleted": "Đã xóa đánh giá."

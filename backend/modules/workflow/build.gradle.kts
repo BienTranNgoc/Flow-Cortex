@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":modules:settings"))
     implementation(project(":modules:notification"))
     implementation(project(":modules:cvcheck"))
+    implementation(project(":modules:trash"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))
     implementation(project(":shared:ratelimit"))

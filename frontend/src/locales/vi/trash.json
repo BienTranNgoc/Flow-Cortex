@@ -1,0 +1,40 @@
+{
+  "title": "Thùng rác",
+  "lede": "Mục bạn xóa được giữ ở đây một thời gian. Hãy khôi phục những gì bạn muốn giữ.",
+  "loading": "Đang tải Thùng rác",
+  "loadError": "Không tải được Thùng rác.",
+  "empty": "Thùng rác của bạn đang trống.",
+  "noMatch": "Không có mục nào thuộc loại này trong Thùng rác.",
+  "filter": "Loại",
+  "sort": "Sắp xếp",
+  "sortBy": {
+    "recent": "Mới xóa trước",
+    "expiring": "Sắp hết hạn trước"
+  },
+  "type": {
+    "all": "Mọi loại",
+    "workflow": "Quy trình",
+    "asset": "Tài sản"
+  },
+  "typeCount": "{{type}} ({{n}})",
+  "deletedBy": {
+    "member": "Bạn ({{name}}) đã xóa {{time}}",
+    "staff": "Nhân viên FlowCortex đã xóa {{time}}"
+  },
+  "days_one": "Còn {{n}} ngày",
+  "days_other": "Còn {{n}} ngày",
+  "daysNone": "Sắp bị xóa",
+  "restore": "Khôi phục",
+  "restoreNamed": "Khôi phục {{name}}",
+  "restored": "Đã khôi phục \"{{name}}\".",
+  "restoredWorkflow": "Đã khôi phục \"{{name}}\" thành quy trình riêng tư. Các lịch chạy vẫn tạm dừng.",
+  "restoreFailed": "Không khôi phục được mục này. Hãy thử lại.",
+  "purge": "Xóa vĩnh viễn",
+  "purgeNamed": "Xóa vĩnh viễn {{name}}",
+  "purging": "Đang xóa",
+  "purged": "Đã xóa vĩnh viễn \"{{name}}\".",
+  "purgeFailed": "Không xóa được mục này. Hãy thử lại.",
+  "confirmTitle": "Xóa vĩnh viễn?",
+  "confirm": "Sau khi xóa, không thể khôi phục \"{{name}}\".",
+  "confirmWorkflow": "Sau khi xóa, không thể khôi phục \"{{name}}\". Các lần chạy trước vẫn xem được."
+}

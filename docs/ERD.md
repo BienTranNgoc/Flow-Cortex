@@ -14,6 +14,7 @@ erDiagram
   app_user ||--o{ personal_access_token : "user_id, ON DELETE CASCADE"
   workflow ||--|{ workflow_step : "workflow_id"
   workflow ||--o{ workflow_run : "workflow_id"
+  workflow_run ||--o{ workflow : "sample_run_id, ON DELETE SET NULL"
   workflow_run ||--|{ run_step : "run_id"
   workflow_run ||--o{ media_asset_binding : "run_id"
   workflow_run ||--o| ad_video_input : "run_id"
@@ -53,6 +54,11 @@ erDiagram
     varchar name
     boolean is_shared "true = listed to every authenticated user"
     varchar moderation_status "visible | hidden | removed, default visible; only a visible workflow reaches non-owners"
+    timestamptz deleted_at "in the Trash or removed; NULL = live"
+    timestamptz purged_at "deleted for good but kept so run history has its name; CHECK deleted_at is set"
+    uuid cover_asset_id "the owner's space_asset image, no FK; reads drop one that is no longer live"
+    uuid sample_run_id FK "the owner's completed run shown as the sample, ON DELETE SET NULL"
+    varchar sample_hash "SHA-256 of the sample the owner confirmed; a read shows the sample only while its content has it"
     timestamptz created_at
     timestamptz updated_at
   }

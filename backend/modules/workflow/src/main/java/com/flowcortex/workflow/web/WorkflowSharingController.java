@@ -76,7 +76,7 @@ class WorkflowSharingController {
             @Valid @RequestBody SetVisibilityRequest request, HttpServletRequest http) {
         UUID callerId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(ShareSettingsResponse.from(sharingService.setVisibility(Caller.member(callerId), id,
-                request.target(), request.expiresAt(), originOf(http))));
+                request.target(), request.expiry(), originOf(http))));
     }
 
     @ApiResponse(responseCode = "403", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

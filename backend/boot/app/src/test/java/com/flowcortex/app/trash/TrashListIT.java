@@ -70,8 +70,8 @@ class TrashListIT extends AbstractPostgresBootTest {
     private String tokenA;
     private String tokenB;
 
-    record Item(String type, String id, String name, String location, Instant deletedAt, Instant expiresAt,
-            int remainingDays) {
+    record Item(String type, String id, String name, String location, Instant deletedAt, String deletedBy,
+            String deletedByName, Instant expiresAt, int remainingDays) {
     }
 
     record Page(List<Item> items, int page, int size, long total, Map<String, Long> counts) {
@@ -118,6 +118,23 @@ class TrashListIT extends AbstractPostgresBootTest {
         assertThat(page.total()).isEqualTo(2);
         assertThat(page.counts()).containsEntry("demo", 1L).containsEntry("demo_late", 1L).containsEntry("all", 2L)
                 .doesNotContainKey("retired");
+    }
+
+    @Test
+    void saysWhetherTheMemberOrStaffDeletedItWithoutNamingStaff() {
+        record(memberA, "demo", "mine", "x", now);
+        transaction.executeWithoutResult(status ->
+                bin.record(new TrashRecord("demo", "theirs", memberA, memberB, "y", LOCATION)));
+
+        ResponseEntity<String> raw = get(tokenA, null, TRASH, String.class);
+        Map<String, Item> byId = new HashMap<>();
+        list(tokenA, null, TRASH).items().forEach(item -> byId.put(item.id(), item));
+
+        assertThat(byId.get("mine").deletedBy()).isEqualTo("member");
+        assertThat(byId.get("mine").deletedByName()).isEqualTo("trash-a");
+        assertThat(byId.get("theirs").deletedBy()).isEqualTo("staff");
+        assertThat(byId.get("theirs").deletedByName()).isNull();
+        assertThat(raw.getBody()).doesNotContain("trash-b").doesNotContain(memberB.toString());
     }
 
     @Test

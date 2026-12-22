@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { problemDetailOf } from '../../../lib/problemMessage';
 import { AuthLink } from '../../auth/AuthLink';
+import { PendingDeletionGate } from '../../auth/PendingDeletionGate';
+import { PhoneGate } from '../../auth/PhoneGate';
 import { useAuthToken, useSessionReady } from '../../auth/useAuth';
 import { useEnterSharedWorkflow, useSharedWorkflow } from './useSharing';
 
@@ -18,9 +20,22 @@ function failureOf(error: unknown): Failure {
 
 /**
  * `/w/:key` — what a share link opens. Anyone sees the name, the author and the steps; going on to
- * the workflow needs an account, and sign-in returns here.
+ * the workflow needs an account, and sign-in returns here. A signed-in member the server holds goes
+ * through the same walls as on any other page, and verifying a phone number returns here too.
  */
 export function SharedWorkflowPage() {
+  const signedIn = useAuthToken() !== null;
+  if (!signedIn) return <SharedWorkflow />;
+  return (
+    <PendingDeletionGate>
+      <PhoneGate>
+        <SharedWorkflow />
+      </PhoneGate>
+    </PendingDeletionGate>
+  );
+}
+
+function SharedWorkflow() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { key = '' } = useParams();
