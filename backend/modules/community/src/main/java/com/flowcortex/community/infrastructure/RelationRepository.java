@@ -56,10 +56,10 @@ public class RelationRepository {
                 pair(followerId, memberId).addValue("id", UUID.randomUUID()).addValue("now", Timestamp.from(now))) == 1;
     }
 
-    /** Removes the caller's own follow of whoever holds the name; a name without a profile changes nothing. */
+    /** Removes the caller's own follow of whoever holds the name, also while that member's page is not shown. */
     public void deleteFollow(UUID followerId, String username) {
-        jdbc.update("DELETE FROM community_follow f USING community_member m WHERE f.follower_id = :follower"
-                + " AND f.member_id = m.user_id AND m.username = :username",
+        jdbc.update("DELETE FROM community_follow f USING community_account a WHERE f.follower_id = :follower"
+                + " AND f.member_id = a.user_id AND a.username = :username",
                 new MapSqlParameterSource("follower", followerId).addValue("username", username));
     }
 

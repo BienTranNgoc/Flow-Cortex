@@ -27,7 +27,9 @@ import { TopupPage } from './features/billing/TopupPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
 import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
+import { FeedPage } from './features/community/FeedPage';
 import { MemberPage } from './features/community/MemberPage';
+import { PostPage } from './features/community/PostPage';
 import { VisitorFrame } from './features/community/VisitorFrame';
 import { ConfirmEmailPage } from './features/auth/ConfirmEmailPage';
 import { EmailUnsubscribePage } from './features/auth/EmailUnsubscribePage';
@@ -290,6 +292,22 @@ export function App() {
                   <DriveFeatureGate>
                     <DrivePage />
                   </DriveFeatureGate>
+                }
+              />
+              <Route
+                path="community"
+                element={
+                  <CommunityFeatureGate>
+                    <FeedPage />
+                  </CommunityFeatureGate>
+                }
+              />
+              <Route
+                path="community/posts/:postId"
+                element={
+                  <CommunityFeatureGate>
+                    <PostPage />
+                  </CommunityFeatureGate>
                 }
               />
               <Route

@@ -1138,7 +1138,7 @@ erDiagram
 
 Hai bảng không có khóa ngoại: dòng sử dụng còn lại sau khi hội thoại bị xóa. Không có dòng `llm_slot_chain` nghĩa là chat dùng mô hình mặc định.
 
-## Cộng đồng (`V2026.12.23.500` – `V2026.12.23.501`)
+## Cộng đồng (`V2026.12.23.500` – `V2026.12.23.504`)
 
 ```mermaid
 erDiagram
@@ -1146,6 +1146,12 @@ erDiagram
   app_user ||--o{ community_follow : "theo dõi"
   app_user ||--o{ community_block : "chặn"
   app_user ||--o{ community_follow_notice : "được báo"
+  app_user ||--o{ community_post : "đăng"
+  community_post ||--o{ community_post_image : "có ảnh"
+  community_post ||--o{ community_reply : "được trả lời"
+  community_post ||--o{ community_post_like : "được thích"
+  community_post ||--o{ community_post_save : "được lưu"
+  community_post ||--o{ community_like_notice : "đã báo lượt thích"
   community_profile {
     uuid user_id PK, FK
     boolean enabled "DEFAULT false"
@@ -1172,9 +1178,50 @@ erDiagram
     uuid follower_id PK, FK
     date day "ngày gần nhất đã báo cặp này"
   }
+  community_post {
+    uuid id PK
+    uuid author_id FK
+    varchar body "varchar(4000)"
+    uuid workflow_id "không có khóa ngoại"
+    varchar status "visible | hidden, DEFAULT visible"
+    timestamptz created_at
+    timestamptz edited_at
+  }
+  community_post_image {
+    uuid id PK
+    uuid post_id FK "UNIQUE (post_id, position)"
+    smallint position "0 đến 3"
+    varchar object_key
+    varchar mime_type
+    int width
+    int height
+  }
+  community_reply {
+    uuid id PK
+    uuid post_id FK
+    uuid author_id FK
+    varchar body "varchar(1000)"
+    varchar status "visible | hidden, DEFAULT visible"
+    timestamptz created_at
+  }
+  community_post_like {
+    uuid post_id PK, FK
+    uuid user_id PK, FK
+    timestamptz created_at
+  }
+  community_post_save {
+    uuid post_id PK, FK
+    uuid user_id PK, FK
+    timestamptz created_at
+  }
+  community_like_notice {
+    uuid post_id PK, FK
+    uuid liker_id PK, FK
+    date day "ngày gần nhất đã báo lượt thích này"
+  }
 ```
 
-Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true).
+Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true). `V2026.12.23.502` thêm hàm `app_user_public_name(name, username, email)`, quy tắc duy nhất cho tên mà người khác đọc được (tên lấy từ email được thay bằng tên người dùng, `NULL` khi chưa có); tạo lại `community_member` theo hàm này, và thêm view `community_account` (mọi thành viên từng có trang, chỉ dùng để bỏ theo dõi và để tác giả thấy bài của chính mình). `community_post.workflow_id` không có khóa ngoại để quy trình đã xóa vẫn hiện là không còn khả dụng. `V2026.12.23.504` thêm `notification_preference.post_reply` và `post_like` (`boolean`, mặc định true).
 
 ## Các bảng dự kiến
 

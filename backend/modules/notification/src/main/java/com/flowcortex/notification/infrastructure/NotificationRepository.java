@@ -127,10 +127,16 @@ public class NotificationRepository {
         return found.isEmpty() || found.get(0);
     }
 
-    /** The member's own choice for {@link NotificationTypes#NEW_FOLLOWER}; no preference row means on. */
-    public boolean newFollowerEnabled(UUID userId) {
-        List<Boolean> found = jdbc.query("SELECT new_follower FROM notification_preference WHERE user_id = :user",
-                new MapSqlParameterSource("user", userId), (rs, n) -> rs.getBoolean("new_follower"));
+    /**
+     * The member's own choice for a type; no preference row means on.
+     * @throws IllegalArgumentException for a type outside {@link NotificationTypes}, which has no choice of its own
+     */
+    public boolean typeEnabled(UUID userId, String type) {
+        if (!NotificationTypes.hasOwnChoice(type)) {
+            throw new IllegalArgumentException("No choice exists for notification type " + type);
+        }
+        List<Boolean> found = jdbc.query("SELECT " + type + " FROM notification_preference WHERE user_id = :user",
+                new MapSqlParameterSource("user", userId), (rs, n) -> rs.getBoolean(type));
         return found.isEmpty() || found.get(0);
     }
 

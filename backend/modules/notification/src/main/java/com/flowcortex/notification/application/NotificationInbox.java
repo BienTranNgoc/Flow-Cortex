@@ -61,8 +61,8 @@ class NotificationInbox {
         boolean recipientExists = userDirectory.findEmailsByIds(Set.of(request.memberId()))
                 .containsKey(request.memberId());
         boolean enabled = recipientExists && repository.inAppEnabled(request.memberId())
-                && (!NotificationTypes.NEW_FOLLOWER.equals(request.type())
-                        || repository.newFollowerEnabled(request.memberId()));
+                && (!NotificationTypes.hasOwnChoice(request.type())
+                        || repository.typeEnabled(request.memberId(), request.type()));
         Outcome decision = DeliveryDecision.decide(recipientExists, enabled);
         switch (decision) {
             case STORE -> store(request, write);

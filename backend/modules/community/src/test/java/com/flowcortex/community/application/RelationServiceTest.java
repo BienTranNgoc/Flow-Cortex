@@ -22,15 +22,12 @@ import com.flowcortex.shared.ratelimit.RateLimitTelemetry;
 import com.flowcortex.shared.ratelimit.RateLimiters;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
-import com.flowcortex.user.api.UserDirectory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,12 +45,11 @@ class RelationServiceTest {
 
     private final MemberRepository members = mock(MemberRepository.class);
     private final RelationRepository relations = mock(RelationRepository.class);
-    private final UserDirectory users = mock(UserDirectory.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final CommunityProperties properties = new CommunityProperties(true, 1, 5);
+    private final CommunityProperties properties = new CommunityProperties(true, 1, 5, 1, 1);
     private final RelationService service = new RelationService(members, relations,
-            new FollowNotices(relations, users, events, clock),
+            new FollowNotices(relations, members, events, clock),
             new RateLimiters(List.of(new CommunityConfig().communityFollowLimit(properties),
                     new CommunityConfig().communityVisitorReadLimit(properties)), new InMemoryRateLimitStore(clock),
                     mock(RateLimitTelemetry.class)),
@@ -65,7 +61,7 @@ class RelationServiceTest {
     void bothHaveAPage() {
         visible("ann", other, false);
         when(members.isListed(caller)).thenReturn(true);
-        when(users.findNamesByIds(Set.of(caller))).thenReturn(Map.of(caller, "Ben"));
+        when(members.displayName(caller)).thenReturn(Optional.of("Ben"));
         when(relations.insertFollow(caller, other, NOW)).thenReturn(true);
         when(relations.claimNotice(other, caller, TODAY)).thenReturn(true);
         when(relations.noticesOn(other, TODAY)).thenReturn(1);
@@ -82,7 +78,7 @@ class RelationServiceTest {
 
         service.follow(caller, "ann");
         when(relations.noticesOn(other, TODAY)).thenReturn(3);
-        new FollowNotices(relations, users, events, clock).announce(other, "ann", caller);
+        new FollowNotices(relations, members, events, clock).announce(other, "ann", caller);
 
         verify(events, org.mockito.Mockito.times(2)).publishEvent(published.capture());
         GroupedNotification first = (GroupedNotification) published.getAllValues().get(0);

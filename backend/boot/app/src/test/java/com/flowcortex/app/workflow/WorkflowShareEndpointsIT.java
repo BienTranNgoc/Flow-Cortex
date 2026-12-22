@@ -51,6 +51,25 @@ class WorkflowShareEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aVisitorReadsTheOwnersUsernameOrANeutralWordInsteadOfPartOfTheEmail() {
+        UserView owner = newUser("share-named-owner");
+        UUID workflowId = newWorkflow(owner.id(), false, new NewWorkflowStep("only", "echo", null)).id();
+        String path = "/api/v1/workflows/by-key/" + makeUnlisted(workflowId, loginAs(owner));
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", owner.name());
+
+        jdbc.update("UPDATE app_user SET name = split_part(email, '@', 1) WHERE id = ?", owner.id());
+        HttpHeaders vietnamese = new HttpHeaders();
+        vietnamese.set(HttpHeaders.ACCEPT_LANGUAGE, "vi");
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", "A member");
+        assertThat(restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(vietnamese), Map.class).getBody())
+                .containsEntry("authorName", "Một thành viên");
+
+        String username = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        jdbc.update("UPDATE app_user SET username = ? WHERE id = ?", username, owner.id());
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", username);
+    }
+
+    @Test
     void aRecipientOpensTheLinkSignsInAndReturnsWithoutTheKey() {
         UserView owner = newUser("share-return-owner");
         UserView ben = member(owner, "share-return-ben");

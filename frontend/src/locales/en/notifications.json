@@ -36,6 +36,14 @@
       "label": "New followers",
       "description": "Tell me in the app when a member follows me. Needs in-app notifications on."
     },
+    "postReply": {
+      "label": "Replies to my posts",
+      "description": "Tell me in the app when a member replies to my post. Needs in-app notifications on."
+    },
+    "postLike": {
+      "label": "Likes on my posts",
+      "description": "Tell me in the app when members like my post, once per post and day. Needs in-app notifications on."
+    },
     "careEmail": {
       "label": "Tips and reminders by email",
       "description": "Occasional help to get the most out of Nodi."

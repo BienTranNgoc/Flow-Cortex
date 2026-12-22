@@ -13,6 +13,8 @@ public class CommunityConfig {
 
     public static final String FOLLOW = "community-follow-member";
     public static final String VISITOR_READ = "community-visitor-read";
+    static final String POST = "community-post";
+    static final String REPLY = "community-reply";
 
     @Bean
     RateLimitDefinition communityFollowLimit(CommunityProperties properties) {
@@ -22,5 +24,15 @@ public class CommunityConfig {
     @Bean
     RateLimitDefinition communityVisitorReadLimit(CommunityProperties properties) {
         return new RateLimitDefinition(VISITOR_READ, properties.visitorReadsPerMinute(), Duration.ofMinutes(1));
+    }
+
+    @Bean
+    RateLimitDefinition communityPostLimit(CommunityProperties properties) {
+        return new RateLimitDefinition(POST, properties.postsPerHour(), Duration.ofHours(1));
+    }
+
+    @Bean
+    RateLimitDefinition communityReplyLimit(CommunityProperties properties) {
+        return new RateLimitDefinition(REPLY, properties.repliesPerHour(), Duration.ofHours(1));
     }
 }

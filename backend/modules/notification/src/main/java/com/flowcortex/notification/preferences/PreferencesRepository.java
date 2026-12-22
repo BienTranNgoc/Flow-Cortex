@@ -1,5 +1,6 @@
 package com.flowcortex.notification.preferences;
 
+import com.flowcortex.notification.api.NotificationTypes;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -8,7 +9,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** The in-app and new-follower choices of each member. No row means both are on. */
+/** The in-app choice of each member and the ones of single notification types. No row means all are on. */
 @Repository
 class PreferencesRepository {
 
@@ -32,15 +33,16 @@ class PreferencesRepository {
         set(userId, "in_app = :inApp", new MapSqlParameterSource("inApp", inApp), now);
     }
 
-    boolean newFollower(UUID userId) {
-        List<Boolean> found = jdbc.query("SELECT new_follower FROM notification_preference WHERE user_id = :user",
-                new MapSqlParameterSource("user", userId), (rs, row) -> rs.getBoolean("new_follower"));
+    /** @param type a constant of {@link NotificationTypes}, which is also its column */
+    boolean type(UUID userId, String type) {
+        List<Boolean> found = jdbc.query("SELECT " + type + " FROM notification_preference WHERE user_id = :user",
+                new MapSqlParameterSource("user", userId), (rs, row) -> rs.getBoolean(type));
         return found.isEmpty() || found.getFirst();
     }
 
-    /** Written the same way as {@link #setInApp}. */
-    void setNewFollower(UUID userId, boolean newFollower, Instant now) {
-        set(userId, "new_follower = :newFollower", new MapSqlParameterSource("newFollower", newFollower), now);
+    /** Written the same way as {@link #setInApp}; {@code type} as in {@link #type}. */
+    void setType(UUID userId, String type, boolean on, Instant now) {
+        set(userId, type + " = :chosen", new MapSqlParameterSource("chosen", on), now);
     }
 
     private void set(UUID userId, String assignment, MapSqlParameterSource value, Instant now) {

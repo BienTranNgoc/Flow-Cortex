@@ -696,6 +696,133 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}:
+    get:
+      tags:
+      - community-posts-controller
+      operationId: getCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+        "404":
+          description: "unknown, or not shown to the caller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - community-posts-controller
+      operationId: editCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityPostText"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: deleteCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/posts/{postId}/save:
+    put:
+      tags:
+      - community-posts-controller
+      operationId: saveCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: unsaveCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+  /api/v1/community/posts/{postId}/like:
+    put:
+      tags:
+      - community-posts-controller
+      operationId: likeCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: "liked, also when the caller already had"
+        "422":
+          description: COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - community-posts-controller
+      operationId: unlikeCommunityPost
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/community/members/{username}/follow:
     put:
       tags:
@@ -6011,6 +6138,139 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts:
+    get:
+      tags:
+      - community-posts-controller
+      operationId: listCommunityPosts
+      parameters:
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          default: newest
+          pattern: newest|following|popular|saved
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPostPage"
+    post:
+      tags:
+      - community-posts-controller
+      operationId: createCommunityPost
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewCommunityPost"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityPost"
+        "422":
+          description: "COMMUNITY_PROFILE_REQUIRED, COMMUNITY_WORKFLOW_UNAVAILABLE\
+            \ or COMMUNITY_IMAGE_REFUSED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/replies:
+    get:
+      tags:
+      - community-replies-controller
+      operationId: listCommunityReplies
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityReplyPage"
+    post:
+      tags:
+      - community-replies-controller
+      operationId: createCommunityReply
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommunityReplyText"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedCommunityReply"
+        "422":
+          description: COMMUNITY_PROFILE_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          description: hourly limit reached (Retry-After)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/community/members/{username}/block:
     post:
       tags:
@@ -9662,7 +9922,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/NotificationPreferencesView"
         "400":
-          description: "empty body, or a field that is not one of the four booleans"
+          description: "empty body, or a field that is not one of the six booleans"
           content:
             application/problem+json:
               schema:
@@ -16240,6 +16500,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/community/posts/{postId}/replies/{replyId}:
+    delete:
+      tags:
+      - community-replies-controller
+      operationId: deleteCommunityReply
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: replyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /api/v1/community/me/blocks/{blockId}:
     delete:
       tags:
@@ -16788,6 +17069,100 @@ components:
         expiresIn:
           type: integer
           format: int64
+    CommunityPostText:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 4000
+          minLength: 0
+      required:
+      - body
+    CommunityAuthor:
+      type: object
+      properties:
+        username:
+          type: string
+        name:
+          type: string
+        hasAvatar:
+          type: boolean
+      required:
+      - hasAvatar
+      - name
+      - username
+    CommunityPost:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          $ref: "#/components/schemas/CommunityAuthor"
+        own:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPostImage"
+        workflow:
+          $ref: "#/components/schemas/CommunityPostWorkflow"
+        likeCount:
+          type: integer
+          format: int64
+        replyCount:
+          type: integer
+          format: int64
+        liked:
+          type: boolean
+        saved:
+          type: boolean
+      required:
+      - author
+      - body
+      - createdAt
+      - id
+      - images
+      - likeCount
+      - liked
+      - own
+      - replyCount
+      - saved
+    CommunityPostImage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+      required:
+      - height
+      - id
+      - url
+      - width
+    CommunityPostWorkflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     SaveCommunityProfile:
       type: object
       properties:
@@ -20949,6 +21324,42 @@ components:
       properties:
         authorizationUrl:
           type: string
+    NewCommunityPost:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 4000
+          minLength: 0
+        imageUploadIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 4
+          minItems: 0
+        workflowId:
+          type: string
+          format: uuid
+      required:
+      - body
+    CommunityReplyText:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - body
+    CreatedCommunityReply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+      - id
     CommunityBlock:
       type: object
       properties:
@@ -22814,6 +23225,10 @@ components:
           type: boolean
         newFollower:
           type: boolean
+        postReply:
+          type: boolean
+        postLike:
+          type: boolean
     NotificationPreferencesView:
       type: object
       properties:
@@ -22824,6 +23239,10 @@ components:
         marketingEmail:
           type: boolean
         newFollower:
+          type: boolean
+        postReply:
+          type: boolean
+        postLike:
           type: boolean
     UpdateEntityRequest:
       type: object
@@ -25977,6 +26396,49 @@ components:
           type: string
         state:
           type: string
+    CommunityPostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityPost"
+        nextCursor:
+          type: string
+      required:
+      - items
+    CommunityReply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          $ref: "#/components/schemas/CommunityAuthor"
+        own:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - author
+      - body
+      - createdAt
+      - id
+      - own
+    CommunityReplyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityReply"
+        nextCursor:
+          type: string
+      required:
+      - items
     MemberProfileResponse:
       type: object
       properties:

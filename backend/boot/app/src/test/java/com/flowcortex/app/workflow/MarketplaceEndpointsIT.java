@@ -164,6 +164,20 @@ class MarketplaceEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aCardNeverShowsPartOfTheAuthorsEmail() {
+        UserView ana = newUser("mk-email-ana");
+        String path = MARKETPLACE + "/workflows?q=" + nameOf(publicWorkflow(ana));
+        String token = loginAs(member(ana, "mk-email-ben"));
+
+        for (String taken : List.of("split_part(email, '@', 1)", "email")) {
+            jdbc.update("UPDATE app_user SET name = " + taken + " WHERE id = ?", ana.id());
+
+            assertThat(items(call(path, token, null).getBody()).getFirst()).as(taken)
+                    .containsEntry("authorName", "A member");
+        }
+    }
+
+    @Test
     void bookmarkToggleSavesAndUnsavesAndRepeatingChangesNothing() {
         UserView ana = newUser("mk-toggle-ana");
         UserView ben = member(ana, "mk-toggle-ben");

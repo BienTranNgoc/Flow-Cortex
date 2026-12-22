@@ -147,6 +147,7 @@ describe('community pages', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Block' }));
     const dialog = screen.getByRole('dialog', { name: 'Block Ann Tran' });
     expect(dialog).toHaveTextContent('They are not told.');
+    expect(dialog).toHaveTextContent('can still be read by anyone who is signed out');
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Block' }));
 

@@ -19,11 +19,13 @@ const PREFERENCE_FIELDS: readonly PreferenceField[] = ['inApp', 'careEmail', 'ma
 const FIELDS_WITH_COMMUNITY: readonly PreferenceField[] = [
   'inApp',
   'newFollower',
+  'postReply',
+  'postLike',
   'careEmail',
   'marketingEmail',
 ];
 
-/** The choices worth showing: nobody can be followed while the community switch is off. */
+/** The choices worth showing: nobody can follow, reply or like while the community switch is off. */
 export function usePreferenceFields(): readonly PreferenceField[] {
   return useFeatures().community ? FIELDS_WITH_COMMUNITY : PREFERENCE_FIELDS;
 }

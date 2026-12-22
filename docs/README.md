@@ -34,7 +34,7 @@ Các nhóm dưới đây có dấu vết triển khai trong [frontend](../fronte
 - [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
 - `billing` — credit, thanh toán và cấu hình thanh toán. [Sổ credit và điều chỉnh credit](features/credits/README.md) — thành viên xem mọi khoản cộng, trừ; quản trị viên cộng hoặc trừ credit kèm lý do. [Nạp credit](features/credit-topup/README.md) — chọn gói, thanh toán tại cổng thử và xem kết quả.
 - [Trò chuyện](features/member-chat/README.md) — sửa tin đã gửi, hàng đợi tin, nháp, đánh giá câu trả lời và nhật ký hội thoại có kiểm soát cho quản trị viên.
-- [Cộng đồng](features/community/README.md) — trang hồ sơ công khai `/u/{tên}`, theo dõi, chặn và quyền riêng tư, sau cờ `community` (mặc định tắt).
+- [Cộng đồng](features/community/README.md) — trang hồ sơ công khai `/u/{tên}`, theo dõi, chặn, quyền riêng tư và bảng tin `/community`, sau cờ `community` (mặc định tắt).
 - `communications` — thông báo.
 - `onboarding` — hướng dẫn người dùng mới.
 - [Hỗ trợ](features/support/README.md) — quyền đọc bài hướng dẫn và bố cục chi tiết yêu cầu phía quản trị.

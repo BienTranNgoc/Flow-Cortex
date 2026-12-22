@@ -3,7 +3,9 @@ package com.flowcortex.workflow.application;
 import com.flowcortex.workflow.api.PublishedWorkflows;
 import com.flowcortex.workflow.infrastructure.MarketplaceQueries;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -24,5 +26,10 @@ class PublishedWorkflowsImpl implements PublishedWorkflows {
     @Override
     public long count(UUID ownerId) {
         return queries.countPublishedBy(ownerId);
+    }
+
+    @Override
+    public Map<UUID, String> names(Collection<UUID> ids) {
+        return queries.publishedNames(ids);
     }
 }

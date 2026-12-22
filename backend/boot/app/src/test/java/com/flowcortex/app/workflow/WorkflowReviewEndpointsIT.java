@@ -234,6 +234,20 @@ class WorkflowReviewEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aReviewNeverShowsPartOfItsWritersEmail() {
+        UserView ana = newUser("rv-email-ana");
+        UserView ben = member(ana, "rv-email-ben");
+        UUID workflowId = publicWorkflow(ana);
+        completedRun(ben, workflowId);
+        String reviews = WORKFLOWS + workflowId + "/reviews";
+        call(HttpMethod.PUT, reviews + "/mine", loginAs(ben), Map.of("rating", 4));
+        jdbc.update("UPDATE app_user SET name = split_part(email, '@', 1) WHERE id = ?", ben.id());
+
+        assertThat(items(call(HttpMethod.GET, reviews, loginAs(ana), null).getBody()).getFirst())
+                .containsEntry("authorName", "A member");
+    }
+
+    @Test
     void anotherMemberMarksHelpfulAndSortsByHelpful() {
         UserView ana = newUser("hp-ana");
         UserView ben = member(ana, "hp-ben");

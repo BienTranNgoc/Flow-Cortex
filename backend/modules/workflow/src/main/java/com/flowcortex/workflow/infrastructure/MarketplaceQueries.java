@@ -10,11 +10,14 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,9 +30,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MarketplaceQueries {
 
-    /** Which workflows are listed; binds {@code :adVideoOn} and {@code :adVideoId}, alias {@code w}. */
+    /**
+     * Which workflows are listed, one that moderation hid or removed never among them; binds {@code :adVideoOn} and
+     * {@code :adVideoId}, alias {@code w}.
+     */
     static final String CATALOGUE = "w.deleted_at IS NULL AND w.status = 'published' AND w.visibility = 'public' "
-            + "AND (:adVideoOn OR w.id <> :adVideoId)";
+            + "AND w.moderation_status = 'visible' AND (:adVideoOn OR w.id <> :adVideoId)";
 
     /** Counts top-level runs only (alias {@code r}), so a child run never counts as its workflow's or its parent's. */
     static final String RUN_SCOPE = " AND r.parent_run_id IS NULL";
@@ -57,8 +63,7 @@ public class MarketplaceQueries {
             COALESCE(t.rating_count, 0) AS rating_count, COALESCE(t.rating_sum, 0) AS rating_sum
             """;
     private static final String PUBLISHED_AT = "COALESCE(pv.published_at, w.created_at)";
-    private static final String PUBLISHED_BY = CATALOGUE
-            + " AND w.moderation_status = 'visible' AND w.owner_id = :owner";
+    private static final String PUBLISHED_BY = CATALOGUE + " AND w.owner_id = :owner";
     private static final String AVERAGE = "t.rating_sum::numeric / NULLIF(t.rating_count, 0)";
     private static final String MEMBERS_THEN_RATING = "COALESCE(s.members_30d, 0) DESC, " + AVERAGE
             + " DESC NULLS LAST, w.id DESC";
@@ -232,7 +237,7 @@ public class MarketplaceQueries {
                 base(), (rs, row) -> new Stats(rs.getLong("workflows"), rs.getLong("builders")));
     }
 
-    /** One owner's catalogue workflows after the position given, last published first; a moderated one is left out. */
+    /** One owner's catalogue workflows after the position given, last published first. */
     public List<PublishedWorkflow> publishedBy(UUID owner, Instant beforeAt, UUID beforeId, int limit) {
         MapSqlParameterSource params = base().addValue("owner", owner).addValue("limit", limit);
         String after = "";
@@ -252,6 +257,18 @@ public class MarketplaceQueries {
         Long count = jdbc.queryForObject("SELECT count(*) FROM workflow w WHERE " + PUBLISHED_BY,
                 base().addValue("owner", owner), Long.class);
         return count == null ? 0 : count;
+    }
+
+    /** The names of the catalogue workflows among {@code ids}. */
+    public Map<UUID, String> publishedNames(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> names = new HashMap<>();
+        jdbc.query("SELECT w.id, w.name FROM workflow w WHERE " + CATALOGUE + " AND w.id IN (:ids)",
+                base().addValue("ids", ids),
+                (RowCallbackHandler) rs -> names.put(rs.getObject("id", UUID.class), rs.getString("name")));
+        return names;
     }
 
     /** The caller's own workflows that are not deleted, drafts included. */

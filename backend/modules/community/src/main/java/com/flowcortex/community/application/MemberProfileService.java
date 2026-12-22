@@ -94,7 +94,7 @@ public class MemberProfileService {
             throw new UnprocessableEntityException(new LocalizedMessage("community.profile.usernameRequired"),
                     "COMMUNITY_USERNAME_REQUIRED");
         }
-        ProfileSettings saved = new ProfileSettings(enabled, openToVisitors, plainText(bio));
+        ProfileSettings saved = new ProfileSettings(enabled, openToVisitors, PlainText.of(bio));
         settings.save(userId, saved, clock.instant());
         return own(username, saved);
     }
@@ -169,10 +169,5 @@ public class MemberProfileService {
 
     private static OwnSettings own(String username, ProfileSettings saved) {
         return new OwnSettings(username, saved.enabled(), saved.openToVisitors(), saved.bio());
-    }
-
-    /** Line breaks stay; other control characters go, a NUL among them, which Postgres refuses to store. */
-    private static String plainText(String bio) {
-        return bio.replaceAll("[\\p{Cntrl}&&[^\\n]]", "").strip();
     }
 }
