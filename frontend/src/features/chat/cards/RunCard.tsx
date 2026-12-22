@@ -36,7 +36,7 @@ export function RunCard({ runId }: Readonly<{ runId: string }>) {
   }
   if (!run) {
     return (
-      <div className="chat-card chat-card--run" role="alert">
+      <div className="chat-card chat-card--run" data-tone="error" role="alert">
         <p>{t('chat.run.loadFailed')}</p>
         <button type="button" className="chat-button" onClick={() => void query.refetch()}>
           {t('chat.run.retry')}
@@ -49,9 +49,13 @@ export function RunCard({ runId }: Readonly<{ runId: string }>) {
   const done = steps.filter((step) => step.status === 'completed').length;
   const statusKey = STATUS_KEYS[run.status ?? ''];
   const outputs = run.status === 'completed' ? outputNames(run) : [];
+  let runTone: 'active' | 'done' | 'warning' | 'error' = 'active';
+  if (run.status === 'completed') runTone = 'done';
+  else if (run.status === 'waiting_approval') runTone = 'warning';
+  else if (run.status === 'error' || run.status === 'cancelled') runTone = 'error';
 
   return (
-    <section className="chat-card chat-card--run" aria-label={t('chat.run.label')}>
+    <section className="chat-card chat-card--run" data-tone={runTone} aria-label={t('chat.run.label')}>
       <p className="chat-card__status">
         <span className="chat-card__caption">{t('chat.run.statusLabel')}</span>{' '}
         <strong>{statusKey ? t(statusKey) : t('chat.run.status.other', { status: run.status })}</strong>

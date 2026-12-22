@@ -45,7 +45,7 @@
   min-width: 0;
   padding: 0 0.6rem;
   border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font-size: 0.9rem;
@@ -323,7 +323,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   min-width: 0;
 }
 
@@ -475,12 +475,12 @@
 
 .run-dialog {
   width: min(28rem, calc(100vw - 2rem));
-  padding: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--paper-3);
+  padding: var(--sp-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--card-surface);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 .run-dialog[open] {

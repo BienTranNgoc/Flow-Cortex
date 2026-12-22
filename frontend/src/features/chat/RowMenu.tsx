@@ -1,3 +1,4 @@
+import { DotsThreeVertical } from '@phosphor-icons/react/dist/csr/DotsThreeVertical';
 import {
   useEffect,
   useId,
@@ -100,11 +101,7 @@ export function RowMenu({
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 4 16" className="chat-menu__dots">
-          <circle cx="2" cy="2" r="1.5" />
-          <circle cx="2" cy="8" r="1.5" />
-          <circle cx="2" cy="14" r="1.5" />
-        </svg>
+        <DotsThreeVertical size={16} weight="regular" aria-hidden="true" />
       </button>
       {open && (
         <div id={menuId} ref={panelRef} className={up ? 'chat-menu__panel chat-menu__panel--up' : 'chat-menu__panel'}>

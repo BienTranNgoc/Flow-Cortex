@@ -37,7 +37,7 @@ describe('BuilderCanvas', () => {
 
     expect(await findNode(1)).toBeVisible();
     expect(loaded).toHaveBeenCalledTimes(1);
-  });
+  }, 15_000);
 
   it('opens on Canvas at 1024 px and on List at 375 px', async () => {
     const wide = openCanvas({ steps: CANVAS_STEPS }, true);

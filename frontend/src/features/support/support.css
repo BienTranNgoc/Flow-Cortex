@@ -21,8 +21,8 @@
   min-height: 52px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-full);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-pill);
   background: var(--paper-2);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -30,7 +30,8 @@
   touch-action: none;
   transition:
     transform var(--dur-quick) var(--ease-standard),
-    opacity var(--dur-quick) var(--ease-standard);
+    opacity var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
 }
 
 .support-launcher:active {
@@ -106,9 +107,9 @@
   width: 400px;
   max-width: calc(100vw - 40px);
   height: min(640px, calc(100svh - 96px));
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--paper-3);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-xl);
+  background: var(--paper);
   color: var(--ink);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -127,16 +128,17 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.25rem 0.25rem 0.25rem 1.25rem;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   background: var(--paper-2);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .support-panel__title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--text-card-title);
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -147,7 +149,7 @@
   height: var(--target-min);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
@@ -166,33 +168,36 @@
 .support-tabs {
   display: flex;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--line);
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--border-subtle);
   overflow-x: auto;
 }
 
 .support-tabs__tab {
   flex: 1 1 0;
-  min-height: var(--target-min);
-  padding: 0 0.5rem;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-2);
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink-3);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .support-tabs__tab:hover {
   color: var(--ink);
+  background: var(--chrome-hover);
 }
 
 .support-tabs__tab[aria-selected='true'] {
-  color: var(--ink);
+  background: var(--primary-soft);
+  color: var(--primary);
   font-weight: 600;
-  border-bottom-color: var(--primary);
 }
 
 .support-tabs__tab .support-unread-dot {
@@ -256,16 +261,18 @@
   gap: 0.125rem;
   width: 100%;
   min-height: var(--target-min);
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-sm);
-  background: var(--btn-bg);
+  padding: 0.65rem var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--card-surface);
   color: var(--ink);
   font: inherit;
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: transform var(--dur-quick) var(--ease-standard);
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
 }
 
 .support-list__meta {
@@ -276,9 +283,9 @@
 .support-button {
   align-self: flex-start;
   min-height: var(--target-min);
-  padding: 0 1rem;
+  padding: 0 var(--sp-4);
   border: 1px solid var(--line-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--btn-bg);
   color: var(--ink);
   font: inherit;
@@ -354,9 +361,9 @@ fieldset.support-state {
 
 .support-search__input {
   min-height: var(--target-min);
-  padding: 0 0.75rem;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font: inherit;
@@ -419,6 +426,11 @@ fieldset.support-state {
   .support-list__item:hover,
   .support-button:hover {
     transform: translateY(-1px);
+  }
+
+  .support-launcher:hover,
+  .support-list__item:hover {
+    border-color: var(--card-edge-strong);
   }
 
   .support-list__item:hover,

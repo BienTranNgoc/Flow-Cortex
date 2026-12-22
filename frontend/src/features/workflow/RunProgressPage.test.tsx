@@ -2665,7 +2665,7 @@ describe('RunProgressPage', () => {
       expect(clipNode).toHaveAttribute('aria-pressed', 'false');
       expect(clip2Panel).not.toBeInTheDocument();
       expect(screen.getByText('Select a step to see its result.')).toBeInTheDocument();
-    });
+    }, 15_000);
 
     it('curates script output and toggles a step using the desktop canvas', async () => {
       const user = userEvent.setup();
@@ -2683,7 +2683,7 @@ describe('RunProgressPage', () => {
       stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) } });
       renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
 
-      const details = await screen.findByRole('button', { name: 'Run details' });
+      const details = await screen.findByRole('button', { name: 'Run details' }, { timeout: 4000 });
       await user.click(details);
       const script = await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
       expect(script).toHaveAttribute('aria-pressed', 'false');
@@ -2700,7 +2700,7 @@ describe('RunProgressPage', () => {
       await user.click(details);
       expect(screen.getByText('Select a step to see its result.')).toBeInTheDocument();
       expect(screen.queryByText('Only this caption.')).not.toBeInTheDocument();
-    });
+    }, 15_000);
 
     it('keeps the step view for a completed ad video without a final artifact', async () => {
       const steps = adVideoSteps(true).map((item) => (

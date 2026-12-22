@@ -6,7 +6,7 @@ import { chatProblem } from './chatProblem';
 import { isSubmitKey, nextSendKey, type SendKey } from './composerKeys';
 import { MAX_MESSAGE_LENGTH } from './Composer';
 import { useCreateConversation } from './useConversations';
-import { strippedLength } from '@flow-cortex/ui-kit';
+import { NodiAvatar, strippedLength } from '@flow-cortex/ui-kit';
 
 /** Home's "What do you want to create?" box: creates a conversation with this as its first message. */
 export function HomePrompt() {
@@ -38,9 +38,12 @@ export function HomePrompt() {
 
   return (
     <form className="home-prompt" onSubmit={submit}>
-      <label className="home-prompt__label" htmlFor={inputId}>
-        {t('common.home.promptLabel')}
-      </label>
+      <div className="home-prompt__head">
+        <NodiAvatar size={36} mood="idle" decorative className="home-prompt__avatar" />
+        <label className="home-prompt__label" htmlFor={inputId}>
+          {t('common.home.promptLabel')}
+        </label>
+      </div>
       <div className="home-prompt__row">
         <textarea
           id={inputId}

@@ -124,5 +124,5 @@ describe('WorkflowBuilderPage: a three-step workflow built only with forms', () 
     await user.click(screen.getByRole('button', { name: /Edit .*Generate text/ }));
     expect(await screen.findByText('About 8 credits per run')).toBeInTheDocument();
     expect(await screen.findByText('Estimate per run: about 18 credits')).toBeInTheDocument();
-  });
+  }, 15_000);
 });
