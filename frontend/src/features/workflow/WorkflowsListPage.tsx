@@ -16,6 +16,7 @@ import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { useMeQuery } from '../auth/useAuth';
+import { isBuiltinCvCheckWorkflow } from '../dashboard/cvCheckCardFilter';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
 import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
@@ -55,7 +56,17 @@ function statusFromMeta(workflow: WorkflowResponse, t: TFunction): RowStatus {
 }
 
 function safeName(workflow: WorkflowResponse, t: TFunction): string {
+  if (isBuiltinCvCheckWorkflow(workflow)) {
+    return t('cvCheck.card.title', 'CV Checker');
+  }
   return workflow.name ?? t('workflow.list.untitled');
+}
+
+function workflowHref(workflow: WorkflowResponse): string {
+  if (isBuiltinCvCheckWorkflow(workflow)) {
+    return '/check-cv';
+  }
+  return `/workflows/${workflow.id}`;
 }
 
 function stepCount(count: number, t: TFunction): string {
@@ -267,6 +278,7 @@ export function WorkflowsListPage() {
                     const status = statusFromMeta(workflow, t);
                     const steps = workflow.steps ?? [];
                     const label = safeName(workflow, t);
+                    const href = workflowHref(workflow);
                     return (
                       <tr key={workflow.id}>
                         <td data-label={t('workflow.list.column.name')}>
@@ -275,7 +287,7 @@ export function WorkflowsListPage() {
                               <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
                             </span>
                             <div>
-                              <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
+                              <Link to={href} className="wf-list__name-link">
                                 {label}
                               </Link>
                             </div>
@@ -305,7 +317,7 @@ export function WorkflowsListPage() {
                         <td data-label={t('workflow.list.column.actions')}>
                           <div className="wf-list__actions" aria-label={t('workflow.list.rowActions')}>
                             <Link
-                              to={`/workflows/${workflow.id}`}
+                              to={href}
                               className="cortex-btn cortex-btn--icon wf-list__run-btn"
                               title={t('workflow.list.runTitle')}
                               aria-label={t('workflow.list.runNamed', { name: label })}
@@ -326,6 +338,7 @@ export function WorkflowsListPage() {
                 const status = statusFromMeta(workflow, t);
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
+                const href = workflowHref(workflow);
                 const cover = coverForWorkflow(workflow);
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
@@ -343,7 +356,7 @@ export function WorkflowsListPage() {
                       <span className="wf-list__icon" aria-hidden="true">
                         <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
                       </span>
-                      <Link to={`/workflows/${workflow.id}`} className="wf-list__name-link">
+                      <Link to={href} className="wf-list__name-link">
                         {label}
                       </Link>
                     </div>
@@ -369,7 +382,7 @@ export function WorkflowsListPage() {
                     </dl>
                     <div className="wf-list__actions">
                       <Link
-                        to={`/workflows/${workflow.id}`}
+                        to={href}
                         className="cortex-btn cortex-btn--icon wf-list__run-btn"
                         title={t('workflow.list.runTitle')}
                         aria-label={t('workflow.list.runNamed', { name: label })}

@@ -445,6 +445,41 @@ describe('WorkflowsListPage', () => {
       expect(screen.getByText('Đang hiển thị 2 trên 2 quy trình')).toBeInTheDocument();
     });
   });
+
+  it('renames seeded CV Checker workflow to CV Checker and routes directly to /check-cv', async () => {
+    const user = userEvent.setup();
+    const seededCv: WorkflowResponse = {
+      id: 'wf-cv',
+      name: 'CV Checker (Evaluate & Recommend Jobs)',
+      visibility: 'public',
+      owned: false,
+      available: true,
+      allowFork: false,
+      generateInsight: false,
+      forkCount: 0,
+      bookmarked: false,
+      startInput: 'text',
+      steps: [
+        { id: 's1', stepOrder: 1, name: 'Evaluate CV', type: 'evaluate_cv', mode: 'inline' },
+        { id: 's2', stepOrder: 2, name: 'Recommend Jobs', type: 'recommend_jobs', mode: 'inline' },
+      ],
+    };
+    stubAndRender([seededCv, ECHO]);
+
+    const gridNameLink = await screen.findByRole('link', { name: 'CV Checker' });
+    expect(gridNameLink).toHaveAttribute('href', '/check-cv');
+    expect(screen.queryByText('CV Checker (Evaluate & Recommend Jobs)')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
+
+    await user.click(screen.getByRole('button', { name: /List view|Table|List/i }));
+    const listNameLink = await screen.findByRole('link', { name: 'CV Checker' });
+    expect(listNameLink).toHaveAttribute('href', '/check-cv');
+    expect(screen.getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
+    expect(screen.getByRole('link', { name: 'Echo Demo (all steps succeed)' })).toHaveAttribute(
+      'href',
+      '/workflows/echo',
+    );
+  });
 });
 
 function stubAndRender(workflows: WorkflowResponse[]) {
