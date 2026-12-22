@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.flowcortex.app.workflow.AbstractWorkflowHttpIT;
 import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.credit.api.CreditReservations;
+import com.flowcortex.credit.api.InsufficientCreditsException;
 import com.flowcortex.user.api.UserView;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -102,7 +103,8 @@ class CreditLedgerAdjustmentIT extends AbstractWorkflowHttpIT {
         String token = loginAs(memberWithBalance("badquery", 0));
 
         for (Map.Entry<String, String> bad : Map.of("cursor=zzz", "cursor", "type=LOAN", "type", "limit=101", "limit",
-                "from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z", "from").entrySet()) {
+                "from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z", "from",
+                "from=-9999-01-01T00:00:00Z", "from", "to=-9999-01-01T00:00:00Z", "to").entrySet()) {
             ResponseEntity<JsonNode> response = get(LEDGER + "?" + bad.getKey(), token, JsonNode.class);
             assertThat(response.getStatusCode()).as(bad.getKey()).isEqualTo(HttpStatus.BAD_REQUEST);
             assertThat(response.getBody().get("errors").has(bad.getValue())).as(bad.getKey()).isTrue();
@@ -249,6 +251,94 @@ class CreditLedgerAdjustmentIT extends AbstractWorkflowHttpIT {
         assertThat(answers).extracting(ResponseEntity::getStatusCode).containsOnly(HttpStatus.OK);
         assertThat(answers.get(0).getBody().get("id")).isEqualTo(answers.get(1).getBody().get("id"));
         assertThat(balance(member)).isEqualTo(125);
+    }
+
+    @Test
+    void anotherMembersCursorReadsOnlyTheCallersOwnEntries() {
+        UserView member = memberWithBalance("cursor-own", 0);
+        UserView other = memberWithBalance("cursor-other", 0);
+        clearLedger(member);
+        clearLedger(other);
+        row(member, "debit", 1, UUID.randomUUID(), UUID.randomUUID(), DAY);
+        for (int i = 0; i < 2; i++) {
+            row(other, "debit", 900 + i, UUID.randomUUID(), UUID.randomUUID(), DAY.plusSeconds(60 + i));
+        }
+        String foreign = get(LEDGER + "?limit=1", loginAs(other), JsonNode.class).getBody().get("nextCursor")
+                .asString();
+
+        assertThat(amounts(items(LEDGER + "?cursor=" + foreign, loginAs(member)))).containsExactly(-1L);
+    }
+
+    @Test
+    void aMemberWithoutAWalletGetsOneWithTheFirstAdditionAndHoldsNothingToRemove() {
+        UserView admin = newUser("no-wallet");
+        UserView member = memberOf(admin, "no-wallet-member", 0);
+        jdbc.update("DELETE FROM credit_wallet WHERE user_id = ?", member.id());
+        String token = loginAs(admin);
+
+        assertThat(get(path(member), token, JsonNode.class).getBody().get("balance").asLong()).isZero();
+        ResponseEntity<JsonNode> removed = adjust(token, member, -1, "nothing there", UUID.randomUUID());
+        assertThat(removed.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(removed.getBody().get("code").asString()).isEqualTo("CREDIT_ADJUSTMENT_BELOW_ZERO");
+
+        assertThat(adjust(token, member, 40, "first credit", UUID.randomUUID()).getBody().get("balance").asLong())
+                .isEqualTo(40);
+        assertThat(balance(member)).isEqualTo(40);
+    }
+
+    @Test
+    void aRemovalRacingAReservationLeavesOnlyOneOfThem() throws Exception {
+        UserView admin = newUser("reserve-race");
+        UserView member = memberOf(admin, "reserve-race-member", 100);
+        String token = loginAs(admin);
+        String proof = proof(token);
+
+        List<Boolean> done = together(
+                () -> {
+                    try {
+                        reservations.reserve(member.id(), "teammate_turn", UUID.randomUUID(), null, 70);
+                        return true;
+                    } catch (InsufficientCreditsException refused) {
+                        return false;
+                    }
+                },
+                () -> post(path(member) + "/adjustments", token, body(-70, "race", UUID.randomUUID(), proof),
+                        JsonNode.class).getStatusCode() == HttpStatus.OK);
+
+        assertThat(done).containsExactlyInAnyOrder(true, false);
+        assertThat(balance(member)).isEqualTo(30);
+    }
+
+    @Test
+    void aBelowZeroRefusalSpendsTheProof() {
+        UserView admin = newUser("spent-proof");
+        UserView member = memberOf(admin, "spent-proof-member", 10);
+        String token = loginAs(admin);
+        String proof = proof(token);
+
+        ResponseEntity<JsonNode> refused = post(path(member) + "/adjustments", token,
+                body(-11, "too much", UUID.randomUUID(), proof), JsonNode.class);
+        ResponseEntity<JsonNode> reused = post(path(member) + "/adjustments", token,
+                body(-1, "again", UUID.randomUUID(), proof), JsonNode.class);
+
+        assertThat(refused.getBody().get("code").asString()).isEqualTo("CREDIT_ADJUSTMENT_BELOW_ZERO");
+        assertThat(reused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(reused.getBody().get("code").asString()).isEqualTo("STEP_UP_REQUIRED");
+        assertThat(balance(member)).isEqualTo(10);
+    }
+
+    @Test
+    void anUnconfirmedAccountIsNotAdjusted() {
+        UserView admin = newUser("unconfirmed");
+        UserView member = memberOf(admin, "unconfirmed-member", 100);
+        jdbc.update("UPDATE app_user SET email_confirmed_at = NULL WHERE id = ?", member.id());
+
+        ResponseEntity<JsonNode> refused = adjust(loginAs(admin), member, 10, "too early", UUID.randomUUID());
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(refused.getBody().get("code").asString()).isEqualTo("CREDIT_ADJUSTMENT_UNCONFIRMED");
+        assertThat(balance(member)).isEqualTo(100);
+        assertThat(adjustmentCount(member)).isZero();
     }
 
     @Test

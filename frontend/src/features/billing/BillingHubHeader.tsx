@@ -12,7 +12,7 @@ export function BillingHubHeader({
   profiles?: boolean;
 }>) {
   const { t } = useTranslation();
-  const { credits } = useFeatures();
+  const { credits, checkout } = useFeatures();
   return (
     <header className="billing-hub-header">
       <PageHeading
@@ -21,6 +21,11 @@ export function BillingHubHeader({
         actions={actions}
       />
       <nav className="page-tabs page-tabs--pills" aria-label={t('billing.hub.navigation')}>
+        {checkout && (
+          <NavLink className="page-tabs__item" to="/billing/topup">
+            {t('billing.topup.title')}
+          </NavLink>
+        )}
         <NavLink className="page-tabs__item" to="/billing/transactions">
           {t('billing.history.title')}
         </NavLink>

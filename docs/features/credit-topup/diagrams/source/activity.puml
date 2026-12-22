@@ -1,0 +1,41 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Chọn gói credit;
+|Hệ thống|
+if (Nạp credit đang bật?) then (Không)
+  :Trả 503;
+  stop
+endif
+if (Có đơn chờ của gói này,\ngiá không đổi?) then (Có)
+  :Dùng tiếp đơn đó;
+else (Không)
+  :Mở đơn với giá trong danh mục;
+endif
+|Thành viên|
+:Thanh toán, báo lỗi hoặc hủy\ntại cổng thử;
+|Cổng thử|
+:Ký câu trả lời,\ngửi vào hộp nhận thông báo;
+|Hệ thống|
+if (Đúng chữ ký, mã đơn, số tiền?) then (Không)
+  :Từ chối, đơn không đổi;
+  stop
+endif
+:Ghi trạng thái thanh toán,\nlưu sự kiện;
+if (Đã thanh toán?) then (Không)
+  |Thành viên|
+  :Thấy đơn thất bại, đã hủy\nhoặc hết hạn;
+  stop
+endif
+|Hệ thống|
+if (Thanh toán này đã cộng credit?) then (Rồi)
+  :Không đổi gì;
+else (Chưa)
+  :Cộng ví và ghi sổ cái\ntrong một giao dịch;
+endif
+|Thành viên|
+:Thấy credit trong ví,\nlịch sử và sổ credit;
+stop
+@enduml

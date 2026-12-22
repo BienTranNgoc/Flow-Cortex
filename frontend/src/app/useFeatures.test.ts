@@ -19,6 +19,8 @@ const ALL_OFF = {
   drive: false,
   schedules: false,
   community: false,
+  checkout: false,
+  testPayments: false,
 };
 
 function setup() {

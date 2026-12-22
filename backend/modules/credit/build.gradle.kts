@@ -3,6 +3,8 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":modules:billing"))
+    implementation(project(":modules:jobs"))
     implementation(project(":modules:user"))
     implementation(project(":shared:web"))
     implementation(project(":shared:security"))

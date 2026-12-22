@@ -20,7 +20,10 @@ import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
+import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
+import { TestGatewayPage } from './features/billing/TestGatewayPage';
+import { TopupPage } from './features/billing/TopupPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
 import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
@@ -229,6 +232,9 @@ export function App() {
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
               <Route path="billing/credits" element={<CreditLedgerPage />} />
+              <Route path="billing/topup" element={<TopupPage />} />
+              <Route path="billing/test-gateway/:orderRef" element={<TestGatewayPage />} />
+              <Route path="billing/return" element={<CheckoutResultPage />} />
               <Route
                 path="billing/transactions/:transactionId"
                 element={<TransactionDetailPage />}

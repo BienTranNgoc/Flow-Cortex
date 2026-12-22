@@ -37,7 +37,9 @@
       "GIFT": "Quà tặng",
       "CHARGE": "Trừ phí",
       "REFUND": "Hoàn lại",
-      "ADJUSTMENT": "Điều chỉnh"
+      "ADJUSTMENT": "Điều chỉnh",
+      "PURCHASE": "Nạp Credit",
+      "REVERSAL": "Thu hồi do hoàn tiền"
     },
     "openRun": "Mở lượt chạy",
     "noRun": "Không thuộc lượt chạy nào",

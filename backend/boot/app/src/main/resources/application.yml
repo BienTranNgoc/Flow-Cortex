@@ -529,6 +529,14 @@ flowcortex:
         enabled: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED:true}
         failure-threshold: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD:5}
         open-duration: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION:PT30S}
+    # Member top-up. On, it needs credits and the test gateway on too, or startup fails. An order waits for its
+    # payment for order-ttl (5 minutes to 24 hours).
+    checkout:
+      enabled: ${FLOWCORTEX_BILLING_CHECKOUT_ENABLED:false}
+      order-ttl: ${FLOWCORTEX_BILLING_CHECKOUT_ORDER_TTL:PT15M}
+    # A gateway that adds credit for no money: startup fails with it on unless the dev, test or staging profile is active.
+    test-gateway:
+      enabled: ${FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED:false}
     # Applies accepted provider callbacks to payments; switched off, callbacks wait unapplied.
     ledger:
       apply:

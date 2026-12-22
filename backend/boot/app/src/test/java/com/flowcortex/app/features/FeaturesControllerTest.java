@@ -27,7 +27,9 @@ class FeaturesControllerTest {
                 new Reading("chat", null, true),
                 new Reading("drive", null, false),
                 new Reading("schedules", null, true),
-                new Reading("community", null, true)));
+                new Reading("community", null, true),
+                new Reading("checkout", null, false),
+                new Reading("testPayments", null, true)));
 
         FeaturesController.FeaturesResponse response = new FeaturesController(catalog).features();
 
@@ -45,6 +47,8 @@ class FeaturesControllerTest {
         assertThat(response.drive()).isFalse();
         assertThat(response.schedules()).isTrue();
         assertThat(response.community()).isTrue();
+        assertThat(response.checkout()).isFalse();
+        assertThat(response.testPayments()).isTrue();
     }
 
     @Test

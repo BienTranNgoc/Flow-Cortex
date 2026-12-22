@@ -111,7 +111,9 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("chat", "flowcortex.chat.enabled", true),
                 Arguments.of("drive", "flowcortex.spaces.enabled", true),
                 Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true),
-                Arguments.of("community", "flowcortex.community.enabled", true));
+                Arguments.of("community", "flowcortex.community.enabled", true),
+                Arguments.of("checkout", "flowcortex.billing.checkout.enabled", true),
+                Arguments.of("testPayments", "flowcortex.billing.test-gateway.enabled", true));
     }
 
     @ParameterizedTest
