@@ -1,5 +1,6 @@
 package com.flowcortex.llm.gemini;
 
+import com.flowcortex.llm.api.EmbeddingProperties;
 import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmEmbeddingClient;
@@ -13,11 +14,13 @@ import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gateway.SlotGateway;
 import com.flowcortex.llm.gateway.SlotTelemetry;
 import com.flowcortex.llm.ollama.OllamaChatClient;
+import com.flowcortex.llm.ollama.OllamaEmbeddingClient;
 import com.flowcortex.llm.ollama.OllamaLlmClient;
 import com.flowcortex.llm.ollama.OllamaModelPort;
 import com.flowcortex.llm.ollama.OllamaProperties;
 import com.flowcortex.llm.ollama.VendorRoutingLlmChatClient;
 import com.flowcortex.llm.ollama.VendorRoutingLlmClient;
+import com.flowcortex.llm.ollama.VendorRoutingLlmEmbeddingClient;
 import com.flowcortex.llm.registry.ModelActivity;
 import com.flowcortex.llm.tts.TtsModelPort;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -30,7 +33,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({GeminiProperties.class, GeminiSlotProperties.class})
+@EnableConfigurationProperties({GeminiProperties.class, GeminiSlotProperties.class, EmbeddingProperties.class})
 class GeminiConfig {
 
     @Bean
@@ -80,8 +83,11 @@ class GeminiConfig {
     }
 
     @Bean
-    LlmEmbeddingClient llmEmbeddingClient(GeminiProperties properties, HttpClient geminiHttpClient) {
-        return new GeminiEmbeddingClient(properties,
-                GeminiAttempts.restClient(geminiHttpClient, properties.readTimeout()));
+    LlmEmbeddingClient llmEmbeddingClient(GeminiProperties properties, EmbeddingProperties embedding,
+            OllamaProperties ollamaProperties, HttpClient geminiHttpClient) {
+        return new VendorRoutingLlmEmbeddingClient(
+                new GeminiEmbeddingClient(properties,
+                        GeminiAttempts.restClient(geminiHttpClient, properties.readTimeout()), embedding.model()),
+                OllamaEmbeddingClient.create(ollamaProperties, embedding, geminiHttpClient), embedding);
     }
 }

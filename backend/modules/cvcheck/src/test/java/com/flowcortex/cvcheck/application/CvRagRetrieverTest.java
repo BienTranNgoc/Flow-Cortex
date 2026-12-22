@@ -13,9 +13,18 @@ class CvRagRetrieverTest {
 
     private static final Instant NOW = Instant.parse("2026-12-15T10:00:00Z");
 
+    /** The configured embedding model; the postings' vectors below are tagged with it unless a test says not. */
+    private static final String MODEL = "ollama/bge-m3";
+
+    private static final double DEFAULT_THRESHOLD = CvRagRetriever.SEMANTIC_MATCH_THRESHOLD;
+
     private static JobPosting job(String id, String title, String location, String desc, float[] vec) {
+        return job(id, title, location, desc, vec, MODEL);
+    }
+
+    private static JobPosting job(String id, String title, String location, String desc, float[] vec, String model) {
         return new JobPosting("VietnamWorks", id, title, "Acme Corp", location, "", "Hybrid",
-                List.of(), desc, "https://example.com/" + id, NOW, vec);
+                List.of(), desc, "https://example.com/" + id, NOW, vec, vec == null ? null : model);
     }
 
     @Test
@@ -38,7 +47,7 @@ class CvRagRetrieverTest {
                 "Photoshop Illustrator branding", new float[]{0.0f, 0.0f, 1.0f});
 
         List<ScoredJob> ranked = CvRagRetriever.rank(
-                List.of(unrelated, semanticHit), queryVec,
+                List.of(unrelated, semanticHit), queryVec, MODEL,
                 "Backend Java Developer", "Middle", List.of("Java", "PostgreSQL"), "Ho Chi Minh City", 5);
 
         assertThat(ranked).hasSize(2);
@@ -52,7 +61,7 @@ class CvRagRetrieverTest {
         JobPosting withVec = job("dup-1", "Java Engineer", "Hanoi", "Spring Boot", new float[]{1f, 0f});
 
         List<ScoredJob> ranked = CvRagRetriever.rank(
-                List.of(noVec, withVec), new float[]{1f, 0f},
+                List.of(noVec, withVec), new float[]{1f, 0f}, MODEL,
                 "Java Engineer", "Middle", List.of("Java"), "Hanoi", 5);
 
         assertThat(ranked).hasSize(1);
@@ -66,12 +75,12 @@ class CvRagRetrieverTest {
         JobPosting hrJob = job("2", "HR Recruiter", "Hanoi, Vietnam", "Hiring and onboarding", null);
 
         List<ScoredJob> ranked = CvRagRetriever.rank(
-                List.of(hrJob, javaJob), null,
+                List.of(hrJob, javaJob), null, MODEL,
                 "Java Backend Developer", "Senior", List.of("Java", "Spring Boot"), "Hanoi", 5);
 
         assertThat(ranked.getFirst().job().externalId()).isEqualTo("1");
         assertThat(ranked.getFirst().semanticScore()).isEqualTo(0.0);
-        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isFalse();
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, DEFAULT_THRESHOLD)).isFalse();
     }
 
     @Test
@@ -82,8 +91,44 @@ class CvRagRetrieverTest {
                 job("2", "Role B", "Hanoi", "desc", new float[]{0.85f, 0.2f}),
                 job("3", "Role C", "Hanoi", "desc", new float[]{0.8f, 0.3f}));
 
-        List<ScoredJob> ranked = CvRagRetriever.rank(threeGood, q, "Dev", "Middle", List.of(), "Hanoi", 5);
-        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isTrue();
+        List<ScoredJob> ranked = CvRagRetriever.rank(threeGood, q, MODEL, "Dev", "Middle", List.of(), "Hanoi", 5);
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, DEFAULT_THRESHOLD)).isTrue();
+    }
+
+    @Test
+    void aPostingTaggedWithAnotherModelIsRankedAsAPostingWithoutAVector() {
+        float[] q = new float[]{1f, 0f};
+        JobPosting otherModel = job("1", "Java Engineer", "Hanoi", "Spring Boot", new float[]{1f, 0f},
+                "gemini-embedding-001");
+        JobPosting untagged = job("2", "Java Engineer", "Hanoi", "Spring Boot", new float[]{1f, 0f}, null);
+        JobPosting noVector = job("3", "Java Engineer", "Hanoi", "Spring Boot", null);
+
+        List<ScoredJob> ranked = CvRagRetriever.rank(List.of(otherModel, untagged, noVector), q, MODEL,
+                "Java Engineer", "Middle", List.of("Java"), "Hanoi", 5);
+
+        ScoredJob lexicalOnly = ranked.stream().filter(s -> s.job().externalId().equals("3")).findFirst()
+                .orElseThrow();
+        assertThat(ranked).hasSize(3).allSatisfy(s -> {
+            assertThat(s.semanticScore()).isEqualTo(0.0);
+            assertThat(s.hybridScore()).isEqualTo(lexicalOnly.hybridScore());
+        });
+    }
+
+    @Test
+    void aConfiguredThresholdOfHalfMakesAScoreOfFiftyFiveStrongWhileTheDefaultDoesNot() {
+        float[] q = new float[]{1f, 0f};
+        float[] at055 = new float[]{0.55f, (float) Math.sqrt(1 - 0.55 * 0.55)};
+        List<JobPosting> three = List.of(
+                job("1", "Role A", "Hanoi", "desc", at055),
+                job("2", "Role B", "Hanoi", "desc", at055),
+                job("3", "Role C", "Hanoi", "desc", at055));
+
+        List<ScoredJob> ranked = CvRagRetriever.rank(three, q, MODEL, "Dev", "Middle", List.of(), "Hanoi", 5);
+
+        assertThat(ranked).allSatisfy(s -> assertThat(s.semanticScore()).isCloseTo(0.55, within(1e-4)));
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, 0.5)).isTrue();
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, DEFAULT_THRESHOLD)).isFalse();
+        assertThat(DEFAULT_THRESHOLD).isEqualTo(0.65);
     }
 
     @Test
@@ -120,15 +165,15 @@ class CvRagRetrieverTest {
                 "Uses java and postgresql daily", new float[]{0.8f, 0.2f});
 
         List<ScoredJob> ranked = CvRagRetriever.rank(
-                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{},
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{}, MODEL,
                 "", null, List.of("Java"), "", 5);
 
         assertThat(ranked).hasSize(2);
         assertThat(ranked.getFirst().semanticScore()).isEqualTo(0.0);
-        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked)).isFalse();
+        assertThat(CvRagRetriever.hasStrongSemanticMatches(ranked, DEFAULT_THRESHOLD)).isFalse();
 
         List<ScoredJob> withQuery = CvRagRetriever.rank(
-                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{1f, 0f},
+                List.of(withVec, laterNoVec, descOnlyMatch), new float[]{1f, 0f}, MODEL,
                 "Java a", "", List.of("Java"), null, 5);
         assertThat(withQuery).hasSize(2);
         assertThat(withQuery.getFirst().semanticScore()).isCloseTo(1.0, within(1e-6));

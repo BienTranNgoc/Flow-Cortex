@@ -11,9 +11,9 @@
   color-scheme: light;
 
   /* Surface — light: flat paper, soft edges. */
-  --admin-paper: #f7f9fc;
+  --admin-paper: #f7f8fa;
   --admin-paper-2: #ffffff;
-  --admin-paper-3: #eef1f6;
+  --admin-paper-3: #eef1f5;
   --admin-btn-bg: #ffffff;
   --admin-btn-bg-hover: #f1f4f9;
   --admin-input-bg: #ffffff;
@@ -22,6 +22,7 @@
   --admin-chrome-hover: #f1f4f8;
   --admin-chrome-active: var(--admin-primary-soft);
   --admin-chrome-border: #e6e9ed;
+  --admin-border-subtle: #e6e9ed;
 
   /* Text — light: dark ink, softer grays for secondary copy. */
   --admin-ink: #0c1620;
@@ -63,20 +64,38 @@
   --admin-input-text: var(--admin-ink);
   --admin-input-placeholder: var(--admin-ink-3);
 
-  /* Gradient (still read by base.css sections the shell slices rewrite) and shadows */
+  /* Shadows */
   --admin-shadow-color: #0c1620;
   --admin-shadow-sm: 0 1px 2px color-mix(in srgb, var(--admin-shadow-color) 6%, transparent);
+  --admin-shadow: 0 10px 24px color-mix(in srgb, var(--admin-shadow-color) 9%, transparent);
   --admin-shadow-lg: 0 20px 40px color-mix(in srgb, var(--admin-shadow-color) 12%, transparent);
   --admin-focus-ring: 0 0 0 2px var(--admin-primary);
 
   /* Typography */
   --admin-font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
 
+  /* Spacing and type scale */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.75rem;
+
   /* Shape and size (no prefix — shape semantics are universal) */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
+  --radius-pill: 9999px;
   --target-min: 44px;
   --admin-control-h: 2.25rem;
   --admin-hit-min: 2.75rem;
@@ -93,7 +112,7 @@
 
   /* Card surface (admin panels) */
   --admin-card-surface: #ffffff;
-  --admin-card-surface-2: #f7f9fc;
+  --admin-card-surface-2: #f7f8fa;
   --admin-card-edge: var(--admin-chrome-border);
   --admin-card-edge-strong: color-mix(in srgb, var(--admin-primary) 55%, transparent);
 
@@ -111,23 +130,24 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --admin-paper: #0f1113;
-  --admin-paper-2: #16191c;
-  --admin-paper-3: #1d2125;
-  --admin-btn-bg: #1d2125;
-  --admin-btn-bg-hover: #262b30;
-  --admin-input-bg: #0f1113;
+  --admin-paper: #0e1419;
+  --admin-paper-2: #161d24;
+  --admin-paper-3: #1d2630;
+  --admin-btn-bg: #1d2630;
+  --admin-btn-bg-hover: #25303c;
+  --admin-input-bg: #0e1419;
 
-  --admin-chrome-hover: #1d2125;
+  --admin-chrome-hover: #1d2630;
   --admin-chrome-active: #0b2a2c;
-  --admin-chrome-border: #262b30;
+  --admin-chrome-border: #25303c;
+  --admin-border-subtle: #25303c;
 
   --admin-ink: #e8f1f2;
   --admin-ink-2: #c8d4dc;
   --admin-ink-3: #b6c4ce;
   --admin-ink-4: #9aaab6;
   --admin-ink-5: #7b8d9c;
-  --admin-nav-ink: #a3b2c7;
+  --admin-nav-ink: var(--admin-ink-3);
 
   --admin-primary: #35e5e0;
   --admin-primary-hover: #5ef0e0;
@@ -151,11 +171,12 @@
 
   --admin-shadow-color: #000000;
   --admin-shadow-sm: 0 1px 2px color-mix(in srgb, var(--admin-shadow-color) 40%, transparent);
+  --admin-shadow: 0 10px 24px color-mix(in srgb, var(--admin-shadow-color) 48%, transparent);
   --admin-shadow-lg: 0 20px 40px color-mix(in srgb, var(--admin-shadow-color) 55%, transparent);
 
 
-  --admin-card-surface: #16191c;
-  --admin-card-surface-2: #1d2125;
+  --admin-card-surface: #161d24;
+  --admin-card-surface-2: #1d2630;
   --admin-card-edge-strong: color-mix(in srgb, var(--admin-primary) 45%, transparent);
 
   --admin-pill-info-bg: color-mix(in srgb, var(--admin-ink-5) 18%, transparent);
@@ -163,7 +184,7 @@
 
   --line-2: #334352;
   --line-3: #2e3b49;
-  --input-border: #62727f;
+  --input-border: #687886;
 }
 
 @media (any-pointer: coarse), (max-width: 1023px) {

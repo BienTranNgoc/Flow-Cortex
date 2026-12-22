@@ -94,6 +94,41 @@ class GeminiEmbeddingClientTest {
     }
 
     @Test
+    void theDefaultModelIsGeminiEmbedding001At768DimensionsAndIsNamedByModel() {
+        java.util.concurrent.atomic.AtomicReference<org.springframework.mock.http.client.MockClientHttpRequest> sent =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
+                .andExpect(request -> sent.set((org.springframework.mock.http.client.MockClientHttpRequest) request))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "0.5"), MediaType.APPLICATION_JSON));
+
+        assertThat(client.model()).isEqualTo("gemini-embedding-001");
+        assertThat(client.embed("Java developer", "RETRIEVAL_QUERY")).isPresent();
+
+        assertThat(sent.get().getBodyAsString()).contains("\"model\":\"models/gemini-embedding-001\"")
+                .contains("\"outputDimensionality\":768");
+    }
+
+    @Test
+    void aConfiguredModelIsUsedInTheUrlAndTheBodyAndNamedByModel() {
+        java.util.concurrent.atomic.AtomicReference<org.springframework.mock.http.client.MockClientHttpRequest> sent =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        server.expect(requestTo("https://llm.test/v1beta/models/gemini-embedding-002:embedContent"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(request -> sent.set((org.springframework.mock.http.client.MockClientHttpRequest) request))
+                .andRespond(withSuccess(vectorJson(GeminiEmbeddingClient.DIMENSIONS, "0.5"), MediaType.APPLICATION_JSON));
+        GeminiEmbeddingClient custom = new GeminiEmbeddingClient(
+                new GeminiProperties("test-key", URI.create("https://llm.test/v1beta"),
+                        Duration.ofSeconds(5), Duration.ofSeconds(20), Duration.ofSeconds(20)),
+                builder.build(), "gemini-embedding-002");
+
+        assertThat(custom.model()).isEqualTo("gemini-embedding-002");
+        assertThat(custom.embed("Java developer", "RETRIEVAL_QUERY")).isPresent();
+
+        assertThat(sent.get().getBodyAsString()).contains("\"model\":\"models/gemini-embedding-002\"");
+        server.verify();
+    }
+
+    @Test
     void returnsEmptyAndLogsWarningOnHttpFailure(CapturedOutput output) {
         server.expect(requestTo(ENDPOINT)).andExpect(method(HttpMethod.POST))
                 .andRespond(withServerError());

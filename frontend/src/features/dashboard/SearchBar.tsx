@@ -1,3 +1,5 @@
+import { MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+import { X } from '@phosphor-icons/react/dist/csr/X';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import './SearchBar.css';
@@ -17,10 +19,7 @@ export function SearchBar({ value, onChange, placeholder }: Readonly<SearchBarPr
         {t('dashboard.search.label')}
       </label>
       <span className="dashboard-search__icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" role="presentation">
-          <circle cx="11" cy="11" r="6" />
-          <path d="M20 20l-4-4" />
-        </svg>
+        <MagnifyingGlass size={16} weight="regular" aria-hidden="true" />
       </span>
       <input
         id={id}
@@ -39,9 +38,7 @@ export function SearchBar({ value, onChange, placeholder }: Readonly<SearchBarPr
           aria-label={t('dashboard.search.clear')}
           onClick={() => onChange('')}
         >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" role="presentation">
-            <path d="M6 6l12 12M18 6l-12 12" />
-          </svg>
+          <X size={14} weight="regular" aria-hidden="true" />
         </button>
       )}
     </div>

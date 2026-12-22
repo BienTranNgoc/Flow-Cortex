@@ -153,7 +153,7 @@
   min-height: var(--control-h);
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font: inherit;
@@ -190,7 +190,7 @@
 .entities-kind-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-2);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -202,10 +202,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-3);
   padding: 0.65rem 0.875rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--card-surface);
 }
 
@@ -213,19 +213,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--sp-2);
   min-height: var(--control-h);
   min-width: var(--control-h);
   margin: 0;
   padding: 0 0.875rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-full);
-  background: var(--paper-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--card-surface);
   color: var(--ink-2);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color var(--dur-quick) var(--ease-standard);
 }
 
 .entities-kind-tab:hover {
@@ -244,7 +243,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--sp-3);
 }
 
 .entities-filter-field {
@@ -311,10 +310,15 @@
   flex-direction: column;
   gap: 0.625rem;
   min-width: 0;
-  padding: 1rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-md);
+  padding: var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--card-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.entities-card:hover {
+  border-color: var(--card-edge-strong);
 }
 
 .entities-card__head {

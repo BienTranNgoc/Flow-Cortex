@@ -6,7 +6,7 @@
   right: 2px;
   width: 12px;
   height: 12px;
-  border: 2px solid var(--paper-3);
+  border: 2px solid var(--paper-2);
   border-radius: var(--radius-full);
   background: var(--red);
 }
@@ -81,8 +81,8 @@
 }
 
 .support-chip--new {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .support-chip--in_progress {
@@ -140,10 +140,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  padding: 0.65rem var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
 }
 
 .support-message--member {
@@ -198,9 +198,9 @@
 
 .support-field__input {
   min-height: var(--target-min);
-  padding: 0 0.75rem;
+  padding: 0 var(--sp-3);
   border: 1px solid var(--input-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font: inherit;

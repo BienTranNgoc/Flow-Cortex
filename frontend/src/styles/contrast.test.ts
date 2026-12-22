@@ -55,6 +55,7 @@ const surfaces = [
   'paper',
   'paper-2',
   'paper-3',
+  'card-surface',
   'input-bg',
   'btn-bg',
   'chrome-hover',

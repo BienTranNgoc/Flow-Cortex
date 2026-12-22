@@ -11,7 +11,9 @@
 .drive-page__tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-2);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: var(--sp-3);
 }
 
 .drive-page > .page-heading {
@@ -25,18 +27,20 @@
   min-height: var(--control-h);
   min-width: var(--control-h);
   margin: 0;
-  padding: 0 1.25rem;
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-md);
-  background: var(--btn-bg);
-  color: var(--ink);
+  padding: 0 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--card-surface);
+  color: var(--ink-2);
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
   transition: transform var(--dur-quick) var(--ease-standard);
 }
 
 .drive-page__tab:hover {
-  background: var(--btn-bg-hover);
+  background: var(--chrome-hover);
+  color: var(--ink);
 }
 
 .drive-page__tab:active {
@@ -51,7 +55,7 @@
 .drive-page__tab[aria-selected='true'] {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--ink);
+  color: var(--primary);
   font-weight: 600;
 }
 
