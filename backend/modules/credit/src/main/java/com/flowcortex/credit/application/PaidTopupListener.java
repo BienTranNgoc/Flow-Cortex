@@ -24,7 +24,7 @@ class PaidTopupListener {
             return;
         }
         if (!purchases.settle(event.transactionId()) && "succeeded".equals(event.toStatus())) {
-            LOG.error("Credits: outcome=purchase_without_order payment={} userId={}; no credit was added",
+            LOG.error("Credits: outcome=purchase_without_open_order payment={} userId={}; no credit was added",
                     event.transactionId(), event.userId());
         }
     }

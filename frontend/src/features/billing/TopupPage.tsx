@@ -9,6 +9,7 @@ import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { BillingBanner } from '../credits/BillingBanner';
 import { BillingHubHeader } from './BillingHubHeader';
+import { NotOpenButton } from './NotOpenButton';
 import { TestPaymentNotice } from './TestPaymentNotice';
 import { resultPath, useOpenTopup, useTopupPackages } from './useCheckout';
 import './billing.css';
@@ -23,7 +24,12 @@ export function TopupPage() {
   return (
     <div className="billing-page">
       <BillingHubHeader />
-      {on && <Packages test={features.data?.testPayments === true} />}
+      {on && (
+        <>
+          <BillingBanner />
+          <Packages onSale test={features.data?.testPayments === true} />
+        </>
+      )}
       {features.isPending && <Skeleton shape="card" count={3} />}
       {features.isError && !on && (
         <StatusBlock
@@ -39,7 +45,8 @@ export function TopupPage() {
   );
 }
 
-function Packages({ test }: Readonly<{ test: boolean }>) {
+/** The credit packages, each with its way to checkout, or "not open yet" while checkout is off. */
+export function Packages({ onSale, test }: Readonly<{ onSale: boolean; test: boolean }>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const packages = useTopupPackages(true);
@@ -58,8 +65,7 @@ function Packages({ test }: Readonly<{ test: boolean }>) {
 
   return (
     <>
-      <BillingBanner />
-      {test && <TestPaymentNotice />}
+      {onSale && test && <TestPaymentNotice />}
       {open.isError && (
         <p className="billing-field__error" role="alert">
           {problemDetailOf(open.error) ?? t('billing.topup.openError')}
@@ -83,6 +89,7 @@ function Packages({ test }: Readonly<{ test: boolean }>) {
               <PackageCard
                 key={item.id}
                 item={item}
+                onSale={onSale}
                 opening={open.isPending && open.variables === item.id}
                 disabled={open.isPending}
                 onBuy={() => open.mutate(item.id, { onSuccess: pay })}
@@ -97,10 +104,17 @@ function Packages({ test }: Readonly<{ test: boolean }>) {
 
 function PackageCard({
   item,
+  onSale,
   opening,
   disabled,
   onBuy,
-}: Readonly<{ item: TopupPackageItem; opening: boolean; disabled: boolean; onBuy: () => void }>) {
+}: Readonly<{
+  item: TopupPackageItem;
+  onSale: boolean;
+  opening: boolean;
+  disabled: boolean;
+  onBuy: () => void;
+}>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const english = locale === 'en';
@@ -118,15 +132,19 @@ function PackageCard({
         {t('billing.amount', { amount: formatNumber(item.priceVnd, locale) })}
       </p>
       {description && <p className="topup-package__description">{description}</p>}
-      <button
-        type="button"
-        className="primary-button topup-package__buy"
-        disabled={disabled}
-        aria-label={t('billing.topup.buyNamed', { name })}
-        onClick={onBuy}
-      >
-        {t(opening ? 'billing.topup.opening' : 'billing.topup.buy')}
-      </button>
+      {onSale ? (
+        <button
+          type="button"
+          className="primary-button topup-package__buy"
+          disabled={disabled}
+          aria-label={t('billing.topup.buyNamed', { name })}
+          onClick={onBuy}
+        >
+          {t(opening ? 'billing.topup.opening' : 'billing.topup.buy')}
+        </button>
+      ) : (
+        <NotOpenButton name={name} />
+      )}
     </li>
   );
 }

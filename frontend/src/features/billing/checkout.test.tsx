@@ -2,7 +2,7 @@ import { setToken } from '@flow-cortex/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
-import { renderRoute, settled, stubApi } from '../../test/fakeApi';
+import { renderRoute, settled, stubApi, type RecordedCall } from '../../test/fakeApi';
 import { CheckoutResultPage } from './CheckoutResultPage';
 import { TestGatewayPage } from './TestGatewayPage';
 import { TopupPage } from './TopupPage';
@@ -90,15 +90,20 @@ describe('top-up checkout', () => {
     expect(calls.find((call) => call.path.endsWith('/answer'))?.body).toEqual({ choice: 'PAY' });
   });
 
-  it('keeps the key of a failed attempt and shows what the server said', async () => {
+  const keysOf = (calls: RecordedCall[]) =>
+    calls
+      .filter((call) => call.path.endsWith('/topups'))
+      .map((call) => (call.body as { idempotencyKey: string }).idempotencyKey);
+
+  it('shows what the server said when it refuses, and tries again with a new key', async () => {
     let tries = 0;
     const calls = stubApi({
       ...ON,
       [OPEN]: () =>
         tries++ === 0
           ? { status: 503, body: { status: 503, detail: 'The gateway does not answer.' } }
-          : ok(order('EXPIRED')),
-      [ORDER]: ok(order('EXPIRED')),
+          : ok(order('WAITING')),
+      [ORDER]: ok(order('WAITING')),
     });
     renderTopup();
 
@@ -107,12 +112,71 @@ describe('top-up checkout', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The gateway does not answer.');
     await userEvent.click(buy);
 
-    expect(await screen.findByRole('heading', { name: 'The order expired' })).toBeInTheDocument();
-    const keys = calls
-      .filter((call) => call.path.endsWith('/topups'))
-      .map((call) => (call.body as { idempotencyKey: string }).idempotencyKey);
+    expect(await screen.findByRole('heading', { name: 'Test payment gateway' })).toBeInTheDocument();
+    const keys = keysOf(calls);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it('keeps the key when no answer came back, because the order may be open', async () => {
+    let tries = 0;
+    const calls = stubApi({
+      ...ON,
+      [OPEN]: () => {
+        if (tries++ === 0) throw new TypeError('Failed to fetch');
+        return ok(order('WAITING'));
+      },
+      [ORDER]: ok(order('WAITING')),
+    });
+    renderTopup();
+
+    const buy = await screen.findByRole('button', { name: 'Buy Starter' });
+    await userEvent.click(buy);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(buy);
+
+    expect(await screen.findByRole('heading', { name: 'Test payment gateway' })).toBeInTheDocument();
+    const keys = keysOf(calls);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('opens one order when the button is pressed twice', async () => {
+    const calls = stubApi({
+      ...ON,
+      [OPEN]: ok(order('WAITING')),
+      [ORDER]: ok(order('WAITING')),
+    });
+    renderTopup();
+
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Buy Starter' }));
+
+    expect(await screen.findByRole('heading', { name: 'Test payment gateway' })).toBeInTheDocument();
+    expect(new Set(keysOf(calls)).size).toBe(1);
+  });
+
+  it.each([
+    ['../../me', '/billing/return?orderId=..%2F..%2Fme'],
+    ['a longer value', `/billing/return?orderId=${REF}%2Fanswer`],
+  ])('asks the server nothing for an order id of another shape: %s', async (_name, url) => {
+    const calls = stubApi({});
+    const [pathname = '', search = ''] = url.split('?');
+    renderRoute('/billing/return', { pathname, search: `?${search}` }, <CheckoutResultPage />);
+
+    expect(await screen.findByText('This order was not found.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.path.includes('/checkout/'))).toHaveLength(0);
+  });
+
+  it('does not send a malformed order id from the payment page either', async () => {
+    const calls = stubApi({});
+    renderRoute(
+      '/billing/test-gateway/:orderRef',
+      '/billing/test-gateway/fc_nope',
+      <TestGatewayPage />,
+    );
+
+    expect(await screen.findByText('This order was not found.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.path.includes('/checkout/'))).toHaveLength(0);
   });
 
   it('says top-up is off, offers no package and asks for none', async () => {
@@ -146,12 +210,33 @@ describe('top-up checkout', () => {
     ['CANCELLED', {}, 'The payment was cancelled', 'Top up again'],
     ['EXPIRED', {}, 'The order expired', 'Top up again'],
     ['REFUNDED', { credited: true }, 'Refunded', 'View the payment'],
+    ['HELD', {}, 'We are checking this payment', 'View the payment'],
   ])('shows a %s order %o as "%s"', async (state, more, title, link) => {
     stubApi({ [ORDER]: ok(order(state, more)) });
     renderResult();
 
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation')).getByRole('link', { name: link })).toBeVisible();
+  });
+
+  it('says of a held order refunded later that no credits were added, not taken back', async () => {
+    stubApi({ [ORDER]: ok(order('HELD_REFUNDED')) });
+    renderResult();
+
+    expect(await screen.findByRole('heading', { name: 'Refunded' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No credits were added');
+    expect(screen.getByRole('status')).not.toHaveTextContent('taken back');
+    expect(screen.queryByRole('link', { name: 'Top up again' })).not.toBeInTheDocument();
+  });
+
+  it('gives a reason for a held order that is true however it came to be held', async () => {
+    stubApi({ [ORDER]: ok(order('HELD')) });
+    renderResult();
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'This payment needs a check, so its credits are not in your wallet.',
+    );
+    expect(screen.queryByRole('link', { name: 'Top up again' })).not.toBeInTheDocument();
   });
 
   it('believes the server, not what the address claims', async () => {

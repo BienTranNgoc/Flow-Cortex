@@ -26,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
@@ -61,6 +62,7 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
 
     private static final String CHECKOUT = "/api/v1/billing/checkout/topups";
     private static final String ORDERS = "/api/v1/billing/checkout/orders/";
+    private static final String REVIEWS = "/api/v1/admin/payment-reviews";
     private static final String SMALL = "a1000000-0000-4000-8000-000000000001";
     private static final String MEDIUM = "a1000000-0000-4000-8000-000000000002";
     private static final long SMALL_PRICE = 50_000;
@@ -123,6 +125,9 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
         assertThat(history).hasSize(1);
         assertThat(history.get(0).get("status").asString()).isEqualTo("succeeded");
         assertThat(history.get(0).get("description").asString()).isEqualTo("Nạp 10.000 credit (Trải Nghiệm)");
+        JsonNode detail = detail(token, ref);
+        assertThat(detail.get("credits").asLong()).isEqualTo(SMALL_CREDITS);
+        assertThat(detail.get("creditStatus").asString()).isEqualTo("added");
         JsonNode ledger = get("/api/v1/credits/ledger?type=PURCHASE", token, JsonNode.class).getBody().get("items");
         assertThat(ledger).hasSize(1);
         assertThat(ledger.get(0).get("amount").asLong()).isEqualTo(SMALL_CREDITS);
@@ -219,6 +224,8 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
 
         assertThat(balance(member)).isZero();
         assertThat(read(token, ref).get("state").asString()).isEqualTo("REFUNDED");
+        assertThat(detail(token, ref).get("creditStatus").asString()).isEqualTo("taken_back");
+        assertThat(detail(token, ref).get("timeline").get(2).get("kind").asString()).isEqualTo("refunded");
         assertThat(jdbc.queryForMap("SELECT credits, taken, shortfall FROM credit_purchase_reversal "
                 + "WHERE payment_id = ?", transaction(ref))).containsEntry("credits", SMALL_CREDITS)
                 .containsEntry("taken", 4000L).containsEntry("shortfall", 6000L);
@@ -352,6 +359,185 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void aRepricedOrderCanNoLongerBePaidAndMoneyThatStillArrivesWaitsForAPerson() {
+        UserView member = memberWithBalance(0);
+        String token = loginAs(member);
+        String old = openRef(token, SMALL);
+
+        String next = whileRepriced(() -> openRef(token, SMALL));
+
+        assertThat(next).isNotEqualTo(old);
+        assertThat(state(token, old)).isEqualTo("EXPIRED");
+        assertThat(answer(token, old, "PAY").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // The provider's own page was still open, so the payer paid there.
+        deliver(old, UUID.randomUUID().toString(), SMALL_PRICE, TestGateway.PAID);
+        answer(token, next, "PAY");
+        applier.applyPending();
+        awaitBalance(member, SMALL_CREDITS);
+        jdbc.update("UPDATE payment_transaction SET updated_at = now() - interval '10 minutes' WHERE order_ref = ?",
+                old);
+        creditReconcile.run();
+
+        assertThat(balance(member)).as("only the new order is credited").isEqualTo(SMALL_CREDITS);
+        assertThat(purchaseRows(old)).isZero();
+        assertThat(state(token, old)).isEqualTo("HELD");
+        assertThat(detail(token, old).get("creditStatus").asString()).isEqualTo("held");
+        assertThat(reviews(old)).containsExactly("paid_after_close");
+    }
+
+    @Test
+    void anOrderWhoseAnswerIsStillToBeAppliedIsContinuedWhenThePriceChanges() {
+        UserView member = memberWithBalance(0);
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        answer(token, ref, "PAY");
+
+        assertThat(whileRepriced(() -> openRef(token, SMALL))).isEqualTo(ref);
+        applier.applyPending();
+
+        awaitBalance(member, SMALL_CREDITS);
+        assertThat(reviews(ref)).isEmpty();
+    }
+
+    @Test
+    void aPaidOrderReplacedByTheNextPurchaseKeepsItsCredit() {
+        UserView member = memberWithBalance(0);
+        String token = loginAs(member);
+        String ref = paidWithoutCredit(member);
+
+        assertThat(openRef(token, SMALL)).isNotEqualTo(ref);
+        creditReconcile.run();
+
+        assertThat(balance(member)).isEqualTo(SMALL_CREDITS);
+        assertThat(state(token, ref)).isEqualTo("PAID");
+    }
+
+    @Test
+    void aPartialRefundChangesNoCreditAndAnAdminFindsIt() {
+        UserView admin = newUser("reviewer");
+        UserView member = userService.createUser(admin.id(), uniqueEmail("partial"), "password123", "Partial",
+                "MEMBER");
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        answer(token, ref, "PAY");
+        applier.applyPending();
+        await().atMost(Duration.ofSeconds(15)).until(() -> read(token, ref).get("credited").asBoolean());
+        long before = balance(member);
+
+        deliver(ref, UUID.randomUUID().toString(), SMALL_PRICE, "partially_refunded");
+        applier.applyPending();
+        await().atMost(Duration.ofSeconds(15)).until(() -> read(token, ref).get("credited").asBoolean());
+
+        assertThat(balance(member)).isEqualTo(before);
+        assertThat(reviews(ref)).containsExactly("partial_refund");
+        ResponseEntity<JsonNode> listed = get(REVIEWS, loginAs(admin), JsonNode.class);
+        assertThat(listed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode newest = listed.getBody().get("items").get(0);
+        assertThat(newest.get("orderRef").asString()).isEqualTo(ref);
+        assertThat(newest.get("reason").asString()).isEqualTo("partial_refund");
+        assertThat(newest.get("userId").asString()).isEqualTo(member.id().toString());
+        assertThat(newest.get("status").asString()).isEqualTo("partially_refunded");
+        assertThat(get(REVIEWS, token, JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get(REVIEWS, null, JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aPaymentWhoseRefundArrivedFirstIsHeldAndNeverCredited() {
+        UserView member = memberWithBalance(3);
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        String refund = UUID.randomUUID().toString();
+        deliver(ref, refund, SMALL_PRICE, TestGateway.REFUNDED);
+        deliver(ref, refund, SMALL_PRICE, TestGateway.REFUNDED);
+        applier.applyPending();
+        assertThat(reviews(ref)).containsExactly("refund_before_payment");
+
+        String paid = UUID.randomUUID().toString();
+        deliver(ref, paid, SMALL_PRICE, TestGateway.PAID);
+        applier.applyPending();
+        assertNeverCredited(member, 3, ref);
+        assertThat(state(token, ref)).isEqualTo("HELD");
+        assertThat(detail(token, ref).get("creditStatus").asString()).isEqualTo("held");
+
+        deliver(ref, paid, SMALL_PRICE, TestGateway.PAID);
+        deliver(ref, UUID.randomUUID().toString(), SMALL_PRICE, TestGateway.PAID);
+        applier.applyPending();
+        assertNeverCredited(member, 3, ref);
+        assertThat(reviews(ref)).as("the payment does not erase the record")
+                .containsExactly("refund_before_payment");
+    }
+
+    @Test
+    void aHeldOrderRefundedLaterTakesNoCreditBack() {
+        UserView member = memberWithBalance(3);
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        whileRepriced(() -> openRef(token, SMALL));
+        deliver(ref, UUID.randomUUID().toString(), SMALL_PRICE, TestGateway.PAID);
+        applier.applyPending();
+        assertThat(state(token, ref)).isEqualTo("HELD");
+
+        deliver(ref, UUID.randomUUID().toString(), SMALL_PRICE, TestGateway.REFUNDED);
+        applier.applyPending();
+
+        assertNeverCredited(member, 3, ref);
+        assertThat(state(token, ref)).isEqualTo("HELD_REFUNDED");
+        assertThat(detail(token, ref).path("creditStatus").isString()).isFalse();
+    }
+
+    @Test
+    void lateMoneyForAFailedOrderIsShownAsHeldToTheMember() {
+        UserView member = memberWithBalance(4);
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        answer(token, ref, "FAIL");
+        applier.applyPending();
+        assertThat(state(token, ref)).isEqualTo("FAILED");
+
+        deliver(ref, UUID.randomUUID().toString(), SMALL_PRICE, TestGateway.PAID);
+        applier.applyPending();
+
+        assertThat(reviews(ref)).containsExactly("paid_after_close");
+        assertThat(state(token, ref)).isEqualTo("HELD");
+        assertThat(detail(token, ref).get("creditStatus").asString()).isEqualTo("held");
+        assertNeverCredited(member, 4, ref);
+    }
+
+    @Test
+    void eachPartialRefundLeavesItsOwnRecordWithItsAmount() {
+        UserView member = memberWithBalance(0);
+        String token = loginAs(member);
+        String ref = openRef(token, SMALL);
+        answer(token, ref, "PAY");
+        applier.applyPending();
+        awaitBalance(member, SMALL_CREDITS);
+
+        String first = UUID.randomUUID().toString();
+        deliver(ref, first, 20_000, "partially_refunded");
+        deliver(ref, first, 20_000, "partially_refunded");
+        deliver(ref, UUID.randomUUID().toString(), 10_000, "partially_refunded");
+        applier.applyPending();
+
+        assertThat(jdbc.queryForList("SELECT stated_amount_vnd FROM payment_review WHERE transaction_id = ? "
+                + "AND reason = 'partial_refund'", Long.class, transaction(ref)))
+                .containsExactlyInAnyOrder(20_000L, 10_000L);
+        assertThat(balance(member)).isEqualTo(SMALL_CREDITS);
+    }
+
+    /** Every way credit is added: the event's listener, the credit reconcile job and a direct settlement. */
+    private void assertNeverCredited(UserView member, long balance, String ref) {
+        jdbc.update("UPDATE payment_transaction SET updated_at = now() - interval '10 minutes' WHERE order_ref = ?",
+                ref);
+        creditReconcile.run();
+        replay(member, ref);
+        awaitNoPublication(ref);
+        purchases.settle(transaction(ref));
+        assertThat(balance(member)).isEqualTo(balance);
+        assertThat(purchaseRows(ref)).isZero();
+    }
+
+    @Test
     void theEleventhAttemptInAMinuteIsRefused() {
         String token = loginAs(memberWithBalance(0));
         for (int i = 0; i < 10; i++) {
@@ -368,6 +554,21 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
 
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(refused.getHeaders().getFirst("Retry-After")).isNotBlank();
+    }
+
+    /** Runs with the small package at another price, then puts the price back. */
+    private String whileRepriced(Supplier<String> action) {
+        jdbc.update("UPDATE topup_package SET price_vnd = ? WHERE id = ?::uuid", SMALL_PRICE + 10_000, SMALL);
+        try {
+            return action.get();
+        } finally {
+            jdbc.update("UPDATE topup_package SET price_vnd = ? WHERE id = ?::uuid", SMALL_PRICE, SMALL);
+        }
+    }
+
+    private List<String> reviews(String ref) {
+        return jdbc.queryForList("SELECT reason FROM payment_review WHERE transaction_id = ?", String.class,
+                transaction(ref));
     }
 
     private ResponseEntity<JsonNode> open(String token, String packageId, UUID key) {
@@ -392,6 +593,10 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
 
     private JsonNode read(String token, String ref) {
         return get(ORDERS + ref, token, JsonNode.class).getBody();
+    }
+
+    private JsonNode detail(String token, String ref) {
+        return get("/api/v1/billing/transactions/" + transaction(ref), token, JsonNode.class).getBody();
     }
 
     private String state(String token, String ref) {

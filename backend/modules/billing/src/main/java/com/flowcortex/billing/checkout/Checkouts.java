@@ -83,7 +83,8 @@ public class Checkouts {
 
     /**
      * The member's order for the package. A repeated key answers the order it opened; a new key continues the
-     * order still waiting for a payment, unless the catalogue changed its price or credit since.
+     * order still waiting for a payment, unless the catalogue changed its price or credit since: then that order is
+     * withdrawn, or continued while an answer to it is still to be applied.
      *
      * @throws LocalizedStatusException 503 while checkout is off or the gateway does not answer
      * @throws NotFoundException {@link #PACKAGE_NOT_FOUND} when the package is not on sale
@@ -127,7 +128,9 @@ public class Checkouts {
                     && order.credits() == offer.credits()) {
                 return order;
             }
-            orders.close(order.transactionId(), now);
+            if (!orders.close(order.transactionId(), now)) {
+                return order;
+            }
         }
         String description = String.format(VIETNAMESE, "Nạp %,d credit (%s)", offer.credits(), offer.name());
         OpenedPayment opened = ledger.open(new OpenPayment(member, TOPUP, item, description, offer.priceVnd(),
@@ -156,7 +159,7 @@ public class Checkouts {
             payUrl = null;
         }
         if (payUrl == null) {
-            orders.close(order.transactionId(), clock.instant());
+            transactions.executeWithoutResult(status -> orders.close(order.transactionId(), clock.instant()));
             throw unavailable(order, "gateway_refused");
         }
         orders.recordPayUrl(order.transactionId(), payUrl);

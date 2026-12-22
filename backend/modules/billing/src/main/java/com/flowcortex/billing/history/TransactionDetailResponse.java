@@ -9,7 +9,8 @@ import java.util.UUID;
 
 /**
  * One payment of the member with the facts the provider reported and its timeline. {@code outcomeCode} is the
- * provider's code when the payment ended failed or expired, else null.
+ * provider's code when the payment ended failed or expired, else null. {@code credits} is what a top-up order buys,
+ * else null; {@code creditStatus} says where that credit is and is null until money arrived.
  */
 record TransactionDetailResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
@@ -27,13 +28,17 @@ record TransactionDetailResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String providerPayType,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String providerTransactionId,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String outcomeCode,
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Long credits,
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true,
+                allowableValues = {"waiting", "added", "taken_back", "held"}) String creditStatus,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<TransactionTimelineEvent> timeline) {
 
     /** One line of the timeline; {@code code} is the provider's code for a failure or an expiry. */
     record TransactionTimelineEvent(
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant at,
             @Schema(requiredMode = RequiredMode.REQUIRED,
-                    allowableValues = {"opened", "paid", "payment_failed", "payment_expired"}) String kind,
+                    allowableValues = {"opened", "paid", "payment_failed", "payment_expired",
+                        "partially_refunded", "refunded", "disputed"}) String kind,
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String code) {
     }
 
@@ -41,6 +46,7 @@ record TransactionDetailResponse(
         return new TransactionDetailResponse(detail.id(), detail.kind(), detail.description(), detail.amountVnd(),
                 detail.status(), detail.openedAt(), detail.succeededAt(), detail.orderRef(), detail.provider(),
                 detail.instrument(), detail.providerPayType(), detail.providerTransactionId(), detail.outcomeCode(),
+                detail.credits(), detail.creditStatus(),
                 detail.timeline().stream()
                         .map(event -> new TransactionTimelineEvent(event.at(), event.kind(), event.code()))
                         .toList());

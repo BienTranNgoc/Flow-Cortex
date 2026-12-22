@@ -637,8 +637,9 @@ export const MeResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
-  useraccountadjust_credit: 'user.account.adjust_credit',
   chatconversationview: 'chat.conversation.view',
+  useraccountadjust_credit: 'user.account.adjust_credit',
+  paymentreviewview: 'payment.review.view',
 } as const;
 
 export interface TotpState {
@@ -1046,8 +1047,9 @@ export const RoleResponsePermissionsItem = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
-  useraccountadjust_credit: 'user.account.adjust_credit',
   chatconversationview: 'chat.conversation.view',
+  useraccountadjust_credit: 'user.account.adjust_credit',
+  paymentreviewview: 'payment.review.view',
 } as const;
 
 export interface RoleResponse {
@@ -3390,6 +3392,8 @@ export const CheckoutOrderResponseState = {
   CANCELLED: 'CANCELLED',
   EXPIRED: 'EXPIRED',
   REFUNDED: 'REFUNDED',
+  HELD: 'HELD',
+  HELD_REFUNDED: 'HELD_REFUNDED',
 } as const;
 
 export interface CheckoutOrderResponse {
@@ -6594,6 +6598,20 @@ export const TransactionDetailResponseInstrument = {
   domestic_card: 'domestic_card',
 } as const;
 
+/**
+ * @nullable
+ */
+export type TransactionDetailResponseCreditStatus =
+  | (typeof TransactionDetailResponseCreditStatus)[keyof typeof TransactionDetailResponseCreditStatus]
+  | null;
+
+export const TransactionDetailResponseCreditStatus = {
+  waiting: 'waiting',
+  added: 'added',
+  taken_back: 'taken_back',
+  held: 'held',
+} as const;
+
 export type TransactionTimelineEventKind =
   (typeof TransactionTimelineEventKind)[keyof typeof TransactionTimelineEventKind];
 
@@ -6602,6 +6620,9 @@ export const TransactionTimelineEventKind = {
   paid: 'paid',
   payment_failed: 'payment_failed',
   payment_expired: 'payment_expired',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+  disputed: 'disputed',
 } as const;
 
 export interface TransactionTimelineEvent {
@@ -6630,6 +6651,10 @@ export interface TransactionDetailResponse {
   providerTransactionId: string | null;
   /** @nullable */
   outcomeCode: string | null;
+  /** @nullable */
+  credits: number | null;
+  /** @nullable */
+  creditStatus: TransactionDetailResponseCreditStatus;
   timeline: TransactionTimelineEvent[];
 }
 
@@ -6904,11 +6929,18 @@ export interface AgreementListResponse {
   meta: AgreementListMeta;
 }
 
+export type AgreementSectionData = { [key: string]: unknown };
+
+export interface AgreementSection {
+  type: string;
+  schemaVersion: number;
+  data: AgreementSectionData;
+}
+
 export interface AgreementDetailResponse {
   purchase: AgreementPurchaseResponse;
   terms: AgreementTermsResponse;
-  /** The document's sections as published: [{type, schemaVersion, data}] */
-  sections: string;
+  sections: AgreementSection[];
   /** The document's SEO text as published: {title, description} in vi and en */
   seoMeta: JsonNode;
 }
@@ -7444,8 +7476,9 @@ export const PermissionCatalogEntryKey = {
   moderationreportview: 'moderation.report.view',
   moderationreportresolve: 'moderation.report.resolve',
   moderationcontenthide: 'moderation.content.hide',
-  useraccountadjust_credit: 'user.account.adjust_credit',
   chatconversationview: 'chat.conversation.view',
+  useraccountadjust_credit: 'user.account.adjust_credit',
+  paymentreviewview: 'payment.review.view',
 } as const;
 
 export interface PermissionCatalogEntry {
@@ -7474,6 +7507,54 @@ export interface PaymentSettingChangeView {
 
 export interface PageViewPaymentSettingChangeView {
   items: PaymentSettingChangeView[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export type PaymentReviewViewReason =
+  (typeof PaymentReviewViewReason)[keyof typeof PaymentReviewViewReason];
+
+export const PaymentReviewViewReason = {
+  paid_after_close: 'paid_after_close',
+  partial_refund: 'partial_refund',
+  refund_before_payment: 'refund_before_payment',
+} as const;
+
+export type PaymentReviewViewStatus =
+  (typeof PaymentReviewViewStatus)[keyof typeof PaymentReviewViewStatus];
+
+export const PaymentReviewViewStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  expired: 'expired',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+  disputed: 'disputed',
+} as const;
+
+export interface PaymentReviewView {
+  id: string;
+  reason: PaymentReviewViewReason;
+  transactionId: string;
+  userId: string;
+  orderRef: string;
+  description: string;
+  amountVnd: number;
+  status: PaymentReviewViewStatus;
+  /** @nullable */
+  credits: number | null;
+  /** @nullable */
+  resultCode: string | null;
+  /** @nullable */
+  statedAmountVnd: number | null;
+  evidenceRef: string;
+  createdAt: string;
+}
+
+export interface PageViewPaymentReviewView {
+  items: PaymentReviewView[];
   page: number;
   size: number;
   total: number;
@@ -9334,6 +9415,19 @@ export type GetAdminRunsDailyStatsParams = {
 
 export type ListPaymentSettingHistoryParams = {
   key?: string;
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListPaymentReviewsParams = {
   /**
    * @minimum 0
    * @maximum 100000
@@ -33146,6 +33240,63 @@ export const listPaymentSettingHistory = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listPaymentSettingHistoryResponse> => {
   return customFetch<listPaymentSettingHistoryResponse>(getListPaymentSettingHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listPaymentReviewsResponse200 = {
+  data: PageViewPaymentReviewView;
+  status: 200;
+};
+
+export type listPaymentReviewsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listPaymentReviewsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listPaymentReviewsResponseSuccess = listPaymentReviewsResponse200 & {
+  headers: Headers;
+};
+export type listPaymentReviewsResponseError = (
+  listPaymentReviewsResponse400 | listPaymentReviewsResponse403
+) & {
+  headers: Headers;
+};
+
+export type listPaymentReviewsResponse =
+  listPaymentReviewsResponseSuccess | listPaymentReviewsResponseError;
+
+export const getListPaymentReviewsUrl = (params?: ListPaymentReviewsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/payment-reviews?${stringifiedParams}`
+    : `/api/v1/admin/payment-reviews`;
+};
+
+/**
+ * Newest first: money that arrived for a closed order, partial refunds, and refunds that arrived before their payment. No credit was changed for any of them.
+ * @summary List the payments that wait for a person
+ */
+export const listPaymentReviews = async (
+  params?: ListPaymentReviewsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listPaymentReviewsResponse> => {
+  return customFetch<listPaymentReviewsResponse>(getListPaymentReviewsUrl(params), {
     ...options,
     method: 'GET',
   });

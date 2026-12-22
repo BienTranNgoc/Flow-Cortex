@@ -19,9 +19,11 @@ import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
+import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
+import { PricingPage } from './features/billing/PricingPage';
 import { TestGatewayPage } from './features/billing/TestGatewayPage';
 import { TopupPage } from './features/billing/TopupPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
@@ -243,6 +245,11 @@ export function App() {
                 path="billing/transactions/:transactionId"
                 element={<TransactionDetailPage />}
               />
+              <Route
+                path="billing/transactions/:transactionId/terms"
+                element={<AcceptedTermsPage />}
+              />
+              <Route path="pricing" element={<PricingPage />} />
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />

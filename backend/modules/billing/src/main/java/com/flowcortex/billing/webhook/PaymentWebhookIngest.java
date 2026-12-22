@@ -1,5 +1,6 @@
 package com.flowcortex.billing.webhook;
 
+import com.flowcortex.billing.ledger.LedgerDecision;
 import com.flowcortex.billing.payment.PaymentProviderEvent;
 import com.flowcortex.billing.provider.CallbackVerification;
 import com.flowcortex.billing.provider.PaymentOrderLookup;
@@ -138,10 +139,16 @@ public class PaymentWebhookIngest {
         if (partner == null || !partner.isString() || !partner.asString().equals(order.get().merchantCode())) {
             return "merchant_mismatch";
         }
-        if (event.amount() == null || event.amount() != order.get().amountVnd()) {
+        if (event.amount() == null
+                || event.amount() != order.get().amountVnd() && !refundsPart(event, order.get().amountVnd())) {
             return "amount_mismatch";
         }
         return null;
+    }
+
+    /** A refund may give back less than was paid; the ledger keeps it for a person and moves nothing. */
+    private static boolean refundsPart(PaymentProviderEvent event, long paidVnd) {
+        return event.amount() > 0 && event.amount() < paidVnd && LedgerDecision.statesRefund(event);
     }
 
     /** A failed evidence write is logged and never changes the answer. */

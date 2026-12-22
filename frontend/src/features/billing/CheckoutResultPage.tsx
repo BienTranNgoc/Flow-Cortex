@@ -6,7 +6,7 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { OrderFacts } from './OrderFacts';
 import { TestPaymentNotice } from './TestPaymentNotice';
-import { useCheckoutOrder } from './useCheckout';
+import { orderRefOf, useCheckoutOrder } from './useCheckout';
 import './billing.css';
 import './checkout.css';
 
@@ -20,7 +20,7 @@ const RETRYABLE: ReadonlySet<string> = new Set(['FAILED', 'CANCELLED', 'EXPIRED'
 export function CheckoutResultPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const orderRef = params.get('orderId') ?? '';
+  const orderRef = orderRefOf(params.get('orderId'));
   const lookup = useCheckoutOrder(orderRef);
 
   return (

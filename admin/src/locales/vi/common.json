@@ -95,6 +95,7 @@
         "providers": "Nhà cung cấp mô hình",
         "modelCatalog": "Danh mục mô hình",
         "paymentSettings": "Cài đặt thanh toán",
+        "paymentReviews": "Thanh toán cần kiểm tra",
         "users": "Người dùng",
         "smsOutbox": "Hộp thư đi SMS",
         "phoneVerification": "Xác minh số điện thoại",

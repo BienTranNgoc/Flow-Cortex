@@ -15739,6 +15739,53 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/admin/payment-reviews:
+    get:
+      tags:
+      - payment-reviews-admin-controller
+      summary: List the payments that wait for a person
+      description: "Newest first: money that arrived for a closed order, partial refunds,\
+        \ and refunds that arrived before their payment. No credit was changed for\
+        \ any of them."
+      operationId: listPaymentReviews
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewPaymentReviewView"
+        "400":
+          description: "validation-failed (errors.page, errors.size)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: forbidden (needs payment.review.view)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/admin/moderation/workflows/{id}/history:
     get:
       tags:
@@ -17485,8 +17532,9 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
-            - user.account.adjust_credit
             - chat.conversation.view
+            - user.account.adjust_credit
+            - payment.review.view
         adminDisabled:
           type: boolean
         phoneVerificationRequired:
@@ -18136,8 +18184,9 @@ components:
             - moderation.report.view
             - moderation.report.resolve
             - moderation.content.hide
-            - user.account.adjust_credit
             - chat.conversation.view
+            - user.account.adjust_credit
+            - payment.review.view
         permissionsVersion:
           type: integer
           format: int32
@@ -21667,6 +21716,8 @@ components:
           - CANCELLED
           - EXPIRED
           - REFUNDED
+          - HELD
+          - HELD_REFUNDED
         credited:
           type: boolean
         testPayment:
@@ -26988,12 +27039,28 @@ components:
           type:
           - string
           - "null"
+        credits:
+          type:
+          - integer
+          - "null"
+          format: int64
+        creditStatus:
+          type:
+          - string
+          - "null"
+          enum:
+          - waiting
+          - added
+          - taken_back
+          - held
         timeline:
           type: array
           items:
             $ref: "#/components/schemas/TransactionTimelineEvent"
       required:
       - amountVnd
+      - creditStatus
+      - credits
       - description
       - id
       - instrument
@@ -27020,6 +27087,9 @@ components:
           - paid
           - payment_failed
           - payment_expired
+          - partially_refunded
+          - refunded
+          - disputed
         code:
           type:
           - string
@@ -27490,9 +27560,9 @@ components:
         terms:
           $ref: "#/components/schemas/AgreementTermsResponse"
         sections:
-          type: string
-          description: "The document's sections as published: [{type, schemaVersion,\
-            \ data}]"
+          type: array
+          items:
+            $ref: "#/components/schemas/AgreementSection"
         seoMeta:
           $ref: "#/components/schemas/JsonNode"
           description: "The document's SEO text as published: {title, description}\
@@ -27502,6 +27572,21 @@ components:
       - sections
       - seoMeta
       - terms
+    AgreementSection:
+      type: object
+      properties:
+        type:
+          type: string
+        schemaVersion:
+          type: integer
+          format: int32
+        data:
+          type: object
+          additionalProperties: {}
+      required:
+      - data
+      - schemaVersion
+      - type
     PageViewBatchResponse:
       type: object
       properties:
@@ -28543,8 +28628,9 @@ components:
           - moderation.report.view
           - moderation.report.resolve
           - moderation.content.hide
-          - user.account.adjust_credit
           - chat.conversation.view
+          - user.account.adjust_credit
+          - payment.review.view
         module:
           type: string
         feature:
@@ -28616,6 +28702,95 @@ components:
       - changedAt
       - id
       - key
+    PageViewPaymentReviewView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentReviewView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PaymentReviewView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+          - paid_after_close
+          - partial_refund
+          - refund_before_payment
+        transactionId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        orderRef:
+          type: string
+        description:
+          type: string
+        amountVnd:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - pending
+          - succeeded
+          - failed
+          - expired
+          - partially_refunded
+          - refunded
+          - disputed
+        credits:
+          type:
+          - integer
+          - "null"
+          format: int64
+        resultCode:
+          type:
+          - string
+          - "null"
+        statedAmountVnd:
+          type:
+          - integer
+          - "null"
+          format: int64
+        evidenceRef:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - amountVnd
+      - createdAt
+      - credits
+      - description
+      - evidenceRef
+      - id
+      - orderRef
+      - reason
+      - resultCode
+      - statedAmountVnd
+      - status
+      - transactionId
+      - userId
     MediaJobResponse:
       type: object
       properties:

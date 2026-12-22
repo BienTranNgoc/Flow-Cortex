@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
@@ -86,13 +87,20 @@ final class AgreementResponses {
         }
     }
 
+    /** The contract shape of one entry of {@code sections}; the API itself carries the list as raw JSON. */
+    @Schema(name = "AgreementSection")
+    record AgreementSection(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String type,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int schemaVersion,
+            @Schema(requiredMode = RequiredMode.REQUIRED) Map<String, Object> data) {
+    }
+
     /** One purchase, where its terms come from, and the text of those terms as published. */
     @Schema(name = "AgreementDetailResponse")
     record Detail(
             @Schema(requiredMode = RequiredMode.REQUIRED) PurchaseView purchase,
             @Schema(requiredMode = RequiredMode.REQUIRED) TermsView terms,
-            @Schema(requiredMode = RequiredMode.REQUIRED, type = "array",
-                    description = "The document's sections as published: [{type, schemaVersion, data}]")
+            @Schema(requiredMode = RequiredMode.REQUIRED, implementation = AgreementSection[].class)
             JsonNode sections,
             @Schema(requiredMode = RequiredMode.REQUIRED, type = "object",
                     description = "The document's SEO text as published: {title, description} in vi and en")

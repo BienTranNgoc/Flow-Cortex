@@ -14,6 +14,7 @@ import enOnboarding from '../locales/en/onboarding.json';
 import enRoles from '../locales/en/roles.json';
 import enPhoneVerification from '../locales/en/phoneVerification.json';
 import enProviders from '../locales/en/providers.json';
+import enPaymentReviews from '../locales/en/paymentReviews.json';
 import enPaymentSettings from '../locales/en/paymentSettings.json';
 import enRuns from '../locales/en/runs.json';
 import enSettings from '../locales/en/settings.json';
@@ -38,6 +39,7 @@ import viOnboarding from '../locales/vi/onboarding.json';
 import viRoles from '../locales/vi/roles.json';
 import viPhoneVerification from '../locales/vi/phoneVerification.json';
 import viProviders from '../locales/vi/providers.json';
+import viPaymentReviews from '../locales/vi/paymentReviews.json';
 import viPaymentSettings from '../locales/vi/paymentSettings.json';
 import viRuns from '../locales/vi/runs.json';
 import viSettings from '../locales/vi/settings.json';
@@ -70,6 +72,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     phoneVerification: viPhoneVerification,
     settings: viSettings,
     featureSwitches: viFeatureSwitches,
+    paymentReviews: viPaymentReviews,
     paymentSettings: viPaymentSettings,
     support: viSupport,
     onboarding: viOnboarding,
@@ -96,6 +99,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     phoneVerification: enPhoneVerification,
     settings: enSettings,
     featureSwitches: enFeatureSwitches,
+    paymentReviews: enPaymentReviews,
     paymentSettings: enPaymentSettings,
     support: enSupport,
     onboarding: enOnboarding,

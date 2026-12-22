@@ -181,7 +181,8 @@
         "model": "Mô hình AI"
       },
       "payment": {
-        "setting": "Cài đặt thanh toán"
+        "setting": "Cài đặt thanh toán",
+        "review": "Thanh toán cần kiểm tra"
       },
       "moderation": {
         "report": "Báo cáo quy trình",
@@ -284,6 +285,9 @@
         "setting": {
           "view": "Xem cài đặt thanh toán",
           "update": "Đổi cài đặt thanh toán"
+        },
+        "review": {
+          "view": "Xem thanh toán cần kiểm tra"
         }
       },
       "moderation": {

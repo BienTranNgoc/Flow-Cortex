@@ -131,11 +131,22 @@ class CheckoutsTest {
         opensNewOrder();
         when(orders.findUnclosed(MEMBER, PACKAGE.toString(), NOW))
                 .thenReturn(Optional.of(order(PACKAGE, 140_000, CheckoutState.WAITING, "/pay")));
+        when(orders.close(TX, NOW)).thenReturn(true);
 
         checkouts.open(MEMBER, PACKAGE, KEY);
 
         verify(orders).close(TX, NOW);
         verify(ledger).open(any());
+    }
+
+    @Test
+    void aRepricedOrderThatCannotBeClosedYetIsContinued() {
+        CheckoutOrder answered = order(PACKAGE, 140_000, CheckoutState.WAITING, "/pay");
+        when(orders.findUnclosed(MEMBER, PACKAGE.toString(), NOW)).thenReturn(Optional.of(answered));
+        when(orders.close(TX, NOW)).thenReturn(false);
+
+        assertThat(checkouts.open(MEMBER, PACKAGE, KEY)).isEqualTo(answered);
+        verify(ledger, never()).open(any());
     }
 
     @Test
@@ -187,15 +198,30 @@ class CheckoutsTest {
 
     @Test
     void theStateFollowsTheMoneyTheCodeAndTheExpiry() {
-        assertThat(CheckoutState.of(MoneyStatus.PENDING, null, false)).isEqualTo(CheckoutState.WAITING);
-        assertThat(CheckoutState.of(MoneyStatus.PENDING, null, true)).isEqualTo(CheckoutState.EXPIRED);
-        assertThat(CheckoutState.of(MoneyStatus.EXPIRED, "expired", true)).isEqualTo(CheckoutState.EXPIRED);
-        assertThat(CheckoutState.of(MoneyStatus.SUCCEEDED, "paid", true)).isEqualTo(CheckoutState.PAID);
-        assertThat(CheckoutState.of(MoneyStatus.PARTIALLY_REFUNDED, null, true)).isEqualTo(CheckoutState.PAID);
-        assertThat(CheckoutState.of(MoneyStatus.FAILED, "failed", false)).isEqualTo(CheckoutState.FAILED);
-        assertThat(CheckoutState.of(MoneyStatus.FAILED, "cancelled", false)).isEqualTo(CheckoutState.CANCELLED);
-        assertThat(CheckoutState.of(MoneyStatus.REFUNDED, null, true)).isEqualTo(CheckoutState.REFUNDED);
-        assertThat(CheckoutState.of(MoneyStatus.DISPUTED, null, true)).isEqualTo(CheckoutState.REFUNDED);
+        assertThat(state(MoneyStatus.PENDING, null, false)).isEqualTo(CheckoutState.WAITING);
+        assertThat(state(MoneyStatus.PENDING, null, true)).isEqualTo(CheckoutState.EXPIRED);
+        assertThat(state(MoneyStatus.EXPIRED, "expired", true)).isEqualTo(CheckoutState.EXPIRED);
+        assertThat(state(MoneyStatus.SUCCEEDED, "paid", true)).isEqualTo(CheckoutState.PAID);
+        assertThat(state(MoneyStatus.PARTIALLY_REFUNDED, null, true)).isEqualTo(CheckoutState.PAID);
+        assertThat(state(MoneyStatus.FAILED, "failed", false)).isEqualTo(CheckoutState.FAILED);
+        assertThat(state(MoneyStatus.FAILED, "cancelled", false)).isEqualTo(CheckoutState.CANCELLED);
+        assertThat(state(MoneyStatus.REFUNDED, null, true)).isEqualTo(CheckoutState.REFUNDED);
+        assertThat(state(MoneyStatus.DISPUTED, null, true)).isEqualTo(CheckoutState.REFUNDED);
+    }
+
+    private static CheckoutState state(MoneyStatus status, String resultCode, boolean pastExpiry) {
+        return CheckoutState.of(status, resultCode, pastExpiry, false, false);
+    }
+
+    @Test
+    void aWithdrawnOrderCannotBePaidAndAHeldOneSaysSoWhateverItsPayment() {
+        assertThat(CheckoutState.of(MoneyStatus.PENDING, null, false, true, false)).isEqualTo(CheckoutState.EXPIRED);
+        for (MoneyStatus status : List.of(MoneyStatus.PENDING, MoneyStatus.FAILED, MoneyStatus.EXPIRED,
+                MoneyStatus.SUCCEEDED, MoneyStatus.PARTIALLY_REFUNDED)) {
+            assertThat(CheckoutState.of(status, null, true, false, true)).isEqualTo(CheckoutState.HELD);
+        }
+        assertThat(CheckoutState.of(MoneyStatus.REFUNDED, null, false, true, true))
+                .isEqualTo(CheckoutState.HELD_REFUNDED);
     }
 
     @Test
