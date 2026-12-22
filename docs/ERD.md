@@ -1004,6 +1004,49 @@ erDiagram
 
 Hàng có `superseded_at` được giữ lại nhưng bị bỏ qua khi đọc luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi cho mô hình và phần học để ghi nhớ.
 
+## Chỉ dẫn và ghi nhớ của trò chuyện (`V2026.12.06.200`, `V2026.12.23.310` – `V2026.12.23.311`)
+
+```mermaid
+erDiagram
+  app_user ||--o| chat_member_instructions : "owner_id (no FK)"
+  app_user ||--o| chat_memory_setting : "owner_id (no FK)"
+  app_user ||--o{ chat_memory_fact : "owner_id (no FK)"
+  chat_memory_fact ||--o{ chat_memory_fact_version : "fact_id, ON DELETE CASCADE"
+
+  chat_member_instructions {
+    uuid owner_id PK "app_user, no FK"
+    varchar body "varchar(1500), never empty; no row = none"
+    timestamptz updated_at
+  }
+  chat_memory_setting {
+    uuid owner_id PK "app_user, no FK"
+    boolean enabled "no row = on"
+    timestamptz updated_at
+  }
+  chat_memory_fact {
+    uuid id PK
+    uuid owner_id "app_user, no FK; UNIQUE (owner_id, fact_key)"
+    varchar fact_key "the key the model addresses it by"
+    varchar topic "brand | audience | style | content | work | other"
+    varchar label "varchar(80)"
+    varchar value "varchar(300)"
+    varchar source "learned | member: who wrote the current text"
+    timestamptz updated_at
+  }
+  chat_memory_fact_version {
+    uuid fact_id PK, FK
+    int version PK "from 1 per fact; the latest 20 are kept"
+    varchar topic
+    varchar label
+    varchar value
+    varchar source
+    timestamptz written_at
+    timestamptz replaced_at
+  }
+```
+
+`chat_memory_fact_version` giữ nội dung cũ trước mỗi lần thay đổi; nội dung hiện tại chỉ nằm trong `chat_memory_fact`.
+
 ## Kho việc làm cho CV Checker (`V2026.12.03.470` – `V2026.12.03.471`, `V2026.12.16.200`)
 
 ```mermaid

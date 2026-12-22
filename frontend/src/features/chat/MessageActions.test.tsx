@@ -57,6 +57,22 @@ describe('rating an answer', () => {
     expect(screen.queryByRole('button', { name: 'Edit reason' })).not.toBeInTheDocument();
   });
 
+  it('starts with an empty reason when the member switches to the other thumb', async () => {
+    let feedback: unknown = { verdict: 'down', reason: 'Wrong price' };
+    const calls = renderThread({
+      [`GET ${THREAD}`]: () => ({ status: 200, body: [USER, { ...ANSWER, feedback }] }),
+      [`PUT ${THREAD}/a1/feedback`]: () => {
+        const { verdict, reason = null } = calls.at(-1)?.body as { verdict: string; reason?: string };
+        feedback = { verdict, reason };
+        return { status: 200, body: feedback };
+      },
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Good answer' }));
+
+    expect(await screen.findByRole('textbox', { name: /What was good/ })).toHaveValue('');
+  });
+
   it('refuses a reason past the limit and shows why a rating failed', async () => {
     renderThread({
       [`GET ${THREAD}`]: {

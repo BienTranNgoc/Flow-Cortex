@@ -15,6 +15,7 @@
     "retry": "Retry",
     "history": "History",
     "memory": "What Nodi remembers",
+    "profile": "What Nodi knows about you",
     "pinned": "Pinned",
     "folders": "Folders",
     "recent": "Recent",
@@ -221,9 +222,9 @@
   },
   "memory": {
     "title": "What Nodi remembers",
-    "intro": "Facts Nodi learned from your chats to help you better. Delete any you do not want kept.",
+    "intro": "Facts Nodi learned from your chats to help you better. Correct or delete any of them.",
     "toChat": "Back to chat",
-    "off": "Nodi is not learning new things from your chats right now. What it already remembers is listed below and you can still delete it.",
+    "off": "Nodi is not learning new things from your chats right now. What it already remembers is listed below and you can still change or delete it.",
     "loading": "Loading what Nodi remembers…",
     "loadFailed": "Could not load what Nodi remembers.",
     "retry": "Retry",
@@ -244,6 +245,86 @@
       "title": "Delete everything Nodi remembers?",
       "text": "All remembered facts will be deleted and Nodi will not learn from your earlier messages. This cannot be undone.",
       "failed": "Could not delete what Nodi remembers."
+    },
+    "topics": {
+      "brand": "Brand and business",
+      "audience": "Audience",
+      "style": "Tone and style",
+      "content": "Content and formats",
+      "work": "How you work",
+      "other": "Other"
+    },
+    "source": {
+      "learned": "Learned from chat",
+      "member": "Written by you"
+    },
+    "switch": {
+      "label": "Let Nodi remember things about me",
+      "on": "Nodi learns from new chats and uses the facts below in its answers.",
+      "off": "Off: Nodi neither learns new facts nor uses the ones below. They stay here until you delete them, and chats from this time are never learned from later."
+    },
+    "export": {
+      "action": "Download as a file",
+      "pending": "Preparing the file…",
+      "failed": "Could not download what Nodi remembers. Please try again."
+    },
+    "edit": {
+      "open": "Edit {{label}}",
+      "topic": "Topic",
+      "label": "Name",
+      "value": "What Nodi should remember",
+      "length": "Enter 1 to {{max}} characters.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel"
+    },
+    "history": {
+      "open": "Earlier versions of {{label}}",
+      "listLabel": "Earlier versions of {{label}}",
+      "loading": "Loading earlier versions…",
+      "loadFailed": "Could not load the earlier versions.",
+      "empty": "This fact has not changed yet.",
+      "restore": "Restore",
+      "restoreLabel": "Restore: {{value}}",
+      "restored": "Restored. The text it replaced is now an earlier version."
+    }
+  },
+  "profile": {
+    "title": "What Nodi knows about you",
+    "intro": "Everything about you that Nodi uses when it answers, and where to change it.",
+    "loading": "Loading what Nodi knows…",
+    "loadFailed": "Could not load this part.",
+    "retry": "Retry",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "instructions": {
+      "title": "Your instructions",
+      "label": "What should Nodi keep in mind?",
+      "hint": "Used in every new answer. Clear the box and save to remove it. Do not put passwords or other secrets here.",
+      "placeholder": "For example: keep answers short, and write for young parents.",
+      "over": "Instructions can have at most {{max}} characters.",
+      "saved": "Saved. Nodi will use this from your next message.",
+      "removed": "Removed. Nodi no longer uses any instructions."
+    },
+    "answers": {
+      "title": "Your onboarding answers",
+      "none": "Not answered",
+      "edit": "Change answers"
+    },
+    "stage": {
+      "title": "Where you are",
+      "new": "You are new here.",
+      "activating": "You are set up and have not finished a workflow run yet.",
+      "returning": "You have already run workflows.",
+      "neutral": "Nodi does not have this information right now.",
+      "hint": "Worked out from your onboarding and your runs, so it changes as you use the product.",
+      "link": "See your runs"
+    },
+    "facts": {
+      "title": "Remembered facts",
+      "off": "Remembering is off, so Nodi does not use these facts.",
+      "link": "Change what Nodi remembers"
     }
   },
   "opening": {

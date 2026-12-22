@@ -2,7 +2,15 @@ import { ErrorBoundary } from '@flow-cortex/ui-kit';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useOutletContext } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useOutletContext,
+} from 'react-router-dom';
 import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
@@ -22,6 +30,7 @@ import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { MemoryPage } from './features/chat/memory/MemoryPage';
 import { CreditLedgerPage } from './features/credits/CreditLedgerPage';
+import { MemberProfilePage } from './features/chat/profile/MemberProfilePage';
 import { DocsPage } from './features/docs/DocsPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
@@ -141,6 +150,12 @@ const memoryPage = (
   </ChatFeatureGate>
 );
 
+const memberProfilePage = (
+  <ChatFeatureGate>
+    <MemberProfilePage />
+  </ChatFeatureGate>
+);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -246,6 +261,7 @@ export function App() {
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
               <Route path="chat/memory" element={memoryPage} />
+              <Route path="chat/profile" element={memberProfilePage} />
               <Route path="chat/:conversationId" element={chatPage} />
               <Route
                 path="drive"

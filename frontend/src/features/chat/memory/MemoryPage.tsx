@@ -1,19 +1,18 @@
-import type { ChatMemoryFact } from '@flow-cortex/api-client';
-import { Trash } from '@phosphor-icons/react/dist/csr/Trash';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../../../app/Skeleton';
 import '../chat.css';
 import { ChatSectionNav } from '../ChatSectionNav';
-import type { Translate } from '../history/sessionTime';
 import { DeleteAllMemoryDialog } from './DeleteAllMemoryDialog';
-import { formatFactTime } from './factTime';
+import { FactRow } from './FactRow';
+import { groupByTopic } from './factTopics';
 import './memory.css';
+import { MemoryControls } from './MemoryControls';
 import { useDeleteAllFacts, useDeleteFact, useMemoryFacts } from './useChatMemory';
 
 const SKELETON_ROWS = 4;
 
-/** Lets a member see and delete what the assistant remembered about them. */
+/** Lets a member see, correct, export and delete what the assistant remembered about them, or switch it off. */
 export function MemoryPage() {
   const { t } = useTranslation();
   const facts = useMemoryFacts();
@@ -24,10 +23,8 @@ export function MemoryPage() {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  // The time helper names keys of the chat locale tree, which `t` addresses under `chat.`.
-  const tChat: Translate = (key, options) => t(`chat.${key}`, options ?? {});
 
-  const items: ChatMemoryFact[] = facts.data?.items ?? [];
+  const groups = groupByTopic(facts.data?.items ?? []);
 
   useEffect(() => {
     if (focusTarget === null) return;
@@ -40,10 +37,11 @@ export function MemoryPage() {
     setFocusTarget(null);
   }, [focusTarget]);
 
-  const deleteOne = (index: number) => {
-    const id = items[index]?.id ?? '';
+  const deleteOne = (id: string) => {
     if (!id || removeOne.isPending) return;
-    const neighbour = items[index + 1]?.id ?? items[index - 1]?.id ?? '';
+    const shown = groups.flatMap((group) => group.facts);
+    const index = shown.findIndex((fact) => fact.id === id);
+    const neighbour = shown[index + 1]?.id ?? shown[index - 1]?.id ?? '';
     removeOne.mutate(id, { onSuccess: () => setFocusTarget(neighbour) });
   };
 
@@ -85,39 +83,27 @@ export function MemoryPage() {
         </div>
       );
     }
-    if (items.length === 0) return <p className="chat-memory__empty">{t('chat.memory.empty')}</p>;
+    if (groups.length === 0) return <p className="chat-memory__empty">{t('chat.memory.empty')}</p>;
     const now = new Date();
     return (
       <>
+        {/* One list for all topics: a row that changes topic keeps its state and focus instead of remounting. */}
         <ul ref={listRef} className="chat-memory__list" aria-label={t('chat.memory.listLabel')}>
-          {items.map((fact, index) => {
-            const id = fact.id ?? '';
-            const deleting = removeOne.isPending && removeOne.variables === id;
-            return (
-              <li key={id} className="chat-memory__row">
-                <div className="chat-memory__text">
-                  <span className="chat-memory__label">{fact.label}</span>
-                  <span className="chat-memory__value">{fact.value}</span>
-                  {fact.updatedAt && (
-                    <time className="chat-memory__time" dateTime={fact.updatedAt}>
-                      {formatFactTime(fact.updatedAt, now, tChat)}
-                    </time>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="chat-memory__delete"
-                  data-fact-delete={id}
-                  aria-label={t('chat.memory.deleteOne', { label: fact.label ?? '' })}
-                  aria-disabled={removeOne.isPending || undefined}
-                  aria-busy={deleting || undefined}
-                  onClick={() => deleteOne(index)}
-                >
-                  <Trash size={18} weight="regular" aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
+          {groups.flatMap(({ topic, facts: inTopic }) => [
+            <li key={topic}>
+              <h2>{t(`chat.memory.topics.${topic}`)}</h2>
+            </li>,
+            ...inTopic.map((fact) => (
+              <FactRow
+                key={fact.id}
+                fact={fact}
+                now={now}
+                deleteBusy={removeOne.isPending}
+                deleting={removeOne.isPending && removeOne.variables === fact.id}
+                onDelete={() => deleteOne(fact.id ?? '')}
+              />
+            )),
+          ])}
         </ul>
         {removeOne.isError && (
           <p role="alert" className="form-error">
@@ -154,6 +140,7 @@ export function MemoryPage() {
           {t('chat.memory.off')}
         </output>
       )}
+      {facts.data && <MemoryControls memberEnabled={facts.data.memberEnabled !== false} />}
       {body()}
       <DeleteAllMemoryDialog
         open={confirmingAll}

@@ -131,10 +131,11 @@ public class CardService {
         }
         if (patch.size() > 0) {
             patch.put("state", CardStore.PENDING);
-            if (cards.amendOpen(messageId, patch.toString()) == 0) {
-                return cards.card(conversationId, messageId).map(row -> started(row, payload(row)))
-                        .orElseThrow(ChatProblemException::messageNotFound);
-            }
+        }
+        // Also without a patch: this update is where a confirm and an edit of the thread decide who came first.
+        if (cards.amendOpen(messageId, patch.toString()) == 0) {
+            return cards.card(conversationId, messageId).map(row -> started(row, payload(row)))
+                    .orElseThrow(ChatProblemException::messageNotFound);
         }
 
         RunView run = start(ownerId, conversationId, messageId, card, draft, uploads, edits.acknowledgeCost());
@@ -146,7 +147,7 @@ public class CardService {
             startedWith.set("adVideo", json.valueToTree(new ProductFields(draft.productName(),
                     draft.description(), draft.cta(), draft.price(), draft.promotion())));
         }
-        return recorded(ownerId, conversationId, messageId, run.id(), startedWith.toString());
+        return recorded(ownerId, conversationId, stored, run.id(), startedWith.toString());
     }
 
     /**
@@ -225,11 +226,14 @@ public class CardService {
 
     /**
      * Marks the card started with the edits its run started with and appends the run message, once; a confirm
-     * that lost the race changes nothing.
+     * that lost the race changes nothing. When an edit replaced the card after its run began, the run goes on and
+     * is answered, but the thread, which no longer holds the card, gets no message about it.
      */
-    private Confirmation recorded(UUID ownerId, UUID conversationId, UUID messageId, UUID runId,
+    private Confirmation recorded(UUID ownerId, UUID conversationId, StoredMessage confirmed, UUID runId,
             String startedWithJson) {
+        UUID messageId = confirmed.id();
         Optional<StoredMessage> runMessage = transactions.execute(status -> {
+            cards.lockConversation(conversationId);
             if (cards.markStarted(messageId, runId, startedWithJson) == 0) {
                 return Optional.empty();
             }
@@ -239,9 +243,7 @@ public class CardService {
             announce(conversationId, messageId);
             announce(conversationId, runMessage.get().id());
         }
-        StoredMessage card = cards.card(conversationId, messageId)
-                .orElseThrow(ChatProblemException::messageNotFound);
-        return new Confirmation(runId, card);
+        return new Confirmation(runId, cards.card(conversationId, messageId).orElse(confirmed));
     }
 
     private Confirmation started(StoredMessage stored, JsonNode card) {

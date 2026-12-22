@@ -191,6 +191,47 @@ class ChatEditIT extends ChatItSupport {
         assertThat(memberCount(owner.id())).isEqualTo(1);
     }
 
+    private String title(UUID conversation) {
+        return jdbcTemplate.queryForObject("SELECT title FROM chat_conversation WHERE id = ?", String.class,
+                conversation);
+    }
+
+    @Test
+    void editingTheFirstMessageRenamesAnAutomaticTitleSoItsOldWordsAreNotFound() {
+        UserView owner = member("edit-title");
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "quokka plans");
+        UUID question = seedMessage(conversation, 1, "user", "quokka\nplans", "done");
+        UUID later = seedMessage(conversation, 2, "user", "quokka plans", "done");
+
+        awaitDone(edit(token, conversation, later, UUID.randomUUID().toString(), "newer", Sent.class).getBody()
+                .assistantMessageId());
+        assertThat(title(conversation)).isEqualTo("quokka plans");
+
+        Sent first = edit(token, conversation, question, UUID.randomUUID().toString(), "wombat plans", Sent.class)
+                .getBody();
+        awaitDone(first.assistantMessageId());
+        assertThat(title(conversation)).isEqualTo("wombat plans");
+        assertThat(search(token, "quokka")).isEmpty();
+
+        awaitDone(edit(token, conversation, first.userMessage().id(), UUID.randomUUID().toString(), "numbat",
+                Sent.class).getBody().assistantMessageId());
+        assertThat(title(conversation)).isEqualTo("numbat");
+    }
+
+    @Test
+    void editingTheFirstMessageKeepsATitleTheMemberChose() {
+        UserView owner = member("edit-own-title");
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "My launch");
+        UUID question = seedMessage(conversation, 1, "user", "quokka plans", "done");
+
+        awaitDone(edit(token, conversation, question, UUID.randomUUID().toString(), "wombat", Sent.class).getBody()
+                .assistantMessageId());
+
+        assertThat(title(conversation)).isEqualTo("My launch");
+    }
+
     private <T> ResponseEntity<T> edit(String token, UUID conversation, UUID message, String key, String words,
             Class<T> type) {
         return restTemplate.exchange(BASE + "/" + conversation + "/messages/" + message + "/edit", HttpMethod.POST,

@@ -324,6 +324,66 @@ export interface AccessTokenResponse {
   expiresIn?: number;
 }
 
+export interface ChatInstructions {
+  /** At most 1500 characters; empty removes them */
+  text: string;
+}
+
+export type ChatMemoryFactEditTopic =
+  (typeof ChatMemoryFactEditTopic)[keyof typeof ChatMemoryFactEditTopic];
+
+export const ChatMemoryFactEditTopic = {
+  brand: 'brand',
+  audience: 'audience',
+  style: 'style',
+  content: 'content',
+  work: 'work',
+  other: 'other',
+} as const;
+
+export interface ChatMemoryFactEdit {
+  topic: ChatMemoryFactEditTopic;
+  /** 1-80 characters */
+  label: string;
+  /** 1-300 characters */
+  value: string;
+}
+
+export type ChatMemoryFactTopic = (typeof ChatMemoryFactTopic)[keyof typeof ChatMemoryFactTopic];
+
+export const ChatMemoryFactTopic = {
+  brand: 'brand',
+  audience: 'audience',
+  style: 'style',
+  content: 'content',
+  work: 'work',
+  other: 'other',
+} as const;
+
+/**
+ * Who wrote the current text: the assistant or the member
+ */
+export type ChatMemoryFactSource = (typeof ChatMemoryFactSource)[keyof typeof ChatMemoryFactSource];
+
+export const ChatMemoryFactSource = {
+  learned: 'learned',
+  member: 'member',
+} as const;
+
+export interface ChatMemoryFact {
+  id?: string;
+  topic?: ChatMemoryFactTopic;
+  label?: string;
+  value?: string;
+  /** Who wrote the current text: the assistant or the member */
+  source?: ChatMemoryFactSource;
+  updatedAt?: string;
+}
+
+export interface ChatMemorySettings {
+  enabled: boolean;
+}
+
 export interface ChatFolderName {
   /**
    * @minLength 1
@@ -5984,6 +6044,37 @@ export interface ConnectorDirectoryEntry {
 }
 
 /**
+ * The stored onboarding answers; null or empty when unanswered. The answer 'other' is stored but tells the assistant nothing.
+ */
+export interface ChatMemberAnswers {
+  aiLevel?: string;
+  industries?: string[];
+  contentTypes?: string[];
+  usageType?: string;
+}
+
+/**
+ * neutral when the stage could not be read
+ */
+export type ChatMemberProfileStage =
+  (typeof ChatMemberProfileStage)[keyof typeof ChatMemberProfileStage];
+
+export const ChatMemberProfileStage = {
+  new: 'new',
+  activating: 'activating',
+  returning: 'returning',
+  neutral: 'neutral',
+} as const;
+
+export interface ChatMemberProfile {
+  answers?: ChatMemberAnswers;
+  /** neutral when the stage could not be read */
+  stage?: ChatMemberProfileStage;
+  /** Empty when the member wrote none */
+  instructions?: string;
+}
+
+/**
  * neutral when the stage could not be read
  */
 export type ChatOpeningStage = (typeof ChatOpeningStage)[keyof typeof ChatOpeningStage];
@@ -6000,17 +6091,56 @@ export interface ChatOpening {
   stage?: ChatOpeningStage;
 }
 
-export interface ChatMemoryFact {
-  id?: string;
-  label?: string;
-  value?: string;
-  updatedAt?: string;
-}
-
 export interface ChatMemoryList {
   items?: ChatMemoryFact[];
-  /** Whether the assistant is learning new facts; the list shows and deletes either way */
+  /** Whether remembering is on for this service; the list shows and changes either way */
   enabled?: boolean;
+  /** The member's own switch: off stops both learning and using the facts */
+  memberEnabled?: boolean;
+}
+
+export type ChatMemoryFactVersionTopic =
+  (typeof ChatMemoryFactVersionTopic)[keyof typeof ChatMemoryFactVersionTopic];
+
+export const ChatMemoryFactVersionTopic = {
+  brand: 'brand',
+  audience: 'audience',
+  style: 'style',
+  content: 'content',
+  work: 'work',
+  other: 'other',
+} as const;
+
+export type ChatMemoryFactVersionSource =
+  (typeof ChatMemoryFactVersionSource)[keyof typeof ChatMemoryFactVersionSource];
+
+export const ChatMemoryFactVersionSource = {
+  learned: 'learned',
+  member: 'member',
+} as const;
+
+export interface ChatMemoryFactVersion {
+  version?: number;
+  topic?: ChatMemoryFactVersionTopic;
+  label?: string;
+  value?: string;
+  source?: ChatMemoryFactVersionSource;
+  writtenAt?: string;
+  replacedAt?: string;
+}
+
+export interface ChatMemoryExportFact {
+  topic?: string;
+  label?: string;
+  value?: string;
+  source?: string;
+  updatedAt?: string;
+  earlierVersions?: ChatMemoryFactVersion[];
+}
+
+export interface ChatMemoryExport {
+  exportedAt?: string;
+  facts?: ChatMemoryExportFact[];
 }
 
 export interface ChatFolderList {
@@ -9823,6 +9953,222 @@ export const setPassword = async (
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(setPasswordRequest),
+  });
+};
+
+export type saveChatInstructionsResponse200 = {
+  data: ChatInstructions;
+  status: 200;
+};
+
+export type saveChatInstructionsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveChatInstructionsResponseSuccess = saveChatInstructionsResponse200 & {
+  headers: Headers;
+};
+export type saveChatInstructionsResponseError = saveChatInstructionsResponse400 & {
+  headers: Headers;
+};
+
+export type saveChatInstructionsResponse =
+  saveChatInstructionsResponseSuccess | saveChatInstructionsResponseError;
+
+export const getSaveChatInstructionsUrl = () => {
+  return `/api/v1/chat/profile/instructions`;
+};
+
+export const saveChatInstructions = async (
+  chatInstructions: ChatInstructions,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveChatInstructionsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveChatInstructionsResponse>(getSaveChatInstructionsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatInstructions),
+  });
+};
+
+export type editChatMemoryFactResponse200 = {
+  data: ChatMemoryFact;
+  status: 200;
+};
+
+export type editChatMemoryFactResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type editChatMemoryFactResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type editChatMemoryFactResponseSuccess = editChatMemoryFactResponse200 & {
+  headers: Headers;
+};
+export type editChatMemoryFactResponseError = (
+  editChatMemoryFactResponse400 | editChatMemoryFactResponse404
+) & {
+  headers: Headers;
+};
+
+export type editChatMemoryFactResponse =
+  editChatMemoryFactResponseSuccess | editChatMemoryFactResponseError;
+
+export const getEditChatMemoryFactUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}`;
+};
+
+/**
+ * The text it replaces is kept as an earlier version
+ */
+export const editChatMemoryFact = async (
+  id: string,
+  chatMemoryFactEdit: ChatMemoryFactEdit,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<editChatMemoryFactResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<editChatMemoryFactResponse>(getEditChatMemoryFactUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatMemoryFactEdit),
+  });
+};
+
+export type deleteChatMemoryFactResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteChatMemoryFactResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatMemoryFactResponseSuccess = deleteChatMemoryFactResponse204 & {
+  headers: Headers;
+};
+export type deleteChatMemoryFactResponseError = deleteChatMemoryFactResponse404 & {
+  headers: Headers;
+};
+
+export type deleteChatMemoryFactResponse =
+  deleteChatMemoryFactResponseSuccess | deleteChatMemoryFactResponseError;
+
+export const getDeleteChatMemoryFactUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}`;
+};
+
+/**
+ * Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteChatMemoryFact = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteChatMemoryFactResponse> => {
+  return customFetch<deleteChatMemoryFactResponse>(getDeleteChatMemoryFactUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type saveChatMemorySettingsResponse200 = {
+  data: ChatMemorySettings;
+  status: 200;
+};
+
+export type saveChatMemorySettingsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveChatMemorySettingsResponseSuccess = saveChatMemorySettingsResponse200 & {
+  headers: Headers;
+};
+export type saveChatMemorySettingsResponseError = saveChatMemorySettingsResponse400 & {
+  headers: Headers;
+};
+
+export type saveChatMemorySettingsResponse =
+  saveChatMemorySettingsResponseSuccess | saveChatMemorySettingsResponseError;
+
+export const getSaveChatMemorySettingsUrl = () => {
+  return `/api/v1/chat/memory/settings`;
+};
+
+/**
+ * Off keeps every fact but neither learns new ones nor uses them in answers. What was said before a change is never learned after it.
+ */
+export const saveChatMemorySettings = async (
+  chatMemorySettings: ChatMemorySettings,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveChatMemorySettingsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveChatMemorySettingsResponse>(getSaveChatMemorySettingsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatMemorySettings),
   });
 };
 
@@ -18286,6 +18632,48 @@ export const reportClientError = async (
     headers: { 'Content-Type': 'text/plain', ...getHeaders(options?.headers) },
     body: reportClientErrorBody,
   });
+};
+
+export type restoreChatMemoryFactVersionResponse200 = {
+  data: ChatMemoryFact;
+  status: 200;
+};
+
+export type restoreChatMemoryFactVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreChatMemoryFactVersionResponseSuccess =
+  restoreChatMemoryFactVersionResponse200 & {
+    headers: Headers;
+  };
+export type restoreChatMemoryFactVersionResponseError = restoreChatMemoryFactVersionResponse404 & {
+  headers: Headers;
+};
+
+export type restoreChatMemoryFactVersionResponse =
+  restoreChatMemoryFactVersionResponseSuccess | restoreChatMemoryFactVersionResponseError;
+
+export const getRestoreChatMemoryFactVersionUrl = (id: string, version: number) => {
+  return `/api/v1/chat/memory/${id}/versions/${version}/restore`;
+};
+
+/**
+ * Brings the earlier text back; the text it replaces becomes a version itself
+ */
+export const restoreChatMemoryFactVersion = async (
+  id: string,
+  version: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreChatMemoryFactVersionResponse> => {
+  return customFetch<restoreChatMemoryFactVersionResponse>(
+    getRestoreChatMemoryFactVersionUrl(id, version),
+    {
+      ...options,
+      method: 'POST',
+    },
+  );
 };
 
 export type listChatFoldersResponse200 = {
@@ -28728,6 +29116,29 @@ export const listConnectorDirectory = async (
   });
 };
 
+export type getChatMemberProfileResponse200 = {
+  data: ChatMemberProfile;
+  status: 200;
+};
+
+export type getChatMemberProfileResponseSuccess = getChatMemberProfileResponse200 & {
+  headers: Headers;
+};
+export type getChatMemberProfileResponse = getChatMemberProfileResponseSuccess;
+
+export const getGetChatMemberProfileUrl = () => {
+  return `/api/v1/chat/profile`;
+};
+
+export const getChatMemberProfile = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatMemberProfileResponse> => {
+  return customFetch<getChatMemberProfileResponse>(getGetChatMemberProfileUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type getChatOpeningResponse200 = {
   data: ChatOpening;
   status: 200;
@@ -28797,6 +29208,69 @@ export const deleteAllChatMemory = async (
   return customFetch<deleteAllChatMemoryResponse>(getDeleteAllChatMemoryUrl(), {
     ...options,
     method: 'DELETE',
+  });
+};
+
+export type listChatMemoryFactVersionsResponse200 = {
+  data: ChatMemoryFactVersion[];
+  status: 200;
+};
+
+export type listChatMemoryFactVersionsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listChatMemoryFactVersionsResponseSuccess = listChatMemoryFactVersionsResponse200 & {
+  headers: Headers;
+};
+export type listChatMemoryFactVersionsResponseError = listChatMemoryFactVersionsResponse404 & {
+  headers: Headers;
+};
+
+export type listChatMemoryFactVersionsResponse =
+  listChatMemoryFactVersionsResponseSuccess | listChatMemoryFactVersionsResponseError;
+
+export const getListChatMemoryFactVersionsUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}/versions`;
+};
+
+/**
+ * What the fact said before each change, newest first; the latest 20
+ */
+export const listChatMemoryFactVersions = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatMemoryFactVersionsResponse> => {
+  return customFetch<listChatMemoryFactVersionsResponse>(getListChatMemoryFactVersionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportChatMemoryResponse200 = {
+  data: ChatMemoryExport;
+  status: 200;
+};
+
+export type exportChatMemoryResponseSuccess = exportChatMemoryResponse200 & {
+  headers: Headers;
+};
+export type exportChatMemoryResponse = exportChatMemoryResponseSuccess;
+
+export const getExportChatMemoryUrl = () => {
+  return `/api/v1/chat/memory/export`;
+};
+
+/**
+ * Every fact with its earlier versions as a JSON file
+ */
+export const exportChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportChatMemoryResponse> => {
+  return customFetch<exportChatMemoryResponse>(getExportChatMemoryUrl(), {
+    ...options,
+    method: 'GET',
   });
 };
 
@@ -31506,43 +31980,6 @@ export const revoke = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<revokeResponse> => {
   return customFetch<revokeResponse>(getRevokeUrl(id), {
-    ...options,
-    method: 'DELETE',
-  });
-};
-
-export type deleteChatMemoryFactResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type deleteChatMemoryFactResponse404 = {
-  data: ProblemDetail;
-  status: 404;
-};
-
-export type deleteChatMemoryFactResponseSuccess = deleteChatMemoryFactResponse204 & {
-  headers: Headers;
-};
-export type deleteChatMemoryFactResponseError = deleteChatMemoryFactResponse404 & {
-  headers: Headers;
-};
-
-export type deleteChatMemoryFactResponse =
-  deleteChatMemoryFactResponseSuccess | deleteChatMemoryFactResponseError;
-
-export const getDeleteChatMemoryFactUrl = (id: string) => {
-  return `/api/v1/chat/memory/${id}`;
-};
-
-/**
- * Also stops the member's conversations from teaching the assistant anything they said before now.
- */
-export const deleteChatMemoryFact = async (
-  id: string,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<deleteChatMemoryFactResponse> => {
-  return customFetch<deleteChatMemoryFactResponse>(getDeleteChatMemoryFactUrl(id), {
     ...options,
     method: 'DELETE',
   });

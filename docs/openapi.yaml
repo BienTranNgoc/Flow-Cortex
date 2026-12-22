@@ -601,6 +601,116 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/profile/instructions:
+    put:
+      tags:
+      - member-profile-controller
+      operationId: saveChatInstructions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatInstructions"
+        required: true
+      responses:
+        "200":
+          description: The text as stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatInstructions"
+        "400":
+          description: validation-failed (errors.text)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/{id}:
+    put:
+      tags:
+      - memory-controller
+      description: The text it replaces is kept as an earlier version
+      operationId: editChatMemoryFact
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMemoryFactEdit"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryFact"
+        "400":
+          description: "validation-failed (errors.topic, errors.label, errors.value)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    delete:
+      tags:
+      - memory-controller
+      description: Also stops the member's conversations from teaching the assistant
+        anything they said before now.
+      operationId: deleteChatMemoryFact
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/settings:
+    put:
+      tags:
+      - memory-controller
+      description: Off keeps every fact but neither learns new ones nor uses them
+        in answers. What was said before a change is never learned after it.
+      operationId: saveChatMemorySettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatMemorySettings"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemorySettings"
+        "400":
+          description: validation-failed (errors.enabled)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/folders/{id}:
     put:
       tags:
@@ -5766,6 +5876,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/chat/memory/{id}/versions/{version}/restore:
+    post:
+      tags:
+      - memory-controller
+      description: Brings the earlier text back; the text it replaces becomes a version
+        itself
+      operationId: restoreChatMemoryFactVersion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryFact"
+        "404":
+          description: chat-memory-version-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/chat/folders:
     get:
       tags:
@@ -12896,6 +13039,18 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/profile:
+    get:
+      tags:
+      - member-profile-controller
+      operationId: getChatMemberProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemberProfile"
   /api/v1/chat/opening:
     get:
       tags:
@@ -12929,6 +13084,48 @@ paths:
       responses:
         "204":
           description: No Content
+  /api/v1/chat/memory/{id}/versions:
+    get:
+      tags:
+      - memory-controller
+      description: "What the fact said before each change, newest first; the latest\
+        \ 20"
+      operationId: listChatMemoryFactVersions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMemoryFactVersion"
+        "404":
+          description: chat-memory-fact-not-found; missing or not the member's
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/chat/memory/export:
+    get:
+      tags:
+      - memory-controller
+      description: Every fact with its earlier versions as a JSON file
+      operationId: exportChatMemory
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMemoryExport"
   /api/v1/chat/conversations/{id}/messages:
     get:
       tags:
@@ -15322,29 +15519,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-  /api/v1/chat/memory/{id}:
-    delete:
-      tags:
-      - memory-controller
-      description: Also stops the member's conversations from teaching the assistant
-        anything they said before now.
-      operationId: deleteChatMemoryFact
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "204":
-          description: No Content
-        "404":
-          description: chat-memory-fact-not-found; missing or not the member's
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
 components:
   schemas:
     ReorderStepsRequest:
@@ -15801,6 +15975,71 @@ components:
         expiresIn:
           type: integer
           format: int64
+    ChatInstructions:
+      type: object
+      properties:
+        text:
+          type: string
+          description: At most 1500 characters; empty removes them
+      required:
+      - text
+    ChatMemoryFactEdit:
+      type: object
+      properties:
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+          description: 1-80 characters
+        value:
+          type: string
+          description: 1-300 characters
+      required:
+      - label
+      - topic
+      - value
+    ChatMemoryFact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+          description: "Who wrote the current text: the assistant or the member"
+          enum:
+          - learned
+          - member
+        updatedAt:
+          type: string
+          format: date-time
+    ChatMemorySettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     ChatFolderName:
       type: object
       properties:
@@ -24750,6 +24989,39 @@ components:
           type: string
         state:
           type: string
+    ChatMemberAnswers:
+      type: object
+      description: The stored onboarding answers; null or empty when unanswered. The
+        answer 'other' is stored but tells the assistant nothing.
+      properties:
+        aiLevel:
+          type: string
+        industries:
+          type: array
+          items:
+            type: string
+        contentTypes:
+          type: array
+          items:
+            type: string
+        usageType:
+          type: string
+    ChatMemberProfile:
+      type: object
+      properties:
+        answers:
+          $ref: "#/components/schemas/ChatMemberAnswers"
+        stage:
+          type: string
+          description: neutral when the stage could not be read
+          enum:
+          - new
+          - activating
+          - returning
+          - neutral
+        instructions:
+          type: string
+          description: Empty when the member wrote none
     ChatOpening:
       type: object
       properties:
@@ -24761,19 +25033,6 @@ components:
           - activating
           - returning
           - neutral
-    ChatMemoryFact:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        value:
-          type: string
-        updatedAt:
-          type: string
-          format: date-time
     ChatMemoryList:
       type: object
       properties:
@@ -24783,8 +25042,70 @@ components:
             $ref: "#/components/schemas/ChatMemoryFact"
         enabled:
           type: boolean
-          description: Whether the assistant is learning new facts; the list shows
-            and deletes either way
+          description: Whether remembering is on for this service; the list shows
+            and changes either way
+        memberEnabled:
+          type: boolean
+          description: "The member's own switch: off stops both learning and using\
+            \ the facts"
+    ChatMemoryFactVersion:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+        topic:
+          type: string
+          enum:
+          - brand
+          - audience
+          - style
+          - content
+          - work
+          - other
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+          enum:
+          - learned
+          - member
+        writtenAt:
+          type: string
+          format: date-time
+        replacedAt:
+          type: string
+          format: date-time
+    ChatMemoryExport:
+      type: object
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        facts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryExportFact"
+    ChatMemoryExportFact:
+      type: object
+      properties:
+        topic:
+          type: string
+        label:
+          type: string
+        value:
+          type: string
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        earlierVersions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMemoryFactVersion"
     ChatFolderList:
       type: object
       properties:

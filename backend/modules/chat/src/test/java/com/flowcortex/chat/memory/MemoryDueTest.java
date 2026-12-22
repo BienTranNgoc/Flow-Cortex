@@ -52,6 +52,17 @@ class MemoryDueTest {
     }
 
     @Test
+    void aTurnOfAMemberWhoSwitchedRememberingOffIsSkippedPast() {
+        when(memorySwitch.enabled()).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(conversationId))).thenReturn(true);
+
+        due.turnEnded(conversationId, "done", NOW);
+
+        verify(jdbc).update(anyString(), eq(conversationId));
+        verify(jdbc, never()).update(anyString(), any(Timestamp.class), eq(conversationId));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void claimAndRowsAfterMapRows() throws Exception {
         ResultSet claimRs = mock(ResultSet.class);

@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The statements behind cards and the run messages beside them. A card's {@code payload.state} moves
  * {@code pending} to {@code images-expired} and back, then once to {@code started}; every change is a
- * conditional update, so concurrent confirms cannot both be the one that starts it.
+ * conditional update, so concurrent confirms cannot both be the one that starts it. A card an edit replaced is
+ * no longer there: it cannot be read and no change reaches it.
  */
 @Component("chatCardStore")
 public class CardStore {
@@ -39,10 +40,19 @@ public class CardStore {
                 conversationId, ownerId));
     }
 
-    /** The card message of a conversation; empty when the id is not a card there. */
+    /**
+     * Locks the conversation until the surrounding transaction ends. An edit locks it before it replaces the
+     * messages below, so a transaction that changes a card and then appends must take it first too.
+     */
+    void lockConversation(UUID conversationId) {
+        jdbcTemplate.queryForList("SELECT id FROM chat_conversation WHERE id = ? FOR UPDATE", UUID.class,
+                conversationId);
+    }
+
+    /** The live card message of a conversation; empty when the id is not one there. */
     public Optional<StoredMessage> card(UUID conversationId, UUID messageId) {
         return jdbcTemplate.query("SELECT " + COLUMNS + " FROM chat_message WHERE id = ? AND conversation_id = ? "
-                + "AND kind = 'card'", MESSAGE, messageId, conversationId).stream().findFirst();
+                + "AND kind = 'card' AND superseded_at IS NULL", MESSAGE, messageId, conversationId).stream().findFirst();
     }
 
     /**
@@ -69,25 +79,26 @@ public class CardStore {
     /** Merges {@code patchJson} into a card that has not started; the number of rows changed (0 or 1). */
     public int amendOpen(UUID messageId, String patchJson) {
         return jdbcTemplate.update("UPDATE chat_message SET payload = payload || ?::jsonb WHERE id = ? "
-                + "AND payload->>'state' IN (?, ?)", patchJson, messageId, PENDING, IMAGES_EXPIRED);
+                + "AND superseded_at IS NULL AND payload->>'state' IN (?, ?)", patchJson, messageId, PENDING,
+                IMAGES_EXPIRED);
     }
 
     /** Marks a pending card {@code images-expired}; 0 when it was not pending. */
     public int markImagesExpired(UUID messageId) {
         return jdbcTemplate.update("UPDATE chat_message SET payload = payload || "
-                + "jsonb_build_object('state', ?::text) WHERE id = ? AND payload->>'state' = ?", IMAGES_EXPIRED,
-                messageId, PENDING);
+                + "jsonb_build_object('state', ?::text) WHERE id = ? AND superseded_at IS NULL "
+                + "AND payload->>'state' = ?", IMAGES_EXPIRED, messageId, PENDING);
     }
 
     /**
      * Marks an open card started with its run and, in the same update, writes {@code startedWithJson}: the
      * images and product fields that run was started with, which replace whatever a confirm that lost the race
-     * amended meanwhile. 0 when another confirm already started it.
+     * amended meanwhile. 0 when another confirm already started it or an edit replaced it.
      */
     public int markStarted(UUID messageId, UUID runId, String startedWithJson) {
         return jdbcTemplate.update("UPDATE chat_message SET payload = payload || ?::jsonb || "
                 + "jsonb_build_object('state', ?::text, 'runId', ?::text) WHERE id = ? "
-                + "AND payload->>'state' IN (?, ?)", startedWithJson, STARTED, runId.toString(), messageId, PENDING,
-                IMAGES_EXPIRED);
+                + "AND superseded_at IS NULL AND payload->>'state' IN (?, ?)", startedWithJson, STARTED,
+                runId.toString(), messageId, PENDING, IMAGES_EXPIRED);
     }
 }

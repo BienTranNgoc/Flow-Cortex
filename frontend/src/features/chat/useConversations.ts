@@ -212,6 +212,8 @@ export function useEditMessage(conversationId: string, messageId: string) {
       ),
     onSuccess: () => {
       void invalidateConversationViews(queryClient);
+      // Editing the first message can rename the conversation.
+      void queryClient.invalidateQueries({ queryKey: chatKeys.detail(conversationId) });
       return queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) });
     },
   });

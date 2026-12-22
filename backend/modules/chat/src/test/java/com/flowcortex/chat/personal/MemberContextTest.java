@@ -39,7 +39,9 @@ class MemberContextTest {
     private final ChatMemorySwitch memorySwitch = mock(ChatMemorySwitch.class);
     private final ChatMemoryProperties props = new ChatMemoryProperties(true, Duration.ofMinutes(5),
             Duration.ofMinutes(5), Duration.ofSeconds(30), 2, 100, 10);
-    private final MemberContext context = new MemberContext(jdbc, onboarding, runHistory, facts, memorySwitch, props);
+    private final InstructionStore instructions = mock(InstructionStore.class);
+    private final MemberContext context = new MemberContext(jdbc, onboarding, runHistory, instructions, facts,
+            memorySwitch, props);
 
     private final UUID owner = UUID.randomUUID();
     private final UUID conversation = UUID.randomUUID();
@@ -77,6 +79,18 @@ class MemberContextTest {
 
         assertThat(block).contains("has finished runs before").contains("Acme");
         verify(runHistory, never()).hasCompletedRun(any());
+    }
+
+    @Test
+    void blockCarriesTheMembersInstructionsAndLeavesThemOutWhenTheyCannotBeRead() throws Exception {
+        when(onboarding.find(owner)).thenReturn(Optional.empty());
+        when(runHistory.hasCompletedRun(owner)).thenThrow(new IllegalStateException("down"));
+        stubStoredStages(null, null);
+        when(instructions.find(owner)).thenReturn(Optional.of("Keep it short"))
+                .thenThrow(new IllegalStateException("db"));
+
+        assertThat(context.block(owner, conversation)).contains("<<<PREFERENCES>>>\nKeep it short\n<<<END>>>");
+        assertThat(context.block(owner, conversation)).isEmpty();
     }
 
     @Test

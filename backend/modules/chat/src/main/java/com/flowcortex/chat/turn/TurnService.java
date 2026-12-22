@@ -152,7 +152,8 @@ public class TurnService {
 
     /**
      * Replaces a member message and answers the new text: that message and everything after it is kept but marked
-     * superseded. It is charged like a send, and a refused edit leaves the thread as it was.
+     * superseded. It is charged like a send, and a refused edit leaves the thread as it was. A conversation still
+     * named after the message that opened it is named after the new text.
      */
     public Started edit(UUID ownerId, UUID conversationId, UUID messageId, String key, String text,
             List<Attachment> attachments, String language) {
@@ -172,6 +173,8 @@ public class TurnService {
             if (store.hasStreaming(conversationId)) {
                 throw ChatProblemException.turnInProgress();
             }
+            store.openingText(conversationId, messageId)
+                    .ifPresent(old -> store.retitle(conversationId, titleOf(old), titleOf(text)));
             store.supersedeFrom(conversationId, editedSeq);
             return ask(ownerId, conversationId, assistantId, userSeq, text, attachments, hash, language, charged);
         }).started();

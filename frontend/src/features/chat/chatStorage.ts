@@ -1,8 +1,13 @@
+import { getToken } from '@flow-cortex/api-client';
 import { z } from 'zod';
+import { accountIdOf } from '../../lib/tokenAccount';
 
 const PREFIX = 'chat:';
-const draftKey = (threadId: string) => `${PREFIX}draft:${threadId}`;
-const queueKey = (threadId: string) => `${PREFIX}queue:${threadId}`;
+/** Every entry belongs to the account signed in now, so the next one on this tab cannot read it. */
+const keyOf = (kind: 'draft' | 'queue', threadId: string) =>
+  `${PREFIX}${accountIdOf(getToken()) ?? ''}:${kind}:${threadId}`;
+const draftKey = (threadId: string) => keyOf('draft', threadId);
+const queueKey = (threadId: string) => keyOf('queue', threadId);
 
 /** The draft slot of the composer that has no conversation yet. */
 export const NEW_THREAD = 'new';

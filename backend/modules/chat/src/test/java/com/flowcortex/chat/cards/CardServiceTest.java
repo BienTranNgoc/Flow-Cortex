@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,6 +42,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.JsonNode;
@@ -77,6 +79,7 @@ class CardServiceTest {
         StoredMessage stored = new StoredMessage(message, 3, "assistant", "card", null, payload, "done", NOW);
         when(cards.conversationOwned(owner, conversation)).thenReturn(true);
         when(cards.card(conversation, message)).thenReturn(Optional.of(stored));
+        when(cards.amendOpen(eq(message), anyString())).thenReturn(1);
     }
 
     private void runWillStart() {
@@ -130,7 +133,6 @@ class CardServiceTest {
         storedCard(payload("pending", ",\"expiresAt\":\"2026-12-07T10:20:00Z\",\"estimatedCredits\":12,"
                 + "\"estimate\":{\"totalCredits\":12,\"steps\":[]}"));
         when(estimates.estimateOf(owner, workflow)).thenReturn(estimate(15));
-        when(cards.amendOpen(eq(message), anyString())).thenReturn(1);
 
         ChatProblemException problem = refusal();
 
@@ -160,7 +162,36 @@ class CardServiceTest {
         CardService.Confirmation confirmation = service.confirm(owner, conversation, message, NO_EDITS);
 
         assertThat(confirmation.runId()).isEqualTo(runId);
-        verify(cards, never()).amendOpen(any(), any());
+        verify(cards).amendOpen(message, "{}");
+    }
+
+    @Test
+    void aCardReplacedAfterItWasReadStartsNoRun() {
+        storedCard(payload("pending", ""));
+        Optional<StoredMessage> read = cards.card(conversation, message);
+        when(cards.card(conversation, message)).thenReturn(read, Optional.empty());
+        when(cards.amendOpen(message, "{}")).thenReturn(0);
+
+        assertThat(refusal().code()).isEqualTo("chat-message-not-found");
+        assertNoRunStarted();
+    }
+
+    @Test
+    void aCardReplacedAfterItsRunBeganAnswersThatRunAndAppendsNothing() {
+        storedCard(payload("pending", ""));
+        Optional<StoredMessage> read = cards.card(conversation, message);
+        when(cards.card(conversation, message)).thenReturn(read, Optional.empty());
+        runWillStart();
+        when(cards.markStarted(eq(message), eq(runId), anyString())).thenReturn(0);
+
+        CardService.Confirmation confirmation = service.confirm(owner, conversation, message, NO_EDITS);
+
+        assertThat(confirmation).isEqualTo(new CardService.Confirmation(runId, read.orElseThrow()));
+        InOrder order = inOrder(cards);
+        order.verify(cards).lockConversation(conversation);
+        order.verify(cards).markStarted(any(), any(), any());
+        verify(cards, never()).append(any(), any(), any(), any());
+        verify(events, never()).updated(any(), any());
     }
 
     @Test

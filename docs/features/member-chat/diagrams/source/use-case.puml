@@ -11,7 +11,19 @@ rectangle "Trò chuyện" {
   usecase "UC-CHAT-03\nXếp hàng tin" as Queue
   usecase "Bỏ tin đang chờ" as Remove
   usecase "Gửi tiếp hàng đợi bị giữ" as Resume
+  usecase "UC-CHAT-04\nXem Nodi biết gì về mình" as Profile
+  usecase "Viết chỉ dẫn riêng" as Instruct
+  usecase "UC-CHAT-05\nQuản lý những điều Nodi nhớ" as Memory
+  usecase "Khôi phục bản trước" as Restore
+  usecase "Tải về thành tệp" as Export
+  usecase "Tắt hoặc bật ghi nhớ" as Switch
 }
+Member -- Profile
+Member -- Instruct
+Member -- Memory
+Member -- Restore
+Member -- Export
+Member -- Switch
 Member -- Rate
 Member -- Reason
 Member -- Unrate

@@ -1,0 +1,35 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Trò chuyện;
+|Máy chủ|
+if (Ghi nhớ bật cho hệ thống\nvà cho thành viên?) then (Có)
+  :Hẹn lượt học;
+  :Mô hình đề xuất điều cần nhớ kèm chủ đề;
+  if (Thành viên đã tắt ghi nhớ\nhoặc vừa xóa điều đã nhớ?) then (Có)
+    :Bỏ kết quả lượt học;
+  else (Không)
+    :Giữ bản cũ rồi lưu nội dung mới,\nbỏ qua điều thành viên vừa sửa;
+  endif
+else (Không)
+  :Bỏ qua, không học lại về sau;
+endif
+|Thành viên|
+:Mở trang "Nodi nhớ gì về bạn"\nvà chọn thao tác;
+|Máy chủ|
+switch (Thao tác?)
+case (Sửa hoặc khôi phục)
+  :Giữ bản cũ, lưu nội dung mới;
+case (Xóa)
+  :Xóa điều đó và mọi bản trước;
+case (Tắt ghi nhớ)
+  :Ngừng học, ngừng dùng,\ngiữ những điều đã có;
+case (Tải về)
+  :Trả tệp JSON;
+endswitch
+|Thành viên|
+:Xem kết quả trên trang;
+stop
+@enduml
