@@ -35,7 +35,7 @@ class FakeEngine:
         return [PNG_MAGIC + bytes([i]) for i in range(n)]
 
 
-@pytest.fixture()
+@pytest.fixture
 def service():
     engine = FakeEngine()
     httpd = server.create_server(("127.0.0.1", 0), engine=engine)
@@ -112,7 +112,8 @@ def test_defaults_are_one_square_image(service) -> None:
 def test_every_listed_size_is_accepted(service, size) -> None:
     base, engine, _ = service
     assert post(base, {"prompt": "x", "size": size})[0] == 200
-    assert f"{engine.calls[-1][2]}x{engine.calls[-1][3]}" == size
+    width, height = (int(v) for v in size.split("x"))
+    assert engine.calls[-1][2:4] == (width, height)
 
 
 @pytest.mark.parametrize(
