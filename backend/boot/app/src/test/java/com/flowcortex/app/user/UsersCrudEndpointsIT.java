@@ -2,7 +2,9 @@ package com.flowcortex.app.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.flowcortex.user.api.UserQuery;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.user.pii.PiiMask;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -45,11 +47,12 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         UserResponseView created = response.getBody();
-        assertThat(created.email()).isEqualTo(newEmail);
+        assertThat(created.email()).isEqualTo(PiiMask.email(newEmail)).isNotEqualTo(newEmail);
+        assertThat(created.name()).isEqualTo("N*** M***");
         assertThat(created.status()).isEqualTo("ACTIVE");
         assertThat(created.role()).isEqualTo("MEMBER");
 
-        List<UserView> list = userService.listUsers(admin.id());
+        List<UserView> list = userService.searchUsers(admin.id(), UserQuery.all(), 0, 100).items();
         assertThat(list).extracting(UserView::email).contains(newEmail);
     }
 
@@ -100,7 +103,8 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(second.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
         long matching =
-                userService.listUsers(admin.id()).stream().filter(u -> u.email().equals(duplicateEmail)).count();
+                userService.searchUsers(admin.id(), UserQuery.all(), 0, 100).items().stream()
+                        .filter(u -> u.email().equals(duplicateEmail)).count();
         assertThat(matching).isEqualTo(1);
     }
 
@@ -152,7 +156,8 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
                 new CreateUserRequestView(uniqueEmail("should-not-be-created"), "password123", "Nope", "MEMBER"),
                 String.class);
         assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(userService.listUsers(admin.id()).stream().map(UserView::email))
+        assertThat(userService.searchUsers(admin.id(), UserQuery.all(), 0, 100).items().stream()
+                .map(UserView::email))
                 .noneMatch(email -> email.contains("should-not-be-created"));
     }
 
@@ -174,7 +179,7 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
         ResponseEntity<UserResponseView> updateResponse = put("/api/v1/users/" + member.id(), token,
                 new UpdateUserRequestView(correctedEmail, null, null, null), UserResponseView.class);
         assertThat(updateResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(updateResponse.getBody().email()).isEqualTo(correctedEmail);
+        assertThat(updateResponse.getBody().email()).isEqualTo(PiiMask.email(correctedEmail));
 
         ResponseEntity<TokenResponse> loginWithNew =
                 restTemplate.postForEntity("/api/v1/auth/login", new LoginRequest(correctedEmail, "member-password-1"),
@@ -271,7 +276,8 @@ class UsersCrudEndpointsIT extends AbstractUserModuleIT {
                 new UpdateUserRequestView(null, "Renamed Self", "ADMIN", "ACTIVE"), UserResponseView.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().name()).isEqualTo("Renamed Self");
+        assertThat(response.getBody().name()).isEqualTo("R*** S***");
+        assertThat(userService.getUser(admin.id(), admin.id()).name()).isEqualTo("Renamed Self");
         assertThat(response.getBody().role()).isEqualTo("ADMIN");
         assertThat(response.getBody().status()).isEqualTo("ACTIVE");
     }

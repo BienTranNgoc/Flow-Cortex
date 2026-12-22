@@ -1,21 +1,28 @@
 package com.flowcortex.media.infrastructure;
 
+import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.media.application.MediaProperties;
+import com.flowcortex.shared.web.LocalizedMessage;
+import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
@@ -23,6 +30,10 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.Tag;
+import software.amazon.awssdk.services.s3.model.Tagging;
+import software.amazon.awssdk.services.s3.model.TaggingDirective;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
@@ -35,14 +46,21 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequ
 @Component
 public class S3MediaStore implements AutoCloseable {
 
+    private static final Logger LOG = LoggerFactory.getLogger(S3MediaStore.class);
     /** Signed, but set by the browser itself; a script may not set them. */
     private static final Set<String> SET_BY_THE_BROWSER = Set.of("host", "content-length");
+    private static final String RETENTION_TAG_KEY = "flowcortex-retention";
+    /** Retention value of a run input's copy; the media bucket's lifecycle rule keys on it. */
+    public static final String RUN_INPUT_RETENTION = "run-input";
+    static final String RUN_INPUT_TAG = RETENTION_TAG_KEY + "=" + RUN_INPUT_RETENTION;
 
     private final S3Client client;
     private final S3Presigner presigner;
+    private final Duration copyTimeout;
 
     public S3MediaStore(MediaProperties properties) {
         MediaProperties.S3 s3 = properties.s3();
+        this.copyTimeout = s3.copyTimeout();
         Region region = Region.of(s3.region());
         AwsCredentialsProvider credentials = credentials(s3);
         S3Configuration addressing = S3Configuration.builder().pathStyleAccessEnabled(s3.pathStyle()).build();
@@ -93,6 +111,57 @@ public class S3MediaStore implements AutoCloseable {
         return new PresignedGet(signed.url().toString(), signed.expiration());
     }
 
+    /**
+     * Writes {@code bytes} at {@code key}, replacing any object there.
+     * @throws software.amazon.awssdk.core.exception.SdkException if the store does not take the write
+     */
+    public void put(String bucket, String key, String contentType, byte[] bytes) {
+        client.putObject(request -> request.bucket(bucket).key(key).contentType(contentType),
+                RequestBody.fromBytes(bytes));
+    }
+
+    /**
+     * The object's bytes as a stream the caller must close; closing before the end aborts the
+     * connection instead of downloading the rest of the object.
+     * @throws software.amazon.awssdk.core.exception.SdkException if the object cannot be opened
+     */
+    public InputStream open(String bucket, String key) {
+        return new AbortingOnEarlyClose(client.getObject(request -> request.bucket(bucket).key(key)));
+    }
+
+    /**
+     * As {@link #put(String, String, String, byte[])}, but the object carries only
+     * {@code flowcortex-retention=<retention>}. Bounded by the copy timeout like {@link #copy}: moving
+     * an image of several megabytes outlasts the client's default per-attempt timeout.
+     * @throws software.amazon.awssdk.core.exception.SdkException if the store does not take the write
+     */
+    public void put(String bucket, String key, String contentType, byte[] bytes, String retention) {
+        client.putObject(request -> request.bucket(bucket).key(key).contentType(contentType)
+                        .tagging(RETENTION_TAG_KEY + "=" + retention)
+                        .overrideConfiguration(timeouts -> timeouts
+                                .apiCallTimeout(copyTimeout)
+                                .apiCallAttemptTimeout(copyTimeout)),
+                RequestBody.fromBytes(bytes));
+    }
+
+    /**
+     * At most the first {@code maxBytes + 1} bytes of the object, so a caller can tell an object over its
+     * cap from one at it without reading the rest. Bounded by the copy timeout like {@link #copy}.
+     * @throws UploadRejectedException on field {@code uploadIds} if there is no object at {@code key}
+     */
+    public byte[] read(String bucket, String key, int maxBytes) {
+        try {
+            return client.getObjectAsBytes(request -> request.bucket(bucket).key(key)
+                    .range("bytes=0-" + maxBytes)
+                    .overrideConfiguration(timeouts -> timeouts
+                            .apiCallTimeout(copyTimeout)
+                            .apiCallAttemptTimeout(copyTimeout))).asByteArray();
+        } catch (NoSuchKeyException e) {
+            LOG.info("Upload refused at run start: bucket={} key={} reason=gone before read", bucket, key);
+            throw new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again"));
+        }
+    }
+
     /** @throws software.amazon.awssdk.core.exception.SdkException if the bucket cannot be reached or does not exist */
     public void headBucket(String bucket) {
         client.headBucket(request -> request.bucket(bucket));
@@ -102,10 +171,100 @@ public class S3MediaStore implements AutoCloseable {
     public Optional<StoredObject> head(String bucket, String key) {
         try {
             HeadObjectResponse head = client.headObject(request -> request.bucket(bucket).key(key));
-            return Optional.of(new StoredObject(head.contentLength(), head.contentType()));
+            return Optional.of(new StoredObject(head.contentLength(), head.contentType(), head.checksumSHA256()));
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         }
+    }
+
+    /** At most the first {@code length} bytes of the object (a ranged GET), or empty if there is no object at {@code key}. */
+    public Optional<byte[]> readPrefix(String bucket, String key, int length) {
+        try {
+            return Optional.of(client.getObjectAsBytes(request -> request
+                    .bucket(bucket).key(key).range("bytes=0-" + (length - 1))).asByteArray());
+        } catch (NoSuchKeyException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * A server-side copy of an upload into a run's inputs; nothing streams through this process. The
+     * copy carries only {@value #RUN_INPUT_TAG}, which the media bucket's lifecycle rule expires by. Bounded
+     * by the copy timeout rather than the client's API-call timeouts: its duration grows with the object.
+     * @throws UploadRejectedException on field {@code uploadIds} if the upload is gone
+     */
+    public void copy(String sourceBucket, String sourceKey, String targetBucket, String targetKey) {
+        copyTagged(sourceBucket, sourceKey, targetBucket, targetKey, RUN_INPUT_TAG);
+    }
+
+    /** As {@link #copy(String, String, String, String)}, but the copy carries only {@code flowcortex-retention=<retention>}. */
+    public void copy(String sourceBucket, String sourceKey, String targetBucket, String targetKey,
+            String retention) {
+        copyTagged(sourceBucket, sourceKey, targetBucket, targetKey, RETENTION_TAG_KEY + "=" + retention);
+    }
+
+    /**
+     * A server-side copy that carries no tags, so a worker output copied into another run does not pick up
+     * the run-input expiry tag. Worker outputs have no tags to keep, and copying tags would need tagging
+     * grants the backend does not hold. Bounded by the copy timeout like {@link #copy(String, String, String, String)}.
+     * @throws UploadRejectedException on field {@code uploadIds} if the source object is gone
+     * @throws IllegalStateException if the store denies the copy, which means the backend policy lacks a grant
+     */
+    public void copyWithoutTags(String sourceBucket, String sourceKey, String targetBucket, String targetKey) {
+        try {
+            client.copyObject(request -> request
+                    .sourceBucket(sourceBucket).sourceKey(sourceKey)
+                    .destinationBucket(targetBucket).destinationKey(targetKey)
+                    .tagging(Tagging.builder().tagSet(List.of()).build())
+                    .taggingDirective(TaggingDirective.REPLACE)
+                    .overrideConfiguration(timeouts -> timeouts
+                            .apiCallTimeout(copyTimeout)
+                            .apiCallAttemptTimeout(copyTimeout)));
+        } catch (NoSuchKeyException e) {
+            LOG.info("Copy refused: bucket={} key={} reason=gone before copy", sourceBucket, sourceKey);
+            throw new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again"));
+        } catch (S3Exception e) {
+            throw deniedCopy(e, sourceBucket, sourceKey, targetBucket, targetKey);
+        }
+    }
+
+    /** Replaces every tag of the object with {@code flowcortex-retention=<retention>}. */
+    public void retag(String bucket, String key, String retention) {
+        client.putObjectTagging(request -> request.bucket(bucket).key(key)
+                .tagging(Tagging.builder()
+                        .tagSet(Tag.builder().key(RETENTION_TAG_KEY).value(retention).build())
+                        .build()));
+    }
+
+    private void copyTagged(String sourceBucket, String sourceKey, String targetBucket, String targetKey,
+            String tagging) {
+        try {
+            client.copyObject(request -> request
+                    .sourceBucket(sourceBucket).sourceKey(sourceKey)
+                    .destinationBucket(targetBucket).destinationKey(targetKey)
+                    .tagging(tagging)
+                    .taggingDirective(TaggingDirective.REPLACE)
+                    .overrideConfiguration(timeouts -> timeouts
+                            .apiCallTimeout(copyTimeout)
+                            .apiCallAttemptTimeout(copyTimeout)));
+        } catch (NoSuchKeyException e) {
+            LOG.info("Upload refused at run start: bucket={} key={} reason=gone before copy", sourceBucket, sourceKey);
+            throw new UploadRejectedException("uploadIds", new LocalizedMessage("upload.again"));
+        } catch (S3Exception e) {
+            throw deniedCopy(e, sourceBucket, sourceKey, targetBucket, targetKey);
+        }
+    }
+
+    /** A 403 is a policy gap, not a transient fault: log it as configuration; any other status is rethrown as is. */
+    private static RuntimeException deniedCopy(S3Exception e, String sourceBucket, String sourceKey,
+            String targetBucket, String targetKey) {
+        if (e.statusCode() != 403) {
+            return e;
+        }
+        LOG.error("Object store denied a copy, so the backend's store policy is missing a grant: from={}/{} to={}/{}",
+                sourceBucket, sourceKey, targetBucket, targetKey, e);
+        return new IllegalStateException("The object store denied copying " + sourceBucket + "/" + sourceKey
+                + " to " + targetBucket + "/" + targetKey + "; check the backend store policy", e);
     }
 
     @Override
@@ -151,6 +310,10 @@ public class S3MediaStore implements AutoCloseable {
         }
     }
 
-    public record StoredObject(long size, String contentType) {
+    public record StoredObject(long size, String contentType, String checksum) {
+
+        public StoredObject(long size, String contentType) {
+            this(size, contentType, null);
+        }
     }
 }

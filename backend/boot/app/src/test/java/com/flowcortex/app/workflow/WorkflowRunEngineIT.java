@@ -13,6 +13,7 @@ import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
 import com.flowcortex.workflow.api.RunStepOutputView;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.RunStepView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowView;
@@ -34,17 +35,23 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ProblemDetail;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * The workflow run engine end to end, exercised through the real {@code
- * api} ports. The reaper runs every 200 ms here so a stuck step is closed within
- * the poll timeout; stuck states are seeded with SQL because nothing in-process can
- * produce a worker that stopped heartbeating.
+ * api} ports. The cluster runner is on here and the reaper runs every 200 ms, so a stuck step is
+ * closed within the poll timeout; the context is discarded afterwards so its runner stops. Stuck
+ * states are seeded with SQL because nothing in-process can produce a worker that stopped
+ * heartbeating.
  */
 @Testcontainers
-@SpringBootTest(properties = "flowcortex.workflow.reaper-interval-ms=200")
+@SpringBootTest(properties = {
+    "flowcortex.workflow.reaper-interval-ms=200",
+    "flowcortex.jobs.runner.enabled=true",
+    "flowcortex.jobs.poll-interval=100ms"})
+@DirtiesContext
 class WorkflowRunEngineIT extends AbstractWorkflowModuleIT {
 
     @Autowired
@@ -141,7 +148,7 @@ class WorkflowRunEngineIT extends AbstractWorkflowModuleIT {
         assertThat(inFlight.steps().get(0).status()).isEqualTo("running");
 
         MediaOutput details = new MediaOutput("video-details.json", "flowcortex-media",
-                "runs/" + runId + "/steps/1/video-details.json", "application/json", 42L, null);
+                "runs/" + runId + "/steps/1/attempts/1/video-details.json", "application/json", 42L, null);
         publish(new MediaJobCompleted(new MediaResult("1", stepId, runId, 1, 1, MediaResult.Status.COMPLETED,
                 List.of(details), Map.of("videoCodec", "h264"), null, Instant.now(), "worker-it")));
 
@@ -284,22 +291,16 @@ class WorkflowRunEngineIT extends AbstractWorkflowModuleIT {
     }
 
     @Test
-    void danglingInputRefHaltsTheRunWithErrorOnThatStepAndDownstreamStaysPending() {
+    void danglingInputRefIsRefusedBeforeAnyRunIsCreated() {
         UserView user = newUser("dangling-ref-user");
         WorkflowView workflow = newWorkflow(user.id(), false,
                 new NewWorkflowStep("first", "echo", null),
                 new NewWorkflowStep("dangling", "echo", "{step:9.field}"),
                 new NewWorkflowStep("never-reached", "echo", null));
 
-        RunView started = workflowRunService.startRun(user.id(), workflow.id(), "hello");
-        RunView finished = awaitTerminal(user.id(), started.id());
-
-        assertThat(finished.status()).isEqualTo("error");
-        List<RunStepView> steps = finished.steps();
-        assertThat(steps.get(0).status()).isEqualTo("completed");
-        assertThat(steps.get(1).status()).isEqualTo("error");
-        assertThat(steps.get(1).errorMessage()).contains("references step 9");
-        assertThat(steps.get(2).status()).isEqualTo("pending");
+        assertThatThrownBy(() -> workflowRunService.startRun(user.id(), workflow.id(), "hello"))
+                .isInstanceOfSatisfying(UnprocessableEntityException.class,
+                        refused -> assertThat(refused.getCode()).isEqualTo("WORKFLOW_INCOMPLETE"));
     }
 
     @Test

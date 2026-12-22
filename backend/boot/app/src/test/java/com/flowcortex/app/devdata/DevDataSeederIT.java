@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.flowcortex.AbstractPostgresBootTest;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.AuthService;
+import com.flowcortex.user.api.SessionOutcome;
+import com.flowcortex.user.api.TotpDevSeed;
 import com.flowcortex.user.api.UserService;
 import com.flowcortex.user.api.UserView;
+import com.flowcortex.user.totp.TotpCodes;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.api.WorkflowService;
 import com.flowcortex.workflow.api.WorkflowView;
+import com.flowcortex.workflow.api.WorkflowVisibility;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -44,12 +48,17 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
     private static final String MEMBER_1_EMAIL = "member1@flowcortex.dev";
     private static final String ADMIN_PASSWORD = "AdminPass123!";
     private static final String MEMBER_PASSWORD = "MemberPass123!";
+    /** The secret LOCAL_SETUP.md documents for admin1; spelled out so a change to the seed fails a test. */
+    private static final String ADMIN_1_TOTP_SECRET = "JBSWY3DPEHPK3PXP";
 
     @Autowired
     private AuthService authService;
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private TotpDevSeed totpDevSeed;
 
     @Autowired
     private JwtDecoder jwtDecoder;
@@ -68,7 +77,14 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
     private WorkflowRunService workflowRunService;
 
     private UUID subjectOf(String email, String password) {
-        String token = authService.login(email, password);
+        SessionOutcome outcome = authService.login(email, password, false, "127.0.0.1", "devdata");
+        if (outcome instanceof SessionOutcome.Challenged challenged) {
+            String code = TotpCodes.codeAt(ADMIN_1_TOTP_SECRET, TotpCodes.stepOf(Instant.now()));
+            String token = authService.completeTotpSignIn(challenged.rawChallenge(), code, "127.0.0.1", "devdata")
+                    .accessToken();
+            return UUID.fromString(jwtDecoder.decode(token).getSubject());
+        }
+        String token = ((SessionOutcome.Opened) outcome).session().accessToken();
         Jwt jwt = jwtDecoder.decode(token);
         return UUID.fromString(jwt.getSubject());
     }
@@ -98,6 +114,23 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void admin1HasTotpOn() {
+        assertThat(authService.login(ADMIN_1_EMAIL, ADMIN_PASSWORD, false, "127.0.0.1", "devdata"))
+                .isInstanceOf(SessionOutcome.Challenged.class);
+        assertThat(authService.login(ADMIN_2_EMAIL, ADMIN_PASSWORD, false, "127.0.0.1", "devdata"))
+                .isInstanceOf(SessionOutcome.Opened.class);
+    }
+
+    @Test
+    void reSeedingKeepsAdmin1Enrolled() throws Exception {
+        seedDemoUsers.run(new DefaultApplicationArguments());
+
+        assertThat(totpDevSeed.enrollWithSecret(ADMIN_1_EMAIL, ADMIN_1_TOTP_SECRET)).isFalse();
+        assertThat(authService.login(ADMIN_1_EMAIL, ADMIN_PASSWORD, false, "127.0.0.1", "devdata"))
+                .isInstanceOf(SessionOutcome.Challenged.class);
+    }
+
+    @Test
     void reRunningTheSeederAgainstAlreadySeededDataDoesNotCrash() {
         assertThatCode(() -> seedDemoUsers.run(new DefaultApplicationArguments()))
                 .doesNotThrowAnyException();
@@ -123,8 +156,8 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
                 .filter(w -> w.name().equals("Failing Demo (middle step errors)"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Failing demo workflow not seeded"));
-        assertThat(echoDemo.shared()).isTrue();
-        assertThat(failingDemo.shared()).isTrue();
+        assertThat(echoDemo.visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
+        assertThat(failingDemo.visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
 
         RunView echoRun = workflowRunService.startRun(viewer.id(), echoDemo.id(), "hello");
         RunView finishedEcho = awaitTerminal(viewer.id(), echoRun.id());
@@ -148,13 +181,21 @@ class DevDataSeederIT extends AbstractPostgresBootTest {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("Check a video file workflow not seeded"));
 
-        assertThat(check.shared()).isTrue();
+        assertThat(check.visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
         assertThat(check.steps()).extracting(step -> step.name())
             .containsExactly("Inspect the file", "Extract source audio");
         assertThat(check.steps()).extracting(step -> step.type())
             .containsExactly("probe", "extract_audio");
         assertThat(check.steps()).extracting(step -> step.mode())
             .containsExactly("remote", "remote");
+
+        WorkflowView cvWorkflow = workflowService.listVisibleWorkflows(viewer.id()).stream()
+                .filter(w -> w.name().equals("CV Checker (Evaluate & Recommend Jobs)"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("CV Checker workflow not seeded"));
+        assertThat(cvWorkflow.visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
+        assertThat(cvWorkflow.steps()).extracting(step -> step.type())
+                .containsExactly("evaluate_cv", "recommend_jobs");
     }
 
     @Test

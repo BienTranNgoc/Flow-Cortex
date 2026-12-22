@@ -1,8 +1,12 @@
 # Flow-Cortex
 
-A personal project scaffolded on the same engineering conventions as the
-DigiShield reference repo, deliberately scaled down to a solo project (Tầng 0–1:
-foundations + architecture, no cloud infra yet).
+Xem [mục lục tài liệu Flow-Cortex](docs/README.md) để tra cứu kiến trúc, đặc tả tính năng và kiểm thử.
+
+Nodi FlowCortex is built toward full feature parity with Xood (backend, member
+app, admin console, media worker, clay render), ported domain by domain. Xood
+sets what the product does; the engineering conventions come from the
+DigiShield reference repo, adopted in tiers (ADR-0001), and the architecture
+decisions live in [docs/ADR.md](docs/ADR.md) (Xood target: ADR-0007).
 
 - **Repo:** https://github.com/BienTranNgoc/Flow-Cortex
 - **Stack:** Spring Boot 4.1 / Java 25 (API) · Python 3.12 media worker over
@@ -59,6 +63,10 @@ Prefer one command? `cp .env.example .env`, replace the `change-me` values, then
 admins use the console at <http://localhost:5174> (Users lives there). The API is
 on `:8080`.
 
+Workflow schedules are off by default: set `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED=true`
+and restart the API to show the Schedules UI (the flag is read at startup; see
+[docs/features/workflow-schedules](docs/features/workflow-schedules/README.md)).
+
 See [LOCAL_SETUP.md](LOCAL_SETUP.md) for the full run instructions and
 [docs/ADR.md](docs/ADR.md) for why the project is set up this way.
 
@@ -99,7 +107,13 @@ just won't be actionable.
 - **Tests:** written alongside code; coverage is measured now, gated later
   (see ADR-0001).
 
-## Roadmap (next tầng, when the project earns it)
+## Roadmap
+
+**Product:** Xood parity, delivered as dependency-ordered waves of OpenSpec
+changes (foundations → workflow engine and media capabilities → community and
+growth).
+
+**Engineering tiers** (ADR-0001):
 
 - **Tầng 2 — contract-first:** define an OpenAPI spec, generate the frontend API
   client (orval), add contract-drift checks. *(landed — see ADR-0005; both

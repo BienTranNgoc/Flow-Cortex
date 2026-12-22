@@ -1,0 +1,207 @@
+{
+  "errorView": {
+    "title": "Something went wrong",
+    "message": "This page could not be shown. Reload it to try again.",
+    "reload": "Reload",
+    "retry": "Try again"
+  },
+  "errors": {
+    "requestFailed": "Something went wrong. Try again."
+  },
+  "units": {
+    "milliseconds": "{{value}}ms",
+    "secondsShort": "{{value}}s",
+    "seconds": "{{value}} s",
+    "minutes": "{{value}}m",
+    "minutesSeconds": "{{minutes}}m {{seconds}}s",
+    "hours": "{{value}}h",
+    "hoursMinutes": "{{hours}}h {{minutes}}m",
+    "days": "{{value}}d",
+    "megabytes": "{{value}} MB"
+  },
+  "language": {
+    "groupLabel": "Language",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "theme": {
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "nav": {
+    "homeLink": "FlowCortex home",
+    "label": "Main navigation",
+    "home": "Home",
+    "explore": "Explore",
+    "workflows": "Workflows",
+    "cvCheck": "Check CV",
+    "chat": "Chat",
+    "runs": "Runs",
+    "assets": "Assets",
+    "entities": "Entities",
+    "drive": "Drive",
+    "integrations": "Integrations",
+    "docs": "Docs",
+    "docsGroup": "Docs sections",
+    "groups": {
+      "workspace": "Workspace",
+      "build": "Build & Run",
+      "data": "Data",
+      "system": "System"
+    },
+    "brand": "Nodi",
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "credits": "{{amount}} credits",
+    "signOut": "Sign out"
+  },
+  "userMenu": {
+    "open": "Open account menu",
+    "openFor": "Open account menu for {{email}}",
+    "quotas": "Resource quotas",
+    "gpuMinutes": "GPU minutes",
+    "quotaUsage": "{{used}} / {{total}}",
+    "tokenBalance": "Token balance",
+    "accountSettings": "Account settings",
+    "billing": "Billing & invoices",
+    "notificationPreferences": "Notification preferences",
+    "supportButton": "Help button",
+    "hideSupportButton": "Hide help button",
+    "connectedServices": "Connected services",
+    "helpDocs": "Help & docs",
+    "signingOut": "Signing out…"
+  },
+  "state": {
+    "retry": "Retry",
+    "empty": "There are no workflows yet.",
+    "noMatch": "No workflow matches your search.",
+    "clearFilters": "Clear filters"
+  },
+  "networkStatus": {
+    "offline": "You are offline. Changes will not load until you reconnect.",
+    "rateLimited": "Too many requests. Please wait a moment.",
+    "reconnecting": "Reconnecting to live updates…"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "brandPanel": {
+      "headline": "Your AI media <highlight>studio</highlight> for production-grade pipelines.",
+      "lede": "Source, process, review and export media in one click — built for creators who need consistent output, not another toy.",
+      "pipelines": "Three production pipelines ready out of the box",
+      "reviewGates": "Human review gates built into every multi-step run",
+      "retention": "Output retention and signed download links by default"
+    },
+    "footer": {
+      "tagline": "AI-powered media pipeline for creators who need consistent output.",
+      "social": "FlowCortex on {{network}}",
+      "copyright": "© {{year}} FlowCortex. All rights reserved."
+    }
+  },
+  "home": {
+    "loading": "Loading…",
+    "loadProfileError": "Could not load your profile.",
+    "lede": "One click launches a production-ready pipeline: source, process, review, export.",
+    "promptLabel": "What do you want to create?",
+    "promptPlaceholder": "Describe the video or content you want…",
+    "promptSend": "Start chat",
+    "promptSending": "Starting…",
+    "pickTitle": "Pick a pipeline",
+    "viewAll": "View all workflows",
+    "loadWorkflowsError": "Could not load workflows.",
+    "stagesTitle": "How Flow-Cortex Handles Your Video Runs",
+    "stages": {
+      "source": {
+        "title": "Source",
+        "body": "Submit a link or upload a media file. Required fields and limits are checked up front."
+      },
+      "process": {
+        "title": "Process",
+        "body": "Workers run each step in order. Status, attempts and errors are saved on every node."
+      },
+      "review": {
+        "title": "Review",
+        "body": "Pauses at the review gates you configured. Edit content, then approve to continue."
+      },
+      "export": {
+        "title": "Export",
+        "body": "Download the finished output while it is still within the asset retention window."
+      }
+    },
+    "greeting": "Hello, {{name}}",
+    "greetingNoName": "Hello",
+    "start": "Start a workflow",
+    "openAssistant": "Ask Nodi Assistant",
+    "attentionTitle": "Needs your attention",
+    "attentionEmpty": "No active runs or review checkpoints right now.",
+    "attentionDesc": "Track active runs and review checkpoints waiting for approval.",
+    "openRuns": "Go to Runs",
+    "exploreTemplates": "Explore templates",
+    "popularTitle": "Featured workflows",
+    "tabs": {
+      "label": "Home workflow filters",
+      "popular": "Featured",
+      "recent": "Recently used",
+      "saved": "Saved"
+    },
+    "badgePopular": "Featured",
+    "cardCta": "Start",
+    "emptyRecentWorkflows": "You have not run any workflows recently.",
+    "emptySavedWorkflows": "No saved workflows yet.",
+    "recentRunsTitle": "Continue recent work",
+    "viewAllHistory": "View all history",
+    "emptyRecentRuns": "No recent runs yet. Pick a workflow above to get started.",
+    "recentAction": {
+      "review": "Review checkpoint now",
+      "completed": "View & download output",
+      "inspect": "Inspect run details"
+    },
+    "viewMode": {
+      "label": "View mode",
+      "grid": "Cards",
+      "list": "List"
+    },
+    "readGuide": "Read the guide"
+  },
+  "docs": {
+    "navigation": "Documentation sections",
+    "contents": "On this page",
+    "legal": "Terms and legal",
+    "title": "How FlowCortex works",
+    "subtitle": "Concept guides, walk-throughs and the full HTTP API for the workflows you build.",
+    "tabs": {
+      "overview": "Overview",
+      "api": "API Reference",
+      "guides": "Guides"
+    },
+    "overview": {
+      "body": "FlowCortex is a runtime for AI workflows: a chain of typed steps that can call a model, wait for a human to approve, render a video, or post to a social account. Every workflow is a graph; every run is a journey through that graph.",
+      "whereToStart": "Where to start",
+      "readGuide": "Read a guided walk-through →",
+      "browseApi": "Browse the HTTP API →",
+      "openEditor": "Open the workflow editor →"
+    },
+    "api": {
+      "intro": "The HTTP API is the same surface the Member and Admin apps use. Tokens come from <code>POST /api/v1/auth/login</code> and are sent as <code>Authorization: Bearer …</code> on every request.",
+      "authentication": "Authentication",
+      "workflows": "Workflows",
+      "listWorkflows": "— list the workflows you can run.",
+      "startRun": "— start a new run.",
+      "readRun": "— read the current state of a run.",
+      "listReviewTasks": "— list the approval checkpoints still open.",
+      "errors": "Error responses (RFC 9457)",
+      "errorsBody": "Errors use <code>application/problem+json</code>. Check the HTTP status and read <code>detail</code> for the reason. Some responses also include a <code>code</code> or field-level <code>errors</code>.",
+      "schemaHint": "The full schema is published as <code>docs/openapi.yaml</code> and generated into the API client at<code> packages/api-client</code>. Use the generated types in your own app code."
+    },
+    "guides": {
+      "firstRun": "<strong>Run your first pipeline.</strong> Open <homeLink>Home</homeLink>, pick a template, send the input and watch the run update step by step.",
+      "approveOnRuns": "<strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays <em>Waiting for review</em> on the <runsLink>Runs</runsLink> page until you act.",
+      "approveOnRun": "<strong>Approve a step.</strong> When a run hits an approval checkpoint, it stays <em>Waiting for review</em> on the run page until you act.",
+      "byoProvider": "<strong>Bring your own AI provider.</strong> Add a key on the <integrationsLink>Integrations</integrationsLink> page; any workflow that needs that model will pick it up automatically."
+    }
+  }
+}

@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -63,6 +64,22 @@ public class RunStep {
     @Column(name = "progress_percent")
     private Short progressPercent;
 
+    /** Where the provider says this step waits, as last reported by its current delivery; all null if nothing was. */
+    @Column(name = "vendor_wait_phase")
+    private String vendorWaitPhase;
+
+    @Column(name = "vendor_wait_queue_position")
+    private Integer vendorWaitQueuePosition;
+
+    @Column(name = "vendor_wait_eta_min_seconds")
+    private Integer vendorWaitEtaMinSeconds;
+
+    @Column(name = "vendor_wait_eta_max_seconds")
+    private Integer vendorWaitEtaMaxSeconds;
+
+    @Column(name = "vendor_wait_reported_at")
+    private Instant vendorWaitReportedAt;
+
     @Column(name = "attempt", nullable = false)
     private short attempt = 1;
 
@@ -85,6 +102,35 @@ public class RunStep {
     @Column(name = "delivery_count", nullable = false)
     private short deliveryCount;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "config")
+    private String config;
+
+    @Column(name = "input_ref", updatable = false)
+    private String inputRef;
+
+    @Column(name = "parent_step_id", updatable = false)
+    private UUID parentStepId;
+
+    @Column(name = "parent_attempt", updatable = false)
+    private Short parentAttempt;
+
+    @Column(name = "item_index", updatable = false)
+    private Short itemIndex;
+
+    /** Written only by {@code RunStepRepository#applyEdit}, so no entity flush can put a stale copy back. */
+    @Column(name = "edited_output", updatable = false)
+    private String editedOutput;
+
+    @Column(name = "edited_at", updatable = false)
+    private Instant editedAt;
+
+    @Column(name = "edit_diff_pct", updatable = false)
+    private BigDecimal editDiffPct;
+
+    @Column(name = "edit_seq", nullable = false, updatable = false)
+    private int editSeq;
+
     /** Required by JPA. */
     protected RunStep() {
     }
@@ -95,12 +141,73 @@ public class RunStep {
 
     /** A pending step whose input is fixed when its run starts rather than resolved at dispatch. */
     public RunStep(UUID id, UUID runId, short stepOrder, String type, String input) {
+        this(id, runId, stepOrder, type, input, null, null);
+    }
+
+    /**
+     * A pending step carrying the {@code config} and {@code inputRef} of the definition it was
+     * started from; dispatch reads only these, so later edits to the workflow never reach it.
+     */
+    public RunStep(UUID id, UUID runId, short stepOrder, String type, String input, String config,
+            String inputRef) {
         this.id = id;
         this.runId = runId;
         this.stepOrder = stepOrder;
         this.type = type;
         this.input = input;
+        this.config = config;
+        this.inputRef = inputRef;
         this.status = RunStepStatus.PENDING;
+    }
+
+    /**
+     * A step a run retry carries over from the run it retries: {@code completed} at attempt 1 with the
+     * original's input, output and stored objects (already copied), never dispatched or charged. The original's
+     * current edit, if any, travels with it at {@code editSeq} 1 (0 when there is none).
+     */
+    public static RunStep reused(UUID id, UUID runId, short stepOrder, String type, String input, String config,
+            String inputRef, String output, String outputs, Instant startedAt, Instant finishedAt,
+            String editedOutput, Instant editedAt, BigDecimal editDiffPct, int editSeq) {
+        RunStep step = new RunStep(id, runId, stepOrder, type, input, config, inputRef);
+        step.status = RunStepStatus.COMPLETED;
+        step.output = output;
+        step.outputs = outputs;
+        step.startedAt = startedAt;
+        step.finishedAt = finishedAt;
+        step.editedOutput = editedOutput;
+        step.editedAt = editedAt;
+        step.editDiffPct = editDiffPct;
+        step.editSeq = editSeq;
+        return step;
+    }
+
+    /**
+     * A pending item of the iterate step {@code parentStepId}, in that step's {@code parentAttempt}:
+     * it takes the parent's order, carries the item as its input and has no config of its own.
+     */
+    public static RunStep child(UUID runId, short stepOrder, String type, UUID parentStepId, short parentAttempt,
+            short itemIndex, String input) {
+        RunStep step = new RunStep(UUID.randomUUID(), runId, stepOrder, type, input);
+        step.parentStepId = parentStepId;
+        step.parentAttempt = parentAttempt;
+        step.itemIndex = itemIndex;
+        return step;
+    }
+
+    /**
+     * An item of a retried iterate step that an earlier attempt already finished: {@code completed} at
+     * attempt 1 in {@code parentAttempt} with {@code earlier}'s input, output, stored objects and timing,
+     * never claimed or charged.
+     */
+    public static RunStep completedCopy(RunStep earlier, short parentAttempt) {
+        RunStep step = child(earlier.runId, earlier.stepOrder, earlier.type, earlier.parentStepId, parentAttempt,
+                earlier.itemIndex, earlier.input);
+        step.status = RunStepStatus.COMPLETED;
+        step.output = earlier.output;
+        step.outputs = earlier.outputs;
+        step.startedAt = earlier.startedAt;
+        step.finishedAt = earlier.finishedAt;
+        return step;
     }
 
     public UUID getId() {
@@ -127,8 +234,57 @@ public class RunStep {
         return input;
     }
 
+    /** The definition's step settings as JSON, fixed when the run started; {@code null} when it had none. */
+    public String getConfig() {
+        return config;
+    }
+
+    /** The definition's {@code {step:K}} input reference, fixed when the run started; {@code null} = default. */
+    public String getInputRef() {
+        return inputRef;
+    }
+
+    /** The iterate step this row is an item of; {@code null} for a top-level step. */
+    public UUID getParentStepId() {
+        return parentStepId;
+    }
+
+    /** The attempt of the parent step this item belongs to; {@code null} for a top-level step. */
+    public Short getParentAttempt() {
+        return parentAttempt;
+    }
+
+    /** The item's 0-based position in the parent's list; {@code null} for a top-level step. */
+    public Short getItemIndex() {
+        return itemIndex;
+    }
+
     public String getOutput() {
         return output;
+    }
+
+    /** The whole output with the member's edited text applied; {@code null} when no edit is current. */
+    public String getEditedOutput() {
+        return editedOutput;
+    }
+
+    public Instant getEditedAt() {
+        return editedAt;
+    }
+
+    /** How far the edited text is from the original, 0 to 100; {@code null} when no edit is current. */
+    public BigDecimal getEditDiffPct() {
+        return editDiffPct;
+    }
+
+    /** The change counter behind the revision token: raised by every edit, undo and discard that changes the step. */
+    public int getEditSeq() {
+        return editSeq;
+    }
+
+    /** What later steps, Drive and the run's result read: the edit when one is current, else the original. */
+    public String effectiveOutput() {
+        return editedOutput != null ? editedOutput : output;
     }
 
     public String getErrorMessage() {
@@ -180,6 +336,45 @@ public class RunStep {
         return deliveryCount;
     }
 
+    public String getVendorWaitPhase() {
+        return vendorWaitPhase;
+    }
+
+    public Integer getVendorWaitQueuePosition() {
+        return vendorWaitQueuePosition;
+    }
+
+    public Integer getVendorWaitEtaMinSeconds() {
+        return vendorWaitEtaMinSeconds;
+    }
+
+    public Integer getVendorWaitEtaMaxSeconds() {
+        return vendorWaitEtaMaxSeconds;
+    }
+
+    public Instant getVendorWaitReportedAt() {
+        return vendorWaitReportedAt;
+    }
+
+    /** What the provider last said about the wait of this running step. */
+    public void recordVendorWait(String phase, Integer queuePosition, Integer etaMinSeconds, Integer etaMaxSeconds,
+            Instant reportedAt) {
+        requireStatus(RunStepStatus.RUNNING, RunStepStatus.RUNNING);
+        this.vendorWaitPhase = phase;
+        this.vendorWaitQueuePosition = queuePosition;
+        this.vendorWaitEtaMinSeconds = etaMinSeconds;
+        this.vendorWaitEtaMaxSeconds = etaMaxSeconds;
+        this.vendorWaitReportedAt = reportedAt;
+    }
+
+    private void clearVendorWait() {
+        this.vendorWaitPhase = null;
+        this.vendorWaitQueuePosition = null;
+        this.vendorWaitEtaMinSeconds = null;
+        this.vendorWaitEtaMaxSeconds = null;
+        this.vendorWaitReportedAt = null;
+    }
+
     /** {@code pending -> running}. */
     public void markRunning(Instant now) {
         markRunning(now, null);
@@ -206,6 +401,7 @@ public class RunStep {
         if (deliveryCount >= this.deliveryCount) {
             this.runDeadline = runDeadline;
             this.deliveryCount = deliveryCount;
+            clearVendorWait();
         }
     }
 
@@ -266,6 +462,66 @@ public class RunStep {
         this.errorCode = errorCode;
         this.errorMessage = errorMessage;
         this.finishedAt = now;
+    }
+
+    /** Resets a completed step (e.g. {@code generate_keyframe}) to run a new attempt with updated config/inputs. */
+    public void resetForRegeneration(String updatedConfig, String updatedInput) {
+        requireStatus(RunStepStatus.COMPLETED, RunStepStatus.PENDING);
+        this.status = RunStepStatus.PENDING;
+        this.attempt = (short) (this.attempt + 1);
+        this.config = updatedConfig;
+        if (updatedInput != null) {
+            this.input = updatedInput;
+        }
+        this.output = null;
+        this.outputs = null;
+        this.errorCode = null;
+        this.errorMessage = null;
+        this.startedAt = null;
+        this.finishedAt = null;
+        this.pickedUpAt = null;
+        this.leaseUntil = null;
+        this.queueDeadline = null;
+        this.runDeadline = null;
+        this.progressPercent = null;
+        clearVendorWait();
+        this.deliveryCount = 0;
+    }
+
+    /** Resets a completed or errored step back to {@code PENDING} with a new attempt while preserving snapshotted inputs. */
+    public void resetToPendingForReopen() {
+        resetToPendingForReopen(null);
+    }
+
+    /** Resets a completed or errored step back to {@code PENDING}, optionally updating its stored config. */
+    public void resetToPendingForReopen(String updatedConfig) {
+        if (this.status != RunStepStatus.COMPLETED && this.status != RunStepStatus.ERROR) {
+            throw new IllegalStateException("Cannot reopen step from " + status);
+        }
+        this.status = RunStepStatus.PENDING;
+        this.attempt = (short) (this.attempt + 1);
+        if (updatedConfig != null) {
+            this.config = updatedConfig;
+        }
+        this.output = null;
+        this.outputs = null;
+        this.errorCode = null;
+        this.errorMessage = null;
+        this.startedAt = null;
+        this.finishedAt = null;
+        this.pickedUpAt = null;
+        this.leaseUntil = null;
+        this.queueDeadline = null;
+        this.runDeadline = null;
+        this.progressPercent = null;
+        clearVendorWait();
+        this.deliveryCount = 0;
+    }
+
+    /** Updates the snapshotted input of a still-pending downstream step (e.g. after a keyframe background change). */
+    public void replacePendingInput(String updatedInput) {
+        requireStatus(RunStepStatus.PENDING, RunStepStatus.PENDING);
+        this.input = updatedInput;
     }
 
     private static Instant later(Instant current, Instant candidate) {

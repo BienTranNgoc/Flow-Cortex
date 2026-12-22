@@ -1,21 +1,22 @@
-import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   authHeaders,
-  getToken,
   login as loginRequest,
   me as meRequest,
   setToken,
-  subscribeToken,
+  signOut,
   unwrap,
+  useAuthToken,
 } from '@flow-cortex/api-client';
-import type { LoginRequest } from '@flow-cortex/api-client';
+import type {
+  AccessTokenResponse,
+  LoginRequest,
+  TotpChallengeResponse,
+} from '@flow-cortex/api-client';
 import { queryClient } from '../../app/queryClient';
 
-/** Re-renders the calling component whenever the stored token changes. */
-export function useAuthToken(): string | null {
-  return useSyncExternalStore(subscribeToken, getToken);
-}
+export { useAuthToken, useSessionReady } from '@flow-cortex/api-client';
+export { accountLockedMessage } from '@flow-cortex/i18n';
 
 /** The signed-in user's own record; disabled while signed out. */
 export function useMeQuery() {
@@ -28,19 +29,37 @@ export function useMeQuery() {
   });
 }
 
+/** A 202 from login: the password was right and a code is still owed; no session exists yet. */
+export function isTotpChallenge(
+  data: AccessTokenResponse | TotpChallengeResponse | undefined,
+): data is TotpChallengeResponse {
+  return data !== undefined && !('accessToken' in data);
+}
+
 export function useLoginMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: LoginRequest) => unwrap(loginRequest(input)),
+    mutationFn: (input: LoginRequest) => unwrap(loginRequest({ ...input, rememberMe: true })),
     onSuccess: (data) => {
-      setToken(data.token ?? null);
+      if (isTotpChallenge(data)) return;
+      setToken(data.accessToken ?? null, true);
       queryClient.invalidateQueries({ queryKey: ['me'] });
     },
   });
 }
 
-/** Signs out and forgets every cached result, so the next account starts from nothing. */
-export function logout(): void {
-  setToken(null);
+let signedOutByUser = false;
+
+/** Returns `'logged_out'` once after an explicit `logout()` so `/login` can show the confirmation banner. */
+export function consumeSignedOutReason(): 'logged_out' | undefined {
+  if (!signedOutByUser) return undefined;
+  signedOutByUser = false;
+  return 'logged_out';
+}
+
+/** Signs out, then drops every cached result so the next account starts from nothing. */
+export async function logout(): Promise<void> {
+  signedOutByUser = true;
+  await signOut();
   queryClient.clear();
 }

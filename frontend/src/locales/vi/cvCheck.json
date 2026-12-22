@@ -1,0 +1,192 @@
+{
+  "pageTitle": "Kiểm tra CV",
+  "pageLede": "Tải lên file CV PDF để phân tích toàn diện: điểm chuẩn ATS, kỹ năng cốt lõi, tối ưu thành tích STAR và gợi ý câu hỏi phỏng vấn.",
+  "homeCard": {
+    "title": "Kiểm tra CV",
+    "description": "Tải lên file CV PDF để chấm điểm chuẩn quốc tế ATS, tối ưu câu STAR và gợi ý việc làm phù hợp.",
+    "steps": {
+      "readPdf": "Đọc PDF",
+      "checkAts": "Kiểm tra ATS",
+      "scoreCv": "Chấm điểm CV",
+      "findJobs": "Tìm việc"
+    }
+  },
+  "intro": {
+    "title": "Khung đối soát hồ sơ CV PDF",
+    "desc": "Tải trực tiếp file CV PDF để xem trước toàn diện và trích xuất nội dung tự động bằng Apache PDFBox + Google Gemini 3.5 Flash."
+  },
+  "verdict": {
+    "tier1": "Hạng 1 — Xuất sắc (Chuẩn Big Tech)",
+    "tier2": "Hạng 2 — Đạt chuẩn tuyển dụng (SHRM 75+)",
+    "tier3": "Hạng 3 — Cần tối ưu trước khi nộp",
+    "tier4": "Hạng 4 — Nguy cơ bị ATS loại sớm"
+  },
+  "actions": {
+    "loadSample": "Tải CV PDF mẫu",
+    "clearAll": "Xóa tất cả",
+    "uploadFile": "Tải file PDF",
+    "uploadPdf": "Tải file PDF",
+    "browsePdf": "Chọn file PDF",
+    "useSamplePdf": "Dùng CV PDF mẫu",
+    "changePdf": "Đổi PDF khác",
+    "removePdf": "Xóa file PDF",
+    "analyze": "Đánh giá CV",
+    "analyzeWithJd": "Đánh giá độ phù hợp CV & JD",
+    "analyzing": "Đang phân tích CV...",
+    "clearJd": "Xóa JD"
+  },
+  "progress": {
+    "readPdf": "Đọc file PDF",
+    "checkAts": "Kiểm tra bố cục & ATS",
+    "scoreCv": "Đánh giá & Chấm điểm",
+    "scoreCvJd": "Đánh giá CV & JD",
+    "findJobs": "Tìm việc phù hợp",
+    "finalizing": "Đang hoàn tất phân tích...",
+    "canvasRegion": "Tiến trình phân tích CV",
+    "canvasTitle": "Tiến trình thực thi",
+    "expandCanvas": "Mở rộng đồ thị",
+    "collapseCanvas": "Thu gọn"
+  },
+  "run": {
+    "runningTitle": "Đang phân tích CV...",
+    "runningBadge": "Đang chạy",
+    "completedTitle": "Hoàn tất phân tích CV",
+    "completedBadge": "Hoàn tất",
+    "failedTitle": "Phân tích chưa hoàn tất",
+    "failedBadge": "Cần kiểm tra lại",
+    "elapsedAria": "Thời gian chạy",
+    "backToEdit": "Quay lại chỉnh sửa",
+    "newCheck": "Đánh giá CV mới",
+    "stepCounter": "Bước {{current}} / {{total}}",
+    "standaloneBadge": "Đánh giá CV độc lập",
+    "showPdf": "Hiện CV PDF đối chiếu",
+    "hidePdf": "Ẩn CV PDF",
+    "pdfPreviewTitle": "Xem trước CV PDF đối chiếu",
+    "openPdfNewTab": "Mở tab mới",
+    "translating": "Đang dịch báo cáo..."
+  },
+  "form": {
+    "cvTitle": "Hồ sơ CV (Định dạng PDF)",
+    "cvPlaceholder": "Dán nội dung văn bản CV vào đây...",
+    "dropzoneTitle": "Kéo & thả file CV PDF vào đây",
+    "dropzoneDesc": "hoặc bấm để chọn từ máy tính · Chỉ hỗ trợ .pdf, tối đa 8MB",
+    "dropzoneAria": "Khung tải lên file CV PDF",
+    "pdfPreviewTitle": "Xem trước CV PDF",
+    "jdTitle": "Bản mô tả công việc (JD)",
+    "jdOptional": "Không bắt buộc",
+    "jdHint": "Dán JD mục tiêu để đánh giá mức độ phù hợp cụ thể, hoặc để trống để chấm điểm CV độc lập.",
+    "jdPlaceholder": "Dán bản mô tả công việc (JD) mục tiêu vào đây (yêu cầu kỹ thuật, trách nhiệm công việc, kinh nghiệm)...",
+    "maxChars": "Tối đa 20.000 ký tự",
+    "maxCharsJd": "{{count}} / 10.000 ký tự"
+  },
+  "jdFit": {
+    "modeBadge": "Đối chiếu theo JD mục tiêu",
+    "title": "Đánh giá mức độ phù hợp với JD",
+    "strong": "Phù hợp cao với JD",
+    "moderate": "Phù hợp một phần với JD",
+    "weak": "Chưa phù hợp với JD",
+    "matchedTitle": "Yêu cầu JD đã đáp ứng",
+    "missingTitle": "Yêu cầu JD còn thiếu / cần bổ sung"
+  },
+  "results": {
+    "title": "Kết quả phân tích",
+    "overallScore": "Điểm phù hợp",
+    "overallScoreOf100": "Điểm chuẩn quốc tế / 100",
+    "strengths": "Điểm mạnh nổi bật",
+    "weaknesses": "Điểm cần cải thiện",
+    "missingKeywords": "Từ khóa kỹ năng còn thiếu trong CV"
+  },
+  "dimensions": {
+    "hardSkills": "Kỹ năng cốt lõi (ESCO / O*NET)",
+    "experienceImpact": "Tác động & Định lượng (Google XYZ)",
+    "softSkills": "Kỹ năng mềm & Văn phong",
+    "atsCompliance": "Chuẩn ATS & Cấu trúc (SHRM)",
+    "domainRelevance": "Lộ trình & Độ rõ ràng (Harvard OCS)"
+  },
+  "atsChecklist": {
+    "title": "Kiểm tra ATS & Chuẩn Quốc tế (Tất định)",
+    "subtitle": "Đo trực tiếp từ cấu trúc PDF & nội dung CV",
+    "pass": "ĐẠT",
+    "warn": "CẢNH BÁO",
+    "fail": "CHƯA ĐẠT"
+  },
+  "atsChecks": {
+    "page_count": {
+      "plain_text": "Văn bản trực tiếp (không giới hạn trang PDF)",
+      "pass_one": "1 trang (đạt chuẩn 1–2 trang)",
+      "pass_multi": "{{count}} trang (đạt chuẩn 1–2 trang)",
+      "warn": "3 trang (nên rút gọn còn 1–2 trang)",
+      "fail": "{{count}} trang (vượt quá giới hạn chuẩn 2 trang)"
+    },
+    "contact_info": {
+      "pass": "Đầy đủ Email, SĐT và liên kết GitHub/LinkedIn",
+      "warn": "Có Email & SĐT, nên bổ sung GitHub/LinkedIn",
+      "fail": "Thiếu Email hoặc Số điện thoại liên hệ"
+    },
+    "standard_sections": {
+      "pass": "Đủ 3 mục cốt lõi (Kinh nghiệm/Dự án, Học vấn, Kỹ năng)",
+      "warn": "Tìm thấy 2/3 mục cốt lõi chuẩn ATS",
+      "fail": "Thiếu các tiêu đề mục chuẩn ATS ({{found}}/3)"
+    },
+    "quantified_metrics": {
+      "pass": "Phát hiện {{count}} chỉ số định lượng (tốt)",
+      "warn": "Mới có {{count}} chỉ số định lượng (nên đạt ≥ 4)",
+      "fail": "Chưa có số liệu định lượng (%, quy mô, hiệu năng)"
+    },
+    "word_count": {
+      "pass": "{{count}} từ (mật độ tối ưu 250–900 từ)",
+      "warn": "{{count}} từ (nên giữ trong khoảng 250–900 từ)",
+      "fail": "{{count}} từ (quá ngắn hoặc quá dài so với chuẩn)"
+    },
+    "action_verbs": {
+      "pass": "Sử dụng động từ hành động mạnh ({{count}} từ)",
+      "warn_passive": "Còn {{count}} cụm từ thụ động, nên dùng động từ mạnh hơn",
+      "warn_few": "Mới có {{count}} động từ hành động mạnh, nên bổ sung thêm",
+      "fail": "Thiếu động từ hành động mạnh hoặc quá nhiều câu thụ động"
+    }
+  },
+  "tabs": {
+    "ariaLabel": "Kết quả chi tiết",
+    "evaluation": "Điểm mạnh & Điểm yếu",
+    "bullets": "Tối ưu câu mô tả (STAR)",
+    "interview": "Dự đoán câu hỏi phỏng vấn",
+    "jobs": "Việc làm phù hợp"
+  },
+  "jobs": {
+    "detectedProfile": "Hồ sơ tìm việc Việt Nam:",
+    "syncedNote": "Cập nhật (7 ngày/lần):",
+    "cachedBadge": "Từ bộ nhớ đệm · Tự làm mới sau 7 ngày",
+    "loading": "Đang tìm tin tuyển dụng tại Việt Nam phù hợp với hồ sơ...",
+    "error": "Không thể tải danh sách tin tuyển dụng lúc này. Bạn có thể thử lại hoặc tìm trực tiếp trên các trang tuyển dụng.",
+    "retry": "Thử lại",
+    "matchSuffix": "phù hợp",
+    "viewAndApply": "Xem & Ứng tuyển",
+    "unconfigured": "Chưa cấu hình khóa SERPAPI_API_KEY hoặc JSEARCH_API_KEY để tự động lấy tin tuyển dụng Việt Nam. Bạn có thể tìm trực tiếp trên các sàn tuyển dụng bên dưới.",
+    "empty": "Chưa tìm thấy tin tuyển dụng trực tiếp cho vị trí này. Hãy dùng các liên kết tìm kiếm nhanh bên dưới.",
+    "moreOnBoards": "Tìm thêm trên các sàn tuyển dụng Việt Nam:"
+  },
+  "bullets": {
+    "original": "[Bản gốc]:",
+    "improved": "[Đề xuất STAR]:",
+    "reason": "Lý do sửa:",
+    "empty": "Không có gợi ý viết lại nào."
+  },
+  "interview": {
+    "suggestedAnswer": "Gợi ý trả lời",
+    "empty": "Không có câu hỏi phỏng vấn nào."
+  },
+  "error": {
+    "notACv": "Có vẻ file PDF này không phải là CV. Vui lòng kiểm tra lại và tải lên đúng hồ sơ xin việc của bạn.",
+    "invalidJd": "Nội dung Job Description (JD) chưa hợp lệ hoặc quá ngắn. Vui lòng dán mô tả công việc cụ thể hơn (vị trí, kỹ năng, yêu cầu) hoặc xóa trống khung JD để đánh giá CV độc lập.",
+    "fileTooLarge": "File PDF vượt quá dung lượng tối đa 8MB. Vui lòng nén nhỏ file hoặc chọn file khác.",
+    "cvTooLong": "Nội dung CV vượt quá 20.000 ký tự. Vui lòng rút gọn rồi thử lại.",
+    "jdTooLong": "Mô tả công việc vượt quá 10.000 ký tự. Vui lòng rút gọn rồi thử lại.",
+    "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi khoảng một phút rồi thử lại.",
+    "quota": "Bạn đã dùng hết lượt hôm nay. Hạn mức được làm mới vào 00:00 (giờ Việt Nam).",
+    "insufficientCredits": "Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.",
+    "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
+    "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
+    "translateFailed": "Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.",
+    "general": "Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút."
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "page": {
+    "title": "Trò chuyện"
+  },
+  "list": {
+    "label": "Các cuộc trò chuyện của bạn",
+    "heading": "Cuộc trò chuyện",
+    "open": "Cuộc trò chuyện",
+    "close": "Đóng",
+    "new": "Cuộc trò chuyện mới",
+    "loading": "Đang tải các cuộc trò chuyện…",
+    "empty": "Chưa có cuộc trò chuyện nào. Hãy bắt đầu một cuộc mới.",
+    "recentEmpty": "Không có cuộc trò chuyện nào ngoài thư mục.",
+    "loadFailed": "Không tải được các cuộc trò chuyện của bạn.",
+    "retry": "Thử lại",
+    "history": "Lịch sử",
+    "memory": "Nodi nhớ gì về bạn",
+    "pinned": "Đã ghim",
+    "folders": "Thư mục",
+    "recent": "Gần đây",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải…",
+    "loadMoreFailed": "Không tải thêm được cuộc trò chuyện."
+  },
+  "row": {
+    "rename": "Đổi tên",
+    "delete": "Xoá",
+    "actions": "Thao tác",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "move": "Chuyển vào thư mục",
+    "time": {
+      "todayAt": "Hôm nay {{time}}",
+      "yesterday": "Hôm qua"
+    },
+    "renameLabel": "Tên cuộc trò chuyện",
+    "save": "Lưu",
+    "cancel": "Huỷ",
+    "counter": "{{length}}/{{max}}",
+    "titleEmpty": "Hãy đặt tên cho cuộc trò chuyện.",
+    "titleTooLong": "Tên tối đa {{max}} ký tự.",
+    "renameFailed": "Không thể đổi tên cuộc trò chuyện."
+  },
+  "folders": {
+    "new": "Thư mục mới",
+    "loading": "Đang tải thư mục…",
+    "loadFailed": "Không tải được thư mục của bạn.",
+    "retry": "Thử lại",
+    "empty": "Chưa có thư mục nào.",
+    "folderEmpty": "Thư mục này trống.",
+    "createTitle": "Thư mục mới",
+    "renameTitle": "Đổi tên thư mục",
+    "nameLabel": "Tên thư mục",
+    "counter": "{{length}}/{{max}}",
+    "nameEmpty": "Hãy đặt tên cho thư mục.",
+    "nameTooLong": "Tên thư mục tối đa {{max}} ký tự.",
+    "create": "Tạo",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "cancel": "Huỷ",
+    "limit": "Bạn đã đạt giới hạn thư mục. Hãy xoá một thư mục để thêm mới.",
+    "gone": "Thư mục này không còn tồn tại."
+  },
+  "move": {
+    "title": "Chuyển vào thư mục",
+    "text": "Chọn nơi đặt “{{title}}”.",
+    "none": "Không thư mục",
+    "current": "Hiện tại",
+    "moving": "Đang chuyển…",
+    "cancel": "Huỷ"
+  },
+  "history": {
+    "title": "Lịch sử trò chuyện",
+    "toChat": "Quay lại trò chuyện",
+    "back": "Tất cả cuộc trò chuyện",
+    "searchLabel": "Tìm cuộc trò chuyện",
+    "search": "Tìm",
+    "clear": "Xoá tìm kiếm",
+    "sortLabel": "Sắp xếp",
+    "sortNewest": "Mới nhất trước",
+    "sortOldest": "Cũ nhất trước",
+    "noMatch": "Không có cuộc trò chuyện nào khớp với “{{q}}”.",
+    "group": {
+      "today": "Hôm nay",
+      "last7": "7 ngày qua",
+      "earlier": "Trước đó"
+    },
+    "folderCount_one": "{{count}} cuộc trò chuyện",
+    "folderCount_other": "{{count}} cuộc trò chuyện",
+    "renameFolder": "Đổi tên thư mục {{name}}",
+    "deleteFolder": "Xoá thư mục {{name}}",
+    "deleteFolderDialog": {
+      "title": "Xoá thư mục này?",
+      "text": "Thư mục “{{name}}” sẽ bị xoá. Các cuộc trò chuyện trong đó được giữ lại và quay về mục Gần đây.",
+      "failed": "Không thể xoá thư mục."
+    }
+  },
+  "delete": {
+    "title": "Xoá cuộc trò chuyện này?",
+    "text": "“{{title}}” và toàn bộ tin nhắn sẽ bị xoá. Không thể hoàn tác.",
+    "keep": "Giữ lại",
+    "confirm": "Xoá",
+    "deleting": "Đang xoá…",
+    "failed": "Không thể xoá cuộc trò chuyện."
+  },
+  "thread": {
+    "empty": "Hỏi bất cứ điều gì, hoặc mô tả bạn muốn tạo gì.",
+    "loading": "Đang tải tin nhắn…",
+    "loadFailed": "Không tải được cuộc trò chuyện này.",
+    "retry": "Thử lại",
+    "log": "Tin nhắn",
+    "you": "Bạn",
+    "assistant": "Trợ lý",
+    "streaming": "Đang viết…",
+    "failed": "Trợ lý chưa trả lời được.",
+    "tryAgain": "Thử lại",
+    "stopped": "Đã dừng"
+  },
+  "composer": {
+    "followUp": "Nhập tin nhắn tiếp theo hoặc yêu cầu chỉnh sửa…",
+    "label": "Tin nhắn",
+    "placeholder": "Mô tả bạn muốn tạo gì…",
+    "send": "Gửi",
+    "sending": "Đang gửi…",
+    "stop": "Dừng",
+    "stopping": "Đang dừng…",
+    "attach": "Đính kèm ảnh",
+    "counter": "{{length}}/{{max}}",
+    "over": "Một tin nhắn tối đa {{max}} ký tự."
+  },
+  "attach": {
+    "uploading": "Đang tải lên…",
+    "ready": "Sẵn sàng",
+    "failed": "Không tải được ảnh này lên.",
+    "remove": "Bỏ {{name}}",
+    "tooMany": "Tối đa {{max}} ảnh."
+  },
+  "card": {
+    "label": "Lượt chạy đề xuất: {{name}}",
+    "input": "Đầu vào:",
+    "images": "Ảnh đầu vào:",
+    "noImages": "Chưa đính kèm",
+    "optional": "(không bắt buộc)",
+    "field": {
+      "productName": "Tên sản phẩm",
+      "description": "Mô tả",
+      "cta": "Lời kêu gọi hành động",
+      "price": "Giá",
+      "promotion": "Khuyến mãi"
+    },
+    "imagesExpired": "Ảnh đã hết hạn — hãy đính kèm lại",
+    "attachAgain": "Đính kèm ảnh lại",
+    "changeImages": "Đổi ảnh",
+    "run": "Chạy",
+    "running": "Đang bắt đầu…",
+    "started": "Đã bắt đầu chạy",
+    "invalid": "Một số thông tin cần sửa trước khi chạy.",
+    "failed": "Không bắt đầu được lượt chạy. Vui lòng thử lại.",
+    "estimateSteps": "Chi phí từng bước",
+    "expired": "Thẻ này đã hết hạn. Hãy hỏi lại để nhận thẻ mới.",
+    "validUntil": "Có hiệu lực đến {{time}}",
+    "askAgain": "Hỏi lại",
+    "askAgainText": "Vui lòng chuẩn bị lại “{{name}}”.",
+    "repriced": "Giá đã đổi thành {{amount}} Credit. Hãy xem lại rồi chạy lại.",
+    "repricedGeneric": "Giá đã thay đổi. Hãy xem lại rồi chạy lại."
+  },
+  "run": {
+    "label": "Lượt chạy",
+    "loading": "Đang tải lượt chạy…",
+    "loadFailed": "Không tải được lượt chạy này.",
+    "retry": "Thử lại",
+    "statusLabel": "Trạng thái:",
+    "status": {
+      "pending": "Đang chờ",
+      "running": "Đang chạy",
+      "waitingApproval": "Chờ bạn duyệt",
+      "cancelling": "Đang dừng…",
+      "completed": "Hoàn tất",
+      "error": "Thất bại",
+      "cancelled": "Đã hủy",
+      "other": "{{status}}"
+    },
+    "progress": "Đã xong {{done}}/{{total}} bước",
+    "review": "Cần duyệt",
+    "outputs": "Kết quả:",
+    "results": "Mở kết quả",
+    "open": "Mở lượt chạy"
+  },
+  "memory": {
+    "title": "Nodi nhớ gì về bạn",
+    "intro": "Những điều Nodi học được từ các cuộc trò chuyện để hỗ trợ bạn tốt hơn. Xoá bất kỳ điều nào bạn không muốn giữ.",
+    "toChat": "Quay lại trò chuyện",
+    "off": "Hiện Nodi không học thêm điều mới từ các cuộc trò chuyện của bạn. Những gì Nodi đã nhớ vẫn được liệt kê bên dưới và bạn vẫn có thể xoá.",
+    "loading": "Đang tải những gì Nodi nhớ…",
+    "loadFailed": "Không tải được những gì Nodi nhớ.",
+    "retry": "Thử lại",
+    "empty": "Nodi chưa nhớ điều gì về bạn.",
+    "listLabel": "Các điều được nhớ",
+    "deleteOne": "Xoá {{label}}",
+    "deleteOneFailed": "Không thể xoá mục này. Vui lòng thử lại.",
+    "deleteAll": "Xoá tất cả",
+    "time": {
+      "justNow": "Vừa xong",
+      "minutes_one": "{{count}} phút trước",
+      "minutes_other": "{{count}} phút trước",
+      "hours_one": "{{count}} giờ trước",
+      "hours_other": "{{count}} giờ trước",
+      "yesterday": "Hôm qua"
+    },
+    "deleteAllDialog": {
+      "title": "Xoá mọi điều Nodi nhớ?",
+      "text": "Mọi điều được nhớ sẽ bị xoá và Nodi sẽ không học từ các tin nhắn trước đó của bạn. Không thể hoàn tác.",
+      "failed": "Không thể xoá những gì Nodi nhớ."
+    }
+  },
+  "opening": {
+    "heading": "Hôm nay bạn muốn tạo gì?",
+    "description": "Mô tả yêu cầu của bạn. Nodi sẽ gợi ý quy trình phù hợp trước khi chạy.",
+    "new": "Chào mừng bạn! Hãy cho mình biết bạn muốn tạo gì, mình có thể gợi ý một quy trình để bắt đầu.",
+    "activating": "Bạn đã thiết lập xong. Hãy cho mình biết bạn muốn tạo gì, mình sẽ giúp bạn chạy quy trình đầu tiên.",
+    "returning": "Chào mừng bạn quay lại. Hôm nay bạn muốn tiếp tục hay tạo gì?",
+    "neutral": "Hỏi bất cứ điều gì, hoặc mô tả bạn muốn tạo gì."
+  },
+  "problems": {
+    "notFound": "Cuộc trò chuyện này không còn tồn tại.",
+    "startNew": "Bắt đầu cuộc trò chuyện mới",
+    "off": "Tính năng trò chuyện đang tạm tắt.",
+    "quota": "Bạn đã dùng hết lượt trò chuyện hôm nay.",
+    "resumeAt": "Bạn có thể trò chuyện lại {{time}}.",
+    "inProgress": "Trợ lý vẫn đang trả lời.",
+    "generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+  }
+}

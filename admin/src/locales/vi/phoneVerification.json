@@ -1,0 +1,35 @@
+{
+  "title": "Xác minh số điện thoại",
+  "eyebrow": "Quản trị",
+  "description": "Cách luồng xác minh số điện thoại được bật và kết nối trong backend đang chạy.",
+  "loading": "Đang tải trạng thái xác minh số điện thoại…",
+  "loadError": "Không tải được trạng thái xác minh số điện thoại.",
+  "retry": "Thử lại",
+  "on": "Bật",
+  "off": "Tắt",
+  "fields": {
+    "verification": "Xác minh số điện thoại",
+    "sender": "Bên gửi SMS",
+    "hashSecret": "Khóa băm",
+    "gate": "Cổng số điện thoại",
+    "dailyBudget": "Hạn mức mã mỗi ngày",
+    "sentLast24h": "Mã đã gửi trong 24 giờ qua",
+    "carrierCredential": "Thông tin xác thực nhà mạng"
+  },
+  "sender": {
+    "none": "Không có",
+    "outbox": "Hộp thư đi phát triển",
+    "vietguys": "VietGuys SMS",
+    "custom": "Bên gửi tùy chỉnh"
+  },
+  "carrierCredential": {
+    "none": "Không dùng",
+    "active": "Đang hoạt động",
+    "reseed_required": "Cần token mới",
+    "unseeded": "Chưa nạp token"
+  },
+  "hashSecret": {
+    "configured": "Đã cấu hình",
+    "missing": "Chưa cấu hình"
+  }
+}

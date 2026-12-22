@@ -1,0 +1,104 @@
+.docs-page {
+  max-width: 1120px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.docs-page .page-heading,
+.docs-page .page-tabs {
+  margin-bottom: 0;
+}
+
+.docs-page__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+}
+
+.docs-page__section h2 {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.docs-page__section h3 {
+  margin: 0.4rem 0 0.2rem;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.docs-page__section code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--paper-3);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+  color: var(--teal-bright);
+}
+
+.docs-page__section li > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+
+.docs-page__snippet {
+  margin: 0.2rem 0;
+  padding: 0.85rem 1rem;
+  background: var(--paper-3);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.docs-page__endpoints {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-page__endpoints li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.docs-page__method {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--paper-3);
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.docs-page__method[data-method='POST'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.docs-page__snippet code {
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.82rem;
+  padding: 0;
+}
+
+.docs-page__hint {
+  margin: 0.4rem 0 0;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}

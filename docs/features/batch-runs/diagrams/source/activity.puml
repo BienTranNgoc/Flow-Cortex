@@ -1,0 +1,61 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở trang workflow dạng văn bản;
+:Chọn "Run a batch";
+|Giao diện|
+:Mở hộp thoại, chọn dán dòng\nhoặc tải tệp csv, json, jsonl;
+|Thành viên|
+:Nhập dòng hoặc chọn tệp,\nchọn số lượt chạy cùng lúc, bấm "Start batch";
+|Giao diện|
+if (Quá 500 dòng, dòng quá 10000 ký tự,\nnội dung quá 2.000.000 ký tự\nhoặc số lượt chạy ngoài 1 đến 10?) then (Có)
+  :Báo lỗi dưới ô tương ứng,\nkhông gửi yêu cầu;
+  |Thành viên|
+  stop
+endif
+:Gửi POST batches\nchỉ với rows hoặc content;
+|Hệ thống|
+if (Được chấp nhận?) then (Không)
+  |Giao diện|
+  if (Lý do?) then (402 credit)
+    :Hiện khối credit,\n"Run anyway" gửi lại với acknowledgeCost;
+  elseif (409 đủ 5 lượt chưa xong) then
+    :Nêu giới hạn 5, liên kết tới /runs/batches;
+  elseif (422 textInputOnly, 400 Product Video, 404) then
+    :Giải thích rồi ẩn nút "Run a batch";
+  else (503)
+    :Báo chưa thể bắt đầu, có "Retry";
+  endif
+  |Thành viên|
+  stop
+endif
+|Giao diện|
+:Mở /runs/batches/{id};
+repeat
+  :Đọc lại lượt chạy và trang dòng mỗi 5 giây,\nthông báo thay đổi trong vùng aria-live;
+  |Thành viên|
+  if (Thao tác?) then (Pause hoặc Resume)
+    |Hệ thống|
+    :Đổi trạng thái, trả lượt chạy mới;
+  elseif (Cancel, sau khi xác nhận) then
+    |Hệ thống|
+    :Hủy các dòng chưa bắt đầu;
+  else (Không)
+  endif
+  |Giao diện|
+repeat while (Trạng thái là running hoặc paused?) is (Có)
+->Không;
+if (Đã kết thúc, có dòng thất bại\nvà chưa có lượt chạy lại?) then (Có)
+  |Thành viên|
+  :Bấm "Retry failed rows";
+  |Hệ thống|
+  :Tạo lượt chạy mới có parentBatchId;
+  |Giao diện|
+  :Mở lượt chạy mới;
+else (Không)
+endif
+|Thành viên|
+stop
+@enduml

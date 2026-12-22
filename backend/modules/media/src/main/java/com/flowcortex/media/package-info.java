@@ -9,7 +9,10 @@
 @org.springframework.modulith.ApplicationModule(
         displayName = "Media",
         allowedDependencies = {
-                "shared :: web"
+                "jobs :: api",
+                "settings :: api",
+                "shared :: web",
+                "space :: api"
         }
 )
 package com.flowcortex.media;

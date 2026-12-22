@@ -1,6 +1,6 @@
 # Local end-to-end stack: Postgres, RabbitMQ, the S3-compatible object store
-# (Silo) with its one-shot init, the Spring Boot API, the Python media worker,
-# and the member and admin SPAs, each behind nginx. Day-to-day dev still uses
+# (Silo) with its one-shot init, the Spring Boot API, the Python media/provider
+# workers, and the member and admin SPAs, each behind nginx. Day-to-day dev still uses
 # `./gradlew bootRun` + `npm run dev` (LOCAL_SETUP.md); this is the one-command
 # run/demo:
 #
@@ -11,14 +11,152 @@
 #   -> backend   http://localhost:8080   (API + /livez, /readyz)
 #   -> store     http://localhost:9000   (presigned uploads and downloads)
 #
-# Every published port binds 127.0.0.1. The worker has no published port and no
-# internet egress. Traces, logs and metrics are the optional overlay
-# compose.observability.yaml. No credential has a default here: a committed
-# value would be a known secret.
+# Every published port binds 127.0.0.1. The backend and the workers sit on the
+# internal network only: their one way out is egress-proxy, which lets just the
+# allowlisted hosts through (infra/egress-proxy/acl.yaml). egress-fetch is a
+# separate open-policy proxy on the fetch network for URL-download code only;
+# fetch-worker is the one service that joins that network.
+# 127.0.0.1:8080 is relayed to the backend by api-publish. Traces, logs and
+# metrics are the optional overlay compose.observability.yaml. No credential has
+# a default here: a committed value would be a known secret.
+
+# What provider-worker and provider-video-worker share: one image, one broker and
+# store identity, the same health and shutdown handling. Each service adds the
+# queue it consumes and the vendor settings of its own capabilities.
+x-provider-worker: &provider-worker
+  build:
+    context: ./worker
+    target: provider-runtime
+  image: flow-cortex-provider-worker:local
+  networks: [internal]
+  depends_on:
+    egress-proxy:
+      condition: service_started
+    rabbitmq-init:
+      condition: service_completed_successfully
+    minio-init:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "python", "-m", "flowcortex_worker.healthcheck"]
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+  stop_grace_period: 40s
+  restart: unless-stopped
+
+x-provider-worker-env: &provider-worker-env
+  HTTP_PROXY: http://egress-proxy:4750
+  HTTPS_PROXY: http://egress-proxy:4750
+  # edge_tts opens a wss:// websocket, which aiohttp resolves through WSS_PROXY.
+  WSS_PROXY: http://egress-proxy:4750
+  NO_PROXY: minio,rabbitmq,otel-collector,egress-proxy,ollama,tts,localhost,127.0.0.1
+  AMQP_URL: amqp://${PROVIDER_RABBITMQ_USER:?Set PROVIDER_RABBITMQ_USER (see .env.example)}:${PROVIDER_RABBITMQ_PASS:?Set PROVIDER_RABBITMQ_PASS (see .env.example)}@rabbitmq:5672/%2F
+  S3_ENDPOINT: http://minio:9000
+  S3_REGION: us-east-1
+  S3_PATH_STYLE: "true"
+  S3_UPLOAD_BUCKET: flowcortex-uploads
+  S3_BUCKET: flowcortex-media
+  S3_ACCESS_KEY: ${PROVIDER_S3_ACCESS_KEY:?Set PROVIDER_S3_ACCESS_KEY (see .env.example)}
+  S3_SECRET_KEY: ${PROVIDER_S3_SECRET_KEY:?Set PROVIDER_S3_SECRET_KEY (see .env.example)}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_TRACES_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_METRICS_EXPORTER: none
+  REPLICATE_DELIVERY_FALLBACK_BASE_URL: ${REPLICATE_DELIVERY_FALLBACK_BASE_URL:-}
+
+# What worker and render-worker share: one image, one broker and store identity, the same
+# health and shutdown handling. Each service adds the queue it consumes and its identity.
+x-media-worker: &media-worker
+  build:
+    context: ./worker
+    target: media-runtime
+  image: flow-cortex-worker:local
+  networks: [internal]
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+    minio-init:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ['CMD', 'python', '-m', 'flowcortex_worker.healthcheck']
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 20s
+  # Covers the worker's own 30 s shutdown grace plus the telemetry flush.
+  stop_grace_period: 40s
+  restart: unless-stopped
+
+x-media-worker-env: &media-worker-env
+  # The credentials must be URL-safe; they are placed in the URL as is.
+  AMQP_URL: amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS (see .env.example)}@rabbitmq:5672/%2F
+  S3_ENDPOINT: http://minio:9000
+  S3_REGION: us-east-1
+  S3_PATH_STYLE: 'true'
+  S3_UPLOAD_BUCKET: flowcortex-uploads
+  S3_BUCKET: flowcortex-media
+  S3_ACCESS_KEY: ${WORKER_S3_ACCESS_KEY:?Set WORKER_S3_ACCESS_KEY (see .env.example)}
+  S3_SECRET_KEY: ${WORKER_S3_SECRET_KEY:?Set WORKER_S3_SECRET_KEY (see .env.example)}
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  # Spans and trace ids still exist without a collector; the observability
+  # overlay turns the exporters on.
+  OTEL_TRACES_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_METRICS_EXPORTER: none
 
 services:
+  # The only route out for the backend and the provider workers: refuses every
+  # host not in the ACL file and every private, loopback, link-local or CGNAT
+  # destination. No published port.
+  egress-proxy:
+    build: ./infra/egress-proxy
+    image: flow-cortex-egress-proxy:local
+    # The ACL is passed again as a flag because Smokescreen applies the disabled
+    # policy only to an ACL loaded from the command line, not to one named in the
+    # config file; without it an `open` default would start unchallenged.
+    command:
+      - --config-file=/config/config.yaml
+      - --disable-acl-policy-action=open
+      - --egress-acl-file=/config/acl.yaml
+    networks: [internal, egress]
+    volumes:
+      - ${EGRESS_ACL_FILE:-./infra/egress-proxy/acl.yaml}:/config/acl.yaml:ro
+      - ./infra/egress-proxy/config.yaml:/config/config.yaml:ro
+    restart: unless-stopped
+
+  # Open-policy tier for URL downloads: any public host, private ranges still
+  # refused, rate limited. Reachable only from the fetch network.
+  egress-fetch:
+    build: ./infra/egress-proxy
+    image: flow-cortex-egress-proxy:local
+    command: [--config-file=/config/config.yaml]
+    networks: [fetch, egress]
+    volumes:
+      - ./infra/egress-proxy/fetch-acl.yaml:/config/acl.yaml:ro
+      - ./infra/egress-proxy/fetch-config.yaml:/config/config.yaml:ro
+    restart: unless-stopped
+
+  # Keeps 127.0.0.1:8080 working while the backend itself sits on internal
+  # networks only, where a published port does not work.
+  api-publish:
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    command: TCP-LISTEN:8080,fork,reuseaddr TCP:backend:8080
+    networks: [default, internal]
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
   postgres:
     image: postgres:17
+    networks: [default, internal]
+    ports:
+      - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_DB: flowcortex
       POSTGRES_USER: flowcortex
@@ -26,7 +164,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U flowcortex -d flowcortex"]
+      test: ['CMD-SHELL', 'pg_isready -U flowcortex -d flowcortex']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -46,20 +184,40 @@ services:
     networks: [default, internal]
     # AMQP + management UI on loopback only; the metrics port 15692 is never published.
     ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+      - '127.0.0.1:5672:5672'
+      - '127.0.0.1:15672:15672'
     healthcheck:
       # Healthy only once the AMQP listener accepts connections, not merely when the node runs.
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
     restart: unless-stopped
 
+  # Creates the restricted broker identities: one for provider-worker and provider-video-worker,
+  # one for fetch-worker alone. The data volume, read-only, gives rabbitmqctl the node cookie; no
+  # password is passed on a command line.
+  rabbitmq-init:
+    image: rabbitmq:4.3.6-management
+    entrypoint: ['/bin/sh', '/init/init.sh']
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq
+      PROVIDER_RABBITMQ_USER: ${PROVIDER_RABBITMQ_USER:?Set PROVIDER_RABBITMQ_USER (see .env.example)}
+      PROVIDER_RABBITMQ_PASS: ${PROVIDER_RABBITMQ_PASS:?Set PROVIDER_RABBITMQ_PASS (see .env.example)}
+      FETCH_RABBITMQ_USER: ${FETCH_RABBITMQ_USER:?Set FETCH_RABBITMQ_USER (see .env.example)}
+      FETCH_RABBITMQ_PASS: ${FETCH_RABBITMQ_PASS:?Set FETCH_RABBITMQ_PASS (see .env.example)}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq:ro
+      - ./infra/rabbitmq:/init:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: 'no'
+
   minio:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
-    command: ["server", "/data", "--console-address", ":9001"]
+    command: ['server', '/data', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER (see .env.example)}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD (see .env.example)}
@@ -70,21 +228,21 @@ services:
       - minio_data:/data
     networks: [default, internal]
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/minio/health/live']
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 10s
     restart: unless-stopped
 
-  # Buckets, uploads lifecycle, and one least-privilege user per service.
+  # Buckets, lifecycles, and one least-privilege user per service.
   # Root credentials exist only here and in `minio`. Idempotent; never restarted.
   minio-init:
     image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
-    entrypoint: ["/bin/sh", "/init/init.sh"]
+    entrypoint: ['/bin/sh', '/init/init.sh']
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER (see .env.example)}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD (see .env.example)}
@@ -92,33 +250,75 @@ services:
       BACKEND_S3_SECRET_KEY: ${BACKEND_S3_SECRET_KEY:?Set BACKEND_S3_SECRET_KEY (see .env.example)}
       WORKER_S3_ACCESS_KEY: ${WORKER_S3_ACCESS_KEY:?Set WORKER_S3_ACCESS_KEY (see .env.example)}
       WORKER_S3_SECRET_KEY: ${WORKER_S3_SECRET_KEY:?Set WORKER_S3_SECRET_KEY (see .env.example)}
+      PROVIDER_S3_ACCESS_KEY: ${PROVIDER_S3_ACCESS_KEY:?Set PROVIDER_S3_ACCESS_KEY (see .env.example)}
+      PROVIDER_S3_SECRET_KEY: ${PROVIDER_S3_SECRET_KEY:?Set PROVIDER_S3_SECRET_KEY (see .env.example)}
+      FETCH_S3_ACCESS_KEY: ${FETCH_S3_ACCESS_KEY:?Set FETCH_S3_ACCESS_KEY (see .env.example)}
+      FETCH_S3_SECRET_KEY: ${FETCH_S3_SECRET_KEY:?Set FETCH_S3_SECRET_KEY (see .env.example)}
+      # Expiry of run-input copies in the media bucket; must outlast the longest review wait.
+      RUN_INPUT_RETENTION_DAYS: ${RUN_INPUT_RETENTION_DAYS:-30}
     volumes:
       - ./infra/minio:/init:ro
     depends_on:
       minio:
         condition: service_healthy
-    restart: "no"
+    restart: 'no'
+
+  # Mail sink for the email-confirmation demo: the backend sends SMTP to 1025 and every
+  # message shows up in the web UI at http://localhost:8025. Nothing leaves the machine.
+  mailpit:
+    image: axllent/mailpit:v1.20
+    networks: [default, internal]
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    restart: unless-stopped
 
   backend:
     build:
       context: ./backend
     image: flow-cortex-backend:local
-    # The API on loopback only. Health and metrics answer on 8081 inside the
-    # service network and are never published.
-    ports:
-      - "127.0.0.1:8080:8080"
+    networks: [internal]
+    # Health and metrics answer on 8081 inside the service network and are never
+    # published; api-publish relays 8080 to the host loopback.
     expose:
-      - "8081"
+      - '8081'
     environment:
+      # Every JVM HTTP client here (HttpURLConnection, JDK HttpClient, the AWS SDK)
+      # reads these properties; the bypass list keeps in-stack traffic direct.
+      JAVA_TOOL_OPTIONS: >-
+        -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
+        -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts|image-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD (see .env.example)}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (see .env.example)}
+      FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT: ${FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT:?Set FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT (see .env.example)}
+      FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1: ${FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1:?Set FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1 (see .env.example)}
+      FLOWCORTEX_CONNECTORS_TELEGRAM_ENABLED: ${FLOWCORTEX_CONNECTORS_TELEGRAM_ENABLED:-false}
+      FLOWCORTEX_CONNECTORS_GOOGLE_ENABLED: ${FLOWCORTEX_CONNECTORS_GOOGLE_ENABLED:-false}
+      GOOGLE_CONNECTOR_CLIENT_ID: ${GOOGLE_CONNECTOR_CLIENT_ID:-}
+      GOOGLE_CONNECTOR_CLIENT_SECRET: ${GOOGLE_CONNECTOR_CLIENT_SECRET:-}
+      GOOGLE_CONNECTOR_REDIRECT_URI: ${GOOGLE_CONNECTOR_REDIRECT_URI:-}
+      # Two-factor sign-in: the key that seals TOTP secrets (startup fails without one), and the switch
+      # that lifts the requirement for console accounts (incident use only).
+      FLOWCORTEX_AUTH_TOTP_KEYS_K1: ${FLOWCORTEX_AUTH_TOTP_KEYS_K1:?Set FLOWCORTEX_AUTH_TOTP_KEYS_K1 (see .env.example)}
+      FLOWCORTEX_AUTH_TOTP_CURRENT_KEY_ID: ${FLOWCORTEX_AUTH_TOTP_CURRENT_KEY_ID:-k1}
+      FLOWCORTEX_AUTH_TOTP_ADMIN_REQUIRED: ${FLOWCORTEX_AUTH_TOTP_ADMIN_REQUIRED:-true}
       # Workflow-execution kill switch: defaults on. Flip it off and restart the
       # backend to refuse new runs (503) without a rebuild:
       #   FLOWCORTEX_WORKFLOW_ENABLED=false docker compose up -d backend
       FLOWCORTEX_WORKFLOW_ENABLED: ${FLOWCORTEX_WORKFLOW_ENABLED:-true}
+      FLOWCORTEX_AD_VIDEO_ENABLED: ${FLOWCORTEX_AD_VIDEO_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_ENABLED:-false}}
+      FLOWCORTEX_AD_VIDEO_MC_ENABLED: ${FLOWCORTEX_AD_VIDEO_MC_ENABLED:-${FLOWCORTEX_PRODUCT_VIDEO_MC_ENABLED:-false}}
+      AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
+      # Clip guard (only active when VIDEO_PROVIDER=h3): region block by client IP and a
+      # per-user daily run limit. Without the country file everyone is allowed.
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
+      FLOWCORTEX_GEOIP_DB_PATH: /geoip/country.mmdb
+      FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:-}
+      FLOWCORTEX_CLIP_GUARD_DAILY_RUNS: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:-5}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}
@@ -128,7 +328,7 @@ services:
       S3_ENDPOINT: http://minio:9000
       S3_PUBLIC_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
-      S3_PATH_STYLE: "true"
+      S3_PATH_STYLE: 'true'
       S3_UPLOAD_BUCKET: flowcortex-uploads
       S3_BUCKET: flowcortex-media
       S3_ACCESS_KEY: ${BACKEND_S3_ACCESS_KEY:?Set BACKEND_S3_ACCESS_KEY (see .env.example)}
@@ -136,20 +336,274 @@ services:
       # Media-engine kill switch and limits, like the workflow switch above:
       #   FLOWCORTEX_MEDIA_ENABLED=false docker compose up -d backend
       FLOWCORTEX_MEDIA_ENABLED: ${FLOWCORTEX_MEDIA_ENABLED:-true}
+      # Vietnamese dubbing: off by default, and available only with a Gemini key as well.
+      FLOWCORTEX_DUB_ENABLED: ${FLOWCORTEX_DUB_ENABLED:-false}
+      # One Gemini client and key serve dubbing and the Help Center assistant; empty fails both.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
+      # CV checker kill switch and per-member limits (calls per minute; evaluations and job lookups per day).
+      FLOWCORTEX_CV_CHECK_ENABLED: ${FLOWCORTEX_CV_CHECK_ENABLED:-true}
+      FLOWCORTEX_CV_CHECK_PER_MINUTE: ${FLOWCORTEX_CV_CHECK_PER_MINUTE:-6}
+      FLOWCORTEX_CV_CHECK_DAILY_QUOTA: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:-20}
+      FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:-40}
+      FAL_KEY: ${FAL_KEY:-}
+      IDEOGRAM_API_KEY: ${IDEOGRAM_API_KEY:-}
+      GEMINI_SAFETY_THRESHOLD: ${GEMINI_SAFETY_THRESHOLD:-BLOCK_MEDIUM_AND_ABOVE}
+      # BytePlus ModelArk for slot calls: off while the key is empty. The base URL falls back to the public endpoint.
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
+      ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
+      LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
+      # Ollama for slot calls (a model id starting ollama/): off while the base URL is empty. The slot variables
+      # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_TEXT_TIMEOUT:
+      # The embedding model for CV job recommendations (ollama/<tag> embeds on Ollama), its call timeout, and the
+      # job-feed sync's embed budget and strong-match threshold; unset leaves the yml defaults.
+      FLOWCORTEX_EMBEDDING_MODEL:
+      FLOWCORTEX_EMBEDDING_TIMEOUT:
+      FLOWCORTEX_CVCHECK_EMBED_BUDGET:
+      FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:
+      # The local TTS service (profile local-tts) for the dub-speech slot (a model id starting tts/): off while
+      # the base URL is empty. The dub voice and speech-slot variables have no value here either.
+      # The self-hosted image server (profile local-image, or a Colab tunnel) for the image.gen step: off while
+      # the base URL is empty.
+      SELFHOST_IMAGE_BASE_URL: ${SELFHOST_IMAGE_BASE_URL:-}
+      SELFHOST_IMAGE_TIMEOUT:
+      TTS_BASE_URL: ${TTS_BASE_URL:-}
+      TTS_TIMEOUT:
+      TTS_MAX_CHARS_PER_REQUEST:
+      FLOWCORTEX_DUB_VOICE_FEMALE:
+      FLOWCORTEX_DUB_VOICE_MALE:
+      FLOWCORTEX_DUB_SPEECH_MODELS:
+      FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:
+      FLOWCORTEX_DUB_TRANSLATE_MODELS:
+      FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
+      FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
+      GEMINI_ANSWER_TIMEOUT:
+      FLOWCORTEX_CV_CHECK_MODELS:
+      FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:
+      FLOWCORTEX_CV_RANK_MODEL:
+      FLOWCORTEX_CV_RANK_CALL_TIMEOUT:
+      FLOWCORTEX_QA_QUESTIONS_MODELS:
+      FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:
+      FLOWCORTEX_RUN_INSIGHT_MODELS:
+      FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:
+      FLOWCORTEX_CHAT_MEMORY_MODELS:
+      FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:
       # Admin-console kill switch: off answers /api/v1/admin/** with 503; the member API is unaffected.
       FLOWCORTEX_ADMIN_ENABLED: ${FLOWCORTEX_ADMIN_ENABLED:-true}
+      # false forces role and permission edits off; empty lets the super admin decide.
+      FLOWCORTEX_AUTHZ_RBAC_MUTATIONS_ENABLED: ${FLOWCORTEX_AUTHZ_RBAC_MUTATIONS_ENABLED:-}
+      # Browser origins allowed to call the API directly (preflight). Defaults to the member SPA
+      # only; the admin console (5174) must be added or its login 403s on OPTIONS preflight.
+      FLOWCORTEX_CORS_ALLOWED_ORIGINS: ${FLOWCORTEX_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:5174}
       # Self-registration owner and limits; an empty owner closes registration (403).
       FLOWCORTEX_REGISTRATION_OWNER_EMAIL: ${FLOWCORTEX_REGISTRATION_OWNER_EMAIL:-}
       FLOWCORTEX_REGISTRATION_PER_IP_CAPACITY: ${FLOWCORTEX_REGISTRATION_PER_IP_CAPACITY:-5}
       FLOWCORTEX_REGISTRATION_PER_IP_PERIOD: ${FLOWCORTEX_REGISTRATION_PER_IP_PERIOD:-1h}
       FLOWCORTEX_REGISTRATION_PER_EMAIL_CAPACITY: ${FLOWCORTEX_REGISTRATION_PER_EMAIL_CAPACITY:-3}
       FLOWCORTEX_REGISTRATION_PER_EMAIL_PERIOD: ${FLOWCORTEX_REGISTRATION_PER_EMAIL_PERIOD:-1h}
+      # Password-login throttle per client IP, and how long auth audit rows are kept.
+      FLOWCORTEX_LOGIN_FAILURES_PER_IP_CAPACITY: ${FLOWCORTEX_LOGIN_FAILURES_PER_IP_CAPACITY:-20}
+      FLOWCORTEX_LOGIN_FAILURES_PER_IP_PERIOD: ${FLOWCORTEX_LOGIN_FAILURES_PER_IP_PERIOD:-15m}
+      FLOWCORTEX_AUTH_AUDIT_RETENTION: ${FLOWCORTEX_AUTH_AUDIT_RETENTION:-90d}
+      FLOWCORTEX_ADMIN_AUDIT_ORIGIN_RETENTION: ${FLOWCORTEX_ADMIN_AUDIT_ORIGIN_RETENTION:-365d}
+      FLOWCORTEX_ADMIN_AUDIT_RETENTION_INTERVAL: ${FLOWCORTEX_ADMIN_AUDIT_RETENTION_INTERVAL:-1h}
+      FLOWCORTEX_ADMIN_AUDIT_EXPORT_MAX_ROWS: ${FLOWCORTEX_ADMIN_AUDIT_EXPORT_MAX_ROWS:-10000}
+      FLOWCORTEX_TREND_PURGE_INTERVAL: ${FLOWCORTEX_TREND_PURGE_INTERVAL:-15m}
+      FLOWCORTEX_TREND_PURGE_GRACE: ${FLOWCORTEX_TREND_PURGE_GRACE:-8d}
+      FLOWCORTEX_TREND_PURGE_BATCH_SIZE: ${FLOWCORTEX_TREND_PURGE_BATCH_SIZE:-20}
+      # Browser error intake (POST /api/v1/client-errors) and its per-IP limit.
+      FLOWCORTEX_CLIENT_ERRORS_ENABLED: ${FLOWCORTEX_CLIENT_ERRORS_ENABLED:-true}
+      FLOWCORTEX_CLIENT_ERRORS_PER_IP_CAPACITY: ${FLOWCORTEX_CLIENT_ERRORS_PER_IP_CAPACITY:-10}
+      FLOWCORTEX_CLIENT_ERRORS_PER_IP_PERIOD: ${FLOWCORTEX_CLIENT_ERRORS_PER_IP_PERIOD:-1m}
+      # Shared rate-limit store: expiry sweep and its own small connection pool.
+      FLOWCORTEX_RATE_LIMIT_SWEEP_INTERVAL: ${FLOWCORTEX_RATE_LIMIT_SWEEP_INTERVAL:-PT10M}
+      FLOWCORTEX_RATE_LIMIT_STORE_MAX_POOL_SIZE: ${FLOWCORTEX_RATE_LIMIT_STORE_MAX_POOL_SIZE:-8}
+      FLOWCORTEX_RATE_LIMIT_STORE_CONNECTION_TIMEOUT: ${FLOWCORTEX_RATE_LIMIT_STORE_CONNECTION_TIMEOUT:-250ms}
+      FLOWCORTEX_RATE_LIMIT_STORE_LOCK_TIMEOUT: ${FLOWCORTEX_RATE_LIMIT_STORE_LOCK_TIMEOUT:-200ms}
+      FLOWCORTEX_RATE_LIMIT_STORE_STATEMENT_TIMEOUT: ${FLOWCORTEX_RATE_LIMIT_STORE_STATEMENT_TIMEOUT:-500ms}
+      # Sign in with Google; an empty client id switches it off.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:5173/api/v1/auth/oauth/google/callback}
+      # Help Center switches, contact and assistant limits (see .env.example).
+      FLOWCORTEX_SUPPORT_ENABLED: ${FLOWCORTEX_SUPPORT_ENABLED:-false}
+      FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED: ${FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED:-false}
+      FLOWCORTEX_SUPPORT_CONTACT_EMAIL: ${FLOWCORTEX_SUPPORT_CONTACT_EMAIL:-}
+      FLOWCORTEX_SUPPORT_ASSISTANT_MODEL: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:-gemini-3.5-flash-lite,gemini-3.8-flash}
+      FLOWCORTEX_SUPPORT_HASH_SECRET: ${FLOWCORTEX_SUPPORT_HASH_SECRET:-dev-only-support-hash-secret-change-me-0123456789}
+      FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET: ${FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET:-dev-only-workflow-share-hash-secret-change-me-0123456789}
+      FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_CAPACITY: ${FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_CAPACITY:-30}
+      FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_PERIOD: ${FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_PERIOD:-1m}
+      FLOWCORTEX_SUPPORT_ASSISTANT_DAILY_CEILING: ${FLOWCORTEX_SUPPORT_ASSISTANT_DAILY_CEILING:-2000}
+      FLOWCORTEX_SUPPORT_MEMBER_DAILY_QUOTA: ${FLOWCORTEX_SUPPORT_MEMBER_DAILY_QUOTA:-50}
+      FLOWCORTEX_SUPPORT_GUEST_DAILY_QUOTA: ${FLOWCORTEX_SUPPORT_GUEST_DAILY_QUOTA:-10}
+      FLOWCORTEX_SUPPORT_GUEST_NETWORK_DAILY_QUOTA: ${FLOWCORTEX_SUPPORT_GUEST_NETWORK_DAILY_QUOTA:-100}
+      # Support response deadline: alert switch and the new / in-progress limits with their warnings (see .env.example).
+      FLOWCORTEX_SUPPORT_SLA_ALERTS_ENABLED: ${FLOWCORTEX_SUPPORT_SLA_ALERTS_ENABLED:-true}
+      FLOWCORTEX_SUPPORT_SLA_NEW_HOURS: ${FLOWCORTEX_SUPPORT_SLA_NEW_HOURS:-24}
+      FLOWCORTEX_SUPPORT_SLA_NEW_WARN_HOURS: ${FLOWCORTEX_SUPPORT_SLA_NEW_WARN_HOURS:-20}
+      FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_DAYS: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_DAYS:-3}
+      FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_WARN_DAYS: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_WARN_DAYS:-2}
+      # Main chat switch and limits (see .env.example); the language model key is GEMINI_API_KEY above.
+      FLOWCORTEX_CHAT_ENABLED: ${FLOWCORTEX_CHAT_ENABLED:-false}
+      FLOWCORTEX_CHAT_MODEL: ${FLOWCORTEX_CHAT_MODEL:-gemini-3.5-flash}
+      FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA: ${FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA:-100}
+      FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA: ${FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA:-5000}
+      FLOWCORTEX_CHAT_PER_MINUTE: ${FLOWCORTEX_CHAT_PER_MINUTE:-10}
+      FLOWCORTEX_CHAT_TURN_TIMEOUT: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:-90s}
+      FLOWCORTEX_CHAT_SWEEP_GRACE: ${FLOWCORTEX_CHAT_SWEEP_GRACE:-30s}
+      FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS: ${FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS:-4}
+      FLOWCORTEX_CHAT_TURN_THREADS: ${FLOWCORTEX_CHAT_TURN_THREADS:-8}
+      FLOWCORTEX_CHAT_TURN_QUEUE: ${FLOWCORTEX_CHAT_TURN_QUEUE:-32}
+      FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS: ${FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS:-8192}
+      FLOWCORTEX_CHAT_THINKING_BUDGET: ${FLOWCORTEX_CHAT_THINKING_BUDGET:-1024}
+      FLOWCORTEX_CHAT_MAX_FOLDERS: ${FLOWCORTEX_CHAT_MAX_FOLDERS:-100}
+      FLOWCORTEX_CHAT_MEMORY_ENABLED: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:-false}
+      FLOWCORTEX_CHAT_MEMORY_DEBOUNCE: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:-5m}
+      FLOWCORTEX_CHAT_MEMORY_LEASE: ${FLOWCORTEX_CHAT_MEMORY_LEASE:-5m}
+      FLOWCORTEX_CHAT_MEMORY_POLL: ${FLOWCORTEX_CHAT_MEMORY_POLL:-30s}
+      FLOWCORTEX_CHAT_MEMORY_WORKERS: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:-2}
+      FLOWCORTEX_CHAT_MEMORY_MAX_FACTS: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:-100}
+      FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:-50}
+      FLOWCORTEX_MAIL_FROM: ${FLOWCORTEX_MAIL_FROM:-no-reply@flow-cortex.dev}
+      FLOWCORTEX_MAIL_FROM_NAME: ${FLOWCORTEX_MAIL_FROM_NAME:-Nodi}
+      FLOWCORTEX_MAIL_LINK_SECRET: ${FLOWCORTEX_MAIL_LINK_SECRET:-}
+      FLOWCORTEX_MAIL_LINK_RATE_LIMIT: ${FLOWCORTEX_MAIL_LINK_RATE_LIMIT:-10}
+      FLOWCORTEX_MAIL_LINK_RATE_WINDOW: ${FLOWCORTEX_MAIL_LINK_RATE_WINDOW:-60s}
       FLOWCORTEX_MEDIA_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_QUEUE_TIMEOUT:-30m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_PROBE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_PROBE:-5m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_EXTRACT_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_EXTRACT_AUDIO:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_ALIGN_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_ALIGN_AUDIO:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_RENDER_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_RENDER_VIDEO:-5m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:-15m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:-10m}
       FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:-20m}
-      FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES:-524288000}
+      FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:-2m}
+      FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:-5m}
+      FLOWCORTEX_MEDIA_PROVIDER_VIDEO_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_VIDEO_MAX_RUNTIME:-10m}
+      FLOWCORTEX_MEDIA_PROVIDER_VIDEO_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_VIDEO_QUEUE_TIMEOUT:-15m}
+      # Falls back to the cap's old name, so an existing .env keeps its value.
+      FLOWCORTEX_MEDIA_UPLOAD_MAX_VIDEO_BYTES: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_VIDEO_BYTES:-${FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES:-524288000}}
+      FLOWCORTEX_MEDIA_UPLOAD_MAX_AUDIO_BYTES: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_AUDIO_BYTES:-104857600}
+      FLOWCORTEX_MEDIA_UPLOAD_MAX_IMAGE_BYTES: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_IMAGE_BYTES:-10485760}
       FLOWCORTEX_MEDIA_UPLOAD_EXTENSIONS: ${FLOWCORTEX_MEDIA_UPLOAD_EXTENSIONS:-mp4,mov,webm,mkv,m4a,mp3,wav}
+      FLOWCORTEX_MEDIA_UPLOAD_PRODUCT_IMAGE_EXTENSIONS: ${FLOWCORTEX_MEDIA_UPLOAD_PRODUCT_IMAGE_EXTENSIONS:-jpg,jpeg,png,webp}
+      FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_VERSIONS: ${FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_VERSIONS:-50}
+      FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_BYTES: ${FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_BYTES:-2000000}
+      FLOWCORTEX_MEDIA_EDITOR_BATCH_MAX_ITEMS: ${FLOWCORTEX_MEDIA_EDITOR_BATCH_MAX_ITEMS:-4}
+      FLOWCORTEX_MEDIA_EDITOR_TAKE_CHECK_DAILY_MAX: ${FLOWCORTEX_MEDIA_EDITOR_TAKE_CHECK_DAILY_MAX:-14}
+      FLOWCORTEX_MEDIA_EDITOR_STEMS_MAX_DURATION_SEC: ${FLOWCORTEX_MEDIA_EDITOR_STEMS_MAX_DURATION_SEC:-600}
+      FLOWCORTEX_MEDIA_EDITOR_SPEAKERS_MAX_DURATION_SEC: ${FLOWCORTEX_MEDIA_EDITOR_SPEAKERS_MAX_DURATION_SEC:-600}
+      FLOWCORTEX_MEDIA_EDITOR_DERIVE_MAX_DURATION_SEC: ${FLOWCORTEX_MEDIA_EDITOR_DERIVE_MAX_DURATION_SEC:-600}
+      FLOWCORTEX_MEDIA_EDITOR_BEATS_MAX_DURATION_SEC: ${FLOWCORTEX_MEDIA_EDITOR_BEATS_MAX_DURATION_SEC:-600}
+      FLOWCORTEX_MEDIA_EDITOR_AUDIO_TOOLS_MAX_DURATION_SEC: ${FLOWCORTEX_MEDIA_EDITOR_AUDIO_TOOLS_MAX_DURATION_SEC:-3600}
+      # Demo switches, all on here (application.yml keeps the first four off). Each one is read
+      # at startup; flip one and restart the backend, e.g.
+      #   FLOWCORTEX_CREDITS_ENABLED=false docker compose up -d backend
+      # GET /api/v1/features shows what the running backend has.
+      FLOWCORTEX_AUTH_EMAIL_CONFIRMATION_ENABLED: ${FLOWCORTEX_AUTH_EMAIL_CONFIRMATION_ENABLED:-true}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_ENABLED: ${FLOWCORTEX_AUTH_PASSWORD_RESET_ENABLED:-true}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_VALIDITY: ${FLOWCORTEX_AUTH_PASSWORD_RESET_VALIDITY:-1h}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_CAPACITY: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_CAPACITY:-5}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_PERIOD: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_PERIOD:-1h}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_CAPACITY: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_CAPACITY:-3}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_PERIOD: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_PERIOD:-1h}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_CAPACITY: ${FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_CAPACITY:-10}
+      FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_PERIOD: ${FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_PERIOD:-1h}
+      FLOWCORTEX_AUTH_UNCONFIRMED_ACCOUNT_RETENTION: ${FLOWCORTEX_AUTH_UNCONFIRMED_ACCOUNT_RETENTION:-72h}
+      FLOWCORTEX_AUTH_STEP_UP_PER_USER_CAPACITY: ${FLOWCORTEX_AUTH_STEP_UP_PER_USER_CAPACITY:-5}
+      FLOWCORTEX_AUTH_STEP_UP_PER_USER_PERIOD: ${FLOWCORTEX_AUTH_STEP_UP_PER_USER_PERIOD:-1m}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_ENABLED: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_ENABLED:-false}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_MAX_LIVE_PER_USER: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_MAX_LIVE_PER_USER:-10}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_DEFAULT_LIFETIME: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_DEFAULT_LIFETIME:-90d}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_CAPACITY: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_CAPACITY:-60}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_PERIOD: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_PERIOD:-1m}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_CAPACITY: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_CAPACITY:-1000}
+      FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_PERIOD: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_PERIOD:-1d}
+      # The MCP authorization server stays off here (it needs the personal access token switch above and
+      # FLOWCORTEX_APP_PUBLIC_URL, or the backend refuses to start).
+      FLOWCORTEX_AUTH_MCP_OAUTH_ENABLED: ${FLOWCORTEX_AUTH_MCP_OAUTH_ENABLED:-false}
+      FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WRITE_LIMIT: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WRITE_LIMIT:-0}
+      FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WORKFLOW_CREATE_LIMIT: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WORKFLOW_CREATE_LIMIT:-0}
+      FLOWCORTEX_PHONE_VERIFICATION_ENABLED: ${FLOWCORTEX_PHONE_VERIFICATION_ENABLED:-true}
+      FLOWCORTEX_PHONE_GATE_ENABLED: ${FLOWCORTEX_PHONE_GATE_ENABLED:-false}
+      FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED: ${FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED:-true}
+      FLOWCORTEX_WORKFLOW_CANCEL_ENABLED: ${FLOWCORTEX_WORKFLOW_CANCEL_ENABLED:-true}
+      FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:-false}
+      FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:-false}
+      FLOWCORTEX_CREDITS_ENABLED: ${FLOWCORTEX_CREDITS_ENABLED:-true}
+      FLOWCORTEX_BILLING_REGION_GATE_MODE: ${FLOWCORTEX_BILLING_REGION_GATE_MODE:-shadow}
+      FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL:-PT24H}
+      FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY:-PT10M}
+      # MoMo stays off until the merchant contract is signed; credentials are empty on purpose.
+      FLOWCORTEX_BILLING_MOMO_ENABLED: ${FLOWCORTEX_BILLING_MOMO_ENABLED:-false}
+      FLOWCORTEX_BILLING_MOMO_BASE_URL: ${FLOWCORTEX_BILLING_MOMO_BASE_URL:-https://test-payment.momo.vn}
+      FLOWCORTEX_BILLING_MOMO_PARTNER_CODE: ${FLOWCORTEX_BILLING_MOMO_PARTNER_CODE:-}
+      FLOWCORTEX_BILLING_MOMO_ACCESS_KEY: ${FLOWCORTEX_BILLING_MOMO_ACCESS_KEY:-}
+      FLOWCORTEX_BILLING_MOMO_SECRET_KEY: ${FLOWCORTEX_BILLING_MOMO_SECRET_KEY:-}
+      FLOWCORTEX_BILLING_MOMO_REDIRECT_URL: ${FLOWCORTEX_BILLING_MOMO_REDIRECT_URL:-}
+      FLOWCORTEX_BILLING_MOMO_IPN_URL: ${FLOWCORTEX_BILLING_MOMO_IPN_URL:-}
+      FLOWCORTEX_BILLING_MOMO_OFFERED_INSTRUMENTS: ${FLOWCORTEX_BILLING_MOMO_OFFERED_INSTRUMENTS:-wallet}
+      FLOWCORTEX_BILLING_MOMO_CALLBACK_SOURCE_ALLOWLIST: ${FLOWCORTEX_BILLING_MOMO_CALLBACK_SOURCE_ALLOWLIST:-}
+      FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED:-true}
+      FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD:-5}
+      FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION:-PT30S}
+      # Phone codes land in the sms_outbox table (admin console); phone verification refuses to
+      # start without a sender. Quotas and retention as in .env.example.
+      FLOWCORTEX_SMS_SENDER: ${FLOWCORTEX_SMS_SENDER:-outbox}
+      # VietGuys values, read only with FLOWCORTEX_SMS_SENDER=vietguys (see .env.example).
+      FLOWCORTEX_VIETGUYS_SMS_URL: ${FLOWCORTEX_VIETGUYS_SMS_URL:-https://cloudsms4.vietguys.biz:4438/api/index.php}
+      FLOWCORTEX_VIETGUYS_TOKEN_URL: ${FLOWCORTEX_VIETGUYS_TOKEN_URL:-https://api-v2.vietguys.biz:4438/token/v1/refresh}
+      FLOWCORTEX_VIETGUYS_SMS_USERNAME: ${FLOWCORTEX_VIETGUYS_SMS_USERNAME:-}
+      FLOWCORTEX_VIETGUYS_SMS_BRANDNAME: ${FLOWCORTEX_VIETGUYS_SMS_BRANDNAME:-}
+      FLOWCORTEX_VIETGUYS_SMS_REFRESH_TOKEN: ${FLOWCORTEX_VIETGUYS_SMS_REFRESH_TOKEN:-}
+      FLOWCORTEX_SMS_CREDENTIAL_KEYS_K1: ${FLOWCORTEX_SMS_CREDENTIAL_KEYS_K1:-}
+      FLOWCORTEX_SMS_CREDENTIAL_KEYS_K2: ${FLOWCORTEX_SMS_CREDENTIAL_KEYS_K2:-}
+      FLOWCORTEX_SMS_CREDENTIAL_CURRENT_KEY_ID: ${FLOWCORTEX_SMS_CREDENTIAL_CURRENT_KEY_ID:-k1}
+      FLOWCORTEX_VIETGUYS_TEMPLATE_OTP: ${FLOWCORTEX_VIETGUYS_TEMPLATE_OTP:-}
+      FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGED: ${FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGED:-}
+      FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGE_REVERTED: ${FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGE_REVERTED:-}
+      FLOWCORTEX_PHONE_HASH_SECRET: ${FLOWCORTEX_PHONE_HASH_SECRET:-dev-only-phone-hash-secret-change-me-0123456789}
+      FLOWCORTEX_PHONE_ALLOWED_COUNTRY_CODES: ${FLOWCORTEX_PHONE_ALLOWED_COUNTRY_CODES:-84}
+      FLOWCORTEX_PHONE_USER_SENDS_PER_DAY: ${FLOWCORTEX_PHONE_USER_SENDS_PER_DAY:-10}
+      FLOWCORTEX_PHONE_USER_NUMBERS_PER_DAY: ${FLOWCORTEX_PHONE_USER_NUMBERS_PER_DAY:-3}
+      FLOWCORTEX_PHONE_PER_IP_CAPACITY: ${FLOWCORTEX_PHONE_PER_IP_CAPACITY:-30}
+      FLOWCORTEX_PHONE_PER_IP_PERIOD: ${FLOWCORTEX_PHONE_PER_IP_PERIOD:-1h}
+      FLOWCORTEX_PHONE_NUMBER_SENDS_PER_DAY: ${FLOWCORTEX_PHONE_NUMBER_SENDS_PER_DAY:-20}
+      FLOWCORTEX_PHONE_GLOBAL_SENDS_PER_DAY: ${FLOWCORTEX_PHONE_GLOBAL_SENDS_PER_DAY:-2000}
+      FLOWCORTEX_PHONE_SEND_ATTEMPT_RETENTION: ${FLOWCORTEX_PHONE_SEND_ATTEMPT_RETENTION:-30d}
+      FLOWCORTEX_SMS_OUTBOX_RETENTION: ${FLOWCORTEX_SMS_OUTBOX_RETENTION:-7d}
+      # Personal spaces: off makes the session space answer 503; spaces are still provisioned.
+      FLOWCORTEX_SPACES_ENABLED: ${FLOWCORTEX_SPACES_ENABLED:-true}
+      # Member Trash: off makes its routes answer 503 and the sweep and reminder jobs do nothing; recording still works.
+      FLOWCORTEX_TRASH_ENABLED: ${FLOWCORTEX_TRASH_ENABLED:-false}
+      # Member onboarding journey: off hides it and makes progress writes answer 409.
+      FLOWCORTEX_ONBOARDING_ENABLED: ${FLOWCORTEX_ONBOARDING_ENABLED:-true}
+      # Confirmation mail goes to the Mailpit sink unless .env names a relay; links in it point
+      # at the member app.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_SMTP_AUTH: ${SPRING_MAIL_SMTP_AUTH:-false}
+      SPRING_MAIL_SMTP_STARTTLS: ${SPRING_MAIL_SMTP_STARTTLS:-false}
+      FLOWCORTEX_APP_PUBLIC_URL: ${FLOWCORTEX_APP_PUBLIC_URL:-http://localhost:5173}
       # Spans and trace ids exist without a collector; the observability
       # overlay turns the exporters on.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
@@ -158,16 +612,21 @@ services:
       OTEL_METRICS_EXPORTER: none
     # Readiness covers the broker topology, so the backend waits for it.
     depends_on:
+      egress-proxy:
+        condition: service_started
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    # IP-to-country file for the clip guard; see .env.example. A missing file is not an error.
+    volumes:
+      - ${FLOWCORTEX_GEOIP_DIR:-./data/geoip}:/geoip:ro
     # The probe Docker uses to gate the frontend below. On 8080, not 8081: the
     # management port can answer while the API port is broken.
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/readyz"]
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:8080/readyz']
       interval: 15s
       timeout: 3s
       retries: 5
@@ -179,55 +638,218 @@ services:
 
   # Media worker: consumes media.jobs, reads uploads, writes reports. Its only
   # network is `internal`, so it reaches the broker and the store and nothing on
-  # the internet. No published ports.
+  # the internet; it makes no outbound call, so it has no proxy settings. No
+  # published ports.
   worker:
-    build:
-      context: ./worker
-    image: flow-cortex-worker:local
+    <<: *media-worker
     environment:
-      # The credentials must be URL-safe; they are placed in the URL as is.
-      AMQP_URL: amqp://${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER (see .env.example)}:${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS (see .env.example)}@rabbitmq:5672/%2F
-      S3_ENDPOINT: http://minio:9000
-      S3_REGION: us-east-1
-      S3_PATH_STYLE: "true"
-      S3_UPLOAD_BUCKET: flowcortex-uploads
-      S3_BUCKET: flowcortex-media
-      S3_ACCESS_KEY: ${WORKER_S3_ACCESS_KEY:?Set WORKER_S3_ACCESS_KEY (see .env.example)}
-      S3_SECRET_KEY: ${WORKER_S3_SECRET_KEY:?Set WORKER_S3_SECRET_KEY (see .env.example)}
+      <<: *media-worker-env
       WORKER_ID: ${WORKER_ID:-flow-worker-1}
       OTEL_SERVICE_NAME: flow-worker
-      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
-      # Spans and trace ids still exist without a collector; the observability
-      # overlay turns the exporters on.
-      OTEL_TRACES_EXPORTER: none
-      OTEL_LOGS_EXPORTER: none
-      OTEL_METRICS_EXPORTER: none
-    networks: [internal]
+
+  # Render pool: consumes media.render.jobs (the seven whole-clip encodes), so an encode never waits
+  # behind probe or audio jobs and the pool is sized on its own. One job per
+  # container: the broker connection is not thread-safe, so the pool size is the
+  # replica count. A capability added to the backend's render lane is added to
+  # WORKER_CAPABILITIES in the same change. No WORKER_ID: each replica reports its
+  # own container hostname.
+  render-worker:
+    <<: *media-worker
+    environment:
+      <<: *media-worker-env
+      MEDIA_QUEUE: media.render.jobs
+      WORKER_CAPABILITIES: render_video,compose_dub,still,flip,grade_match,concat_video,caption_burn
+      OTEL_SERVICE_NAME: render-worker
+    deploy:
+      replicas: ${MEDIA_RENDER_WORKERS:-1}
+
+  # Overlay pool: consumes media.overlay.jobs (clean_overlay, derive, reframe) on the
+  # overlay-runtime image (OpenCV, the vision child, EasyOCR, LaMa and YuNet baked in, large),
+  # so the render pool and the other media services never pull it. One job per container; the
+  # pool size is the replica count. On `internal` only: the models are baked in and no job
+  # needs the internet. No WORKER_ID: each replica reports its own container hostname.
+  overlay-worker:
+    <<: *media-worker
+    build:
+      context: ./worker
+      target: overlay-runtime
+    image: flow-cortex-overlay-worker:local
+    environment:
+      <<: *media-worker-env
+      MEDIA_QUEUE: media.overlay.jobs
+      WORKER_CAPABILITIES: clean_overlay,derive,reframe
+      OTEL_SERVICE_NAME: overlay-worker
+    deploy:
+      replicas: ${MEDIA_OVERLAY_WORKERS:-1}
+
+  # Fetch worker: consumes media.fetch.jobs (fetch_video) and is the only service on the
+  # `fetch` network, so it alone can download a member's link, through egress-fetch. It
+  # runs yt-dlp and ffmpeg on content from anywhere, so it gets its own object-store key
+  # (write-only under runs/, no read of uploads or run objects) and its own broker login
+  # (consume media.fetch.jobs, publish to media, nothing else) instead of the media
+  # worker's, and no database credential. No WORKER_ID: it reports its container hostname.
+  fetch-worker:
+    <<: *media-worker
+    networks: [internal, fetch]
     depends_on:
       rabbitmq:
         condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "python", "-m", "flowcortex_worker.healthcheck"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    # Covers the worker's own 30 s shutdown grace plus the telemetry flush.
-    stop_grace_period: 40s
-    restart: unless-stopped
+      egress-fetch:
+        condition: service_started
+    environment:
+      <<: *media-worker-env
+      AMQP_URL: amqp://${FETCH_RABBITMQ_USER:?Set FETCH_RABBITMQ_USER (see .env.example)}:${FETCH_RABBITMQ_PASS:?Set FETCH_RABBITMQ_PASS (see .env.example)}@rabbitmq:5672/%2F
+      S3_ACCESS_KEY: ${FETCH_S3_ACCESS_KEY:?Set FETCH_S3_ACCESS_KEY (see .env.example)}
+      S3_SECRET_KEY: ${FETCH_S3_SECRET_KEY:?Set FETCH_S3_SECRET_KEY (see .env.example)}
+      MEDIA_QUEUE: media.fetch.jobs
+      WORKER_CAPABILITIES: fetch_video
+      FETCH_PROXY_URL: http://egress-fetch:4750
+      FETCH_PLATFORM_LINKS_ENABLED: ${FETCH_PLATFORM_LINKS_ENABLED:-true}
+      FETCH_UPSTREAM_ROTATES: ${FETCH_UPSTREAM_ROTATES:-false}
+      OTEL_SERVICE_NAME: fetch-worker
+
+  # Audio pool: consumes media.audio.jobs (separate_audio) on the audio-runtime image
+  # (torch, demucs, models baked in), so a separation never waits behind a probe and
+  # the heavy image is not pulled by the other media services. One job per container;
+  # the pool size is the replica count. No WORKER_ID: each replica reports its own
+  # container hostname.
+  audio-worker:
+    <<: *media-worker
+    build:
+      context: ./worker
+      target: audio-runtime
+    image: flow-cortex-audio-worker:local
+    environment:
+      <<: *media-worker-env
+      MEDIA_QUEUE: media.audio.jobs
+      WORKER_CAPABILITIES: separate_audio
+      OTEL_SERVICE_NAME: audio-worker
+    deploy:
+      replicas: ${MEDIA_AUDIO_WORKERS:-1}
+
+  # Provider worker: consumes provider.jobs (script, storyboard and speech).
+  provider-worker:
+    <<: *provider-worker
+    environment:
+      <<: *provider-worker-env
+      PROVIDER_QUEUE: provider.jobs
+      WORKER_ID: ${PROVIDER_WORKER_ID:-provider-worker-1}
+      OTEL_SERVICE_NAME: provider-worker
+      # PROVIDER_ADAPTER is the backwards-compatible fallback. New deployments route each
+      # capability independently so OpenAI copy and Edge speech can run in one workflow.
+      PROVIDER_ADAPTER: ${PROVIDER_ADAPTER:-fixture}
+      SCRIPT_PROVIDER: ${SCRIPT_PROVIDER:-}
+      SPEECH_PROVIDER: ${SPEECH_PROVIDER:-}
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
+      SCRIPT_PROVIDER_API_KEY: ${SCRIPT_PROVIDER_API_KEY:-}
+      SPEECH_PROVIDER_API_KEY: ${SPEECH_PROVIDER_API_KEY:-}
+      VIDEO_PROVIDER_API_KEY: ${VIDEO_PROVIDER_API_KEY:-}
+      SCRIPT_PROVIDER_BASE_URL: ${SCRIPT_PROVIDER_BASE_URL:-}
+      SCRIPT_PROVIDER_MODEL: ${SCRIPT_PROVIDER_MODEL:-}
+      SCRIPT_PROVIDER_FALLBACK_MODEL: ${SCRIPT_PROVIDER_FALLBACK_MODEL:-}
+      SPEECH_PROVIDER_BASE_URL: ${SPEECH_PROVIDER_BASE_URL:-}
+      SPEECH_PROVIDER_MODEL: ${SPEECH_PROVIDER_MODEL:-}
+      VIDEO_PROVIDER_BASE_URL: ${VIDEO_PROVIDER_BASE_URL:-}
+      VIDEO_PROVIDER_MODEL: ${VIDEO_PROVIDER_MODEL:-}
+      SEEDANCE_API_KEY: ${SEEDANCE_API_KEY:-}
+      SEEDANCE_BASE_URL: ${SEEDANCE_BASE_URL:-}
+      SEEDANCE_MODEL: ${SEEDANCE_MODEL:-}
+      SEEDANCE_RESOLUTION: ${SEEDANCE_RESOLUTION:-480p}
+      VEO_API_KEY: ${VEO_API_KEY:-}
+      VEO_BASE_URL: ${VEO_BASE_URL:-}
+      VEO_MODEL: ${VEO_MODEL:-}
+      WAN_API_KEY: ${WAN_API_KEY:-}
+      WAN_BASE_URL: ${WAN_BASE_URL:-https://api.replicate.com/v1}
+      WAN_MODEL: ${WAN_MODEL:-wan-video/wan-2.2-5b-fast}
+      WAN_RESOLUTION: ${WAN_RESOLUTION:-480p}
+      WAN_FRAMES_PER_SECOND: ${WAN_FRAMES_PER_SECOND:-24}
+      WAN_NUM_FRAMES: ${WAN_NUM_FRAMES:-121}
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      MINIMAX_BASE_URL: ${MINIMAX_BASE_URL:-https://api.replicate.com/v1}
+      MINIMAX_MODEL: ${MINIMAX_MODEL:-minimax/h3-lite}
+      MINIMAX_RESOLUTION: ${MINIMAX_RESOLUTION:-768P}
+      MINIMAX_DURATION: ${MINIMAX_DURATION:-5}
+      VIDEO_PROVIDER_REQUEST_TIMEOUT_SECONDS: ${VIDEO_PROVIDER_REQUEST_TIMEOUT_SECONDS:-60}
+      VIDEO_PROVIDER_POLL_INTERVAL_SECONDS: ${VIDEO_PROVIDER_POLL_INTERVAL_SECONDS:-5}
+      VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS: ${VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS:-480}
+      EDGE_TTS_VOICE: ${EDGE_TTS_VOICE:-vi-VN-NamMinhNeural}
+      EDGE_TTS_RATE: ${EDGE_TTS_RATE:-+10%}
+      # Local VieNeu TTS (SPEECH_PROVIDER=vieneu, profile local-tts): required when selected.
+      VIENEU_TTS_BASE_URL: ${VIENEU_TTS_BASE_URL:-}
+      VIENEU_TTS_FEMALE_VOICE: ${VIENEU_TTS_FEMALE_VOICE:-}
+      VIENEU_TTS_MALE_VOICE: ${VIENEU_TTS_MALE_VOICE:-}
+      VIENEU_TTS_TIMEOUT_SECONDS: ${VIENEU_TTS_TIMEOUT_SECONDS:-}
+      AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}
+      AZURE_SPEECH_REGION: ${AZURE_SPEECH_REGION:-japaneast}
+      AZURE_SPEECH_VOICE: ${AZURE_SPEECH_VOICE:-vi-VN-NamMinhNeural}
+      AZURE_SPEECH_RATE: ${AZURE_SPEECH_RATE:-+10%}
+      SPEECH_FALLBACK_PROVIDER: ${SPEECH_FALLBACK_PROVIDER:-edge}
+      FLOWCORTEX_PROVIDER_TIMEOUT_SECONDS: ${FLOWCORTEX_PROVIDER_TIMEOUT_SECONDS:-60}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      FLOWCORTEX_PROVIDER_SCRIPT_MODEL: ${FLOWCORTEX_PROVIDER_SCRIPT_MODEL:-gpt-4o-mini}
+      FLOWCORTEX_PROVIDER_BASE_URL: ${FLOWCORTEX_PROVIDER_BASE_URL:-}
+
+  # Video worker pool: consumes provider.video.jobs (generate_video), so a clip that runs for
+  # minutes never holds up the jobs above. One job per container: the broker connection is
+  # not thread-safe, so the pool size is the replica count. No WORKER_ID: each replica
+  # reports its own container hostname.
+  provider-video-worker:
+    <<: *provider-worker
+    environment:
+      <<: *provider-worker-env
+      PROVIDER_QUEUE: provider.video.jobs
+      OTEL_SERVICE_NAME: provider-video-worker
+      AD_VIDEO_PARALLEL_CLIPS_ENABLED: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:-${PRODUCT_VIDEO_PARALLEL_CLIPS_ENABLED:-false}}
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-fixture}
+      VIDEO_PROVIDER_API_KEY: ${VIDEO_PROVIDER_API_KEY:-}
+      VIDEO_PROVIDER_BASE_URL: ${VIDEO_PROVIDER_BASE_URL:-}
+      VIDEO_PROVIDER_MODEL: ${VIDEO_PROVIDER_MODEL:-}
+      SEEDANCE_API_KEY: ${SEEDANCE_API_KEY:-}
+      SEEDANCE_BASE_URL: ${SEEDANCE_BASE_URL:-}
+      SEEDANCE_MODEL: ${SEEDANCE_MODEL:-}
+      SEEDANCE_RESOLUTION: ${SEEDANCE_RESOLUTION:-480p}
+      H3_API_KEY: ${H3_API_KEY:-}
+      H3_BASE_URL: ${H3_BASE_URL:-}
+      H3_MODEL: ${H3_MODEL:-}
+      H3_VIDEO_HOST_SUFFIXES: ${H3_VIDEO_HOST_SUFFIXES:-}
+      H3_NO_CAPACITY_GIVE_UP_SECONDS: ${H3_NO_CAPACITY_GIVE_UP_SECONDS:-600}
+      VEO_API_KEY: ${VEO_API_KEY:-}
+      VEO_BASE_URL: ${VEO_BASE_URL:-}
+      VEO_MODEL: ${VEO_MODEL:-}
+      WAN_API_KEY: ${WAN_API_KEY:-}
+      WAN_BASE_URL: ${WAN_BASE_URL:-https://api.replicate.com/v1}
+      WAN_MODEL: ${WAN_MODEL:-wan-video/wan-2.2-5b-fast}
+      WAN_RESOLUTION: ${WAN_RESOLUTION:-480p}
+      WAN_FRAMES_PER_SECOND: ${WAN_FRAMES_PER_SECOND:-24}
+      WAN_NUM_FRAMES: ${WAN_NUM_FRAMES:-121}
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      MINIMAX_BASE_URL: ${MINIMAX_BASE_URL:-https://api.replicate.com/v1}
+      MINIMAX_MODEL: ${MINIMAX_MODEL:-minimax/h3-lite}
+      MINIMAX_RESOLUTION: ${MINIMAX_RESOLUTION:-768P}
+      MINIMAX_DURATION: ${MINIMAX_DURATION:-5}
+      VIDEO_PROVIDER_REQUEST_TIMEOUT_SECONDS: ${VIDEO_PROVIDER_REQUEST_TIMEOUT_SECONDS:-60}
+      VIDEO_PROVIDER_POLL_INTERVAL_SECONDS: ${VIDEO_PROVIDER_POLL_INTERVAL_SECONDS:-5}
+      VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS: ${VIDEO_PROVIDER_POLL_TIMEOUT_SECONDS:-480}
+      # Seedance fetches the product photo itself, so its URL is signed for the store's public
+      # HTTPS address. Wan and Veo receive the image inline and work with a local object store.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
+    deploy:
+      replicas: ${PROVIDER_VIDEO_WORKERS:-2}
 
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
     image: flow-cortex-frontend:local
+    networks: [default, internal]
     ports:
-      - "127.0.0.1:5173:8080"
+      - '127.0.0.1:5173:8080'
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1']
       interval: 15s
       timeout: 3s
       retries: 5
@@ -241,10 +863,15 @@ services:
       context: .
       dockerfile: admin/Dockerfile
     image: flow-cortex-admin:local
+    environment:
+      # The origin the backend signs upload and download URLs for (its S3_PUBLIC_ENDPOINT); the
+      # console's CSP lets the browser reach exactly this one origin besides itself.
+      MEDIA_ORIGIN: http://localhost:9000
+    networks: [default, internal]
     ports:
-      - "127.0.0.1:5174:8080"
+      - '127.0.0.1:5174:8080'
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1']
       interval: 15s
       timeout: 3s
       retries: 5
@@ -253,13 +880,74 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Optional local LLM for script and storyboard copy; see .env.example. Off unless the
+  # local-llm profile is named. No host port: workers reach it on the internal network.
+  ollama:
+    image: ollama/ollama:0.23.0
+    profiles: [local-llm]
+    networks: [default, internal]
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # Optional local Vietnamese TTS (VieNeu-TTS v3 Turbo, Apache-2.0); see .env.example. Off unless the
+  # local-tts profile is named. The model is baked into the image at build time, so it runs offline.
+  # No host port: the provider worker and the backend reach it on the internal network.
+  tts:
+    build:
+      context: ./infra/tts
+    image: flow-cortex-tts:local
+    profiles: [local-tts]
+    networks: [default, internal]
+    environment:
+      TTS_DEFAULT_VOICE: ${TTS_DEFAULT_VOICE:-Hải Đăng}
+      TTS_MAX_INPUT_CHARS: ${TTS_MAX_INPUT_CHARS:-5000}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  # Optional self-hosted image server in fixture mode (deterministic stripes, CPU, no model); see .env.example.
+  # Off unless the local-image profile is named. Real FLUX.1-schnell runs on a GPU host through
+  # infra/image-server/colab.ipynb, not here. No host port: the backend reaches it on the internal network.
+  image-server:
+    build:
+      context: ./infra/image-server
+    image: flow-cortex-image-server:local
+    profiles: [local-image]
+    networks: [internal]
+    environment:
+      IMAGE_SERVER_MODE: fixture
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
 networks:
   default: {}
   # No internet egress: services here reach only each other.
   internal:
+    internal: true
+  # The only network with a route out; egress-proxy and egress-fetch alone join it.
+  egress: {}
+  # URL-download code only; egress-fetch and fetch-worker are its two members.
+  fetch:
     internal: true
 
 volumes:
   postgres_data:
   rabbitmq_data:
   minio_data:
+  ollama_data:

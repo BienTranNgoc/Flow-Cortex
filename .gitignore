@@ -29,6 +29,7 @@ backend/**/bin/
 # frontend/, admin/ and worker/ ignore their own build output in their own
 # .gitignore: dist, coverage and *.tsbuildinfo for the SPAs; .venv and the
 # Python caches for the worker.
+*.tsbuildinfo
 
 # --- Local tooling / planning workspace (not product logic) ---
 # Local assistant/session config.
@@ -44,3 +45,14 @@ tmp/
 
 # Local docker compose override
 docker-compose.override.yml
+
+.mypy_cache/
+.ruff_cache/
+*.uv-cache/
+.tmp-secrets.json
+.env.bak
+
+# IP-to-country file of the clip guard (downloaded, never committed); the generated test fixture stays tracked
+data/geoip/
+*.mmdb
+!backend/**/src/test/resources/geoip/*.mmdb

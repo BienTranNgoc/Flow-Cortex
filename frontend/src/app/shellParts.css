@@ -1,0 +1,145 @@
+/* ===== Page heading ====================================================== */
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-5);
+}
+
+.page-heading__text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.page-heading__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.page-heading__lede {
+  margin: var(--sp-1) 0 0;
+  max-width: 60ch;
+  color: var(--ink-3);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.page-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+@media (min-width: 1024px) {
+  .page-heading__title {
+    font-size: var(--fs-2xl);
+  }
+}
+
+/* ===== Skeleton ========================================================== */
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.skeleton--media {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: var(--radius-md);
+}
+
+.skeleton--title {
+  height: 1.25rem;
+  width: 60%;
+}
+
+.skeleton--line {
+  height: 0.875rem;
+  width: 90%;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+}
+
+.skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* A feature gate holds one card placeholder while the switch is read. */
+.gate-loading {
+  max-width: 22rem;
+  margin: 1rem auto;
+}
+
+/* ===== Status block ====================================================== */
+
+.status-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+  color: var(--ink-2);
+}
+
+.status-block__avatar {
+  flex: 0 0 auto;
+}
+
+.status-block--error {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.status-block__message {
+  flex: 1 1 14rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.status-block button {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

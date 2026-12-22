@@ -1,0 +1,106 @@
+.mp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.mp-section--similar {
+  margin-top: 2rem;
+}
+
+.mp-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.mp-section__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.mp-section__count {
+  color: var(--ink-3);
+  font-size: 0.88rem;
+}
+
+.mp-section__link,
+.mp-section__more {
+  margin: 0;
+  align-self: flex-start;
+  border-color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mp-section__more[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* Columns of at least 280px that wrap, so a narrow screen stacks them and none scrolls sideways. */
+.mp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mp-grid--list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mp-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.mp-grid > li > * {
+  flex: 1;
+}
+
+.mp-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0.125rem;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+}
+
+.mp-view-toggle__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-4);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mp-view-toggle__btn:hover {
+  color: var(--ink);
+  background: var(--chrome-hover);
+}
+
+.mp-view-toggle__btn[aria-pressed='true'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}

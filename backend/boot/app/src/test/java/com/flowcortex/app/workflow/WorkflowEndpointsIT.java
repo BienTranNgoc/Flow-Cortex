@@ -8,12 +8,17 @@ import com.flowcortex.workflow.api.WorkflowView;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -46,6 +51,25 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).extracting(WorkflowResponseView::id).contains(shared.id());
+    }
+
+    @Test
+    void ownedIsTrueOnlyForTheOwnerEvenWhenTheWorkflowIsPublic() {
+        UserView owner = newUser("http-owned-owner");
+        UserView other = newUser("http-owned-other");
+        WorkflowView shared = newWorkflow(owner.id(), true, new NewWorkflowStep("only", "echo", null));
+        String path = "/api/v1/workflows/" + shared.id();
+        String otherToken = loginAs(other);
+
+        WorkflowResponseView seenByOwner = get(path, loginAs(owner), WorkflowResponseView.class).getBody();
+        WorkflowResponseView seenByOther = get(path, otherToken, WorkflowResponseView.class).getBody();
+        WorkflowResponseView[] otherList = get("/api/v1/workflows", otherToken, WorkflowResponseView[].class)
+                .getBody();
+
+        assertThat(seenByOwner.owned()).isTrue();
+        assertThat(seenByOther.owned()).isFalse();
+        assertThat(otherList).filteredOn(w -> w.id().equals(shared.id())).singleElement()
+                .extracting(WorkflowResponseView::owned).isEqualTo(false);
     }
 
     @Test
@@ -99,6 +123,27 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
+    }
+
+    @Test
+    void anUnknownWorkflowWithoutAnAcceptLanguageKeepsTodaysEnglishDetail() {
+        UserView user = newUser("http-unknown-workflow-english");
+        String token = loginAs(user);
+        UUID unknown = UUID.randomUUID();
+
+        ResponseEntity<String> response = get("/api/v1/workflows/" + unknown, token, String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).contains("\"detail\":\"Workflow not found: " + unknown + "\"");
+
+        HttpHeaders french = new HttpHeaders();
+        french.setBearerAuth(token);
+        french.set(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR");
+        ResponseEntity<String> frenchResponse = restTemplate.exchange("/api/v1/workflows/" + unknown, HttpMethod.GET,
+                new HttpEntity<>(french), String.class);
+
+        assertThat(frenchResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(frenchResponse.getBody()).contains("\"detail\":\"Workflow not found: " + unknown + "\"");
     }
 
     @Test
@@ -186,6 +231,39 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void startRunWithAVoiceOtherThanFemaleOrMaleReturns400NamingOptionsVoiceAndCreatesNoRun() {
+        UserView user = newUser("http-robot-voice");
+        WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(user);
+
+        ResponseEntity<String> response = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                Map.of("input", "hello", "options", Map.of("voice", "robot")), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("application/problem+json"));
+        assertThat(response.getBody()).contains("\"errors\":{\"options.voice\":");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workflow_run WHERE workflow_id = ?", Long.class,
+                workflow.id())).isZero();
+    }
+
+    @Test
+    void aRunKeepsTheChosenVoiceAndFemaleWhenNoneIsChosen() {
+        UserView user = newUser("http-run-voice");
+        WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(user);
+
+        RunResponseView unchosen = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                new StartRunRequestView("hello"), RunResponseView.class).getBody();
+        RunResponseView male = post("/api/v1/workflows/" + workflow.id() + "/runs", token,
+                Map.of("input", "hello", "options", Map.of("voice", "male")), RunResponseView.class).getBody();
+
+        assertThat(jdbcTemplate.queryForObject("SELECT options->>'voice' FROM workflow_run WHERE id = ?",
+                String.class, unchosen.id())).isEqualTo("female");
+        assertThat(jdbcTemplate.queryForObject("SELECT options->>'voice' FROM workflow_run WHERE id = ?",
+                String.class, male.id())).isEqualTo("male");
+    }
+
+    @Test
     void aRunShowsTheFileNamePickupAndOutputNamesButNeverWhereTheObjectIsStored() {
         UserView user = newUser("http-step-outputs");
         WorkflowView workflow = newWorkflow(user.id(), false, new NewWorkflowStep("only", "probe", null));
@@ -211,6 +289,117 @@ class WorkflowEndpointsIT extends AbstractWorkflowHttpIT {
                 .contains("\"pickedUpAt\"", "\"deliveryCount\":1", "\"progressPercent\":100", "\"attempt\":1")
                 .contains("\"outputs\":[{\"name\":\"video-details.json\",\"mime\":\"application/json\",\"bytes\":42}]")
                 .doesNotContain("objectKey", "flowcortex-media", "flowcortex-uploads", "owner/upload", "bucket");
+    }
+
+    @Test
+    void aDraftIsListedAndReadableOnlyByItsOwner() {
+        UserView owner = newUser("http-draft-owner");
+        UserView viewer = newUser("http-draft-viewer");
+        UUID draftId = insertWorkflow(owner.id(), "draft", true, null);
+        String ownerToken = loginAs(owner);
+        String viewerToken = loginAs(viewer);
+
+        ResponseEntity<WorkflowResponseView[]> ownerList =
+                get("/api/v1/workflows", ownerToken, WorkflowResponseView[].class);
+        ResponseEntity<WorkflowResponseView[]> viewerList =
+                get("/api/v1/workflows", viewerToken, WorkflowResponseView[].class);
+
+        assertThat(ownerList.getBody()).extracting(WorkflowResponseView::id).contains(draftId);
+        assertThat(viewerList.getBody()).extracting(WorkflowResponseView::id).doesNotContain(draftId);
+        assertThat(get("/api/v1/workflows/" + draftId, ownerToken, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/v1/workflows/" + draftId, viewerToken, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void aDeletedWorkflowIsNotFoundEvenForItsOwner() {
+        UserView owner = newUser("http-deleted-owner");
+        UUID deletedId = insertWorkflow(owner.id(), "published", true, Timestamp.from(Instant.now()));
+        String token = loginAs(owner);
+
+        ResponseEntity<WorkflowResponseView[]> list = get("/api/v1/workflows", token, WorkflowResponseView[].class);
+
+        assertThat(list.getBody()).extracting(WorkflowResponseView::id).doesNotContain(deletedId);
+        assertThat(get("/api/v1/workflows/" + deletedId, token, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void anOwnerReordersAndDeletesStepsAndAReferencedDeleteIsRefusedInTheCallersLanguage() {
+        UserView owner = newUser("http-step-editing");
+        UUID workflowId = insertWorkflow(owner.id(), "draft", false, null);
+        UUID first = insertStep(workflowId, 1, "First", null);
+        UUID second = insertStep(workflowId, 2, "Second", "{step:1}");
+        UUID third = insertStep(workflowId, 3, "Third", null);
+        String token = loginAs(owner);
+        String steps = "/api/v1/workflows/" + workflowId + "/steps";
+
+        HttpHeaders vietnamese = new HttpHeaders();
+        vietnamese.setBearerAuth(token);
+        vietnamese.set(HttpHeaders.ACCEPT_LANGUAGE, "vi");
+        ResponseEntity<String> refused = restTemplate.exchange(steps + "/" + first, HttpMethod.DELETE,
+                new HttpEntity<>(vietnamese), String.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(refused.getBody()).contains("Không thể xóa bước 1");
+        assertThat(stepIdsInOrder(workflowId)).containsExactly(first, second, third);
+
+        ResponseEntity<WorkflowResponseView> reordered = restTemplate.exchange(steps + "/order", HttpMethod.PUT,
+                jsonEntity(token, Map.of("stepIds", List.of(first, second, third))),
+                WorkflowResponseView.class);
+        assertThat(reordered.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reordered.getBody().steps()).extracting(WorkflowStepResponseView::id)
+                .containsExactly(first, second, third);
+
+        ResponseEntity<String> forward = restTemplate.exchange(steps + "/order", HttpMethod.PUT,
+                jsonEntity(token, Map.of("stepIds", List.of(second, first, third))), String.class);
+        assertThat(forward.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(stepIdsInOrder(workflowId)).containsExactly(first, second, third);
+
+        ResponseEntity<WorkflowResponseView> moved = restTemplate.exchange(steps + "/order", HttpMethod.PUT,
+                jsonEntity(token, Map.of("stepIds", List.of(third, first, second))),
+                WorkflowResponseView.class);
+        assertThat(moved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(stepIdsInOrder(workflowId)).containsExactly(third, first, second);
+        assertThat(inputRefOf(second)).isEqualTo("{step:2}");
+
+        ResponseEntity<String> deleted = restTemplate.exchange(steps + "/" + third, HttpMethod.DELETE,
+                jsonEntity(token, null), String.class);
+        assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(stepIdsInOrder(workflowId)).containsExactly(first, second);
+        assertThat(inputRefOf(second)).isEqualTo("{step:1}");
+    }
+
+    private static HttpEntity<Object> jsonEntity(String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(body, headers);
+    }
+
+    private List<UUID> stepIdsInOrder(UUID workflowId) {
+        return jdbcTemplate.queryForList("SELECT id FROM workflow_step WHERE workflow_id = ? ORDER BY step_order",
+                UUID.class, workflowId);
+    }
+
+    private String inputRefOf(UUID stepId) {
+        return jdbcTemplate.queryForObject("SELECT input_ref FROM workflow_step WHERE id = ?", String.class, stepId);
+    }
+
+    private UUID insertStep(UUID workflowId, int order, String name, String inputRef) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO workflow_step (id, workflow_id, step_order, name, type, input_ref) "
+                + "VALUES (?, ?, ?, ?, 'echo', ?)", id, workflowId, order, name, inputRef);
+        return id;
+    }
+
+    private UUID insertWorkflow(UUID ownerId, String status, boolean shared, Timestamp deletedAt) {
+        UUID id = UUID.randomUUID();
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbcTemplate.update("INSERT INTO workflow (id, owner_id, name, is_shared, visibility, created_at, updated_at, "
+                + "status, deleted_at) VALUES (?, ?, 'Seeded', ?, ?, ?, ?, ?, ?)", id, ownerId, shared,
+                shared ? "public" : "private", now, now, status, deletedAt);
+        return id;
     }
 
     private RunResponseView awaitTerminalHttp(String token, UUID runId, Duration timeout) {

@@ -1,0 +1,1 @@
+# Fixture mode writes its PNGs with zlib and struct from the standard library: no package to install.

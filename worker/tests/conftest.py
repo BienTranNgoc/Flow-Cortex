@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import queue
+import struct
 import subprocess
 import tempfile
 import threading
@@ -32,6 +34,7 @@ SILO_IMAGE = (
 UPLOAD_BUCKET = "flowcortex-uploads"
 MEDIA_BUCKET = "flowcortex-media"
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
+PROVIDER_POLICY = Path(__file__).resolve().parents[2] / "infra" / "minio" / "provider-policy.json"
 
 SPANS = InMemorySpanExporter()
 
@@ -89,6 +92,27 @@ def job_body(**change: Any) -> dict[str, Any]:
         "issuedAt": datetime.now(UTC).isoformat(),
     }
     return body | change
+
+
+def understated_duration_clip(
+    path: Path, *, real_seconds: int, declared_ms: int, size: str = "64x64", rate: int = 5
+) -> Path:
+    """A matroska file whose Segment Duration header claims `declared_ms` but holds more."""
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", f"testsrc=duration={real_seconds}:size={size}:rate={rate}",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "matroska", str(path),
+        ],
+        check=True,
+    )  # fmt: skip
+    data = path.read_bytes()
+    marker = b"\x44\x89\x88"  # Duration element, 8-byte float, in milliseconds
+    at = data.find(marker)
+    assert at != -1, "the muxer wrote no 8-byte Duration element"
+    patched = data[: at + 3] + struct.pack(">d", float(declared_ms)) + data[at + 11 :]
+    path.write_bytes(patched)
+    return path
 
 
 # --- fake pika ------------------------------------------------------------------
@@ -261,7 +285,7 @@ class FakeStorage:
     puts: dict[str, tuple[bytes, str]] = field(default_factory=dict)
 
     @contextmanager
-    def fetched(self, ref: Any, max_bytes: int, abort: Any) -> Iterator[Path]:
+    def fetched(self, ref: Any, max_bytes: int, abort: Any, *, run_id: Any) -> Iterator[Path]:
         if self.error is not None:
             raise self.error
         # A transfer that never finishes on its own: only a kill of the job ends it.
@@ -279,6 +303,17 @@ class FakeStorage:
         content = body if isinstance(body, bytes) else body.read_bytes()
         self.puts[key] = (content, mime)
         return len(content)
+
+    def head_object(self, bucket: str, key: str) -> dict[str, Any] | None:
+        return None
+
+    def fetch_bytes(self, bucket: str, key: str, abort: Any) -> bytes:
+        return b""
+
+    def presigned_get_url(
+        self, bucket: str, key: str, *, expires_seconds: int = 600
+    ) -> str:
+        return f"https://signed.test/{bucket}/{key}"
 
 
 def wait_for(predicate: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -348,7 +383,7 @@ def run_consumer(
         "heartbeat_seconds": 30.0,
         "stop": stop,
         "executor": executor,
-        "liveness_file": Path(f"/tmp/fake-alive-{uuid.uuid4()}"),
+        "liveness_file": Path(tempfile.gettempdir()) / f"fake-alive-{uuid.uuid4()}",
         "grace_seconds": 5.0,
     }
     if resolve is not None:
@@ -407,6 +442,52 @@ def silo() -> Iterator[Silo]:
         for bucket in (UPLOAD_BUCKET, MEDIA_BUCKET):
             client.create_bucket(Bucket=bucket)
         yield store
+
+
+@dataclass(frozen=True)
+class ProviderSilo:
+    root: Silo
+    provider: Silo
+
+
+# The mc steps infra/minio/init.sh runs for the provider identity. Values arrive as environment
+# variables so neither the policy text nor a secret has to survive shell quoting.
+_PROVIDER_SETUP = """
+set -e
+printf '%s' "$POLICY_B64" | base64 -d > /tmp/provider-policy.json
+mc alias set ROOT http://127.0.0.1:9000 "$ROOT_KEY" "$ROOT_SECRET"
+mc admin policy create ROOT flowcortex-provider /tmp/provider-policy.json
+printf '%s\\n%s\\n' "$PROVIDER_KEY" "$PROVIDER_SECRET" | mc admin user add ROOT
+mc admin policy attach ROOT flowcortex-provider --user "$PROVIDER_KEY"
+"""
+
+
+@pytest.fixture(scope="session")
+def provider_silo() -> Iterator[ProviderSilo]:
+    """A store whose provider user holds infra/minio/provider-policy.json as it is on disk."""
+    from testcontainers.community.minio import MinioContainer
+
+    container = MinioContainer(image=SILO_IMAGE)
+    container.with_env("MINIO_ROOT_USER", container.access_key)
+    container.with_env("MINIO_ROOT_PASSWORD", container.secret_key)
+    with container:
+        config = container.get_config()
+        root = Silo(f"http://{config['endpoint']}", config["access_key"], config["secret_key"])
+        root.client().create_bucket(Bucket=MEDIA_BUCKET)
+        provider = Silo(root.endpoint, "provider-test", "provider-test-secret")
+        exit_code, output = container.get_wrapped_container().exec_run(
+            ["sh", "-c", _PROVIDER_SETUP],
+            environment={
+                "POLICY_B64": base64.b64encode(PROVIDER_POLICY.read_bytes()).decode(),
+                "ROOT_KEY": root.access_key,
+                "ROOT_SECRET": root.secret_key,
+                "PROVIDER_KEY": provider.access_key,
+                "PROVIDER_SECRET": provider.secret_key,
+            },
+        )
+        if exit_code != 0:
+            raise RuntimeError(f"provider policy setup failed: {output.decode()}")
+        yield ProviderSilo(root, provider)
 
 
 def declare_topology(channel: Any, consumer_timeout_ms: int = 1_200_000) -> None:

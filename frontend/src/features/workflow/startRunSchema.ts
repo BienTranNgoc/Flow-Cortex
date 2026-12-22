@@ -10,36 +10,89 @@ export const startRunSchema = z.object({
 
 export type StartRunFormValues = z.infer<typeof startRunSchema>;
 
-/**
- * The server's defaults for uploads (`flowcortex.media.upload`). Checked on pick only so a member
- * hears about a wrong file before uploading it; `/uploads` and the run start decide.
- */
-const MEDIA_EXTENSIONS = new Set(['mp4', 'mov', 'webm', 'mkv', 'm4a', 'mp3', 'wav']);
-// Mirrors FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES (default 524288000); when it changes, the server decides.
-const MAX_MEDIA_BYTES = 500 * 1024 * 1024;
+const MEGABYTE = 1024 * 1024;
 
-export interface FileProblem {
-  message: string;
-  nextAction?: string;
+/**
+ * The server's default formats and caps per kind (`flowcortex.media.upload`), extensions in the
+ * order the server lists them. Checked on pick only so a member hears about a wrong file before
+ * uploading it; `/uploads` and the run start decide when an operator changed a cap.
+ */
+export interface UploadKind {
+  extensions: readonly string[];
+  maxBytes: number;
 }
 
-export const NO_FILE: FileProblem = { message: 'Choose a video or audio file to upload' };
+export const VIDEO: UploadKind = { extensions: ['mp4', 'mov', 'webm', 'mkv'], maxBytes: 500 * MEGABYTE };
+export const AUDIO: UploadKind = { extensions: ['mp3', 'wav', 'm4a'], maxBytes: 100 * MEGABYTE };
+export const IMAGE: UploadKind = {
+  extensions: ['jpg', 'jpeg', 'png', 'webp'],
+  maxBytes: 10 * MEGABYTE,
+};
+const MEDIA_KINDS: readonly UploadKind[] = [VIDEO, AUDIO];
+
+/** A translation key with its values, so a problem already on screen follows a language switch. */
+export interface FileProblem {
+  messageKey: string;
+  values?: Record<string, string | number>;
+}
+
+/** Lower-case extension of `fileName` without the dot, or `''` when it has none. */
+export function extensionOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot < 0 ? '' : fileName.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * The server's `errors.size` sentence for `kind` (word for word in English) when `file` is empty
+ * or over the kind's cap; exactly the cap is accepted.
+ */
+export function sizeProblem(file: File, kind: UploadKind): FileProblem | null {
+  if (file.size >= 1 && file.size <= kind.maxBytes) {
+    return null;
+  }
+  const formats = kind.extensions.map((extension) => `.${extension}`).join(', ');
+  return {
+    messageKey: 'workflow.validation.kindSize',
+    values: { max: kind.maxBytes / MEGABYTE, formats },
+  };
+}
+
+const MAX_LINK_LENGTH = 2048;
+const LINK = /^https?:\/\/([^/?#]*)/i;
+
+function hasSpaceOrControl(text: string): boolean {
+  return Array.from(text).some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code <= 0x20 || (code >= 0x7f && code <= 0x9f) || /\s/.test(char);
+  });
+}
+
+/**
+ * Why `text` cannot start a link workflow, or `null`: after trimming, an `http` or `https` link
+ * with a host, no user info, no space or control character, and at most 2048 characters, the
+ * server's own rule so the refusal needs no request.
+ */
+export function linkProblem(text: string): FileProblem | null {
+  const link = text.trim();
+  const authority = LINK.exec(link)?.[1];
+  const host = authority?.replace(/:\d*$/, '');
+  const valid =
+    link.length <= MAX_LINK_LENGTH &&
+    !hasSpaceOrControl(link) &&
+    authority !== undefined &&
+    !authority.includes('@') &&
+    !!host;
+  return valid ? null : { messageKey: 'workflow.validation.linkRequired' };
+}
+
+export const NO_FILE: FileProblem = { messageKey: 'workflow.validation.noFile' };
 
 /** Why a picked file cannot be checked, or `null` when it may be uploaded. */
 export function mediaFileProblem(file: File): FileProblem | null {
-  if (file.size < 1 || file.size > MAX_MEDIA_BYTES) {
-    return {
-      message: 'Files must be between 1 byte and 500 MB.',
-      nextAction: 'Choose a smaller file.',
-    };
+  const extension = extensionOf(file.name);
+  const kind = MEDIA_KINDS.find((candidate) => candidate.extensions.includes(extension));
+  if (!kind) {
+    return { messageKey: 'workflow.validation.fileType' };
   }
-  const dot = file.name.lastIndexOf('.');
-  const extension = dot < 0 ? '' : file.name.slice(dot + 1).toLowerCase();
-  if (!MEDIA_EXTENSIONS.has(extension)) {
-    return {
-      message:
-        "This file type can't be checked yet. Use .mp4, .mov, .webm, .mkv, .m4a, .mp3 or .wav.",
-    };
-  }
-  return null;
+  return sizeProblem(file, kind);
 }

@@ -2,6 +2,11 @@ spring:
   application:
     name: flow-cortex
 
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 8MB
+
   # Local defaults for a bare `./gradlew bootRun` against a manually-started
   # Postgres; SPRING_DATASOURCE_* env vars (docker compose) and Testcontainers
   # @ServiceConnection (tests) override them. The password is never defaulted
@@ -10,12 +15,14 @@ spring:
     url: jdbc:postgresql://localhost:5432/flowcortex
     username: flowcortex
     driver-class-name: org.postgresql.Driver
-    # Each async task can hold two connections at once (a listener's REQUIRES_NEW plus the
-    # step transition it opens), so the pool is at least 2 x task.execution.pool.max-size (16)
-    # plus headroom for HTTP requests, the reaper and heartbeats. Idle connections stay few:
-    # Hikari otherwise holds all 40 open per instance even when nothing runs.
+    # An async task can hold up to 4 connections at once (listener + advance + claim + workflow.call
+    # fact reads), so the pool is at least 4 x task.execution.pool.max-size (16) = 64 plus headroom
+    # for HTTP requests, the reaper and heartbeats; the workflow module refuses to start below the
+    # 4 x product. Each backend instance opens up to this many, so instances x this must fit in
+    # Postgres max_connections (100 by default; compose runs one backend). Idle connections stay few:
+    # Hikari otherwise holds all 80 open per instance even when nothing runs.
     hikari:
-      maximum-pool-size: 40
+      maximum-pool-size: 80
       minimum-idle: 5
 
   jpa:
@@ -29,6 +36,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    postgresql:
+      # The default transaction-scoped migration lock keeps a snapshot open for the whole run, which
+      # makes CREATE INDEX CONCURRENTLY wait on Flyway itself forever; a session lock does not.
+      transactional-lock: false
 
   # Bounds Boot's own applicationTaskExecutor, which runs every @Async and
   # @ApplicationModuleListener and the engine's inline steps. Declaring an
@@ -57,6 +68,8 @@ spring:
   # all, 1 s then 2 s apart, and then the message goes to its dead-letter queue; an invalid message
   # goes there at once. The media listeners start only after the topology is declared.
   rabbitmq:
+    # Bounds a hung connect below the 30 s inline heartbeat interval, so no thread is held past one beat.
+    connection-timeout: ${SPRING_RABBITMQ_CONNECTION_TIMEOUT:5s}
     # Observed: a sent job carries the W3C trace context, a received result continues it.
     template:
       observation-enabled: true
@@ -72,7 +85,7 @@ spring:
 
   # The event publication registry is the outbox for job messages. Outstanding publications are
   # not republished on restart — a job in flight would be dispatched twice; failed ones are resubmitted
-  # by the media module instead. A completed publication is deleted: the run step is the record.
+  # by the jobs module instead. A completed publication is deleted: the run step is the record.
   modulith:
     events:
       republish-outstanding-events-on-restart: false
@@ -83,6 +96,20 @@ spring:
         published: 5m
         processing: 30m
         resubmitted: 10m
+
+  # Outgoing mail (confirmation and set-password links). Compose points it at the Mailpit
+  # sink; a deployment sets its SMTP relay through the same variables. No default host: with email
+  # confirmation on, startup fails until one is set (the dev profile uses localhost). Mailpit takes
+  # no login; a public relay needs one, sent only after the session has switched to TLS.
+  mail:
+    host: ${SPRING_MAIL_HOST:}
+    port: ${SPRING_MAIL_PORT:1025}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${SPRING_MAIL_SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${SPRING_MAIL_SMTP_STARTTLS:false}
+      "[mail.smtp.starttls.required]": ${SPRING_MAIL_SMTP_STARTTLS:false}
 
 server:
   port: 8080
@@ -112,6 +139,11 @@ management:
       probes:
         enabled: true
         add-additional-paths: true
+  # A mail sink outage must not turn the app DOWN: a failed confirmation mail is logged and the
+  # member can ask for it again.
+  health:
+    mail:
+      enabled: false
   tracing:
     sampling:
       probability: 1.0
@@ -144,16 +176,210 @@ jdbc:
 # 'dev' profile (application-dev.yml) supplies a fallback; every other
 # profile/environment must set JWT_SECRET or JwtKeyConfig fails startup loudly.
 flowcortex:
+  # Cluster job runner: each pass looks for due jobs every poll-interval; with the runner off the
+  # instance registers and runs no scheduled job (the integration suite turns it off).
+  jobs:
+    poll-interval: ${FLOWCORTEX_JOBS_POLL_INTERVAL:5s}
+    runner:
+      enabled: ${FLOWCORTEX_JOBS_RUNNER_ENABLED:true}
+  # The member app's public origin; links in outgoing mail point here. No default: with email
+  # confirmation on, startup fails until it is set (the dev profile uses http://localhost:5173).
+  app:
+    public-url: ${FLOWCORTEX_APP_PUBLIC_URL:}
+  # The one sender of every mail. link-secret (>= 32 bytes) signs unsubscribe links and, together with
+  # flowcortex.app.public-url, becomes required once the catalog holds a care or promotional key.
+  mail:
+    from: ${FLOWCORTEX_MAIL_FROM:no-reply@flow-cortex.dev}
+    from-name: ${FLOWCORTEX_MAIL_FROM_NAME:Nodi}
+    link-secret: ${FLOWCORTEX_MAIL_LINK_SECRET:}
+    links:
+      rate-limit:
+        capacity: ${FLOWCORTEX_MAIL_LINK_RATE_LIMIT:10}
+        period: ${FLOWCORTEX_MAIL_LINK_RATE_WINDOW:60s}
   security:
     jwt-secret: ${JWT_SECRET:}
+    # Browser origins allowed to call /api/v1/** cross-origin (comma-separated, never `*` while
+    # credentials are allowed). The apps reach the API same-origin through a proxy, so this only
+    # matters for a frontend served from another origin.
+    cors:
+      allowed-origins: ${FLOWCORTEX_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+      allow-credentials: ${FLOWCORTEX_CORS_ALLOW_CREDENTIALS:true}
+    # Google OAuth 2.0 — an empty client-id leaves the app booting with Google sign-in off
+    # (/authorize answers 503); the deployment sets the real values from Google Cloud Console.
+    # redirect-uri is the absolute backend callback URL registered at Google; it must be served
+    # on the same origin as the app so the flow cookie reaches it. state-ttl bounds one sign-in
+    # attempt; the timeouts bound every call to Google.
+    oauth:
+      google:
+        client-id: ${GOOGLE_CLIENT_ID:}
+        client-secret: ${GOOGLE_CLIENT_SECRET:}
+        redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:5173/api/v1/auth/oauth/google/callback}
+        state-ttl: ${OAUTH_STATE_TTL:10m}
+        connect-timeout: ${GOOGLE_CONNECT_TIMEOUT:5s}
+        read-timeout: ${GOOGLE_READ_TIMEOUT:10s}
+    # Access JWT lifetime; access tokens stay valid until they expire, even after logout.
+    # A refresh session ends `ttl` after login (`remember-me-ttl` when remembered) and rotation
+    # never extends it. A user keeps at most `max-active-per-user` live sessions; a new login
+    # beyond that revokes the oldest.
+    jwt:
+      access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+    refresh-token:
+      ttl: ${REFRESH_TOKEN_TTL:7d}
+      remember-me-ttl: ${REFRESH_TOKEN_REMEMBER_ME_TTL:30d}
+      max-active-per-user: ${REFRESH_TOKEN_MAX_ACTIVE_PER_USER:10}
+  auth:
+    # On: a new registration must confirm its email before it can sign in; needs app.public-url and
+    # spring.mail.host, or startup fails. Off: accounts are confirmed on creation and register signs
+    # the member in. Env var + restart. Unconfirmed accounts older than the retention, with no live
+    # link, are deleted every retention interval (below).
+    email-confirmation:
+      enabled: ${FLOWCORTEX_AUTH_EMAIL_CONFIRMATION_ENABLED:false}
+      unconfirmed-account-retention: ${FLOWCORTEX_AUTH_UNCONFIRMED_ACCOUNT_RETENTION:72h}
+    # Forgot password: off answers 503 on both reset endpoints. On needs app.public-url and
+    # spring.mail.host, or startup fails. A reset link works once, for `validity`. Each client IP
+    # and each email (trimmed, lower-cased) gets `capacity` requests per `period`, refilled
+    # gradually; over it answers 429 with Retry-After. `submit-per-ip` limits new-password
+    # submissions per client IP the same way. Budgets are shared by every backend instance.
+    password-reset:
+      enabled: ${FLOWCORTEX_AUTH_PASSWORD_RESET_ENABLED:false}
+      validity: ${FLOWCORTEX_AUTH_PASSWORD_RESET_VALIDITY:1h}
+      per-ip:
+        capacity: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_CAPACITY:5}
+        period: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_IP_PERIOD:1h}
+      per-email:
+        capacity: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_CAPACITY:3}
+        period: ${FLOWCORTEX_AUTH_PASSWORD_RESET_PER_EMAIL_PERIOD:1h}
+      submit-per-ip:
+        capacity: ${FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_CAPACITY:10}
+        period: ${FLOWCORTEX_AUTH_PASSWORD_RESET_SUBMIT_PER_IP_PERIOD:1h}
+    # Step-up: each signed-in user gets `capacity` password attempts per `period` at
+    # POST /api/v1/me/step-up, every attempt counted; over it answers 429 with Retry-After before the
+    # password is compared. Shared by every backend instance through the rate-limit registry.
+    step-up:
+      per-user:
+        capacity: ${FLOWCORTEX_AUTH_STEP_UP_PER_USER_CAPACITY:5}
+        period: ${FLOWCORTEX_AUTH_STEP_UP_PER_USER_PERIOD:1m}
+    # Personal access tokens (fc_pat_...) for scripted API calls by admin accounts. Off answers 503 on
+    # the /api/v1/me/api-tokens routes and 401 to any fc_pat_ bearer; rows are kept. Each token value
+    # gets `per-minute` and `per-day` requests, counted before authentication; over either answers 429
+    # with Retry-After. A user holds at most `max-live-per-user` live tokens. Limits are registry
+    # limiters, shared by every backend instance. Env var + restart.
+    personal-access-tokens:
+      enabled: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_ENABLED:false}
+      max-live-per-user: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_MAX_LIVE_PER_USER:10}
+      default-lifetime: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_DEFAULT_LIFETIME:90d}
+      per-minute:
+        capacity: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_CAPACITY:60}
+        period: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_MINUTE_PERIOD:1m}
+      per-day:
+        capacity: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_CAPACITY:1000}
+        period: ${FLOWCORTEX_AUTH_PERSONAL_ACCESS_TOKENS_PER_DAY_PERIOD:1d}
+    # MCP authorization server (OAuth 2.1 code + PKCE) that hands an MCP client a personal access token
+    # after an admin consents in the member app. Off answers 503 on every /api/v1/oauth route and the
+    # /.well-known/oauth-authorization-server metadata; on needs personal-access-tokens.enabled and
+    # flowcortex.app.public-url (the issuer), or startup fails. Registration and token/revoke requests
+    # are limited per client IP (`register-per-ip`, `token-per-ip`; 429 with Retry-After), shared by
+    # every backend instance. `retention-interval` is how often spent codes and unused clients are
+    # purged. Env var + restart.
+    mcp-oauth:
+      enabled: ${FLOWCORTEX_AUTH_MCP_OAUTH_ENABLED:false}
+      register-per-ip:
+        capacity: ${FLOWCORTEX_AUTH_MCP_OAUTH_REGISTER_PER_IP_CAPACITY:10}
+        period: ${FLOWCORTEX_AUTH_MCP_OAUTH_REGISTER_PER_IP_PERIOD:1h}
+      token-per-ip:
+        capacity: ${FLOWCORTEX_AUTH_MCP_OAUTH_TOKEN_PER_IP_CAPACITY:30}
+        period: ${FLOWCORTEX_AUTH_MCP_OAUTH_TOKEN_PER_IP_PERIOD:1m}
+      retention-interval: ${FLOWCORTEX_AUTH_MCP_OAUTH_RETENTION_INTERVAL:1h}
+    # Every write (POST/PUT/PATCH/DELETE) made with a personal access token leaves one audit row (route,
+    # outcome, status, no query or body). `daily-write-limit` caps an owner's token writes per UTC day and
+    # `daily-workflow-create-limit` caps their workflow creations; 0 is off, a negative value stops
+    # startup, and the counts are soft under concurrency. A POST or PATCH with an `Idempotency-Key` runs
+    # once per owner and key for `idempotency-window` and its 2xx answer (up to `max-stored-response-body`)
+    # is replayed to retries; a request body over `max-keyed-request-body` or multipart is refused with a
+    # key; a reservation older than `idempotency-stale-after` is taken over. `retention` is how long
+    # call rows are kept. Env var + restart.
+    api-token-calls:
+      daily-write-limit: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WRITE_LIMIT:0}
+      daily-workflow-create-limit: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_DAILY_WORKFLOW_CREATE_LIMIT:0}
+      retention: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_RETENTION:90d}
+      idempotency-window: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_IDEMPOTENCY_WINDOW:24h}
+      idempotency-stale-after: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_IDEMPOTENCY_STALE_AFTER:5m}
+      max-keyed-request-body: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_MAX_KEYED_REQUEST_BODY:1MB}
+      max-stored-response-body: ${FLOWCORTEX_AUTH_API_TOKEN_CALLS_MAX_STORED_RESPONSE_BODY:256KB}
+    # A scheduled job deletes auth_event rows (they hold IPs and user agents) older than
+    # `audit-events`, refresh-token rows that expired or were revoked, reset-link rows that were
+    # used or expired, spent step-up proofs, sign-in challenges that were spent or expired, and revoked
+    # access tokens or ones expired longer ago than `audit-events`, every `interval`.
+    retention:
+      interval: ${FLOWCORTEX_AUTH_RETENTION_INTERVAL:1h}
+      audit-events: ${FLOWCORTEX_AUTH_AUDIT_RETENTION:90d}
+    # Two-factor sign-in (TOTP). The keyring seals the secrets: no `keys` entry here on purpose, the
+    # environment fills keys.k1 from FLOWCORTEX_AUTH_TOTP_KEYS_K1 (32 random bytes in base64, e.g.
+    # `openssl rand -base64 32`) and the dev profile supplies a fixed one; startup fails without a key.
+    # Console accounts (super admin and staff roles) must keep TOTP on while `admin-required` is true;
+    # false lifts that requirement for an incident and changes nothing else. `max-failed-attempts`
+    # (3-100) wrong codes lock the second factor for `lockout` (1-1440 minutes); a sign-in challenge
+    # lives `challenge-ttl` and dies after `challenge-max-wrong-codes` wrong codes.
+    totp:
+      current-key-id: ${FLOWCORTEX_AUTH_TOTP_CURRENT_KEY_ID:k1}
+      admin-required: ${FLOWCORTEX_AUTH_TOTP_ADMIN_REQUIRED:true}
+      max-failed-attempts: 10
+      lockout: 15m
+      challenge-ttl: 5m
+      challenge-max-wrong-codes: 5
+      issuer: Nodi
+  # Admin audit rows are kept; only their client address and user agent are cleared after
+  # `origin-retention`, checked every `retention-interval`.
+  admin-audit:
+    origin-retention: ${FLOWCORTEX_ADMIN_AUDIT_ORIGIN_RETENTION:365d}
+    retention-interval: ${FLOWCORTEX_ADMIN_AUDIT_RETENTION_INTERVAL:1h}
+    # An audit export matching more rows than this is refused (422) instead of cut short.
+    export-max-rows: ${FLOWCORTEX_ADMIN_AUDIT_EXPORT_MAX_ROWS:10000}
+  # Deleted trend templates are purged after `grace`, a pass taking at most `batch-size` of them.
+  # Grace must stay above the longest media URL lifetime plus the longest run that reads template media.
+  trend:
+    purge:
+      interval: ${FLOWCORTEX_TREND_PURGE_INTERVAL:15m}
+      grace: ${FLOWCORTEX_TREND_PURGE_GRACE:8d}
+      batch-size: ${FLOWCORTEX_TREND_PURGE_BATCH_SIZE:20}
+  # Password login throttle: each client IP gets `capacity` failed attempts per `period`, refilled
+  # gradually; over it answers 429 with Retry-After before the password is checked. Budgets are
+  # shared by every backend instance. The per-account lockout (5 failures, 15 minutes) is separate.
+  login:
+    failures-per-ip:
+      capacity: ${FLOWCORTEX_LOGIN_FAILURES_PER_IP_CAPACITY:20}
+      period: ${FLOWCORTEX_LOGIN_FAILURES_PER_IP_PERIOD:15m}
+  # Public intake for errors the web apps contain (POST /api/v1/client-errors, no token needed).
+  # Off answers 204 to everything without reading, limiting, logging or counting. Each client
+  # address gets `capacity` reports per `period`; over it answers 429 with Retry-After. Env var + restart.
+  client-errors:
+    enabled: ${FLOWCORTEX_CLIENT_ERRORS_ENABLED:true}
+    per-ip:
+      capacity: ${FLOWCORTEX_CLIENT_ERRORS_PER_IP_CAPACITY:10}
+      period: ${FLOWCORTEX_CLIENT_ERRORS_PER_IP_PERIOD:1m}
+  # Rate-limit budgets live in the database (table rate_limit_bucket) so every backend instance
+  # shares them. The store has its own small connection pool: a stalled store admits the request
+  # after `connection-timeout`, `lock-timeout` or `statement-timeout` instead of holding it. Full buckets are swept
+  # every `sweep-interval`.
+  rate-limit:
+    sweep-interval: ${FLOWCORTEX_RATE_LIMIT_SWEEP_INTERVAL:PT10M}
+    store:
+      max-pool-size: ${FLOWCORTEX_RATE_LIMIT_STORE_MAX_POOL_SIZE:8}
+      connection-timeout: ${FLOWCORTEX_RATE_LIMIT_STORE_CONNECTION_TIMEOUT:250ms}
+      lock-timeout: ${FLOWCORTEX_RATE_LIMIT_STORE_LOCK_TIMEOUT:200ms}
+      statement-timeout: ${FLOWCORTEX_RATE_LIMIT_STORE_STATEMENT_TIMEOUT:500ms}
   # Kill switch for the admin console's API (/api/v1/admin/**): off answers 503 there, after the
   # role checks; /api/v1/users is not affected. Env var + restart, like the workflow one below.
   admin:
     enabled: ${FLOWCORTEX_ADMIN_ENABLED:true}
+  authz:
+    rbac-mutations:
+      # false forces role and permission edits off; unset lets the super admin decide
+      enabled: ${FLOWCORTEX_AUTHZ_RBAC_MUTATIONS_ENABLED:}
   # Public self-registration. Accounts belong to the ADMIN named here, who lists and suspends them
   # under /api/v1/users; empty, unknown, not an ADMIN or not ACTIVE closes registration (403).
   # Each client IP and each email (trimmed, lower-cased) gets `capacity` attempts per `period`,
-  # refilled gradually; over it answers 429 with Retry-After. Limits are per backend instance.
+  # refilled gradually; over it answers 429 with Retry-After. Budgets are shared by every backend instance.
   registration:
     owner-email: ${FLOWCORTEX_REGISTRATION_OWNER_EMAIL:}
     per-ip:
@@ -162,6 +388,181 @@ flowcortex:
     per-email:
       capacity: ${FLOWCORTEX_REGISTRATION_PER_EMAIL_CAPACITY:3}
       period: ${FLOWCORTEX_REGISTRATION_PER_EMAIL_PERIOD:1h}
+  # Users CSV export (GET /api/v1/users/export): a filter matching more accounts than this is refused
+  # with 422 instead of producing a partial file. The file is built in memory, so raising it raises heap use.
+  users:
+    export:
+      max-rows: ${FLOWCORTEX_USERS_EXPORT_MAX_ROWS:10000}
+  # Phone verification by one-time code (/api/v1/me/phone/**): off answers 503 there. On needs an
+  # SMS sender (flowcortex.sms.sender below), or startup fails.
+  phone-verification:
+    enabled: ${FLOWCORTEX_PHONE_VERIFICATION_ENABLED:false}
+    # Send-code quotas, over the last 24 h unless noted; each refusal answers 429 with Retry-After.
+    # A member's sends and distinct numbers count "number already verified" answers too. The
+    # per-IP budget is shared by every backend instance; the rest are read from the database.
+    limits:
+      allowed-country-codes: ${FLOWCORTEX_PHONE_ALLOWED_COUNTRY_CODES:84}
+      user-sends-per-day: ${FLOWCORTEX_PHONE_USER_SENDS_PER_DAY:10}
+      user-numbers-per-day: ${FLOWCORTEX_PHONE_USER_NUMBERS_PER_DAY:3}
+      per-ip:
+        capacity: ${FLOWCORTEX_PHONE_PER_IP_CAPACITY:30}
+        period: ${FLOWCORTEX_PHONE_PER_IP_PERIOD:1h}
+      number-sends-per-day: ${FLOWCORTEX_PHONE_NUMBER_SENDS_PER_DAY:20}
+      global-sends-per-day: ${FLOWCORTEX_PHONE_GLOBAL_SENDS_PER_DAY:2000}
+    # A scheduled job deletes send attempts (they hold IPs) and outbox messages older than these.
+    retention:
+      interval: ${FLOWCORTEX_PHONE_RETENTION_INTERVAL:1h}
+      send-attempts: ${FLOWCORTEX_PHONE_SEND_ATTEMPT_RETENTION:30d}
+      sms-outbox: ${FLOWCORTEX_SMS_OUTBOX_RETENTION:7d}
+  # The phone wall: on refuses a signed-in member's requests until a phone number is verified
+  # (staff and super admins excepted). Needs phone verification on, or startup fails; env + restart.
+  phone-gate:
+    enabled: ${FLOWCORTEX_PHONE_GATE_ENABLED:false}
+  # Member account deletion: both values are runtime settings changed in the console Settings page;
+  # `enabled: false` here vetoes the switch whatever is stored, empty leaves it to the console.
+  account-deletion:
+    enabled: ${FLOWCORTEX_ACCOUNT_DELETION_ENABLED:}
+    grace-period-days: ${FLOWCORTEX_ACCOUNT_DELETION_GRACE_PERIOD_DAYS:30}
+  # HMAC key for phone_send_attempt.phone_hash; at least 32 bytes when phone verification is on.
+  phone:
+    hash-secret: ${FLOWCORTEX_PHONE_HASH_SECRET:}
+  # A missing or invalid keyring stops startup; each key is 32 random bytes in base64, set as FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_<ID>.
+  connectors:
+    encryption:
+      current: ${FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT:}
+    # Off means every Telegram route and send answers 503 and no request leaves for Telegram.
+    # api.telegram.org must also be on the egress proxy's allowlist.
+    telegram:
+      enabled: ${FLOWCORTEX_CONNECTORS_TELEGRAM_ENABLED:false}
+      api-base-url: https://api.telegram.org
+      read-timeout: 8s
+      send-timeout: 15s
+    # Off means every Google route and call answers 503 and no request leaves for Google (disconnect and the
+    # callback still answer). On needs the client and the redirect URI, or startup fails. *.googleapis.com must
+    # stay on the egress proxy's allowlist; drive.readonly is a restricted scope, so a public launch needs Google's
+    # app verification first.
+    google:
+      enabled: ${FLOWCORTEX_CONNECTORS_GOOGLE_ENABLED:false}
+      client-id: ${GOOGLE_CONNECTOR_CLIENT_ID:}
+      client-secret: ${GOOGLE_CONNECTOR_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_CONNECTOR_REDIRECT_URI:http://localhost:5173/api/v1/connectors/google/callback}
+      return-path: /integrations
+      read-timeout: 30s
+  # Where SMS go. Empty: nowhere. "outbox": the sms_outbox table, read in the admin console
+  # (/api/v1/admin/sms-outbox exists only then); development stacks only, nothing is delivered.
+  sms:
+    sender: ${FLOWCORTEX_SMS_SENDER:}
+    # "vietguys" selects the VietGuys SMS Brandname sender below and refuses startup unless the
+    # username, brandname, refresh-token seed, keyring and all three templates are set. The templates
+    # must match the texts registered for the brandname; the carrier refuses any other text. Both
+    # URLs leave through the egress proxy, which must allow their hosts.
+    vietguys:
+      sms-url: ${FLOWCORTEX_VIETGUYS_SMS_URL:https://cloudsms4.vietguys.biz:4438/api/index.php}
+      token-url: ${FLOWCORTEX_VIETGUYS_TOKEN_URL:https://api-v2.vietguys.biz:4438/token/v1/refresh}
+      username: ${FLOWCORTEX_VIETGUYS_SMS_USERNAME:}
+      brandname: ${FLOWCORTEX_VIETGUYS_SMS_BRANDNAME:}
+      refresh-token: ${FLOWCORTEX_VIETGUYS_SMS_REFRESH_TOKEN:}
+      # Keyring for the stored tokens: base64 of 32 random bytes per key id. k2 is the rotation slot.
+      keys:
+        k1: ${FLOWCORTEX_SMS_CREDENTIAL_KEYS_K1:}
+        k2: ${FLOWCORTEX_SMS_CREDENTIAL_KEYS_K2:}
+      current-key-id: ${FLOWCORTEX_SMS_CREDENTIAL_CURRENT_KEY_ID:k1}
+      templates:
+        otp: ${FLOWCORTEX_VIETGUYS_TEMPLATE_OTP:}
+        phone-changed: ${FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGED:}
+        phone-change-reverted: ${FLOWCORTEX_VIETGUYS_TEMPLATE_PHONE_CHANGE_REVERTED:}
+      connect-timeout: 5s
+      read-timeout: 10s
+  # Personal spaces: off means the session space answers 503; spaces are still provisioned at activation.
+  spaces:
+    enabled: ${FLOWCORTEX_SPACES_ENABLED:false}
+  # Trash: off means the routes answer 503 and the sweep and reminder passes do nothing; recording still works.
+  # An entry is purged retention after its delete; the reminder goes out reminder-lead before that.
+  trash:
+    enabled: ${FLOWCORTEX_TRASH_ENABLED:false}
+    retention: P30D
+    reminder-lead: P3D
+    sweep-interval: PT1H
+    reminder-interval: PT1H
+  # Uploaded Drive files never expire, so each personal space is capped (run-output items add no storage).
+  drive:
+    max-bytes-per-space: ${FLOWCORTEX_DRIVE_MAX_BYTES_PER_SPACE:5368709120}
+    max-items-per-space: ${FLOWCORTEX_DRIVE_MAX_ITEMS_PER_SPACE:1000}
+  # Member onboarding journey: off means no entry is offered and progress writes answer 409; the quiz routes keep working.
+  onboarding:
+    enabled: ${FLOWCORTEX_ONBOARDING_ENABLED:false}
+  # Run credits: off means no balance check at start, no debit or refund, no balance shown.
+  # Prices live in the rate_card and capability_pricing tables, not here. Every registered step type
+  # needs a capability_pricing row and an active rate_card row, or startup fails. To change a price,
+  # in one migration: UPDATE the key's open rate_card row SET effective_to = T, then INSERT the new
+  # open-ended row with effective_from = T.
+  credits:
+    enabled: ${FLOWCORTEX_CREDITS_ENABLED:false}
+  # Payments region gate: off places nobody, shadow only counts callers outside Vietnam,
+  # enforce refuses them on payment-opening handlers. The mode is the configured layer of the console
+  # setting payment.region_gate.mode: a value stored there wins. The refresh pace is for the registry download.
+  billing:
+    region-gate:
+      mode: ${FLOWCORTEX_BILLING_REGION_GATE_MODE:shadow}
+      refresh-interval: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL:PT24H}
+      refresh-initial-delay: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY:PT10M}
+    # MoMo: off until the merchant contract is signed. Enabling it fails startup on a missing credential or URL,
+    # a callback URL off the receiver route, or an empty or unreadable source allowlist.
+    momo:
+      enabled: ${FLOWCORTEX_BILLING_MOMO_ENABLED:false}
+      base-url: ${FLOWCORTEX_BILLING_MOMO_BASE_URL:https://test-payment.momo.vn}
+      partner-code: ${FLOWCORTEX_BILLING_MOMO_PARTNER_CODE:}
+      access-key: ${FLOWCORTEX_BILLING_MOMO_ACCESS_KEY:}
+      secret-key: ${FLOWCORTEX_BILLING_MOMO_SECRET_KEY:}
+      redirect-url: ${FLOWCORTEX_BILLING_MOMO_REDIRECT_URL:}
+      ipn-url: ${FLOWCORTEX_BILLING_MOMO_IPN_URL:}
+      offered-instruments: ${FLOWCORTEX_BILLING_MOMO_OFFERED_INSTRUMENTS:wallet}
+      callback-source-allowlist: ${FLOWCORTEX_BILLING_MOMO_CALLBACK_SOURCE_ALLOWLIST:}
+      circuit:
+        enabled: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED:true}
+        failure-threshold: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD:5}
+        open-duration: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION:PT30S}
+    # Applies accepted provider callbacks to payments; switched off, callbacks wait unapplied.
+    ledger:
+      apply:
+        enabled: ${FLOWCORTEX_BILLING_LEDGER_APPLY_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_LEDGER_APPLY_INTERVAL:PT5S}
+        batch-size: ${FLOWCORTEX_BILLING_LEDGER_APPLY_BATCH_SIZE:100}
+    # Asks the provider about payments whose callback never came (ageing) or that may be recorded wrongly (daily);
+    # switched off, a pass asks nothing and only the ageing pass still measures what is unresolved.
+    reconcile:
+      floor: ${FLOWCORTEX_BILLING_RECONCILE_FLOOR:PT15M}
+      ageing:
+        enabled: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_INTERVAL:PT5M}
+        batch-size: ${FLOWCORTEX_BILLING_RECONCILE_AGEING_BATCH_SIZE:50}
+      daily:
+        enabled: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_INTERVAL:PT10M}
+        batch-size: ${FLOWCORTEX_BILLING_RECONCILE_DAILY_BATCH_SIZE:50}
+    # Reports a plan ladder whose order disagrees with its prices, after startup and then every interval; never blocks.
+    catalogue:
+      check:
+        enabled: ${FLOWCORTEX_BILLING_CATALOGUE_CHECK_ENABLED:true}
+        interval: ${FLOWCORTEX_BILLING_CATALOGUE_CHECK_INTERVAL:PT24H}
+  # SSE (/api/v1/realtime/stream). Replay ring and max-streams-per-user are per instance;
+  # queue-max-length drops the oldest broker event; a full publish queue drops with a WARN.
+  # hub-threads are the module's own, not Boot's pools.
+  realtime:
+    heartbeat: 15s
+    recheck-interval: 60s
+    replay:
+      max-events: 1000
+      max-age: 120s
+    max-streams-per-user: 5
+    max-topics-per-stream: 8
+    queue-max-length: 10000
+    hub-threads: 2
+    publish:
+      queue-capacity: 1000
+  # In-app notifications: a member keeps their newest max-per-member; older ones are deleted on insert.
+  notifications:
+    max-per-member: 500
   # Kill switch gating POST
   # /api/v1/workflows/{id}/runs — off means new runs are refused (503), but
   # already-started/finished runs stay readable. Flip via the
@@ -170,10 +571,382 @@ flowcortex:
   # DB-backed live toggle.
   workflow:
     enabled: ${FLOWCORTEX_WORKFLOW_ENABLED:true}
+    # Member-initiated run cancellation: off answers 503 and the app hides the stop button.
+    cancel:
+      enabled: ${FLOWCORTEX_WORKFLOW_CANCEL_ENABLED:false}
+    # Workflow schedules: off answers 503 on every schedule route, as no timer fires a schedule yet.
+    schedules:
+      enabled: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:false}
     # A picked-up step must report within this window (a heartbeat every 30 s)
     # or the reaper closes it as lease_expired; the reaper runs every interval.
     lease-seconds: 120
     reaper-interval-ms: 30000
+    # The pass that refreshes the Explore trending and popular figures runs once per interval.
+    discovery:
+      stats-interval-ms: ${FLOWCORTEX_WORKFLOW_DISCOVERY_STATS_INTERVAL_MS:600000}
+      # A workflow joins another's similar list only when at least this many other members ran both, so no
+      # listed workflow can be traced back to fewer members. Below 1 is read as 1. Env var + restart.
+      similar-min-support: ${FLOWCORTEX_WORKFLOW_DISCOVERY_SIMILAR_MIN_SUPPORT:3}
+    # A review nobody decided within expire-after ends as `expired` and stops its run (REVIEW_EXPIRED);
+    # the sweep looks every sweep-interval-ms. Env var + restart.
+    review:
+      expire-after: ${FLOWCORTEX_REVIEW_EXPIRE_AFTER:7d}
+      sweep-interval-ms: 60000
+    qa-review:
+      # ON SENDS RUN CONTENT TO GEMINI: the step's instruction, the run input and the reviewed content
+      # (each cut to 8000 characters, no names or ids) leave for the provider to write the questions.
+      # Off: every QA review asks the standard questions. Env var + restart.
+      ai-questions:
+        enabled: ${FLOWCORTEX_QA_REVIEW_AI_QUESTIONS_ENABLED:false}
+      # A task still waiting for its questions this long after it opened gets the standard ones.
+      generating-timeout: 2m
+      # The model call runs on its own threads so it never starves the shared async pool. `size` run
+      # at once, `queue-capacity` wait; a task arriving with both full gets the standard questions at
+      # once.
+      pool:
+        size: 2
+        queue-capacity: 50
+    # A short reading (headline and highlights) of a table result, for workflows that ask for it.
+    run-insight:
+      # ON SENDS RUN CONTENT TO GEMINI: at most the first 60 rows and 20 columns of the final table, each
+      # cell cut to 300 characters (no names or ids), leave for the provider. Off: no insight is written
+      # whatever a workflow asks for. Env var + restart.
+      enabled: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:false}
+      # The model call runs on its own threads so it never starves the shared async pool. `size` run
+      # at once, `queue-capacity` wait; a run arriving with both full gets no insight.
+      pool:
+        size: 2
+        queue-capacity: 50
+    share:
+      # HMAC key for anonymous access-log dedupe; at least 32 bytes, startup fails without it.
+      accessor-hash-secret: ${FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET:}
+      # GET /api/v1/workflows/by-key/{key} without a token: each client address gets `capacity`
+      # reads per `period`, refilled gradually; over it answers 429 with Retry-After. A signed-in
+      # reader is not counted. Budgets are shared by every backend instance. Env var + restart.
+      rate-limit:
+        capacity: ${FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_CAPACITY:30}
+        period: ${FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_PERIOD:1m}
+    call:
+      # Longest a workflow.call step waits for its child run; past it the step fails run_timeout and the
+      # child is stopped. Covers a child of four media steps at their queue and run bounds.
+      max-runtime: ${FLOWCORTEX_WORKFLOW_CALL_MAX_RUNTIME:2h}
+    iterate:
+      # Most items of a provider-pool type (translate, tts) one iterate step runs at once, whatever its
+      # `concurrency`. Those items share flowcortex.dub.pool with every member's dub steps, and an item the
+      # full pool rejects fails provider_busy; 1 loads the pool no more than a single top-level step does.
+      # From 1 to flowcortex.dub.pool.size.
+      provider-concurrency: ${FLOWCORTEX_WORKFLOW_ITERATE_PROVIDER_CONCURRENCY:1}
+    # How often reviews of an uploaded workflow file that were never imported are deleted.
+    import-review:
+      purge-interval: ${FLOWCORTEX_WORKFLOW_IMPORT_REVIEW_PURGE_INTERVAL:PT15M}
+    # Batches of runs: rows start a few at a time. Off stops every batch where it stands, nothing is lost.
+    batch:
+      dispatch-enabled: ${FLOWCORTEX_WORKFLOW_BATCH_DISPATCH_ENABLED:true}
+      # Wait between dispatch ticks; a create, resume, cancel or retry dispatches at once.
+      dispatch-interval: ${FLOWCORTEX_WORKFLOW_BATCH_DISPATCH_INTERVAL:PT5S}
+      # How long one instance holds a batch before another may take it over; the order of lease-seconds.
+      lease: ${FLOWCORTEX_WORKFLOW_BATCH_LEASE:PT2M}
+      # Live batch rows (claimed or running) one member may have across all their batches.
+      max-live-rows-per-member: ${FLOWCORTEX_WORKFLOW_BATCH_MAX_LIVE_ROWS_PER_MEMBER:5}
+      # Live batch rows in the whole cluster: the provider step pool's 4 running + 4 queued.
+      max-live-rows: ${FLOWCORTEX_WORKFLOW_BATCH_MAX_LIVE_ROWS:8}
+  # Paid video-clip vendor jobs are recorded when the vendor accepts them, so a repeated identical
+  # ask picks the job up instead of paying again. resume-enabled off sends no attach candidates
+  # (every clip submits) while recording continues. Rows older than `retention` are deleted every
+  # cleanup interval. Env var + restart.
+  vendor-jobs:
+    resume-enabled: ${FLOWCORTEX_VENDOR_JOBS_RESUME_ENABLED:true}
+    cleanup:
+      enabled: ${FLOWCORTEX_VENDOR_JOBS_CLEANUP_ENABLED:true}
+      interval: ${FLOWCORTEX_VENDOR_JOBS_CLEANUP_INTERVAL:1h}
+    retention: ${FLOWCORTEX_VENDOR_JOBS_RETENTION:7d}
+  # Vietnamese dubbing: the translate and tts steps call Gemini. Off by default; the steps count as
+  # available only with the switch on AND a key — otherwise a dub run is refused (503 dub_disabled)
+  # and a run already past its start fails dub_disabled at its next dub step. Env var + restart,
+  # like the switches above. The key is never logged. The models, retries and timeouts live in
+  # flowcortex.llm.gemini.slots (dub-translate, dub-speech).
+  dub:
+    enabled: ${FLOWCORTEX_DUB_ENABLED:false}
+    # How fast a voice reads Vietnamese: a line may have floor(rate x slot seconds) characters.
+    chars-per-second: 13
+    # An unedited line expected to take longer than this multiple of its slot is reworded first.
+    shorten-above: 1.2
+    voices:
+      female: ${FLOWCORTEX_DUB_VOICE_FEMALE:Kore}
+      male: ${FLOWCORTEX_DUB_VOICE_MALE:Charon}
+    # The translate and tts steps hold a thread for as long as the provider takes (up to minutes
+    # in an outage), so they run on their own threads and never starve the shared async pool.
+    # `size` run at once, `queue-capacity` wait; a step arriving with both full fails
+    # provider_busy at once, and a waiting step's queue deadline covers the rounds ahead of it.
+    pool:
+      size: 4
+      queue-capacity: 4
+  # Registering a run's assets makes object-store calls, so it runs on its own threads and never
+  # holds the shared async pool that advances runs; a hand-off finding both full waits for the sweep.
+  asset:
+    registration:
+      sweep-interval: 120s
+      pool:
+        size: 2
+        queue-capacity: 20
+  # Ad Video is opt-in outside development. Turning it off blocks only new
+  # Ad Video runs; existing runs remain readable and continue advancing.
+  ad-video:
+    enabled: ${FLOWCORTEX_AD_VIDEO_ENABLED:false}
+    parallel-clips-enabled: ${AD_VIDEO_PARALLEL_CLIPS_ENABLED:false}
+  # Region block and daily run limit for clip steps; applies only while the provider is h3 (the worker's
+  # own VIDEO_PROVIDER). A blank blocked-countries keeps the built-in list; a daily-runs of 0 turns the limit off;
+  # without a geoip-db-path file no region is blocked.
+  clip-guard:
+    provider: ${VIDEO_PROVIDER:fixture}
+    blocked-countries: ${FLOWCORTEX_CLIP_GUARD_BLOCKED_COUNTRIES:}
+    daily-runs: ${FLOWCORTEX_CLIP_GUARD_DAILY_RUNS:5}
+    geoip-db-path: ${FLOWCORTEX_GEOIP_DB_PATH:}
+  # Hosted language model (Gemini API). An empty api-key still boots; every model call then fails
+  # and logs a config error. read-timeout bounds each request; answer-timeout bounds one whole
+  # answer.
+  llm:
+    # Image providers. An empty key leaves its provider unconfigured: a call fails NOT_CONFIGURED
+    # without a request. The Gemini image models use the Gemini key below.
+    fal:
+      api-key: ${FAL_KEY:}
+    ideogram:
+      api-key: ${IDEOGRAM_API_KEY:}
+    image:
+      deadline: 600s
+    # Self-hosted image server (infra/image-server). Blank base URL = provider unconfigured, no request.
+    # https, or http only for an internal host. The timeout is per call (a Colab T4 is slow).
+    selfhost-image:
+      base-url: ${SELFHOST_IMAGE_BASE_URL:}
+      timeout: ${SELFHOST_IMAGE_TIMEOUT:180s}
+    text:
+      default-model: ${FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL:gemini-3.8-flash}
+      estimate-input-tokens: ${FLOWCORTEX_LLM_TEXT_ESTIMATE_INPUT_TOKENS:1000}
+      estimate-output-tokens: ${FLOWCORTEX_LLM_TEXT_ESTIMATE_OUTPUT_TOKENS:500}
+    # The in-memory capability and model snapshot reloads after each admin write on the same instance
+    # and every refresh-interval, so another instance reads a write within one interval.
+    catalog:
+      refresh-interval: ${FLOWCORTEX_LLM_CATALOG_REFRESH_INTERVAL:PT10S}
+    # BytePlus ModelArk for slot calls. Off while the key is empty: a slot that lists an Ark model
+    # (ids starting seed, dola, deepseek or glm) runs on its other models; no shipped slot lists one.
+    ark:
+      api-key: ${ARK_API_KEY:}
+      base-url: ${ARK_BASE_URL:https://ark.ap-southeast.bytepluses.com/api/v3}
+      # Ark model ids that validate a strict response schema; any other Ark model gets a non-strict one.
+      strict-schema-models: ${ARK_STRICT_SCHEMA_MODELS:}
+    # Ollama for slot calls, chosen by an ollama/ prefix on a slot model id (for example ollama/qwen2.5:3b).
+    # Off while the base URL is empty: such a model is left out of every call. No key; speech never uses it.
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:}
+      # How long one llm.text call waits for an Ollama answer; keep it under flowcortex.llm.text.max-runtime.
+      text-timeout: ${OLLAMA_TEXT_TIMEOUT:110s}
+    # Text embeddings for CV job recommendations. A model starting ollama/ (for example ollama/bge-m3, after
+    # `ollama pull bge-m3`) embeds on the Ollama server above, any other on Gemini (needs GEMINI_API_KEY).
+    # Each stored job vector records its model; after a switch, vectors of the old model are not used and the
+    # job-feed sync re-embeds them. Recalibrate flowcortex.cvcheck.semantic-match-threshold for a new model.
+    embedding:
+      model: ${FLOWCORTEX_EMBEDDING_MODEL:gemini-embedding-001}
+      # How long one Ollama embedding call waits; a CPU-hosted model loads slowly on its first call.
+      timeout: ${FLOWCORTEX_EMBEDDING_TIMEOUT:60s}
+      # Ollama only: each text is cut to max-chars, and one request carries at most batch-size texts.
+      max-chars: 2000
+      batch-size: 16
+    # The self-hosted TTS service (infra/tts, VieNeu-TTS) for speech slots, chosen by a tts/ prefix on a slot
+    # model id (for example tts/vieneu-v3-turbo in dub-speech). Off while the base URL is empty. No key; it
+    # never serves JSON. timeout bounds one speech request: keep the slot's call-timeout at least as long.
+    # Text longer than max-chars-per-request is voiced in parts (split at the dub pause marker), one request
+    # and one timeout each, so a long video stays under the service's input cap and the CPU's speed.
+    tts:
+      base-url: ${TTS_BASE_URL:}
+      timeout: ${TTS_TIMEOUT:60s}
+      max-chars-per-request: ${TTS_MAX_CHARS_PER_REQUEST:1000}
+    # Shared model cooldown: a model that fails failure-threshold times within failure-window is skipped
+    # by every instance for duration. One shared store read per call, bounded to store-timeout; any
+    # store trouble counts as not cooling. LLM_COOLDOWN_ENABLED=false switches it off.
+    cooldown:
+      enabled: ${LLM_COOLDOWN_ENABLED:true}
+      failure-threshold: 3
+      failure-window: 5s
+      duration: 60s
+      store-timeout: 250ms
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+      connect-timeout: ${GEMINI_CONNECT_TIMEOUT:5s}
+      read-timeout: ${GEMINI_READ_TIMEOUT:20s}
+      answer-timeout: ${GEMINI_ANSWER_TIMEOUT:20s}
+      # Content-safety threshold sent with every slot JSON call: BLOCK_LOW_AND_ABOVE,
+      # BLOCK_MEDIUM_AND_ABOVE, BLOCK_ONLY_HIGH, BLOCK_NONE or OFF. A slot's own value overrides it.
+      safety-threshold: ${GEMINI_SAFETY_THRESHOLD:BLOCK_MEDIUM_AND_ABOVE}
+      # Model chains by purpose. Per model: attempts, the waits between them and how long one call
+      # may take; the models are tried in order, the later one is the fallback. The dub steps' max
+      # run times are derived from these. A model switched off in the admin registry is skipped.
+      # A slot may set reask-unparseable: true to ask once more when an answer is not JSON after local
+      # repair; that adds one call-timeout to the slot's worst case, so none of these set it.
+      slots:
+        dub-translate:
+          models: ${FLOWCORTEX_DUB_TRANSLATE_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
+          attempts: 3
+          retry-waits: 10s,30s
+          call-timeout: ${FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:60s}
+          # Quoted: unquoted off/OFF load as the boolean false.
+          thinking: "off"
+          # Mature dialogue in a member's film must not end a paid dub run.
+          safety-threshold: "OFF"
+        # The Help Center assistant: one attempt per model so both fit the 20s answer-timeout.
+        support-assistant:
+          models: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:gemini-3.5-flash-lite,gemini-3.8-flash}
+          attempts: 1
+          retry-waits:
+          call-timeout: ${FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:9s}
+          thinking: "off"
+        image-inspection:
+          models: gemini-3.5-flash-lite
+          attempts: 1
+          retry-waits:
+          call-timeout: 6s
+          thinking: "off"
+        dub-speech:
+          models: ${FLOWCORTEX_DUB_SPEECH_MODELS:gemini-3.8-flash-tts,gemini-3.8-flash-lite-tts}
+          attempts: 3
+          retry-waits: 10s,30s
+          call-timeout: ${FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:60s}
+        # A CV evaluation; its worst case (about 124 s) stays under the 150 s proxy read timeout.
+        cv-check:
+          models: ${FLOWCORTEX_CV_CHECK_MODELS:gemini-3.5-flash-lite,gemini-3.8-flash}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:30s}
+        # Ranking job postings for a CV: one attempt, so with the job feed's 30 s budget the recommendation
+        # endpoint's worst case (about 60 s) stays well under the 150 s proxy read timeout. A failed
+        # ranking falls back to the keyword order.
+        cv-rank:
+          models: ${FLOWCORTEX_CV_RANK_MODEL:gemini-3.5-flash-lite}
+          attempts: 1
+          retry-waits:
+          call-timeout: ${FLOWCORTEX_CV_RANK_CALL_TIMEOUT:20s}
+          thinking: "off"
+        # Questions for a QA review; its worst case (about 42 s) stays under qa-review.generating-timeout.
+        qa-questions:
+          models: ${FLOWCORTEX_QA_QUESTIONS_MODELS:gemini-3.5-flash-lite}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_QA_QUESTIONS_CALL_TIMEOUT:20s}
+        # The insight of a table result; the same values as qa-questions, nothing waits on it.
+        run-insight:
+          models: ${FLOWCORTEX_RUN_INSIGHT_MODELS:gemini-3.5-flash-lite}
+          attempts: 2
+          retry-waits: 2s
+          call-timeout: ${FLOWCORTEX_RUN_INSIGHT_CALL_TIMEOUT:20s}
+        # The chat's memory learning call. Its worst case (2 models x (2 attempts x 20s + 5s) = 90s) sets the
+        # floor of flowcortex.chat.memory.lease, which must be at least twice that.
+        chat-memory:
+          models: ${FLOWCORTEX_CHAT_MEMORY_MODELS:gemini-3.8-flash,gemini-3.5-flash-lite}
+          attempts: 2
+          retry-waits: 5s
+          call-timeout: ${FLOWCORTEX_CHAT_MEMORY_CALL_TIMEOUT:20s}
+          thinking: "off"
+  # CV checker. Off answers both endpoints with 503 before any model, job feed or charge is touched; the
+  # limits are per member, and each call is also charged in credits (evaluate_cv, recommend_jobs).
+  cvcheck:
+    enabled: ${FLOWCORTEX_CV_CHECK_ENABLED:true}
+    member-per-minute: ${FLOWCORTEX_CV_CHECK_PER_MINUTE:6}
+    check-per-day: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:20}
+    jobs-per-day: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:40}
+    translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
+    job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
+    # The semantic score (cosine) a posting needs to count as a strong match; at least three strong matches
+    # serve the semantic pool, else the role's postings are used. 0.65 is tuned for gemini-embedding-001.
+    semantic-match-threshold: ${FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:0.65}
+    # How long one role's embedding, and the sync's re-embed pass of stored postings, may take. A CPU-hosted
+    # Ollama model is slower than Gemini: raise it (for example 120s). The job's lease grows with it.
+    embed-budget: ${FLOWCORTEX_CVCHECK_EMBED_BUDGET:15s}
+    serpapi-api-key: ${SERPAPI_API_KEY:}
+    jsearch-api-key: ${JSEARCH_API_KEY:}
+  # Help Center. Off: no help button, member and guest support routes answer 503 (admin routes stay
+  # up). The assistant switch and the four daily limits below are configured here and changed at
+  # runtime in the console Settings page; FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED=false keeps the
+  # assistant off whatever is stored. The Help Center switch itself needs a restart.
+  support:
+    enabled: ${FLOWCORTEX_SUPPORT_ENABLED:false}
+    # Shown to guests and suspended members; empty shows no contact line.
+    contact-email: ${FLOWCORTEX_SUPPORT_CONTACT_EMAIL:}
+    assistant:
+      enabled: ${FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED:false}
+      # HMAC key for guest session ids and network addresses; at least 32 bytes while the assistant is on.
+      hash-secret: ${FLOWCORTEX_SUPPORT_HASH_SECRET:}
+      # Questions per day over everyone; reaching it pauses the assistant until 00:00 Asia/Ho_Chi_Minh.
+      daily-ceiling: ${FLOWCORTEX_SUPPORT_ASSISTANT_DAILY_CEILING:2000}
+      member-daily-quota: ${FLOWCORTEX_SUPPORT_MEMBER_DAILY_QUOTA:50}
+      guest-daily-quota: ${FLOWCORTEX_SUPPORT_GUEST_DAILY_QUOTA:10}
+      guest-network-daily-quota: ${FLOWCORTEX_SUPPORT_GUEST_NETWORK_DAILY_QUOTA:100}
+    # Request lifecycle: the three switches and three numbers below are configured here and changed at
+    # runtime in the console Settings page; a switch set to false here stays off whatever is stored.
+    lifecycle:
+      auto-close-enabled: ${FLOWCORTEX_SUPPORT_AUTO_CLOSE_ENABLED:true}
+      # Days after the member first opens a resolution before it closes (1-90).
+      auto-close-resolved-days: ${FLOWCORTEX_SUPPORT_AUTO_CLOSE_RESOLVED_DAYS:7}
+      reply-mail-enabled: ${FLOWCORTEX_SUPPORT_REPLY_MAIL_ENABLED:true}
+      # Minutes replies to one request are gathered into a single mail; 0 mails after the next sweep (0-1440).
+      reply-mail-window-minutes: ${FLOWCORTEX_SUPPORT_REPLY_MAIL_WINDOW_MINUTES:0}
+      retention-enabled: ${FLOWCORTEX_SUPPORT_RETENTION_ENABLED:true}
+      # Months a closed request is kept after its last activity (6-120).
+      retention-closed-request-months: ${FLOWCORTEX_SUPPORT_RETENTION_CLOSED_REQUEST_MONTHS:24}
+    # Response deadline of an admin inbox request: the alert switch and four numbers below are configured
+    # here and changed at runtime in the console Settings page; alerts set to false here stay off whatever
+    # is stored. A warning must be below its limit or startup fails.
+    sla:
+      alerts-enabled: ${FLOWCORTEX_SUPPORT_SLA_ALERTS_ENABLED:true}
+      # Hours a new request may wait for a first response before it is overdue (1-720).
+      new-hours: ${FLOWCORTEX_SUPPORT_SLA_NEW_HOURS:24}
+      # Hours of waiting after which a new request is due soon; below new-hours (1-720).
+      new-warn-hours: ${FLOWCORTEX_SUPPORT_SLA_NEW_WARN_HOURS:20}
+      # Days an in-progress request may sit without activity before it is overdue (1-90).
+      in-progress-days: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_DAYS:3}
+      # Days of inactivity after which an in-progress request is due soon; below in-progress-days (1-90).
+      in-progress-warn-days: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_WARN_DAYS:2}
+      # Pace of the sweep that raises the due-soon and overdue alerts.
+      sweep-interval: PT5M
+    # Pace of the reply-mail sweep and the closed-request purge; not under support.retention, whose
+    # interval paces the auto-close and assistant retention jobs.
+    reply-mail:
+      sweep-interval: PT1M
+    request-retention:
+      interval: PT6H
+  # Main chat. Off: the page is hidden by the features flag. The console's chat switch gates sends on top
+  # of it. Restart to apply. Limits count member messages; the sweeper fails a turn still running
+  # sweep-grace after turn-timeout. A model written ollama/<tag> streams from the local Ollama (needs
+  # OLLAMA_BASE_URL, no Gemini key); on CPU raise turn-timeout, for example to 300s.
+  chat:
+    enabled: ${FLOWCORTEX_CHAT_ENABLED:false}
+    model: ${FLOWCORTEX_CHAT_MODEL:gemini-3.5-flash}
+    quota:
+      member-per-day: ${FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA:100}
+      global-per-day: ${FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA:5000}
+      per-minute: ${FLOWCORTEX_CHAT_PER_MINUTE:10}
+    turn-timeout: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:90s}
+    sweep-grace: ${FLOWCORTEX_CHAT_SWEEP_GRACE:30s}
+    max-tool-rounds: ${FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS:4}
+    turn-threads: ${FLOWCORTEX_CHAT_TURN_THREADS:8}
+    turn-queue: ${FLOWCORTEX_CHAT_TURN_QUEUE:32}
+    # One answer's token cap. The provider counts the model's thinking tokens inside it, so the thinking
+    # budget is the share thinking may use and must stay below it.
+    max-output-tokens: ${FLOWCORTEX_CHAT_MAX_OUTPUT_TOKENS:8192}
+    thinking-budget: ${FLOWCORTEX_CHAT_THINKING_BUDGET:1024}
+    # Conversation history. max-folders is the most folders one member holds; the sidebar reads them all.
+    history:
+      max-folders: ${FLOWCORTEX_CHAT_MAX_FOLDERS:100}
+    # What Nodi remembers about a member. Off: nothing is learned and nothing is added to answers. A
+    # conversation is learned from debounce after its first ended turn; lease is how long a claimed pass
+    # holds its conversation and must be at least twice the chat-memory slot's worst case (llm.gemini.slots).
+    memory:
+      enabled: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:false}
+      debounce: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:5m}
+      lease: ${FLOWCORTEX_CHAT_MEMORY_LEASE:5m}
+      poll: ${FLOWCORTEX_CHAT_MEMORY_POLL:30s}
+      workers: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:2}
+      max-facts: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:100}
+      facts-per-turn: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:50}
   # Media engine: the one home of every media timeout and limit (MediaProperties
   # has no code defaults). The kill switch works like the workflow one above —
   # env var + restart. S3_* is provider-neutral, so another S3-compatible store
@@ -185,13 +958,63 @@ flowcortex:
     max-runtime:
       probe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_PROBE:5m}
       extract_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_EXTRACT_AUDIO:10m}
+      align_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_ALIGN_AUDIO:10m}
+      render_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_RENDER_VIDEO:5m}
+      separate_audio: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO:15m}
+      fetch_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FETCH_VIDEO:10m}
+      compose_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_DUB:15m}
+      inspect: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_INSPECT:10m}
+      contact_sheet: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONTACT_SHEET:10m}
+      detect_shots: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DETECT_SHOTS:10m}
+      still: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_STILL:15m}
+      flip: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_FLIP:15m}
+      reframe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_REFRAME:15m}
+      derive: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_DERIVE:15m}
+      grade_match: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_GRADE_MATCH:15m}
+      concat_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:15m}
+      caption_burn: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:15m}
+      clean_overlay: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:10m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
+    # The provider runtime runs on the same ack deadline, so its ceilings are checked against
+    # consumer-timeout too. Both are queue arguments fixed once the queue exists: changing
+    # consumer-timeout needs provider.jobs and provider.video.jobs deleted (LOCAL_SETUP.md §3).
+    # Script, storyboard and speech jobs (provider.jobs):
+    provider-max-runtime: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:2m}
+    provider-queue-timeout: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:5m}
+    # Video clips (provider.video.jobs): a clip polls its vendor for up to 8 minutes, and a third
+    # concurrent clip waits for one of the two video workers to finish.
+    provider-video-max-runtime: ${FLOWCORTEX_MEDIA_PROVIDER_VIDEO_MAX_RUNTIME:10m}
+    provider-video-queue-timeout: ${FLOWCORTEX_MEDIA_PROVIDER_VIDEO_QUEUE_TIMEOUT:15m}
     presign-ttl: 15m
+    # Video editor limits (EditorLimitProperties). An admin value from the console Settings page
+    # overrides these; a value outside its bounds fails startup naming the key.
+    editor:
+      project-max-versions: ${FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_VERSIONS:50}
+      project-max-bytes: ${FLOWCORTEX_MEDIA_EDITOR_PROJECT_MAX_BYTES:2000000}
+      batch-max-items: ${FLOWCORTEX_MEDIA_EDITOR_BATCH_MAX_ITEMS:4}
+      take-check-daily-max: ${FLOWCORTEX_MEDIA_EDITOR_TAKE_CHECK_DAILY_MAX:14}
+      stems-max-duration-sec: ${FLOWCORTEX_MEDIA_EDITOR_STEMS_MAX_DURATION_SEC:600}
+      speakers-max-duration-sec: ${FLOWCORTEX_MEDIA_EDITOR_SPEAKERS_MAX_DURATION_SEC:600}
+      derive-max-duration-sec: ${FLOWCORTEX_MEDIA_EDITOR_DERIVE_MAX_DURATION_SEC:600}
+      beats-max-duration-sec: ${FLOWCORTEX_MEDIA_EDITOR_BEATS_MAX_DURATION_SEC:600}
+      audio-tools-max-duration-sec: ${FLOWCORTEX_MEDIA_EDITOR_AUDIO_TOOLS_MAX_DURATION_SEC:3600}
     upload:
-      max-bytes: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES:524288000}
+      # Per-kind size caps; the kind comes from the file's canonical MIME type. The video cap
+      # still honours FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES, its name before per-kind caps.
+      max-video-bytes: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_VIDEO_BYTES:${FLOWCORTEX_MEDIA_UPLOAD_MAX_BYTES:524288000}}
+      max-audio-bytes: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_AUDIO_BYTES:104857600}
+      max-image-bytes: ${FLOWCORTEX_MEDIA_UPLOAD_MAX_IMAGE_BYTES:10485760}
+      # On: an upload whose first bytes do not match its declared kind is refused. The caps apply
+      # either way.
+      content-check:
+        enabled: ${FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED:true}
       # Each extension must map to a canonical MIME type in MediaProperties, or startup fails.
+      # `extensions` is the audio/video allowlist (the only types a media capability takes as
+      # input); `product-image-extensions` is the image allowlist (product-video feature). Neither
+      # may be empty: an empty list fails startup, so leave the env var unset to keep the default.
       extensions: ${FLOWCORTEX_MEDIA_UPLOAD_EXTENSIONS:mp4,mov,webm,mkv,m4a,mp3,wav}
+      product-image-extensions: ${FLOWCORTEX_MEDIA_UPLOAD_PRODUCT_IMAGE_EXTENSIONS:jpg,jpeg,png,webp}
       url-ttl: 15m
     s3:
       endpoint: ${S3_ENDPOINT:}
@@ -203,7 +1026,10 @@ flowcortex:
       bucket: ${S3_BUCKET:flowcortex-media}
       access-key: ${S3_ACCESS_KEY:}
       secret-key: ${S3_SECRET_KEY:}
-      # Bound every call the API itself makes to the store, retries included, so a store that
-      # accepts the connection and never answers cannot hold a request or a health check.
+    # Bound every call the API itself makes to the store, retries included, so a store that
+    # accepts the connection and never answers cannot hold a request or a health check.
       api-call-timeout: 5s
       api-call-attempt-timeout: 2s
+      # Except a run-input copy: server-side, but it grows with the file (up to max-video-bytes),
+      # so it has its own bound for the call and each attempt. It runs before any run transaction.
+      copy-timeout: 2m

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.flowcortex.media.api.MediaJobCompleted;
@@ -12,6 +13,7 @@ import com.flowcortex.media.api.MediaJobProgressed;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaProgress;
 import com.flowcortex.media.api.MediaResult;
+import com.flowcortex.media.api.VendorWait;
 import com.flowcortex.media.application.MediaInbound;
 import com.flowcortex.media.application.MediaProperties;
 import jakarta.validation.Validation;
@@ -41,14 +43,34 @@ import org.springframework.context.ApplicationEventPublisher;
 class MediaResultListenerTest {
 
     private static final MediaProperties PROPERTIES = new MediaProperties(true, Duration.ofMinutes(30),
-            Map.of(
-                "probe", Duration.ofMinutes(5),
-                "extract_audio", Duration.ofMinutes(10)),
-            Duration.ofMinutes(20), Duration.ofMinutes(15),
-            new MediaProperties.Upload(524_288_000L, List.of("mp4"), Duration.ofMinutes(15)),
+            Map.ofEntries(
+                Map.entry("probe", Duration.ofMinutes(5)),
+                Map.entry("extract_audio", Duration.ofMinutes(10)),
+                Map.entry("align_audio", Duration.ofMinutes(10)),
+                Map.entry("render_video", Duration.ofMinutes(10)),
+                Map.entry("separate_audio", Duration.ofMinutes(15)),
+                Map.entry("fetch_video", Duration.ofMinutes(10)),
+                Map.entry("compose_dub", Duration.ofMinutes(15)),
+                Map.entry("inspect", Duration.ofMinutes(10)),
+                Map.entry("contact_sheet", Duration.ofMinutes(10)),
+                Map.entry("detect_shots", Duration.ofMinutes(10)),
+                Map.entry("still", Duration.ofMinutes(15)),
+                Map.entry("flip", Duration.ofMinutes(15)),
+                Map.entry("reframe", Duration.ofMinutes(15)),
+                Map.entry("derive", Duration.ofMinutes(15)),
+                Map.entry("grade_match", Duration.ofMinutes(15)),
+                Map.entry("concat_video", Duration.ofMinutes(15)),
+                Map.entry("caption_burn", Duration.ofMinutes(15)),
+                Map.entry("clean_overlay", Duration.ofMinutes(10))),
+            Duration.ofMinutes(20),
+            Duration.ofMinutes(2), Duration.ofMinutes(5),
+            Duration.ofMinutes(10), Duration.ofMinutes(15),
+            Duration.ofMinutes(15),
+            new MediaProperties.Upload(524_288_000L, 104_857_600L, 10_485_760L, List.of("mp4"), List.of("jpg"),
+                    Duration.ofMinutes(15), new MediaProperties.Upload.ContentCheck(true)),
             new MediaProperties.S3("http://minio:9000", "http://localhost:9000", "us-east-1", true,
                     "flowcortex-uploads", "flowcortex-media", "backend-key", "backend-secret-value",
-                    Duration.ofSeconds(5), Duration.ofSeconds(2)));
+                    Duration.ofSeconds(5), Duration.ofSeconds(2), Duration.ofMinutes(2)));
 
     private final ValidatorFactory validation = Validation.buildDefaultValidatorFactory();
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
@@ -177,5 +199,40 @@ class MediaResultListenerTest {
         verify(events).publishEvent(event.capture());
         assertThat(event.getValue().progress().kind()).isEqualTo(MediaProgress.Kind.HEARTBEAT);
         assertThat(event.getValue().progress().percent()).isEqualTo(40);
+    }
+
+    private String heartbeat(String extra) {
+        return "{\"schemaVersion\":\"1\",\"jobId\":\"" + jobId + "\",\"runId\":\"" + runId + "\","
+                + "\"attempt\":1,\"deliveryCount\":0,\"kind\":\"heartbeat\","
+                + "\"at\":\"2026-09-30T10:00:00Z\"" + extra + "}";
+    }
+
+    @Test
+    void aHeartbeatWithAVendorWaitParsesAndOneWithoutStillDoes() {
+        progress.onProgress(message(heartbeat(",\"vendorWait\":{\"phase\":\"starting_machine\","
+                + "\"etaMinSeconds\":420,\"etaMaxSeconds\":660}")));
+        progress.onProgress(message(heartbeat("")));
+
+        ArgumentCaptor<MediaJobProgressed> event = ArgumentCaptor.forClass(MediaJobProgressed.class);
+        verify(events, times(2)).publishEvent(event.capture());
+        VendorWait wait = event.getAllValues().get(0).progress().vendorWait();
+        assertThat(wait.phase()).isEqualTo(VendorWait.Phase.STARTING_MACHINE);
+        assertThat(wait.queuePosition()).isNull();
+        assertThat(wait.etaMinSeconds()).isEqualTo(420);
+        assertThat(wait.etaMaxSeconds()).isEqualTo(660);
+        assertThat(event.getAllValues().get(1).progress().vendorWait()).isNull();
+    }
+
+    @Test
+    void theInboundParserIsStrictSoAVendorWaitWithAnUnknownFieldOrOnAStartedMessageIsRejected() {
+        assertThatThrownBy(() -> progress.onProgress(message(heartbeat(
+                ",\"vendorWait\":{\"phase\":\"in_queue\",\"surprise\":1}"))))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        assertThatThrownBy(() -> progress.onProgress(message(heartbeat(",\"vendorWait\":{\"phase\":\"nope\"}"))))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        String started = heartbeat(",\"vendorWait\":{\"phase\":\"in_queue\"}").replace("heartbeat", "started");
+        assertThatThrownBy(() -> progress.onProgress(message(started)))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        verify(events, never()).publishEvent(any(MediaJobProgressed.class));
     }
 }

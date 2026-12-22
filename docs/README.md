@@ -1,0 +1,34 @@
+# Tài liệu Flow-Cortex
+
+Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và phạm vi, [Kiến trúc](ARCHITECTURE.md) để theo dõi cách các thành phần phối hợp, [ERD](ERD.md) để tra cứu dữ liệu và [ADR](ADR.md) để đọc lý do của các quyết định thiết kế. Hợp đồng HTTP nằm trong [OpenAPI](openapi.yaml). Xem [Kiểm thử](TESTING.md) để chạy test và lấy bằng chứng cho báo cáo.
+
+## Đặc tả trong đợt đầu
+
+- [Tài khoản và xác thực](features/accounts/README.md) — có mã triển khai và test. Đặc tả gồm luồng người dùng và admin.
+- [Thanh toán, thông báo, tích hợp và tài liệu](features/account-system/README.md) — điều hướng, dữ liệu hiện có và kiểm thử giao diện thành viên.
+- [Tạo video quảng cáo](features/product-video/README.md) — có định nghĩa workflow và test tích hợp.
+- [Dịch video tiếng Trung](features/video-translation/README.md) — có các bước dịch và lồng tiếng trong mã nguồn. Phạm vi ghép bước và cấu hình chạy được ghi trong đặc tả.
+- [Trình soạn quy trình](features/workflow-builder/README.md) — lát soạn theo danh sách đã có mã và test frontend. Các lát canvas, biểu mẫu theo schema và xuất bản là dự kiến.
+- [Check CV](features/check-cv/README.md) — dự kiến. Tài liệu gồm đặc tả, thiết kế, kiểm thử và thực nghiệm NLP.
+- [Lưu và sao chép workflow](features/workflow-bookmark-fork/README.md) — đã gắn vào giao diện: nút lưu trên thẻ, danh sách và đầu trang chi tiết workflow, bộ lọc Đã lưu, nút Sao chép (`ForkButton`) và liên kết "Forked from" trong vùng đầu trang.
+- [Phiên bản workflow](features/workflow-versions/README.md) — bảng phiên bản (`VersionsPanel`: xem, lưu, khôi phục, sửa nóng, so sánh, đặt bản phát hành, ghim) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`VersionsSlot`).
+- **Lượt chạy & Vận hành** — tại `/runs`, thành viên xem kết quả, lọc, gắn sao, đổi tên, xóa lượt đã kết thúc và xuất CSV. Tab **Cần duyệt** lọc theo `waiting_approval` và làm mới số lượt chờ mỗi 15 giây khi có lượt chờ, mỗi 60 giây khi chưa có lượt chờ hoặc số đếm. Tỉ lệ thành công là `completed / runs` từ cùng phản hồi `GET /api/v1/runs/usage-summary`. Cả hai số tính cả lượt đã xóa mềm trong khoảng thời gian đã chọn. [Kiểm thử nhịp làm mới](../frontend/src/features/runHistory/RunHistoryPage.test.tsx#L201) · [Kiểm thử tỉ lệ thành công](../frontend/src/features/runHistory/RunHistoryPage.test.tsx#L178) · [Kiểm thử menu bằng bàn phím](../frontend/src/features/runHistory/RunHistoryPage.test.tsx#L396) · [Kiểm thử lượt đã xóa](../backend/boot/app/src/test/java/com/flowcortex/app/workflow/RunHistoryEndpointsIT.java#L287).
+- [Lịch chạy workflow](features/workflow-schedules/README.md) — tab **Lịch chạy** mở `/runs/schedules` khi cờ `schedules` bật. Bảng đặt lịch của từng workflow (`SchedulePanel`: hằng ngày, hằng tuần, hằng tháng, tạm dừng, chạy ngay, lịch sử) nằm trong trang chi tiết workflow, sau biểu mẫu bắt đầu (`ScheduleSlot`).
+- [Chạy hàng loạt](features/batch-runs/README.md) — đã gắn vào giao diện: danh sách có bộ lọc workflow và trạng thái, trang chi tiết đọc lại mỗi 5 giây, tạm dừng, hủy và chạy lại dòng thất bại một lần. Hộp thoại bắt đầu chạy hàng loạt (`BatchStartDialog`: dán dòng hoặc tải tệp, tối đa 500 dòng, 1 đến 10 lượt chạy cùng lúc, 5 lượt chưa xong) đã gắn vào trang chi tiết workflow trong vùng sau biểu mẫu bắt đầu (`BatchSlot`).
+- [Thử lại và chạy tiếp lượt chạy](features/run-resume/README.md) — bước lỗi có Thử lại, Đặt lại và Thực thi; lượt chạy đã kết thúc có Thử lại lượt chạy từ một bước. Backend kiểm tra số dư tín dụng trước khi thử lại hoặc thực thi một bước, và mỗi từ chối 404 hoặc 409 mang một `code` máy đọc được.
+- [Lược đồ tham số của bước workflow](features/workflow-step-params/README.md) — `GET /api/v1/step-types` công bố tham số, model, tier và bảng giá của từng loại bước (39 loại, 7 lược đồ khai báo); backend kiểm tra tham số và ghim model hoặc tier khi lưu bước, khóa loại của bước đã lưu, và admin đặt tier cho dòng model. `llm.text` đã định tuyến theo ghim; các loại bước cũ vẫn giữ nguyên.
+- [Bước sinh văn bản `llm.text` và định tuyến ghim](features/llm-text/README.md) — bước `llm.text` chạy inline trên `Pool.PROVIDER` ở chế độ `text` hoặc `json`, định tuyến xác định qua `ModelCatalog` (`model` > `tier` > mặc định) và tính phí kết hợp (kiểm tra số dư theo `TextPrices` trước khi chạy, trừ credit theo token thực tế trong giao dịch hoàn tất bước).
+
+## Danh mục mở rộng
+
+Các nhóm dưới đây có dấu vết triển khai trong [frontend](../frontend/src/features), [admin](../admin/src/features) hoặc [backend](../backend/modules). Xác nhận phạm vi phát hành từ môi trường đích trước khi dùng danh mục này làm danh sách chức năng đang mở cho người dùng. Tạo trang theo [quy ước đóng góp](../AGENTS.md) khi có nội dung cần duy trì.
+
+- `access-management` — người dùng, vai trò và quyền quản trị.
+- `workflow-management` — tạo, sửa, chia sẻ workflow và lịch sử chạy.
+- [Bảng điều khiển vận hành](features/workflow-operations/README.md) — thống kê lượt chạy và các mục cần xử lý trong admin.
+- [Dữ liệu, tài nguyên và trò chuyện AI](features/data-assets-ai/README.md) — Thư viện, Thực thể, Drive và không gian Trò chuyện.
+- `billing` — credit, thanh toán và cấu hình thanh toán.
+- `communications` — chat và thông báo.
+- `onboarding` — hướng dẫn người dùng mới.
+- [Hỗ trợ](features/support/README.md) — quyền đọc bài hướng dẫn và bố cục chi tiết yêu cầu phía quản trị.
+- `content-management` — quản trị nội dung. Trong thư viện và hộp chọn media, nút **Tải tệp lên** mở hộp chọn tệp và là điểm dừng Tab duy nhất của thao tác tải lên. [Kiểm thử bàn phím](../admin/src/features/content/MediaBrowser.test.tsx#L35)

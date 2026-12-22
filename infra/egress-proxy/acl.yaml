@@ -1,0 +1,41 @@
+version: v1
+# The loader insists on a services list; clients carry no identity, so it stays empty.
+services: []
+default:
+  name: default
+  project: flow-cortex
+  action: enforce
+  allowed_domains:
+    - '*.googleapis.com'
+    - queue.fal.run
+    - fal.run
+    - '*.fal.media'
+    - api.ideogram.ai
+    - '*.ideogram.ai'
+    - api.openai.com
+    - api.replicate.com
+    - replicate.delivery
+    - '*.replicate.delivery'
+    - '*.bytepluses.com'
+    - '*.volces.com'
+    - '*.aliyuncs.com'
+    # Xood MiniMax H3 (Mumbai Lambda URL) and its result clips (signed S3 links in ap-south-1,
+    # confirmed by a real clip). Wildcards on purpose: the exact hosts name company infrastructure
+    # and stay out of this public repository; a private deployment may list them instead.
+    - '*.lambda-url.ap-south-1.on.aws'
+    - '*.s3.ap-south-1.amazonaws.com'
+    - speech.platform.bing.com
+    - '*.tts.speech.microsoft.com'
+    - ftp.apnic.net
+    - ftp.arin.net
+    - ftp.ripe.net
+    - ftp.lacnic.net
+    - ftp.afrinic.net
+    - api.telegram.org
+    - api.vilao.ai
+    - payment.momo.vn
+    - test-payment.momo.vn
+    - serpapi.com
+    - jsearch.p.rapidapi.com
+    - api-v2.vietguys.biz
+    - cloudsms4.vietguys.biz

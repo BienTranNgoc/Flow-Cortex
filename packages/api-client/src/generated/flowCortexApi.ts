@@ -4,10 +4,226 @@
  * FlowCortex API
  * OpenAPI spec version: v1.0
  */
+import { customFetch } from '../customFetch';
+export interface ReorderStepsRequest {
+  /**
+   * @minItems 0
+   * @maxItems 32767
+   */
+  stepIds: string[];
+}
+
+export type ProblemDetailProperties = { [key: string]: unknown };
+
+export interface ProblemDetail {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
+  properties?: ProblemDetailProperties;
+}
+
+/**
+ * @pattern daily|weekly|monthly
+ */
+export type SetScheduleRequestFrequency =
+  (typeof SetScheduleRequestFrequency)[keyof typeof SetScheduleRequestFrequency];
+
+export const SetScheduleRequestFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @pattern monday|tuesday|wednesday|thursday|friday|saturday|sunday
+ */
+export type SetScheduleRequestDayOfWeek =
+  (typeof SetScheduleRequestDayOfWeek)[keyof typeof SetScheduleRequestDayOfWeek];
+
+export const SetScheduleRequestDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export interface SetScheduleRequest {
+  /** @pattern daily|weekly|monthly */
+  frequency: SetScheduleRequestFrequency;
+  /** @pattern monday|tuesday|wednesday|thursday|friday|saturday|sunday */
+  dayOfWeek?: SetScheduleRequestDayOfWeek;
+  /**
+   * @minimum 1
+   * @maximum 28
+   */
+  dayOfMonth?: number;
+  /**
+   * HH:mm on the quarter hour, in the schedule's time zone
+   * @pattern ([01]\d|2[0-3]):(00|15|30|45)
+   */
+  time: string;
+  /** A region id such as Asia/Ho_Chi_Minh, or UTC */
+  timezone?: string;
+  active?: boolean;
+  /**
+   * @minLength 0
+   * @maxLength 10000
+   */
+  input?: string;
+  acknowledgeCost?: boolean;
+}
+
+export type ScheduleResponseFrequency =
+  (typeof ScheduleResponseFrequency)[keyof typeof ScheduleResponseFrequency];
+
+export const ScheduleResponseFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleResponseDayOfWeek =
+  (typeof ScheduleResponseDayOfWeek)[keyof typeof ScheduleResponseDayOfWeek] | null;
+
+export const ScheduleResponseDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export type ScheduleResponseStatus =
+  (typeof ScheduleResponseStatus)[keyof typeof ScheduleResponseStatus];
+
+export const ScheduleResponseStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleResponsePauseReason =
+  (typeof ScheduleResponsePauseReason)[keyof typeof ScheduleResponsePauseReason] | null;
+
+export const ScheduleResponsePauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
+export interface ScheduleResponse {
+  id: string;
+  workflowId: string;
+  frequency: ScheduleResponseFrequency;
+  /** @nullable */
+  dayOfWeek?: ScheduleResponseDayOfWeek;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  time: string;
+  timezone: string;
+  status: ScheduleResponseStatus;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleResponsePauseReason;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  nextRunLocal?: string | null;
+  /** @nullable */
+  input?: string | null;
+  acknowledgeCost: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HelpfulRequest {
+  helpful: boolean;
+}
+
+export interface HelpfulResponse {
+  helpful: boolean;
+  helpfulCount: number;
+}
+
+export interface ReviewRequest {
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  rating?: string;
+  /**
+   * @maxLength 5000
+   * @nullable
+   */
+  body?: string | null;
+  /** @nullable */
+  images?: string[] | null;
+}
+
+export interface ReviewImageResponse {
+  id: string;
+  url: string;
+  expiresAt: string;
+}
+
+export interface ReviewResponse {
+  id: string;
+  rating: number;
+  /** @nullable */
+  body?: string | null;
+  images: ReviewImageResponse[];
+  helpfulCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PutDataEntryRequest {
+  /** Any JSON value */
+  value: unknown;
+  /** @nullable */
+  dataType?: string | null;
+}
+
+export interface DataEntryResponse {
+  key?: string;
+  /** Any JSON value */
+  value: unknown;
+  dataType?: string;
+  sizeBytes?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface BookmarkRequest {
+  bookmarked: boolean;
+}
+
+export interface BookmarkResponse {
+  bookmarked: boolean;
+}
+
 export interface UpdateUserRequest {
   email?: string;
   name?: string;
-  /** @pattern ADMIN|MEMBER|CREATOR */
+  /**
+   * @minLength 0
+   * @maxLength 20
+   */
   role?: string;
   /** @pattern ACTIVE|SUSPENDED */
   status?: string;
@@ -18,14 +234,228 @@ export interface UserResponse {
   email?: string;
   name?: string;
   role?: string;
+  roleName: string;
   status?: string;
   createdAt?: string;
   updatedAt?: string;
+  username?: string;
+  state?: string;
+  emailConfirmedAt?: string;
+  lockedUntil?: string;
+  signInMethods?: string[];
+  adminDisabled?: boolean;
+  staffTarget?: boolean;
+  totpEnabled?: boolean;
+}
+
+export type RunFeedbackRequestVerdict =
+  (typeof RunFeedbackRequestVerdict)[keyof typeof RunFeedbackRequestVerdict];
+
+export const RunFeedbackRequestVerdict = {
+  up: 'up',
+  down: 'down',
+} as const;
+
+export type RunFeedbackRequestIssue =
+  (typeof RunFeedbackRequestIssue)[keyof typeof RunFeedbackRequestIssue];
+
+export const RunFeedbackRequestIssue = {
+  wrong_request: 'wrong_request',
+  low_quality: 'low_quality',
+  off_brand: 'off_brand',
+  technical_error: 'technical_error',
+  inappropriate: 'inappropriate',
+  other: 'other',
+} as const;
+
+export interface RunFeedbackRequest {
+  verdict?: RunFeedbackRequestVerdict;
+  issue?: RunFeedbackRequestIssue;
+  /** @maxLength 1000 */
+  detail?: string;
+}
+
+export interface RunFeedbackResponse {
+  verdict: string;
+  issue?: string;
+  detail?: string;
+  updatedAt: string;
+}
+
+export interface UploadedImageRequest {
+  uploadId: string;
+}
+
+export interface ProfileImageView {
+  id?: string;
+  url?: string;
+  expiresAt?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface SetPasswordRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  passwordSetupToken: string;
+  /**
+   * @minLength 8
+   * @maxLength 72
+   */
+  password: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  firstName: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  lastName: string;
+  /** @pattern ^[a-z0-9_]{3,20}$ */
+  username?: string;
+}
+
+export interface AccessTokenResponse {
+  accessToken?: string;
+  expiresIn?: number;
+}
+
+export interface ChatFolderName {
+  /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  name?: string;
+}
+
+export interface ChatFolder {
+  id?: string;
+  name?: string;
+  conversationCount?: number;
+  createdAt?: string;
+}
+
+export interface ChatConversationTitle {
+  /** @maxLength 80 */
+  title?: string;
+}
+
+export interface ChatConversation {
+  id?: string;
+  title?: string;
+  lastActivityAt?: string;
+  createdAt?: string;
+  pinned?: boolean;
+  /** @nullable */
+  folderId?: string | null;
+}
+
+export interface ChatConversationPin {
+  pinned: boolean;
+}
+
+export interface ChatConversationFolder {
+  /**
+   * The folder to file into; null returns the conversation to Recent
+   * @nullable
+   */
+  folderId?: string | null;
 }
 
 export interface ProfileUpdateRequest {
-  /** @minLength 1 */
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
   name: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  firstName?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  lastName?: string;
+}
+
+export type AccountDeletionViewState =
+  (typeof AccountDeletionViewState)[keyof typeof AccountDeletionViewState];
+
+export const AccountDeletionViewState = {
+  NONE: 'NONE',
+  PENDING: 'PENDING',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface AccountDeletionView {
+  state: AccountDeletionViewState;
+  requestedAt: string;
+  /** When the grace period ends; the deletion can be cancelled until then */
+  scheduledAt: string;
+}
+
+export type MeResponsePermissionsItem =
+  (typeof MeResponsePermissionsItem)[keyof typeof MeResponsePermissionsItem];
+
+export const MeResponsePermissionsItem = {
+  useraccountview: 'user.account.view',
+  useraccountcreate: 'user.account.create',
+  useraccountupdate: 'user.account.update',
+  useraccountchange_role: 'user.account.change_role',
+  useraccountsuspend: 'user.account.suspend',
+  useraccountdelete: 'user.account.delete',
+  workflowrunview: 'workflow.run.view',
+  workflowworkflowmanage: 'workflow.workflow.manage',
+  supportticketview: 'support.ticket.view',
+  supportticketreply: 'support.ticket.reply',
+  supportticketclose: 'support.ticket.close',
+  supportticketassign: 'support.ticket.assign',
+  contenthelp_topicview: 'content.help_topic.view',
+  contenthelp_topicmanage: 'content.help_topic.manage',
+  contenthelp_articleview: 'content.help_article.view',
+  contenthelp_articlemanage: 'content.help_article.manage',
+  contentdocumentview: 'content.document.view',
+  contentdocumentmanage: 'content.document.manage',
+  contentmediaview: 'content.media.view',
+  contentmediamanage: 'content.media.manage',
+  platformsettingview: 'platform.setting.view',
+  platformsettingupdate: 'platform.setting.update',
+  platformsms_outboxview: 'platform.sms_outbox.view',
+  systemroleview: 'system.role.view',
+  systemrolemanage: 'system.role.manage',
+  systemadmin_accountview: 'system.admin_account.view',
+  systemadmin_accountmanage: 'system.admin_account.manage',
+  aiproviderview: 'ai.provider.view',
+  aiproviderupdate: 'ai.provider.update',
+  workflowrunexport: 'workflow.run.export',
+  workflowruncancel: 'workflow.run.cancel',
+  workflowworkflowview: 'workflow.workflow.view',
+  workflowworkflowexport: 'workflow.workflow.export',
+  paymentsettingview: 'payment.setting.view',
+  paymentsettingupdate: 'payment.setting.update',
+  useraccountexport: 'user.account.export',
+  contenttrend_templateview: 'content.trend_template.view',
+  contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
+} as const;
+
+export interface TotpState {
+  enabled: boolean;
+  required: boolean;
+  verified: boolean;
 }
 
 export interface MeResponse {
@@ -33,21 +463,1058 @@ export interface MeResponse {
   email?: string;
   name?: string;
   role?: string;
+  roleName: string;
   status?: string;
+  hasPassword?: boolean;
+  passwordSetupRequired?: boolean;
+  permissions: MeResponsePermissionsItem[];
+  adminDisabled: boolean;
+  phoneVerificationRequired: boolean;
+  accountDeletion?: AccountDeletionView;
+  totp: TotpState;
 }
 
-export interface StartRunRequest {
+export interface UsernameRequest {
+  /** @pattern ^[a-z0-9_]{3,20}$ */
+  username: string;
+}
+
+export interface OwnProfileResponse {
+  name: string;
+  firstName?: string;
+  lastName?: string;
+  username?: string;
+  usernameNextChangeAt?: string;
+}
+
+export interface LocaleRequest {
+  /** @pattern vi|en */
+  locale: string;
+}
+
+export interface LocaleResponse {
+  locale: string;
+}
+
+export interface AdminTrendTagOrderRequest {
   /**
+   * @minItems 0
+   * @maxItems 1000
+   */
+  ids: string[];
+}
+
+export interface AdminTrendTag {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  order: number;
+  visible: boolean;
+  usageCount: number;
+}
+
+export interface AdminTrendCategoryOrderRequest {
+  /**
+   * @minItems 0
+   * @maxItems 1000
+   * @items.minLength 1
+   */
+  keys: string[];
+}
+
+export interface AdminTrendCategory {
+  key: string;
+  nameVi: string;
+  nameEn: string;
+  order: number;
+  visible: boolean;
+  usageCount: number;
+}
+
+export interface AdminSupportSettingsUpdate {
+  assistantEnabled: boolean;
+}
+
+export interface AdminSupportSettings {
+  assistantEnabled: boolean;
+  updatedBy?: string;
+  updatedAt?: string;
+  envEnabled: boolean;
+  ceilingReachedToday: boolean;
+  /** @minimum 1 */
+  dailyCeiling: number;
+}
+
+export type AdminSupportRequestStatusChangeStatus =
+  (typeof AdminSupportRequestStatusChangeStatus)[keyof typeof AdminSupportRequestStatusChangeStatus];
+
+export const AdminSupportRequestStatusChangeStatus = {
+  in_progress: 'in_progress',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export interface AdminSupportRequestStatusChange {
+  status: AdminSupportRequestStatusChangeStatus;
+}
+
+export type AdminSupportRequestDetailType =
+  (typeof AdminSupportRequestDetailType)[keyof typeof AdminSupportRequestDetailType];
+
+export const AdminSupportRequestDetailType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type AdminSupportRequestDetailStatus =
+  (typeof AdminSupportRequestDetailStatus)[keyof typeof AdminSupportRequestDetailStatus];
+
+export const AdminSupportRequestDetailStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type AdminSupportRequestDetailClosedReason =
+  (typeof AdminSupportRequestDetailClosedReason)[keyof typeof AdminSupportRequestDetailClosedReason];
+
+export const AdminSupportRequestDetailClosedReason = {
+  cancelled: 'cancelled',
+  confirmed: 'confirmed',
+  auto: 'auto',
+  admin: 'admin',
+} as const;
+
+export type AdminSupportRequestDetailAllowedStatusesItem =
+  (typeof AdminSupportRequestDetailAllowedStatusesItem)[keyof typeof AdminSupportRequestDetailAllowedStatusesItem];
+
+export const AdminSupportRequestDetailAllowedStatusesItem = {
+  in_progress: 'in_progress',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export interface SupportRequester {
+  id: string;
+  email?: string;
+  deleted: boolean;
+}
+
+export interface SupportAssignee {
+  id: string;
+  email?: string;
+  deleted: boolean;
+}
+
+export type SupportRequestMessageAuthorKind =
+  (typeof SupportRequestMessageAuthorKind)[keyof typeof SupportRequestMessageAuthorKind];
+
+export const SupportRequestMessageAuthorKind = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export interface SupportRequestAttachment {
+  position: number;
+  contentType: string;
+  sizeBytes: number;
+  url: string;
+  expiresAt: string;
+}
+
+export interface SupportRequestMessage {
+  id: string;
+  authorKind: SupportRequestMessageAuthorKind;
+  body: string;
+  createdAt: string;
+  attachments: SupportRequestAttachment[];
+}
+
+export type SupportConversationMessageRole =
+  (typeof SupportConversationMessageRole)[keyof typeof SupportConversationMessageRole];
+
+export const SupportConversationMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export type SupportConversationMessageOutcome =
+  (typeof SupportConversationMessageOutcome)[keyof typeof SupportConversationMessageOutcome];
+
+export const SupportConversationMessageOutcome = {
+  answered: 'answered',
+  no_answer: 'no_answer',
+  blocked: 'blocked',
+  handoff: 'handoff',
+  sign_in: 'sign_in',
+} as const;
+
+export interface SupportConversationMessage {
+  role: SupportConversationMessageRole;
+  text: string;
+  outcome?: SupportConversationMessageOutcome;
+  createdAt: string;
+}
+
+export interface AdminSupportRequestDetail {
+  number: number;
+  type: AdminSupportRequestDetailType;
+  subject: string;
+  status: AdminSupportRequestDetailStatus;
+  closedReason?: AdminSupportRequestDetailClosedReason;
+  memberUnread: boolean;
+  createdAt: string;
+  lastActivityAt: string;
+  resolvedAt?: string;
+  requester: SupportRequester;
+  assignee?: SupportAssignee;
+  messages: SupportRequestMessage[];
+  conversation?: SupportConversationMessage[];
+  conversationExpired: boolean;
+  allowedStatuses: AdminSupportRequestDetailAllowedStatusesItem[];
+}
+
+export interface AdminSupportRequestAssignee {
+  assigneeId?: string;
+}
+
+export interface AdminSupportKbGroupRequest {
+  /**
+   * @minLength 0
+   * @maxLength 60
+   */
+  name: string;
+}
+
+export interface AdminSupportKbGroup {
+  id: string;
+  name: string;
+  position: number;
+  articleCount: number;
+}
+
+export interface AdminSupportKbGroupOrder {
+  /** @minItems 1 */
+  ids: string[];
+}
+
+export interface AdminSupportKbArticleRequest {
+  groupId: string;
+  /**
+   * @minLength 0
+   * @maxLength 80
+   * @pattern ^[a-z0-9]+(-[a-z0-9]+)*$
+   */
+  slug: string;
+  /**
+   * @minLength 0
+   * @maxLength 150
+   */
+  title: string;
+  /**
+   * @minLength 0
+   * @maxLength 20000
+   */
+  body: string;
+  /**
+   * @minimum 1
+   * @maximum 3
+   */
+  featuredPosition?: number;
+}
+
+export type AdminSupportKbArticleStatus =
+  (typeof AdminSupportKbArticleStatus)[keyof typeof AdminSupportKbArticleStatus];
+
+export const AdminSupportKbArticleStatus = {
+  draft: 'draft',
+  published: 'published',
+  archived: 'archived',
+} as const;
+
+export interface AdminSupportKbArticle {
+  id: string;
+  slug: string;
+  title: string;
+  body: string;
+  status: AdminSupportKbArticleStatus;
+  groupId: string;
+  featuredPosition?: number;
+  publishedAt?: string;
+  updatedAt: string;
+}
+
+export interface AdminSettingUpdate {
+  value: string | boolean | number;
+}
+
+export type AdminSettingType = (typeof AdminSettingType)[keyof typeof AdminSettingType];
+
+export const AdminSettingType = {
+  SWITCH: 'SWITCH',
+  INTEGER: 'INTEGER',
+  ENUM: 'ENUM',
+} as const;
+
+export type AdminSettingSource = (typeof AdminSettingSource)[keyof typeof AdminSettingSource];
+
+export const AdminSettingSource = {
+  STORED: 'STORED',
+  CONFIGURED: 'CONFIGURED',
+  DEFAULT: 'DEFAULT',
+  VETOED: 'VETOED',
+  DEGRADED: 'DEGRADED',
+} as const;
+
+export interface AdminSetting {
+  key: string;
+  group: string;
+  type: AdminSettingType;
+  value: string | boolean | number;
+  decidedValue: string | boolean | number;
+  source: AdminSettingSource;
+  /** @nullable */
+  storedValue?: string | boolean | number | null;
+  /** @nullable */
+  configuredValue?: string | boolean | number | null;
+  /** @nullable */
+  defaultValue?: string | boolean | number | null;
+  options: string[];
+  /** @nullable */
+  min?: number | null;
+  /** @nullable */
+  max?: number | null;
+  /** @nullable */
+  updatedBy?: string | null;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export interface ReplacePermissionsRequest {
+  /**
+   * @minItems 0
+   * @maxItems 200
+   * @items.minLength 0
+   * @items.maxLength 100
+   */
+  keys: string[];
+  /** @minimum 0 */
+  expectedVersion: number;
+}
+
+export type RoleResponsePermissionsItem =
+  (typeof RoleResponsePermissionsItem)[keyof typeof RoleResponsePermissionsItem];
+
+export const RoleResponsePermissionsItem = {
+  useraccountview: 'user.account.view',
+  useraccountcreate: 'user.account.create',
+  useraccountupdate: 'user.account.update',
+  useraccountchange_role: 'user.account.change_role',
+  useraccountsuspend: 'user.account.suspend',
+  useraccountdelete: 'user.account.delete',
+  workflowrunview: 'workflow.run.view',
+  workflowworkflowmanage: 'workflow.workflow.manage',
+  supportticketview: 'support.ticket.view',
+  supportticketreply: 'support.ticket.reply',
+  supportticketclose: 'support.ticket.close',
+  supportticketassign: 'support.ticket.assign',
+  contenthelp_topicview: 'content.help_topic.view',
+  contenthelp_topicmanage: 'content.help_topic.manage',
+  contenthelp_articleview: 'content.help_article.view',
+  contenthelp_articlemanage: 'content.help_article.manage',
+  contentdocumentview: 'content.document.view',
+  contentdocumentmanage: 'content.document.manage',
+  contentmediaview: 'content.media.view',
+  contentmediamanage: 'content.media.manage',
+  platformsettingview: 'platform.setting.view',
+  platformsettingupdate: 'platform.setting.update',
+  platformsms_outboxview: 'platform.sms_outbox.view',
+  systemroleview: 'system.role.view',
+  systemrolemanage: 'system.role.manage',
+  systemadmin_accountview: 'system.admin_account.view',
+  systemadmin_accountmanage: 'system.admin_account.manage',
+  aiproviderview: 'ai.provider.view',
+  aiproviderupdate: 'ai.provider.update',
+  workflowrunexport: 'workflow.run.export',
+  workflowruncancel: 'workflow.run.cancel',
+  workflowworkflowview: 'workflow.workflow.view',
+  workflowworkflowexport: 'workflow.workflow.export',
+  paymentsettingview: 'payment.setting.view',
+  paymentsettingupdate: 'payment.setting.update',
+  useraccountexport: 'user.account.export',
+  contenttrend_templateview: 'content.trend_template.view',
+  contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
+} as const;
+
+export interface RoleResponse {
+  code: string;
+  name: string;
+  /** @nullable */
+  description?: string | null;
+  system: boolean;
+  staff: boolean;
+  superAdmin: boolean;
+  permissions: RoleResponsePermissionsItem[];
+  permissionsVersion: number;
+  accountCount: number;
+}
+
+export interface RbacRuntimeUpdate {
+  mutationsEnabled: boolean;
+  /**
+   * @minLength 0
+   * @maxLength 2000
+   */
+  reason?: string;
+}
+
+export type RbacRuntimeSource = (typeof RbacRuntimeSource)[keyof typeof RbacRuntimeSource];
+
+export const RbacRuntimeSource = {
+  STORED: 'STORED',
+  CONFIGURED: 'CONFIGURED',
+  DEFAULT: 'DEFAULT',
+  VETOED: 'VETOED',
+  DEGRADED: 'DEGRADED',
+} as const;
+
+export interface RbacRuntime {
+  mutationsEnabled: boolean;
+  source: RbacRuntimeSource;
+  /** @nullable */
+  configuredValue?: boolean | null;
+  /** @nullable */
+  updatedBy?: string | null;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export interface PaymentSettingUpdate {
+  value: string | boolean | number;
+  /**
+   * @minLength 0
+   * @maxLength 2000
+   * @nullable
+   */
+  reason?: string | null;
+}
+
+export type PaymentSettingViewType =
+  (typeof PaymentSettingViewType)[keyof typeof PaymentSettingViewType];
+
+export const PaymentSettingViewType = {
+  SWITCH: 'SWITCH',
+  INTEGER: 'INTEGER',
+  ENUM: 'ENUM',
+} as const;
+
+export type PaymentSettingViewSource =
+  (typeof PaymentSettingViewSource)[keyof typeof PaymentSettingViewSource];
+
+export const PaymentSettingViewSource = {
+  STORED: 'STORED',
+  CONFIGURED: 'CONFIGURED',
+  DEFAULT: 'DEFAULT',
+  VETOED: 'VETOED',
+  DEGRADED: 'DEGRADED',
+} as const;
+
+export interface PaymentSettingView {
+  key: string;
+  group: string;
+  type: PaymentSettingViewType;
+  value: string | boolean | number;
+  source: PaymentSettingViewSource;
+  /** @nullable */
+  storedValue?: string | boolean | number | null;
+  /** @nullable */
+  configuredValue?: string | boolean | number | null;
+  /** @nullable */
+  defaultValue?: string | boolean | number | null;
+  dangerous: boolean;
+  options: string[];
+  /** @nullable */
+  min?: number | null;
+  /** @nullable */
+  max?: number | null;
+}
+
+/**
+ * @nullable
+ * @pattern vi|en
+ */
+export type AdminOnboardingSampleUpdateSourceLocale =
+  | (typeof AdminOnboardingSampleUpdateSourceLocale)[keyof typeof AdminOnboardingSampleUpdateSourceLocale]
+  | null;
+
+export const AdminOnboardingSampleUpdateSourceLocale = {
+  vi: 'vi',
+  en: 'en',
+} as const;
+
+export interface AdminOnboardingSampleUpdate {
+  /**
+   * @nullable
+   * @pattern [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+   */
+  workflowId: string | null;
+  /**
+   * a single line
    * @minLength 0
    * @maxLength 10000
+   * @nullable
+   * @pattern [^\r\n]*
    */
-  input?: string;
-  uploadId?: string;
+  sampleInput?: string | null;
+  /**
+   * @nullable
+   * @pattern vi|en
+   */
+  sourceLocale?: AdminOnboardingSampleUpdateSourceLocale;
+}
+
+/**
+ * @nullable
+ */
+export type AdminOnboardingSampleSourceLocale =
+  (typeof AdminOnboardingSampleSourceLocale)[keyof typeof AdminOnboardingSampleSourceLocale] | null;
+
+export const AdminOnboardingSampleSourceLocale = {
+  vi: 'vi',
+  en: 'en',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AdminOnboardingSampleTranslation = string | null;
+
+/**
+ * one entry per editable language
+ */
+export type AdminOnboardingSampleTranslations = {
+  [key: string]: AdminOnboardingSampleTranslation | null;
+};
+
+export interface AdminOnboardingSampleWorkflow {
+  id: string;
+  name: string;
+}
+
+export interface AdminOnboardingSample {
+  /** @nullable */
+  workflow: AdminOnboardingSampleWorkflow | null;
+  shown: boolean;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  sampleInput: string | null;
+  /** @nullable */
+  sourceLocale: AdminOnboardingSampleSourceLocale;
+  /** @nullable */
+  sourceHash: string | null;
+  /** one entry per editable language */
+  translations: AdminOnboardingSampleTranslations;
+  /** @nullable */
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface AdminOnboardingSampleTranslationUpdate {
+  /**
+   * the sourceHash the admin was looking at
+   * @pattern [0-9a-f]{64}
+   */
+  sourceHash: string;
+  /**
+   * a single line
+   * @minLength 0
+   * @maxLength 10000
+   * @pattern [^\r\n]*
+   */
+  input: string;
+}
+
+/**
+ * The fields of the section type; text fields are {vi, en}
+ */
+export type ContentSectionData = { [key: string]: unknown };
+
+export interface ContentSection {
+  /** The section type, e.g. richText or media */
+  type: string;
+  schemaVersion: number;
+  /** The fields of the section type; text fields are {vi, en} */
+  data: ContentSectionData;
+}
+
+export interface LocalizedText {
+  vi?: string;
+  en?: string;
+}
+
+export interface ContentSeoMeta {
+  title: LocalizedText;
+  description: LocalizedText;
+}
+
+export interface SaveContentDocumentDraftRequest {
+  /**
+   * The draft version the editor loaded; 0 when none
+   * @minimum 0
+   */
+  version: number;
+  sections: ContentSection[];
+  seoMeta: ContentSeoMeta;
+}
+
+export interface ContentDocumentDraft {
+  slug: string;
+  version: number;
+  sections: ContentSection[];
+  seoMeta: ContentSeoMeta;
+  /** @nullable */
+  updatedAt?: string | null;
+  /** @nullable */
+  updatedByEmail?: string | null;
+}
+
+export interface AdminChatSettingsUpdate {
+  enabled: boolean;
+}
+
+export interface AdminChatSettings {
+  enabled: boolean;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface ChangeTextPriceRequest {
+  /** @minLength 1 */
+  modelKey: string;
+  /**
+   * @minLength 1
+   * @pattern ^(in|out)$
+   */
+  direction: string;
+  /** @minimum 0 */
+  creditsPerMillion: number;
+  /** @minimum 0 */
+  markupPct: number;
+}
+
+export interface TextPriceChange {
+  modelKey: string;
+  direction: string;
+  id: string;
+  creditsPerMillion: number;
+  markupPct: number;
+  effectiveFrom: string;
+}
+
+export interface AiModelRequest {
   /**
    * @minLength 0
-   * @maxLength 1024
+   * @maxLength 128
    */
-  originalName?: string;
+  modelKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 32
+   */
+  providerKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  displayName: string;
+  /**
+   * @minimum 1
+   * @maximum 8192
+   */
+  maxOutputTokens?: number;
+  supportsVision?: boolean;
+  supportsAudio?: boolean;
+  active?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 32767
+   */
+  displayOrder?: number;
+}
+
+export interface AiModel {
+  modelKey: string;
+  providerKey: string;
+  displayName: string;
+  maxOutputTokens: number;
+  supportsVision: boolean;
+  supportsAudio: boolean;
+  active: boolean;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogCapabilityRequest {
+  /**
+   * @minLength 1
+   * @pattern ^(ingest|analyze|generate|transform|present|review|deliver|control)$
+   */
+  category: string;
+  /**
+   * @minLength 1
+   * @pattern ^(input|generate|edit|replace|analyze|deliver|control)$
+   */
+  uiGroup: string;
+  /** @pattern ^[a-z0-9-]{1,64}$ */
+  uiIcon?: string;
+}
+
+export interface CatalogResolution {
+  status: string;
+  /** @nullable */
+  modelKey?: string | null;
+  runnableModelKeys: string[];
+}
+
+export interface CatalogCapability {
+  capability: string;
+  category: string;
+  uiGroup: string;
+  /** @nullable */
+  uiIcon?: string | null;
+  enabled: boolean;
+  registered: boolean;
+  modelRouted: boolean;
+  modelCount: number;
+  enabledModelCount: number;
+  resolution: CatalogResolution;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogModelReplaceRequest {
+  /**
+   * @minLength 1
+   * @pattern ^[a-z0-9._-]{1,64}$
+   */
+  providerKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  vendorLabel?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  makerLabel?: string;
+  /**
+   * @minLength 1
+   * @pattern ^(text|image|video|audio|transform|deliver|ingest|control)$
+   */
+  mode: string;
+  enabled?: boolean;
+  notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
+}
+
+export type CatalogModelAdapterStatus =
+  (typeof CatalogModelAdapterStatus)[keyof typeof CatalogModelAdapterStatus];
+
+export const CatalogModelAdapterStatus = {
+  PROVIDER_NOT_REGISTERED: 'PROVIDER_NOT_REGISTERED',
+  PROVIDER_NOT_CONFIGURED: 'PROVIDER_NOT_CONFIGURED',
+  MODEL_NOT_ACCEPTED: 'MODEL_NOT_ACCEPTED',
+  READY: 'READY',
+} as const;
+
+export type ModelDescriptorInputModalitiesItem =
+  (typeof ModelDescriptorInputModalitiesItem)[keyof typeof ModelDescriptorInputModalitiesItem];
+
+export const ModelDescriptorInputModalitiesItem = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+  pdf: 'pdf',
+} as const;
+
+export interface ModelDescriptorLimits {
+  context: number;
+  output: number;
+}
+
+export type ModelDescriptorStructuredOutput =
+  (typeof ModelDescriptorStructuredOutput)[keyof typeof ModelDescriptorStructuredOutput];
+
+export const ModelDescriptorStructuredOutput = {
+  response_schema: 'response_schema',
+  none: 'none',
+} as const;
+
+export type ModelDescriptorThinkingKnob =
+  (typeof ModelDescriptorThinkingKnob)[keyof typeof ModelDescriptorThinkingKnob];
+
+export const ModelDescriptorThinkingKnob = {
+  budget: 'budget',
+  level: 'level',
+  none: 'none',
+} as const;
+
+export interface ModelDescriptorThinking {
+  knob: ModelDescriptorThinkingKnob;
+  values: string[];
+  /** @nullable */
+  defaultValue?: string | null;
+}
+
+export type ModelDescriptorStatus =
+  (typeof ModelDescriptorStatus)[keyof typeof ModelDescriptorStatus];
+
+export const ModelDescriptorStatus = {
+  stable: 'stable',
+  preview: 'preview',
+  deprecated: 'deprecated',
+} as const;
+
+export interface ModelDescriptor {
+  id: string;
+  providerKey: string;
+  family: string;
+  inputModalities: ModelDescriptorInputModalitiesItem[];
+  limits: ModelDescriptorLimits;
+  functionCalling: boolean;
+  structuredOutput: ModelDescriptorStructuredOutput;
+  thinking: ModelDescriptorThinking;
+  temperatureSupported: boolean;
+  status: ModelDescriptorStatus;
+  /** @nullable */
+  shutdownDate?: string | null;
+  /** @nullable */
+  successorId?: string | null;
+  /** @nullable */
+  rateCardRef?: string | null;
+}
+
+export interface CatalogModel {
+  capability: string;
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel?: string | null;
+  /** @nullable */
+  makerLabel?: string | null;
+  mode: string;
+  enabled: boolean;
+  notImplemented: boolean;
+  /** @nullable */
+  tier?: string | null;
+  adapterStatus: CatalogModelAdapterStatus;
+  /** @nullable */
+  descriptor?: ModelDescriptor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CatalogCapabilitySwitchRequest {
+  enabled: boolean;
+}
+
+export interface DeletionBlockConditionUpdate {
+  enabled: boolean;
+  /**
+   * @minimum 0
+   * @maximum 999
+   */
+  sortOrder: number;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  messageVi: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  messageEn: string;
+}
+
+export interface DeletionBlockConditionView {
+  key: string;
+  enabled: boolean;
+  /**
+   * @minimum 0
+   * @maximum 999
+   */
+  sortOrder: number;
+  messageVi: string;
+  messageEn: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export interface CreateWorkflowRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  name: string;
+}
+
+export type WorkflowResponseVisibility =
+  (typeof WorkflowResponseVisibility)[keyof typeof WorkflowResponseVisibility];
+
+export const WorkflowResponseVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type WorkflowResponseStatus =
+  (typeof WorkflowResponseStatus)[keyof typeof WorkflowResponseStatus];
+
+export const WorkflowResponseStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type WorkflowResponseStartInput =
+  (typeof WorkflowResponseStartInput)[keyof typeof WorkflowResponseStartInput];
+
+export const WorkflowResponseStartInput = {
+  link: 'link',
+  image: 'image',
+  upload: 'upload',
+  text: 'text',
+} as const;
+
+export type WorkflowStepResponseMode =
+  (typeof WorkflowStepResponseMode)[keyof typeof WorkflowStepResponseMode];
+
+export const WorkflowStepResponseMode = {
+  inline: 'inline',
+  remote: 'remote',
+} as const;
+
+export interface WorkflowStepResponse {
+  id?: string;
+  stepOrder?: number;
+  name?: string;
+  type?: string;
+  mode: WorkflowStepResponseMode;
+  /** @nullable */
+  inputRef?: string | null;
+  /** @nullable */
+  config?: string | null;
+}
+
+export interface WorkflowResponse {
+  id?: string;
+  name?: string;
+  visibility?: WorkflowResponseVisibility;
+  createdAt?: string;
+  updatedAt?: string;
+  steps?: WorkflowStepResponse[];
+  estimatedCredits?: number;
+  available: boolean;
+  status?: WorkflowResponseStatus;
+  /** @nullable */
+  publishedVersionId?: string | null;
+  /** @nullable */
+  servedVersion?: number | null;
+  allowFork: boolean;
+  forkCount: number;
+  /** @nullable */
+  forkedFromId?: string | null;
+  startInput: WorkflowResponseStartInput;
+  generateInsight: boolean;
+  owned: boolean;
+  bookmarked: boolean;
+}
+
+export interface SaveVersionRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  changelog?: string;
+}
+
+export type WorkflowVersionResponseSource =
+  (typeof WorkflowVersionResponseSource)[keyof typeof WorkflowVersionResponseSource];
+
+export const WorkflowVersionResponseSource = {
+  manual: 'manual',
+  publish: 'publish',
+  rollback: 'rollback',
+  hotfix: 'hotfix',
+} as const;
+
+export interface WorkflowVersionResponse {
+  id: string;
+  version: number;
+  /** @nullable */
+  changelog?: string | null;
+  source: WorkflowVersionResponseSource;
+  /** @nullable */
+  restoredFromVersion?: number | null;
+  /** @nullable */
+  publishedBy?: string | null;
+  publishedAt: string;
+  /** @nullable */
+  releasedAt?: string | null;
+  published: boolean;
+}
+
+export interface VersionSavedResponse {
+  version: WorkflowVersionResponse;
+  deduplicated: boolean;
+}
+
+export interface CreateStepRequest {
+  /** @minLength 1 */
+  type: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  name?: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  inputRef?: string;
+  config?: string;
+  position?: number;
+}
+
+export interface EditableFieldResponse {
+  pointer: string;
+  label: string;
+  index?: number;
+  source?: string;
+  text: string;
+}
+
+export interface RunInsightResponse {
+  headline: string;
+  highlights: string[];
 }
 
 export interface RunStepOutputResponse {
@@ -62,6 +1529,83 @@ export const RunStepResponseMode = {
   inline: 'inline',
   remote: 'remote',
 } as const;
+
+export interface RunStepChildResponse {
+  id: string;
+  itemIndex: number;
+  status: string;
+  output?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  attempt: number;
+  startedAt?: string;
+  finishedAt?: string;
+  outputs: RunStepOutputResponse[];
+}
+
+export type RunStepFailureResponseCategory =
+  (typeof RunStepFailureResponseCategory)[keyof typeof RunStepFailureResponseCategory];
+
+export const RunStepFailureResponseCategory = {
+  validation: 'validation',
+  handoff: 'handoff',
+  configuration: 'configuration',
+  contract: 'contract',
+  review_rejected: 'review_rejected',
+  insufficient_credits: 'insufficient_credits',
+  timeout: 'timeout',
+  provider_error: 'provider_error',
+  quota_exceeded: 'quota_exceeded',
+  unavailable: 'unavailable',
+  processing: 'processing',
+  internal: 'internal',
+} as const;
+
+export type RunStepFailureResponseSource =
+  (typeof RunStepFailureResponseSource)[keyof typeof RunStepFailureResponseSource];
+
+export const RunStepFailureResponseSource = {
+  user: 'user',
+  provider: 'provider',
+  system: 'system',
+} as const;
+
+export type RunStepFailureResponseRecovery =
+  (typeof RunStepFailureResponseRecovery)[keyof typeof RunStepFailureResponseRecovery];
+
+export const RunStepFailureResponseRecovery = {
+  retry: 'retry',
+  top_up: 'top_up',
+  change_input: 'change_input',
+  edit_workflow: 'edit_workflow',
+  none: 'none',
+} as const;
+
+export interface RunStepFailureResponse {
+  category: RunStepFailureResponseCategory;
+  source: RunStepFailureResponseSource;
+  retryable: boolean;
+  recovery: RunStepFailureResponseRecovery;
+}
+
+export type RunStepVendorWaitResponsePhase =
+  (typeof RunStepVendorWaitResponsePhase)[keyof typeof RunStepVendorWaitResponsePhase];
+
+export const RunStepVendorWaitResponsePhase = {
+  in_queue: 'in_queue',
+  starting_machine: 'starting_machine',
+  no_capacity: 'no_capacity',
+  rendering: 'rendering',
+} as const;
+
+export interface RunStepVendorWaitResponse {
+  phase: RunStepVendorWaitResponsePhase;
+  /** Jobs ahead of this one while queued */
+  queuePosition?: number;
+  etaMinSeconds?: number;
+  etaMaxSeconds?: number;
+  reportedAt: string;
+}
 
 export interface RunStepResponse {
   id?: string;
@@ -80,6 +1624,25 @@ export interface RunStepResponse {
   pickedUpAt?: string;
   outputs: RunStepOutputResponse[];
   mode: RunStepResponseMode;
+  children: RunStepChildResponse[];
+  failure?: RunStepFailureResponse;
+  /** Whether the member may correct this step's text */
+  editable: boolean;
+  /** The editable texts with their current value; empty unless editable */
+  editableFields: EditableFieldResponse[];
+  /** The whole result with the member's edit applied; null when no edit is current */
+  editedOutput?: string;
+  editedAt?: string;
+  /** How far the edit is from the original, 0 to 100; null when no edit is current */
+  editDiffPct?: number;
+  /** The token an edit must send back */
+  editRevision: number;
+  /** What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off */
+  chargedCredits?: number;
+  /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
+  estimatedCredits?: number;
+  /** Where the clip provider says this step waits; present only while the step is running and the provider reported it */
+  vendorWait?: RunStepVendorWaitResponse;
 }
 
 export interface RunResponse {
@@ -91,23 +1654,73 @@ export interface RunResponse {
   startedAt?: string;
   finishedAt?: string;
   steps?: RunStepResponse[];
+  chargedCredits?: number;
+  feedback?: RunFeedbackResponse;
+  insight?: RunInsightResponse;
+  insightPending: boolean;
 }
 
-export interface CreateUserRequest {
-  /** @minLength 1 */
-  email: string;
+/**
+ * @pattern female|male
+ */
+export type RunOptionsRequestVoice =
+  (typeof RunOptionsRequestVoice)[keyof typeof RunOptionsRequestVoice];
+
+export const RunOptionsRequestVoice = {
+  female: 'female',
+  male: 'male',
+} as const;
+
+export interface RunOptionsRequest {
+  /** @pattern female|male */
+  voice?: RunOptionsRequestVoice;
+}
+
+export interface StartRunRequest {
   /**
-   * @minLength 8
-   * @maxLength 72
+   * @minLength 0
+   * @maxLength 10000
    */
-  password: string;
-  /** @minLength 1 */
-  name: string;
+  input?: string;
+  uploadId?: string;
   /**
-   * @minLength 1
-   * @pattern ADMIN|MEMBER|CREATOR
+   * @minItems 1
+   * @maxItems 10
    */
-  role: string;
+  uploadIds?: string[];
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  originalName?: string;
+  options?: RunOptionsRequest;
+  acknowledgeCost?: boolean;
+}
+
+export type ReportRequestReason = (typeof ReportRequestReason)[keyof typeof ReportRequestReason];
+
+export const ReportRequestReason = {
+  spam: 'spam',
+  scam: 'scam',
+  harmful: 'harmful',
+  harassment: 'harassment',
+  misinformation: 'misinformation',
+  copyright: 'copyright',
+  nsfw: 'nsfw',
+  other: 'other',
+} as const;
+
+export interface ReportRequest {
+  reason?: ReportRequestReason;
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  details?: string | null;
+}
+
+export interface ReportedResponse {
+  reported: boolean;
 }
 
 export interface UploadRequest {
@@ -130,6 +1743,445 @@ export interface UploadResponse {
   maxBytes: number;
 }
 
+export type ReportWorkflowRequestReason =
+  (typeof ReportWorkflowRequestReason)[keyof typeof ReportWorkflowRequestReason];
+
+export const ReportWorkflowRequestReason = {
+  spam: 'spam',
+  harmful: 'harmful',
+  scam: 'scam',
+  inappropriate: 'inappropriate',
+  copyright: 'copyright',
+  pii_data_leak: 'pii_data_leak',
+  misleading: 'misleading',
+  other: 'other',
+} as const;
+
+export interface ReportWorkflowRequest {
+  reason?: ReportWorkflowRequestReason;
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  details?: string | null;
+}
+
+export interface ReportWorkflowResponse {
+  reported: boolean;
+}
+
+export type ShareSettingsResponseVisibility =
+  (typeof ShareSettingsResponseVisibility)[keyof typeof ShareSettingsResponseVisibility];
+
+export const ShareSettingsResponseVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export interface ShareSettingsResponse {
+  visibility: ShareSettingsResponseVisibility;
+  /** @nullable */
+  shareKey?: string | null;
+  /** @nullable */
+  keyGeneratedAt?: string | null;
+  /** @nullable */
+  keyExpiresAt?: string | null;
+}
+
+export interface PinVersionRequest {
+  /** @minimum 1 */
+  version: number;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  reason?: string;
+}
+
+export interface VersionPinResponse {
+  /** @nullable */
+  pinnedVersion?: number | null;
+  /** @nullable */
+  reason?: string | null;
+  /** @nullable */
+  pinnedAt?: string | null;
+}
+
+export interface HotfixRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  note?: string;
+}
+
+export type CreateBatchRequestFormat =
+  (typeof CreateBatchRequestFormat)[keyof typeof CreateBatchRequestFormat];
+
+export const CreateBatchRequestFormat = {
+  csv: 'csv',
+  json: 'json',
+  jsonl: 'jsonl',
+} as const;
+
+export interface CreateBatchRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  name?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2000000
+   */
+  content?: string;
+  /**
+   * @minItems 0
+   * @maxItems 500
+   * @items.minLength 0
+   * @items.maxLength 10000
+   */
+  rows?: string[];
+  format?: CreateBatchRequestFormat;
+  skipFirstLine?: boolean;
+  concurrency?: number;
+  acknowledgeCost?: boolean;
+}
+
+export type BatchResponseStatus = (typeof BatchResponseStatus)[keyof typeof BatchResponseStatus];
+
+export const BatchResponseStatus = {
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  completed_with_errors: 'completed_with_errors',
+  cancelled: 'cancelled',
+} as const;
+
+export type BatchResponsePauseReason =
+  (typeof BatchResponsePauseReason)[keyof typeof BatchResponsePauseReason];
+
+export const BatchResponsePauseReason = {
+  member: 'member',
+  insufficientCredits: 'insufficientCredits',
+  unavailable: 'unavailable',
+} as const;
+
+export type BatchResponseCancelReason =
+  (typeof BatchResponseCancelReason)[keyof typeof BatchResponseCancelReason];
+
+export const BatchResponseCancelReason = {
+  member: 'member',
+  workflowUnavailable: 'workflowUnavailable',
+  ownerInactive: 'ownerInactive',
+} as const;
+
+export interface BatchResponse {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  name?: string;
+  status: BatchResponseStatus;
+  concurrency: number;
+  totalRows: number;
+  pendingRows: number;
+  runningRows: number;
+  completedRows: number;
+  failedRows: number;
+  cancelledRows: number;
+  pauseReason?: BatchResponsePauseReason;
+  cancelReason?: BatchResponseCancelReason;
+  parentBatchId?: string;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+export interface CreateUserRequest {
+  /** @minLength 1 */
+  email: string;
+  /**
+   * @minLength 8
+   * @maxLength 72
+   */
+  password: string;
+  /** @minLength 1 */
+  name: string;
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  role: string;
+}
+
+export interface TrashItemKey {
+  /** @pattern ^[a-z][a-z0-9_]{1,31}$ */
+  type: string;
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  id: string;
+}
+
+export interface TrashItemsRequest {
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  items: TrashItemKey[];
+}
+
+export type TrashSkippedItemReason =
+  (typeof TrashSkippedItemReason)[keyof typeof TrashSkippedItemReason];
+
+export const TrashSkippedItemReason = {
+  notFound: 'notFound',
+  conflict: 'conflict',
+  blocked: 'blocked',
+  failed: 'failed',
+} as const;
+
+export interface TrashSkippedItem {
+  type: string;
+  id: string;
+  reason: TrashSkippedItemReason;
+  message?: string;
+}
+
+export interface TrashBulkResult {
+  succeeded: TrashItemKey[];
+  skipped: TrashSkippedItem[];
+}
+
+export interface TrashEmptyRequest {
+  /**
+   * The next of the previous answer; absent starts from the first entry
+   * @nullable
+   */
+  next?: string | null;
+}
+
+export interface TrashEmptyResult {
+  purged: number;
+  blocked: number;
+  failed: number;
+  /** Entries still in the Trash after this call */
+  remaining: number;
+  /**
+   * Send back as next to continue; null when every entry has been examined
+   * @nullable
+   */
+  next: string | null;
+}
+
+export interface SupportUploadRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+  size: number;
+}
+
+export type SupportUploadGrantHeaders = { [key: string]: string };
+
+export interface SupportUploadGrant {
+  uploadId: string;
+  url: string;
+  method: string;
+  headers: SupportUploadGrantHeaders;
+  expiresAt: string;
+  maxBytes: number;
+}
+
+export type SupportRequestCreateType =
+  (typeof SupportRequestCreateType)[keyof typeof SupportRequestCreateType];
+
+export const SupportRequestCreateType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export interface SupportRequestCreate {
+  type: SupportRequestCreateType;
+  subject: string;
+  description: string;
+  /** @maxItems 3 */
+  uploadIds?: string[];
+  aiConversationId?: string;
+}
+
+export type SupportRequestDetailType =
+  (typeof SupportRequestDetailType)[keyof typeof SupportRequestDetailType];
+
+export const SupportRequestDetailType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type SupportRequestDetailStatus =
+  (typeof SupportRequestDetailStatus)[keyof typeof SupportRequestDetailStatus];
+
+export const SupportRequestDetailStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type SupportRequestDetailClosedReason =
+  (typeof SupportRequestDetailClosedReason)[keyof typeof SupportRequestDetailClosedReason];
+
+export const SupportRequestDetailClosedReason = {
+  cancelled: 'cancelled',
+  confirmed: 'confirmed',
+  auto: 'auto',
+  admin: 'admin',
+} as const;
+
+export interface SupportRequestDetail {
+  number: number;
+  type: SupportRequestDetailType;
+  subject: string;
+  status: SupportRequestDetailStatus;
+  closedReason?: SupportRequestDetailClosedReason;
+  memberUnread: boolean;
+  createdAt: string;
+  lastActivityAt: string;
+  resolvedAt?: string;
+  messages: SupportRequestMessage[];
+}
+
+export interface SupportRequestReply {
+  body: string;
+  /** @maxItems 3 */
+  uploadIds?: string[];
+}
+
+export interface SupportAssistantQuestion {
+  conversationId?: string;
+  /** @maxLength 1000 */
+  question: string;
+}
+
+/**
+ * @nullable
+ */
+export type SupportAssistantHandoffTopic =
+  (typeof SupportAssistantHandoffTopic)[keyof typeof SupportAssistantHandoffTopic] | null;
+
+export const SupportAssistantHandoffTopic = {
+  money: 'money',
+  security: 'security',
+  personal_data: 'personal_data',
+  legal: 'legal',
+  violation: 'violation',
+} as const;
+
+export interface SupportAssistantHandoff {
+  /** @nullable */
+  topic: SupportAssistantHandoffTopic;
+  subject?: string;
+  description?: string;
+}
+
+export interface SupportAssistantQuota {
+  remaining: number;
+  resetsAt: string;
+}
+
+export type SupportAssistantReplyMessageRole =
+  (typeof SupportAssistantReplyMessageRole)[keyof typeof SupportAssistantReplyMessageRole];
+
+export const SupportAssistantReplyMessageRole = {
+  assistant: 'assistant',
+} as const;
+
+export type SupportAssistantReplyMessageOutcome =
+  (typeof SupportAssistantReplyMessageOutcome)[keyof typeof SupportAssistantReplyMessageOutcome];
+
+export const SupportAssistantReplyMessageOutcome = {
+  answered: 'answered',
+  no_answer: 'no_answer',
+  blocked: 'blocked',
+  handoff: 'handoff',
+  sign_in: 'sign_in',
+} as const;
+
+export interface SupportAssistantSource {
+  slug: string;
+  title: string;
+}
+
+export interface SupportAssistantReplyMessage {
+  role: SupportAssistantReplyMessageRole;
+  text: string;
+  outcome: SupportAssistantReplyMessageOutcome;
+  sources: SupportAssistantSource[];
+  handoff?: SupportAssistantHandoff;
+}
+
+export interface SupportAssistantReply {
+  conversationId: string;
+  message: SupportAssistantReplyMessage;
+  quota: SupportAssistantQuota;
+}
+
+export interface StepEditResponse {
+  runId: string;
+  stepId: string;
+  editedOutput?: string;
+  fields: EditableFieldResponse[];
+  editDiffPct?: number;
+  editedAt?: string;
+  revision: number;
+}
+
+export interface StepResumeRequest {
+  acknowledgeCost?: boolean;
+}
+
+export interface RetryRunRequest {
+  fromStepOrder?: number;
+  acknowledgeCost?: boolean;
+}
+
+export interface CreateScriptRevisionRequest {
+  /**
+   * @minLength 0
+   * @maxLength 8000
+   */
+  content: string;
+  expectedVersion: number;
+}
+
+export interface ScriptRevisionResponse {
+  id?: string;
+  runId?: string;
+  reviewTaskId?: string;
+  revisionNumber?: number;
+  content?: string;
+  createdBy?: string;
+  createdAt?: string;
+  reviewTaskVersion?: number;
+}
+
+export interface ReviewQuestion {
+  id: string;
+  type: string;
+  question: string;
+  options: string[];
+}
+
+export type ReviewTaskResponsePickOptionsItem = { [key: string]: unknown };
+
+export type ReviewTaskResponseAnswers = { [key: string]: unknown };
+
 export interface ReviewTaskResponse {
   id?: string;
   runId?: string;
@@ -141,63 +2193,3317 @@ export interface ReviewTaskResponse {
   reviewedBy?: string;
   reviewedAt?: string;
   createdAt?: string;
+  version?: number;
+  currentRevisionId?: string;
+  approvedRevisionId?: string;
+  expiresAt: string;
+  pickOptions?: ReviewTaskResponsePickOptionsItem[];
+  questions?: ReviewQuestion[];
+  questionsState?: string;
+  answers?: ReviewTaskResponseAnswers;
 }
 
 export interface ApproveReviewTaskRequest {
   reviewedPayload?: string;
+  revisionId?: string;
+  expectedVersion?: number;
+  pickedOption?: number;
+}
+
+export type AnswerReviewTaskRequestAnswers = { [key: string]: unknown };
+
+export interface AnswerReviewTaskRequest {
+  answers: AnswerReviewTaskRequestAnswers;
+}
+
+export interface OnboardingResetResponse {
+  completed: boolean;
+}
+
+export type OnboardingQuizBodyPurposesItem =
+  (typeof OnboardingQuizBodyPurposesItem)[keyof typeof OnboardingQuizBodyPurposesItem];
+
+export const OnboardingQuizBodyPurposesItem = {
+  marketing_content: 'marketing_content',
+  automation: 'automation',
+  documents_reports: 'documents_reports',
+  customer_care: 'customer_care',
+  research: 'research',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingQuizBodySource =
+  (typeof OnboardingQuizBodySource)[keyof typeof OnboardingQuizBodySource] | null;
+
+export const OnboardingQuizBodySource = {
+  facebook: 'facebook',
+  tiktok: 'tiktok',
+  linkedin: 'linkedin',
+  google: 'google',
+  referral: 'referral',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingQuizBodyAiLevel =
+  (typeof OnboardingQuizBodyAiLevel)[keyof typeof OnboardingQuizBodyAiLevel] | null;
+
+export const OnboardingQuizBodyAiLevel = {
+  beginner: 'beginner',
+  tried: 'tried',
+  automation: 'automation',
+  builder: 'builder',
+} as const;
+
+export type OnboardingQuizBodyIndustriesItem =
+  (typeof OnboardingQuizBodyIndustriesItem)[keyof typeof OnboardingQuizBodyIndustriesItem];
+
+export const OnboardingQuizBodyIndustriesItem = {
+  marketing: 'marketing',
+  sales: 'sales',
+  finance: 'finance',
+  hr: 'hr',
+  tech: 'tech',
+  other: 'other',
+} as const;
+
+export type OnboardingQuizBodyContentTypesItem =
+  (typeof OnboardingQuizBodyContentTypesItem)[keyof typeof OnboardingQuizBodyContentTypesItem];
+
+export const OnboardingQuizBodyContentTypesItem = {
+  text: 'text',
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  spreadsheet: 'spreadsheet',
+  document: 'document',
+  slide: 'slide',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingQuizBodyUsageType =
+  (typeof OnboardingQuizBodyUsageType)[keyof typeof OnboardingQuizBodyUsageType] | null;
+
+export const OnboardingQuizBodyUsageType = {
+  personal: 'personal',
+  team: 'team',
+} as const;
+
+export interface OnboardingQuizBody {
+  /** @nullable */
+  purposes?: OnboardingQuizBodyPurposesItem[] | null;
+  /** @nullable */
+  source?: OnboardingQuizBodySource;
+  /** @nullable */
+  aiLevel?: OnboardingQuizBodyAiLevel;
+  /** @nullable */
+  industries?: OnboardingQuizBodyIndustriesItem[] | null;
+  /** @nullable */
+  contentTypes?: OnboardingQuizBodyContentTypesItem[] | null;
+  /** @nullable */
+  usageType?: OnboardingQuizBodyUsageType;
+  finished?: boolean;
+  skipped?: boolean;
+}
+
+export interface QuizSaveResponse {
+  completed: boolean;
+  /** @nullable */
+  completedAt: string | null;
+  skipped?: boolean;
+}
+
+export type OnboardingProgressBodyStep =
+  (typeof OnboardingProgressBodyStep)[keyof typeof OnboardingProgressBodyStep];
+
+export const OnboardingProgressBodyStep = {
+  welcome: 'welcome',
+  'tour:home': 'tour:home',
+  'survey-intro': 'survey-intro',
+  quiz: 'quiz',
+  done: 'done',
+} as const;
+
+export interface OnboardingProgressBody {
+  step?: OnboardingProgressBodyStep;
+  /**
+   * @minimum 1
+   * @maximum 6
+   */
+  question?: number;
+  surveyDeferred?: boolean;
+  finished?: boolean;
+}
+
+export type OnboardingProgressStep =
+  (typeof OnboardingProgressStep)[keyof typeof OnboardingProgressStep];
+
+export const OnboardingProgressStep = {
+  welcome: 'welcome',
+  'tour:home': 'tour:home',
+  'survey-intro': 'survey-intro',
+  quiz: 'quiz',
+  done: 'done',
+} as const;
+
+export interface OnboardingProgress {
+  v?: number;
+  step?: OnboardingProgressStep;
+  /**
+   * @minimum 1
+   * @maximum 6
+   */
+  question?: number;
+  surveyDeferredAt?: string;
+  finishedAt?: string;
+  updatedAt?: string;
+}
+
+export interface OnboardingProgressResponse {
+  progress: OnboardingProgress;
+  completedAt?: string;
+}
+
+export interface BuilderProgressBody {
+  state: string;
+}
+
+export interface BuilderOnboardingResponse {
+  state: string;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export type BuilderCompleteBodyReason =
+  (typeof BuilderCompleteBodyReason)[keyof typeof BuilderCompleteBodyReason];
+
+export const BuilderCompleteBodyReason = {
+  skipped: 'skipped',
+  finished: 'finished',
+} as const;
+
+export interface BuilderCompleteBody {
+  reason?: BuilderCompleteBodyReason;
+}
+
+export interface TokenForm {
+  grant_type: string;
+  code: string;
+  code_verifier: string;
+  redirect_uri: string;
+  client_id?: string;
+  client_secret?: string;
+}
+
+/**
+ * The error object of RFC 6749 section 5.2, also used by RFC 7591
+ */
+export interface OAuthError {
+  /** The OAuth error code, for example invalid_grant */
+  error: string;
+  /** A human-readable explanation; never echoes a request value */
+  error_description?: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  scope: string;
+}
+
+export interface RevokeForm {
+  token: string;
+  token_type_hint?: string;
+  client_id?: string;
+  client_secret?: string;
+}
+
+export interface RegistrationRequest {
+  client_name?: string;
+  redirect_uris?: string[];
+  grant_types?: string[];
+  response_types?: string[];
+  token_endpoint_auth_method?: string;
+}
+
+export interface Registration {
+  client_id: string;
+  /** Absent for a client that authenticates with none */
+  client_secret?: string;
+  client_id_issued_at: number;
+  client_secret_expires_at: number;
+  client_name: string;
+  redirect_uris: string[];
+  grant_types: string[];
+  response_types: string[];
+  token_endpoint_auth_method: string;
+}
+
+export interface GrantRequest {
+  /**
+   * @minLength 0
+   * @maxLength 32
+   */
+  response_type?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  client_id?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2048
+   */
+  redirect_uri?: string;
+  /**
+   * @minLength 0
+   * @maxLength 256
+   */
+  code_challenge?: string;
+  /**
+   * @minLength 0
+   * @maxLength 16
+   */
+  code_challenge_method?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  scope?: string;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  state?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2048
+   */
+  resource?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof?: string;
+}
+
+export interface GrantResponse {
+  redirectTo: string;
+}
+
+export interface ReadAllResult {
+  marked?: number;
+}
+
+export type StepUpRequestPurpose = (typeof StepUpRequestPurpose)[keyof typeof StepUpRequestPurpose];
+
+export const StepUpRequestPurpose = {
+  PAT_CREATE: 'PAT_CREATE',
+  PHONE_CHANGE: 'PHONE_CHANGE',
+  ACCOUNT_DELETION: 'ACCOUNT_DELETION',
+  TOTP_SETUP: 'TOTP_SETUP',
+  TOTP_ENABLE: 'TOTP_ENABLE',
+} as const;
+
+export interface StepUpRequest {
+  /**
+   * @minLength 0
+   * @maxLength 72
+   */
+  password: string;
+  purpose: StepUpRequestPurpose;
+}
+
+export interface StepUpResponse {
+  stepUpProof: string;
+  expiresAt: string;
+}
+
+export interface VerifyCodeRequest {
+  /** @pattern ^\d{6}$ */
+  code: string;
+}
+
+export interface PhoneResponse {
+  /** Verified number in E.164, or null */
+  phone?: string;
+  verified: boolean;
+  /** The verified number as shown to the member (carrier digit and last three digits) */
+  maskedPhone?: string;
+  /** While a number change can still be undone, when that stops; otherwise null */
+  cancelAvailableUntil?: string;
+}
+
+export interface SendCodeRequest {
+  /** @pattern ^(0|\+84)([35789]\d{8})$ */
+  phone: string;
+}
+
+export interface SendCodeResponse {
+  maskedPhone: string;
+  /** Seconds before a resend is accepted */
+  resendAfterSeconds: number;
+  expiresAt: string;
+}
+
+export interface ChangeStartRequest {
+  /** @pattern ^(0|\+84)([35789]\d{8})$ */
+  phone: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof: string;
+}
+
+export interface FirstResultClaimResponse {
+  runId: string;
+  workflowId: string;
+}
+
+export interface CreateApiTokenRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  name: string;
+  /**
+   * @minimum 1
+   * @maximum 365
+   */
+  expiresInDays?: number;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof: string;
+}
+
+export interface CreatedApiToken {
+  id: string;
+  name: string;
+  token: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface AccountDeletionRequestBody {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  stepUpProof: string;
+}
+
+export type AccountDeletionAcceptedState =
+  (typeof AccountDeletionAcceptedState)[keyof typeof AccountDeletionAcceptedState];
+
+export const AccountDeletionAcceptedState = {
+  NONE: 'NONE',
+  PENDING: 'PENDING',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface AccountDeletionAccepted {
+  requestId: string;
+  state: AccountDeletionAcceptedState;
+  requestedAt: string;
+  scheduledAt: string;
+}
+
+export type AccountDeletionCancelledState =
+  (typeof AccountDeletionCancelledState)[keyof typeof AccountDeletionCancelledState];
+
+export const AccountDeletionCancelledState = {
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export interface AccountDeletionCancelled {
+  state: AccountDeletionCancelledState;
+  cancelledAt: string;
+}
+
+export type CreateEntityRequestKind =
+  (typeof CreateEntityRequestKind)[keyof typeof CreateEntityRequestKind];
+
+export const CreateEntityRequestKind = {
+  brand: 'brand',
+  product: 'product',
+  character: 'character',
+  voice: 'voice',
+} as const;
+
+export type CreateEntityRequestFields = { [key: string]: unknown };
+
+export interface EntityPartRequest {
+  assetId: string;
+  role: string;
+  label?: string;
+}
+
+export interface CreateEntityRequest {
+  kind: CreateEntityRequestKind;
+  name: string;
+  handle?: string;
+  fields?: CreateEntityRequestFields;
+  parts?: EntityPartRequest[];
+  tags?: string[];
+  categoryLabel?: string;
+}
+
+export type EntityPartAssetKind = (typeof EntityPartAssetKind)[keyof typeof EntityPartAssetKind];
+
+export const EntityPartAssetKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+} as const;
+
+export interface EntityPartAsset {
+  id: string;
+  kind: EntityPartAssetKind;
+  title: string;
+  mimeType: string;
+}
+
+export interface EntityPartResponse {
+  id: string;
+  role: string;
+  label?: string;
+  sort: number;
+  asset: EntityPartAsset;
+}
+
+export type EntityResponseKind = (typeof EntityResponseKind)[keyof typeof EntityResponseKind];
+
+export const EntityResponseKind = {
+  brand: 'brand',
+  product: 'product',
+  character: 'character',
+  voice: 'voice',
+} as const;
+
+export type EntityResponseFields = { [key: string]: unknown };
+
+export interface EntityResponse {
+  id: string;
+  kind: EntityResponseKind;
+  handle: string;
+  name: string;
+  fields: EntityResponseFields;
+  /** @nullable */
+  categoryLabel?: string | null;
+  tags: string[];
+  parts: EntityPartResponse[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RestoreEntityRequest {
+  baseVersion: number;
+}
+
+export interface EntityDroppedPart {
+  assetId: string;
+  role: string;
+  label?: string;
+}
+
+export type EntityRestoreResponseKind =
+  (typeof EntityRestoreResponseKind)[keyof typeof EntityRestoreResponseKind];
+
+export const EntityRestoreResponseKind = {
+  brand: 'brand',
+  product: 'product',
+  character: 'character',
+  voice: 'voice',
+} as const;
+
+export type EntityRestoreResponseFields = { [key: string]: unknown };
+
+export interface EntityRestoreResponse {
+  id: string;
+  kind: EntityRestoreResponseKind;
+  handle: string;
+  name: string;
+  fields: EntityRestoreResponseFields;
+  /** @nullable */
+  categoryLabel?: string | null;
+  tags: string[];
+  parts: EntityPartResponse[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  droppedParts: EntityDroppedPart[];
+}
+
+export type EmailLinkUnsubscribedList =
+  (typeof EmailLinkUnsubscribedList)[keyof typeof EmailLinkUnsubscribedList];
+
+export const EmailLinkUnsubscribedList = {
+  care: 'care',
+  marketing: 'marketing',
+} as const;
+
+export interface EmailLinkUnsubscribed {
+  unsubscribed: boolean;
+  list: EmailLinkUnsubscribedList;
+  maskedEmail: string;
+}
+
+export interface EmailLinkOneClick {
+  ok: boolean;
+}
+
+export interface DriveUploadRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+  size: number;
+}
+
+export type DriveUploadResponseHeaders = { [key: string]: string };
+
+export interface DriveUploadResponse {
+  uploadId: string;
+  url: string;
+  method: string;
+  headers: DriveUploadResponseHeaders;
+  expiresAt: string;
+  maxBytes: number;
+}
+
+export type CreateDriveItemRequestContentType =
+  (typeof CreateDriveItemRequestContentType)[keyof typeof CreateDriveItemRequestContentType];
+
+export const CreateDriveItemRequestContentType = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+} as const;
+
+export interface RunOutputRef {
+  runId: string;
+  stepOrder: number;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  name: string;
+}
+
+export interface CreateDriveItemRequest {
+  name: string;
+  contentType: CreateDriveItemRequestContentType;
+  semanticRole: string;
+  textValue?: string;
+  uploadId?: string;
+  runOutput?: RunOutputRef;
+}
+
+export type DriveItemResponseContentType =
+  (typeof DriveItemResponseContentType)[keyof typeof DriveItemResponseContentType];
+
+export const DriveItemResponseContentType = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+} as const;
+
+export type DriveItemResponseSource =
+  (typeof DriveItemResponseSource)[keyof typeof DriveItemResponseSource];
+
+export const DriveItemResponseSource = {
+  text: 'text',
+  upload: 'upload',
+  run_output: 'run_output',
+} as const;
+
+export interface DriveItemResponse {
+  id: string;
+  name: string;
+  contentType: DriveItemResponseContentType;
+  semanticRole: string;
+  source: DriveItemResponseSource;
+  textValue?: string;
+  url?: string;
+  urlExpiresAt?: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  runId?: string;
+  stepOrder?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface JsonNode {}
+
+export interface CheckRequest {
+  cvText?: string;
+  jobDescription?: string;
+  lang?: string;
+}
+
+export interface TranslateReportRequest {
+  report?: JsonNode;
+  lang?: string;
+}
+
+export interface RecommendJobsRequest {
+  primaryRole?: string;
+  seniority?: string;
+  topSkills?: string[];
+  location?: string;
+  lang?: string;
+}
+
+export interface TelegramRefreshChatsRequest {
+  chatId?: number;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  title?: string;
+  /** @pattern private|group|supergroup|channel */
+  type?: string;
+}
+
+export interface Chat {
+  id?: number;
+  title?: string;
+  type?: string;
+}
+
+export interface TelegramChatList {
+  chats?: Chat[];
+}
+
+export interface TelegramConnectRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  botToken: string;
+}
+
+export interface TelegramConnection {
+  provider?: string;
+  botUsername?: string;
+  botId?: number;
+  state?: string;
+  chats?: Chat[];
+  defaultChatId?: number;
+  usageEnabled?: boolean;
+}
+
+export type SaveRequestExtraHeaders = { [key: string]: string };
+
+export interface SaveRequest {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  key?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  label?: string;
+  /** @pattern bearer|header|query */
+  authType: string;
+  /**
+   * @minLength 0
+   * @maxLength 4096
+   */
+  token?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2048
+   */
+  baseUrl?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  headerName?: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  paramName?: string;
+  extraHeaders?: SaveRequestExtraHeaders;
+}
+
+export interface Saved {
+  key?: string;
+  label?: string;
+  authType?: string;
+  baseUrl?: string;
+}
+
+export interface GoogleAuthorizeResponse {
+  authorizationUrl?: string;
+}
+
+export interface Attachment {
+  uploadId?: string;
+  fileName?: string;
+}
+
+export interface ChatFirstMessage {
+  /**
+   * @minLength 1
+   * @maxLength 4000
+   */
+  text?: string;
+  /** @maxItems 10 */
+  attachments?: Attachment[];
+}
+
+export interface ChatConversationCreate {
+  /** @maxLength 80 */
+  title?: string;
+  firstMessage: ChatFirstMessage;
+}
+
+export interface ChatMessage {
+  id?: string;
+  seq?: number;
+  role?: string;
+  kind?: string;
+  body?: string;
+  /**
+   * Card or run payload; shape depends on kind
+   * @nullable
+   */
+  payload?: JsonNode | null;
+  status?: string;
+  createdAt?: string;
+}
+
+export interface ChatConversationCreated {
+  id?: string;
+  title?: string;
+  lastActivityAt?: string;
+  createdAt?: string;
+  pinned?: boolean;
+  /** @nullable */
+  folderId?: string | null;
+  userMessage?: ChatMessage;
+  assistantMessageId?: string;
+}
+
+export interface ChatSendMessage {
+  /**
+   * @minLength 1
+   * @maxLength 4000
+   */
+  text?: string;
+  /** @maxItems 10 */
+  attachments?: Attachment[];
+}
+
+export interface ChatMessageSent {
+  userMessage?: ChatMessage;
+  assistantMessageId?: string;
+}
+
+export interface ChatCardAdVideo {
+  productName?: string;
+  description?: string;
+  cta?: string;
+  price?: string;
+  promotion?: string;
+}
+
+export interface ChatCardConfirm {
+  acknowledgeCost?: boolean;
+  adVideo?: ChatCardAdVideo;
+  /** @maxItems 10 */
+  attachments?: Attachment[];
+}
+
+export interface ChatCardConfirmed {
+  runId?: string;
+  card?: ChatMessage;
+}
+
+export interface RefundRequestBody {
+  /**
+   * @minLength 10
+   * @maxLength 2000
+   * @nullable
+   */
+  reason?: string | null;
+}
+
+export type RefundRequestViewStatus =
+  (typeof RefundRequestViewStatus)[keyof typeof RefundRequestViewStatus];
+
+export const RefundRequestViewStatus = {
+  pending: 'pending',
+  auto_approved: 'auto_approved',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+} as const;
+
+export interface RefundRequestView {
+  id: string;
+  code: string;
+  status: RefundRequestViewStatus;
+  reason: string;
+  requestedAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decisionNote: string | null;
+  /** @nullable */
+  processingAt: string | null;
+  /** @nullable */
+  rejectedAt: string | null;
+  /** @nullable */
+  rejectionReason: string | null;
+}
+
+export type BillingProfileRequestType =
+  (typeof BillingProfileRequestType)[keyof typeof BillingProfileRequestType];
+
+export const BillingProfileRequestType = {
+  personal: 'personal',
+  business: 'business',
+  household: 'household',
+} as const;
+
+export interface BillingProfileRequest {
+  type?: BillingProfileRequestType;
+  /** @maxLength 400 */
+  legalName?: string;
+  /**
+   * business and household: 10 digits, optionally -3 digits
+   * @nullable
+   */
+  taxCode?: string | null;
+  /**
+   * personal: 12 digits
+   * @nullable
+   */
+  personalIdNumber?: string | null;
+  /** @maxLength 500 */
+  address?: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  email?: string | null;
+  /** true makes this the default; false and absence change nothing */
+  isDefault?: boolean;
+}
+
+export type BillingProfileResponseType =
+  (typeof BillingProfileResponseType)[keyof typeof BillingProfileResponseType];
+
+export const BillingProfileResponseType = {
+  personal: 'personal',
+  business: 'business',
+  household: 'household',
+} as const;
+
+export interface BillingProfileResponse {
+  id: string;
+  type: BillingProfileResponseType;
+  legalName: string;
+  /** @nullable */
+  taxCode?: string | null;
+  /** @nullable */
+  personalIdNumber?: string | null;
+  address: string;
+  /** @nullable */
+  email?: string | null;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StepUpProofRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof: string;
+}
+
+export interface TotpSetupResponse {
+  secret: string;
+  otpauthUri: string;
+  qrDataUrl: string;
+}
+
+export interface TotpCodeRequest {
+  /**
+   * @minLength 0
+   * @maxLength 32
+   * @pattern ^[0-9 ]{6,7}$|^[A-Za-z2-7 -]{10,13}$
+   */
+  code: string;
+}
+
+export interface TotpRecoveryCodesResponse {
+  recoveryCodes: string[];
+}
+
+export interface TotpEnableRequest {
+  /**
+   * @minLength 0
+   * @maxLength 32
+   * @pattern ^[0-9 ]{6,7}$|^[A-Za-z2-7 -]{10,13}$
+   */
+  code: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  stepUpProof: string;
+}
+
+export interface TotpEnableResponse {
+  recoveryCodes: string[];
+  accessToken: string;
+  expiresIn: number;
+}
+
+export interface ResetPasswordRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  token: string;
+  /**
+   * @minLength 8
+   * @maxLength 72
+   */
+  password: string;
+}
+
+export interface PasswordResetResponse {
+  status: string;
+  email: string;
+}
+
+export interface ResendConfirmationRequest {
+  /**
+   * @minLength 0
+   * @maxLength 254
+   */
+  email: string;
+}
+
+export interface ConfirmationSentResponse {
+  status: string;
 }
 
 export interface RegisterRequest {
-  /** @minLength 1 */
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  firstName: string;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  lastName: string;
+  /** @pattern ^[a-z0-9_]{3,20}$ */
+  username?: string;
+  /**
+   * @minLength 0
+   * @maxLength 254
+   */
   email: string;
   /**
    * @minLength 8
    * @maxLength 72
    */
   password: string;
-  /** @minLength 1 */
-  name: string;
+  rememberMe?: boolean;
 }
 
-export interface LoginResponse {
-  token?: string;
+export interface ConfirmEmailRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  token: string;
+}
+
+export interface ConfirmEmailResponse {
+  accessToken: string;
+  expiresIn: number;
+  passwordSetupRequired: boolean;
+  passwordSetupToken?: string;
+}
+
+export interface TotpLinkChallengeResponse {
+  status: string;
+  expiresIn: number;
+  passwordSetupRequired: boolean;
+  passwordSetupToken?: string;
 }
 
 export interface LoginRequest {
-  /** @minLength 1 */
+  /**
+   * @minLength 0
+   * @maxLength 254
+   */
   email: string;
   /** @minLength 1 */
   password: string;
+  rememberMe?: boolean;
 }
 
-export type WorkflowStepResponseMode =
-  (typeof WorkflowStepResponseMode)[keyof typeof WorkflowStepResponseMode];
+export interface TotpChallengeResponse {
+  status: string;
+  expiresIn: number;
+}
 
-export const WorkflowStepResponseMode = {
+export interface TotpSignInResponse {
+  accessToken: string;
+  expiresIn: number;
+  persistent: boolean;
+}
+
+export interface ForgotPasswordRequest {
+  /**
+   * @minLength 0
+   * @maxLength 254
+   */
+  email: string;
+}
+
+export interface ResetRequestedResponse {
+  status: string;
+}
+
+export type AssetBulkBodyAction = (typeof AssetBulkBodyAction)[keyof typeof AssetBulkBodyAction];
+
+export const AssetBulkBodyAction = {
+  tag: 'tag',
+  untag: 'untag',
+  favorite: 'favorite',
+  unfavorite: 'unfavorite',
+  trash: 'trash',
+} as const;
+
+export interface AssetBulkBody {
+  /** 1-200 asset ids; a repeated id counts once */
+  ids: string[];
+  action: AssetBulkBodyAction;
+  /** Required for tag and untag, 1-40 characters */
+  tag?: string;
+  /** With trash: also trash assets entities still use */
+  force?: boolean;
+}
+
+export type AssetBulkSkipResponseReason =
+  (typeof AssetBulkSkipResponseReason)[keyof typeof AssetBulkSkipResponseReason];
+
+export const AssetBulkSkipResponseReason = {
+  notFound: 'notFound',
+  tagLimit: 'tagLimit',
+  inUse: 'inUse',
+} as const;
+
+export interface AssetUserResponse {
+  id: string;
+  handle: string;
+  name: string;
+}
+
+export interface AssetUsageEntitiesResponse {
+  entities: AssetUserResponse[];
+}
+
+export interface AssetBulkSkipResponse {
+  id: string;
+  reason: AssetBulkSkipResponseReason;
+  usage?: AssetUsageEntitiesResponse;
+}
+
+export interface AssetBulkResponse {
+  succeeded: string[];
+  skipped: AssetBulkSkipResponse[];
+}
+
+export interface ImportWorkflowRequest {
+  /** @minLength 1 */
+  token: string;
+  acknowledgeOutboundTargets?: boolean;
+}
+
+export interface WorkflowArtifactWorkflow {
+  /**
+   * @minLength 1
+   * @maxLength 255
+   */
+  name: string;
+}
+
+/**
+ * @nullable
+ */
+export type WorkflowArtifactStepConfig = { [key: string]: unknown } | null;
+
+export interface WorkflowArtifactStep {
+  /**
+   * @minimum 1
+   * @maximum 32767
+   */
+  stepOrder: number;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  name: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  type: string;
+  /**
+   * @maxLength 255
+   * @nullable
+   */
+  inputRef: string | null;
+  /** @nullable */
+  config: WorkflowArtifactStepConfig;
+}
+
+export interface WorkflowArtifactDataEntry {
+  key: string;
+  dataType: string;
+  /** Any JSON value */
+  value: unknown;
+}
+
+export interface WorkflowArtifact {
+  /**
+   * @minimum 1
+   * @maximum 1
+   */
+  formatVersion: number;
+  exportedAt: string;
+  workflow: WorkflowArtifactWorkflow;
+  steps: WorkflowArtifactStep[];
+  /** The workflow's data-store entries; absent when it has none */
+  dataStore?: WorkflowArtifactDataEntry[];
+}
+
+export type ImportIssueResponseSeverity =
+  (typeof ImportIssueResponseSeverity)[keyof typeof ImportIssueResponseSeverity];
+
+export const ImportIssueResponseSeverity = {
+  blocking: 'blocking',
+  advisory: 'advisory',
+} as const;
+
+export interface ImportIssueResponse {
+  code: string;
+  severity: ImportIssueResponseSeverity;
+  /** @nullable */
+  stepOrder?: number | null;
+  /** @nullable */
+  field?: string | null;
+  message: string;
+}
+
+export interface OutboundTargetResponse {
+  stepOrder: number;
+  type: string;
+  field: string;
+  value: string;
+}
+
+export interface ImportReviewResponse {
+  token: string;
+  expiresAt: string;
+  workflowName: string;
+  stepCount: number;
+  blocked: boolean;
+  outbound: boolean;
+  issues: ImportIssueResponse[];
+  outboundTargets: OutboundTargetResponse[];
+}
+
+export interface ModerationRequest {
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  reason?: string | null;
+  /**
+   * @maxLength 1000
+   * @nullable
+   */
+  internalNote?: string | null;
+}
+
+export type ModerationHistoryEntryResponseAction =
+  (typeof ModerationHistoryEntryResponseAction)[keyof typeof ModerationHistoryEntryResponseAction];
+
+export const ModerationHistoryEntryResponseAction = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export type ModerationHistoryEntryResponseSource =
+  (typeof ModerationHistoryEntryResponseSource)[keyof typeof ModerationHistoryEntryResponseSource];
+
+export const ModerationHistoryEntryResponseSource = {
+  report: 'report',
+  direct: 'direct',
+} as const;
+
+export type ModerationHistoryEntryResponseModerationStatus =
+  (typeof ModerationHistoryEntryResponseModerationStatus)[keyof typeof ModerationHistoryEntryResponseModerationStatus];
+
+export const ModerationHistoryEntryResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ModerationHistoryEntryResponse {
+  id: string;
+  action: ModerationHistoryEntryResponseAction;
+  source: ModerationHistoryEntryResponseSource;
+  reportId?: string;
+  moderatorId: string;
+  moderatorName?: string;
+  reason?: string;
+  internalNote?: string;
+  moderationStatus: ModerationHistoryEntryResponseModerationStatus;
+  createdAt: string;
+}
+
+export interface ModerationPersonResponse {
+  id: string;
+  name?: string;
+  email?: string;
+}
+
+export interface ModerationReviewerResponse {
+  id: string;
+  name?: string;
+}
+
+export type ReportedWorkflowResponseStatus =
+  (typeof ReportedWorkflowResponseStatus)[keyof typeof ReportedWorkflowResponseStatus];
+
+export const ReportedWorkflowResponseStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type ReportedWorkflowResponseVisibility =
+  (typeof ReportedWorkflowResponseVisibility)[keyof typeof ReportedWorkflowResponseVisibility];
+
+export const ReportedWorkflowResponseVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type ReportedWorkflowResponseModerationStatus =
+  (typeof ReportedWorkflowResponseModerationStatus)[keyof typeof ReportedWorkflowResponseModerationStatus];
+
+export const ReportedWorkflowResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ReportedWorkflowResponse {
+  id: string;
+  name: string;
+  status: ReportedWorkflowResponseStatus;
+  visibility: ReportedWorkflowResponseVisibility;
+  moderationStatus: ReportedWorkflowResponseModerationStatus;
+  deleted: boolean;
+  owner: ModerationPersonResponse;
+}
+
+export type WorkflowReportDetailResponseStatus =
+  (typeof WorkflowReportDetailResponseStatus)[keyof typeof WorkflowReportDetailResponseStatus];
+
+export const WorkflowReportDetailResponseStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type WorkflowReportDetailResponseResolution =
+  (typeof WorkflowReportDetailResponseResolution)[keyof typeof WorkflowReportDetailResponseResolution];
+
+export const WorkflowReportDetailResponseResolution = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export interface WorkflowReportDetailResponse {
+  id: string;
+  reason: string;
+  details?: string;
+  status: WorkflowReportDetailResponseStatus;
+  resolution?: WorkflowReportDetailResponseResolution;
+  reviewedAt?: string;
+  createdAt: string;
+  reporter: ModerationPersonResponse;
+  reviewer?: ModerationReviewerResponse;
+  workflow: ReportedWorkflowResponse;
+  internalNote?: string;
+  history: ModerationHistoryEntryResponse[];
+}
+
+/**
+ * @nullable
+ * @pattern VN
+ */
+export type PublishVatRateRequestJurisdiction =
+  (typeof PublishVatRateRequestJurisdiction)[keyof typeof PublishVatRateRequestJurisdiction] | null;
+
+export const PublishVatRateRequestJurisdiction = {
+  VN: 'VN',
+} as const;
+
+/**
+ * @nullable
+ * @pattern it_services
+ */
+export type PublishVatRateRequestCategory =
+  (typeof PublishVatRateRequestCategory)[keyof typeof PublishVatRateRequestCategory] | null;
+
+export const PublishVatRateRequestCategory = {
+  it_services: 'it_services',
+} as const;
+
+export interface PublishVatRateRequest {
+  /**
+   * @nullable
+   * @pattern VN
+   */
+  jurisdiction?: PublishVatRateRequestJurisdiction;
+  /**
+   * @nullable
+   * @pattern it_services
+   */
+  category?: PublishVatRateRequestCategory;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  rateBps: number;
+  /**
+   * @minLength 0
+   * @maxLength 1000
+   * @nullable
+   */
+  sourceNote?: string | null;
+}
+
+export interface VatRateView {
+  id: string;
+  rateBps: number;
+  validFrom: string;
+  /** @nullable */
+  validTo?: string | null;
+  /** @nullable */
+  sourceNote?: string | null;
+}
+
+export interface VatRatePublishedResponse {
+  jurisdiction: string;
+  category: string;
+  rates: VatRateView[];
+  publishedRateId: string;
+}
+
+export interface AdminTrendTagCreateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 30
+   */
+  nameVi: string;
+  /**
+   * @minLength 0
+   * @maxLength 30
+   */
+  nameEn: string;
+}
+
+export interface AdminTrendCategoryCreateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 60
+   */
+  nameVi: string;
+  /**
+   * @minLength 0
+   * @maxLength 60
+   */
+  nameEn: string;
+}
+
+export type AdminSupportRequestReplyStatus =
+  (typeof AdminSupportRequestReplyStatus)[keyof typeof AdminSupportRequestReplyStatus];
+
+export const AdminSupportRequestReplyStatus = {
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+} as const;
+
+export interface AdminSupportRequestReply {
+  body: string;
+  /** @maxItems 3 */
+  uploadIds?: string[];
+  status: AdminSupportRequestReplyStatus;
+}
+
+export interface AdminSupportBulkAssign {
+  /**
+   * @minItems 1
+   * @maxItems 100
+   * @items.minimum 1
+   */
+  numbers: number[];
+  assigneeId: string;
+}
+
+export type SupportBulkAssignFailureReason =
+  (typeof SupportBulkAssignFailureReason)[keyof typeof SupportBulkAssignFailureReason];
+
+export const SupportBulkAssignFailureReason = {
+  not_found: 'not_found',
+  closed: 'closed',
+  changed: 'changed',
+} as const;
+
+export interface SupportBulkAssignFailure {
+  number: number;
+  reason: SupportBulkAssignFailureReason;
+}
+
+export interface AdminSupportBulkAssignResult {
+  assigned: number[];
+  unchanged: number[];
+  failed: SupportBulkAssignFailure[];
+}
+
+export interface Step {
+  stepOrder: number;
+  type: string;
+  mode: string;
+  status: string;
+  attempt: number;
+  deliveryCount: number;
+  progressPercent?: number;
+  errorCode?: string;
+  errorMessage?: string;
+  pickedUpAt?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface AdminRunDetailResponse {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  ownerId: string;
+  ownerEmail?: string;
+  status: string;
+  errorMessage?: string;
+  startedAt: string;
+  finishedAt?: string;
+  creditsCharged?: number;
+  steps: Step[];
+}
+
+export interface CreateRoleRequest {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  name: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  description?: string;
+  /**
+   * @minItems 0
+   * @maxItems 200
+   * @items.minLength 0
+   * @items.maxLength 100
+   */
+  permissionKeys?: string[];
+}
+
+export type ModerationOutcomeResponseModerationStatus =
+  (typeof ModerationOutcomeResponseModerationStatus)[keyof typeof ModerationOutcomeResponseModerationStatus];
+
+export const ModerationOutcomeResponseModerationStatus = {
+  visible: 'visible',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export interface ModerationOutcomeResponse {
+  id: string;
+  moderationStatus: ModerationOutcomeResponseModerationStatus;
+}
+
+export interface RegisterContentMediaRequest {
+  /** The upload id of a granted, uploaded file */
+  uploadId: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   * @pattern [^\p{Cntrl}/\\]+
+   */
+  fileName: string;
+}
+
+export type ContentMediaItemKind = (typeof ContentMediaItemKind)[keyof typeof ContentMediaItemKind];
+
+export const ContentMediaItemKind = {
+  image: 'image',
+  video: 'video',
+} as const;
+
+export interface ContentMediaItem {
+  id: string;
+  kind: ContentMediaItemKind;
+  contentType: string;
+  sizeBytes: number;
+  fileName: string;
+  /**
+   * Null when the uploader's account no longer exists
+   * @nullable
+   */
+  uploaderEmail?: string | null;
+  createdAt: string;
+  url: string;
+}
+
+export interface ContentMediaUploadRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  fileName: string;
+  size: number;
+}
+
+export type UploadGrantHeaders = { [key: string]: string };
+
+export interface UploadGrant {
+  uploadId?: string;
+  url?: string;
+  method?: string;
+  headers?: UploadGrantHeaders;
+  expiresAt?: string;
+  maxBytes?: number;
+}
+
+export interface PublishContentDocumentRequest {
+  /**
+   * The draft version the editor reviewed
+   * @minimum 0
+   */
+  version: number;
+}
+
+export interface ContentDocumentPublication {
+  slug: string;
+  version: number;
+  publishedAt: string;
+  sections: ContentSection[];
+  seoMeta: ContentSeoMeta;
+}
+
+export interface ProbeResult {
+  ok?: boolean;
+  tested?: boolean;
+  code?: string;
+  latencyMs?: number;
+  outputTokens?: number;
+  missingSettings?: string[];
+}
+
+export interface CatalogModelCreateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  modelKey: string;
+  /**
+   * @minLength 1
+   * @pattern ^[a-z0-9._-]{1,64}$
+   */
+  providerKey: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  vendorLabel?: string;
+  /**
+   * @minLength 0
+   * @maxLength 128
+   */
+  makerLabel?: string;
+  /**
+   * @minLength 1
+   * @pattern ^(text|image|video|audio|transform|deliver|ingest|control)$
+   */
+  mode: string;
+  enabled?: boolean;
+  notImplemented?: boolean;
+  /** @pattern ^(cheap|standard|premium|vn_native)$ */
+  tier?: string;
+}
+
+export interface AdminAccountResponse {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  roleName: string;
+  status: string;
+  adminDisabled: boolean;
+  adminDisabledAt?: string;
+  createdAt: string;
+}
+
+export interface VideoConfig {
+  /** @pattern 9:16 */
+  aspectRatio: string;
+}
+
+export interface AdVideoRunRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  productName: string;
+  /**
+   * @minLength 0
+   * @maxLength 4000
+   */
+  description: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  cta?: string;
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  price?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  promotion?: string;
+  /**
+   * @minItems 1
+   * @maxItems 3
+   */
+  uploadIds: string[];
+  video: VideoConfig;
+  acknowledgeCost?: boolean;
+  /** @pattern showroom-v1|mc-v1 */
+  templateId?: string;
+  /** @pattern male|female */
+  voiceGender?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  mcPresetId?: string;
+  mcUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  backgroundUploadId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  /** @pattern voice_bgm|music_only */
+  audioMode?: string;
+  autoApprove?: boolean;
+}
+
+export interface RedoAdVideoRequest {
+  /**
+   * @minItems 0
+   * @maxItems 3
+   * @items.exclusiveMinimum 0
+   */
+  redoSteps: number[];
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
+}
+
+export interface RegenerateKeyframeRequest {
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  backgroundPresetId?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  sceneNote?: string;
+  acknowledgeCost?: boolean;
+}
+
+export interface Issue {
+  target?: string;
+  code?: string;
+  /** @nullable */
+  relatedTarget?: string | null;
+}
+
+export interface Result {
+  status?: string;
+  issues?: Issue[];
+}
+
+/**
+ * @pattern draft|published
+ */
+export type UpdateWorkflowRequestStatus =
+  (typeof UpdateWorkflowRequestStatus)[keyof typeof UpdateWorkflowRequestStatus];
+
+export const UpdateWorkflowRequestStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export interface UpdateWorkflowRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   * @pattern (?s)\s*\S.*
+   */
+  name?: string;
+  /** @pattern draft|published */
+  status?: UpdateWorkflowRequestStatus;
+  allowFork?: boolean;
+  generateInsight?: boolean;
+}
+
+/**
+ * @pattern private|unlisted|public
+ */
+export type SetVisibilityRequestVisibility =
+  (typeof SetVisibilityRequestVisibility)[keyof typeof SetVisibilityRequestVisibility];
+
+export const SetVisibilityRequestVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export interface SetVisibilityRequest {
+  /** @pattern private|unlisted|public */
+  visibility: SetVisibilityRequestVisibility;
+  /** @nullable */
+  expiresAt?: string | null;
+}
+
+export interface RenameVersionRequest {
+  /**
+   * @minLength 0
+   * @maxLength 200
+   */
+  changelog: string;
+}
+
+export interface UpdateStepRequest {
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  name?: string;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  inputRef?: string;
+  config?: JsonNode;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  type?: string;
+}
+
+export interface PublishedVersionRequest {
+  versionId?: string;
+}
+
+export interface FieldEditRequest {
+  pointer: string;
+  text: string;
+}
+
+export interface EditStepOutputRequest {
+  /**
+   * @minItems 1
+   * @maxItems 2000
+   */
+  fields: FieldEditRequest[];
+  /** @minimum 1 */
+  expectedRevision: number;
+}
+
+export interface UpdateRunRequest {
+  title?: string;
+  favorite?: boolean;
+}
+
+export type RunHistoryRowResponseStatus =
+  (typeof RunHistoryRowResponseStatus)[keyof typeof RunHistoryRowResponseStatus];
+
+export const RunHistoryRowResponseStatus = {
+  running: 'running',
+  waiting_approval: 'waiting_approval',
+  completed: 'completed',
+  error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
+} as const;
+
+export interface RunHistoryRowResponse {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  title?: string;
+  status: RunHistoryRowResponseStatus;
+  favorite: boolean;
+  startedAt: string;
+  finishedAt?: string;
+  durationSeconds?: number;
+  creditsCharged?: number;
+}
+
+export interface PatchBody {
+  inApp?: boolean;
+  careEmail?: boolean;
+  marketingEmail?: boolean;
+}
+
+export interface NotificationPreferencesView {
+  inApp?: boolean;
+  careEmail?: boolean;
+  marketingEmail?: boolean;
+}
+
+export type UpdateEntityRequestFields = { [key: string]: unknown };
+
+export interface UpdateEntityRequest {
+  baseVersion: number;
+  kind?: string;
+  name?: string;
+  handle?: string;
+  fields?: UpdateEntityRequestFields;
+  parts?: EntityPartRequest[];
+  tags?: string[];
+  /** @nullable */
+  categoryLabel?: string | null;
+}
+
+export interface UpdateDriveItemRequest {
+  name?: string;
+  semanticRole?: string;
+  textValue?: string;
+}
+
+export interface UsageRequest {
+  usageEnabled: boolean;
+}
+
+export interface ConnectorListItem {
+  provider?: string;
+  kind?: string;
+  state?: string;
+  account?: string;
+  usageEnabled?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface TelegramDefaultChatRequest {
+  chatId: number;
+}
+
+export interface TelegramDefaultChat {
+  state?: string;
+  defaultChatId?: number;
+}
+
+export type UiPreferencesTheme = (typeof UiPreferencesTheme)[keyof typeof UiPreferencesTheme];
+
+export const UiPreferencesTheme = {
+  light: 'light',
+  dark: 'dark',
+} as const;
+
+export type UiPreferencesSidebarMode =
+  (typeof UiPreferencesSidebarMode)[keyof typeof UiPreferencesSidebarMode];
+
+export const UiPreferencesSidebarMode = {
+  pinned: 'pinned',
+  rail: 'rail',
+} as const;
+
+export interface UiPreferences {
+  theme?: UiPreferencesTheme;
+  sidebarMode?: UiPreferencesSidebarMode;
+}
+
+export type PrivacySettingsProfile =
+  (typeof PrivacySettingsProfile)[keyof typeof PrivacySettingsProfile];
+
+export const PrivacySettingsProfile = {
+  everyone: 'everyone',
+  followers: 'followers',
+  only_me: 'only_me',
+} as const;
+
+export type PrivacySettingsActivity =
+  (typeof PrivacySettingsActivity)[keyof typeof PrivacySettingsActivity];
+
+export const PrivacySettingsActivity = {
+  everyone: 'everyone',
+  followers: 'followers',
+  only_me: 'only_me',
+} as const;
+
+export type PrivacySettingsMessage =
+  (typeof PrivacySettingsMessage)[keyof typeof PrivacySettingsMessage];
+
+export const PrivacySettingsMessage = {
+  everyone: 'everyone',
+  followers: 'followers',
+  only_me: 'only_me',
+} as const;
+
+export type PrivacySettingsStats = (typeof PrivacySettingsStats)[keyof typeof PrivacySettingsStats];
+
+export const PrivacySettingsStats = {
+  show: 'show',
+  hide: 'hide',
+} as const;
+
+export interface PrivacySettings {
+  profile?: PrivacySettingsProfile;
+  activity?: PrivacySettingsActivity;
+  message?: PrivacySettingsMessage;
+  stats?: PrivacySettingsStats;
+}
+
+export interface AssetPatchBody {
+  /** 1-200 characters after trimming */
+  title?: string;
+  favorite?: boolean;
+  /** Replaces the tags: at most 20, each 1-40 characters, one per folded key */
+  tags?: string[];
+}
+
+export type AssetItemResponseKind =
+  (typeof AssetItemResponseKind)[keyof typeof AssetItemResponseKind];
+
+export const AssetItemResponseKind = {
+  video: 'video',
+  image: 'image',
+  audio: 'audio',
+} as const;
+
+export type AssetItemResponseSource =
+  (typeof AssetItemResponseSource)[keyof typeof AssetItemResponseSource];
+
+export const AssetItemResponseSource = {
+  run: 'run',
+  upload: 'upload',
+} as const;
+
+export interface AssetItemResponse {
+  id: string;
+  kind: AssetItemResponseKind;
+  title: string;
+  source: AssetItemResponseSource;
+  mimeType: string;
+  bytes: number;
+  createdAt: string;
+  runId: string;
+  workflowId?: string;
+  workflowName?: string;
+  favorite: boolean;
+  tags: string[];
+  missing: boolean;
+  thumbnailUrl?: string;
+}
+
+export interface AdminTrendTagUpdateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 30
+   */
+  nameVi?: string;
+  /**
+   * @minLength 0
+   * @maxLength 30
+   */
+  nameEn?: string;
+  visible?: boolean;
+}
+
+export interface AdminTrendCategoryUpdateRequest {
+  /**
+   * @minLength 0
+   * @maxLength 60
+   */
+  nameVi?: string;
+  /**
+   * @minLength 0
+   * @maxLength 60
+   */
+  nameEn?: string;
+  visible?: boolean;
+}
+
+export interface UpdateRoleRequest {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   * @pattern (?s).*\S.*
+   */
+  name?: string;
+  /**
+   * @minLength 0
+   * @maxLength 500
+   */
+  description?: string;
+}
+
+export interface ChangeRoleRequest {
+  /**
+   * @minLength 1
+   * @maxLength 20
+   */
+  role: string;
+}
+
+export type EntryFromVisibility = (typeof EntryFromVisibility)[keyof typeof EntryFromVisibility];
+
+export const EntryFromVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type EntryToVisibility = (typeof EntryToVisibility)[keyof typeof EntryToVisibility];
+
+export const EntryToVisibility = {
+  private: 'private',
+  unlisted: 'unlisted',
+  public: 'public',
+} as const;
+
+export type EntryTriggeredBy = (typeof EntryTriggeredBy)[keyof typeof EntryTriggeredBy];
+
+export const EntryTriggeredBy = {
+  owner: 'owner',
+  admin: 'admin',
+  key_regenerated: 'key_regenerated',
+} as const;
+
+export interface Entry {
+  id?: string;
+  changedAt?: string;
+  changedBy?: string;
+  /** @nullable */
+  name?: string | null;
+  fromVisibility?: EntryFromVisibility;
+  toVisibility?: EntryToVisibility;
+  triggeredBy?: EntryTriggeredBy;
+  /** @nullable */
+  network?: string | null;
+  /** @nullable */
+  userAgent?: string | null;
+}
+
+export interface Meta {
+  hasMore?: boolean;
+  /** @nullable */
+  nextCursor?: string | null;
+}
+
+export interface VisibilityAuditPageResponse {
+  data?: Entry[];
+  meta?: Meta;
+}
+
+export interface WorkflowVersionPageResponse {
+  items: WorkflowVersionResponse[];
+  /** @nullable */
+  nextBeforeVersion?: number | null;
+}
+
+export interface SnapshotStepResponse {
+  id: string;
+  stepOrder: number;
+  /** @nullable */
+  name?: string | null;
+  type: string;
+  /** @nullable */
+  inputRef?: string | null;
+  /** @nullable */
+  config?: string | null;
+}
+
+export interface SnapshotResponse {
+  name: string;
+  skeleton: boolean;
+  steps: SnapshotStepResponse[];
+}
+
+export interface WorkflowVersionDetailResponse {
+  version: WorkflowVersionResponse;
+  snapshot: SnapshotResponse;
+}
+
+export type ScheduleFireResponseTrigger =
+  (typeof ScheduleFireResponseTrigger)[keyof typeof ScheduleFireResponseTrigger];
+
+export const ScheduleFireResponseTrigger = {
+  manual: 'manual',
+  scheduled: 'scheduled',
+} as const;
+
+export type ScheduleFireResponseStatus =
+  (typeof ScheduleFireResponseStatus)[keyof typeof ScheduleFireResponseStatus];
+
+export const ScheduleFireResponseStatus = {
+  starting: 'starting',
+  started: 'started',
+  failed: 'failed',
+} as const;
+
+export interface ScheduleFireResponse {
+  id: string;
+  trigger: ScheduleFireResponseTrigger;
+  scheduledAt: string;
+  status: ScheduleFireResponseStatus;
+  /** @nullable */
+  runId?: string | null;
+  /** @nullable */
+  runStatus?: string | null;
+  /** @nullable */
+  errorCode?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export interface PageViewScheduleFireResponse {
+  items: ScheduleFireResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface ReviewListItemResponse {
+  id: string;
+  rating: number;
+  /** @nullable */
+  body?: string | null;
+  images: ReviewImageResponse[];
+  helpfulCount: number;
+  createdAt: string;
+  updatedAt: string;
+  helpfulByMe: boolean;
+  mine: boolean;
+  /** @nullable */
+  authorName?: string | null;
+}
+
+export interface ReviewPageResponse {
+  data: ReviewListItemResponse[];
+  meta: Meta;
+}
+
+export type ReviewSummaryResponseDistribution = { [key: string]: number };
+
+export interface ReviewSummaryResponse {
+  /** @nullable */
+  average?: number | null;
+  total: number;
+  distribution: ReviewSummaryResponseDistribution;
+}
+
+export type FaultKind = (typeof FaultKind)[keyof typeof FaultKind];
+
+export const FaultKind = {
+  INCOMPLETE: 'INCOMPLETE',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+
+export interface Fault {
+  stepOrder: number;
+  /** @nullable */
+  stepId?: string | null;
+  kind: FaultKind;
+  message: string;
+}
+
+export interface WorkflowReadinessResponse {
+  ready: boolean;
+  faults: Fault[];
+  unavailableTypes: string[];
+}
+
+export interface Grant {
+  userId?: string;
+  /** @nullable */
+  name?: string | null;
+  grantedAt?: string;
+}
+
+export interface LinkGrantPageResponse {
+  data?: Grant[];
+  meta?: Meta;
+}
+
+export type EdgeKind = (typeof EdgeKind)[keyof typeof EdgeKind];
+
+export const EdgeKind = {
+  previous: 'previous',
+  reference: 'reference',
+  outputInput: 'outputInput',
+} as const;
+
+export interface Edge {
+  fromStepId?: string;
+  toStepId?: string;
+  kind: EdgeKind;
+}
+
+export type NodeMode = (typeof NodeMode)[keyof typeof NodeMode];
+
+export const NodeMode = {
   inline: 'inline',
   remote: 'remote',
 } as const;
 
-export interface WorkflowStepResponse {
+export interface Node {
   id?: string;
   stepOrder?: number;
   name?: string;
   type?: string;
-  mode: WorkflowStepResponseMode;
+  mode: NodeMode;
+  readsRunInput?: boolean;
 }
 
-export interface WorkflowResponse {
-  id?: string;
-  name?: string;
-  isShared?: boolean;
+export type ProblemKind = (typeof ProblemKind)[keyof typeof ProblemKind];
+
+export const ProblemKind = {
+  MALFORMED: 'MALFORMED',
+  UNKNOWN_STEP: 'UNKNOWN_STEP',
+  AMBIGUOUS_NAME: 'AMBIGUOUS_NAME',
+  NOT_EARLIER: 'NOT_EARLIER',
+} as const;
+
+export interface Problem {
+  stepId?: string;
+  stepOrder?: number;
+  kind: ProblemKind;
+}
+
+export interface WorkflowGraphResponse {
+  workflowId?: string;
+  nodes?: Node[];
+  edges?: Edge[];
+  problems?: Problem[];
+}
+
+export interface WorkflowEstimateStep {
+  stepId: string;
+  stepOrder: number;
+  type: string;
+  /** @nullable */
+  credits: number | null;
+}
+
+export interface WorkflowEstimate {
+  totalCredits: number;
+  complete: boolean;
+  steps: WorkflowEstimateStep[];
+}
+
+export interface DiffSideResponse {
+  ref: string;
+  /** @nullable */
+  version?: number | null;
+}
+
+export interface NameChangeResponse {
+  changed: boolean;
+  /** @nullable */
+  before?: string | null;
+  /** @nullable */
+  after?: string | null;
+}
+
+export type StepChangeResponseStatus =
+  (typeof StepChangeResponseStatus)[keyof typeof StepChangeResponseStatus];
+
+export const StepChangeResponseStatus = {
+  added: 'added',
+  removed: 'removed',
+  modified: 'modified',
+  moved: 'moved',
+} as const;
+
+/**
+ * @nullable
+ */
+export type StepChangeResponseBefore = { [key: string]: JsonNode } | null;
+
+/**
+ * @nullable
+ */
+export type StepChangeResponseAfter = { [key: string]: JsonNode } | null;
+
+export interface StepChangeResponse {
+  stepId: string;
+  status: StepChangeResponseStatus;
+  /** @nullable */
+  fromOrder?: number | null;
+  /** @nullable */
+  toOrder?: number | null;
+  /** @nullable */
+  name?: string | null;
+  type: string;
+  changedFields: string[];
+  /** @nullable */
+  before?: StepChangeResponseBefore;
+  /** @nullable */
+  after?: StepChangeResponseAfter;
+}
+
+export interface WorkflowVersionDiffResponse {
+  source: DiffSideResponse;
+  target: DiffSideResponse;
+  skeleton: boolean;
+  name: NameChangeResponse;
+  steps: StepChangeResponse[];
+}
+
+export interface DataEntrySummary {
+  key?: string;
+  dataType?: string;
+  sizeBytes?: number;
   createdAt?: string;
   updatedAt?: string;
-  steps?: WorkflowStepResponse[];
+}
+
+export interface DataEntryListResponse {
+  entries?: DataEntrySummary[];
+  maxKeys?: number;
+  maxValueBytes?: number;
+}
+
+export interface AccessLogPageResponse {
+  data?: Entry[];
+  meta?: Meta;
+}
+
+export interface WorkflowCountsResponse {
+  mine: number;
+  saved: number;
+}
+
+export interface SharedWorkflowResponse {
+  id?: string;
+  name?: string;
+  /** @nullable */
+  authorName?: string | null;
+  steps?: Step[];
+}
+
+export interface Item {
+  workflow: WorkflowResponse;
+  bookmarkedAt: string;
+}
+
+export interface BookmarkedWorkflowPageResponse {
+  data: Item[];
+  meta: Meta;
+}
+
+export interface WorkflowExampleResponse {
+  id: string;
+  pattern: string;
+  title: string;
+  description: string;
+  sampleInput?: string;
+  stepTypes: string[];
+  stepCount: number;
+  estimatedCredits?: number;
+}
+
+export interface PageViewUserResponse {
+  items: UserResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface IdentityResponse {
+  id?: string;
+  email?: string;
+  name?: string;
+}
+
+export type ActivityItemResponseSource =
+  (typeof ActivityItemResponseSource)[keyof typeof ActivityItemResponseSource];
+
+export const ActivityItemResponseSource = {
+  admin_action: 'admin_action',
+  auth: 'auth',
+  workflow: 'workflow',
+  workflow_run: 'workflow_run',
+  support_request: 'support_request',
+} as const;
+
+export type ActivityItemResponseActorType =
+  (typeof ActivityItemResponseActorType)[keyof typeof ActivityItemResponseActorType];
+
+export const ActivityItemResponseActorType = {
+  admin: 'admin',
+  user: 'user',
+} as const;
+
+export interface ActivityItemResponse {
+  id?: string;
+  source?: ActivityItemResponseSource;
+  action?: string;
+  actorType?: ActivityItemResponseActorType;
+  actorLabel?: string;
+  objectType?: string;
+  objectId?: string;
+  objectLabel?: string;
+  status?: string;
+  occurredAt?: string;
+}
+
+export interface ActivityPageResponse {
+  items?: ActivityItemResponse[];
+  nextCursor?: string;
+}
+
+export interface UserStats {
+  total?: number;
+  active?: number;
+  pendingConfirmation?: number;
+  locked?: number;
+  suspended?: number;
+  newLast7Days?: number;
+}
+
+export interface TrashItem {
+  /** The owning module's item type key */
+  type: string;
+  /** The item's id within its type */
+  id: string;
+  name: string;
+  /** Where the item lived before it was deleted */
+  location: string;
+  deletedAt: string;
+  /** When the sweep deletes the item for good */
+  expiresAt: string;
+  /**
+   * Whole days to expiresAt, rounded up, never below 0
+   * @minimum 0
+   */
+  remainingDays: number;
+}
+
+/**
+ * Entries per provided type and under 'all', whatever type, q and paging say
+ */
+export type TrashListCounts = { [key: string]: number };
+
+export interface TrashList {
+  items: TrashItem[];
+  page: number;
+  size: number;
+  /** Entries matching type and q */
+  total: number;
+  /** Entries per provided type and under 'all', whatever type, q and paging say */
+  counts: TrashListCounts;
+}
+
+export interface SupportSettings {
+  contactEmail?: string;
+  assistantAvailable: boolean;
+}
+
+export type SupportRequestSummaryType =
+  (typeof SupportRequestSummaryType)[keyof typeof SupportRequestSummaryType];
+
+export const SupportRequestSummaryType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type SupportRequestSummaryStatus =
+  (typeof SupportRequestSummaryStatus)[keyof typeof SupportRequestSummaryStatus];
+
+export const SupportRequestSummaryStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export interface SupportRequestSummary {
+  number: number;
+  type: SupportRequestSummaryType;
+  subject: string;
+  status: SupportRequestSummaryStatus;
+  memberUnread: boolean;
+  createdAt: string;
+  lastActivityAt: string;
+}
+
+export interface SupportCount {
+  count: number;
+}
+
+export interface SupportKbSearchHit {
+  slug: string;
+  title: string;
+  groupName: string;
+}
+
+export interface SupportKbArticleSummary {
+  slug: string;
+  title: string;
+}
+
+export interface SupportKbGroup {
+  id: string;
+  name: string;
+  position: number;
+  articles: SupportKbArticleSummary[];
+}
+
+export interface SupportKbFeaturedArticle {
+  slug: string;
+  title: string;
+  position: number;
+}
+
+export interface SupportKbArticle {
+  slug: string;
+  title: string;
+  body: string;
+  groupId: string;
+  groupName: string;
+  publishedAt: string;
+  updatedAt: string;
+}
+
+export type SupportAssistantHistoryMessageRole =
+  (typeof SupportAssistantHistoryMessageRole)[keyof typeof SupportAssistantHistoryMessageRole];
+
+export const SupportAssistantHistoryMessageRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export type SupportAssistantHistoryMessageOutcome =
+  (typeof SupportAssistantHistoryMessageOutcome)[keyof typeof SupportAssistantHistoryMessageOutcome];
+
+export const SupportAssistantHistoryMessageOutcome = {
+  answered: 'answered',
+  no_answer: 'no_answer',
+  blocked: 'blocked',
+  handoff: 'handoff',
+  sign_in: 'sign_in',
+} as const;
+
+export interface SupportAssistantHistoryMessage {
+  role: SupportAssistantHistoryMessageRole;
+  text: string;
+  outcome?: SupportAssistantHistoryMessageOutcome;
+  sources: SupportAssistantSource[];
+  handoff?: SupportAssistantHandoff;
+  createdAt: string;
+}
+
+export interface SupportAssistantConversation {
+  conversationId: string;
+  messages: SupportAssistantHistoryMessage[];
+}
+
+export interface ParamField {
+  key: string;
+  kind: string;
+  required: boolean;
+  /** @nullable */
+  choices: string[] | null;
+  /** @nullable */
+  min: number | null;
+  /** @nullable */
+  max: number | null;
+  /** @nullable */
+  maxLength: number | null;
+  /** @nullable */
+  maxItems: number | null;
+  /** A JSON scalar, or null when none */
+  default: unknown;
+  /** @nullable */
+  closed: boolean | null;
+  fields: ParamField[];
+}
+
+export interface StepFileOutput {
+  name: string;
+  kind: string;
+}
+
+export interface StepFileSlot {
+  key: string;
+  numbered: boolean;
+  min: number;
+  max: number;
+  required: boolean;
+  kinds: string[];
+  runUpload: boolean;
+}
+
+export interface StepFiles {
+  /** @nullable */
+  inputs: StepFileSlot[] | null;
+  /** @nullable */
+  outputs: StepFileOutput[] | null;
+  source: boolean;
+  remoteSourcesOnly: boolean;
+}
+
+export interface StepModelOption {
+  modelKey: string;
+  providerKey: string;
+  /** @nullable */
+  vendorLabel: string | null;
+  /** @nullable */
+  makerLabel: string | null;
+  /** @nullable */
+  tier: string | null;
+}
+
+export interface StepParamSchema {
+  declared: boolean;
+  closed: boolean;
+  fields: ParamField[];
+}
+
+export interface StepPin {
+  models: StepModelOption[];
+  tiers: string[];
+  required: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type StepPriceRowDimensions = { [key: string]: unknown } | null;
+
+export interface StepPriceRow {
+  unit: string;
+  providerKey: string;
+  /** @nullable */
+  modelKey: string | null;
+  /** @nullable */
+  dimensions: StepPriceRowDimensions;
+  creditsPerUnit: number;
+  charged: boolean;
+}
+
+export interface StepPriceTable {
+  estimatorKind: string;
+  /** @nullable */
+  creditsPerRun: number | null;
+  rows: StepPriceRow[];
+}
+
+export interface StepType {
+  type: string;
+  schema: StepParamSchema;
+  pin: StepPin;
+  /** @nullable */
+  prices: StepPriceTable;
+  files: StepFiles;
+}
+
+export type ScheduleListItemFrequency =
+  (typeof ScheduleListItemFrequency)[keyof typeof ScheduleListItemFrequency];
+
+export const ScheduleListItemFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleListItemDayOfWeek =
+  (typeof ScheduleListItemDayOfWeek)[keyof typeof ScheduleListItemDayOfWeek] | null;
+
+export const ScheduleListItemDayOfWeek = {
+  monday: 'monday',
+  tuesday: 'tuesday',
+  wednesday: 'wednesday',
+  thursday: 'thursday',
+  friday: 'friday',
+  saturday: 'saturday',
+  sunday: 'sunday',
+} as const;
+
+export type ScheduleListItemStatus =
+  (typeof ScheduleListItemStatus)[keyof typeof ScheduleListItemStatus];
+
+export const ScheduleListItemStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ScheduleListItemPauseReason =
+  (typeof ScheduleListItemPauseReason)[keyof typeof ScheduleListItemPauseReason] | null;
+
+export const ScheduleListItemPauseReason = {
+  workflowUnavailable: 'workflowUnavailable',
+  workflowIncomplete: 'workflowIncomplete',
+  textInputOnly: 'textInputOnly',
+  connectorNotOwned: 'connectorNotOwned',
+  ruleInvalid: 'ruleInvalid',
+} as const;
+
+export interface ScheduleListItem {
+  id: string;
+  workflowId: string;
+  workflowName: string;
+  frequency: ScheduleListItemFrequency;
+  /** @nullable */
+  dayOfWeek?: ScheduleListItemDayOfWeek;
+  /** @nullable */
+  dayOfMonth?: number | null;
+  time: string;
+  timezone: string;
+  status: ScheduleListItemStatus;
+  /** @nullable */
+  pausedAt?: string | null;
+  /** @nullable */
+  pauseReason?: ScheduleListItemPauseReason;
+  /** @nullable */
+  nextRunAt?: string | null;
+  /** @nullable */
+  nextRunLocal?: string | null;
+  /** @nullable */
+  input?: string | null;
+  acknowledgeCost: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageViewScheduleListItem {
+  items: ScheduleListItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface PageViewRunHistoryRowResponse {
+  items: RunHistoryRowResponse[];
+  page: number;
+  size: number;
+  total: number;
 }
 
 export interface OutputUrlResponse {
   url: string;
   expiresAt: string;
+}
+
+export interface PeaksResponse {
+  /**
+   * @minimum 0
+   * @maximum 1
+   * @nullable
+   */
+  peaks: number[] | null;
+}
+
+export type RunLogEntryLevel = (typeof RunLogEntryLevel)[keyof typeof RunLogEntryLevel];
+
+export const RunLogEntryLevel = {
+  error: 'error',
+  warn: 'warn',
+  info: 'info',
+} as const;
+
+export interface RunLogEntry {
+  stepOrder: number;
+  type: string;
+  level: RunLogEntryLevel;
+  status: string;
+  /** @nullable */
+  message?: string | null;
+  /** @nullable */
+  errorCode?: string | null;
+  attempt: number;
+  deliveryCount: number;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  finishedAt?: string | null;
+  /** @nullable */
+  durationMs?: number | null;
+}
+
+export interface RunLogSummary {
+  errorCount: number;
+  warningCount: number;
+  /** @nullable */
+  firstError?: string | null;
+}
+
+export interface RunLogResponse {
+  status: string;
+  /** @nullable */
+  traceId?: string | null;
+  stepCount: number;
+  entries: RunLogEntry[];
+  summary: RunLogSummary;
+}
+
+export interface RunInputResponse {
+  bindingKey: string;
+  kind: string;
+  mimeType: string;
+  url: string;
+  expiresAt: string;
+}
+
+export interface WorkflowOptionResponse {
+  id: string;
+  name: string;
+}
+
+export interface TopWorkflowResponse {
+  workflowId: string;
+  name: string;
+  runs: number;
+  credits?: number;
+  averageCredits?: number;
+}
+
+export interface UsageDayResponse {
+  day: string;
+  runs: number;
+  failed: number;
+  credits?: number;
+}
+
+export interface UsageSummaryResponse {
+  days: number;
+  from: string;
+  to: string;
+  runs: number;
+  completed?: number;
+  failed: number;
+  failureRate: number;
+  creditsSpent?: number;
+  balance?: number;
+  series: UsageDayResponse[];
+  topWorkflows: TopWorkflowResponse[];
+}
+
+export interface RunTrayResponse {
+  active: RunHistoryRowResponse[];
+  recent: RunHistoryRowResponse[];
+}
+
+export interface CurrentImages {
+  avatar?: ProfileImageView;
+  cover?: ProfileImageView;
+}
+
+export interface OnboardingSampleWorkflow {
+  id: string;
+  name: string;
+  input: string;
+}
+
+export type OnboardingStatusResponsePurposesItem =
+  (typeof OnboardingStatusResponsePurposesItem)[keyof typeof OnboardingStatusResponsePurposesItem];
+
+export const OnboardingStatusResponsePurposesItem = {
+  marketing_content: 'marketing_content',
+  automation: 'automation',
+  documents_reports: 'documents_reports',
+  customer_care: 'customer_care',
+  research: 'research',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingStatusResponseSource =
+  (typeof OnboardingStatusResponseSource)[keyof typeof OnboardingStatusResponseSource] | null;
+
+export const OnboardingStatusResponseSource = {
+  facebook: 'facebook',
+  tiktok: 'tiktok',
+  linkedin: 'linkedin',
+  google: 'google',
+  referral: 'referral',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingStatusResponseAiLevel =
+  (typeof OnboardingStatusResponseAiLevel)[keyof typeof OnboardingStatusResponseAiLevel] | null;
+
+export const OnboardingStatusResponseAiLevel = {
+  beginner: 'beginner',
+  tried: 'tried',
+  automation: 'automation',
+  builder: 'builder',
+} as const;
+
+export type OnboardingStatusResponseIndustriesItem =
+  (typeof OnboardingStatusResponseIndustriesItem)[keyof typeof OnboardingStatusResponseIndustriesItem];
+
+export const OnboardingStatusResponseIndustriesItem = {
+  marketing: 'marketing',
+  sales: 'sales',
+  finance: 'finance',
+  hr: 'hr',
+  tech: 'tech',
+  other: 'other',
+} as const;
+
+export type OnboardingStatusResponseContentTypesItem =
+  (typeof OnboardingStatusResponseContentTypesItem)[keyof typeof OnboardingStatusResponseContentTypesItem];
+
+export const OnboardingStatusResponseContentTypesItem = {
+  text: 'text',
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  spreadsheet: 'spreadsheet',
+  document: 'document',
+  slide: 'slide',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingStatusResponseUsageType =
+  (typeof OnboardingStatusResponseUsageType)[keyof typeof OnboardingStatusResponseUsageType] | null;
+
+export const OnboardingStatusResponseUsageType = {
+  personal: 'personal',
+  team: 'team',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingStatusResponseEntry =
+  (typeof OnboardingStatusResponseEntry)[keyof typeof OnboardingStatusResponseEntry] | null;
+
+export const OnboardingStatusResponseEntry = {
+  first: 'first',
+} as const;
+
+export type OnboardingStatusResponseFirstResult =
+  (typeof OnboardingStatusResponseFirstResult)[keyof typeof OnboardingStatusResponseFirstResult];
+
+export const OnboardingStatusResponseFirstResult = {
+  reported: 'reported',
+  pending: 'pending',
+  none: 'none',
+} as const;
+
+export interface OnboardingStatusResponse {
+  completed: boolean;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  purposes: OnboardingStatusResponsePurposesItem[] | null;
+  /** @nullable */
+  source: OnboardingStatusResponseSource;
+  /** @nullable */
+  aiLevel: OnboardingStatusResponseAiLevel;
+  /** @nullable */
+  industries: OnboardingStatusResponseIndustriesItem[] | null;
+  /** @nullable */
+  contentTypes: OnboardingStatusResponseContentTypesItem[] | null;
+  /** @nullable */
+  usageType: OnboardingStatusResponseUsageType;
+  progress: OnboardingProgress;
+  firstRunDone: boolean;
+  open: boolean;
+  /** @nullable */
+  entry: OnboardingStatusResponseEntry;
+  /** @nullable */
+  sampleWorkflow: OnboardingSampleWorkflow | null;
+  firstResult: OnboardingStatusResponseFirstResult;
+}
+
+export type OnboardingResultResponseIndustry =
+  (typeof OnboardingResultResponseIndustry)[keyof typeof OnboardingResultResponseIndustry];
+
+export const OnboardingResultResponseIndustry = {
+  marketing: 'marketing',
+  sales: 'sales',
+  finance: 'finance',
+  hr: 'hr',
+  tech: 'tech',
+  other: 'other',
+} as const;
+
+export type OnboardingResultResponseTrack =
+  (typeof OnboardingResultResponseTrack)[keyof typeof OnboardingResultResponseTrack];
+
+export const OnboardingResultResponseTrack = {
+  marketing: 'marketing',
+  sales: 'sales',
+  finance: 'finance',
+  hr: 'hr',
+  tech: 'tech',
+  other: 'other',
+} as const;
+
+/**
+ * @nullable
+ */
+export type OnboardingResultResponseAiLevel =
+  (typeof OnboardingResultResponseAiLevel)[keyof typeof OnboardingResultResponseAiLevel] | null;
+
+export const OnboardingResultResponseAiLevel = {
+  beginner: 'beginner',
+  tried: 'tried',
+  automation: 'automation',
+  builder: 'builder',
+} as const;
+
+export type OnboardingResultResponseUsageType =
+  (typeof OnboardingResultResponseUsageType)[keyof typeof OnboardingResultResponseUsageType];
+
+export const OnboardingResultResponseUsageType = {
+  personal: 'personal',
+  team: 'team',
+} as const;
+
+export interface OnboardingResultResponse {
+  completed: boolean;
+  industry: OnboardingResultResponseIndustry;
+  track: OnboardingResultResponseTrack;
+  /** @nullable */
+  aiLevel: OnboardingResultResponseAiLevel;
+  usageType: OnboardingResultResponseUsageType;
+}
+
+export interface CheckResponse {
+  clientId: string;
+  clientName: string;
+  redirectUri: string;
+  scope: string;
+  eligible: boolean;
+  /**
+   * The OAuth error the page sends to the redirect URI; null when the request is valid
+   * @nullable
+   */
+  error?: string | null;
+}
+
+export interface NotificationItem {
+  id?: string;
+  type?: string;
+  title?: string;
+  body?: string;
+  link?: string;
+  read?: boolean;
+  createdAt?: string;
+}
+
+export interface NotificationPage {
+  items?: NotificationItem[];
+  page?: number;
+  size?: number;
+  hasMore?: boolean;
+  unreadCount?: number;
+}
+
+export interface UnreadCount {
+  unreadCount?: number;
+}
+
+export interface Counts {
+  runs: number;
+  results: number;
+}
+
+export interface DriveMigrationResponse {
+  /** @nullable */
+  migratedAt: string | null;
+  /** @nullable */
+  counts: Counts;
+}
+
+export interface ApiTokenView {
+  id: string;
+  name: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Null until the token is first used */
+  lastUsedAt?: string;
+  expired: boolean;
+}
+
+export type AccountDeletionStatusState =
+  (typeof AccountDeletionStatusState)[keyof typeof AccountDeletionStatusState];
+
+export const AccountDeletionStatusState = {
+  NONE: 'NONE',
+  PENDING: 'PENDING',
+  EXPIRED: 'EXPIRED',
+} as const;
+
+export interface AccountDeletionStatus {
+  enabled: boolean;
+  gracePeriodDays: number;
+  state: AccountDeletionStatusState;
+  /** Null while the state is NONE */
+  requestedAt?: string;
+  /** When the grace period ends; null while the state is NONE */
+  scheduledAt?: string;
+}
+
+export interface DeletionReasonView {
+  key: string;
+  /** Already in the caller's language */
+  message: string;
+}
+
+export interface DeletionEligibilityView {
+  eligible: boolean;
+  reasons: DeletionReasonView[];
+}
+
+export interface MarketplaceRating {
+  /** @nullable */
+  average?: number | null;
+  count: number;
+}
+
+export interface MarketplaceItem {
+  workflow: WorkflowResponse;
+  /** @nullable */
+  authorName?: string | null;
+  rating: MarketplaceRating;
+  membersLast30Days: number;
+  bookmarked: boolean;
+}
+
+export interface MarketplacePageMeta {
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface MarketplacePageResponse {
+  data: MarketplaceItem[];
+  meta: MarketplacePageMeta;
+}
+
+export interface MarketplaceItemsResponse {
+  data: MarketplaceItem[];
+}
+
+export interface MarketplaceStatsResponse {
+  totalWorkflows: number;
+  totalBuilders: number;
+}
+
+export interface MarketplaceStepTypeFacet {
+  type: string;
+  count: number;
+}
+
+export interface MarketplaceFacetsResponse {
+  stepTypes: MarketplaceStepTypeFacet[];
 }
 
 export interface HealthResponse {
@@ -207,18 +5513,1339 @@ export interface HealthResponse {
   service?: string;
 }
 
+export interface FeaturesResponse {
+  emailConfirmation: boolean;
+  phoneVerification: boolean;
+  uploadContentCheck: boolean;
+  runCancellation: boolean;
+  credits: boolean;
+  passwordReset: boolean;
+  supportWidget: boolean;
+  supportAssistant: boolean;
+  personalAccessTokens: boolean;
+  onboarding: boolean;
+  chat: boolean;
+  drive: boolean;
+  schedules: boolean;
+}
+
+export interface EntityKindCounts {
+  brand: number;
+  product: number;
+  character: number;
+  voice: number;
+}
+
+export interface EntityListResponse {
+  items: EntityResponse[];
+  page: number;
+  size: number;
+  total: number;
+  counts: EntityKindCounts;
+}
+
+export type EntityChangeResponseCode =
+  (typeof EntityChangeResponseCode)[keyof typeof EntityChangeResponseCode];
+
+export const EntityChangeResponseCode = {
+  created: 'created',
+  renamed: 'renamed',
+  handleChanged: 'handleChanged',
+  fieldsChanged: 'fieldsChanged',
+  partsChanged: 'partsChanged',
+  tagsChanged: 'tagsChanged',
+  categoryChanged: 'categoryChanged',
+  restored: 'restored',
+} as const;
+
+export interface EntityChangeResponse {
+  code: EntityChangeResponseCode;
+  added?: string[];
+  removed?: string[];
+  from?: number;
+}
+
+export interface EntityVersionResponse {
+  version: number;
+  createdAt: string;
+  current: boolean;
+  changes: EntityChangeResponse[];
+  usedInRuns: number;
+}
+
+export interface PageViewEntityVersionResponse {
+  items: EntityVersionResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface EntityVersionDetailResponse {
+  version: number;
+  createdAt: string;
+  current: boolean;
+  entity: EntityResponse;
+}
+
+export interface EntityRunResponse {
+  runId: string;
+  workflowId?: string;
+  workflowName?: string;
+  version: number;
+  completedAt: string;
+}
+
+export interface PageViewEntityRunResponse {
+  items: EntityRunResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface EntityTagSuggestionItem {
+  tag: string;
+  count: number;
+}
+
+export interface EntityTagSuggestionResponse {
+  items: EntityTagSuggestionItem[];
+}
+
+export interface EntitySuggestionItem {
+  label: string;
+  count: number;
+}
+
+export interface EntitySuggestionResponse {
+  items: EntitySuggestionItem[];
+}
+
+export type EmailLinkViewList = (typeof EmailLinkViewList)[keyof typeof EmailLinkViewList];
+
+export const EmailLinkViewList = {
+  care: 'care',
+  marketing: 'marketing',
+} as const;
+
+export interface EmailLinkView {
+  valid: boolean;
+  list: EmailLinkViewList;
+  unsubscribed: boolean;
+  maskedEmail: string;
+}
+
+export interface RunOutputView {
+  runId: string;
+  stepOrder: number;
+  name: string;
+}
+
+export type SuggestionResponseKind =
+  (typeof SuggestionResponseKind)[keyof typeof SuggestionResponseKind];
+
+export const SuggestionResponseKind = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+} as const;
+
+export interface SuggestionResponse {
+  id: string;
+  kind: SuggestionResponseKind;
+  previewText: string;
+  textValue?: string;
+  tooLong: boolean;
+  roleHint?: string;
+  workflowName: string;
+  stepType?: string;
+  runId: string;
+  at: string;
+  runOutput?: RunOutputView;
+  url?: string;
+  urlExpiresAt?: string;
+}
+
+export type MemoryEntryResponseKind =
+  (typeof MemoryEntryResponseKind)[keyof typeof MemoryEntryResponseKind];
+
+export const MemoryEntryResponseKind = {
+  text: 'text',
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+} as const;
+
+export interface MemoryEntryResponse {
+  id: string;
+  runId: string;
+  stepOrder: number;
+  kind: MemoryEntryResponseKind;
+  title: string;
+  previewText?: string;
+  fileName?: string;
+  mimeType?: string;
+  sizeBytes: number;
+  resultAt: string;
+  pinned: boolean;
+  url?: string;
+  urlExpiresAt?: string;
+}
+
+export interface SizeBuckets {
+  lt1mb: number;
+  '1to50mb': number;
+  gt50mb: number;
+}
+
+export interface MemoryListResponse {
+  items: MemoryEntryResponse[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pinned: MemoryEntryResponse[];
+  sizeBuckets: SizeBuckets;
+}
+
+export interface MemoryTextResponse {
+  text: string;
+}
+
+export interface PageViewDriveItemResponse {
+  items: DriveItemResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface BalanceResponse {
+  balance?: number;
+  granted?: number;
+}
+
+export interface LegalIndexEntry {
+  /** The document slug, e.g. legal-privacy */
+  slug: string;
+  /** The member page path, e.g. /legal/privacy */
+  path: string;
+  label: LocalizedText;
+}
+
+export interface LegalIndex {
+  items: LegalIndexEntry[];
+}
+
+export interface ContentDocumentHistoryEntry {
+  revisionId: string;
+  publishedAt: string;
+}
+
+export interface PageViewContentDocumentHistoryEntry {
+  items: ContentDocumentHistoryEntry[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface ContentDocumentHistoryPublication {
+  revisionId: string;
+  publishedAt: string;
+  slug: string;
+  sections: ContentSection[];
+  seoMeta: ContentSeoMeta;
+}
+
+export interface TelegramHealth {
+  valid?: boolean;
+  provider?: string;
+  botUsername?: string;
+  reason?: string;
+}
+
+export interface Summary {
+  key?: string;
+  label?: string;
+  authType?: string;
+  baseUrl?: string;
+  headerName?: string;
+  paramName?: string;
+  extraHeaderNames?: string[];
+}
+
+export interface GoogleConnection {
+  provider?: string;
+  email?: string;
+  scopes?: string[];
+  missingScopes?: string[];
+  expiresAt?: string;
+  usageEnabled?: boolean;
+}
+
+export interface Spreadsheet {
+  id?: string;
+  name?: string;
+  modifiedAt?: string;
+  ownerEmail?: string;
+  webViewUrl?: string;
+}
+
+export interface SpreadsheetPage {
+  items?: Spreadsheet[];
+  nextCursor?: string;
+}
+
+export interface Tab {
+  sheetId?: number;
+  title?: string;
+  rowCount?: number;
+  columnCount?: number;
+}
+
+export interface Tabs {
+  spreadsheetId?: string;
+  title?: string;
+  tabs?: Tab[];
+}
+
+export type PreviewRowsItem = { [key: string]: string };
+
+export interface Preview {
+  spreadsheetId?: string;
+  tab?: string;
+  range?: string;
+  header?: string[];
+  rows?: PreviewRowsItem[];
+}
+
+export interface GoogleHealth {
+  valid?: boolean;
+  email?: string;
+  reason?: string;
+}
+
+export interface ConnectorDirectoryEntry {
+  key?: string;
+  label?: string;
+  auth?: string;
+  state?: string;
+}
+
+/**
+ * neutral when the stage could not be read
+ */
+export type ChatOpeningStage = (typeof ChatOpeningStage)[keyof typeof ChatOpeningStage];
+
+export const ChatOpeningStage = {
+  new: 'new',
+  activating: 'activating',
+  returning: 'returning',
+  neutral: 'neutral',
+} as const;
+
+export interface ChatOpening {
+  /** neutral when the stage could not be read */
+  stage?: ChatOpeningStage;
+}
+
+export interface ChatMemoryFact {
+  id?: string;
+  label?: string;
+  value?: string;
+  updatedAt?: string;
+}
+
+export interface ChatMemoryList {
+  items?: ChatMemoryFact[];
+  /** Whether the assistant is learning new facts; the list shows and deletes either way */
+  enabled?: boolean;
+}
+
+export interface ChatFolderList {
+  items?: ChatFolder[];
+}
+
+export interface ChatConversationListItem {
+  id?: string;
+  title?: string;
+  lastActivityAt?: string;
+  createdAt?: string;
+  pinned?: boolean;
+  /** @nullable */
+  folderId?: string | null;
+  /**
+   * @maxLength 200
+   * @nullable
+   */
+  preview?: string | null;
+  /** True when the latest text was longer than the preview cap */
+  previewTruncated?: boolean;
+}
+
+export interface ChatConversationList {
+  items?: ChatConversationListItem[];
+  /**
+   * Opaque cursor of the next page; null on the last page
+   * @nullable
+   */
+  nextCursor?: string | null;
+  chatEnabled?: boolean;
+}
+
+export interface ChatConversationCounts {
+  total?: number;
+  pinned?: number;
+  today?: number;
+  last7Days?: number;
+  earlier?: number;
+}
+
+export interface CapabilitiesResponse {
+  mediaEnabled?: boolean;
+  adVideoEnabled?: boolean;
+  adVideoWorkflowId?: string;
+}
+
+export interface BuilderSummaryResponse {
+  totalWorkflows: number;
+  publishedWorkflows: number;
+  totalRuns: number;
+}
+
+export type BuilderChartResponsePeriod =
+  (typeof BuilderChartResponsePeriod)[keyof typeof BuilderChartResponsePeriod];
+
+export const BuilderChartResponsePeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+} as const;
+
+export interface DayCountResponse {
+  day: string;
+  runs: number;
+  failed: number;
+}
+
+export interface BuilderChartResponse {
+  period: BuilderChartResponsePeriod;
+  series: DayCountResponse[];
+}
+
+export interface TransactionListMeta {
+  total: number;
+  page: number;
+  size: number;
+}
+
+export type TransactionRowKind = (typeof TransactionRowKind)[keyof typeof TransactionRowKind];
+
+export const TransactionRowKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type TransactionRowStatus = (typeof TransactionRowStatus)[keyof typeof TransactionRowStatus];
+
+export const TransactionRowStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  expired: 'expired',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+  disputed: 'disputed',
+} as const;
+
+export interface TransactionRow {
+  id: string;
+  kind: TransactionRowKind;
+  description: string;
+  amountVnd: number;
+  status: TransactionRowStatus;
+  openedAt: string;
+  /** @nullable */
+  succeededAt: string | null;
+}
+
+export interface TransactionListResponse {
+  data: TransactionRow[];
+  meta: TransactionListMeta;
+}
+
+export type TransactionDetailResponseKind =
+  (typeof TransactionDetailResponseKind)[keyof typeof TransactionDetailResponseKind];
+
+export const TransactionDetailResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type TransactionDetailResponseStatus =
+  (typeof TransactionDetailResponseStatus)[keyof typeof TransactionDetailResponseStatus];
+
+export const TransactionDetailResponseStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  expired: 'expired',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+  disputed: 'disputed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type TransactionDetailResponseInstrument =
+  | (typeof TransactionDetailResponseInstrument)[keyof typeof TransactionDetailResponseInstrument]
+  | null;
+
+export const TransactionDetailResponseInstrument = {
+  wallet: 'wallet',
+  domestic_card: 'domestic_card',
+} as const;
+
+export type TransactionTimelineEventKind =
+  (typeof TransactionTimelineEventKind)[keyof typeof TransactionTimelineEventKind];
+
+export const TransactionTimelineEventKind = {
+  opened: 'opened',
+  paid: 'paid',
+  payment_failed: 'payment_failed',
+  payment_expired: 'payment_expired',
+} as const;
+
+export interface TransactionTimelineEvent {
+  at: string;
+  kind: TransactionTimelineEventKind;
+  /** @nullable */
+  code: string | null;
+}
+
+export interface TransactionDetailResponse {
+  id: string;
+  kind: TransactionDetailResponseKind;
+  description: string;
+  amountVnd: number;
+  status: TransactionDetailResponseStatus;
+  openedAt: string;
+  /** @nullable */
+  succeededAt: string | null;
+  orderRef: string;
+  provider: string;
+  /** @nullable */
+  instrument: TransactionDetailResponseInstrument;
+  /** @nullable */
+  providerPayType: string | null;
+  /** @nullable */
+  providerTransactionId: string | null;
+  /** @nullable */
+  outcomeCode: string | null;
+  timeline: TransactionTimelineEvent[];
+}
+
+export interface LatestRefundRequestResponse {
+  /** @nullable */
+  request: RefundRequestView;
+}
+
+export type RightViewKind = (typeof RightViewKind)[keyof typeof RightViewKind];
+
+export const RightViewKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type RightViewCycle = (typeof RightViewCycle)[keyof typeof RightViewCycle];
+
+export const RightViewCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export type RightViewVerdict = (typeof RightViewVerdict)[keyof typeof RightViewVerdict];
+
+export const RightViewVerdict = {
+  permitted: 'permitted',
+  refused: 'refused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RightViewRefusal = (typeof RightViewRefusal)[keyof typeof RightViewRefusal] | null;
+
+export const RightViewRefusal = {
+  already_refunded: 'already_refunded',
+  not_settled: 'not_settled',
+  previously_rejected: 'previously_rejected',
+  window_elapsed: 'window_elapsed',
+  turn_limit_reached: 'turn_limit_reached',
+} as const;
+
+export interface RightView {
+  transactionId: string;
+  amountVnd: number;
+  currency: string;
+  kind: RightViewKind;
+  cycle: RightViewCycle;
+  windowDays: number;
+  /** @nullable */
+  deadlineAt: string | null;
+  daysRemaining: number;
+  verdict: RightViewVerdict;
+  /** @nullable */
+  refusal: RightViewRefusal;
+}
+
+export interface TurnsView {
+  enabled: boolean;
+  used: number;
+  limit: number;
+  windowMonths: number;
+  /** @nullable */
+  nextTurnAt: string | null;
+}
+
+export interface RefundEligibilityResponse {
+  right: RightView;
+  turns: TurnsView;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  daysElapsed: number | null;
+  /** @nullable */
+  request: RefundRequestView;
+  cancellable: boolean;
+}
+
+export interface TopupPackageItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  descriptionEn: string | null;
+  /** @nullable */
+  eyebrow: string | null;
+  /** @nullable */
+  eyebrowEn: string | null;
+  priceVnd: number;
+  credits: number;
+  /** @nullable */
+  groupKey: string | null;
+  sortOrder: number;
+}
+
+export interface TopupPackageListResponse {
+  data: TopupPackageItem[];
+}
+
+export interface DefaultBillingProfileResponse {
+  /** @nullable */
+  profile: BillingProfileResponse;
+}
+
+export type PlanCycleBillingCycle =
+  (typeof PlanCycleBillingCycle)[keyof typeof PlanCycleBillingCycle];
+
+export const PlanCycleBillingCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export interface PlanCycle {
+  billingCycle: PlanCycleBillingCycle;
+  priceVnd: number;
+  includedCreditsPerMonth: number;
+}
+
+export interface PlanMarketingFeatures {
+  vi: string[];
+  en: string[];
+}
+
+export interface PlanItem {
+  id: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  /** @nullable */
+  taglineVi: string | null;
+  /** @nullable */
+  taglineEn: string | null;
+  marketingFeatures: PlanMarketingFeatures;
+  isPopular: boolean;
+  cycles: PlanCycle[];
+}
+
+export interface PlanListResponse {
+  data: PlanItem[];
+}
+
+export type ChangeOfMindRightViewKind =
+  (typeof ChangeOfMindRightViewKind)[keyof typeof ChangeOfMindRightViewKind];
+
+export const ChangeOfMindRightViewKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type ChangeOfMindRightViewCycle =
+  (typeof ChangeOfMindRightViewCycle)[keyof typeof ChangeOfMindRightViewCycle];
+
+export const ChangeOfMindRightViewCycle = {
+  monthly: 'monthly',
+  yearly: 'yearly',
+} as const;
+
+export type ChangeOfMindRightViewVerdict =
+  (typeof ChangeOfMindRightViewVerdict)[keyof typeof ChangeOfMindRightViewVerdict];
+
+export const ChangeOfMindRightViewVerdict = {
+  permitted: 'permitted',
+  refused: 'refused',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ChangeOfMindRightViewRefusal =
+  (typeof ChangeOfMindRightViewRefusal)[keyof typeof ChangeOfMindRightViewRefusal] | null;
+
+export const ChangeOfMindRightViewRefusal = {
+  already_refunded: 'already_refunded',
+  not_settled: 'not_settled',
+  previously_rejected: 'previously_rejected',
+  window_elapsed: 'window_elapsed',
+  turn_limit_reached: 'turn_limit_reached',
+} as const;
+
+export interface ChangeOfMindRightView {
+  transactionId: string;
+  amountVnd: number;
+  currency: string;
+  kind: ChangeOfMindRightViewKind;
+  cycle: ChangeOfMindRightViewCycle;
+  windowDays: number;
+  /** @nullable */
+  deadlineAt: string | null;
+  daysRemaining: number;
+  verdict: ChangeOfMindRightViewVerdict;
+  /** @nullable */
+  refusal: ChangeOfMindRightViewRefusal;
+  /** @nullable */
+  request: RefundRequestView;
+}
+
+export interface ChangeOfMindResponse {
+  surfaceEnabled: boolean;
+  available: boolean;
+  /** @nullable */
+  right: ChangeOfMindRightView;
+  /** @nullable */
+  turns: TurnsView;
+}
+
+export interface AgreementListMeta {
+  total: number;
+  page: number;
+  size: number;
+}
+
+export type AgreementPurchaseResponseKind =
+  (typeof AgreementPurchaseResponseKind)[keyof typeof AgreementPurchaseResponseKind];
+
+export const AgreementPurchaseResponseKind = {
+  plan_purchase: 'plan_purchase',
+  topup: 'topup',
+} as const;
+
+export type AgreementPurchaseResponseStatus =
+  (typeof AgreementPurchaseResponseStatus)[keyof typeof AgreementPurchaseResponseStatus];
+
+export const AgreementPurchaseResponseStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  expired: 'expired',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+  disputed: 'disputed',
+} as const;
+
+export interface AgreementPurchaseResponse {
+  transactionId: string;
+  acceptedAt: string;
+  /** @nullable */
+  collectedAt: string | null;
+  amountVnd: number;
+  currency: string;
+  kind: AgreementPurchaseResponseKind;
+  status: AgreementPurchaseResponseStatus;
+  description: string;
+}
+
+export type AgreementTermsResponseSource =
+  (typeof AgreementTermsResponseSource)[keyof typeof AgreementTermsResponseSource];
+
+export const AgreementTermsResponseSource = {
+  recorded: 'recorded',
+  reconstructed: 'reconstructed',
+  no_record: 'no_record',
+} as const;
+
+export interface AgreementTermsResponse {
+  source: AgreementTermsResponseSource;
+  slug: string;
+  /** @nullable */
+  revisionId: string | null;
+  publishedAt: string;
+}
+
+export interface AgreementSummaryResponse {
+  purchase: AgreementPurchaseResponse;
+  terms: AgreementTermsResponse;
+}
+
+export interface AgreementListResponse {
+  data: AgreementSummaryResponse[];
+  meta: AgreementListMeta;
+}
+
+export interface AgreementDetailResponse {
+  purchase: AgreementPurchaseResponse;
+  terms: AgreementTermsResponse;
+  /** The document's sections as published: [{type, schemaVersion, data}] */
+  sections: string;
+  /** The document's SEO text as published: {title, description} in vi and en */
+  seoMeta: JsonNode;
+}
+
+export interface PageViewBatchResponse {
+  items: BatchResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export type BatchRowResponseStatus =
+  (typeof BatchRowResponseStatus)[keyof typeof BatchRowResponseStatus];
+
+export const BatchRowResponseStatus = {
+  pending: 'pending',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface BatchRowResponse {
+  rowIndex: number;
+  sourceRowIndex?: number;
+  input: string;
+  status: BatchRowResponseStatus;
+  runId?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface PageViewBatchRowResponse {
+  items: BatchRowResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface TotpStatusResponse {
+  enabled: boolean;
+  pending: boolean;
+  required: boolean;
+  verified: boolean;
+  recoveryCodesLeft: number;
+  lockedUntil?: string;
+}
+
+/**
+ * @nullable
+ */
+export type PreferencesViewLocale =
+  (typeof PreferencesViewLocale)[keyof typeof PreferencesViewLocale] | null;
+
+export const PreferencesViewLocale = {
+  vi: 'vi',
+  en: 'en',
+} as const;
+
+export interface PreferencesView {
+  /** @nullable */
+  locale?: PreferencesViewLocale;
+  ui: UiPreferences;
+  privacy: PrivacySettings;
+}
+
+export interface AssetCountsResponse {
+  all: number;
+  video: number;
+  image: number;
+  audio: number;
+  favorite: number;
+}
+
+export interface AssetPageMetaResponse {
+  total: number;
+  counts: AssetCountsResponse;
+  nextCursor?: string;
+  mark: string;
+}
+
+export interface AssetPageResponse {
+  items: AssetItemResponse[];
+  meta: AssetPageMetaResponse;
+}
+
+export interface AssetLinkResponse {
+  url: string;
+  expiresAt: string;
+}
+
+export interface AssetUsageEntryResponse {
+  count: number;
+  bytes: number;
+}
+
+export interface AssetUsageByKindResponse {
+  video: AssetUsageEntryResponse;
+  image: AssetUsageEntryResponse;
+  audio: AssetUsageEntryResponse;
+}
+
+export interface AssetUsageResponse {
+  total: AssetUsageEntryResponse;
+  byKind: AssetUsageByKindResponse;
+}
+
+export interface AssetTagResponse {
+  label: string;
+  count: number;
+}
+
+export interface AssetTagListResponse {
+  tags: AssetTagResponse[];
+}
+
+export interface RunResultThumbnailResponse {
+  url: string;
+}
+
+export type RunResultResponseRegistration =
+  (typeof RunResultResponseRegistration)[keyof typeof RunResultResponseRegistration];
+
+export const RunResultResponseRegistration = {
+  pending: 'pending',
+  done: 'done',
+  none: 'none',
+} as const;
+
+export interface RunResultResponse {
+  runId: string;
+  count: number;
+  kinds: string[];
+  thumbnails: RunResultThumbnailResponse[];
+  registration: RunResultResponseRegistration;
+}
+
+export interface RunResultListResponse {
+  results: RunResultResponse[];
+}
+
+export interface AssetGroupPageMetaResponse {
+  totalGroups: number;
+  mark: string;
+}
+
+export interface AssetGroupResponse {
+  key: string;
+  title?: string;
+  count: number;
+  runCount: number;
+  latestAt: string;
+  items: AssetItemResponse[];
+}
+
+export interface AssetGroupPageResponse {
+  groups: AssetGroupResponse[];
+  meta: AssetGroupPageMetaResponse;
+}
+
+export type AdminWorkflowResponseStatus =
+  (typeof AdminWorkflowResponseStatus)[keyof typeof AdminWorkflowResponseStatus];
+
+export const AdminWorkflowResponseStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export interface AdminWorkflowResponse {
+  id: string;
+  name: string;
+  ownerId: string;
+  ownerEmail?: string;
+  status: AdminWorkflowResponseStatus;
+  shared: boolean;
+  steps: number;
+  runs: number;
+  runsLast7Days: number;
+  lastRunAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PageViewAdminWorkflowResponse {
+  items: AdminWorkflowResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export type WorkflowReportResponseCountsByStatus = { [key: string]: number };
+
+export interface WorkflowReportResponse {
+  workflow: AdminWorkflowResponse;
+  countsByStatus: WorkflowReportResponseCountsByStatus;
+  lastRunAt?: string;
+  series: DayCountResponse[];
+}
+
+export type WorkflowReportRowResponseStatus =
+  (typeof WorkflowReportRowResponseStatus)[keyof typeof WorkflowReportRowResponseStatus];
+
+export const WorkflowReportRowResponseStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type WorkflowReportRowResponseResolution =
+  (typeof WorkflowReportRowResponseResolution)[keyof typeof WorkflowReportRowResponseResolution];
+
+export const WorkflowReportRowResponseResolution = {
+  dismiss: 'dismiss',
+  resolve: 'resolve',
+  hide: 'hide',
+  remove: 'remove',
+  restore: 'restore',
+} as const;
+
+export interface WorkflowReportRowResponse {
+  id: string;
+  reason: string;
+  details?: string;
+  status: WorkflowReportRowResponseStatus;
+  resolution?: WorkflowReportRowResponseResolution;
+  reviewedAt?: string;
+  createdAt: string;
+  reporter: ModerationPersonResponse;
+  reviewer?: ModerationReviewerResponse;
+  workflow: ReportedWorkflowResponse;
+}
+
+export interface PageViewWorkflowReportRowResponse {
+  items: WorkflowReportRowResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface VatRateTimelineResponse {
+  jurisdiction: string;
+  category: string;
+  rates: VatRateView[];
+}
+
+export interface AdminTrendTaxonomy {
+  categories: AdminTrendCategory[];
+  tags: AdminTrendTag[];
+}
+
+export type AdminSupportRequestSummaryType =
+  (typeof AdminSupportRequestSummaryType)[keyof typeof AdminSupportRequestSummaryType];
+
+export const AdminSupportRequestSummaryType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type AdminSupportRequestSummaryStatus =
+  (typeof AdminSupportRequestSummaryStatus)[keyof typeof AdminSupportRequestSummaryStatus];
+
+export const AdminSupportRequestSummaryStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type AdminSupportRequestSummarySlaLevel =
+  (typeof AdminSupportRequestSummarySlaLevel)[keyof typeof AdminSupportRequestSummarySlaLevel];
+
+export const AdminSupportRequestSummarySlaLevel = {
+  ok: 'ok',
+  due_soon: 'due_soon',
+  overdue: 'overdue',
+  paused: 'paused',
+} as const;
+
+export interface AdminSupportRequestSummary {
+  number: number;
+  type: AdminSupportRequestSummaryType;
+  subject: string;
+  status: AdminSupportRequestSummaryStatus;
+  requester: SupportRequester;
+  assignee?: SupportAssignee;
+  createdAt: string;
+  lastActivityAt: string;
+  slaLevel: AdminSupportRequestSummarySlaLevel;
+}
+
+export interface AdminSupportRequestPage {
+  items: AdminSupportRequestSummary[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface AdminSupportSlaSummary {
+  overdue: number;
+  dueSoon: number;
+}
+
+export interface SupportAssigneeCount {
+  id: string;
+  email?: string;
+  count: number;
+}
+
+export interface AdminSupportAssigneeFacet {
+  unassigned: number;
+  mine: number;
+  people: SupportAssigneeCount[];
+}
+
+export interface SupportFacetCount {
+  value: string;
+  count: number;
+}
+
+export interface AdminSupportRequestFacets {
+  status: SupportFacetCount[];
+  type: SupportFacetCount[];
+  created: SupportFacetCount[];
+  assignee: AdminSupportAssigneeFacet;
+}
+
+export type AdminSupportKbArticleSummaryStatus =
+  (typeof AdminSupportKbArticleSummaryStatus)[keyof typeof AdminSupportKbArticleSummaryStatus];
+
+export const AdminSupportKbArticleSummaryStatus = {
+  draft: 'draft',
+  published: 'published',
+  archived: 'archived',
+} as const;
+
+export interface AdminSupportKbArticleSummary {
+  id: string;
+  slug: string;
+  title: string;
+  status: AdminSupportKbArticleSummaryStatus;
+  groupId: string;
+  groupName: string;
+  featuredPosition?: number;
+  publishedAt?: string;
+  updatedAt: string;
+}
+
+export interface AdminSupportKbArticleList {
+  items: AdminSupportKbArticleSummary[];
+  publishedFeaturedCount: number;
+}
+
+export interface SmsOutboxEntryResponse {
+  id: string;
+  /** Recipient in E.164 */
+  phone: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface AdminSettingList {
+  items: AdminSetting[];
+}
+
+export interface AdminSettingChange {
+  /** @nullable */
+  previousValue?: string | boolean | number | null;
+  /** @nullable */
+  newValue?: string | boolean | number | null;
+  /** @nullable */
+  changedBy?: string | null;
+  /** @nullable */
+  reason?: string | null;
+  changedAt: string;
+}
+
+export interface PageViewAdminSettingChange {
+  items: AdminSettingChange[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface AdminRunResponse {
   id: string;
+  workflowId: string;
   workflowName: string;
+  ownerId: string;
   ownerEmail?: string;
   status: string;
   errorMessage?: string;
   startedAt: string;
   finishedAt?: string;
+  creditsCharged?: number;
 }
 
 export interface PageViewAdminRunResponse {
   items: AdminRunResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface RunStatusSummary {
+  total: number;
+  completed: number;
+  failed: number;
+  running: number;
+  waitingApproval: number;
+  other: number;
+}
+
+/**
+ * none when the wired sender holds no carrier credential; reseed_required when its token chain was revoked and needs a new token; unseeded when no token was loaded yet. The token is never returned
+ */
+export type AdminPhoneVerificationStatusCarrierCredential =
+  (typeof AdminPhoneVerificationStatusCarrierCredential)[keyof typeof AdminPhoneVerificationStatusCarrierCredential];
+
+export const AdminPhoneVerificationStatusCarrierCredential = {
+  none: 'none',
+  active: 'active',
+  reseed_required: 'reseed_required',
+  unseeded: 'unseeded',
+} as const;
+
+export interface AdminPhoneVerificationStatus {
+  verificationEnabled: boolean;
+  /** none when no SMS sender is wired; the configured sender when it is a known one; else custom */
+  smsSender: string;
+  /** True when the hash secret is set and at least 32 bytes; the value is never returned */
+  hashSecretConfigured: boolean;
+  gateEnabled: boolean;
+  /** Cap on codes sent from every member per 24 hours */
+  globalSendsPerDay: number;
+  /** Codes sent in the last 24 hours */
+  sentLast24h: number;
+  /** none when the wired sender holds no carrier credential; reseed_required when its token chain was revoked and needs a new token; unseeded when no token was loaded yet. The token is never returned */
+  carrierCredential: AdminPhoneVerificationStatusCarrierCredential;
+}
+
+export type PermissionCatalogEntryKey =
+  (typeof PermissionCatalogEntryKey)[keyof typeof PermissionCatalogEntryKey];
+
+export const PermissionCatalogEntryKey = {
+  useraccountview: 'user.account.view',
+  useraccountcreate: 'user.account.create',
+  useraccountupdate: 'user.account.update',
+  useraccountchange_role: 'user.account.change_role',
+  useraccountsuspend: 'user.account.suspend',
+  useraccountdelete: 'user.account.delete',
+  workflowrunview: 'workflow.run.view',
+  workflowworkflowmanage: 'workflow.workflow.manage',
+  supportticketview: 'support.ticket.view',
+  supportticketreply: 'support.ticket.reply',
+  supportticketclose: 'support.ticket.close',
+  supportticketassign: 'support.ticket.assign',
+  contenthelp_topicview: 'content.help_topic.view',
+  contenthelp_topicmanage: 'content.help_topic.manage',
+  contenthelp_articleview: 'content.help_article.view',
+  contenthelp_articlemanage: 'content.help_article.manage',
+  contentdocumentview: 'content.document.view',
+  contentdocumentmanage: 'content.document.manage',
+  contentmediaview: 'content.media.view',
+  contentmediamanage: 'content.media.manage',
+  platformsettingview: 'platform.setting.view',
+  platformsettingupdate: 'platform.setting.update',
+  platformsms_outboxview: 'platform.sms_outbox.view',
+  systemroleview: 'system.role.view',
+  systemrolemanage: 'system.role.manage',
+  systemadmin_accountview: 'system.admin_account.view',
+  systemadmin_accountmanage: 'system.admin_account.manage',
+  aiproviderview: 'ai.provider.view',
+  aiproviderupdate: 'ai.provider.update',
+  workflowrunexport: 'workflow.run.export',
+  workflowruncancel: 'workflow.run.cancel',
+  workflowworkflowview: 'workflow.workflow.view',
+  workflowworkflowexport: 'workflow.workflow.export',
+  paymentsettingview: 'payment.setting.view',
+  paymentsettingupdate: 'payment.setting.update',
+  useraccountexport: 'user.account.export',
+  contenttrend_templateview: 'content.trend_template.view',
+  contenttrend_templatemanage: 'content.trend_template.manage',
+  aimodelview: 'ai.model.view',
+  aimodelupdate: 'ai.model.update',
+  systemaudit_logview: 'system.audit_log.view',
+  systemaudit_logexport: 'system.audit_log.export',
+  useraccountview_pii: 'user.account.view_pii',
+  moderationreportview: 'moderation.report.view',
+  moderationreportresolve: 'moderation.report.resolve',
+  moderationcontenthide: 'moderation.content.hide',
+} as const;
+
+export interface PermissionCatalogEntry {
+  key: PermissionCatalogEntryKey;
+  module: string;
+  feature: string;
+  action: string;
+  superAdminOnly: boolean;
+}
+
+export interface PaymentSettingChangeView {
+  id: string;
+  key: string;
+  /** @nullable */
+  previousValue?: string | null;
+  /** @nullable */
+  newValue?: string | null;
+  /** @nullable */
+  actorId?: string | null;
+  /** @nullable */
+  actorEmail?: string | null;
+  /** @nullable */
+  reason?: string | null;
+  changedAt: string;
+}
+
+export interface PageViewPaymentSettingChangeView {
+  items: PaymentSettingChangeView[];
   page: number;
   size: number;
   total: number;
@@ -250,6 +6877,1571 @@ export interface PageViewMediaJobResponse {
   total: number;
 }
 
+export interface AdminFeature {
+  name: string;
+  /** @nullable */
+  settingKey?: string | null;
+  value: boolean;
+}
+
+export interface AdminFeatureList {
+  items: AdminFeature[];
+}
+
+export interface PageViewContentMediaItem {
+  items: ContentMediaItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface ContentDocumentSummary {
+  slug: string;
+  title: LocalizedText;
+  sectionTypes: string[];
+  publicHistory: boolean;
+  minSections: number;
+  maxSections: number;
+  draftVersion: number;
+  /** @nullable */
+  draftUpdatedAt?: string | null;
+  publishedVersion: number;
+  /** @nullable */
+  publishedAt?: string | null;
+}
+
+export type ContentDocumentRevisionSummaryKind =
+  (typeof ContentDocumentRevisionSummaryKind)[keyof typeof ContentDocumentRevisionSummaryKind];
+
+export const ContentDocumentRevisionSummaryKind = {
+  draft: 'draft',
+  publication: 'publication',
+} as const;
+
+export interface ContentDocumentRevisionSummary {
+  id: string;
+  kind: ContentDocumentRevisionSummaryKind;
+  version: number;
+  /** @nullable */
+  authorEmail?: string | null;
+  createdAt: string;
+}
+
+export interface PageViewContentDocumentRevisionSummary {
+  items: ContentDocumentRevisionSummary[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export type ContentDocumentRevisionKind =
+  (typeof ContentDocumentRevisionKind)[keyof typeof ContentDocumentRevisionKind];
+
+export const ContentDocumentRevisionKind = {
+  draft: 'draft',
+  publication: 'publication',
+} as const;
+
+export interface ContentDocumentRevision {
+  id: string;
+  kind: ContentDocumentRevisionKind;
+  version: number;
+  sections: ContentSection[];
+  seoMeta: ContentSeoMeta;
+  /** @nullable */
+  authorEmail?: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogItem {
+  id?: string;
+  occurredAt?: string;
+  actorUserId?: string;
+  /** @nullable */
+  actorEmail?: string | null;
+  /** @nullable */
+  actorName?: string | null;
+  action?: string;
+  resourceType?: string;
+  /** @nullable */
+  resourceId?: string | null;
+  /** @nullable */
+  resourceLabel?: string | null;
+  /** @nullable */
+  changeSummary?: JsonNode;
+  status?: string;
+  /** @nullable */
+  errorCode?: string | null;
+  /** @nullable */
+  ip?: string | null;
+  /** @nullable */
+  userAgent?: string | null;
+  origin?: string;
+}
+
+export interface AuditLogPage {
+  items?: AuditLogItem[];
+  /** @nullable */
+  nextCursor?: string | null;
+}
+
+export interface AuditLogFacets {
+  actions?: string[];
+  resourceTypes?: string[];
+}
+
+export interface AdminAssignee {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface TextPrice {
+  id: string;
+  creditsPerMillion: number;
+  markupPct: number;
+  effectiveFrom: string;
+}
+
+export type TextPriceModelStatus = (typeof TextPriceModelStatus)[keyof typeof TextPriceModelStatus];
+
+export const TextPriceModelStatus = {
+  stable: 'stable',
+  preview: 'preview',
+  deprecated: 'deprecated',
+} as const;
+
+export interface TextPriceModel {
+  modelKey: string;
+  providerKey: string;
+  status: TextPriceModelStatus;
+  /** @nullable */
+  in: TextPrice;
+  /** @nullable */
+  out: TextPrice;
+}
+
+export interface AiProviderSlotModel {
+  modelKey?: string;
+  status?: string;
+}
+
+export interface AiProviderSlot {
+  name?: string;
+  models?: AiProviderSlotModel[];
+}
+
+export interface AiProviderView {
+  key?: string;
+  configured?: boolean;
+  missingSettings?: string[];
+  liveCheckable?: boolean;
+  slots?: AiProviderSlot[];
+}
+
+export interface AiProviderCategory {
+  category?: string;
+  providers?: AiProviderView[];
+}
+
+export interface AiProviderOverview {
+  categories?: AiProviderCategory[];
+}
+
+export interface VendorModel {
+  id?: string;
+  displayName?: string;
+}
+
+export interface VendorModels {
+  models?: VendorModel[];
+  failure?: string;
+}
+
+export interface PageViewAiModel {
+  items: AiModel[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface CatalogCapabilityList {
+  capabilities: CatalogCapability[];
+  uncatalogued: string[];
+}
+
+export interface PageViewCatalogModel {
+  items: CatalogModel[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface PageViewAdminAccountResponse {
+  items: AdminAccountResponse[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface BackgroundPreset {
+  id?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export type ClipAvailabilityReason =
+  (typeof ClipAvailabilityReason)[keyof typeof ClipAvailabilityReason];
+
+export const ClipAvailabilityReason = {
+  REGION: 'REGION',
+  DAILY_LIMIT: 'DAILY_LIMIT',
+} as const;
+
+export interface ClipAvailability {
+  available?: boolean;
+  reason?: ClipAvailabilityReason;
+  limit?: number;
+  reopensAt?: string;
+  coldStartNotice?: boolean;
+}
+
+export interface McPreset {
+  id?: string;
+  voiceGender?: string;
+  imageUrl?: string;
+  resourcePath?: string;
+}
+
+export interface TemplateSpec {
+  id?: string;
+  version?: number;
+  estimatedCredits?: number;
+  maxProductImages?: number;
+  requiredRoles?: string[];
+  optionalRoles?: string[];
+  available?: boolean;
+}
+
+export interface TemplatesResponse {
+  templates?: TemplateSpec[];
+  mcPresets?: McPreset[];
+  backgroundPresets?: BackgroundPreset[];
+  clipAvailability?: ClipAvailability;
+}
+
+export interface Metadata {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  registration_endpoint: string;
+  revocation_endpoint: string;
+  response_types_supported: string[];
+  grant_types_supported: string[];
+  code_challenge_methods_supported: string[];
+  scopes_supported: string[];
+  token_endpoint_auth_methods_supported: string[];
+  revocation_endpoint_auth_methods_supported: string[];
+}
+
+export interface RevokedResponse {
+  revoked?: number;
+}
+
+/**
+ * The Idempotency-Key header is blank or longer than 80 characters, or the keyed request body cannot be fingerprinted (multipart or over 1 MiB).
+ */
+export type IdempotencyKeyInvalidResponse = ProblemDetail;
+
+/**
+ * A request with the same key is still running.
+ */
+export type IdempotencyInProgressResponse = ProblemDetail;
+
+/**
+ * The key was used with a different method, path, query or body.
+ */
+export type IdempotencyKeyReusedResponse = ProblemDetail;
+
+/**
+ * The token owner's daily write limit is reached (code API_TOKEN_DAILY_LIMIT); retry after the UTC day ends.
+ */
+export type ApiTokenDailyLimitResponse = ProblemDetail;
+
+/**
+ * Optional on POST and PATCH made with a personal access token. A repeat of the same request within 24 hours returns the stored answer with Idempotent-Replayed: true.
+ */
+export type IdempotencyKeyParameter = string;
+
+export type GetAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
+
+export type ReplaceAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
+
+export type DeleteAdminAiCatalogModelParams = {
+  /**
+   * @minLength 0
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9._:-]+(/[A-Za-z0-9._:-]+)*$
+   */
+  key: string;
+};
+
+export type ListWorkflowVersionsParams = {
+  /**
+   * @minimum 1
+   */
+  beforeVersion?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type StartRunParams = {
+  key?: string;
+};
+
+export type ListUsersParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  q?: string;
+  /**
+   * @pattern ^[A-Z][A-Z0-9_]{0,19}$
+   */
+  role?: string;
+  /**
+   * @pattern active|pending_confirmation|locked|suspended
+   */
+  state?: ListUsersState;
+  /**
+   * @pattern newest|oldest|email|name
+   */
+  sort?: ListUsersSort;
+};
+
+export type ListUsersState = (typeof ListUsersState)[keyof typeof ListUsersState];
+
+export const ListUsersState = {
+  active: 'active',
+  pending_confirmation: 'pending_confirmation',
+  locked: 'locked',
+  suspended: 'suspended',
+} as const;
+
+export type ListUsersSort = (typeof ListUsersSort)[keyof typeof ListUsersSort];
+
+export const ListUsersSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  email: 'email',
+  name: 'name',
+} as const;
+
+export type RevokeOAuthToken200 = { [key: string]: unknown };
+
+export type MarkAllNotificationsReadParams = {
+  audience?: MarkAllNotificationsReadAudience;
+};
+
+export type MarkAllNotificationsReadAudience =
+  (typeof MarkAllNotificationsReadAudience)[keyof typeof MarkAllNotificationsReadAudience];
+
+export const MarkAllNotificationsReadAudience = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export type ListEntitiesParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  kind?: string;
+  q?: string;
+  tag?: string;
+  category?: string;
+};
+
+export type UnsubscribeEmailLinkParams = {
+  src?: string;
+};
+
+export type OneClickUnsubscribeEmailLinkParams = {
+  src?: string;
+};
+
+export type ListDriveItemsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  role?: string;
+  contentType?: string;
+};
+
+export type CheckCvParams = {
+  cvText?: string;
+  jobDescription?: string;
+  lang?: string;
+};
+
+export type CheckCvBodyOne = {
+  cvFile?: Blob | File;
+};
+
+export type ListChatConversationsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string;
+  sort?: ListChatConversationsSort;
+  pinned?: ListChatConversationsPinned;
+  /**
+   * A folder id, or none for conversations outside every folder
+   */
+  folder?: string;
+  /**
+   * @maxLength 100
+   */
+  q?: string;
+};
+
+export type ListChatConversationsSort =
+  (typeof ListChatConversationsSort)[keyof typeof ListChatConversationsSort];
+
+export const ListChatConversationsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+} as const;
+
+export type ListChatConversationsPinned =
+  (typeof ListChatConversationsPinned)[keyof typeof ListChatConversationsPinned];
+
+export const ListChatConversationsPinned = {
+  only: 'only',
+  exclude: 'exclude',
+} as const;
+
+export type RecordPaymentJourneyEventBody = { [key: string]: unknown };
+
+export type ListAdminWorkflowsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @pattern draft|published
+   */
+  status?: ListAdminWorkflowsStatus;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q?: string;
+  /**
+   * @pattern runsLast7Days
+   */
+  sort?: ListAdminWorkflowsSort;
+};
+
+export type ListAdminWorkflowsStatus =
+  (typeof ListAdminWorkflowsStatus)[keyof typeof ListAdminWorkflowsStatus];
+
+export const ListAdminWorkflowsStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type ListAdminWorkflowsSort =
+  (typeof ListAdminWorkflowsSort)[keyof typeof ListAdminWorkflowsSort];
+
+export const ListAdminWorkflowsSort = {
+  runsLast7Days: 'runsLast7Days',
+} as const;
+
+export type GetVatRateTimelineParams = {
+  /**
+   * @pattern VN
+   */
+  jurisdiction?: string;
+  /**
+   * @pattern it_services
+   */
+  category?: string;
+};
+
+export type ListContentMediaParams = {
+  /**
+   * @pattern image|video
+   */
+  kind?: string;
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListAdminAiModelsParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListAdminAiCatalogModelsParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type GetWorkflowParams = {
+  key?: string;
+};
+
+export type TrashAssetParams = {
+  force?: boolean;
+};
+
+export type GetWorkflowVisibilityAuditParams = {
+  limit?: number;
+  cursor?: string;
+};
+
+export type ListWorkflowScheduleRunsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListWorkflowReviewsParams = {
+  /**
+   * @pattern newest|helpful
+   */
+  sort?: ListWorkflowReviewsSort;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  rating?: number;
+  withComment?: boolean;
+  withImages?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListWorkflowReviewsSort =
+  (typeof ListWorkflowReviewsSort)[keyof typeof ListWorkflowReviewsSort];
+
+export const ListWorkflowReviewsSort = {
+  newest: 'newest',
+  helpful: 'helpful',
+} as const;
+
+export type ListWorkflowLinkGrantsParams = {
+  limit?: number;
+  cursor?: string;
+};
+
+export type DiffWorkflowVersionsParams = {
+  source?: string;
+  target?: string;
+};
+
+export type GetWorkflowAccessLogParams = {
+  limit?: number;
+  cursor?: string;
+};
+
+export type ListBookmarkedWorkflowsParams = {
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type GetUserActivityParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  cursor?: string;
+};
+
+export type ExportUsersParams = {
+  /**
+   * @minLength 0
+   * @maxLength 100
+   */
+  q?: string;
+  /**
+   * @pattern ^[A-Z][A-Z0-9_]{0,19}$
+   */
+  role?: string;
+  /**
+   * @pattern active|pending_confirmation|locked|suspended
+   */
+  state?: ExportUsersState;
+  /**
+   * @pattern newest|oldest|email|name
+   */
+  sort?: ExportUsersSort;
+};
+
+export type ExportUsersState = (typeof ExportUsersState)[keyof typeof ExportUsersState];
+
+export const ExportUsersState = {
+  active: 'active',
+  pending_confirmation: 'pending_confirmation',
+  locked: 'locked',
+  suspended: 'suspended',
+} as const;
+
+export type ExportUsersSort = (typeof ExportUsersSort)[keyof typeof ExportUsersSort];
+
+export const ExportUsersSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  email: 'email',
+  name: 'name',
+} as const;
+
+export type ListTrashParams = {
+  /**
+   * Only entries of this type
+   */
+  type?: string;
+  /**
+   * Search text, at most 100 characters; matches names without case or diacritics
+   */
+  q?: string;
+  sort?: ListTrashSort;
+  /**
+   * @minimum 0
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListTrashSort = (typeof ListTrashSort)[keyof typeof ListTrashSort];
+
+export const ListTrashSort = {
+  recent: 'recent',
+  expiring: 'expiring',
+} as const;
+
+export type SearchSupportKbParams = {
+  /**
+   * @minLength 2
+   * @maxLength 200
+   */
+  q: string;
+};
+
+export type ListSchedulesParams = {
+  status?: ListSchedulesStatus;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListSchedulesStatus = (typeof ListSchedulesStatus)[keyof typeof ListSchedulesStatus];
+
+export const ListSchedulesStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+export type ListRunsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  status?: ListRunsStatus;
+  workflowId?: string;
+  from?: string;
+  to?: string;
+  favorite?: boolean;
+};
+
+export type ListRunsStatus = (typeof ListRunsStatus)[keyof typeof ListRunsStatus];
+
+export const ListRunsStatus = {
+  running: 'running',
+  waiting_approval: 'waiting_approval',
+  completed: 'completed',
+  error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetRunLogParams = {
+  level?: GetRunLogLevel;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
+  limit?: string;
+};
+
+export type GetRunLogLevel = (typeof GetRunLogLevel)[keyof typeof GetRunLogLevel];
+
+export const GetRunLogLevel = {
+  error: 'error',
+  warn: 'warn',
+  info: 'info',
+  all: 'all',
+} as const;
+
+export type GetRunUsageSummaryParams = {
+  /**
+   * @minimum 1
+   * @maximum 365
+   */
+  days?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  top?: number;
+};
+
+export type ExportRunsParams = {
+  status?: ExportRunsStatus;
+  workflowId?: string;
+  from?: string;
+  to?: string;
+  favorite?: boolean;
+};
+
+export type ExportRunsStatus = (typeof ExportRunsStatus)[keyof typeof ExportRunsStatus];
+
+export const ExportRunsStatus = {
+  running: 'running',
+  waiting_approval: 'waiting_approval',
+  completed: 'completed',
+  error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
+} as const;
+
+export type OpenRealtimeStreamParams = {
+  topic?: string[];
+};
+
+export type CheckOAuthAuthorizationParams = {
+  /**
+   * @minLength 0
+   * @maxLength 32
+   */
+  response_type?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  client_id?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2048
+   */
+  redirect_uri?: string;
+  /**
+   * @minLength 0
+   * @maxLength 256
+   */
+  code_challenge?: string;
+  /**
+   * @minLength 0
+   * @maxLength 16
+   */
+  code_challenge_method?: string;
+  /**
+   * @minLength 0
+   * @maxLength 64
+   */
+  scope?: string;
+  /**
+   * @minLength 0
+   * @maxLength 1024
+   */
+  state?: string;
+  /**
+   * @minLength 0
+   * @maxLength 2048
+   */
+  resource?: string;
+};
+
+export type ListNotificationsParams = {
+  audience?: ListNotificationsAudience;
+  filter?: string;
+  page?: string;
+  size?: string;
+};
+
+export type ListNotificationsAudience =
+  (typeof ListNotificationsAudience)[keyof typeof ListNotificationsAudience];
+
+export const ListNotificationsAudience = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export type GetUnreadNotificationCountParams = {
+  audience?: GetUnreadNotificationCountAudience;
+};
+
+export type GetUnreadNotificationCountAudience =
+  (typeof GetUnreadNotificationCountAudience)[keyof typeof GetUnreadNotificationCountAudience];
+
+export const GetUnreadNotificationCountAudience = {
+  member: 'member',
+  admin: 'admin',
+} as const;
+
+export type ListMarketplaceWorkflowsParams = {
+  q?: string;
+  stepType?: string[];
+  sort?: string;
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListSimilarWorkflowsParams = {
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
+
+export type ListRecommendedWorkflowsParams = {
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
+
+export type ListEntityVersionsParams = {
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListEntityRunsParams = {
+  /**
+   * @minimum 0
+   * @maximum 42949672
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  size?: number;
+};
+
+export type ListEntityTagsParams = {
+  q?: string;
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
+
+export type ListEntityLabelsParams = {
+  role?: string;
+  q?: string;
+  /**
+   * @minimum 1
+   * @maximum 20
+   */
+  limit?: number;
+};
+
+export type ListEntityCategoriesParams = {
+  q?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+};
+
+export type ListDriveSuggestionsParams = {
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+};
+
+export type ListDriveMemoryParams = {
+  q?: string;
+  type?: string[];
+  time?: string;
+  from?: string;
+  to?: string;
+  size?: string[];
+  sort?: string;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  pageSize?: number;
+};
+
+export type ListContentDocumentHistoryParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListGoogleSpreadsheetsParams = {
+  q?: string;
+  limit?: string;
+  cursor?: string;
+};
+
+export type PreviewGoogleSpreadsheetTabParams = {
+  tab?: string;
+  range?: string;
+  limit?: string;
+  hasHeader?: string;
+};
+
+export type GoogleCallbackParams = {
+  state?: string;
+  code?: string;
+  error?: string;
+};
+
+export type CountChatConversationsParams = {
+  q?: string;
+  /**
+   * A folder id, or none for conversations outside every folder
+   */
+  folder?: string;
+  todayStart: string;
+  weekStart: string;
+};
+
+export type GetBuilderRunsChartParams = {
+  /**
+   * @pattern 7d|30d|90d
+   */
+  period?: GetBuilderRunsChartPeriod;
+};
+
+export type GetBuilderRunsChartPeriod =
+  (typeof GetBuilderRunsChartPeriod)[keyof typeof GetBuilderRunsChartPeriod];
+
+export const GetBuilderRunsChartPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+} as const;
+
+export type ListBillingTransactionsParams = {
+  /**
+   * Page number from 0 to 10000; default 0
+   * @minimum 0
+   * @maximum 10000
+   */
+  page?: number;
+  /**
+   * Rows per page from 1 to 100; default 20
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * true or 1 lists only succeeded, partially refunded and refunded payments
+   */
+  settled?: boolean;
+};
+
+export type ListPurchaseAgreementsParams = {
+  /**
+   * Page number from 0 to 10000; default 0
+   * @minimum 0
+   * @maximum 10000
+   */
+  page?: number;
+  /**
+   * Rows per page from 1 to 100; default 20
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListBatchesParams = {
+  workflowId?: string;
+  status?: ListBatchesStatus;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListBatchesStatus = (typeof ListBatchesStatus)[keyof typeof ListBatchesStatus];
+
+export const ListBatchesStatus = {
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  completed_with_errors: 'completed_with_errors',
+  cancelled: 'cancelled',
+} as const;
+
+export type ListBatchRowsParams = {
+  status?: ListBatchRowsStatus;
+  /**
+   * @minimum 0
+   * @maximum 10737418
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  size?: number;
+};
+
+export type ListBatchRowsStatus = (typeof ListBatchRowsStatus)[keyof typeof ListBatchRowsStatus];
+
+export const ListBatchRowsStatus = {
+  pending: 'pending',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export type CallbackParams = {
+  code?: string;
+  state?: string;
+  error?: string;
+};
+
+export type AuthorizeParams = {
+  remember_me?: boolean;
+  return_to?: string;
+};
+
+export type ListAssetsParams = {
+  /**
+   * Comma-separated kinds: video, image, audio
+   */
+  kind?: string;
+  /**
+   * Comma-separated sources: run, upload
+   */
+  source?: string;
+  /**
+   * A group key: workflow:<id>, upload or day:<YYYY-MM-DD>
+   */
+  group?: string;
+  runId?: string;
+  /**
+   * Search in titles and tags, at most 200 characters
+   */
+  q?: string;
+  tag?: string;
+  favorite?: boolean;
+  time?: ListAssetsTime;
+  /**
+   * First day, Asia/Ho_Chi_Minh; with time=custom
+   */
+  from?: string;
+  /**
+   * Last day, inclusive; with time=custom
+   */
+  to?: string;
+  sort?: ListAssetsSort;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
+  /**
+   * meta.nextCursor of the previous page
+   */
+  cursor?: string;
+  /**
+   * Snapshot instant of a walk
+   */
+  mark?: string;
+};
+
+export type ListAssetsTime = (typeof ListAssetsTime)[keyof typeof ListAssetsTime];
+
+export const ListAssetsTime = {
+  all: 'all',
+  '7d': '7d',
+  '30d': '30d',
+  custom: 'custom',
+} as const;
+
+export type ListAssetsSort = (typeof ListAssetsSort)[keyof typeof ListAssetsSort];
+
+export const ListAssetsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  size_desc: 'size_desc',
+  size_asc: 'size_asc',
+} as const;
+
+export type ListRunResultsParams = {
+  /**
+   * 1-100 distinct run ids; a repeated id answers once
+   * @minItems 1
+   * @maxItems 100
+   */
+  runId: string[];
+};
+
+export type ListAssetGroupsParams = {
+  groupBy?: ListAssetGroupsGroupBy;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 30
+   */
+  pageSize?: number;
+  /**
+   * @minimum 1
+   * @maximum 12
+   */
+  itemsPerGroup?: number;
+  /**
+   * Comma-separated kinds: video, image, audio
+   */
+  kind?: string;
+  /**
+   * Comma-separated sources: run, upload
+   */
+  source?: string;
+  runId?: string;
+  q?: string;
+  tag?: string;
+  favorite?: boolean;
+  time?: ListAssetGroupsTime;
+  from?: string;
+  to?: string;
+  /**
+   * Order of the items inside each group
+   */
+  sort?: ListAssetGroupsSort;
+  /**
+   * meta.mark of page 1, sent with every later page
+   */
+  mark?: string;
+};
+
+export type ListAssetGroupsGroupBy =
+  (typeof ListAssetGroupsGroupBy)[keyof typeof ListAssetGroupsGroupBy];
+
+export const ListAssetGroupsGroupBy = {
+  workflow: 'workflow',
+  day: 'day',
+} as const;
+
+export type ListAssetGroupsTime = (typeof ListAssetGroupsTime)[keyof typeof ListAssetGroupsTime];
+
+export const ListAssetGroupsTime = {
+  all: 'all',
+  '7d': '7d',
+  '30d': '30d',
+  custom: 'custom',
+} as const;
+
+export type ListAssetGroupsSort = (typeof ListAssetGroupsSort)[keyof typeof ListAssetGroupsSort];
+
+export const ListAssetGroupsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  size_desc: 'size_desc',
+  size_asc: 'size_asc',
+} as const;
+
+export type ExportAdminWorkflowsParams = {
+  /**
+   * @pattern draft|published
+   */
+  status?: ExportAdminWorkflowsStatus;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q?: string;
+};
+
+export type ExportAdminWorkflowsStatus =
+  (typeof ExportAdminWorkflowsStatus)[keyof typeof ExportAdminWorkflowsStatus];
+
+export const ExportAdminWorkflowsStatus = {
+  draft: 'draft',
+  published: 'published',
+} as const;
+
+export type ListWorkflowReportsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @pattern pending|dismissed|resolved|hidden|removed
+   */
+  status?: ListWorkflowReportsStatus;
+  /**
+   * @minLength 0
+   * @maxLength 255
+   */
+  q?: string;
+};
+
+export type ListWorkflowReportsStatus =
+  (typeof ListWorkflowReportsStatus)[keyof typeof ListWorkflowReportsStatus];
+
+export const ListWorkflowReportsStatus = {
+  pending: 'pending',
+  dismissed: 'dismissed',
+  resolved: 'resolved',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type ListAdminSupportRequestsParams = {
+  status?: ListAdminSupportRequestsStatus;
+  type?: ListAdminSupportRequestsType;
+  /**
+   * me, unassigned or an account id
+   */
+  assignee?: string;
+  created?: ListAdminSupportRequestsCreated;
+  /**
+   * Subject text, or a request number with or without a leading #
+   * @maxLength 100
+   */
+  q?: string;
+  /**
+   * Keeps only due-soon and overdue requests
+   */
+  sla?: ListAdminSupportRequestsSla;
+  sort?: ListAdminSupportRequestsSort;
+  /**
+   * @minimum 0
+   * @maximum 10000
+   */
+  page?: number;
+};
+
+export type ListAdminSupportRequestsStatus =
+  (typeof ListAdminSupportRequestsStatus)[keyof typeof ListAdminSupportRequestsStatus];
+
+export const ListAdminSupportRequestsStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type ListAdminSupportRequestsType =
+  (typeof ListAdminSupportRequestsType)[keyof typeof ListAdminSupportRequestsType];
+
+export const ListAdminSupportRequestsType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type ListAdminSupportRequestsCreated =
+  (typeof ListAdminSupportRequestsCreated)[keyof typeof ListAdminSupportRequestsCreated];
+
+export const ListAdminSupportRequestsCreated = {
+  today: 'today',
+  '7d': '7d',
+  '30d': '30d',
+  older: 'older',
+} as const;
+
+export type ListAdminSupportRequestsSla =
+  (typeof ListAdminSupportRequestsSla)[keyof typeof ListAdminSupportRequestsSla];
+
+export const ListAdminSupportRequestsSla = {
+  at_risk: 'at_risk',
+} as const;
+
+export type ListAdminSupportRequestsSort =
+  (typeof ListAdminSupportRequestsSort)[keyof typeof ListAdminSupportRequestsSort];
+
+export const ListAdminSupportRequestsSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+} as const;
+
+export type GetAdminSupportSlaSummaryParams = {
+  status?: GetAdminSupportSlaSummaryStatus;
+  type?: GetAdminSupportSlaSummaryType;
+  /**
+   * me, unassigned or an account id
+   */
+  assignee?: string;
+  created?: GetAdminSupportSlaSummaryCreated;
+  /**
+   * @maxLength 100
+   */
+  q?: string;
+};
+
+export type GetAdminSupportSlaSummaryStatus =
+  (typeof GetAdminSupportSlaSummaryStatus)[keyof typeof GetAdminSupportSlaSummaryStatus];
+
+export const GetAdminSupportSlaSummaryStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type GetAdminSupportSlaSummaryType =
+  (typeof GetAdminSupportSlaSummaryType)[keyof typeof GetAdminSupportSlaSummaryType];
+
+export const GetAdminSupportSlaSummaryType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type GetAdminSupportSlaSummaryCreated =
+  (typeof GetAdminSupportSlaSummaryCreated)[keyof typeof GetAdminSupportSlaSummaryCreated];
+
+export const GetAdminSupportSlaSummaryCreated = {
+  today: 'today',
+  '7d': '7d',
+  '30d': '30d',
+  older: 'older',
+} as const;
+
+export type GetAdminSupportRequestFacetsParams = {
+  status?: GetAdminSupportRequestFacetsStatus;
+  type?: GetAdminSupportRequestFacetsType;
+  /**
+   * me, unassigned or an account id
+   */
+  assignee?: string;
+  created?: GetAdminSupportRequestFacetsCreated;
+  /**
+   * @maxLength 100
+   */
+  q?: string;
+};
+
+export type GetAdminSupportRequestFacetsStatus =
+  (typeof GetAdminSupportRequestFacetsStatus)[keyof typeof GetAdminSupportRequestFacetsStatus];
+
+export const GetAdminSupportRequestFacetsStatus = {
+  new: 'new',
+  in_progress: 'in_progress',
+  waiting_member: 'waiting_member',
+  resolved: 'resolved',
+  closed: 'closed',
+} as const;
+
+export type GetAdminSupportRequestFacetsType =
+  (typeof GetAdminSupportRequestFacetsType)[keyof typeof GetAdminSupportRequestFacetsType];
+
+export const GetAdminSupportRequestFacetsType = {
+  account: 'account',
+  credit: 'credit',
+  workflow: 'workflow',
+  technical: 'technical',
+  other: 'other',
+} as const;
+
+export type GetAdminSupportRequestFacetsCreated =
+  (typeof GetAdminSupportRequestFacetsCreated)[keyof typeof GetAdminSupportRequestFacetsCreated];
+
+export const GetAdminSupportRequestFacetsCreated = {
+  today: 'today',
+  '7d': '7d',
+  '30d': '30d',
+  older: 'older',
+} as const;
+
+export type ListAdminSmsOutboxParams = {
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+};
+
+export type ListAdminSettingHistoryParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
 export type ListAdminRunsParams = {
   /**
    * @minimum 0
@@ -262,18 +8454,68 @@ export type ListAdminRunsParams = {
    */
   size?: number;
   /**
-   * @pattern running|completed|error
+   * @pattern running|waiting_approval|completed|error|cancelling|cancelled
    */
   status?: ListAdminRunsStatus;
+  workflowId?: string;
+  from?: string;
+  to?: string;
 };
 
 export type ListAdminRunsStatus = (typeof ListAdminRunsStatus)[keyof typeof ListAdminRunsStatus];
 
 export const ListAdminRunsStatus = {
   running: 'running',
+  waiting_approval: 'waiting_approval',
   completed: 'completed',
   error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
 } as const;
+
+export type ExportAdminRunsParams = {
+  /**
+   * @pattern running|waiting_approval|completed|error|cancelling|cancelled
+   */
+  status?: ExportAdminRunsStatus;
+  workflowId?: string;
+  from?: string;
+  to?: string;
+};
+
+export type ExportAdminRunsStatus =
+  (typeof ExportAdminRunsStatus)[keyof typeof ExportAdminRunsStatus];
+
+export const ExportAdminRunsStatus = {
+  running: 'running',
+  waiting_approval: 'waiting_approval',
+  completed: 'completed',
+  error: 'error',
+  cancelling: 'cancelling',
+  cancelled: 'cancelled',
+} as const;
+
+export type GetAdminRunsDailyStatsParams = {
+  /**
+   * @minimum 1
+   * @maximum 30
+   */
+  days?: number;
+};
+
+export type ListPaymentSettingHistoryParams = {
+  key?: string;
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
 
 export type ListAdminMediaJobsParams = {
   /**
@@ -302,30 +8544,812 @@ export const ListAdminMediaJobsStatus = {
   error: 'error',
 } as const;
 
-export type getResponse200 = {
+export type ListContentDocumentRevisionsParams = {
+  /**
+   * @minimum 0
+   * @maximum 100000
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListAuditLogParams = {
+  q?: string;
+  action?: string;
+  resourceType?: string;
+  resourceId?: string;
+  actorUserId?: string;
+  status?: ListAuditLogStatus;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type ListAuditLogStatus = (typeof ListAuditLogStatus)[keyof typeof ListAuditLogStatus];
+
+export const ListAuditLogStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
+
+export type ExportAuditLogParams = {
+  q?: string;
+  action?: string;
+  resourceType?: string;
+  resourceId?: string;
+  actorUserId?: string;
+  status?: ExportAuditLogStatus;
+  from?: string;
+  to?: string;
+};
+
+export type ExportAuditLogStatus = (typeof ExportAuditLogStatus)[keyof typeof ExportAuditLogStatus];
+
+export const ExportAuditLogStatus = {
+  success: 'success',
+  failed: 'failed',
+} as const;
+
+export type ListAdminAssigneesParams = {
+  /**
+   * The list to read, named by the permission it serves
+   */
+  for: string;
+};
+
+export type ListAdminAccountsParams = {
+  /**
+   * @minLength 0
+   * @maxLength 20
+   */
+  role?: string;
+  q?: string;
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+};
+
+export type reorderWorkflowStepsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reorderWorkflowStepsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type reorderWorkflowStepsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reorderWorkflowStepsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type reorderWorkflowStepsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type reorderWorkflowStepsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reorderWorkflowStepsResponseError = (
+  | reorderWorkflowStepsResponse400
+  | reorderWorkflowStepsResponse403
+  | reorderWorkflowStepsResponse404
+  | reorderWorkflowStepsResponse409
+  | reorderWorkflowStepsResponse422
+  | reorderWorkflowStepsResponse429
+) & {
+  headers: Headers;
+};
+
+export type reorderWorkflowStepsResponse = reorderWorkflowStepsResponseError;
+
+export const getReorderWorkflowStepsUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/steps/order`;
+};
+
+export const reorderWorkflowSteps = async (
+  id: string,
+  reorderStepsRequest: ReorderStepsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reorderWorkflowStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reorderWorkflowStepsResponse>(getReorderWorkflowStepsUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reorderStepsRequest),
+  });
+};
+
+export type getWorkflowScheduleResponse200 = {
+  data: ScheduleResponse;
+  status: 200;
+};
+
+export type getWorkflowScheduleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowScheduleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getWorkflowScheduleResponseSuccess = getWorkflowScheduleResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowScheduleResponseError = (
+  getWorkflowScheduleResponse404 | getWorkflowScheduleResponse503
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowScheduleResponse =
+  getWorkflowScheduleResponseSuccess | getWorkflowScheduleResponseError;
+
+export const getGetWorkflowScheduleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule`;
+};
+
+/**
+ * @summary The caller's schedule for the workflow
+ */
+export const getWorkflowSchedule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowScheduleResponse> => {
+  return customFetch<getWorkflowScheduleResponse>(getGetWorkflowScheduleUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type setWorkflowScheduleResponse200 = {
+  data: ScheduleResponse;
+  status: 200;
+};
+
+export type setWorkflowScheduleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setWorkflowScheduleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setWorkflowScheduleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setWorkflowScheduleResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setWorkflowScheduleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowScheduleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type setWorkflowScheduleResponseSuccess = setWorkflowScheduleResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowScheduleResponseError = (
+  | setWorkflowScheduleResponse400
+  | setWorkflowScheduleResponse403
+  | setWorkflowScheduleResponse404
+  | setWorkflowScheduleResponse422
+  | setWorkflowScheduleResponse429
+  | setWorkflowScheduleResponse503
+) & {
+  headers: Headers;
+};
+
+export type setWorkflowScheduleResponse =
+  setWorkflowScheduleResponseSuccess | setWorkflowScheduleResponseError;
+
+export const getSetWorkflowScheduleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule`;
+};
+
+/**
+ * @summary Create or replace the caller's schedule
+ */
+export const setWorkflowSchedule = async (
+  id: string,
+  setScheduleRequest: SetScheduleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowScheduleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowScheduleResponse>(getSetWorkflowScheduleUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setScheduleRequest),
+  });
+};
+
+export type deleteWorkflowScheduleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteWorkflowScheduleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteWorkflowScheduleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteWorkflowScheduleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type deleteWorkflowScheduleResponseSuccess = deleteWorkflowScheduleResponse204 & {
+  headers: Headers;
+};
+export type deleteWorkflowScheduleResponseError = (
+  | deleteWorkflowScheduleResponse404
+  | deleteWorkflowScheduleResponse429
+  | deleteWorkflowScheduleResponse503
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkflowScheduleResponse =
+  deleteWorkflowScheduleResponseSuccess | deleteWorkflowScheduleResponseError;
+
+export const getDeleteWorkflowScheduleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule`;
+};
+
+/**
+ * @summary Delete the caller's schedule; its fires stay
+ */
+export const deleteWorkflowSchedule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteWorkflowScheduleResponse> => {
+  return customFetch<deleteWorkflowScheduleResponse>(getDeleteWorkflowScheduleUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setWorkflowReviewHelpfulResponse200 = {
+  data: HelpfulResponse;
+  status: 200;
+};
+
+export type setWorkflowReviewHelpfulResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowReviewHelpfulResponseSuccess = setWorkflowReviewHelpfulResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowReviewHelpfulResponseError = setWorkflowReviewHelpfulResponse429 & {
+  headers: Headers;
+};
+
+export type setWorkflowReviewHelpfulResponse =
+  setWorkflowReviewHelpfulResponseSuccess | setWorkflowReviewHelpfulResponseError;
+
+export const getSetWorkflowReviewHelpfulUrl = (id: string, reviewId: string) => {
+  return `/api/v1/workflows/${id}/reviews/${reviewId}/helpful`;
+};
+
+export const setWorkflowReviewHelpful = async (
+  id: string,
+  reviewId: string,
+  helpfulRequest: HelpfulRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowReviewHelpfulResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowReviewHelpfulResponse>(
+    getSetWorkflowReviewHelpfulUrl(id, reviewId),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(helpfulRequest),
+    },
+  );
+};
+
+export type getMyWorkflowReviewResponse200 = {
+  data: ReviewResponse;
+  status: 200;
+};
+
+export type getMyWorkflowReviewResponseSuccess = getMyWorkflowReviewResponse200 & {
+  headers: Headers;
+};
+export type getMyWorkflowReviewResponse = getMyWorkflowReviewResponseSuccess;
+
+export const getGetMyWorkflowReviewUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/reviews/mine`;
+};
+
+export const getMyWorkflowReview = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyWorkflowReviewResponse> => {
+  return customFetch<getMyWorkflowReviewResponse>(getGetMyWorkflowReviewUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type putMyWorkflowReviewResponse200 = {
+  data: ReviewResponse;
+  status: 200;
+};
+
+export type putMyWorkflowReviewResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type putMyWorkflowReviewResponseSuccess = putMyWorkflowReviewResponse200 & {
+  headers: Headers;
+};
+export type putMyWorkflowReviewResponseError = putMyWorkflowReviewResponse429 & {
+  headers: Headers;
+};
+
+export type putMyWorkflowReviewResponse =
+  putMyWorkflowReviewResponseSuccess | putMyWorkflowReviewResponseError;
+
+export const getPutMyWorkflowReviewUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/reviews/mine`;
+};
+
+export const putMyWorkflowReview = async (
+  id: string,
+  reviewRequest: ReviewRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<putMyWorkflowReviewResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<putMyWorkflowReviewResponse>(getPutMyWorkflowReviewUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reviewRequest),
+  });
+};
+
+export type deleteMyWorkflowReviewResponse200 = {
+  data: void;
+  status: 200;
+};
+
+export type deleteMyWorkflowReviewResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteMyWorkflowReviewResponseSuccess = deleteMyWorkflowReviewResponse200 & {
+  headers: Headers;
+};
+export type deleteMyWorkflowReviewResponseError = deleteMyWorkflowReviewResponse429 & {
+  headers: Headers;
+};
+
+export type deleteMyWorkflowReviewResponse =
+  deleteMyWorkflowReviewResponseSuccess | deleteMyWorkflowReviewResponseError;
+
+export const getDeleteMyWorkflowReviewUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/reviews/mine`;
+};
+
+export const deleteMyWorkflowReview = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteMyWorkflowReviewResponse> => {
+  return customFetch<deleteMyWorkflowReviewResponse>(getDeleteMyWorkflowReviewUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type getWorkflowDataResponse200 = {
+  data: DataEntryResponse;
+  status: 200;
+};
+
+export type getWorkflowDataResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowDataResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowDataResponseSuccess = getWorkflowDataResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowDataResponseError = (
+  getWorkflowDataResponse403 | getWorkflowDataResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowDataResponse = getWorkflowDataResponseSuccess | getWorkflowDataResponseError;
+
+export const getGetWorkflowDataUrl = (id: string, key: string) => {
+  return `/api/v1/workflows/${id}/data/${key}`;
+};
+
+export const getWorkflowData = async (
+  id: string,
+  key: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowDataResponse> => {
+  return customFetch<getWorkflowDataResponse>(getGetWorkflowDataUrl(id, key), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type putWorkflowDataResponse200 = {
+  data: DataEntryResponse;
+  status: 200;
+};
+
+export type putWorkflowDataResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type putWorkflowDataResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type putWorkflowDataResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type putWorkflowDataResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type putWorkflowDataResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type putWorkflowDataResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type putWorkflowDataResponseSuccess = putWorkflowDataResponse200 & {
+  headers: Headers;
+};
+export type putWorkflowDataResponseError = (
+  | putWorkflowDataResponse400
+  | putWorkflowDataResponse403
+  | putWorkflowDataResponse404
+  | putWorkflowDataResponse409
+  | putWorkflowDataResponse422
+  | putWorkflowDataResponse429
+) & {
+  headers: Headers;
+};
+
+export type putWorkflowDataResponse = putWorkflowDataResponseSuccess | putWorkflowDataResponseError;
+
+export const getPutWorkflowDataUrl = (id: string, key: string) => {
+  return `/api/v1/workflows/${id}/data/${key}`;
+};
+
+export const putWorkflowData = async (
+  id: string,
+  key: string,
+  putDataEntryRequest: PutDataEntryRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<putWorkflowDataResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<putWorkflowDataResponse>(getPutWorkflowDataUrl(id, key), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(putDataEntryRequest),
+  });
+};
+
+export type deleteWorkflowDataResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteWorkflowDataResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type deleteWorkflowDataResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteWorkflowDataResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteWorkflowDataResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteWorkflowDataResponseSuccess = deleteWorkflowDataResponse204 & {
+  headers: Headers;
+};
+export type deleteWorkflowDataResponseError = (
+  | deleteWorkflowDataResponse403
+  | deleteWorkflowDataResponse404
+  | deleteWorkflowDataResponse409
+  | deleteWorkflowDataResponse429
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkflowDataResponse =
+  deleteWorkflowDataResponseSuccess | deleteWorkflowDataResponseError;
+
+export const getDeleteWorkflowDataUrl = (id: string, key: string) => {
+  return `/api/v1/workflows/${id}/data/${key}`;
+};
+
+export const deleteWorkflowData = async (
+  id: string,
+  key: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteWorkflowDataResponse> => {
+  return customFetch<deleteWorkflowDataResponse>(getDeleteWorkflowDataUrl(id, key), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type getWorkflowBookmarkResponse200 = {
+  data: BookmarkResponse;
+  status: 200;
+};
+
+export type getWorkflowBookmarkResponseSuccess = getWorkflowBookmarkResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowBookmarkResponse = getWorkflowBookmarkResponseSuccess;
+
+export const getGetWorkflowBookmarkUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/bookmark`;
+};
+
+export const getWorkflowBookmark = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowBookmarkResponse> => {
+  return customFetch<getWorkflowBookmarkResponse>(getGetWorkflowBookmarkUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type setWorkflowBookmarkResponse200 = {
+  data: BookmarkResponse;
+  status: 200;
+};
+
+export type setWorkflowBookmarkResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowBookmarkResponseSuccess = setWorkflowBookmarkResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowBookmarkResponseError = setWorkflowBookmarkResponse429 & {
+  headers: Headers;
+};
+
+export type setWorkflowBookmarkResponse =
+  setWorkflowBookmarkResponseSuccess | setWorkflowBookmarkResponseError;
+
+export const getSetWorkflowBookmarkUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/bookmark`;
+};
+
+export const setWorkflowBookmark = async (
+  id: string,
+  bookmarkRequest: BookmarkRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowBookmarkResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowBookmarkResponse>(getSetWorkflowBookmarkUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(bookmarkRequest),
+  });
+};
+
+export type getUserResponse200 = {
   data: UserResponse;
   status: 200;
 };
 
-export type getResponseSuccess = getResponse200 & {
+export type getUserResponseSuccess = getUserResponse200 & {
   headers: Headers;
 };
-export type getResponse = getResponseSuccess;
+export type getUserResponse = getUserResponseSuccess;
 
-export const getGetUrl = (id: string) => {
+export const getGetUserUrl = (id: string) => {
   return `/api/v1/users/${id}`;
 };
 
-export const get = async (id: string, options?: RequestInit): Promise<getResponse> => {
-  const res = await fetch(getGetUrl(id), {
+export const getUser = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUserResponse> => {
+  return customFetch<getUserResponse>(getGetUserUrl(id), {
     ...options,
     method: 'GET',
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as getResponse;
 };
 
 export type updateResponse200 = {
@@ -345,7 +9369,7 @@ export const getUpdateUrl = (id: string) => {
 export const update = async (
   id: string,
   updateUserRequest: UpdateUserRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<updateResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -366,17 +9390,12 @@ export const update = async (
     }
     return headers;
   };
-  const res = await fetch(getUpdateUrl(id), {
+  return customFetch<updateResponse>(getUpdateUrl(id), {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(updateUserRequest),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: updateResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as updateResponse;
 };
 
 export type _deleteResponse204 = {
@@ -393,16 +9412,559 @@ export const getDeleteUrl = (id: string) => {
   return `/api/v1/users/${id}`;
 };
 
-export const _delete = async (id: string, options?: RequestInit): Promise<_deleteResponse> => {
-  const res = await fetch(getDeleteUrl(id), {
+export const _delete = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<_deleteResponse> => {
+  return customFetch<_deleteResponse>(getDeleteUrl(id), {
     ...options,
     method: 'DELETE',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type putRunFeedbackResponse200 = {
+  data: RunFeedbackResponse;
+  status: 200;
+};
 
-  const data: _deleteResponse['data'] = body ? JSON.parse(body) : undefined;
-  return { data, status: res.status, headers: res.headers } as _deleteResponse;
+export type putRunFeedbackResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type putRunFeedbackResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type putRunFeedbackResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type putRunFeedbackResponseSuccess = putRunFeedbackResponse200 & {
+  headers: Headers;
+};
+export type putRunFeedbackResponseError = (
+  putRunFeedbackResponse400 | putRunFeedbackResponse404 | putRunFeedbackResponse429
+) & {
+  headers: Headers;
+};
+
+export type putRunFeedbackResponse = putRunFeedbackResponseSuccess | putRunFeedbackResponseError;
+
+export const getPutRunFeedbackUrl = (runId: string) => {
+  return `/api/v1/runs/${runId}/feedback`;
+};
+
+export const putRunFeedback = async (
+  runId: string,
+  runFeedbackRequest: RunFeedbackRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<putRunFeedbackResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<putRunFeedbackResponse>(getPutRunFeedbackUrl(runId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(runFeedbackRequest),
+  });
+};
+
+export type setCurrentResponse200 = {
+  data: ProfileImageView;
+  status: 200;
+};
+
+export type setCurrentResponseSuccess = setCurrentResponse200 & {
+  headers: Headers;
+};
+export type setCurrentResponse = setCurrentResponseSuccess;
+
+export const getSetCurrentUrl = (slot: string) => {
+  return `/api/v1/profile/images/${slot}`;
+};
+
+export const setCurrent = async (
+  slot: string,
+  uploadedImageRequest: UploadedImageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setCurrentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setCurrentResponse>(getSetCurrentUrl(slot), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadedImageRequest),
+  });
+};
+
+export type setPasswordResponse200 = {
+  data: AccessTokenResponse;
+  status: 200;
+};
+
+export type setPasswordResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type setPasswordResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setPasswordResponseSuccess = setPasswordResponse200 & {
+  headers: Headers;
+};
+export type setPasswordResponseError = (setPasswordResponse409 | setPasswordResponse422) & {
+  headers: Headers;
+};
+
+export type setPasswordResponse = setPasswordResponseSuccess | setPasswordResponseError;
+
+export const getSetPasswordUrl = () => {
+  return `/api/v1/me/password`;
+};
+
+export const setPassword = async (
+  setPasswordRequest: SetPasswordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setPasswordResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setPasswordResponse>(getSetPasswordUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setPasswordRequest),
+  });
+};
+
+export type renameChatFolderResponse200 = {
+  data: ChatFolder;
+  status: 200;
+};
+
+export type renameChatFolderResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type renameChatFolderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type renameChatFolderResponseSuccess = renameChatFolderResponse200 & {
+  headers: Headers;
+};
+export type renameChatFolderResponseError = (
+  renameChatFolderResponse400 | renameChatFolderResponse404
+) & {
+  headers: Headers;
+};
+
+export type renameChatFolderResponse =
+  renameChatFolderResponseSuccess | renameChatFolderResponseError;
+
+export const getRenameChatFolderUrl = (id: string) => {
+  return `/api/v1/chat/folders/${id}`;
+};
+
+export const renameChatFolder = async (
+  id: string,
+  chatFolderName: ChatFolderName,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<renameChatFolderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<renameChatFolderResponse>(getRenameChatFolderUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatFolderName),
+  });
+};
+
+export type deleteChatFolderResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteChatFolderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatFolderResponseSuccess = deleteChatFolderResponse204 & {
+  headers: Headers;
+};
+export type deleteChatFolderResponseError = deleteChatFolderResponse404 & {
+  headers: Headers;
+};
+
+export type deleteChatFolderResponse =
+  deleteChatFolderResponseSuccess | deleteChatFolderResponseError;
+
+export const getDeleteChatFolderUrl = (id: string) => {
+  return `/api/v1/chat/folders/${id}`;
+};
+
+/**
+ * The folder's conversations are kept and return to Recent with their pinned state.
+ */
+export const deleteChatFolder = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteChatFolderResponse> => {
+  return customFetch<deleteChatFolderResponse>(getDeleteChatFolderUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type getChatConversationResponse200 = {
+  data: ChatConversation;
+  status: 200;
+};
+
+export type getChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getChatConversationResponseSuccess = getChatConversationResponse200 & {
+  headers: Headers;
+};
+export type getChatConversationResponseError = getChatConversationResponse404 & {
+  headers: Headers;
+};
+
+export type getChatConversationResponse =
+  getChatConversationResponseSuccess | getChatConversationResponseError;
+
+export const getGetChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}`;
+};
+
+export const getChatConversation = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatConversationResponse> => {
+  return customFetch<getChatConversationResponse>(getGetChatConversationUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type renameChatConversationResponse200 = {
+  data: ChatConversation;
+  status: 200;
+};
+
+export type renameChatConversationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type renameChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type renameChatConversationResponseSuccess = renameChatConversationResponse200 & {
+  headers: Headers;
+};
+export type renameChatConversationResponseError = (
+  renameChatConversationResponse400 | renameChatConversationResponse404
+) & {
+  headers: Headers;
+};
+
+export type renameChatConversationResponse =
+  renameChatConversationResponseSuccess | renameChatConversationResponseError;
+
+export const getRenameChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}`;
+};
+
+export const renameChatConversation = async (
+  id: string,
+  chatConversationTitle: ChatConversationTitle,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<renameChatConversationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<renameChatConversationResponse>(getRenameChatConversationUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatConversationTitle),
+  });
+};
+
+export type deleteChatConversationResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatConversationResponseSuccess = deleteChatConversationResponse204 & {
+  headers: Headers;
+};
+export type deleteChatConversationResponseError = deleteChatConversationResponse404 & {
+  headers: Headers;
+};
+
+export type deleteChatConversationResponse =
+  deleteChatConversationResponseSuccess | deleteChatConversationResponseError;
+
+export const getDeleteChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}`;
+};
+
+export const deleteChatConversation = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteChatConversationResponse> => {
+  return customFetch<deleteChatConversationResponse>(getDeleteChatConversationUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type pinChatConversationResponse200 = {
+  data: ChatConversation;
+  status: 200;
+};
+
+export type pinChatConversationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type pinChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type pinChatConversationResponseSuccess = pinChatConversationResponse200 & {
+  headers: Headers;
+};
+export type pinChatConversationResponseError = (
+  pinChatConversationResponse400 | pinChatConversationResponse404
+) & {
+  headers: Headers;
+};
+
+export type pinChatConversationResponse =
+  pinChatConversationResponseSuccess | pinChatConversationResponseError;
+
+export const getPinChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}/pin`;
+};
+
+export const pinChatConversation = async (
+  id: string,
+  chatConversationPin: ChatConversationPin,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pinChatConversationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<pinChatConversationResponse>(getPinChatConversationUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatConversationPin),
+  });
+};
+
+export type moveChatConversationResponse200 = {
+  data: ChatConversation;
+  status: 200;
+};
+
+export type moveChatConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type moveChatConversationResponseSuccess = moveChatConversationResponse200 & {
+  headers: Headers;
+};
+export type moveChatConversationResponseError = moveChatConversationResponse404 & {
+  headers: Headers;
+};
+
+export type moveChatConversationResponse =
+  moveChatConversationResponseSuccess | moveChatConversationResponseError;
+
+export const getMoveChatConversationUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}/folder`;
+};
+
+export const moveChatConversation = async (
+  id: string,
+  chatConversationFolder: ChatConversationFolder,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<moveChatConversationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<moveChatConversationResponse>(getMoveChatConversationUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatConversationFolder),
+  });
+};
+
+export type getOwnProfileResponse200 = {
+  data: OwnProfileResponse;
+  status: 200;
+};
+
+export type getOwnProfileResponseSuccess = getOwnProfileResponse200 & {
+  headers: Headers;
+};
+export type getOwnProfileResponse = getOwnProfileResponseSuccess;
+
+export const getGetOwnProfileUrl = () => {
+  return `/api/v1/auth/profile`;
+};
+
+export const getOwnProfile = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getOwnProfileResponse> => {
+  return customFetch<getOwnProfileResponse>(getGetOwnProfileUrl(), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type updateProfileResponse200 = {
@@ -421,7 +9983,7 @@ export const getUpdateProfileUrl = () => {
 
 export const updateProfile = async (
   profileUpdateRequest: ProfileUpdateRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<updateProfileResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -442,17 +10004,2814 @@ export const updateProfile = async (
     }
     return headers;
   };
-  const res = await fetch(getUpdateProfileUrl(), {
+  return customFetch<updateProfileResponse>(getUpdateProfileUrl(), {
     ...options,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(profileUpdateRequest),
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type changeUsernameResponse200 = {
+  data: OwnProfileResponse;
+  status: 200;
+};
 
-  const data: updateProfileResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as updateProfileResponse;
+export type changeUsernameResponseSuccess = changeUsernameResponse200 & {
+  headers: Headers;
+};
+export type changeUsernameResponse = changeUsernameResponseSuccess;
+
+export const getChangeUsernameUrl = () => {
+  return `/api/v1/auth/profile/username`;
+};
+
+export const changeUsername = async (
+  usernameRequest: UsernameRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeUsernameResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeUsernameResponse>(getChangeUsernameUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usernameRequest),
+  });
+};
+
+export type setLocaleResponse200 = {
+  data: LocaleResponse;
+  status: 200;
+};
+
+export type setLocaleResponseSuccess = setLocaleResponse200 & {
+  headers: Headers;
+};
+export type setLocaleResponse = setLocaleResponseSuccess;
+
+export const getSetLocaleUrl = () => {
+  return `/api/v1/auth/profile/preferences/locale`;
+};
+
+export const setLocale = async (
+  localeRequest: LocaleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setLocaleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setLocaleResponse>(getSetLocaleUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(localeRequest),
+  });
+};
+
+export type reorderAdminWorkflowStepsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reorderAdminWorkflowStepsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reorderAdminWorkflowStepsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type reorderAdminWorkflowStepsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type reorderAdminWorkflowStepsResponseError = (
+  | reorderAdminWorkflowStepsResponse400
+  | reorderAdminWorkflowStepsResponse404
+  | reorderAdminWorkflowStepsResponse409
+  | reorderAdminWorkflowStepsResponse422
+) & {
+  headers: Headers;
+};
+
+export type reorderAdminWorkflowStepsResponse = reorderAdminWorkflowStepsResponseError;
+
+export const getReorderAdminWorkflowStepsUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}/steps/order`;
+};
+
+export const reorderAdminWorkflowSteps = async (
+  id: string,
+  reorderStepsRequest: ReorderStepsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reorderAdminWorkflowStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reorderAdminWorkflowStepsResponse>(getReorderAdminWorkflowStepsUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reorderStepsRequest),
+  });
+};
+
+export type reorderAdminTrendTagsResponse200 = {
+  data: AdminTrendTag[];
+  status: 200;
+};
+
+export type reorderAdminTrendTagsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reorderAdminTrendTagsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type reorderAdminTrendTagsResponseSuccess = reorderAdminTrendTagsResponse200 & {
+  headers: Headers;
+};
+export type reorderAdminTrendTagsResponseError = (
+  reorderAdminTrendTagsResponse400 | reorderAdminTrendTagsResponse409
+) & {
+  headers: Headers;
+};
+
+export type reorderAdminTrendTagsResponse =
+  reorderAdminTrendTagsResponseSuccess | reorderAdminTrendTagsResponseError;
+
+export const getReorderAdminTrendTagsUrl = () => {
+  return `/api/v1/admin/trend/taxonomy/tags/order`;
+};
+
+export const reorderAdminTrendTags = async (
+  adminTrendTagOrderRequest: AdminTrendTagOrderRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reorderAdminTrendTagsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reorderAdminTrendTagsResponse>(getReorderAdminTrendTagsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendTagOrderRequest),
+  });
+};
+
+export type reorderAdminTrendCategoriesResponse200 = {
+  data: AdminTrendCategory[];
+  status: 200;
+};
+
+export type reorderAdminTrendCategoriesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reorderAdminTrendCategoriesResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type reorderAdminTrendCategoriesResponseSuccess = reorderAdminTrendCategoriesResponse200 & {
+  headers: Headers;
+};
+export type reorderAdminTrendCategoriesResponseError = (
+  reorderAdminTrendCategoriesResponse400 | reorderAdminTrendCategoriesResponse409
+) & {
+  headers: Headers;
+};
+
+export type reorderAdminTrendCategoriesResponse =
+  reorderAdminTrendCategoriesResponseSuccess | reorderAdminTrendCategoriesResponseError;
+
+export const getReorderAdminTrendCategoriesUrl = () => {
+  return `/api/v1/admin/trend/taxonomy/categories/order`;
+};
+
+export const reorderAdminTrendCategories = async (
+  adminTrendCategoryOrderRequest: AdminTrendCategoryOrderRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reorderAdminTrendCategoriesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reorderAdminTrendCategoriesResponse>(getReorderAdminTrendCategoriesUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendCategoryOrderRequest),
+  });
+};
+
+export type getAdminSupportSettingsResponse200 = {
+  data: AdminSupportSettings;
+  status: 200;
+};
+
+export type getAdminSupportSettingsResponseSuccess = getAdminSupportSettingsResponse200 & {
+  headers: Headers;
+};
+export type getAdminSupportSettingsResponse = getAdminSupportSettingsResponseSuccess;
+
+export const getGetAdminSupportSettingsUrl = () => {
+  return `/api/v1/admin/support/settings`;
+};
+
+export const getAdminSupportSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminSupportSettingsResponse> => {
+  return customFetch<getAdminSupportSettingsResponse>(getGetAdminSupportSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateAdminSupportSettingsResponse200 = {
+  data: AdminSupportSettings;
+  status: 200;
+};
+
+export type updateAdminSupportSettingsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminSupportSettingsResponseSuccess = updateAdminSupportSettingsResponse200 & {
+  headers: Headers;
+};
+export type updateAdminSupportSettingsResponseError = updateAdminSupportSettingsResponse400 & {
+  headers: Headers;
+};
+
+export type updateAdminSupportSettingsResponse =
+  updateAdminSupportSettingsResponseSuccess | updateAdminSupportSettingsResponseError;
+
+export const getUpdateAdminSupportSettingsUrl = () => {
+  return `/api/v1/admin/support/settings`;
+};
+
+export const updateAdminSupportSettings = async (
+  adminSupportSettingsUpdate: AdminSupportSettingsUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminSupportSettingsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminSupportSettingsResponse>(getUpdateAdminSupportSettingsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportSettingsUpdate),
+  });
+};
+
+export type setAdminSupportRequestStatusResponse200 = {
+  data: AdminSupportRequestDetail;
+  status: 200;
+};
+
+export type setAdminSupportRequestStatusResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setAdminSupportRequestStatusResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setAdminSupportRequestStatusResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type setAdminSupportRequestStatusResponseSuccess =
+  setAdminSupportRequestStatusResponse200 & {
+    headers: Headers;
+  };
+export type setAdminSupportRequestStatusResponseError = (
+  | setAdminSupportRequestStatusResponse400
+  | setAdminSupportRequestStatusResponse404
+  | setAdminSupportRequestStatusResponse409
+) & {
+  headers: Headers;
+};
+
+export type setAdminSupportRequestStatusResponse =
+  setAdminSupportRequestStatusResponseSuccess | setAdminSupportRequestStatusResponseError;
+
+export const getSetAdminSupportRequestStatusUrl = (number: number) => {
+  return `/api/v1/admin/support/requests/${number}/status`;
+};
+
+export const setAdminSupportRequestStatus = async (
+  number: number,
+  adminSupportRequestStatusChange: AdminSupportRequestStatusChange,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setAdminSupportRequestStatusResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setAdminSupportRequestStatusResponse>(
+    getSetAdminSupportRequestStatusUrl(number),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(adminSupportRequestStatusChange),
+    },
+  );
+};
+
+export type assignAdminSupportRequestResponse200 = {
+  data: AdminSupportRequestDetail;
+  status: 200;
+};
+
+export type assignAdminSupportRequestResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type assignAdminSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type assignAdminSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type assignAdminSupportRequestResponseSuccess = assignAdminSupportRequestResponse200 & {
+  headers: Headers;
+};
+export type assignAdminSupportRequestResponseError = (
+  | assignAdminSupportRequestResponse400
+  | assignAdminSupportRequestResponse404
+  | assignAdminSupportRequestResponse409
+) & {
+  headers: Headers;
+};
+
+export type assignAdminSupportRequestResponse =
+  assignAdminSupportRequestResponseSuccess | assignAdminSupportRequestResponseError;
+
+export const getAssignAdminSupportRequestUrl = (number: number) => {
+  return `/api/v1/admin/support/requests/${number}/assignee`;
+};
+
+export const assignAdminSupportRequest = async (
+  number: number,
+  adminSupportRequestAssignee: AdminSupportRequestAssignee,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<assignAdminSupportRequestResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<assignAdminSupportRequestResponse>(getAssignAdminSupportRequestUrl(number), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportRequestAssignee),
+  });
+};
+
+export type renameAdminSupportKbGroupResponse200 = {
+  data: AdminSupportKbGroup;
+  status: 200;
+};
+
+export type renameAdminSupportKbGroupResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type renameAdminSupportKbGroupResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type renameAdminSupportKbGroupResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type renameAdminSupportKbGroupResponseSuccess = renameAdminSupportKbGroupResponse200 & {
+  headers: Headers;
+};
+export type renameAdminSupportKbGroupResponseError = (
+  | renameAdminSupportKbGroupResponse400
+  | renameAdminSupportKbGroupResponse404
+  | renameAdminSupportKbGroupResponse409
+) & {
+  headers: Headers;
+};
+
+export type renameAdminSupportKbGroupResponse =
+  renameAdminSupportKbGroupResponseSuccess | renameAdminSupportKbGroupResponseError;
+
+export const getRenameAdminSupportKbGroupUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/groups/${id}`;
+};
+
+export const renameAdminSupportKbGroup = async (
+  id: string,
+  adminSupportKbGroupRequest: AdminSupportKbGroupRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<renameAdminSupportKbGroupResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<renameAdminSupportKbGroupResponse>(getRenameAdminSupportKbGroupUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportKbGroupRequest),
+  });
+};
+
+export type deleteAdminSupportKbGroupResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminSupportKbGroupResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminSupportKbGroupResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAdminSupportKbGroupResponseSuccess = deleteAdminSupportKbGroupResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminSupportKbGroupResponseError = (
+  deleteAdminSupportKbGroupResponse404 | deleteAdminSupportKbGroupResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteAdminSupportKbGroupResponse =
+  deleteAdminSupportKbGroupResponseSuccess | deleteAdminSupportKbGroupResponseError;
+
+export const getDeleteAdminSupportKbGroupUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/groups/${id}`;
+};
+
+export const deleteAdminSupportKbGroup = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminSupportKbGroupResponse> => {
+  return customFetch<deleteAdminSupportKbGroupResponse>(getDeleteAdminSupportKbGroupUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type reorderAdminSupportKbGroupsResponse200 = {
+  data: AdminSupportKbGroup[];
+  status: 200;
+};
+
+export type reorderAdminSupportKbGroupsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reorderAdminSupportKbGroupsResponseSuccess = reorderAdminSupportKbGroupsResponse200 & {
+  headers: Headers;
+};
+export type reorderAdminSupportKbGroupsResponseError = reorderAdminSupportKbGroupsResponse400 & {
+  headers: Headers;
+};
+
+export type reorderAdminSupportKbGroupsResponse =
+  reorderAdminSupportKbGroupsResponseSuccess | reorderAdminSupportKbGroupsResponseError;
+
+export const getReorderAdminSupportKbGroupsUrl = () => {
+  return `/api/v1/admin/support/kb/groups/order`;
+};
+
+export const reorderAdminSupportKbGroups = async (
+  adminSupportKbGroupOrder: AdminSupportKbGroupOrder,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reorderAdminSupportKbGroupsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reorderAdminSupportKbGroupsResponse>(getReorderAdminSupportKbGroupsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportKbGroupOrder),
+  });
+};
+
+export type getAdminSupportKbArticleResponse200 = {
+  data: AdminSupportKbArticle;
+  status: 200;
+};
+
+export type getAdminSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminSupportKbArticleResponseSuccess = getAdminSupportKbArticleResponse200 & {
+  headers: Headers;
+};
+export type getAdminSupportKbArticleResponseError = getAdminSupportKbArticleResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminSupportKbArticleResponse =
+  getAdminSupportKbArticleResponseSuccess | getAdminSupportKbArticleResponseError;
+
+export const getGetAdminSupportKbArticleUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/articles/${id}`;
+};
+
+export const getAdminSupportKbArticle = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminSupportKbArticleResponse> => {
+  return customFetch<getAdminSupportKbArticleResponse>(getGetAdminSupportKbArticleUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateAdminSupportKbArticleResponse200 = {
+  data: AdminSupportKbArticle;
+  status: 200;
+};
+
+export type updateAdminSupportKbArticleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminSupportKbArticleResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAdminSupportKbArticleResponseSuccess = updateAdminSupportKbArticleResponse200 & {
+  headers: Headers;
+};
+export type updateAdminSupportKbArticleResponseError = (
+  | updateAdminSupportKbArticleResponse400
+  | updateAdminSupportKbArticleResponse404
+  | updateAdminSupportKbArticleResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateAdminSupportKbArticleResponse =
+  updateAdminSupportKbArticleResponseSuccess | updateAdminSupportKbArticleResponseError;
+
+export const getUpdateAdminSupportKbArticleUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/articles/${id}`;
+};
+
+export const updateAdminSupportKbArticle = async (
+  id: string,
+  adminSupportKbArticleRequest: AdminSupportKbArticleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminSupportKbArticleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminSupportKbArticleResponse>(getUpdateAdminSupportKbArticleUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportKbArticleRequest),
+  });
+};
+
+export type updateAdminSettingResponse200 = {
+  data: AdminSetting;
+  status: 200;
+};
+
+export type updateAdminSettingResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminSettingResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAdminSettingResponseSuccess = updateAdminSettingResponse200 & {
+  headers: Headers;
+};
+export type updateAdminSettingResponseError = (
+  updateAdminSettingResponse404 | updateAdminSettingResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAdminSettingResponse =
+  updateAdminSettingResponseSuccess | updateAdminSettingResponseError;
+
+export const getUpdateAdminSettingUrl = (key: string) => {
+  return `/api/v1/admin/settings/${key}`;
+};
+
+export const updateAdminSetting = async (
+  key: string,
+  adminSettingUpdate: AdminSettingUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminSettingResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminSettingResponse>(getUpdateAdminSettingUrl(key), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSettingUpdate),
+  });
+};
+
+export type resetAdminSettingResponse200 = {
+  data: AdminSetting;
+  status: 200;
+};
+
+export type resetAdminSettingResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resetAdminSettingResponseSuccess = resetAdminSettingResponse200 & {
+  headers: Headers;
+};
+export type resetAdminSettingResponseError = resetAdminSettingResponse404 & {
+  headers: Headers;
+};
+
+export type resetAdminSettingResponse =
+  resetAdminSettingResponseSuccess | resetAdminSettingResponseError;
+
+export const getResetAdminSettingUrl = (key: string) => {
+  return `/api/v1/admin/settings/${key}`;
+};
+
+export const resetAdminSetting = async (
+  key: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resetAdminSettingResponse> => {
+  return customFetch<resetAdminSettingResponse>(getResetAdminSettingUrl(key), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type replaceAdminRolePermissionsResponse200 = {
+  data: RoleResponse;
+  status: 200;
+};
+
+export type replaceAdminRolePermissionsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminRolePermissionsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type replaceAdminRolePermissionsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type replaceAdminRolePermissionsResponseSuccess = replaceAdminRolePermissionsResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminRolePermissionsResponseError = (
+  | replaceAdminRolePermissionsResponse404
+  | replaceAdminRolePermissionsResponse409
+  | replaceAdminRolePermissionsResponse422
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminRolePermissionsResponse =
+  replaceAdminRolePermissionsResponseSuccess | replaceAdminRolePermissionsResponseError;
+
+export const getReplaceAdminRolePermissionsUrl = (code: string) => {
+  return `/api/v1/admin/roles/${code}/permissions`;
+};
+
+export const replaceAdminRolePermissions = async (
+  code: string,
+  replacePermissionsRequest: ReplacePermissionsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminRolePermissionsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminRolePermissionsResponse>(getReplaceAdminRolePermissionsUrl(code), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(replacePermissionsRequest),
+  });
+};
+
+export type getRbacRuntimeResponse200 = {
+  data: RbacRuntime;
+  status: 200;
+};
+
+export type getRbacRuntimeResponseSuccess = getRbacRuntimeResponse200 & {
+  headers: Headers;
+};
+export type getRbacRuntimeResponse = getRbacRuntimeResponseSuccess;
+
+export const getGetRbacRuntimeUrl = () => {
+  return `/api/v1/admin/rbac/runtime`;
+};
+
+export const getRbacRuntime = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRbacRuntimeResponse> => {
+  return customFetch<getRbacRuntimeResponse>(getGetRbacRuntimeUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateRbacRuntimeResponse200 = {
+  data: RbacRuntime;
+  status: 200;
+};
+
+export type updateRbacRuntimeResponseSuccess = updateRbacRuntimeResponse200 & {
+  headers: Headers;
+};
+export type updateRbacRuntimeResponse = updateRbacRuntimeResponseSuccess;
+
+export const getUpdateRbacRuntimeUrl = () => {
+  return `/api/v1/admin/rbac/runtime`;
+};
+
+export const updateRbacRuntime = async (
+  rbacRuntimeUpdate: RbacRuntimeUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateRbacRuntimeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateRbacRuntimeResponse>(getUpdateRbacRuntimeUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rbacRuntimeUpdate),
+  });
+};
+
+export type updatePaymentSettingResponse200 = {
+  data: PaymentSettingView;
+  status: 200;
+};
+
+export type updatePaymentSettingResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updatePaymentSettingResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type updatePaymentSettingResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updatePaymentSettingResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updatePaymentSettingResponseSuccess = updatePaymentSettingResponse200 & {
+  headers: Headers;
+};
+export type updatePaymentSettingResponseError = (
+  | updatePaymentSettingResponse400
+  | updatePaymentSettingResponse403
+  | updatePaymentSettingResponse404
+  | updatePaymentSettingResponse422
+) & {
+  headers: Headers;
+};
+
+export type updatePaymentSettingResponse =
+  updatePaymentSettingResponseSuccess | updatePaymentSettingResponseError;
+
+export const getUpdatePaymentSettingUrl = (key: string) => {
+  return `/api/v1/admin/payment-settings/${key}`;
+};
+
+export const updatePaymentSetting = async (
+  key: string,
+  paymentSettingUpdate: PaymentSettingUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updatePaymentSettingResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updatePaymentSettingResponse>(getUpdatePaymentSettingUrl(key), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(paymentSettingUpdate),
+  });
+};
+
+export type getAdminOnboardingSampleResponse200 = {
+  data: AdminOnboardingSample;
+  status: 200;
+};
+
+export type getAdminOnboardingSampleResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getAdminOnboardingSampleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getAdminOnboardingSampleResponseSuccess = getAdminOnboardingSampleResponse200 & {
+  headers: Headers;
+};
+export type getAdminOnboardingSampleResponseError = (
+  getAdminOnboardingSampleResponse401 | getAdminOnboardingSampleResponse403
+) & {
+  headers: Headers;
+};
+
+export type getAdminOnboardingSampleResponse =
+  getAdminOnboardingSampleResponseSuccess | getAdminOnboardingSampleResponseError;
+
+export const getGetAdminOnboardingSampleUrl = () => {
+  return `/api/v1/admin/onboarding/sample`;
+};
+
+export const getAdminOnboardingSample = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminOnboardingSampleResponse> => {
+  return customFetch<getAdminOnboardingSampleResponse>(getGetAdminOnboardingSampleUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateAdminOnboardingSampleResponse200 = {
+  data: AdminOnboardingSample;
+  status: 200;
+};
+
+export type updateAdminOnboardingSampleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminOnboardingSampleResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type updateAdminOnboardingSampleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type updateAdminOnboardingSampleResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAdminOnboardingSampleResponseSuccess = updateAdminOnboardingSampleResponse200 & {
+  headers: Headers;
+};
+export type updateAdminOnboardingSampleResponseError = (
+  | updateAdminOnboardingSampleResponse400
+  | updateAdminOnboardingSampleResponse401
+  | updateAdminOnboardingSampleResponse403
+  | updateAdminOnboardingSampleResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAdminOnboardingSampleResponse =
+  updateAdminOnboardingSampleResponseSuccess | updateAdminOnboardingSampleResponseError;
+
+export const getUpdateAdminOnboardingSampleUrl = () => {
+  return `/api/v1/admin/onboarding/sample`;
+};
+
+export const updateAdminOnboardingSample = async (
+  adminOnboardingSampleUpdate: AdminOnboardingSampleUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminOnboardingSampleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminOnboardingSampleResponse>(getUpdateAdminOnboardingSampleUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminOnboardingSampleUpdate),
+  });
+};
+
+export type updateAdminOnboardingSampleTranslationResponse200 = {
+  data: AdminOnboardingSample;
+  status: 200;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAdminOnboardingSampleTranslationResponseSuccess =
+  updateAdminOnboardingSampleTranslationResponse200 & {
+    headers: Headers;
+  };
+export type updateAdminOnboardingSampleTranslationResponseError = (
+  | updateAdminOnboardingSampleTranslationResponse400
+  | updateAdminOnboardingSampleTranslationResponse401
+  | updateAdminOnboardingSampleTranslationResponse403
+  | updateAdminOnboardingSampleTranslationResponse404
+  | updateAdminOnboardingSampleTranslationResponse409
+  | updateAdminOnboardingSampleTranslationResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAdminOnboardingSampleTranslationResponse =
+  | updateAdminOnboardingSampleTranslationResponseSuccess
+  | updateAdminOnboardingSampleTranslationResponseError;
+
+export const getUpdateAdminOnboardingSampleTranslationUrl = (locale: string) => {
+  return `/api/v1/admin/onboarding/sample/translations/${locale}`;
+};
+
+export const updateAdminOnboardingSampleTranslation = async (
+  locale: string,
+  adminOnboardingSampleTranslationUpdate: AdminOnboardingSampleTranslationUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminOnboardingSampleTranslationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminOnboardingSampleTranslationResponse>(
+    getUpdateAdminOnboardingSampleTranslationUrl(locale),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(adminOnboardingSampleTranslationUpdate),
+    },
+  );
+};
+
+export type getContentDocumentDraftResponse200 = {
+  data: ContentDocumentDraft;
+  status: 200;
+};
+
+export type getContentDocumentDraftResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getContentDocumentDraftResponseSuccess = getContentDocumentDraftResponse200 & {
+  headers: Headers;
+};
+export type getContentDocumentDraftResponseError = getContentDocumentDraftResponse404 & {
+  headers: Headers;
+};
+
+export type getContentDocumentDraftResponse =
+  getContentDocumentDraftResponseSuccess | getContentDocumentDraftResponseError;
+
+export const getGetContentDocumentDraftUrl = (slug: string) => {
+  return `/api/v1/admin/content/documents/${slug}`;
+};
+
+export const getContentDocumentDraft = async (
+  slug: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getContentDocumentDraftResponse> => {
+  return customFetch<getContentDocumentDraftResponse>(getGetContentDocumentDraftUrl(slug), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveContentDocumentDraftResponse200 = {
+  data: ContentDocumentDraft;
+  status: 200;
+};
+
+export type saveContentDocumentDraftResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveContentDocumentDraftResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type saveContentDocumentDraftResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type saveContentDocumentDraftResponseSuccess = saveContentDocumentDraftResponse200 & {
+  headers: Headers;
+};
+export type saveContentDocumentDraftResponseError = (
+  | saveContentDocumentDraftResponse400
+  | saveContentDocumentDraftResponse404
+  | saveContentDocumentDraftResponse409
+) & {
+  headers: Headers;
+};
+
+export type saveContentDocumentDraftResponse =
+  saveContentDocumentDraftResponseSuccess | saveContentDocumentDraftResponseError;
+
+export const getSaveContentDocumentDraftUrl = (slug: string) => {
+  return `/api/v1/admin/content/documents/${slug}`;
+};
+
+export const saveContentDocumentDraft = async (
+  slug: string,
+  saveContentDocumentDraftRequest: SaveContentDocumentDraftRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveContentDocumentDraftResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveContentDocumentDraftResponse>(getSaveContentDocumentDraftUrl(slug), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveContentDocumentDraftRequest),
+  });
+};
+
+export type getAdminChatSettingsResponse200 = {
+  data: AdminChatSettings;
+  status: 200;
+};
+
+export type getAdminChatSettingsResponseSuccess = getAdminChatSettingsResponse200 & {
+  headers: Headers;
+};
+export type getAdminChatSettingsResponse = getAdminChatSettingsResponseSuccess;
+
+export const getGetAdminChatSettingsUrl = () => {
+  return `/api/v1/admin/chat/settings`;
+};
+
+export const getAdminChatSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminChatSettingsResponse> => {
+  return customFetch<getAdminChatSettingsResponse>(getGetAdminChatSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateAdminChatSettingsResponse200 = {
+  data: AdminChatSettings;
+  status: 200;
+};
+
+export type updateAdminChatSettingsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminChatSettingsResponseSuccess = updateAdminChatSettingsResponse200 & {
+  headers: Headers;
+};
+export type updateAdminChatSettingsResponseError = updateAdminChatSettingsResponse400 & {
+  headers: Headers;
+};
+
+export type updateAdminChatSettingsResponse =
+  updateAdminChatSettingsResponseSuccess | updateAdminChatSettingsResponseError;
+
+export const getUpdateAdminChatSettingsUrl = () => {
+  return `/api/v1/admin/chat/settings`;
+};
+
+export const updateAdminChatSettings = async (
+  adminChatSettingsUpdate: AdminChatSettingsUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminChatSettingsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminChatSettingsResponse>(getUpdateAdminChatSettingsUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminChatSettingsUpdate),
+  });
+};
+
+export type listTextPricesResponse200 = {
+  data: TextPriceModel[];
+  status: 200;
+};
+
+export type listTextPricesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type listTextPricesResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listTextPricesResponseSuccess = listTextPricesResponse200 & {
+  headers: Headers;
+};
+export type listTextPricesResponseError = (
+  listTextPricesResponse401 | listTextPricesResponse403
+) & {
+  headers: Headers;
+};
+
+export type listTextPricesResponse = listTextPricesResponseSuccess | listTextPricesResponseError;
+
+export const getListTextPricesUrl = () => {
+  return `/api/v1/admin/ai/text-prices`;
+};
+
+export const listTextPrices = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTextPricesResponse> => {
+  return customFetch<listTextPricesResponse>(getListTextPricesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type changeTextPriceResponse200 = {
+  data: TextPriceChange;
+  status: 200;
+};
+
+export type changeTextPriceResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type changeTextPriceResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type changeTextPriceResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type changeTextPriceResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type changeTextPriceResponseSuccess = changeTextPriceResponse200 & {
+  headers: Headers;
+};
+export type changeTextPriceResponseError = (
+  | changeTextPriceResponse400
+  | changeTextPriceResponse401
+  | changeTextPriceResponse403
+  | changeTextPriceResponse409
+) & {
+  headers: Headers;
+};
+
+export type changeTextPriceResponse = changeTextPriceResponseSuccess | changeTextPriceResponseError;
+
+export const getChangeTextPriceUrl = () => {
+  return `/api/v1/admin/ai/text-prices`;
+};
+
+export const changeTextPrice = async (
+  changeTextPriceRequest: ChangeTextPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeTextPriceResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeTextPriceResponse>(getChangeTextPriceUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeTextPriceRequest),
+  });
+};
+
+export type getAdminAiModelResponse200 = {
+  data: AiModel;
+  status: 200;
+};
+
+export type getAdminAiModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminAiModelResponseSuccess = getAdminAiModelResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiModelResponseError = getAdminAiModelResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminAiModelResponse = getAdminAiModelResponseSuccess | getAdminAiModelResponseError;
+
+export const getGetAdminAiModelUrl = (modelKey: string) => {
+  return `/api/v1/admin/ai/models/${modelKey}`;
+};
+
+export const getAdminAiModel = async (
+  modelKey: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiModelResponse> => {
+  return customFetch<getAdminAiModelResponse>(getGetAdminAiModelUrl(modelKey), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type replaceAdminAiModelResponse200 = {
+  data: AiModel;
+  status: 200;
+};
+
+export type replaceAdminAiModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminAiModelResponseSuccess = replaceAdminAiModelResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiModelResponseError = (
+  replaceAdminAiModelResponse400 | replaceAdminAiModelResponse404
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiModelResponse =
+  replaceAdminAiModelResponseSuccess | replaceAdminAiModelResponseError;
+
+export const getReplaceAdminAiModelUrl = (modelKey: string) => {
+  return `/api/v1/admin/ai/models/${modelKey}`;
+};
+
+export const replaceAdminAiModel = async (
+  modelKey: string,
+  aiModelRequest: AiModelRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiModelResponse>(getReplaceAdminAiModelUrl(modelKey), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(aiModelRequest),
+  });
+};
+
+export type deleteAdminAiModelResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminAiModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminAiModelResponseSuccess = deleteAdminAiModelResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminAiModelResponseError = deleteAdminAiModelResponse404 & {
+  headers: Headers;
+};
+
+export type deleteAdminAiModelResponse =
+  deleteAdminAiModelResponseSuccess | deleteAdminAiModelResponseError;
+
+export const getDeleteAdminAiModelUrl = (modelKey: string) => {
+  return `/api/v1/admin/ai/models/${modelKey}`;
+};
+
+export const deleteAdminAiModel = async (
+  modelKey: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminAiModelResponse> => {
+  return customFetch<deleteAdminAiModelResponse>(getDeleteAdminAiModelUrl(modelKey), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type getAdminAiCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type getAdminAiCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminAiCapabilityResponseSuccess = getAdminAiCapabilityResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiCapabilityResponseError = getAdminAiCapabilityResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminAiCapabilityResponse =
+  getAdminAiCapabilityResponseSuccess | getAdminAiCapabilityResponseError;
+
+export const getGetAdminAiCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}`;
+};
+
+export const getAdminAiCapability = async (
+  capability: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiCapabilityResponse> => {
+  return customFetch<getAdminAiCapabilityResponse>(getGetAdminAiCapabilityUrl(capability), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type replaceAdminAiCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type replaceAdminAiCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminAiCapabilityResponseSuccess = replaceAdminAiCapabilityResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiCapabilityResponseError = (
+  replaceAdminAiCapabilityResponse400 | replaceAdminAiCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiCapabilityResponse =
+  replaceAdminAiCapabilityResponseSuccess | replaceAdminAiCapabilityResponseError;
+
+export const getReplaceAdminAiCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}`;
+};
+
+export const replaceAdminAiCapability = async (
+  capability: string,
+  catalogCapabilityRequest: CatalogCapabilityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiCapabilityResponse>(getReplaceAdminAiCapabilityUrl(capability), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(catalogCapabilityRequest),
+  });
+};
+
+export type getAdminAiCatalogModelResponse200 = {
+  data: CatalogModel;
+  status: 200;
+};
+
+export type getAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminAiCatalogModelResponseSuccess = getAdminAiCatalogModelResponse200 & {
+  headers: Headers;
+};
+export type getAdminAiCatalogModelResponseError = getAdminAiCatalogModelResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminAiCatalogModelResponse =
+  getAdminAiCatalogModelResponseSuccess | getAdminAiCatalogModelResponseError;
+
+export const getGetAdminAiCatalogModelUrl = (
+  capability: string,
+  params: GetAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const getAdminAiCatalogModel = async (
+  capability: string,
+  params: GetAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminAiCatalogModelResponse> => {
+  return customFetch<getAdminAiCatalogModelResponse>(
+    getGetAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type replaceAdminAiCatalogModelResponse200 = {
+  data: CatalogModel;
+  status: 200;
+};
+
+export type replaceAdminAiCatalogModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replaceAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replaceAdminAiCatalogModelResponseSuccess = replaceAdminAiCatalogModelResponse200 & {
+  headers: Headers;
+};
+export type replaceAdminAiCatalogModelResponseError = (
+  replaceAdminAiCatalogModelResponse400 | replaceAdminAiCatalogModelResponse404
+) & {
+  headers: Headers;
+};
+
+export type replaceAdminAiCatalogModelResponse =
+  replaceAdminAiCatalogModelResponseSuccess | replaceAdminAiCatalogModelResponseError;
+
+export const getReplaceAdminAiCatalogModelUrl = (
+  capability: string,
+  params: ReplaceAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const replaceAdminAiCatalogModel = async (
+  capability: string,
+  catalogModelReplaceRequest: CatalogModelReplaceRequest,
+  params: ReplaceAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replaceAdminAiCatalogModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replaceAdminAiCatalogModelResponse>(
+    getReplaceAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogModelReplaceRequest),
+    },
+  );
+};
+
+export type deleteAdminAiCatalogModelResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminAiCatalogModelResponseSuccess = deleteAdminAiCatalogModelResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminAiCatalogModelResponseError = deleteAdminAiCatalogModelResponse404 & {
+  headers: Headers;
+};
+
+export type deleteAdminAiCatalogModelResponse =
+  deleteAdminAiCatalogModelResponseSuccess | deleteAdminAiCatalogModelResponseError;
+
+export const getDeleteAdminAiCatalogModelUrl = (
+  capability: string,
+  params: DeleteAdminAiCatalogModelParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/model?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/model`;
+};
+
+export const deleteAdminAiCatalogModel = async (
+  capability: string,
+  params: DeleteAdminAiCatalogModelParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminAiCatalogModelResponse> => {
+  return customFetch<deleteAdminAiCatalogModelResponse>(
+    getDeleteAdminAiCatalogModelUrl(capability, params),
+    {
+      ...options,
+      method: 'DELETE',
+    },
+  );
+};
+
+export type switchAdminAiCatalogCapabilityResponse200 = {
+  data: CatalogCapability;
+  status: 200;
+};
+
+export type switchAdminAiCatalogCapabilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type switchAdminAiCatalogCapabilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type switchAdminAiCatalogCapabilityResponseSuccess =
+  switchAdminAiCatalogCapabilityResponse200 & {
+    headers: Headers;
+  };
+export type switchAdminAiCatalogCapabilityResponseError = (
+  switchAdminAiCatalogCapabilityResponse400 | switchAdminAiCatalogCapabilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type switchAdminAiCatalogCapabilityResponse =
+  switchAdminAiCatalogCapabilityResponseSuccess | switchAdminAiCatalogCapabilityResponseError;
+
+export const getSwitchAdminAiCatalogCapabilityUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/enabled`;
+};
+
+export const switchAdminAiCatalogCapability = async (
+  capability: string,
+  catalogCapabilitySwitchRequest: CatalogCapabilitySwitchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<switchAdminAiCatalogCapabilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<switchAdminAiCatalogCapabilityResponse>(
+    getSwitchAdminAiCatalogCapabilityUrl(capability),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogCapabilitySwitchRequest),
+    },
+  );
+};
+
+export type updateAdminDeletionBlockConditionResponse200 = {
+  data: DeletionBlockConditionView;
+  status: 200;
+};
+
+export type updateAdminDeletionBlockConditionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminDeletionBlockConditionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminDeletionBlockConditionResponseSuccess =
+  updateAdminDeletionBlockConditionResponse200 & {
+    headers: Headers;
+  };
+export type updateAdminDeletionBlockConditionResponseError = (
+  updateAdminDeletionBlockConditionResponse400 | updateAdminDeletionBlockConditionResponse404
+) & {
+  headers: Headers;
+};
+
+export type updateAdminDeletionBlockConditionResponse =
+  updateAdminDeletionBlockConditionResponseSuccess | updateAdminDeletionBlockConditionResponseError;
+
+export const getUpdateAdminDeletionBlockConditionUrl = (key: string) => {
+  return `/api/v1/admin/account-deletion/block-conditions/${key}`;
+};
+
+export const updateAdminDeletionBlockCondition = async (
+  key: string,
+  deletionBlockConditionUpdate: DeletionBlockConditionUpdate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminDeletionBlockConditionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminDeletionBlockConditionResponse>(
+    getUpdateAdminDeletionBlockConditionUrl(key),
+    {
+      ...options,
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(deletionBlockConditionUpdate),
+    },
+  );
+};
+
+export type listWorkflowsResponse200 = {
+  data: WorkflowResponse[];
+  status: 200;
+};
+
+export type listWorkflowsResponseSuccess = listWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowsResponse = listWorkflowsResponseSuccess;
+
+export const getListWorkflowsUrl = () => {
+  return `/api/v1/workflows`;
+};
+
+export const listWorkflows = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowsResponse> => {
+  return customFetch<listWorkflowsResponse>(getListWorkflowsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createWorkflowResponse201 = {
+  data: WorkflowResponse;
+  status: 201;
+};
+
+export type createWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type createWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createWorkflowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type createWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createWorkflowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type createWorkflowResponseSuccess = createWorkflowResponse201 & {
+  headers: Headers;
+};
+export type createWorkflowResponseError = (
+  | createWorkflowResponse400
+  | createWorkflowResponse403
+  | createWorkflowResponse404
+  | createWorkflowResponse409
+  | createWorkflowResponse422
+  | createWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type createWorkflowResponse = createWorkflowResponseSuccess | createWorkflowResponseError;
+
+export const getCreateWorkflowUrl = () => {
+  return `/api/v1/workflows`;
+};
+
+export const createWorkflow = async (
+  createWorkflowRequest: CreateWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createWorkflowResponse>(getCreateWorkflowUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createWorkflowRequest),
+  });
+};
+
+export type listWorkflowVersionsResponse200 = {
+  data: WorkflowVersionPageResponse;
+  status: 200;
+};
+
+export type listWorkflowVersionsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listWorkflowVersionsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listWorkflowVersionsResponseSuccess = listWorkflowVersionsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowVersionsResponseError = (
+  listWorkflowVersionsResponse400 | listWorkflowVersionsResponse404
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowVersionsResponse =
+  listWorkflowVersionsResponseSuccess | listWorkflowVersionsResponseError;
+
+export const getListWorkflowVersionsUrl = (id: string, params?: ListWorkflowVersionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/versions?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/versions`;
+};
+
+export const listWorkflowVersions = async (
+  id: string,
+  params?: ListWorkflowVersionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowVersionsResponse> => {
+  return customFetch<listWorkflowVersionsResponse>(getListWorkflowVersionsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveWorkflowVersionResponse200 = {
+  data: VersionSavedResponse;
+  status: 200;
+};
+
+export type saveWorkflowVersionResponse201 = {
+  data: VersionSavedResponse;
+  status: 201;
+};
+
+export type saveWorkflowVersionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type saveWorkflowVersionResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type saveWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type saveWorkflowVersionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type saveWorkflowVersionResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type saveWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type saveWorkflowVersionResponseSuccess = (
+  saveWorkflowVersionResponse200 | saveWorkflowVersionResponse201
+) & {
+  headers: Headers;
+};
+export type saveWorkflowVersionResponseError = (
+  | saveWorkflowVersionResponse400
+  | saveWorkflowVersionResponse403
+  | saveWorkflowVersionResponse404
+  | saveWorkflowVersionResponse409
+  | saveWorkflowVersionResponse422
+  | saveWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type saveWorkflowVersionResponse =
+  saveWorkflowVersionResponseSuccess | saveWorkflowVersionResponseError;
+
+export const getSaveWorkflowVersionUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/versions`;
+};
+
+export const saveWorkflowVersion = async (
+  id: string,
+  saveVersionRequest?: SaveVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveWorkflowVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveWorkflowVersionResponse>(getSaveWorkflowVersionUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveVersionRequest),
+  });
+};
+
+export type rollbackWorkflowVersionResponse200 = {
+  data: VersionSavedResponse;
+  status: 200;
+};
+
+export type rollbackWorkflowVersionResponse201 = {
+  data: VersionSavedResponse;
+  status: 201;
+};
+
+export type rollbackWorkflowVersionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type rollbackWorkflowVersionResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type rollbackWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type rollbackWorkflowVersionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type rollbackWorkflowVersionResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type rollbackWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type rollbackWorkflowVersionResponseSuccess = (
+  rollbackWorkflowVersionResponse200 | rollbackWorkflowVersionResponse201
+) & {
+  headers: Headers;
+};
+export type rollbackWorkflowVersionResponseError = (
+  | rollbackWorkflowVersionResponse400
+  | rollbackWorkflowVersionResponse403
+  | rollbackWorkflowVersionResponse404
+  | rollbackWorkflowVersionResponse409
+  | rollbackWorkflowVersionResponse422
+  | rollbackWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type rollbackWorkflowVersionResponse =
+  rollbackWorkflowVersionResponseSuccess | rollbackWorkflowVersionResponseError;
+
+export const getRollbackWorkflowVersionUrl = (id: string, version: number) => {
+  return `/api/v1/workflows/${id}/versions/${version}/rollback`;
+};
+
+export const rollbackWorkflowVersion = async (
+  id: string,
+  version: number,
+  saveVersionRequest?: SaveVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<rollbackWorkflowVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<rollbackWorkflowVersionResponse>(getRollbackWorkflowVersionUrl(id, version), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveVersionRequest),
+  });
+};
+
+export type addStepResponse201 = {
+  data: WorkflowStepResponse;
+  status: 201;
+};
+
+export type addStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type addStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type addStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type addStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type addStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type addStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type addStepResponseSuccess = addStepResponse201 & {
+  headers: Headers;
+};
+export type addStepResponseError = (
+  | addStepResponse400
+  | addStepResponse403
+  | addStepResponse404
+  | addStepResponse409
+  | addStepResponse422
+  | addStepResponse429
+) & {
+  headers: Headers;
+};
+
+export type addStepResponse = addStepResponseSuccess | addStepResponseError;
+
+export const getAddStepUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/steps`;
+};
+
+export const addStep = async (
+  id: string,
+  createStepRequest: CreateStepRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<addStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<addStepResponse>(getAddStepUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createStepRequest),
+  });
+};
+
+export type runWorkflowScheduleNowResponse201 = {
+  data: RunResponse;
+  status: 201;
+};
+
+export type runWorkflowScheduleNowResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type runWorkflowScheduleNowResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type runWorkflowScheduleNowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type runWorkflowScheduleNowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type runWorkflowScheduleNowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type runWorkflowScheduleNowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type runWorkflowScheduleNowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type runWorkflowScheduleNowResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type runWorkflowScheduleNowResponseSuccess = runWorkflowScheduleNowResponse201 & {
+  headers: Headers;
+};
+export type runWorkflowScheduleNowResponseError = (
+  | runWorkflowScheduleNowResponse400
+  | runWorkflowScheduleNowResponse402
+  | runWorkflowScheduleNowResponse403
+  | runWorkflowScheduleNowResponse404
+  | runWorkflowScheduleNowResponse409
+  | runWorkflowScheduleNowResponse422
+  | runWorkflowScheduleNowResponse429
+  | runWorkflowScheduleNowResponse503
+) & {
+  headers: Headers;
+};
+
+export type runWorkflowScheduleNowResponse =
+  runWorkflowScheduleNowResponseSuccess | runWorkflowScheduleNowResponseError;
+
+export const getRunWorkflowScheduleNowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule/run-now`;
+};
+
+/**
+ * @summary Start one run with the schedule's input now, without changing the schedule
+ */
+export const runWorkflowScheduleNow = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<runWorkflowScheduleNowResponse> => {
+  return customFetch<runWorkflowScheduleNowResponse>(getRunWorkflowScheduleNowUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type resumeWorkflowScheduleResponse200 = {
+  data: ScheduleResponse;
+  status: 200;
+};
+
+export type resumeWorkflowScheduleResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type resumeWorkflowScheduleResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type resumeWorkflowScheduleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resumeWorkflowScheduleResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type resumeWorkflowScheduleResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type resumeWorkflowScheduleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type resumeWorkflowScheduleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type resumeWorkflowScheduleResponseSuccess = resumeWorkflowScheduleResponse200 & {
+  headers: Headers;
+};
+export type resumeWorkflowScheduleResponseError = (
+  | resumeWorkflowScheduleResponse400
+  | resumeWorkflowScheduleResponse403
+  | resumeWorkflowScheduleResponse404
+  | resumeWorkflowScheduleResponse409
+  | resumeWorkflowScheduleResponse422
+  | resumeWorkflowScheduleResponse429
+  | resumeWorkflowScheduleResponse503
+) & {
+  headers: Headers;
+};
+
+export type resumeWorkflowScheduleResponse =
+  resumeWorkflowScheduleResponseSuccess | resumeWorkflowScheduleResponseError;
+
+export const getResumeWorkflowScheduleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule/resume`;
+};
+
+/**
+ * @summary Resume the caller's schedule
+ */
+export const resumeWorkflowSchedule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resumeWorkflowScheduleResponse> => {
+  return customFetch<resumeWorkflowScheduleResponse>(getResumeWorkflowScheduleUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type pauseWorkflowScheduleResponse200 = {
+  data: ScheduleResponse;
+  status: 200;
+};
+
+export type pauseWorkflowScheduleResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type pauseWorkflowScheduleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type pauseWorkflowScheduleResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type pauseWorkflowScheduleResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type pauseWorkflowScheduleResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type pauseWorkflowScheduleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type pauseWorkflowScheduleResponseSuccess = pauseWorkflowScheduleResponse200 & {
+  headers: Headers;
+};
+export type pauseWorkflowScheduleResponseError = (
+  | pauseWorkflowScheduleResponse400
+  | pauseWorkflowScheduleResponse404
+  | pauseWorkflowScheduleResponse409
+  | pauseWorkflowScheduleResponse422
+  | pauseWorkflowScheduleResponse429
+  | pauseWorkflowScheduleResponse503
+) & {
+  headers: Headers;
+};
+
+export type pauseWorkflowScheduleResponse =
+  pauseWorkflowScheduleResponseSuccess | pauseWorkflowScheduleResponseError;
+
+export const getPauseWorkflowScheduleUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/schedule/pause`;
+};
+
+/**
+ * @summary Pause the caller's schedule
+ */
+export const pauseWorkflowSchedule = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pauseWorkflowScheduleResponse> => {
+  return customFetch<pauseWorkflowScheduleResponse>(getPauseWorkflowScheduleUrl(id), {
+    ...options,
+    method: 'POST',
+  });
 };
 
 export type startRunResponse200 = {
@@ -460,19 +12819,73 @@ export type startRunResponse200 = {
   status: 200;
 };
 
+export type startRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type startRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type startRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type startRunResponse410 = {
+  data: ProblemDetail;
+  status: 410;
+};
+
+export type startRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type startRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
 export type startRunResponseSuccess = startRunResponse200 & {
   headers: Headers;
 };
-export type startRunResponse = startRunResponseSuccess;
+export type startRunResponseError = (
+  | startRunResponse400
+  | startRunResponse403
+  | startRunResponse409
+  | startRunResponse410
+  | startRunResponse422
+  | startRunResponse429
+) & {
+  headers: Headers;
+};
 
-export const getStartRunUrl = (id: string) => {
-  return `/api/v1/workflows/${id}/runs`;
+export type startRunResponse = startRunResponseSuccess | startRunResponseError;
+
+export const getStartRunUrl = (id: string, params?: StartRunParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/runs?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/runs`;
 };
 
 export const startRun = async (
   id: string,
   startRunRequest: StartRunRequest,
-  options?: RequestInit,
+  params?: StartRunParams,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<startRunResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -493,63 +12906,64 @@ export const startRun = async (
     }
     return headers;
   };
-  const res = await fetch(getStartRunUrl(id), {
+  return customFetch<startRunResponse>(getStartRunUrl(id, params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(startRunRequest),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: startRunResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as startRunResponse;
 };
 
-export type listResponse200 = {
-  data: UserResponse[];
+export type reportWorkflowReviewResponse200 = {
+  data: ReportedResponse;
   status: 200;
 };
 
-export type listResponseSuccess = listResponse200 & {
+export type reportWorkflowReviewResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reportWorkflowReviewResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reportWorkflowReviewResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type reportWorkflowReviewResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reportWorkflowReviewResponseSuccess = reportWorkflowReviewResponse200 & {
   headers: Headers;
 };
-export type listResponse = listResponseSuccess;
-
-export const getListUrl = () => {
-  return `/api/v1/users`;
-};
-
-export const list = async (options?: RequestInit): Promise<listResponse> => {
-  const res = await fetch(getListUrl(), {
-    ...options,
-    method: 'GET',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as listResponse;
-};
-
-export type createResponse201 = {
-  data: UserResponse;
-  status: 201;
-};
-
-export type createResponseSuccess = createResponse201 & {
+export type reportWorkflowReviewResponseError = (
+  | reportWorkflowReviewResponse400
+  | reportWorkflowReviewResponse409
+  | reportWorkflowReviewResponse422
+  | reportWorkflowReviewResponse429
+) & {
   headers: Headers;
 };
-export type createResponse = createResponseSuccess;
 
-export const getCreateUrl = () => {
-  return `/api/v1/users`;
+export type reportWorkflowReviewResponse =
+  reportWorkflowReviewResponseSuccess | reportWorkflowReviewResponseError;
+
+export const getReportWorkflowReviewUrl = (id: string, reviewId: string) => {
+  return `/api/v1/workflows/${id}/reviews/${reviewId}/report`;
 };
 
-export const create = async (
-  createUserRequest: CreateUserRequest,
-  options?: RequestInit,
-): Promise<createResponse> => {
+export const reportWorkflowReview = async (
+  id: string,
+  reviewId: string,
+  reportRequest: ReportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportWorkflowReviewResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
   ): Record<string, string | readonly string[]> => {
@@ -569,17 +12983,800 @@ export const create = async (
     }
     return headers;
   };
-  const res = await fetch(getCreateUrl(), {
+  return customFetch<reportWorkflowReviewResponse>(getReportWorkflowReviewUrl(id, reviewId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reportRequest),
+  });
+};
+
+export type createReviewImageUploadResponse200 = {
+  data: UploadResponse;
+  status: 200;
+};
+
+export type createReviewImageUploadResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type createReviewImageUploadResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type createReviewImageUploadResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type createReviewImageUploadResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type createReviewImageUploadResponseSuccess = createReviewImageUploadResponse200 & {
+  headers: Headers;
+};
+export type createReviewImageUploadResponseError = (
+  | createReviewImageUploadResponse400
+  | createReviewImageUploadResponse409
+  | createReviewImageUploadResponse422
+  | createReviewImageUploadResponse429
+) & {
+  headers: Headers;
+};
+
+export type createReviewImageUploadResponse =
+  createReviewImageUploadResponseSuccess | createReviewImageUploadResponseError;
+
+export const getCreateReviewImageUploadUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/reviews/image-uploads`;
+};
+
+export const createReviewImageUpload = async (
+  id: string,
+  uploadRequest: UploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createReviewImageUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createReviewImageUploadResponse>(getCreateReviewImageUploadUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadRequest),
+  });
+};
+
+export type reportWorkflowResponse200 = {
+  data: ReportWorkflowResponse;
+  status: 200;
+};
+
+export type reportWorkflowResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reportWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type reportWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reportWorkflowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reportWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type reportWorkflowResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reportWorkflowResponseSuccess = reportWorkflowResponse200 & {
+  headers: Headers;
+};
+export type reportWorkflowResponseError = (
+  | reportWorkflowResponse400
+  | reportWorkflowResponse403
+  | reportWorkflowResponse404
+  | reportWorkflowResponse409
+  | reportWorkflowResponse422
+  | reportWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type reportWorkflowResponse = reportWorkflowResponseSuccess | reportWorkflowResponseError;
+
+export const getReportWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/report`;
+};
+
+export const reportWorkflow = async (
+  id: string,
+  reportWorkflowRequest: ReportWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reportWorkflowResponse>(getReportWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(reportWorkflowRequest),
+  });
+};
+
+export type regenerateWorkflowShareKeyResponse200 = {
+  data: ShareSettingsResponse;
+  status: 200;
+};
+
+export type regenerateWorkflowShareKeyResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateWorkflowShareKeyResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type regenerateWorkflowShareKeyResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type regenerateWorkflowShareKeyResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type regenerateWorkflowShareKeyResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateWorkflowShareKeyResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateWorkflowShareKeyResponseSuccess = regenerateWorkflowShareKeyResponse200 & {
+  headers: Headers;
+};
+export type regenerateWorkflowShareKeyResponseError = (
+  | regenerateWorkflowShareKeyResponse400
+  | regenerateWorkflowShareKeyResponse403
+  | regenerateWorkflowShareKeyResponse404
+  | regenerateWorkflowShareKeyResponse409
+  | regenerateWorkflowShareKeyResponse422
+  | regenerateWorkflowShareKeyResponse429
+) & {
+  headers: Headers;
+};
+
+export type regenerateWorkflowShareKeyResponse =
+  regenerateWorkflowShareKeyResponseSuccess | regenerateWorkflowShareKeyResponseError;
+
+export const getRegenerateWorkflowShareKeyUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/regenerate-key`;
+};
+
+export const regenerateWorkflowShareKey = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateWorkflowShareKeyResponse> => {
+  return customFetch<regenerateWorkflowShareKeyResponse>(getRegenerateWorkflowShareKeyUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type getWorkflowVersionPinResponse200 = {
+  data: VersionPinResponse;
+  status: 200;
+};
+
+export type getWorkflowVersionPinResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowVersionPinResponseSuccess = getWorkflowVersionPinResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowVersionPinResponseError = getWorkflowVersionPinResponse404 & {
+  headers: Headers;
+};
+
+export type getWorkflowVersionPinResponse =
+  getWorkflowVersionPinResponseSuccess | getWorkflowVersionPinResponseError;
+
+export const getGetWorkflowVersionPinUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/pin`;
+};
+
+export const getWorkflowVersionPin = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowVersionPinResponse> => {
+  return customFetch<getWorkflowVersionPinResponse>(getGetWorkflowVersionPinUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type pinWorkflowVersionResponse200 = {
+  data: VersionPinResponse;
+  status: 200;
+};
+
+export type pinWorkflowVersionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type pinWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type pinWorkflowVersionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type pinWorkflowVersionResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type pinWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type pinWorkflowVersionResponseSuccess = pinWorkflowVersionResponse200 & {
+  headers: Headers;
+};
+export type pinWorkflowVersionResponseError = (
+  | pinWorkflowVersionResponse400
+  | pinWorkflowVersionResponse404
+  | pinWorkflowVersionResponse409
+  | pinWorkflowVersionResponse422
+  | pinWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type pinWorkflowVersionResponse =
+  pinWorkflowVersionResponseSuccess | pinWorkflowVersionResponseError;
+
+export const getPinWorkflowVersionUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/pin`;
+};
+
+export const pinWorkflowVersion = async (
+  id: string,
+  pinVersionRequest: PinVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pinWorkflowVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<pinWorkflowVersionResponse>(getPinWorkflowVersionUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pinVersionRequest),
+  });
+};
+
+export type unpinWorkflowVersionResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unpinWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type unpinWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type unpinWorkflowVersionResponseSuccess = unpinWorkflowVersionResponse204 & {
+  headers: Headers;
+};
+export type unpinWorkflowVersionResponseError = (
+  unpinWorkflowVersionResponse404 | unpinWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type unpinWorkflowVersionResponse =
+  unpinWorkflowVersionResponseSuccess | unpinWorkflowVersionResponseError;
+
+export const getUnpinWorkflowVersionUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/pin`;
+};
+
+export const unpinWorkflowVersion = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unpinWorkflowVersionResponse> => {
+  return customFetch<unpinWorkflowVersionResponse>(getUnpinWorkflowVersionUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type hotfixWorkflowResponse200 = {
+  data: VersionSavedResponse;
+  status: 200;
+};
+
+export type hotfixWorkflowResponse201 = {
+  data: VersionSavedResponse;
+  status: 201;
+};
+
+export type hotfixWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type hotfixWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type hotfixWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type hotfixWorkflowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type hotfixWorkflowResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type hotfixWorkflowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type hotfixWorkflowResponseSuccess = (
+  hotfixWorkflowResponse200 | hotfixWorkflowResponse201
+) & {
+  headers: Headers;
+};
+export type hotfixWorkflowResponseError = (
+  | hotfixWorkflowResponse400
+  | hotfixWorkflowResponse403
+  | hotfixWorkflowResponse404
+  | hotfixWorkflowResponse409
+  | hotfixWorkflowResponse422
+  | hotfixWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type hotfixWorkflowResponse = hotfixWorkflowResponseSuccess | hotfixWorkflowResponseError;
+
+export const getHotfixWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/hotfix`;
+};
+
+export const hotfixWorkflow = async (
+  id: string,
+  hotfixRequest?: HotfixRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hotfixWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<hotfixWorkflowResponse>(getHotfixWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(hotfixRequest),
+  });
+};
+
+export type forkWorkflowResponse201 = {
+  data: WorkflowResponse;
+  status: 201;
+};
+
+export type forkWorkflowResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type forkWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type forkWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type forkWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type forkWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type forkWorkflowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type forkWorkflowResponseSuccess = forkWorkflowResponse201 & {
+  headers: Headers;
+};
+export type forkWorkflowResponseError = (
+  | forkWorkflowResponse400
+  | forkWorkflowResponse403
+  | forkWorkflowResponse404
+  | forkWorkflowResponse409
+  | forkWorkflowResponse422
+  | forkWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type forkWorkflowResponse = forkWorkflowResponseSuccess | forkWorkflowResponseError;
+
+export const getForkWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/fork`;
+};
+
+export const forkWorkflow = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<forkWorkflowResponse> => {
+  return customFetch<forkWorkflowResponse>(getForkWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type createBatchResponse201 = {
+  data: BatchResponse;
+  status: 201;
+};
+
+export type createBatchResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createBatchResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type createBatchResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type createBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createBatchResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createBatchResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createBatchResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type createBatchResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type createBatchResponseSuccess = createBatchResponse201 & {
+  headers: Headers;
+};
+export type createBatchResponseError = (
+  | createBatchResponse400
+  | createBatchResponse401
+  | createBatchResponse402
+  | createBatchResponse404
+  | createBatchResponse409
+  | createBatchResponse422
+  | createBatchResponse429
+  | createBatchResponse503
+) & {
+  headers: Headers;
+};
+
+export type createBatchResponse = createBatchResponseSuccess | createBatchResponseError;
+
+export const getCreateBatchUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/batches`;
+};
+
+export const createBatch = async (
+  id: string,
+  createBatchRequest: CreateBatchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createBatchResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createBatchResponse>(getCreateBatchUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createBatchRequest),
+  });
+};
+
+export type useWorkflowExampleResponse201 = {
+  data: WorkflowResponse;
+  status: 201;
+};
+
+export type useWorkflowExampleResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type useWorkflowExampleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type useWorkflowExampleResponseSuccess = useWorkflowExampleResponse201 & {
+  headers: Headers;
+};
+export type useWorkflowExampleResponseError = (
+  useWorkflowExampleResponse401 | useWorkflowExampleResponse404
+) & {
+  headers: Headers;
+};
+
+export type useWorkflowExampleResponse =
+  useWorkflowExampleResponseSuccess | useWorkflowExampleResponseError;
+
+export const getUseWorkflowExampleUrl = (exampleId: string) => {
+  return `/api/v1/workflow-examples/${exampleId}/workflows`;
+};
+
+export const useWorkflowExample = async (
+  exampleId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<useWorkflowExampleResponse> => {
+  return customFetch<useWorkflowExampleResponse>(getUseWorkflowExampleUrl(exampleId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listUsersResponse200 = {
+  data: PageViewUserResponse;
+  status: 200;
+};
+
+export type listUsersResponseSuccess = listUsersResponse200 & {
+  headers: Headers;
+};
+export type listUsersResponse = listUsersResponseSuccess;
+
+export const getListUsersUrl = (params?: ListUsersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/users?${stringifiedParams}` : `/api/v1/users`;
+};
+
+export const listUsers = async (
+  params?: ListUsersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listUsersResponse> => {
+  return customFetch<listUsersResponse>(getListUsersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createUserResponse201 = {
+  data: UserResponse;
+  status: 201;
+};
+
+export type createUserResponseSuccess = createUserResponse201 & {
+  headers: Headers;
+};
+export type createUserResponse = createUserResponseSuccess;
+
+export const getCreateUserUrl = () => {
+  return `/api/v1/users`;
+};
+
+export const createUser = async (
+  createUserRequest: CreateUserRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createUserResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createUserResponse>(getCreateUserUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(createUserRequest),
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type resetUserTotpResponse204 = {
+  data: void;
+  status: 204;
+};
 
-  const data: createResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as createResponse;
+export type resetUserTotpResponseSuccess = resetUserTotpResponse204 & {
+  headers: Headers;
+};
+export type resetUserTotpResponse = resetUserTotpResponseSuccess;
+
+export const getResetUserTotpUrl = (id: string) => {
+  return `/api/v1/users/${id}/totp/reset`;
+};
+
+export const resetUserTotp = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resetUserTotpResponse> => {
+  return customFetch<resetUserTotpResponse>(getResetUserTotpUrl(id), {
+    ...options,
+    method: 'POST',
+  });
 };
 
 export type requestUploadResponse201 = {
@@ -587,10 +13784,39 @@ export type requestUploadResponse201 = {
   status: 201;
 };
 
+export type requestUploadResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type requestUploadResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type requestUploadResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type requestUploadResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
 export type requestUploadResponseSuccess = requestUploadResponse201 & {
   headers: Headers;
 };
-export type requestUploadResponse = requestUploadResponseSuccess;
+export type requestUploadResponseError = (
+  | requestUploadResponse400
+  | requestUploadResponse409
+  | requestUploadResponse422
+  | requestUploadResponse429
+) & {
+  headers: Headers;
+};
+
+export type requestUploadResponse = requestUploadResponseSuccess | requestUploadResponseError;
 
 export const getRequestUploadUrl = () => {
   return `/api/v1/uploads`;
@@ -598,7 +13824,7 @@ export const getRequestUploadUrl = () => {
 
 export const requestUpload = async (
   uploadRequest: UploadRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<requestUploadResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -619,17 +13845,1386 @@ export const requestUpload = async (
     }
     return headers;
   };
-  const res = await fetch(getRequestUploadUrl(), {
+  return customFetch<requestUploadResponse>(getRequestUploadUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(uploadRequest),
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type restoreTrashItemsResponse200 = {
+  data: TrashBulkResult;
+  status: 200;
+};
 
-  const data: requestUploadResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as requestUploadResponse;
+export type restoreTrashItemsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type restoreTrashItemsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreTrashItemsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type restoreTrashItemsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type restoreTrashItemsResponseSuccess = restoreTrashItemsResponse200 & {
+  headers: Headers;
+};
+export type restoreTrashItemsResponseError = (
+  | restoreTrashItemsResponse400
+  | restoreTrashItemsResponse404
+  | restoreTrashItemsResponse409
+  | restoreTrashItemsResponse503
+) & {
+  headers: Headers;
+};
+
+export type restoreTrashItemsResponse =
+  restoreTrashItemsResponseSuccess | restoreTrashItemsResponseError;
+
+export const getRestoreTrashItemsUrl = () => {
+  return `/api/v1/trash/restore`;
+};
+
+/**
+ * @summary Restore items from the Trash
+ */
+export const restoreTrashItems = async (
+  trashItemsRequest: TrashItemsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreTrashItemsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreTrashItemsResponse>(getRestoreTrashItemsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trashItemsRequest),
+  });
+};
+
+export type purgeTrashItemsResponse200 = {
+  data: TrashBulkResult;
+  status: 200;
+};
+
+export type purgeTrashItemsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type purgeTrashItemsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type purgeTrashItemsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type purgeTrashItemsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type purgeTrashItemsResponseSuccess = purgeTrashItemsResponse200 & {
+  headers: Headers;
+};
+export type purgeTrashItemsResponseError = (
+  | purgeTrashItemsResponse400
+  | purgeTrashItemsResponse404
+  | purgeTrashItemsResponse409
+  | purgeTrashItemsResponse503
+) & {
+  headers: Headers;
+};
+
+export type purgeTrashItemsResponse = purgeTrashItemsResponseSuccess | purgeTrashItemsResponseError;
+
+export const getPurgeTrashItemsUrl = () => {
+  return `/api/v1/trash/purge`;
+};
+
+/**
+ * @summary Delete items from the Trash for good
+ */
+export const purgeTrashItems = async (
+  trashItemsRequest: TrashItemsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<purgeTrashItemsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<purgeTrashItemsResponse>(getPurgeTrashItemsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trashItemsRequest),
+  });
+};
+
+export type emptyTrashResponse200 = {
+  data: TrashEmptyResult;
+  status: 200;
+};
+
+export type emptyTrashResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type emptyTrashResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type emptyTrashResponseSuccess = emptyTrashResponse200 & {
+  headers: Headers;
+};
+export type emptyTrashResponseError = (emptyTrashResponse400 | emptyTrashResponse503) & {
+  headers: Headers;
+};
+
+export type emptyTrashResponse = emptyTrashResponseSuccess | emptyTrashResponseError;
+
+export const getEmptyTrashUrl = () => {
+  return `/api/v1/trash/empty`;
+};
+
+/**
+ * @summary Delete the caller's Trash for good, at most 500 entries a call
+ */
+export const emptyTrash = async (
+  trashEmptyRequest?: TrashEmptyRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<emptyTrashResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<emptyTrashResponse>(getEmptyTrashUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trashEmptyRequest),
+  });
+};
+
+export type requestSupportUploadResponse201 = {
+  data: SupportUploadGrant;
+  status: 201;
+};
+
+export type requestSupportUploadResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type requestSupportUploadResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type requestSupportUploadResponseSuccess = requestSupportUploadResponse201 & {
+  headers: Headers;
+};
+export type requestSupportUploadResponseError = (
+  requestSupportUploadResponse400 | requestSupportUploadResponse503
+) & {
+  headers: Headers;
+};
+
+export type requestSupportUploadResponse =
+  requestSupportUploadResponseSuccess | requestSupportUploadResponseError;
+
+export const getRequestSupportUploadUrl = () => {
+  return `/api/v1/support/uploads`;
+};
+
+export const requestSupportUpload = async (
+  supportUploadRequest: SupportUploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestSupportUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestSupportUploadResponse>(getRequestSupportUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supportUploadRequest),
+  });
+};
+
+export type listSupportRequestsResponse200 = {
+  data: SupportRequestSummary[];
+  status: 200;
+};
+
+export type listSupportRequestsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSupportRequestsResponseSuccess = listSupportRequestsResponse200 & {
+  headers: Headers;
+};
+export type listSupportRequestsResponseError = listSupportRequestsResponse503 & {
+  headers: Headers;
+};
+
+export type listSupportRequestsResponse =
+  listSupportRequestsResponseSuccess | listSupportRequestsResponseError;
+
+export const getListSupportRequestsUrl = () => {
+  return `/api/v1/support/requests`;
+};
+
+export const listSupportRequests = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSupportRequestsResponse> => {
+  return customFetch<listSupportRequestsResponse>(getListSupportRequestsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createSupportRequestResponse201 = {
+  data: SupportRequestDetail;
+  status: 201;
+};
+
+export type createSupportRequestResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type createSupportRequestResponseSuccess = createSupportRequestResponse201 & {
+  headers: Headers;
+};
+export type createSupportRequestResponseError = (
+  | createSupportRequestResponse400
+  | createSupportRequestResponse409
+  | createSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type createSupportRequestResponse =
+  createSupportRequestResponseSuccess | createSupportRequestResponseError;
+
+export const getCreateSupportRequestUrl = () => {
+  return `/api/v1/support/requests`;
+};
+
+export const createSupportRequest = async (
+  supportRequestCreate: SupportRequestCreate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createSupportRequestResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createSupportRequestResponse>(getCreateSupportRequestUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supportRequestCreate),
+  });
+};
+
+export type replyToSupportRequestResponse201 = {
+  data: SupportRequestDetail;
+  status: 201;
+};
+
+export type replyToSupportRequestResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replyToSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replyToSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type replyToSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type replyToSupportRequestResponseSuccess = replyToSupportRequestResponse201 & {
+  headers: Headers;
+};
+export type replyToSupportRequestResponseError = (
+  | replyToSupportRequestResponse400
+  | replyToSupportRequestResponse404
+  | replyToSupportRequestResponse409
+  | replyToSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type replyToSupportRequestResponse =
+  replyToSupportRequestResponseSuccess | replyToSupportRequestResponseError;
+
+export const getReplyToSupportRequestUrl = (number: number) => {
+  return `/api/v1/support/requests/${number}/messages`;
+};
+
+export const replyToSupportRequest = async (
+  number: number,
+  supportRequestReply: SupportRequestReply,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replyToSupportRequestResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replyToSupportRequestResponse>(getReplyToSupportRequestUrl(number), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supportRequestReply),
+  });
+};
+
+export type confirmSupportRequestResponse200 = {
+  data: SupportRequestDetail;
+  status: 200;
+};
+
+export type confirmSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type confirmSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type confirmSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type confirmSupportRequestResponseSuccess = confirmSupportRequestResponse200 & {
+  headers: Headers;
+};
+export type confirmSupportRequestResponseError = (
+  | confirmSupportRequestResponse404
+  | confirmSupportRequestResponse409
+  | confirmSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type confirmSupportRequestResponse =
+  confirmSupportRequestResponseSuccess | confirmSupportRequestResponseError;
+
+export const getConfirmSupportRequestUrl = (number: number) => {
+  return `/api/v1/support/requests/${number}/confirm`;
+};
+
+export const confirmSupportRequest = async (
+  number: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<confirmSupportRequestResponse> => {
+  return customFetch<confirmSupportRequestResponse>(getConfirmSupportRequestUrl(number), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type cancelSupportRequestResponse200 = {
+  data: SupportRequestDetail;
+  status: 200;
+};
+
+export type cancelSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type cancelSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type cancelSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type cancelSupportRequestResponseSuccess = cancelSupportRequestResponse200 & {
+  headers: Headers;
+};
+export type cancelSupportRequestResponseError = (
+  | cancelSupportRequestResponse404
+  | cancelSupportRequestResponse409
+  | cancelSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type cancelSupportRequestResponse =
+  cancelSupportRequestResponseSuccess | cancelSupportRequestResponseError;
+
+export const getCancelSupportRequestUrl = (number: number) => {
+  return `/api/v1/support/requests/${number}/cancel`;
+};
+
+export const cancelSupportRequest = async (
+  number: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelSupportRequestResponse> => {
+  return customFetch<cancelSupportRequestResponse>(getCancelSupportRequestUrl(number), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type askSupportAssistantResponse200 = {
+  data: SupportAssistantReply;
+  status: 200;
+};
+
+export type askSupportAssistantResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type askSupportAssistantResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type askSupportAssistantResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type askSupportAssistantResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type askSupportAssistantResponseSuccess = askSupportAssistantResponse200 & {
+  headers: Headers;
+};
+export type askSupportAssistantResponseError = (
+  | askSupportAssistantResponse400
+  | askSupportAssistantResponse404
+  | askSupportAssistantResponse429
+  | askSupportAssistantResponse503
+) & {
+  headers: Headers;
+};
+
+export type askSupportAssistantResponse =
+  askSupportAssistantResponseSuccess | askSupportAssistantResponseError;
+
+export const getAskSupportAssistantUrl = () => {
+  return `/api/v1/support/assistant/messages`;
+};
+
+export const askSupportAssistant = async (
+  supportAssistantQuestion: SupportAssistantQuestion,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<askSupportAssistantResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<askSupportAssistantResponse>(getAskSupportAssistantUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supportAssistantQuestion),
+  });
+};
+
+export type askSupportAssistantAsGuestResponse200 = {
+  data: SupportAssistantReply;
+  status: 200;
+};
+
+export type askSupportAssistantAsGuestResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type askSupportAssistantAsGuestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type askSupportAssistantAsGuestResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type askSupportAssistantAsGuestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type askSupportAssistantAsGuestResponseSuccess = askSupportAssistantAsGuestResponse200 & {
+  headers: Headers;
+};
+export type askSupportAssistantAsGuestResponseError = (
+  | askSupportAssistantAsGuestResponse400
+  | askSupportAssistantAsGuestResponse404
+  | askSupportAssistantAsGuestResponse429
+  | askSupportAssistantAsGuestResponse503
+) & {
+  headers: Headers;
+};
+
+export type askSupportAssistantAsGuestResponse =
+  askSupportAssistantAsGuestResponseSuccess | askSupportAssistantAsGuestResponseError;
+
+export const getAskSupportAssistantAsGuestUrl = () => {
+  return `/api/v1/support/assistant/guest/messages`;
+};
+
+export const askSupportAssistantAsGuest = async (
+  supportAssistantQuestion: SupportAssistantQuestion,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<askSupportAssistantAsGuestResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<askSupportAssistantAsGuestResponse>(getAskSupportAssistantAsGuestUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(supportAssistantQuestion),
+  });
+};
+
+export type undoRunStepEditResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type undoRunStepEditResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type undoRunStepEditResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type undoRunStepEditResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type undoRunStepEditResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type undoRunStepEditResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type undoRunStepEditResponseSuccess = undoRunStepEditResponse200 & {
+  headers: Headers;
+};
+export type undoRunStepEditResponseError = (
+  | undoRunStepEditResponse400
+  | undoRunStepEditResponse404
+  | undoRunStepEditResponse409
+  | undoRunStepEditResponse422
+  | undoRunStepEditResponse429
+) & {
+  headers: Headers;
+};
+
+export type undoRunStepEditResponse = undoRunStepEditResponseSuccess | undoRunStepEditResponseError;
+
+export const getUndoRunStepEditUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit/undo`;
+};
+
+export const undoRunStepEdit = async (
+  runId: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<undoRunStepEditResponse> => {
+  return customFetch<undoRunStepEditResponse>(getUndoRunStepEditUrl(runId, stepId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type retryRunStepResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type retryRunStepResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type retryRunStepResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type retryRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type retryRunStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type retryRunStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type retryRunStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type retryRunStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type retryRunStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type retryRunStepResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type retryRunStepResponseSuccess = retryRunStepResponse200 & {
+  headers: Headers;
+};
+export type retryRunStepResponseError = (
+  | retryRunStepResponse400
+  | retryRunStepResponse401
+  | retryRunStepResponse402
+  | retryRunStepResponse403
+  | retryRunStepResponse404
+  | retryRunStepResponse409
+  | retryRunStepResponse422
+  | retryRunStepResponse429
+  | retryRunStepResponse503
+) & {
+  headers: Headers;
+};
+
+export type retryRunStepResponse = retryRunStepResponseSuccess | retryRunStepResponseError;
+
+export const getRetryRunStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/runs/${id}/steps/${stepId}/retry`;
+};
+
+export const retryRunStep = async (
+  id: string,
+  stepId: string,
+  stepResumeRequest?: StepResumeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<retryRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<retryRunStepResponse>(getRetryRunStepUrl(id, stepId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
+  });
+};
+
+export type resetRunStepResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type resetRunStepResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type resetRunStepResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type resetRunStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resetRunStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type resetRunStepResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type resetRunStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type resetRunStepResponseSuccess = resetRunStepResponse200 & {
+  headers: Headers;
+};
+export type resetRunStepResponseError = (
+  | resetRunStepResponse400
+  | resetRunStepResponse401
+  | resetRunStepResponse404
+  | resetRunStepResponse409
+  | resetRunStepResponse422
+  | resetRunStepResponse429
+) & {
+  headers: Headers;
+};
+
+export type resetRunStepResponse = resetRunStepResponseSuccess | resetRunStepResponseError;
+
+export const getResetRunStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/runs/${id}/steps/${stepId}/reset`;
+};
+
+export const resetRunStep = async (
+  id: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resetRunStepResponse> => {
+  return customFetch<resetRunStepResponse>(getResetRunStepUrl(id, stepId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type executeRunStepResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type executeRunStepResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type executeRunStepResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type executeRunStepResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type executeRunStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type executeRunStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type executeRunStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type executeRunStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type executeRunStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type executeRunStepResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type executeRunStepResponseSuccess = executeRunStepResponse200 & {
+  headers: Headers;
+};
+export type executeRunStepResponseError = (
+  | executeRunStepResponse400
+  | executeRunStepResponse401
+  | executeRunStepResponse402
+  | executeRunStepResponse403
+  | executeRunStepResponse404
+  | executeRunStepResponse409
+  | executeRunStepResponse422
+  | executeRunStepResponse429
+  | executeRunStepResponse503
+) & {
+  headers: Headers;
+};
+
+export type executeRunStepResponse = executeRunStepResponseSuccess | executeRunStepResponseError;
+
+export const getExecuteRunStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/runs/${id}/steps/${stepId}/execute`;
+};
+
+export const executeRunStep = async (
+  id: string,
+  stepId: string,
+  stepResumeRequest?: StepResumeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<executeRunStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<executeRunStepResponse>(getExecuteRunStepUrl(id, stepId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepResumeRequest),
+  });
+};
+
+export type regenerateChildResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type regenerateChildResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateChildResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type regenerateChildResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type regenerateChildResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type regenerateChildResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type regenerateChildResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateChildResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateChildResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type regenerateChildResponseSuccess = regenerateChildResponse200 & {
+  headers: Headers;
+};
+export type regenerateChildResponseError = (
+  | regenerateChildResponse400
+  | regenerateChildResponse401
+  | regenerateChildResponse402
+  | regenerateChildResponse404
+  | regenerateChildResponse409
+  | regenerateChildResponse422
+  | regenerateChildResponse429
+  | regenerateChildResponse503
+) & {
+  headers: Headers;
+};
+
+export type regenerateChildResponse = regenerateChildResponseSuccess | regenerateChildResponseError;
+
+export const getRegenerateChildUrl = (id: string, stepId: string, itemIndex: number) => {
+  return `/api/v1/runs/${id}/steps/${stepId}/children/${itemIndex}/regenerate`;
+};
+
+export const regenerateChild = async (
+  id: string,
+  stepId: string,
+  itemIndex: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateChildResponse> => {
+  return customFetch<regenerateChildResponse>(getRegenerateChildUrl(id, stepId, itemIndex), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type retryRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type retryRunResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type retryRunResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type retryRunResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type retryRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type retryRunResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type retryRunResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type retryRunResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type retryRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type retryRunResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type retryRunResponseSuccess = retryRunResponse200 & {
+  headers: Headers;
+};
+export type retryRunResponseError = (
+  | retryRunResponse400
+  | retryRunResponse401
+  | retryRunResponse402
+  | retryRunResponse403
+  | retryRunResponse404
+  | retryRunResponse409
+  | retryRunResponse422
+  | retryRunResponse429
+  | retryRunResponse503
+) & {
+  headers: Headers;
+};
+
+export type retryRunResponse = retryRunResponseSuccess | retryRunResponseError;
+
+export const getRetryRunUrl = (id: string) => {
+  return `/api/v1/runs/${id}/retry`;
+};
+
+export const retryRun = async (
+  id: string,
+  retryRunRequest?: RetryRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<retryRunResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<retryRunResponse>(getRetryRunUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(retryRunRequest),
+  });
+};
+
+export type cancelRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type cancelRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type cancelRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type cancelRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type cancelRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type cancelRunResponseSuccess = cancelRunResponse200 & {
+  headers: Headers;
+};
+export type cancelRunResponseError = (
+  cancelRunResponse400 | cancelRunResponse409 | cancelRunResponse422 | cancelRunResponse429
+) & {
+  headers: Headers;
+};
+
+export type cancelRunResponse = cancelRunResponseSuccess | cancelRunResponseError;
+
+export const getCancelRunUrl = (id: string) => {
+  return `/api/v1/runs/${id}/cancel`;
+};
+
+export const cancelRun = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelRunResponse> => {
+  return customFetch<cancelRunResponse>(getCancelRunUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type getRevisionsResponse200 = {
+  data: ScriptRevisionResponse[];
+  status: 200;
+};
+
+export type getRevisionsResponseSuccess = getRevisionsResponse200 & {
+  headers: Headers;
+};
+export type getRevisionsResponse = getRevisionsResponseSuccess;
+
+export const getGetRevisionsUrl = (taskId: string) => {
+  return `/api/v1/review-tasks/${taskId}/revisions`;
+};
+
+export const getRevisions = async (
+  taskId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRevisionsResponse> => {
+  return customFetch<getRevisionsResponse>(getGetRevisionsUrl(taskId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveRevisionResponse200 = {
+  data: ScriptRevisionResponse;
+  status: 200;
+};
+
+export type saveRevisionResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type saveRevisionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type saveRevisionResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type saveRevisionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type saveRevisionResponseSuccess = saveRevisionResponse200 & {
+  headers: Headers;
+};
+export type saveRevisionResponseError = (
+  | saveRevisionResponse400
+  | saveRevisionResponse409
+  | saveRevisionResponse422
+  | saveRevisionResponse429
+) & {
+  headers: Headers;
+};
+
+export type saveRevisionResponse = saveRevisionResponseSuccess | saveRevisionResponseError;
+
+export const getSaveRevisionUrl = (taskId: string) => {
+  return `/api/v1/review-tasks/${taskId}/revisions`;
+};
+
+export const saveRevision = async (
+  taskId: string,
+  createScriptRevisionRequest: CreateScriptRevisionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveRevisionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveRevisionResponse>(getSaveRevisionUrl(taskId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createScriptRevisionRequest),
+  });
 };
 
 export type rejectTaskResponse200 = {
@@ -637,10 +15232,45 @@ export type rejectTaskResponse200 = {
   status: 200;
 };
 
+export type rejectTaskResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type rejectTaskResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type rejectTaskResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type rejectTaskResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type rejectTaskResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
 export type rejectTaskResponseSuccess = rejectTaskResponse200 & {
   headers: Headers;
 };
-export type rejectTaskResponse = rejectTaskResponseSuccess;
+export type rejectTaskResponseError = (
+  | rejectTaskResponse400
+  | rejectTaskResponse404
+  | rejectTaskResponse409
+  | rejectTaskResponse422
+  | rejectTaskResponse429
+) & {
+  headers: Headers;
+};
+
+export type rejectTaskResponse = rejectTaskResponseSuccess | rejectTaskResponseError;
 
 export const getRejectTaskUrl = (taskId: string) => {
   return `/api/v1/review-tasks/${taskId}/reject`;
@@ -648,17 +15278,12 @@ export const getRejectTaskUrl = (taskId: string) => {
 
 export const rejectTask = async (
   taskId: string,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<rejectTaskResponse> => {
-  const res = await fetch(getRejectTaskUrl(taskId), {
+  return customFetch<rejectTaskResponse>(getRejectTaskUrl(taskId), {
     ...options,
     method: 'POST',
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: rejectTaskResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as rejectTaskResponse;
 };
 
 export type approveTaskResponse200 = {
@@ -666,10 +15291,45 @@ export type approveTaskResponse200 = {
   status: 200;
 };
 
+export type approveTaskResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type approveTaskResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type approveTaskResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type approveTaskResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type approveTaskResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
 export type approveTaskResponseSuccess = approveTaskResponse200 & {
   headers: Headers;
 };
-export type approveTaskResponse = approveTaskResponseSuccess;
+export type approveTaskResponseError = (
+  | approveTaskResponse400
+  | approveTaskResponse404
+  | approveTaskResponse409
+  | approveTaskResponse422
+  | approveTaskResponse429
+) & {
+  headers: Headers;
+};
+
+export type approveTaskResponse = approveTaskResponseSuccess | approveTaskResponseError;
 
 export const getApproveTaskUrl = (taskId: string) => {
   return `/api/v1/review-tasks/${taskId}/approve`;
@@ -678,7 +15338,7 @@ export const getApproveTaskUrl = (taskId: string) => {
 export const approveTask = async (
   taskId: string,
   approveReviewTaskRequest?: ApproveReviewTaskRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<approveTaskResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -699,25 +15359,3853 @@ export const approveTask = async (
     }
     return headers;
   };
-  const res = await fetch(getApproveTaskUrl(taskId), {
+  return customFetch<approveTaskResponse>(getApproveTaskUrl(taskId), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(approveReviewTaskRequest),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: approveTaskResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as approveTaskResponse;
 };
 
-export type registerResponse200 = {
-  data: LoginResponse;
+export type answerTaskResponse200 = {
+  data: ReviewTaskResponse;
   status: 200;
 };
 
-export type registerResponseSuccess = registerResponse200 & {
+export type answerTaskResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type answerTaskResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type answerTaskResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type answerTaskResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type answerTaskResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type answerTaskResponseSuccess = answerTaskResponse200 & {
+  headers: Headers;
+};
+export type answerTaskResponseError = (
+  | answerTaskResponse400
+  | answerTaskResponse404
+  | answerTaskResponse409
+  | answerTaskResponse422
+  | answerTaskResponse429
+) & {
+  headers: Headers;
+};
+
+export type answerTaskResponse = answerTaskResponseSuccess | answerTaskResponseError;
+
+export const getAnswerTaskUrl = (taskId: string) => {
+  return `/api/v1/review-tasks/${taskId}/answers`;
+};
+
+export const answerTask = async (
+  taskId: string,
+  answerReviewTaskRequest: AnswerReviewTaskRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<answerTaskResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<answerTaskResponse>(getAnswerTaskUrl(taskId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(answerReviewTaskRequest),
+  });
+};
+
+export type originalsResponse200 = {
+  data: ProfileImageView[];
+  status: 200;
+};
+
+export type originalsResponseSuccess = originalsResponse200 & {
+  headers: Headers;
+};
+export type originalsResponse = originalsResponseSuccess;
+
+export const getOriginalsUrl = (slot: string) => {
+  return `/api/v1/profile/images/${slot}/originals`;
+};
+
+export const originals = async (
+  slot: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<originalsResponse> => {
+  return customFetch<originalsResponse>(getOriginalsUrl(slot), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type addOriginalResponse201 = {
+  data: ProfileImageView;
+  status: 201;
+};
+
+export type addOriginalResponseSuccess = addOriginalResponse201 & {
+  headers: Headers;
+};
+export type addOriginalResponse = addOriginalResponseSuccess;
+
+export const getAddOriginalUrl = (slot: string) => {
+  return `/api/v1/profile/images/${slot}/originals`;
+};
+
+export const addOriginal = async (
+  slot: string,
+  uploadedImageRequest: UploadedImageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<addOriginalResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<addOriginalResponse>(getAddOriginalUrl(slot), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadedImageRequest),
+  });
+};
+
+export type requestProfileImageUploadResponse201 = {
+  data: UploadResponse;
+  status: 201;
+};
+
+export type requestProfileImageUploadResponseSuccess = requestProfileImageUploadResponse201 & {
+  headers: Headers;
+};
+export type requestProfileImageUploadResponse = requestProfileImageUploadResponseSuccess;
+
+export const getRequestProfileImageUploadUrl = () => {
+  return `/api/v1/profile/images/uploads`;
+};
+
+export const requestProfileImageUpload = async (
+  uploadRequest: UploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestProfileImageUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestProfileImageUploadResponse>(getRequestProfileImageUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uploadRequest),
+  });
+};
+
+export type resetOnboardingResponse200 = {
+  data: OnboardingResetResponse;
+  status: 200;
+};
+
+export type resetOnboardingResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type resetOnboardingResponseSuccess = resetOnboardingResponse200 & {
+  headers: Headers;
+};
+export type resetOnboardingResponseError = resetOnboardingResponse401 & {
+  headers: Headers;
+};
+
+export type resetOnboardingResponse = resetOnboardingResponseSuccess | resetOnboardingResponseError;
+
+export const getResetOnboardingUrl = () => {
+  return `/api/v1/onboarding/reset`;
+};
+
+export const resetOnboarding = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resetOnboardingResponse> => {
+  return customFetch<resetOnboardingResponse>(getResetOnboardingUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type saveOnboardingQuizResponse200 = {
+  data: QuizSaveResponse;
+  status: 200;
+};
+
+export type saveOnboardingQuizResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type saveOnboardingQuizResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type saveOnboardingQuizResponseSuccess = saveOnboardingQuizResponse200 & {
+  headers: Headers;
+};
+export type saveOnboardingQuizResponseError = (
+  saveOnboardingQuizResponse401 | saveOnboardingQuizResponse422
+) & {
+  headers: Headers;
+};
+
+export type saveOnboardingQuizResponse =
+  saveOnboardingQuizResponseSuccess | saveOnboardingQuizResponseError;
+
+export const getSaveOnboardingQuizUrl = () => {
+  return `/api/v1/onboarding/quiz`;
+};
+
+export const saveOnboardingQuiz = async (
+  onboardingQuizBody: OnboardingQuizBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveOnboardingQuizResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveOnboardingQuizResponse>(getSaveOnboardingQuizUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(onboardingQuizBody),
+  });
+};
+
+export type patchOnboardingQuizResponse200 = {
+  data: QuizSaveResponse;
+  status: 200;
+};
+
+export type patchOnboardingQuizResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type patchOnboardingQuizResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type patchOnboardingQuizResponseSuccess = patchOnboardingQuizResponse200 & {
+  headers: Headers;
+};
+export type patchOnboardingQuizResponseError = (
+  patchOnboardingQuizResponse401 | patchOnboardingQuizResponse422
+) & {
+  headers: Headers;
+};
+
+export type patchOnboardingQuizResponse =
+  patchOnboardingQuizResponseSuccess | patchOnboardingQuizResponseError;
+
+export const getPatchOnboardingQuizUrl = () => {
+  return `/api/v1/onboarding/quiz`;
+};
+
+export const patchOnboardingQuiz = async (
+  onboardingQuizBody: OnboardingQuizBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<patchOnboardingQuizResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<patchOnboardingQuizResponse>(getPatchOnboardingQuizUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(onboardingQuizBody),
+  });
+};
+
+export type saveOnboardingProgressResponse200 = {
+  data: OnboardingProgressResponse;
+  status: 200;
+};
+
+export type saveOnboardingProgressResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type saveOnboardingProgressResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type saveOnboardingProgressResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type saveOnboardingProgressResponseSuccess = saveOnboardingProgressResponse200 & {
+  headers: Headers;
+};
+export type saveOnboardingProgressResponseError = (
+  | saveOnboardingProgressResponse401
+  | saveOnboardingProgressResponse409
+  | saveOnboardingProgressResponse422
+) & {
+  headers: Headers;
+};
+
+export type saveOnboardingProgressResponse =
+  saveOnboardingProgressResponseSuccess | saveOnboardingProgressResponseError;
+
+export const getSaveOnboardingProgressUrl = () => {
+  return `/api/v1/onboarding/progress`;
+};
+
+export const saveOnboardingProgress = async (
+  onboardingProgressBody: OnboardingProgressBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveOnboardingProgressResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveOnboardingProgressResponse>(getSaveOnboardingProgressUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(onboardingProgressBody),
+  });
+};
+
+export type saveBuilderOnboardingProgressResponse200 = {
+  data: BuilderOnboardingResponse;
+  status: 200;
+};
+
+export type saveBuilderOnboardingProgressResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type saveBuilderOnboardingProgressResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type saveBuilderOnboardingProgressResponseSuccess =
+  saveBuilderOnboardingProgressResponse200 & {
+    headers: Headers;
+  };
+export type saveBuilderOnboardingProgressResponseError = (
+  saveBuilderOnboardingProgressResponse401 | saveBuilderOnboardingProgressResponse422
+) & {
+  headers: Headers;
+};
+
+export type saveBuilderOnboardingProgressResponse =
+  saveBuilderOnboardingProgressResponseSuccess | saveBuilderOnboardingProgressResponseError;
+
+export const getSaveBuilderOnboardingProgressUrl = () => {
+  return `/api/v1/onboarding/builder/progress`;
+};
+
+export const saveBuilderOnboardingProgress = async (
+  builderProgressBody: BuilderProgressBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveBuilderOnboardingProgressResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveBuilderOnboardingProgressResponse>(getSaveBuilderOnboardingProgressUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(builderProgressBody),
+  });
+};
+
+export type completeBuilderOnboardingResponse200 = {
+  data: BuilderOnboardingResponse;
+  status: 200;
+};
+
+export type completeBuilderOnboardingResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type completeBuilderOnboardingResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type completeBuilderOnboardingResponseSuccess = completeBuilderOnboardingResponse200 & {
+  headers: Headers;
+};
+export type completeBuilderOnboardingResponseError = (
+  completeBuilderOnboardingResponse401 | completeBuilderOnboardingResponse422
+) & {
+  headers: Headers;
+};
+
+export type completeBuilderOnboardingResponse =
+  completeBuilderOnboardingResponseSuccess | completeBuilderOnboardingResponseError;
+
+export const getCompleteBuilderOnboardingUrl = () => {
+  return `/api/v1/onboarding/builder/complete`;
+};
+
+export const completeBuilderOnboarding = async (
+  builderCompleteBody?: BuilderCompleteBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<completeBuilderOnboardingResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<completeBuilderOnboardingResponse>(getCompleteBuilderOnboardingUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(builderCompleteBody),
+  });
+};
+
+export type oauthTokenResponse200 = {
+  data: TokenResponse;
+  status: 200;
+};
+
+export type oauthTokenResponse400 = {
+  data: OAuthError;
+  status: 400;
+};
+
+export type oauthTokenResponse401 = {
+  data: OAuthError;
+  status: 401;
+};
+
+export type oauthTokenResponse429 = {
+  data: OAuthError;
+  status: 429;
+};
+
+export type oauthTokenResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type oauthTokenResponseSuccess = oauthTokenResponse200 & {
+  headers: Headers;
+};
+export type oauthTokenResponseError = (
+  oauthTokenResponse400 | oauthTokenResponse401 | oauthTokenResponse429 | oauthTokenResponse503
+) & {
+  headers: Headers;
+};
+
+export type oauthTokenResponse = oauthTokenResponseSuccess | oauthTokenResponseError;
+
+export const getOauthTokenUrl = () => {
+  return `/api/v1/oauth/token`;
+};
+
+export const oauthToken = async (
+  tokenForm: TokenForm,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<oauthTokenResponse> => {
+  const formUrlEncoded = new URLSearchParams();
+  formUrlEncoded.append(`grant_type`, tokenForm.grant_type);
+  formUrlEncoded.append(`code`, tokenForm.code);
+  formUrlEncoded.append(`code_verifier`, tokenForm.code_verifier);
+  formUrlEncoded.append(`redirect_uri`, tokenForm.redirect_uri);
+  if (tokenForm.client_id !== undefined) {
+    formUrlEncoded.append(`client_id`, tokenForm.client_id);
+  }
+  if (tokenForm.client_secret !== undefined) {
+    formUrlEncoded.append(`client_secret`, tokenForm.client_secret);
+  }
+
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<oauthTokenResponse>(getOauthTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...getHeaders(options?.headers),
+    },
+    body: formUrlEncoded,
+  });
+};
+
+export type revokeOAuthTokenResponse200 = {
+  data: RevokeOAuthToken200;
+  status: 200;
+};
+
+export type revokeOAuthTokenResponse400 = {
+  data: OAuthError;
+  status: 400;
+};
+
+export type revokeOAuthTokenResponse401 = {
+  data: OAuthError;
+  status: 401;
+};
+
+export type revokeOAuthTokenResponse429 = {
+  data: OAuthError;
+  status: 429;
+};
+
+export type revokeOAuthTokenResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type revokeOAuthTokenResponseSuccess = revokeOAuthTokenResponse200 & {
+  headers: Headers;
+};
+export type revokeOAuthTokenResponseError = (
+  | revokeOAuthTokenResponse400
+  | revokeOAuthTokenResponse401
+  | revokeOAuthTokenResponse429
+  | revokeOAuthTokenResponse503
+) & {
+  headers: Headers;
+};
+
+export type revokeOAuthTokenResponse =
+  revokeOAuthTokenResponseSuccess | revokeOAuthTokenResponseError;
+
+export const getRevokeOAuthTokenUrl = () => {
+  return `/api/v1/oauth/revoke`;
+};
+
+export const revokeOAuthToken = async (
+  revokeForm: RevokeForm,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revokeOAuthTokenResponse> => {
+  const formUrlEncoded = new URLSearchParams();
+  formUrlEncoded.append(`token`, revokeForm.token);
+  if (revokeForm.token_type_hint !== undefined) {
+    formUrlEncoded.append(`token_type_hint`, revokeForm.token_type_hint);
+  }
+  if (revokeForm.client_id !== undefined) {
+    formUrlEncoded.append(`client_id`, revokeForm.client_id);
+  }
+  if (revokeForm.client_secret !== undefined) {
+    formUrlEncoded.append(`client_secret`, revokeForm.client_secret);
+  }
+
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<revokeOAuthTokenResponse>(getRevokeOAuthTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...getHeaders(options?.headers),
+    },
+    body: formUrlEncoded,
+  });
+};
+
+export type registerOAuthClientResponse201 = {
+  data: Registration;
+  status: 201;
+};
+
+export type registerOAuthClientResponse400 = {
+  data: OAuthError;
+  status: 400;
+};
+
+export type registerOAuthClientResponse429 = {
+  data: OAuthError;
+  status: 429;
+};
+
+export type registerOAuthClientResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type registerOAuthClientResponseSuccess = registerOAuthClientResponse201 & {
+  headers: Headers;
+};
+export type registerOAuthClientResponseError = (
+  registerOAuthClientResponse400 | registerOAuthClientResponse429 | registerOAuthClientResponse503
+) & {
+  headers: Headers;
+};
+
+export type registerOAuthClientResponse =
+  registerOAuthClientResponseSuccess | registerOAuthClientResponseError;
+
+export const getRegisterOAuthClientUrl = () => {
+  return `/api/v1/oauth/register`;
+};
+
+export const registerOAuthClient = async (
+  registrationRequest: RegistrationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<registerOAuthClientResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<registerOAuthClientResponse>(getRegisterOAuthClientUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registrationRequest),
+  });
+};
+
+export type grantOAuthAuthorizationResponse200 = {
+  data: GrantResponse;
+  status: 200;
+};
+
+export type grantOAuthAuthorizationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type grantOAuthAuthorizationResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type grantOAuthAuthorizationResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type grantOAuthAuthorizationResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type grantOAuthAuthorizationResponseSuccess = grantOAuthAuthorizationResponse200 & {
+  headers: Headers;
+};
+export type grantOAuthAuthorizationResponseError = (
+  | grantOAuthAuthorizationResponse400
+  | grantOAuthAuthorizationResponse403
+  | grantOAuthAuthorizationResponse409
+  | grantOAuthAuthorizationResponse503
+) & {
+  headers: Headers;
+};
+
+export type grantOAuthAuthorizationResponse =
+  grantOAuthAuthorizationResponseSuccess | grantOAuthAuthorizationResponseError;
+
+export const getGrantOAuthAuthorizationUrl = () => {
+  return `/api/v1/oauth/authorize`;
+};
+
+export const grantOAuthAuthorization = async (
+  grantRequest: GrantRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<grantOAuthAuthorizationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<grantOAuthAuthorizationResponse>(getGrantOAuthAuthorizationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(grantRequest),
+  });
+};
+
+export type markNotificationReadResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type markNotificationReadResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type markNotificationReadResponseSuccess = markNotificationReadResponse204 & {
+  headers: Headers;
+};
+export type markNotificationReadResponseError = markNotificationReadResponse404 & {
+  headers: Headers;
+};
+
+export type markNotificationReadResponse =
+  markNotificationReadResponseSuccess | markNotificationReadResponseError;
+
+export const getMarkNotificationReadUrl = (id: string) => {
+  return `/api/v1/notifications/${id}/read`;
+};
+
+export const markNotificationRead = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<markNotificationReadResponse> => {
+  return customFetch<markNotificationReadResponse>(getMarkNotificationReadUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type markAllNotificationsReadResponse200 = {
+  data: ReadAllResult;
+  status: 200;
+};
+
+export type markAllNotificationsReadResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type markAllNotificationsReadResponseSuccess = markAllNotificationsReadResponse200 & {
+  headers: Headers;
+};
+export type markAllNotificationsReadResponseError = markAllNotificationsReadResponse400 & {
+  headers: Headers;
+};
+
+export type markAllNotificationsReadResponse =
+  markAllNotificationsReadResponseSuccess | markAllNotificationsReadResponseError;
+
+export const getMarkAllNotificationsReadUrl = (params?: MarkAllNotificationsReadParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/notifications/read-all?${stringifiedParams}`
+    : `/api/v1/notifications/read-all`;
+};
+
+export const markAllNotificationsRead = async (
+  params?: MarkAllNotificationsReadParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<markAllNotificationsReadResponse> => {
+  return customFetch<markAllNotificationsReadResponse>(getMarkAllNotificationsReadUrl(params), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type stepUpResponse200 = {
+  data: StepUpResponse;
+  status: 200;
+};
+
+export type stepUpResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type stepUpResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type stepUpResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type stepUpResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type stepUpResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type stepUpResponseSuccess = stepUpResponse200 & {
+  headers: Headers;
+};
+export type stepUpResponseError = (
+  stepUpResponse400 | stepUpResponse403 | stepUpResponse409 | stepUpResponse422 | stepUpResponse429
+) & {
+  headers: Headers;
+};
+
+export type stepUpResponse = stepUpResponseSuccess | stepUpResponseError;
+
+export const getStepUpUrl = () => {
+  return `/api/v1/me/step-up`;
+};
+
+export const stepUp = async (
+  stepUpRequest: StepUpRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<stepUpResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<stepUpResponse>(getStepUpUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepUpRequest),
+  });
+};
+
+export type verifyResponse200 = {
+  data: PhoneResponse;
+  status: 200;
+};
+
+export type verifyResponseSuccess = verifyResponse200 & {
+  headers: Headers;
+};
+export type verifyResponse = verifyResponseSuccess;
+
+export const getVerifyUrl = () => {
+  return `/api/v1/me/phone/verify`;
+};
+
+export const verify = async (
+  verifyCodeRequest: VerifyCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<verifyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<verifyResponse>(getVerifyUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(verifyCodeRequest),
+  });
+};
+
+export type sendCodeResponse200 = {
+  data: SendCodeResponse;
+  status: 200;
+};
+
+export type sendCodeResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type sendCodeResponseSuccess = sendCodeResponse200 & {
+  headers: Headers;
+};
+export type sendCodeResponseError = sendCodeResponse503 & {
+  headers: Headers;
+};
+
+export type sendCodeResponse = sendCodeResponseSuccess | sendCodeResponseError;
+
+export const getSendCodeUrl = () => {
+  return `/api/v1/me/phone/send-code`;
+};
+
+export const sendCode = async (
+  sendCodeRequest: SendCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<sendCodeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<sendCodeResponse>(getSendCodeUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sendCodeRequest),
+  });
+};
+
+export type changeVerifyResponse200 = {
+  data: PhoneResponse;
+  status: 200;
+};
+
+export type changeVerifyResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type changeVerifyResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type changeVerifyResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type changeVerifyResponseSuccess = changeVerifyResponse200 & {
+  headers: Headers;
+};
+export type changeVerifyResponseError = (
+  changeVerifyResponse400 | changeVerifyResponse409 | changeVerifyResponse422
+) & {
+  headers: Headers;
+};
+
+export type changeVerifyResponse = changeVerifyResponseSuccess | changeVerifyResponseError;
+
+export const getChangeVerifyUrl = () => {
+  return `/api/v1/me/phone/change/verify`;
+};
+
+export const changeVerify = async (
+  verifyCodeRequest: VerifyCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeVerifyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeVerifyResponse>(getChangeVerifyUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(verifyCodeRequest),
+  });
+};
+
+export type changeStartResponse200 = {
+  data: SendCodeResponse;
+  status: 200;
+};
+
+export type changeStartResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type changeStartResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type changeStartResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type changeStartResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type changeStartResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type changeStartResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type changeStartResponseSuccess = changeStartResponse200 & {
+  headers: Headers;
+};
+export type changeStartResponseError = (
+  | changeStartResponse400
+  | changeStartResponse403
+  | changeStartResponse409
+  | changeStartResponse422
+  | changeStartResponse429
+  | changeStartResponse503
+) & {
+  headers: Headers;
+};
+
+export type changeStartResponse = changeStartResponseSuccess | changeStartResponseError;
+
+export const getChangeStartUrl = () => {
+  return `/api/v1/me/phone/change/start`;
+};
+
+export const changeStart = async (
+  changeStartRequest: ChangeStartRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeStartResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeStartResponse>(getChangeStartUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeStartRequest),
+  });
+};
+
+export type changeCancelResponse200 = {
+  data: PhoneResponse;
+  status: 200;
+};
+
+export type changeCancelResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type changeCancelResponseSuccess = changeCancelResponse200 & {
+  headers: Headers;
+};
+export type changeCancelResponseError = changeCancelResponse409 & {
+  headers: Headers;
+};
+
+export type changeCancelResponse = changeCancelResponseSuccess | changeCancelResponseError;
+
+export const getChangeCancelUrl = () => {
+  return `/api/v1/me/phone/change/cancel`;
+};
+
+export const changeCancel = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeCancelResponse> => {
+  return customFetch<changeCancelResponse>(getChangeCancelUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type claimFirstResultResponse200 = {
+  data: FirstResultClaimResponse;
+  status: 200;
+};
+
+export type claimFirstResultResponse204 = {
+  data: FirstResultClaimResponse;
+  status: 204;
+};
+
+export type claimFirstResultResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type claimFirstResultResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type claimFirstResultResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type claimFirstResultResponseSuccess = (
+  claimFirstResultResponse200 | claimFirstResultResponse204
+) & {
+  headers: Headers;
+};
+export type claimFirstResultResponseError = (
+  claimFirstResultResponse401 | claimFirstResultResponse403 | claimFirstResultResponse404
+) & {
+  headers: Headers;
+};
+
+export type claimFirstResultResponse =
+  claimFirstResultResponseSuccess | claimFirstResultResponseError;
+
+export const getClaimFirstResultUrl = () => {
+  return `/api/v1/me/first-result/claim`;
+};
+
+export const claimFirstResult = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<claimFirstResultResponse> => {
+  return customFetch<claimFirstResultResponse>(getClaimFirstResultUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listApiTokensResponse200 = {
+  data: ApiTokenView[];
+  status: 200;
+};
+
+export type listApiTokensResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listApiTokensResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listApiTokensResponseSuccess = listApiTokensResponse200 & {
+  headers: Headers;
+};
+export type listApiTokensResponseError = (listApiTokensResponse403 | listApiTokensResponse503) & {
+  headers: Headers;
+};
+
+export type listApiTokensResponse = listApiTokensResponseSuccess | listApiTokensResponseError;
+
+export const getListApiTokensUrl = () => {
+  return `/api/v1/me/api-tokens`;
+};
+
+export const listApiTokens = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listApiTokensResponse> => {
+  return customFetch<listApiTokensResponse>(getListApiTokensUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createApiTokenResponse201 = {
+  data: CreatedApiToken;
+  status: 201;
+};
+
+export type createApiTokenResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createApiTokenResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type createApiTokenResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createApiTokenResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type createApiTokenResponseSuccess = createApiTokenResponse201 & {
+  headers: Headers;
+};
+export type createApiTokenResponseError = (
+  | createApiTokenResponse400
+  | createApiTokenResponse403
+  | createApiTokenResponse409
+  | createApiTokenResponse503
+) & {
+  headers: Headers;
+};
+
+export type createApiTokenResponse = createApiTokenResponseSuccess | createApiTokenResponseError;
+
+export const getCreateApiTokenUrl = () => {
+  return `/api/v1/me/api-tokens`;
+};
+
+export const createApiToken = async (
+  createApiTokenRequest: CreateApiTokenRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createApiTokenResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createApiTokenResponse>(getCreateApiTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createApiTokenRequest),
+  });
+};
+
+export type getAccountDeletionStatusResponse200 = {
+  data: AccountDeletionStatus;
+  status: 200;
+};
+
+export type getAccountDeletionStatusResponseSuccess = getAccountDeletionStatusResponse200 & {
+  headers: Headers;
+};
+export type getAccountDeletionStatusResponse = getAccountDeletionStatusResponseSuccess;
+
+export const getGetAccountDeletionStatusUrl = () => {
+  return `/api/v1/me/account-deletion`;
+};
+
+export const getAccountDeletionStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAccountDeletionStatusResponse> => {
+  return customFetch<getAccountDeletionStatusResponse>(getGetAccountDeletionStatusUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type requestAccountDeletionResponse202 = {
+  data: AccountDeletionAccepted;
+  status: 202;
+};
+
+export type requestAccountDeletionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type requestAccountDeletionResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type requestAccountDeletionResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type requestAccountDeletionResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type requestAccountDeletionResponseSuccess = requestAccountDeletionResponse202 & {
+  headers: Headers;
+};
+export type requestAccountDeletionResponseError = (
+  | requestAccountDeletionResponse400
+  | requestAccountDeletionResponse403
+  | requestAccountDeletionResponse409
+  | requestAccountDeletionResponse503
+) & {
+  headers: Headers;
+};
+
+export type requestAccountDeletionResponse =
+  requestAccountDeletionResponseSuccess | requestAccountDeletionResponseError;
+
+export const getRequestAccountDeletionUrl = () => {
+  return `/api/v1/me/account-deletion`;
+};
+
+export const requestAccountDeletion = async (
+  accountDeletionRequestBody: AccountDeletionRequestBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestAccountDeletionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestAccountDeletionResponse>(getRequestAccountDeletionUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accountDeletionRequestBody),
+  });
+};
+
+export type cancelAccountDeletionResponse200 = {
+  data: AccountDeletionCancelled;
+  status: 200;
+};
+
+export type cancelAccountDeletionResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type cancelAccountDeletionResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type cancelAccountDeletionResponseSuccess = cancelAccountDeletionResponse200 & {
+  headers: Headers;
+};
+export type cancelAccountDeletionResponseError = (
+  cancelAccountDeletionResponse409 | cancelAccountDeletionResponse422
+) & {
+  headers: Headers;
+};
+
+export type cancelAccountDeletionResponse =
+  cancelAccountDeletionResponseSuccess | cancelAccountDeletionResponseError;
+
+export const getCancelAccountDeletionUrl = () => {
+  return `/api/v1/me/account-deletion/cancel`;
+};
+
+export const cancelAccountDeletion = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelAccountDeletionResponse> => {
+  return customFetch<cancelAccountDeletionResponse>(getCancelAccountDeletionUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listEntitiesResponse200 = {
+  data: EntityListResponse;
+  status: 200;
+};
+
+export type listEntitiesResponseSuccess = listEntitiesResponse200 & {
+  headers: Headers;
+};
+export type listEntitiesResponse = listEntitiesResponseSuccess;
+
+export const getListEntitiesUrl = (params?: ListEntitiesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities?${stringifiedParams}`
+    : `/api/v1/entities`;
+};
+
+export const listEntities = async (
+  params?: ListEntitiesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntitiesResponse> => {
+  return customFetch<listEntitiesResponse>(getListEntitiesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createEntityResponse201 = {
+  data: EntityResponse;
+  status: 201;
+};
+
+export type createEntityResponseSuccess = createEntityResponse201 & {
+  headers: Headers;
+};
+export type createEntityResponse = createEntityResponseSuccess;
+
+export const getCreateEntityUrl = () => {
+  return `/api/v1/entities`;
+};
+
+export const createEntity = async (
+  createEntityRequest: CreateEntityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createEntityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createEntityResponse>(getCreateEntityUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createEntityRequest),
+  });
+};
+
+export type restoreEntityVersionResponse200 = {
+  data: EntityRestoreResponse;
+  status: 200;
+};
+
+export type restoreEntityVersionResponseSuccess = restoreEntityVersionResponse200 & {
+  headers: Headers;
+};
+export type restoreEntityVersionResponse = restoreEntityVersionResponseSuccess;
+
+export const getRestoreEntityVersionUrl = (id: string, n: number) => {
+  return `/api/v1/entities/${id}/versions/${n}/restore`;
+};
+
+export const restoreEntityVersion = async (
+  id: string,
+  n: number,
+  restoreEntityRequest: RestoreEntityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreEntityVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreEntityVersionResponse>(getRestoreEntityVersionUrl(id, n), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(restoreEntityRequest),
+  });
+};
+
+export type unsubscribeEmailLinkResponse200 = {
+  data: EmailLinkUnsubscribed;
+  status: 200;
+};
+
+export type unsubscribeEmailLinkResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type unsubscribeEmailLinkResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type unsubscribeEmailLinkResponseSuccess = unsubscribeEmailLinkResponse200 & {
+  headers: Headers;
+};
+export type unsubscribeEmailLinkResponseError = (
+  unsubscribeEmailLinkResponse404 | unsubscribeEmailLinkResponse429
+) & {
+  headers: Headers;
+};
+
+export type unsubscribeEmailLinkResponse =
+  unsubscribeEmailLinkResponseSuccess | unsubscribeEmailLinkResponseError;
+
+export const getUnsubscribeEmailLinkUrl = (token: string, params?: UnsubscribeEmailLinkParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/email-links/${token}/unsubscribe?${stringifiedParams}`
+    : `/api/v1/email-links/${token}/unsubscribe`;
+};
+
+export const unsubscribeEmailLink = async (
+  token: string,
+  params?: UnsubscribeEmailLinkParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unsubscribeEmailLinkResponse> => {
+  return customFetch<unsubscribeEmailLinkResponse>(getUnsubscribeEmailLinkUrl(token, params), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type oneClickUnsubscribeEmailLinkResponse200 = {
+  data: EmailLinkOneClick;
+  status: 200;
+};
+
+export type oneClickUnsubscribeEmailLinkResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type oneClickUnsubscribeEmailLinkResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type oneClickUnsubscribeEmailLinkResponseSuccess =
+  oneClickUnsubscribeEmailLinkResponse200 & {
+    headers: Headers;
+  };
+export type oneClickUnsubscribeEmailLinkResponseError = (
+  oneClickUnsubscribeEmailLinkResponse404 | oneClickUnsubscribeEmailLinkResponse429
+) & {
+  headers: Headers;
+};
+
+export type oneClickUnsubscribeEmailLinkResponse =
+  oneClickUnsubscribeEmailLinkResponseSuccess | oneClickUnsubscribeEmailLinkResponseError;
+
+export const getOneClickUnsubscribeEmailLinkUrl = (
+  token: string,
+  params?: OneClickUnsubscribeEmailLinkParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/email-links/${token}/one-click?${stringifiedParams}`
+    : `/api/v1/email-links/${token}/one-click`;
+};
+
+export const oneClickUnsubscribeEmailLink = async (
+  token: string,
+  params?: OneClickUnsubscribeEmailLinkParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<oneClickUnsubscribeEmailLinkResponse> => {
+  return customFetch<oneClickUnsubscribeEmailLinkResponse>(
+    getOneClickUnsubscribeEmailLinkUrl(token, params),
+    {
+      ...options,
+      method: 'POST',
+    },
+  );
+};
+
+export type requestDriveUploadResponse201 = {
+  data: DriveUploadResponse;
+  status: 201;
+};
+
+export type requestDriveUploadResponseSuccess = requestDriveUploadResponse201 & {
+  headers: Headers;
+};
+export type requestDriveUploadResponse = requestDriveUploadResponseSuccess;
+
+export const getRequestDriveUploadUrl = () => {
+  return `/api/v1/drive/uploads`;
+};
+
+export const requestDriveUpload = async (
+  driveUploadRequest: DriveUploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestDriveUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestDriveUploadResponse>(getRequestDriveUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(driveUploadRequest),
+  });
+};
+
+export type pinDriveMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type pinDriveMemoryResponseSuccess = pinDriveMemoryResponse204 & {
+  headers: Headers;
+};
+export type pinDriveMemoryResponse = pinDriveMemoryResponseSuccess;
+
+export const getPinDriveMemoryUrl = (id: string) => {
+  return `/api/v1/drive/memory/${id}/pin`;
+};
+
+export const pinDriveMemory = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pinDriveMemoryResponse> => {
+  return customFetch<pinDriveMemoryResponse>(getPinDriveMemoryUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type unpinDriveMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type unpinDriveMemoryResponseSuccess = unpinDriveMemoryResponse204 & {
+  headers: Headers;
+};
+export type unpinDriveMemoryResponse = unpinDriveMemoryResponseSuccess;
+
+export const getUnpinDriveMemoryUrl = (id: string) => {
+  return `/api/v1/drive/memory/${id}/pin`;
+};
+
+export const unpinDriveMemory = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<unpinDriveMemoryResponse> => {
+  return customFetch<unpinDriveMemoryResponse>(getUnpinDriveMemoryUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type hideDriveMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type hideDriveMemoryResponseSuccess = hideDriveMemoryResponse204 & {
+  headers: Headers;
+};
+export type hideDriveMemoryResponse = hideDriveMemoryResponseSuccess;
+
+export const getHideDriveMemoryUrl = (id: string) => {
+  return `/api/v1/drive/memory/${id}/hide`;
+};
+
+export const hideDriveMemory = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideDriveMemoryResponse> => {
+  return customFetch<hideDriveMemoryResponse>(getHideDriveMemoryUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listDriveItemsResponse200 = {
+  data: PageViewDriveItemResponse;
+  status: 200;
+};
+
+export type listDriveItemsResponseSuccess = listDriveItemsResponse200 & {
+  headers: Headers;
+};
+export type listDriveItemsResponse = listDriveItemsResponseSuccess;
+
+export const getListDriveItemsUrl = (params?: ListDriveItemsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/drive/items?${stringifiedParams}`
+    : `/api/v1/drive/items`;
+};
+
+export const listDriveItems = async (
+  params?: ListDriveItemsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listDriveItemsResponse> => {
+  return customFetch<listDriveItemsResponse>(getListDriveItemsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createDriveItemResponse201 = {
+  data: DriveItemResponse;
+  status: 201;
+};
+
+export type createDriveItemResponseSuccess = createDriveItemResponse201 & {
+  headers: Headers;
+};
+export type createDriveItemResponse = createDriveItemResponseSuccess;
+
+export const getCreateDriveItemUrl = () => {
+  return `/api/v1/drive/items`;
+};
+
+export const createDriveItem = async (
+  createDriveItemRequest: CreateDriveItemRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createDriveItemResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createDriveItemResponse>(getCreateDriveItemUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createDriveItemRequest),
+  });
+};
+
+export type checkCvResponse200 = {
+  data: JsonNode;
+  status: 200;
+};
+
+export type checkCvResponseSuccess = checkCvResponse200 & {
+  headers: Headers;
+};
+export type checkCvResponse = checkCvResponseSuccess;
+
+export const getCheckCvUrl = (params?: CheckCvParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/cv-check?${stringifiedParams}`
+    : `/api/v1/cv-check`;
+};
+
+export const checkCv = async (
+  checkCvBody: CheckCvBodyOne | CheckRequest,
+  params?: CheckCvParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<checkCvResponse> => {
+  return customFetch<checkCvResponse>(getCheckCvUrl(params), {
+    ...options,
+    method: 'POST',
+    body: JSON.stringify(checkCvBody),
+  });
+};
+
+export type translateCvReportResponse200 = {
+  data: JsonNode;
+  status: 200;
+};
+
+export type translateCvReportResponseSuccess = translateCvReportResponse200 & {
+  headers: Headers;
+};
+export type translateCvReportResponse = translateCvReportResponseSuccess;
+
+export const getTranslateCvReportUrl = () => {
+  return `/api/v1/cv-check/translate`;
+};
+
+export const translateCvReport = async (
+  translateReportRequest: TranslateReportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<translateCvReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<translateCvReportResponse>(getTranslateCvReportUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(translateReportRequest),
+  });
+};
+
+export type recommendJobsForCvResponse200 = {
+  data: JsonNode;
+  status: 200;
+};
+
+export type recommendJobsForCvResponseSuccess = recommendJobsForCvResponse200 & {
+  headers: Headers;
+};
+export type recommendJobsForCvResponse = recommendJobsForCvResponseSuccess;
+
+export const getRecommendJobsForCvUrl = () => {
+  return `/api/v1/cv-check/jobs`;
+};
+
+export const recommendJobsForCv = async (
+  recommendJobsRequest: RecommendJobsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<recommendJobsForCvResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<recommendJobsForCvResponse>(getRecommendJobsForCvUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(recommendJobsRequest),
+  });
+};
+
+export type refreshTelegramChatsResponse200 = {
+  data: TelegramChatList;
+  status: 200;
+};
+
+export type refreshTelegramChatsResponseSuccess = refreshTelegramChatsResponse200 & {
+  headers: Headers;
+};
+export type refreshTelegramChatsResponse = refreshTelegramChatsResponseSuccess;
+
+export const getRefreshTelegramChatsUrl = () => {
+  return `/api/v1/connectors/telegram/refresh-chats`;
+};
+
+export const refreshTelegramChats = async (
+  telegramRefreshChatsRequest?: TelegramRefreshChatsRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<refreshTelegramChatsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<refreshTelegramChatsResponse>(getRefreshTelegramChatsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(telegramRefreshChatsRequest),
+  });
+};
+
+export type connectTelegramResponse200 = {
+  data: TelegramConnection;
+  status: 200;
+};
+
+export type connectTelegramResponseSuccess = connectTelegramResponse200 & {
+  headers: Headers;
+};
+export type connectTelegramResponse = connectTelegramResponseSuccess;
+
+export const getConnectTelegramUrl = () => {
+  return `/api/v1/connectors/telegram/connect`;
+};
+
+export const connectTelegram = async (
+  telegramConnectRequest: TelegramConnectRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<connectTelegramResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<connectTelegramResponse>(getConnectTelegramUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(telegramConnectRequest),
+  });
+};
+
+export type listHttpConnectorsResponse200 = {
+  data: Summary[];
+  status: 200;
+};
+
+export type listHttpConnectorsResponseSuccess = listHttpConnectorsResponse200 & {
+  headers: Headers;
+};
+export type listHttpConnectorsResponse = listHttpConnectorsResponseSuccess;
+
+export const getListHttpConnectorsUrl = () => {
+  return `/api/v1/connectors/http`;
+};
+
+export const listHttpConnectors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listHttpConnectorsResponse> => {
+  return customFetch<listHttpConnectorsResponse>(getListHttpConnectorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type saveHttpConnectorResponse200 = {
+  data: Saved;
+  status: 200;
+};
+
+export type saveHttpConnectorResponseSuccess = saveHttpConnectorResponse200 & {
+  headers: Headers;
+};
+export type saveHttpConnectorResponse = saveHttpConnectorResponseSuccess;
+
+export const getSaveHttpConnectorUrl = () => {
+  return `/api/v1/connectors/http`;
+};
+
+export const saveHttpConnector = async (
+  saveRequest: SaveRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveHttpConnectorResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<saveHttpConnectorResponse>(getSaveHttpConnectorUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(saveRequest),
+  });
+};
+
+export type googleAuthorizeResponse200 = {
+  data: GoogleAuthorizeResponse;
+  status: 200;
+};
+
+export type googleAuthorizeResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type googleAuthorizeResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type googleAuthorizeResponseSuccess = googleAuthorizeResponse200 & {
+  headers: Headers;
+};
+export type googleAuthorizeResponseError = (
+  googleAuthorizeResponse403 | googleAuthorizeResponse503
+) & {
+  headers: Headers;
+};
+
+export type googleAuthorizeResponse = googleAuthorizeResponseSuccess | googleAuthorizeResponseError;
+
+export const getGoogleAuthorizeUrl = () => {
+  return `/api/v1/connectors/google/authorize`;
+};
+
+export const googleAuthorize = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<googleAuthorizeResponse> => {
+  return customFetch<googleAuthorizeResponse>(getGoogleAuthorizeUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type reportClientErrorResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type reportClientErrorResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reportClientErrorResponse413 = {
+  data: ProblemDetail;
+  status: 413;
+};
+
+export type reportClientErrorResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reportClientErrorResponseSuccess = reportClientErrorResponse204 & {
+  headers: Headers;
+};
+export type reportClientErrorResponseError = (
+  reportClientErrorResponse400 | reportClientErrorResponse413 | reportClientErrorResponse429
+) & {
+  headers: Headers;
+};
+
+export type reportClientErrorResponse =
+  reportClientErrorResponseSuccess | reportClientErrorResponseError;
+
+export const getReportClientErrorUrl = () => {
+  return `/api/v1/client-errors`;
+};
+
+/**
+ * @summary Report an error the web app contained
+ */
+export const reportClientError = async (
+  reportClientErrorBody: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportClientErrorResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reportClientErrorResponse>(getReportClientErrorUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain', ...getHeaders(options?.headers) },
+    body: reportClientErrorBody,
+  });
+};
+
+export type listChatFoldersResponse200 = {
+  data: ChatFolderList;
+  status: 200;
+};
+
+export type listChatFoldersResponseSuccess = listChatFoldersResponse200 & {
+  headers: Headers;
+};
+export type listChatFoldersResponse = listChatFoldersResponseSuccess;
+
+export const getListChatFoldersUrl = () => {
+  return `/api/v1/chat/folders`;
+};
+
+export const listChatFolders = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatFoldersResponse> => {
+  return customFetch<listChatFoldersResponse>(getListChatFoldersUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createChatFolderResponse201 = {
+  data: ChatFolder;
+  status: 201;
+};
+
+export type createChatFolderResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createChatFolderResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createChatFolderResponseSuccess = createChatFolderResponse201 & {
+  headers: Headers;
+};
+export type createChatFolderResponseError = (
+  createChatFolderResponse400 | createChatFolderResponse409
+) & {
+  headers: Headers;
+};
+
+export type createChatFolderResponse =
+  createChatFolderResponseSuccess | createChatFolderResponseError;
+
+export const getCreateChatFolderUrl = () => {
+  return `/api/v1/chat/folders`;
+};
+
+export const createChatFolder = async (
+  chatFolderName: ChatFolderName,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createChatFolderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createChatFolderResponse>(getCreateChatFolderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatFolderName),
+  });
+};
+
+export type listChatConversationsResponse200 = {
+  data: ChatConversationList;
+  status: 200;
+};
+
+export type listChatConversationsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listChatConversationsResponseSuccess = listChatConversationsResponse200 & {
+  headers: Headers;
+};
+export type listChatConversationsResponseError = listChatConversationsResponse400 & {
+  headers: Headers;
+};
+
+export type listChatConversationsResponse =
+  listChatConversationsResponseSuccess | listChatConversationsResponseError;
+
+export const getListChatConversationsUrl = (params?: ListChatConversationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/chat/conversations?${stringifiedParams}`
+    : `/api/v1/chat/conversations`;
+};
+
+export const listChatConversations = async (
+  params?: ListChatConversationsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatConversationsResponse> => {
+  return customFetch<listChatConversationsResponse>(getListChatConversationsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createChatConversationResponse201 = {
+  data: ChatConversationCreated;
+  status: 201;
+};
+
+export type createChatConversationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createChatConversationResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createChatConversationResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type createChatConversationResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type createChatConversationResponseSuccess = createChatConversationResponse201 & {
+  headers: Headers;
+};
+export type createChatConversationResponseError = (
+  | createChatConversationResponse400
+  | createChatConversationResponse422
+  | createChatConversationResponse429
+  | createChatConversationResponse503
+) & {
+  headers: Headers;
+};
+
+export type createChatConversationResponse =
+  createChatConversationResponseSuccess | createChatConversationResponseError;
+
+export const getCreateChatConversationUrl = () => {
+  return `/api/v1/chat/conversations`;
+};
+
+export const createChatConversation = async (
+  chatConversationCreate?: ChatConversationCreate,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createChatConversationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createChatConversationResponse>(getCreateChatConversationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatConversationCreate),
+  });
+};
+
+export type sendChatMessageResponse202 = {
+  data: ChatMessageSent;
+  status: 202;
+};
+
+export type sendChatMessageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type sendChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type sendChatMessageResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type sendChatMessageResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type sendChatMessageResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type sendChatMessageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type sendChatMessageResponseSuccess = sendChatMessageResponse202 & {
+  headers: Headers;
+};
+export type sendChatMessageResponseError = (
+  | sendChatMessageResponse400
+  | sendChatMessageResponse404
+  | sendChatMessageResponse409
+  | sendChatMessageResponse422
+  | sendChatMessageResponse429
+  | sendChatMessageResponse503
+) & {
+  headers: Headers;
+};
+
+export type sendChatMessageResponse = sendChatMessageResponseSuccess | sendChatMessageResponseError;
+
+export const getSendChatMessageUrl = (conversationId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages`;
+};
+
+export const sendChatMessage = async (
+  conversationId: string,
+  chatSendMessage: ChatSendMessage,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<sendChatMessageResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<sendChatMessageResponse>(getSendChatMessageUrl(conversationId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatSendMessage),
+  });
+};
+
+export type stopChatMessageResponse202 = {
+  data: void;
+  status: 202;
+};
+
+export type stopChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type stopChatMessageResponseSuccess = stopChatMessageResponse202 & {
+  headers: Headers;
+};
+export type stopChatMessageResponseError = stopChatMessageResponse404 & {
+  headers: Headers;
+};
+
+export type stopChatMessageResponse = stopChatMessageResponseSuccess | stopChatMessageResponseError;
+
+export const getStopChatMessageUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages/${messageId}/stop`;
+};
+
+export const stopChatMessage = async (
+  conversationId: string,
+  messageId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<stopChatMessageResponse> => {
+  return customFetch<stopChatMessageResponse>(getStopChatMessageUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type retryChatMessageResponse202 = {
+  data: ChatMessageSent;
+  status: 202;
+};
+
+export type retryChatMessageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type retryChatMessageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type retryChatMessageResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type retryChatMessageResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type retryChatMessageResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type retryChatMessageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type retryChatMessageResponseSuccess = retryChatMessageResponse202 & {
+  headers: Headers;
+};
+export type retryChatMessageResponseError = (
+  | retryChatMessageResponse400
+  | retryChatMessageResponse404
+  | retryChatMessageResponse409
+  | retryChatMessageResponse422
+  | retryChatMessageResponse429
+  | retryChatMessageResponse503
+) & {
+  headers: Headers;
+};
+
+export type retryChatMessageResponse =
+  retryChatMessageResponseSuccess | retryChatMessageResponseError;
+
+export const getRetryChatMessageUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/messages/${messageId}/retry`;
+};
+
+export const retryChatMessage = async (
+  conversationId: string,
+  messageId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<retryChatMessageResponse> => {
+  return customFetch<retryChatMessageResponse>(getRetryChatMessageUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type confirmChatCardResponse200 = {
+  data: ChatCardConfirmed;
+  status: 200;
+};
+
+export type confirmChatCardResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type confirmChatCardResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type confirmChatCardResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type confirmChatCardResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type confirmChatCardResponseSuccess = confirmChatCardResponse200 & {
+  headers: Headers;
+};
+export type confirmChatCardResponseError = (
+  | confirmChatCardResponse400
+  | confirmChatCardResponse402
+  | confirmChatCardResponse404
+  | confirmChatCardResponse409
+) & {
+  headers: Headers;
+};
+
+export type confirmChatCardResponse = confirmChatCardResponseSuccess | confirmChatCardResponseError;
+
+export const getConfirmChatCardUrl = (conversationId: string, messageId: string) => {
+  return `/api/v1/chat/conversations/${conversationId}/cards/${messageId}/confirm`;
+};
+
+export const confirmChatCard = async (
+  conversationId: string,
+  messageId: string,
+  chatCardConfirm?: ChatCardConfirm,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<confirmChatCardResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<confirmChatCardResponse>(getConfirmChatCardUrl(conversationId, messageId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(chatCardConfirm),
+  });
+};
+
+export type getLatestRefundRequestResponse200 = {
+  data: LatestRefundRequestResponse;
+  status: 200;
+};
+
+export type getLatestRefundRequestResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getLatestRefundRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getLatestRefundRequestResponseSuccess = getLatestRefundRequestResponse200 & {
+  headers: Headers;
+};
+export type getLatestRefundRequestResponseError = (
+  getLatestRefundRequestResponse401 | getLatestRefundRequestResponse404
+) & {
+  headers: Headers;
+};
+
+export type getLatestRefundRequestResponse =
+  getLatestRefundRequestResponseSuccess | getLatestRefundRequestResponseError;
+
+export const getGetLatestRefundRequestUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request`;
+};
+
+/**
+ * @summary Read the latest refund request on a payment
+ */
+export const getLatestRefundRequest = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getLatestRefundRequestResponse> => {
+  return customFetch<getLatestRefundRequestResponse>(getGetLatestRefundRequestUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type requestRefundResponse200 = {
+  data: RefundRequestView;
+  status: 200;
+};
+
+export type requestRefundResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type requestRefundResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type requestRefundResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type requestRefundResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type requestRefundResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type requestRefundResponseSuccess = requestRefundResponse200 & {
+  headers: Headers;
+};
+export type requestRefundResponseError = (
+  | requestRefundResponse400
+  | requestRefundResponse401
+  | requestRefundResponse404
+  | requestRefundResponse409
+  | requestRefundResponse429
+) & {
+  headers: Headers;
+};
+
+export type requestRefundResponse = requestRefundResponseSuccess | requestRefundResponseError;
+
+export const getRequestRefundUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request`;
+};
+
+/**
+ * Answers the payment's pending request when there is one; otherwise records a pending request when the right is permitted.
+ * @summary Ask for the change-of-mind refund of a payment
+ */
+export const requestRefund = async (
+  transactionId: string,
+  refundRequestBody?: RefundRequestBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestRefundResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestRefundResponse>(getRequestRefundUrl(transactionId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(refundRequestBody),
+  });
+};
+
+export type cancelRefundRequestResponse200 = {
+  data: RefundRequestView;
+  status: 200;
+};
+
+export type cancelRefundRequestResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type cancelRefundRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type cancelRefundRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type cancelRefundRequestResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type cancelRefundRequestResponseSuccess = cancelRefundRequestResponse200 & {
+  headers: Headers;
+};
+export type cancelRefundRequestResponseError = (
+  | cancelRefundRequestResponse401
+  | cancelRefundRequestResponse404
+  | cancelRefundRequestResponse409
+  | cancelRefundRequestResponse429
+) & {
+  headers: Headers;
+};
+
+export type cancelRefundRequestResponse =
+  cancelRefundRequestResponseSuccess | cancelRefundRequestResponseError;
+
+export const getCancelRefundRequestUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-request/cancel`;
+};
+
+/**
+ * @summary Cancel the pending refund request of a payment
+ */
+export const cancelRefundRequest = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelRefundRequestResponse> => {
+  return customFetch<cancelRefundRequestResponse>(getCancelRefundRequestUrl(transactionId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listBillingProfilesResponse200 = {
+  data: BillingProfileResponse[];
+  status: 200;
+};
+
+export type listBillingProfilesResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listBillingProfilesResponseSuccess = listBillingProfilesResponse200 & {
+  headers: Headers;
+};
+export type listBillingProfilesResponseError = listBillingProfilesResponse401 & {
+  headers: Headers;
+};
+
+export type listBillingProfilesResponse =
+  listBillingProfilesResponseSuccess | listBillingProfilesResponseError;
+
+export const getListBillingProfilesUrl = () => {
+  return `/api/v1/billing/profiles`;
+};
+
+/**
+ * The default first, then oldest first.
+ * @summary List the member's invoice details
+ */
+export const listBillingProfiles = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBillingProfilesResponse> => {
+  return customFetch<listBillingProfilesResponse>(getListBillingProfilesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createBillingProfileResponse201 = {
+  data: BillingProfileResponse;
+  status: 201;
+};
+
+export type createBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type createBillingProfileResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createBillingProfileResponseSuccess = createBillingProfileResponse201 & {
+  headers: Headers;
+};
+export type createBillingProfileResponseError = (
+  createBillingProfileResponse401 | createBillingProfileResponse422
+) & {
+  headers: Headers;
+};
+
+export type createBillingProfileResponse =
+  createBillingProfileResponseSuccess | createBillingProfileResponseError;
+
+export const getCreateBillingProfileUrl = () => {
+  return `/api/v1/billing/profiles`;
+};
+
+/**
+ * The member's first profile becomes the default whatever isDefault says. A member holds at most 20 profiles.
+ * @summary Add invoice details
+ */
+export const createBillingProfile = async (
+  billingProfileRequest: BillingProfileRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createBillingProfileResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createBillingProfileResponse>(getCreateBillingProfileUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(billingProfileRequest),
+  });
+};
+
+export type recordPaymentJourneyEventResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type recordPaymentJourneyEventResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type recordPaymentJourneyEventResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type recordPaymentJourneyEventResponse415 = {
+  data: void;
+  status: 415;
+};
+
+export type recordPaymentJourneyEventResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type recordPaymentJourneyEventResponseSuccess = recordPaymentJourneyEventResponse204 & {
+  headers: Headers;
+};
+export type recordPaymentJourneyEventResponseError = (
+  | recordPaymentJourneyEventResponse400
+  | recordPaymentJourneyEventResponse401
+  | recordPaymentJourneyEventResponse415
+  | recordPaymentJourneyEventResponse429
+) & {
+  headers: Headers;
+};
+
+export type recordPaymentJourneyEventResponse =
+  recordPaymentJourneyEventResponseSuccess | recordPaymentJourneyEventResponseError;
+
+export const getRecordPaymentJourneyEventUrl = () => {
+  return `/api/v1/billing/journey-events`;
+};
+
+/**
+ * Records one observation a payment page made. Never changes a payment.
+ * @summary Record a payment journey observation
+ */
+export const recordPaymentJourneyEvent = async (
+  recordPaymentJourneyEventBody: RecordPaymentJourneyEventBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<recordPaymentJourneyEventResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<recordPaymentJourneyEventResponse>(getRecordPaymentJourneyEventUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(recordPaymentJourneyEventBody),
+  });
+};
+
+export type retryBatchResponse201 = {
+  data: BatchResponse;
+  status: 201;
+};
+
+export type retryBatchResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type retryBatchResponse402 = {
+  data: ProblemDetail;
+  status: 402;
+};
+
+export type retryBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type retryBatchResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type retryBatchResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type retryBatchResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type retryBatchResponseSuccess = retryBatchResponse201 & {
+  headers: Headers;
+};
+export type retryBatchResponseError = (
+  | retryBatchResponse401
+  | retryBatchResponse402
+  | retryBatchResponse404
+  | retryBatchResponse409
+  | retryBatchResponse422
+  | retryBatchResponse503
+) & {
+  headers: Headers;
+};
+
+export type retryBatchResponse = retryBatchResponseSuccess | retryBatchResponseError;
+
+export const getRetryBatchUrl = (id: string) => {
+  return `/api/v1/batches/${id}/retry`;
+};
+
+export const retryBatch = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<retryBatchResponse> => {
+  return customFetch<retryBatchResponse>(getRetryBatchUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type resumeBatchResponse200 = {
+  data: BatchResponse;
+  status: 200;
+};
+
+export type resumeBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resumeBatchResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type resumeBatchResponseSuccess = resumeBatchResponse200 & {
+  headers: Headers;
+};
+export type resumeBatchResponseError = (resumeBatchResponse404 | resumeBatchResponse409) & {
+  headers: Headers;
+};
+
+export type resumeBatchResponse = resumeBatchResponseSuccess | resumeBatchResponseError;
+
+export const getResumeBatchUrl = (id: string) => {
+  return `/api/v1/batches/${id}/resume`;
+};
+
+export const resumeBatch = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resumeBatchResponse> => {
+  return customFetch<resumeBatchResponse>(getResumeBatchUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type pauseBatchResponse200 = {
+  data: BatchResponse;
+  status: 200;
+};
+
+export type pauseBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type pauseBatchResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type pauseBatchResponseSuccess = pauseBatchResponse200 & {
+  headers: Headers;
+};
+export type pauseBatchResponseError = (pauseBatchResponse404 | pauseBatchResponse409) & {
+  headers: Headers;
+};
+
+export type pauseBatchResponse = pauseBatchResponseSuccess | pauseBatchResponseError;
+
+export const getPauseBatchUrl = (id: string) => {
+  return `/api/v1/batches/${id}/pause`;
+};
+
+export const pauseBatch = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<pauseBatchResponse> => {
+  return customFetch<pauseBatchResponse>(getPauseBatchUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type cancelBatchResponse200 = {
+  data: BatchResponse;
+  status: 200;
+};
+
+export type cancelBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type cancelBatchResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type cancelBatchResponseSuccess = cancelBatchResponse200 & {
+  headers: Headers;
+};
+export type cancelBatchResponseError = (cancelBatchResponse404 | cancelBatchResponse409) & {
+  headers: Headers;
+};
+
+export type cancelBatchResponse = cancelBatchResponseSuccess | cancelBatchResponseError;
+
+export const getCancelBatchUrl = (id: string) => {
+  return `/api/v1/batches/${id}/cancel`;
+};
+
+export const cancelBatch = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelBatchResponse> => {
+  return customFetch<cancelBatchResponse>(getCancelBatchUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type startTotpSetupResponse200 = {
+  data: TotpSetupResponse;
+  status: 200;
+};
+
+export type startTotpSetupResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type startTotpSetupResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type startTotpSetupResponseSuccess = startTotpSetupResponse200 & {
+  headers: Headers;
+};
+export type startTotpSetupResponseError = (
+  startTotpSetupResponse403 | startTotpSetupResponse409
+) & {
+  headers: Headers;
+};
+
+export type startTotpSetupResponse = startTotpSetupResponseSuccess | startTotpSetupResponseError;
+
+export const getStartTotpSetupUrl = () => {
+  return `/api/v1/auth/totp/setup`;
+};
+
+export const startTotpSetup = async (
+  stepUpProofRequest: StepUpProofRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startTotpSetupResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<startTotpSetupResponse>(getStartTotpSetupUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(stepUpProofRequest),
+  });
+};
+
+export type regenerateTotpRecoveryCodesResponse200 = {
+  data: TotpRecoveryCodesResponse;
+  status: 200;
+};
+
+export type regenerateTotpRecoveryCodesResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type regenerateTotpRecoveryCodesResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type regenerateTotpRecoveryCodesResponse423 = {
+  data: ProblemDetail;
+  status: 423;
+};
+
+export type regenerateTotpRecoveryCodesResponseSuccess = regenerateTotpRecoveryCodesResponse200 & {
+  headers: Headers;
+};
+export type regenerateTotpRecoveryCodesResponseError = (
+  | regenerateTotpRecoveryCodesResponse409
+  | regenerateTotpRecoveryCodesResponse422
+  | regenerateTotpRecoveryCodesResponse423
+) & {
+  headers: Headers;
+};
+
+export type regenerateTotpRecoveryCodesResponse =
+  regenerateTotpRecoveryCodesResponseSuccess | regenerateTotpRecoveryCodesResponseError;
+
+export const getRegenerateTotpRecoveryCodesUrl = () => {
+  return `/api/v1/auth/totp/recovery-codes`;
+};
+
+export const regenerateTotpRecoveryCodes = async (
+  totpCodeRequest: TotpCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateTotpRecoveryCodesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<regenerateTotpRecoveryCodesResponse>(getRegenerateTotpRecoveryCodesUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(totpCodeRequest),
+  });
+};
+
+export type enableTotpResponse200 = {
+  data: TotpEnableResponse;
+  status: 200;
+};
+
+export type enableTotpResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type enableTotpResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type enableTotpResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type enableTotpResponse423 = {
+  data: ProblemDetail;
+  status: 423;
+};
+
+export type enableTotpResponseSuccess = enableTotpResponse200 & {
+  headers: Headers;
+};
+export type enableTotpResponseError = (
+  enableTotpResponse403 | enableTotpResponse409 | enableTotpResponse422 | enableTotpResponse423
+) & {
+  headers: Headers;
+};
+
+export type enableTotpResponse = enableTotpResponseSuccess | enableTotpResponseError;
+
+export const getEnableTotpUrl = () => {
+  return `/api/v1/auth/totp/enable`;
+};
+
+export const enableTotp = async (
+  totpEnableRequest: TotpEnableRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<enableTotpResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<enableTotpResponse>(getEnableTotpUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(totpEnableRequest),
+  });
+};
+
+export type disableTotpResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type disableTotpResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type disableTotpResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type disableTotpResponse423 = {
+  data: ProblemDetail;
+  status: 423;
+};
+
+export type disableTotpResponseSuccess = disableTotpResponse204 & {
+  headers: Headers;
+};
+export type disableTotpResponseError = (
+  disableTotpResponse409 | disableTotpResponse422 | disableTotpResponse423
+) & {
+  headers: Headers;
+};
+
+export type disableTotpResponse = disableTotpResponseSuccess | disableTotpResponseError;
+
+export const getDisableTotpUrl = () => {
+  return `/api/v1/auth/totp/disable`;
+};
+
+export const disableTotp = async (
+  totpCodeRequest: TotpCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<disableTotpResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<disableTotpResponse>(getDisableTotpUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(totpCodeRequest),
+  });
+};
+
+export type resetPasswordResponse200 = {
+  data: PasswordResetResponse;
+  status: 200;
+};
+
+export type resetPasswordResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type resetPasswordResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type resetPasswordResponseSuccess = resetPasswordResponse200 & {
+  headers: Headers;
+};
+export type resetPasswordResponseError = (resetPasswordResponse422 | resetPasswordResponse429) & {
+  headers: Headers;
+};
+
+export type resetPasswordResponse = resetPasswordResponseSuccess | resetPasswordResponseError;
+
+export const getResetPasswordUrl = () => {
+  return `/api/v1/auth/reset-password`;
+};
+
+export const resetPassword = async (
+  resetPasswordRequest: ResetPasswordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resetPasswordResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resetPasswordResponse>(getResetPasswordUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(resetPasswordRequest),
+  });
+};
+
+export type resendConfirmationResponse202 = {
+  data: ConfirmationSentResponse;
+  status: 202;
+};
+
+export type resendConfirmationResponseSuccess = resendConfirmationResponse202 & {
+  headers: Headers;
+};
+export type resendConfirmationResponse = resendConfirmationResponseSuccess;
+
+export const getResendConfirmationUrl = () => {
+  return `/api/v1/auth/resend-confirmation`;
+};
+
+export const resendConfirmation = async (
+  resendConfirmationRequest: ResendConfirmationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resendConfirmationResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resendConfirmationResponse>(getResendConfirmationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(resendConfirmationRequest),
+  });
+};
+
+export type registerResponse201 = {
+  data: AccessTokenResponse;
+  status: 201;
+};
+
+export type registerResponse202 = {
+  data: ConfirmationSentResponse;
+  status: 202;
+};
+
+export type registerResponseSuccess = (registerResponse201 | registerResponse202) & {
   headers: Headers;
 };
 export type registerResponse = registerResponseSuccess;
@@ -728,7 +19216,7 @@ export const getRegisterUrl = () => {
 
 export const register = async (
   registerRequest: RegisterRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<registerResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -749,25 +19237,142 @@ export const register = async (
     }
     return headers;
   };
-  const res = await fetch(getRegisterUrl(), {
+  return customFetch<registerResponse>(getRegisterUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(registerRequest),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: registerResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as registerResponse;
 };
 
-export type loginResponse200 = {
-  data: LoginResponse;
+export type refreshResponse200 = {
+  data: AccessTokenResponse;
   status: 200;
 };
 
-export type loginResponseSuccess = loginResponse200 & {
+export type refreshResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type refreshResponseSuccess = refreshResponse200 & {
+  headers: Headers;
+};
+export type refreshResponseError = refreshResponse401 & {
+  headers: Headers;
+};
+
+export type refreshResponse = refreshResponseSuccess | refreshResponseError;
+
+export const getRefreshUrl = () => {
+  return `/api/v1/auth/refresh`;
+};
+
+export const refresh = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<refreshResponse> => {
+  return customFetch<refreshResponse>(getRefreshUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type openPasswordLinkResponse200 = {
+  data: ConfirmEmailResponse;
+  status: 200;
+};
+
+export type openPasswordLinkResponse202 = {
+  data: TotpLinkChallengeResponse;
+  status: 202;
+};
+
+export type openPasswordLinkResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type openPasswordLinkResponseSuccess = (
+  openPasswordLinkResponse200 | openPasswordLinkResponse202
+) & {
+  headers: Headers;
+};
+export type openPasswordLinkResponseError = openPasswordLinkResponse422 & {
+  headers: Headers;
+};
+
+export type openPasswordLinkResponse =
+  openPasswordLinkResponseSuccess | openPasswordLinkResponseError;
+
+export const getOpenPasswordLinkUrl = () => {
+  return `/api/v1/auth/password-link`;
+};
+
+export const openPasswordLink = async (
+  confirmEmailRequest: ConfirmEmailRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openPasswordLinkResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<openPasswordLinkResponse>(getOpenPasswordLinkUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmEmailRequest),
+  });
+};
+
+export type logoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type logoutResponseSuccess = logoutResponse204 & {
+  headers: Headers;
+};
+export type logoutResponse = logoutResponseSuccess;
+
+export const getLogoutUrl = () => {
+  return `/api/v1/auth/logout`;
+};
+
+export const logout = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<logoutResponse> => {
+  return customFetch<logoutResponse>(getLogoutUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type loginResponse200 = {
+  data: AccessTokenResponse;
+  status: 200;
+};
+
+export type loginResponse202 = {
+  data: TotpChallengeResponse;
+  status: 202;
+};
+
+export type loginResponseSuccess = (loginResponse200 | loginResponse202) & {
   headers: Headers;
 };
 export type loginResponse = loginResponseSuccess;
@@ -778,7 +19383,7 @@ export const getLoginUrl = () => {
 
 export const login = async (
   loginRequest: LoginRequest,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<loginResponse> => {
   const getHeaders = (
     h?: NonNullable<RequestInit['headers']>,
@@ -799,43 +19404,2872 @@ export const login = async (
     }
     return headers;
   };
-  const res = await fetch(getLoginUrl(), {
+  return customFetch<loginResponse>(getLoginUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(loginRequest),
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: loginResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as loginResponse;
 };
 
-export type listWorkflowsResponse200 = {
-  data: WorkflowResponse[];
+export type completeTotpSignInResponse200 = {
+  data: TotpSignInResponse;
   status: 200;
 };
 
-export type listWorkflowsResponseSuccess = listWorkflowsResponse200 & {
+export type completeTotpSignInResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type completeTotpSignInResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type completeTotpSignInResponse423 = {
+  data: ProblemDetail;
+  status: 423;
+};
+
+export type completeTotpSignInResponseSuccess = completeTotpSignInResponse200 & {
   headers: Headers;
 };
-export type listWorkflowsResponse = listWorkflowsResponseSuccess;
-
-export const getListWorkflowsUrl = () => {
-  return `/api/v1/workflows`;
+export type completeTotpSignInResponseError = (
+  completeTotpSignInResponse401 | completeTotpSignInResponse422 | completeTotpSignInResponse423
+) & {
+  headers: Headers;
 };
 
-export const listWorkflows = async (options?: RequestInit): Promise<listWorkflowsResponse> => {
-  const res = await fetch(getListWorkflowsUrl(), {
+export type completeTotpSignInResponse =
+  completeTotpSignInResponseSuccess | completeTotpSignInResponseError;
+
+export const getCompleteTotpSignInUrl = () => {
+  return `/api/v1/auth/login/totp`;
+};
+
+export const completeTotpSignIn = async (
+  totpCodeRequest: TotpCodeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<completeTotpSignInResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<completeTotpSignInResponse>(getCompleteTotpSignInUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(totpCodeRequest),
+  });
+};
+
+export type forgotPasswordResponse202 = {
+  data: ResetRequestedResponse;
+  status: 202;
+};
+
+export type forgotPasswordResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type forgotPasswordResponseSuccess = forgotPasswordResponse202 & {
+  headers: Headers;
+};
+export type forgotPasswordResponseError = forgotPasswordResponse429 & {
+  headers: Headers;
+};
+
+export type forgotPasswordResponse = forgotPasswordResponseSuccess | forgotPasswordResponseError;
+
+export const getForgotPasswordUrl = () => {
+  return `/api/v1/auth/forgot-password`;
+};
+
+export const forgotPassword = async (
+  forgotPasswordRequest: ForgotPasswordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<forgotPasswordResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<forgotPasswordResponse>(getForgotPasswordUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(forgotPasswordRequest),
+  });
+};
+
+export type confirmEmailResponse200 = {
+  data: ConfirmEmailResponse;
+  status: 200;
+};
+
+export type confirmEmailResponse202 = {
+  data: TotpLinkChallengeResponse;
+  status: 202;
+};
+
+export type confirmEmailResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type confirmEmailResponseSuccess = (confirmEmailResponse200 | confirmEmailResponse202) & {
+  headers: Headers;
+};
+export type confirmEmailResponseError = confirmEmailResponse422 & {
+  headers: Headers;
+};
+
+export type confirmEmailResponse = confirmEmailResponseSuccess | confirmEmailResponseError;
+
+export const getConfirmEmailUrl = () => {
+  return `/api/v1/auth/confirm-email`;
+};
+
+export const confirmEmail = async (
+  confirmEmailRequest: ConfirmEmailRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<confirmEmailResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<confirmEmailResponse>(getConfirmEmailUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmEmailRequest),
+  });
+};
+
+export type bulkUpdateAssetsResponse200 = {
+  data: AssetBulkResponse;
+  status: 200;
+};
+
+export type bulkUpdateAssetsResponseSuccess = bulkUpdateAssetsResponse200 & {
+  headers: Headers;
+};
+export type bulkUpdateAssetsResponse = bulkUpdateAssetsResponseSuccess;
+
+export const getBulkUpdateAssetsUrl = () => {
+  return `/api/v1/assets/bulk`;
+};
+
+export const bulkUpdateAssets = async (
+  assetBulkBody: AssetBulkBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<bulkUpdateAssetsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<bulkUpdateAssetsResponse>(getBulkUpdateAssetsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetBulkBody),
+  });
+};
+
+export type listAdminWorkflowsResponse200 = {
+  data: PageViewAdminWorkflowResponse;
+  status: 200;
+};
+
+export type listAdminWorkflowsResponseSuccess = listAdminWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listAdminWorkflowsResponse = listAdminWorkflowsResponseSuccess;
+
+export const getListAdminWorkflowsUrl = (params?: ListAdminWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/workflows?${stringifiedParams}`
+    : `/api/v1/admin/workflows`;
+};
+
+export const listAdminWorkflows = async (
+  params?: ListAdminWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminWorkflowsResponse> => {
+  return customFetch<listAdminWorkflowsResponse>(getListAdminWorkflowsUrl(params), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type createAdminWorkflowResponse201 = {
+  data: WorkflowResponse;
+  status: 201;
+};
 
-  const data: listWorkflowsResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as listWorkflowsResponse;
+export type createAdminWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createAdminWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createAdminWorkflowResponseSuccess = createAdminWorkflowResponse201 & {
+  headers: Headers;
+};
+export type createAdminWorkflowResponseError = (
+  | createAdminWorkflowResponse400
+  | createAdminWorkflowResponse404
+  | createAdminWorkflowResponse409
+  | createAdminWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type createAdminWorkflowResponse =
+  createAdminWorkflowResponseSuccess | createAdminWorkflowResponseError;
+
+export const getCreateAdminWorkflowUrl = () => {
+  return `/api/v1/admin/workflows`;
+};
+
+export const createAdminWorkflow = async (
+  createWorkflowRequest: CreateWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminWorkflowResponse>(getCreateAdminWorkflowUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createWorkflowRequest),
+  });
+};
+
+export type addAdminWorkflowStepResponse201 = {
+  data: WorkflowStepResponse;
+  status: 201;
+};
+
+export type addAdminWorkflowStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type addAdminWorkflowStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type addAdminWorkflowStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type addAdminWorkflowStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type addAdminWorkflowStepResponseSuccess = addAdminWorkflowStepResponse201 & {
+  headers: Headers;
+};
+export type addAdminWorkflowStepResponseError = (
+  | addAdminWorkflowStepResponse400
+  | addAdminWorkflowStepResponse404
+  | addAdminWorkflowStepResponse409
+  | addAdminWorkflowStepResponse422
+) & {
+  headers: Headers;
+};
+
+export type addAdminWorkflowStepResponse =
+  addAdminWorkflowStepResponseSuccess | addAdminWorkflowStepResponseError;
+
+export const getAddAdminWorkflowStepUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}/steps`;
+};
+
+export const addAdminWorkflowStep = async (
+  id: string,
+  createStepRequest: CreateStepRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<addAdminWorkflowStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<addAdminWorkflowStepResponse>(getAddAdminWorkflowStepUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createStepRequest),
+  });
+};
+
+export type importAdminWorkflowResponse200 = {
+  data: WorkflowResponse;
+  status: 200;
+};
+
+export type importAdminWorkflowResponse201 = {
+  data: WorkflowResponse;
+  status: 201;
+};
+
+export type importAdminWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type importAdminWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type importAdminWorkflowResponseSuccess = (
+  importAdminWorkflowResponse200 | importAdminWorkflowResponse201
+) & {
+  headers: Headers;
+};
+export type importAdminWorkflowResponseError = (
+  importAdminWorkflowResponse400 | importAdminWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type importAdminWorkflowResponse =
+  importAdminWorkflowResponseSuccess | importAdminWorkflowResponseError;
+
+export const getImportAdminWorkflowUrl = () => {
+  return `/api/v1/admin/workflows/import`;
+};
+
+export const importAdminWorkflow = async (
+  importWorkflowRequest: ImportWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<importAdminWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<importAdminWorkflowResponse>(getImportAdminWorkflowUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(importWorkflowRequest),
+  });
+};
+
+export type reviewAdminWorkflowImportResponse200 = {
+  data: ImportReviewResponse;
+  status: 200;
+};
+
+export type reviewAdminWorkflowImportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type reviewAdminWorkflowImportResponse413 = {
+  data: ProblemDetail;
+  status: 413;
+};
+
+export type reviewAdminWorkflowImportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type reviewAdminWorkflowImportResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reviewAdminWorkflowImportResponseSuccess = reviewAdminWorkflowImportResponse200 & {
+  headers: Headers;
+};
+export type reviewAdminWorkflowImportResponseError = (
+  | reviewAdminWorkflowImportResponse400
+  | reviewAdminWorkflowImportResponse413
+  | reviewAdminWorkflowImportResponse422
+  | reviewAdminWorkflowImportResponse429
+) & {
+  headers: Headers;
+};
+
+export type reviewAdminWorkflowImportResponse =
+  reviewAdminWorkflowImportResponseSuccess | reviewAdminWorkflowImportResponseError;
+
+export const getReviewAdminWorkflowImportUrl = () => {
+  return `/api/v1/admin/workflows/import/review`;
+};
+
+export const reviewAdminWorkflowImport = async (
+  workflowArtifact: WorkflowArtifact,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reviewAdminWorkflowImportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reviewAdminWorkflowImportResponse>(getReviewAdminWorkflowImportUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workflowArtifact),
+  });
+};
+
+export type restoreWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type restoreWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type restoreWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type restoreWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type restoreWorkflowReportResponseSuccess = restoreWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type restoreWorkflowReportResponseError = (
+  | restoreWorkflowReportResponse400
+  | restoreWorkflowReportResponse404
+  | restoreWorkflowReportResponse409
+  | restoreWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type restoreWorkflowReportResponse =
+  restoreWorkflowReportResponseSuccess | restoreWorkflowReportResponseError;
+
+export const getRestoreWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/restore`;
+};
+
+export const restoreWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreWorkflowReportResponse>(getRestoreWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type resolveWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type resolveWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type resolveWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type resolveWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type resolveWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type resolveWorkflowReportResponseSuccess = resolveWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type resolveWorkflowReportResponseError = (
+  | resolveWorkflowReportResponse400
+  | resolveWorkflowReportResponse404
+  | resolveWorkflowReportResponse409
+  | resolveWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type resolveWorkflowReportResponse =
+  resolveWorkflowReportResponseSuccess | resolveWorkflowReportResponseError;
+
+export const getResolveWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/resolve`;
+};
+
+export const resolveWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<resolveWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<resolveWorkflowReportResponse>(getResolveWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type removeWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type removeWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type removeWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type removeWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type removeWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type removeWorkflowReportResponseSuccess = removeWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type removeWorkflowReportResponseError = (
+  | removeWorkflowReportResponse400
+  | removeWorkflowReportResponse404
+  | removeWorkflowReportResponse409
+  | removeWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type removeWorkflowReportResponse =
+  removeWorkflowReportResponseSuccess | removeWorkflowReportResponseError;
+
+export const getRemoveWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/remove`;
+};
+
+export const removeWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<removeWorkflowReportResponse>(getRemoveWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type hideWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type hideWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type hideWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type hideWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type hideWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type hideWorkflowReportResponseSuccess = hideWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type hideWorkflowReportResponseError = (
+  | hideWorkflowReportResponse400
+  | hideWorkflowReportResponse404
+  | hideWorkflowReportResponse409
+  | hideWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type hideWorkflowReportResponse =
+  hideWorkflowReportResponseSuccess | hideWorkflowReportResponseError;
+
+export const getHideWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/hide`;
+};
+
+export const hideWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<hideWorkflowReportResponse>(getHideWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type dismissWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type dismissWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type dismissWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type dismissWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type dismissWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type dismissWorkflowReportResponseSuccess = dismissWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type dismissWorkflowReportResponseError = (
+  | dismissWorkflowReportResponse400
+  | dismissWorkflowReportResponse404
+  | dismissWorkflowReportResponse409
+  | dismissWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type dismissWorkflowReportResponse =
+  dismissWorkflowReportResponseSuccess | dismissWorkflowReportResponseError;
+
+export const getDismissWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}/dismiss`;
+};
+
+export const dismissWorkflowReport = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<dismissWorkflowReportResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<dismissWorkflowReportResponse>(getDismissWorkflowReportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type getVatRateTimelineResponse200 = {
+  data: VatRateTimelineResponse;
+  status: 200;
+};
+
+export type getVatRateTimelineResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getVatRateTimelineResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getVatRateTimelineResponseSuccess = getVatRateTimelineResponse200 & {
+  headers: Headers;
+};
+export type getVatRateTimelineResponseError = (
+  getVatRateTimelineResponse400 | getVatRateTimelineResponse403
+) & {
+  headers: Headers;
+};
+
+export type getVatRateTimelineResponse =
+  getVatRateTimelineResponseSuccess | getVatRateTimelineResponseError;
+
+export const getGetVatRateTimelineUrl = (params?: GetVatRateTimelineParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/vat-rates?${stringifiedParams}`
+    : `/api/v1/admin/vat-rates`;
+};
+
+export const getVatRateTimeline = async (
+  params?: GetVatRateTimelineParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getVatRateTimelineResponse> => {
+  return customFetch<getVatRateTimelineResponse>(getGetVatRateTimelineUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type publishVatRateResponse200 = {
+  data: VatRatePublishedResponse;
+  status: 200;
+};
+
+export type publishVatRateResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type publishVatRateResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type publishVatRateResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type publishVatRateResponseSuccess = publishVatRateResponse200 & {
+  headers: Headers;
+};
+export type publishVatRateResponseError = (
+  publishVatRateResponse400 | publishVatRateResponse403 | publishVatRateResponse409
+) & {
+  headers: Headers;
+};
+
+export type publishVatRateResponse = publishVatRateResponseSuccess | publishVatRateResponseError;
+
+export const getPublishVatRateUrl = () => {
+  return `/api/v1/admin/vat-rates`;
+};
+
+export const publishVatRate = async (
+  publishVatRateRequest: PublishVatRateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<publishVatRateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<publishVatRateResponse>(getPublishVatRateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publishVatRateRequest),
+  });
+};
+
+export type createAdminTrendTagResponse201 = {
+  data: AdminTrendTag;
+  status: 201;
+};
+
+export type createAdminTrendTagResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminTrendTagResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminTrendTagResponseSuccess = createAdminTrendTagResponse201 & {
+  headers: Headers;
+};
+export type createAdminTrendTagResponseError = (
+  createAdminTrendTagResponse400 | createAdminTrendTagResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminTrendTagResponse =
+  createAdminTrendTagResponseSuccess | createAdminTrendTagResponseError;
+
+export const getCreateAdminTrendTagUrl = () => {
+  return `/api/v1/admin/trend/taxonomy/tags`;
+};
+
+export const createAdminTrendTag = async (
+  adminTrendTagCreateRequest: AdminTrendTagCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminTrendTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminTrendTagResponse>(getCreateAdminTrendTagUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendTagCreateRequest),
+  });
+};
+
+export type createAdminTrendCategoryResponse201 = {
+  data: AdminTrendCategory;
+  status: 201;
+};
+
+export type createAdminTrendCategoryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminTrendCategoryResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminTrendCategoryResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createAdminTrendCategoryResponseSuccess = createAdminTrendCategoryResponse201 & {
+  headers: Headers;
+};
+export type createAdminTrendCategoryResponseError = (
+  | createAdminTrendCategoryResponse400
+  | createAdminTrendCategoryResponse409
+  | createAdminTrendCategoryResponse422
+) & {
+  headers: Headers;
+};
+
+export type createAdminTrendCategoryResponse =
+  createAdminTrendCategoryResponseSuccess | createAdminTrendCategoryResponseError;
+
+export const getCreateAdminTrendCategoryUrl = () => {
+  return `/api/v1/admin/trend/taxonomy/categories`;
+};
+
+export const createAdminTrendCategory = async (
+  adminTrendCategoryCreateRequest: AdminTrendCategoryCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminTrendCategoryResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminTrendCategoryResponse>(getCreateAdminTrendCategoryUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendCategoryCreateRequest),
+  });
+};
+
+export type replyToAdminSupportRequestResponse201 = {
+  data: AdminSupportRequestDetail;
+  status: 201;
+};
+
+export type replyToAdminSupportRequestResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type replyToAdminSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type replyToAdminSupportRequestResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type replyToAdminSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type replyToAdminSupportRequestResponseSuccess = replyToAdminSupportRequestResponse201 & {
+  headers: Headers;
+};
+export type replyToAdminSupportRequestResponseError = (
+  | replyToAdminSupportRequestResponse400
+  | replyToAdminSupportRequestResponse404
+  | replyToAdminSupportRequestResponse409
+  | replyToAdminSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type replyToAdminSupportRequestResponse =
+  replyToAdminSupportRequestResponseSuccess | replyToAdminSupportRequestResponseError;
+
+export const getReplyToAdminSupportRequestUrl = (number: number) => {
+  return `/api/v1/admin/support/requests/${number}/messages`;
+};
+
+export const replyToAdminSupportRequest = async (
+  number: number,
+  adminSupportRequestReply: AdminSupportRequestReply,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<replyToAdminSupportRequestResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<replyToAdminSupportRequestResponse>(getReplyToAdminSupportRequestUrl(number), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportRequestReply),
+  });
+};
+
+export type bulkAssignAdminSupportRequestsResponse200 = {
+  data: AdminSupportBulkAssignResult;
+  status: 200;
+};
+
+export type bulkAssignAdminSupportRequestsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type bulkAssignAdminSupportRequestsResponseSuccess =
+  bulkAssignAdminSupportRequestsResponse200 & {
+    headers: Headers;
+  };
+export type bulkAssignAdminSupportRequestsResponseError =
+  bulkAssignAdminSupportRequestsResponse400 & {
+    headers: Headers;
+  };
+
+export type bulkAssignAdminSupportRequestsResponse =
+  bulkAssignAdminSupportRequestsResponseSuccess | bulkAssignAdminSupportRequestsResponseError;
+
+export const getBulkAssignAdminSupportRequestsUrl = () => {
+  return `/api/v1/admin/support/requests/bulk-assign`;
+};
+
+export const bulkAssignAdminSupportRequests = async (
+  adminSupportBulkAssign: AdminSupportBulkAssign,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<bulkAssignAdminSupportRequestsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<bulkAssignAdminSupportRequestsResponse>(
+    getBulkAssignAdminSupportRequestsUrl(),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(adminSupportBulkAssign),
+    },
+  );
+};
+
+export type listAdminSupportKbGroupsResponse200 = {
+  data: AdminSupportKbGroup[];
+  status: 200;
+};
+
+export type listAdminSupportKbGroupsResponseSuccess = listAdminSupportKbGroupsResponse200 & {
+  headers: Headers;
+};
+export type listAdminSupportKbGroupsResponse = listAdminSupportKbGroupsResponseSuccess;
+
+export const getListAdminSupportKbGroupsUrl = () => {
+  return `/api/v1/admin/support/kb/groups`;
+};
+
+export const listAdminSupportKbGroups = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSupportKbGroupsResponse> => {
+  return customFetch<listAdminSupportKbGroupsResponse>(getListAdminSupportKbGroupsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAdminSupportKbGroupResponse201 = {
+  data: AdminSupportKbGroup;
+  status: 201;
+};
+
+export type createAdminSupportKbGroupResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminSupportKbGroupResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminSupportKbGroupResponseSuccess = createAdminSupportKbGroupResponse201 & {
+  headers: Headers;
+};
+export type createAdminSupportKbGroupResponseError = (
+  createAdminSupportKbGroupResponse400 | createAdminSupportKbGroupResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminSupportKbGroupResponse =
+  createAdminSupportKbGroupResponseSuccess | createAdminSupportKbGroupResponseError;
+
+export const getCreateAdminSupportKbGroupUrl = () => {
+  return `/api/v1/admin/support/kb/groups`;
+};
+
+export const createAdminSupportKbGroup = async (
+  adminSupportKbGroupRequest: AdminSupportKbGroupRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminSupportKbGroupResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminSupportKbGroupResponse>(getCreateAdminSupportKbGroupUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportKbGroupRequest),
+  });
+};
+
+export type listAdminSupportKbArticlesResponse200 = {
+  data: AdminSupportKbArticleList;
+  status: 200;
+};
+
+export type listAdminSupportKbArticlesResponseSuccess = listAdminSupportKbArticlesResponse200 & {
+  headers: Headers;
+};
+export type listAdminSupportKbArticlesResponse = listAdminSupportKbArticlesResponseSuccess;
+
+export const getListAdminSupportKbArticlesUrl = () => {
+  return `/api/v1/admin/support/kb/articles`;
+};
+
+export const listAdminSupportKbArticles = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSupportKbArticlesResponse> => {
+  return customFetch<listAdminSupportKbArticlesResponse>(getListAdminSupportKbArticlesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAdminSupportKbArticleResponse201 = {
+  data: AdminSupportKbArticle;
+  status: 201;
+};
+
+export type createAdminSupportKbArticleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createAdminSupportKbArticleResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminSupportKbArticleResponseSuccess = createAdminSupportKbArticleResponse201 & {
+  headers: Headers;
+};
+export type createAdminSupportKbArticleResponseError = (
+  | createAdminSupportKbArticleResponse400
+  | createAdminSupportKbArticleResponse404
+  | createAdminSupportKbArticleResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminSupportKbArticleResponse =
+  createAdminSupportKbArticleResponseSuccess | createAdminSupportKbArticleResponseError;
+
+export const getCreateAdminSupportKbArticleUrl = () => {
+  return `/api/v1/admin/support/kb/articles`;
+};
+
+export const createAdminSupportKbArticle = async (
+  adminSupportKbArticleRequest: AdminSupportKbArticleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminSupportKbArticleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminSupportKbArticleResponse>(getCreateAdminSupportKbArticleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminSupportKbArticleRequest),
+  });
+};
+
+export type publishAdminSupportKbArticleResponse200 = {
+  data: AdminSupportKbArticle;
+  status: 200;
+};
+
+export type publishAdminSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type publishAdminSupportKbArticleResponseSuccess =
+  publishAdminSupportKbArticleResponse200 & {
+    headers: Headers;
+  };
+export type publishAdminSupportKbArticleResponseError = publishAdminSupportKbArticleResponse404 & {
+  headers: Headers;
+};
+
+export type publishAdminSupportKbArticleResponse =
+  publishAdminSupportKbArticleResponseSuccess | publishAdminSupportKbArticleResponseError;
+
+export const getPublishAdminSupportKbArticleUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/articles/${id}/publish`;
+};
+
+export const publishAdminSupportKbArticle = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<publishAdminSupportKbArticleResponse> => {
+  return customFetch<publishAdminSupportKbArticleResponse>(getPublishAdminSupportKbArticleUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type archiveAdminSupportKbArticleResponse200 = {
+  data: AdminSupportKbArticle;
+  status: 200;
+};
+
+export type archiveAdminSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type archiveAdminSupportKbArticleResponseSuccess =
+  archiveAdminSupportKbArticleResponse200 & {
+    headers: Headers;
+  };
+export type archiveAdminSupportKbArticleResponseError = archiveAdminSupportKbArticleResponse404 & {
+  headers: Headers;
+};
+
+export type archiveAdminSupportKbArticleResponse =
+  archiveAdminSupportKbArticleResponseSuccess | archiveAdminSupportKbArticleResponseError;
+
+export const getArchiveAdminSupportKbArticleUrl = (id: string) => {
+  return `/api/v1/admin/support/kb/articles/${id}/archive`;
+};
+
+export const archiveAdminSupportKbArticle = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<archiveAdminSupportKbArticleResponse> => {
+  return customFetch<archiveAdminSupportKbArticleResponse>(getArchiveAdminSupportKbArticleUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type cancelAdminRunResponse200 = {
+  data: AdminRunDetailResponse;
+  status: 200;
+};
+
+export type cancelAdminRunResponseSuccess = cancelAdminRunResponse200 & {
+  headers: Headers;
+};
+export type cancelAdminRunResponse = cancelAdminRunResponseSuccess;
+
+export const getCancelAdminRunUrl = (id: string) => {
+  return `/api/v1/admin/runs/${id}/cancel`;
+};
+
+export const cancelAdminRun = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelAdminRunResponse> => {
+  return customFetch<cancelAdminRunResponse>(getCancelAdminRunUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listAdminRolesResponse200 = {
+  data: RoleResponse[];
+  status: 200;
+};
+
+export type listAdminRolesResponseSuccess = listAdminRolesResponse200 & {
+  headers: Headers;
+};
+export type listAdminRolesResponse = listAdminRolesResponseSuccess;
+
+export const getListAdminRolesUrl = () => {
+  return `/api/v1/admin/roles`;
+};
+
+export const listAdminRoles = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminRolesResponse> => {
+  return customFetch<listAdminRolesResponse>(getListAdminRolesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAdminRoleResponse201 = {
+  data: RoleResponse;
+  status: 201;
+};
+
+export type createAdminRoleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminRoleResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminRoleResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type createAdminRoleResponseSuccess = createAdminRoleResponse201 & {
+  headers: Headers;
+};
+export type createAdminRoleResponseError = (
+  createAdminRoleResponse400 | createAdminRoleResponse409 | createAdminRoleResponse422
+) & {
+  headers: Headers;
+};
+
+export type createAdminRoleResponse = createAdminRoleResponseSuccess | createAdminRoleResponseError;
+
+export const getCreateAdminRoleUrl = () => {
+  return `/api/v1/admin/roles`;
+};
+
+export const createAdminRole = async (
+  createRoleRequest: CreateRoleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminRoleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminRoleResponse>(getCreateAdminRoleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createRoleRequest),
+  });
+};
+
+export type restoreWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type restoreWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type restoreWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type restoreWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type restoreWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type restoreWorkflowResponseSuccess = restoreWorkflowResponse200 & {
+  headers: Headers;
+};
+export type restoreWorkflowResponseError = (
+  | restoreWorkflowResponse400
+  | restoreWorkflowResponse404
+  | restoreWorkflowResponse409
+  | restoreWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type restoreWorkflowResponse = restoreWorkflowResponseSuccess | restoreWorkflowResponseError;
+
+export const getRestoreWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/restore`;
+};
+
+export const restoreWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<restoreWorkflowResponse>(getRestoreWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type removeWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type removeWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type removeWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type removeWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type removeWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type removeWorkflowResponseSuccess = removeWorkflowResponse200 & {
+  headers: Headers;
+};
+export type removeWorkflowResponseError = (
+  | removeWorkflowResponse400
+  | removeWorkflowResponse404
+  | removeWorkflowResponse409
+  | removeWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type removeWorkflowResponse = removeWorkflowResponseSuccess | removeWorkflowResponseError;
+
+export const getRemoveWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/remove`;
+};
+
+export const removeWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<removeWorkflowResponse>(getRemoveWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type hideWorkflowResponse200 = {
+  data: ModerationOutcomeResponse;
+  status: 200;
+};
+
+export type hideWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type hideWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type hideWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type hideWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type hideWorkflowResponseSuccess = hideWorkflowResponse200 & {
+  headers: Headers;
+};
+export type hideWorkflowResponseError = (
+  | hideWorkflowResponse400
+  | hideWorkflowResponse404
+  | hideWorkflowResponse409
+  | hideWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type hideWorkflowResponse = hideWorkflowResponseSuccess | hideWorkflowResponseError;
+
+export const getHideWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/hide`;
+};
+
+export const hideWorkflow = async (
+  id: string,
+  moderationRequest?: ModerationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<hideWorkflowResponse>(getHideWorkflowUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(moderationRequest),
+  });
+};
+
+export type listContentMediaResponse200 = {
+  data: PageViewContentMediaItem;
+  status: 200;
+};
+
+export type listContentMediaResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listContentMediaResponseSuccess = listContentMediaResponse200 & {
+  headers: Headers;
+};
+export type listContentMediaResponseError = listContentMediaResponse400 & {
+  headers: Headers;
+};
+
+export type listContentMediaResponse =
+  listContentMediaResponseSuccess | listContentMediaResponseError;
+
+export const getListContentMediaUrl = (params?: ListContentMediaParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/content/media?${stringifiedParams}`
+    : `/api/v1/admin/content/media`;
+};
+
+export const listContentMedia = async (
+  params?: ListContentMediaParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listContentMediaResponse> => {
+  return customFetch<listContentMediaResponse>(getListContentMediaUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type registerContentMediaResponse201 = {
+  data: ContentMediaItem;
+  status: 201;
+};
+
+export type registerContentMediaResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type registerContentMediaResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type registerContentMediaResponseSuccess = registerContentMediaResponse201 & {
+  headers: Headers;
+};
+export type registerContentMediaResponseError = (
+  registerContentMediaResponse400 | registerContentMediaResponse503
+) & {
+  headers: Headers;
+};
+
+export type registerContentMediaResponse =
+  registerContentMediaResponseSuccess | registerContentMediaResponseError;
+
+export const getRegisterContentMediaUrl = () => {
+  return `/api/v1/admin/content/media`;
+};
+
+export const registerContentMedia = async (
+  registerContentMediaRequest: RegisterContentMediaRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<registerContentMediaResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<registerContentMediaResponse>(getRegisterContentMediaUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registerContentMediaRequest),
+  });
+};
+
+export type requestContentMediaUploadResponse201 = {
+  data: UploadGrant;
+  status: 201;
+};
+
+export type requestContentMediaUploadResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type requestContentMediaUploadResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type requestContentMediaUploadResponseSuccess = requestContentMediaUploadResponse201 & {
+  headers: Headers;
+};
+export type requestContentMediaUploadResponseError = (
+  requestContentMediaUploadResponse400 | requestContentMediaUploadResponse503
+) & {
+  headers: Headers;
+};
+
+export type requestContentMediaUploadResponse =
+  requestContentMediaUploadResponseSuccess | requestContentMediaUploadResponseError;
+
+export const getRequestContentMediaUploadUrl = () => {
+  return `/api/v1/admin/content/media/uploads`;
+};
+
+export const requestContentMediaUpload = async (
+  contentMediaUploadRequest: ContentMediaUploadRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<requestContentMediaUploadResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<requestContentMediaUploadResponse>(getRequestContentMediaUploadUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(contentMediaUploadRequest),
+  });
+};
+
+export type publishContentDocumentResponse200 = {
+  data: ContentDocumentPublication;
+  status: 200;
+};
+
+export type publishContentDocumentResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type publishContentDocumentResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type publishContentDocumentResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type publishContentDocumentResponseSuccess = publishContentDocumentResponse200 & {
+  headers: Headers;
+};
+export type publishContentDocumentResponseError = (
+  | publishContentDocumentResponse404
+  | publishContentDocumentResponse409
+  | publishContentDocumentResponse422
+) & {
+  headers: Headers;
+};
+
+export type publishContentDocumentResponse =
+  publishContentDocumentResponseSuccess | publishContentDocumentResponseError;
+
+export const getPublishContentDocumentUrl = (slug: string) => {
+  return `/api/v1/admin/content/documents/${slug}/publish`;
+};
+
+export const publishContentDocument = async (
+  slug: string,
+  publishContentDocumentRequest: PublishContentDocumentRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<publishContentDocumentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<publishContentDocumentResponse>(getPublishContentDocumentUrl(slug), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publishContentDocumentRequest),
+  });
+};
+
+export type testAdminAiProviderResponse200 = {
+  data: ProbeResult;
+  status: 200;
+};
+
+export type testAdminAiProviderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type testAdminAiProviderResponseSuccess = testAdminAiProviderResponse200 & {
+  headers: Headers;
+};
+export type testAdminAiProviderResponseError = testAdminAiProviderResponse404 & {
+  headers: Headers;
+};
+
+export type testAdminAiProviderResponse =
+  testAdminAiProviderResponseSuccess | testAdminAiProviderResponseError;
+
+export const getTestAdminAiProviderUrl = (providerKey: string) => {
+  return `/api/v1/admin/ai/providers/${providerKey}/test`;
+};
+
+export const testAdminAiProvider = async (
+  providerKey: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<testAdminAiProviderResponse> => {
+  return customFetch<testAdminAiProviderResponse>(getTestAdminAiProviderUrl(providerKey), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listAdminAiModelsResponse200 = {
+  data: PageViewAiModel;
+  status: 200;
+};
+
+export type listAdminAiModelsResponseSuccess = listAdminAiModelsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiModelsResponse = listAdminAiModelsResponseSuccess;
+
+export const getListAdminAiModelsUrl = (params?: ListAdminAiModelsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/models?${stringifiedParams}`
+    : `/api/v1/admin/ai/models`;
+};
+
+export const listAdminAiModels = async (
+  params?: ListAdminAiModelsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiModelsResponse> => {
+  return customFetch<listAdminAiModelsResponse>(getListAdminAiModelsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type createAdminAiModelResponse201 = {
+  data: AiModel;
+  status: 201;
+};
+
+export type createAdminAiModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminAiModelResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminAiModelResponseSuccess = createAdminAiModelResponse201 & {
+  headers: Headers;
+};
+export type createAdminAiModelResponseError = (
+  createAdminAiModelResponse400 | createAdminAiModelResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminAiModelResponse =
+  createAdminAiModelResponseSuccess | createAdminAiModelResponseError;
+
+export const getCreateAdminAiModelUrl = () => {
+  return `/api/v1/admin/ai/models`;
+};
+
+export const createAdminAiModel = async (
+  aiModelRequest: AiModelRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminAiModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminAiModelResponse>(getCreateAdminAiModelUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(aiModelRequest),
+  });
+};
+
+export type testAdminAiModelResponse200 = {
+  data: ProbeResult;
+  status: 200;
+};
+
+export type testAdminAiModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type testAdminAiModelResponseSuccess = testAdminAiModelResponse200 & {
+  headers: Headers;
+};
+export type testAdminAiModelResponseError = testAdminAiModelResponse404 & {
+  headers: Headers;
+};
+
+export type testAdminAiModelResponse =
+  testAdminAiModelResponseSuccess | testAdminAiModelResponseError;
+
+export const getTestAdminAiModelUrl = (modelKey: string) => {
+  return `/api/v1/admin/ai/models/${modelKey}/test`;
+};
+
+export const testAdminAiModel = async (
+  modelKey: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<testAdminAiModelResponse> => {
+  return customFetch<testAdminAiModelResponse>(getTestAdminAiModelUrl(modelKey), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type listAdminAiCatalogModelsResponse200 = {
+  data: PageViewCatalogModel;
+  status: 200;
+};
+
+export type listAdminAiCatalogModelsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listAdminAiCatalogModelsResponseSuccess = listAdminAiCatalogModelsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiCatalogModelsResponseError = listAdminAiCatalogModelsResponse404 & {
+  headers: Headers;
+};
+
+export type listAdminAiCatalogModelsResponse =
+  listAdminAiCatalogModelsResponseSuccess | listAdminAiCatalogModelsResponseError;
+
+export const getListAdminAiCatalogModelsUrl = (
+  capability: string,
+  params?: ListAdminAiCatalogModelsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/ai/capabilities/${capability}/models?${stringifiedParams}`
+    : `/api/v1/admin/ai/capabilities/${capability}/models`;
+};
+
+export const listAdminAiCatalogModels = async (
+  capability: string,
+  params?: ListAdminAiCatalogModelsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiCatalogModelsResponse> => {
+  return customFetch<listAdminAiCatalogModelsResponse>(
+    getListAdminAiCatalogModelsUrl(capability, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type createAdminAiCatalogModelResponse201 = {
+  data: CatalogModel;
+  status: 201;
+};
+
+export type createAdminAiCatalogModelResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type createAdminAiCatalogModelResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type createAdminAiCatalogModelResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type createAdminAiCatalogModelResponseSuccess = createAdminAiCatalogModelResponse201 & {
+  headers: Headers;
+};
+export type createAdminAiCatalogModelResponseError = (
+  | createAdminAiCatalogModelResponse400
+  | createAdminAiCatalogModelResponse404
+  | createAdminAiCatalogModelResponse409
+) & {
+  headers: Headers;
+};
+
+export type createAdminAiCatalogModelResponse =
+  createAdminAiCatalogModelResponseSuccess | createAdminAiCatalogModelResponseError;
+
+export const getCreateAdminAiCatalogModelUrl = (capability: string) => {
+  return `/api/v1/admin/ai/capabilities/${capability}/models`;
+};
+
+export const createAdminAiCatalogModel = async (
+  capability: string,
+  catalogModelCreateRequest: CatalogModelCreateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createAdminAiCatalogModelResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<createAdminAiCatalogModelResponse>(
+    getCreateAdminAiCatalogModelUrl(capability),
+    {
+      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+      body: JSON.stringify(catalogModelCreateRequest),
+    },
+  );
+};
+
+export type deactivateAdminAccountResponse200 = {
+  data: AdminAccountResponse;
+  status: 200;
+};
+
+export type deactivateAdminAccountResponseSuccess = deactivateAdminAccountResponse200 & {
+  headers: Headers;
+};
+export type deactivateAdminAccountResponse = deactivateAdminAccountResponseSuccess;
+
+export const getDeactivateAdminAccountUrl = (id: string) => {
+  return `/api/v1/admin/accounts/${id}/deactivate`;
+};
+
+export const deactivateAdminAccount = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deactivateAdminAccountResponse> => {
+  return customFetch<deactivateAdminAccountResponse>(getDeactivateAdminAccountUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type activateAdminAccountResponse200 = {
+  data: AdminAccountResponse;
+  status: 200;
+};
+
+export type activateAdminAccountResponseSuccess = activateAdminAccountResponse200 & {
+  headers: Headers;
+};
+export type activateAdminAccountResponse = activateAdminAccountResponseSuccess;
+
+export const getActivateAdminAccountUrl = (id: string) => {
+  return `/api/v1/admin/accounts/${id}/activate`;
+};
+
+export const activateAdminAccount = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<activateAdminAccountResponse> => {
+  return customFetch<activateAdminAccountResponse>(getActivateAdminAccountUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type startAdVideoRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type startAdVideoRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type startAdVideoRunResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type startAdVideoRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type startAdVideoRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type startAdVideoRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type startAdVideoRunResponseSuccess = startAdVideoRunResponse200 & {
+  headers: Headers;
+};
+export type startAdVideoRunResponseError = (
+  | startAdVideoRunResponse400
+  | startAdVideoRunResponse403
+  | startAdVideoRunResponse409
+  | startAdVideoRunResponse422
+  | startAdVideoRunResponse429
+) & {
+  headers: Headers;
+};
+
+export type startAdVideoRunResponse = startAdVideoRunResponseSuccess | startAdVideoRunResponseError;
+
+export const getStartAdVideoRunUrl = () => {
+  return `/api/v1/ad-videos/runs`;
+};
+
+export const startAdVideoRun = async (
+  adVideoRunRequest: AdVideoRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startAdVideoRunResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<startAdVideoRunResponse>(getStartAdVideoRunUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adVideoRunRequest),
+  });
+};
+
+export type reopenAdVideoScriptResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type reopenAdVideoScriptResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type reopenAdVideoScriptResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type reopenAdVideoScriptResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type reopenAdVideoScriptResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type reopenAdVideoScriptResponseSuccess = reopenAdVideoScriptResponse200 & {
+  headers: Headers;
+};
+export type reopenAdVideoScriptResponseError = (
+  | reopenAdVideoScriptResponse400
+  | reopenAdVideoScriptResponse409
+  | reopenAdVideoScriptResponse422
+  | reopenAdVideoScriptResponse429
+) & {
+  headers: Headers;
+};
+
+export type reopenAdVideoScriptResponse =
+  reopenAdVideoScriptResponseSuccess | reopenAdVideoScriptResponseError;
+
+export const getReopenAdVideoScriptUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/script/reopen`;
+};
+
+export const reopenAdVideoScript = async (
+  runId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reopenAdVideoScriptResponse> => {
+  return customFetch<reopenAdVideoScriptResponse>(getReopenAdVideoScriptUrl(runId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type redoAdVideoStepsResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type redoAdVideoStepsResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type redoAdVideoStepsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type redoAdVideoStepsResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type redoAdVideoStepsResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type redoAdVideoStepsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type redoAdVideoStepsResponseSuccess = redoAdVideoStepsResponse200 & {
+  headers: Headers;
+};
+export type redoAdVideoStepsResponseError = (
+  | redoAdVideoStepsResponse400
+  | redoAdVideoStepsResponse403
+  | redoAdVideoStepsResponse409
+  | redoAdVideoStepsResponse422
+  | redoAdVideoStepsResponse429
+) & {
+  headers: Headers;
+};
+
+export type redoAdVideoStepsResponse =
+  redoAdVideoStepsResponseSuccess | redoAdVideoStepsResponseError;
+
+export const getRedoAdVideoStepsUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/redo`;
+};
+
+export const redoAdVideoSteps = async (
+  runId: string,
+  redoAdVideoRequest: RedoAdVideoRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<redoAdVideoStepsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<redoAdVideoStepsResponse>(getRedoAdVideoStepsUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(redoAdVideoRequest),
+  });
+};
+
+export type regenerateKeyframeResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type regenerateKeyframeResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type regenerateKeyframeResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type regenerateKeyframeResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type regenerateKeyframeResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type regenerateKeyframeResponseSuccess = regenerateKeyframeResponse200 & {
+  headers: Headers;
+};
+export type regenerateKeyframeResponseError = (
+  | regenerateKeyframeResponse400
+  | regenerateKeyframeResponse409
+  | regenerateKeyframeResponse422
+  | regenerateKeyframeResponse429
+) & {
+  headers: Headers;
+};
+
+export type regenerateKeyframeResponse =
+  regenerateKeyframeResponseSuccess | regenerateKeyframeResponseError;
+
+export const getRegenerateKeyframeUrl = (runId: string) => {
+  return `/api/v1/ad-videos/runs/${runId}/keyframes/regenerate`;
+};
+
+export const regenerateKeyframe = async (
+  runId: string,
+  regenerateKeyframeRequest?: RegenerateKeyframeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<regenerateKeyframeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<regenerateKeyframeResponse>(getRegenerateKeyframeUrl(runId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(regenerateKeyframeRequest),
+  });
+};
+
+export type checkAdVideoInputsResponse200 = {
+  data: Result;
+  status: 200;
+};
+
+export type checkAdVideoInputsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type checkAdVideoInputsResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type checkAdVideoInputsResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type checkAdVideoInputsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type checkAdVideoInputsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type checkAdVideoInputsResponseSuccess = checkAdVideoInputsResponse200 & {
+  headers: Headers;
+};
+export type checkAdVideoInputsResponseError = (
+  | checkAdVideoInputsResponse400
+  | checkAdVideoInputsResponse409
+  | checkAdVideoInputsResponse422
+  | checkAdVideoInputsResponse429
+  | checkAdVideoInputsResponse503
+) & {
+  headers: Headers;
+};
+
+export type checkAdVideoInputsResponse =
+  checkAdVideoInputsResponseSuccess | checkAdVideoInputsResponseError;
+
+export const getCheckAdVideoInputsUrl = () => {
+  return `/api/v1/ad-videos/input-checks`;
+};
+
+export const checkAdVideoInputs = async (
+  adVideoRunRequest: AdVideoRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<checkAdVideoInputsResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<checkAdVideoInputsResponse>(getCheckAdVideoInputsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adVideoRunRequest),
+  });
 };
 
 export type getWorkflowResponse200 = {
@@ -843,28 +22277,3896 @@ export type getWorkflowResponse200 = {
   status: 200;
 };
 
+export type getWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowResponse410 = {
+  data: ProblemDetail;
+  status: 410;
+};
+
 export type getWorkflowResponseSuccess = getWorkflowResponse200 & {
   headers: Headers;
 };
-export type getWorkflowResponse = getWorkflowResponseSuccess;
+export type getWorkflowResponseError = (getWorkflowResponse404 | getWorkflowResponse410) & {
+  headers: Headers;
+};
 
-export const getGetWorkflowUrl = (id: string) => {
-  return `/api/v1/workflows/${id}`;
+export type getWorkflowResponse = getWorkflowResponseSuccess | getWorkflowResponseError;
+
+export const getGetWorkflowUrl = (id: string, params?: GetWorkflowParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}?${stringifiedParams}`
+    : `/api/v1/workflows/${id}`;
 };
 
 export const getWorkflow = async (
   id: string,
-  options?: RequestInit,
+  params?: GetWorkflowParams,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<getWorkflowResponse> => {
-  const res = await fetch(getGetWorkflowUrl(id), {
+  return customFetch<getWorkflowResponse>(getGetWorkflowUrl(id, params), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type deleteWorkflowResponse204 = {
+  data: void;
+  status: 204;
+};
 
-  const data: getWorkflowResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as getWorkflowResponse;
+export type deleteWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type deleteWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type deleteWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type deleteWorkflowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteWorkflowResponseSuccess = deleteWorkflowResponse204 & {
+  headers: Headers;
+};
+export type deleteWorkflowResponseError = (
+  | deleteWorkflowResponse400
+  | deleteWorkflowResponse403
+  | deleteWorkflowResponse404
+  | deleteWorkflowResponse422
+  | deleteWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkflowResponse = deleteWorkflowResponseSuccess | deleteWorkflowResponseError;
+
+export const getDeleteWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}`;
+};
+
+export const deleteWorkflow = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteWorkflowResponse> => {
+  return customFetch<deleteWorkflowResponse>(getDeleteWorkflowUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateWorkflowResponse200 = {
+  data: WorkflowResponse;
+  status: 200;
+};
+
+export type updateWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateWorkflowResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type updateWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateWorkflowResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type updateWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateWorkflowResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type updateWorkflowResponseSuccess = updateWorkflowResponse200 & {
+  headers: Headers;
+};
+export type updateWorkflowResponseError = (
+  | updateWorkflowResponse400
+  | updateWorkflowResponse403
+  | updateWorkflowResponse404
+  | updateWorkflowResponse409
+  | updateWorkflowResponse422
+  | updateWorkflowResponse429
+) & {
+  headers: Headers;
+};
+
+export type updateWorkflowResponse = updateWorkflowResponseSuccess | updateWorkflowResponseError;
+
+export const getUpdateWorkflowUrl = (id: string) => {
+  return `/api/v1/workflows/${id}`;
+};
+
+export const updateWorkflow = async (
+  id: string,
+  updateWorkflowRequest: UpdateWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateWorkflowResponse>(getUpdateWorkflowUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateWorkflowRequest),
+  });
+};
+
+export type setWorkflowVisibilityResponse200 = {
+  data: ShareSettingsResponse;
+  status: 200;
+};
+
+export type setWorkflowVisibilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setWorkflowVisibilityResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setWorkflowVisibilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setWorkflowVisibilityResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type setWorkflowVisibilityResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setWorkflowVisibilityResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setWorkflowVisibilityResponseSuccess = setWorkflowVisibilityResponse200 & {
+  headers: Headers;
+};
+export type setWorkflowVisibilityResponseError = (
+  | setWorkflowVisibilityResponse400
+  | setWorkflowVisibilityResponse403
+  | setWorkflowVisibilityResponse404
+  | setWorkflowVisibilityResponse409
+  | setWorkflowVisibilityResponse422
+  | setWorkflowVisibilityResponse429
+) & {
+  headers: Headers;
+};
+
+export type setWorkflowVisibilityResponse =
+  setWorkflowVisibilityResponseSuccess | setWorkflowVisibilityResponseError;
+
+export const getSetWorkflowVisibilityUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/visibility`;
+};
+
+export const setWorkflowVisibility = async (
+  id: string,
+  setVisibilityRequest: SetVisibilityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setWorkflowVisibilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setWorkflowVisibilityResponse>(getSetWorkflowVisibilityUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setVisibilityRequest),
+  });
+};
+
+export type getWorkflowVersionResponse200 = {
+  data: WorkflowVersionDetailResponse;
+  status: 200;
+};
+
+export type getWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowVersionResponseSuccess = getWorkflowVersionResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowVersionResponseError = getWorkflowVersionResponse404 & {
+  headers: Headers;
+};
+
+export type getWorkflowVersionResponse =
+  getWorkflowVersionResponseSuccess | getWorkflowVersionResponseError;
+
+export const getGetWorkflowVersionUrl = (id: string, version: number) => {
+  return `/api/v1/workflows/${id}/versions/${version}`;
+};
+
+export const getWorkflowVersion = async (
+  id: string,
+  version: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowVersionResponse> => {
+  return customFetch<getWorkflowVersionResponse>(getGetWorkflowVersionUrl(id, version), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type renameWorkflowVersionResponse200 = {
+  data: WorkflowVersionResponse;
+  status: 200;
+};
+
+export type renameWorkflowVersionResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type renameWorkflowVersionResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type renameWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type renameWorkflowVersionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type renameWorkflowVersionResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type renameWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type renameWorkflowVersionResponseSuccess = renameWorkflowVersionResponse200 & {
+  headers: Headers;
+};
+export type renameWorkflowVersionResponseError = (
+  | renameWorkflowVersionResponse400
+  | renameWorkflowVersionResponse403
+  | renameWorkflowVersionResponse404
+  | renameWorkflowVersionResponse409
+  | renameWorkflowVersionResponse422
+  | renameWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type renameWorkflowVersionResponse =
+  renameWorkflowVersionResponseSuccess | renameWorkflowVersionResponseError;
+
+export const getRenameWorkflowVersionUrl = (id: string, version: number) => {
+  return `/api/v1/workflows/${id}/versions/${version}`;
+};
+
+export const renameWorkflowVersion = async (
+  id: string,
+  version: number,
+  renameVersionRequest: RenameVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<renameWorkflowVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<renameWorkflowVersionResponse>(getRenameWorkflowVersionUrl(id, version), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(renameVersionRequest),
+  });
+};
+
+export type deleteWorkflowStepResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteWorkflowStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type deleteWorkflowStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type deleteWorkflowStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteWorkflowStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteWorkflowStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type deleteWorkflowStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteWorkflowStepResponseSuccess = deleteWorkflowStepResponse204 & {
+  headers: Headers;
+};
+export type deleteWorkflowStepResponseError = (
+  | deleteWorkflowStepResponse400
+  | deleteWorkflowStepResponse403
+  | deleteWorkflowStepResponse404
+  | deleteWorkflowStepResponse409
+  | deleteWorkflowStepResponse422
+  | deleteWorkflowStepResponse429
+) & {
+  headers: Headers;
+};
+
+export type deleteWorkflowStepResponse =
+  deleteWorkflowStepResponseSuccess | deleteWorkflowStepResponseError;
+
+export const getDeleteWorkflowStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/workflows/${id}/steps/${stepId}`;
+};
+
+export const deleteWorkflowStep = async (
+  id: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteWorkflowStepResponse> => {
+  return customFetch<deleteWorkflowStepResponse>(getDeleteWorkflowStepUrl(id, stepId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateStepResponse200 = {
+  data: WorkflowStepResponse;
+  status: 200;
+};
+
+export type updateStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateStepResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type updateStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateStepResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type updateStepResponseSuccess = updateStepResponse200 & {
+  headers: Headers;
+};
+export type updateStepResponseError = (
+  | updateStepResponse400
+  | updateStepResponse403
+  | updateStepResponse404
+  | updateStepResponse409
+  | updateStepResponse422
+  | updateStepResponse429
+) & {
+  headers: Headers;
+};
+
+export type updateStepResponse = updateStepResponseSuccess | updateStepResponseError;
+
+export const getUpdateStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/workflows/${id}/steps/${stepId}`;
+};
+
+export const updateStep = async (
+  id: string,
+  stepId: string,
+  updateStepRequest: UpdateStepRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateStepResponse>(getUpdateStepUrl(id, stepId), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateStepRequest),
+  });
+};
+
+export type setPublishedWorkflowVersionResponse200 = {
+  data: WorkflowResponse;
+  status: 200;
+};
+
+export type setPublishedWorkflowVersionResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type setPublishedWorkflowVersionResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setPublishedWorkflowVersionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setPublishedWorkflowVersionResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type setPublishedWorkflowVersionResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setPublishedWorkflowVersionResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type setPublishedWorkflowVersionResponseSuccess = setPublishedWorkflowVersionResponse200 & {
+  headers: Headers;
+};
+export type setPublishedWorkflowVersionResponseError = (
+  | setPublishedWorkflowVersionResponse400
+  | setPublishedWorkflowVersionResponse403
+  | setPublishedWorkflowVersionResponse404
+  | setPublishedWorkflowVersionResponse409
+  | setPublishedWorkflowVersionResponse422
+  | setPublishedWorkflowVersionResponse429
+) & {
+  headers: Headers;
+};
+
+export type setPublishedWorkflowVersionResponse =
+  setPublishedWorkflowVersionResponseSuccess | setPublishedWorkflowVersionResponseError;
+
+export const getSetPublishedWorkflowVersionUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/published-version`;
+};
+
+export const setPublishedWorkflowVersion = async (
+  id: string,
+  publishedVersionRequest?: PublishedVersionRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setPublishedWorkflowVersionResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setPublishedWorkflowVersionResponse>(getSetPublishedWorkflowVersionUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(publishedVersionRequest),
+  });
+};
+
+export type discardRunStepEditResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type discardRunStepEditResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type discardRunStepEditResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type discardRunStepEditResponseSuccess = discardRunStepEditResponse200 & {
+  headers: Headers;
+};
+export type discardRunStepEditResponseError = (
+  discardRunStepEditResponse404 | discardRunStepEditResponse429
+) & {
+  headers: Headers;
+};
+
+export type discardRunStepEditResponse =
+  discardRunStepEditResponseSuccess | discardRunStepEditResponseError;
+
+export const getDiscardRunStepEditUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit`;
+};
+
+export const discardRunStepEdit = async (
+  runId: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<discardRunStepEditResponse> => {
+  return customFetch<discardRunStepEditResponse>(getDiscardRunStepEditUrl(runId, stepId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type editRunStepOutputResponse200 = {
+  data: StepEditResponse;
+  status: 200;
+};
+
+export type editRunStepOutputResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type editRunStepOutputResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type editRunStepOutputResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type editRunStepOutputResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type editRunStepOutputResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type editRunStepOutputResponseSuccess = editRunStepOutputResponse200 & {
+  headers: Headers;
+};
+export type editRunStepOutputResponseError = (
+  | editRunStepOutputResponse400
+  | editRunStepOutputResponse404
+  | editRunStepOutputResponse409
+  | editRunStepOutputResponse422
+  | editRunStepOutputResponse429
+) & {
+  headers: Headers;
+};
+
+export type editRunStepOutputResponse =
+  editRunStepOutputResponseSuccess | editRunStepOutputResponseError;
+
+export const getEditRunStepOutputUrl = (runId: string, stepId: string) => {
+  return `/api/v1/runs/${runId}/steps/${stepId}/edit`;
+};
+
+export const editRunStepOutput = async (
+  runId: string,
+  stepId: string,
+  editStepOutputRequest: EditStepOutputRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<editRunStepOutputResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<editRunStepOutputResponse>(getEditRunStepOutputUrl(runId, stepId), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(editStepOutputRequest),
+  });
+};
+
+export type getRunResponse200 = {
+  data: RunResponse;
+  status: 200;
+};
+
+export type getRunResponseSuccess = getRunResponse200 & {
+  headers: Headers;
+};
+export type getRunResponse = getRunResponseSuccess;
+
+export const getGetRunUrl = (id: string) => {
+  return `/api/v1/runs/${id}`;
+};
+
+export const getRun = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunResponse> => {
+  return customFetch<getRunResponse>(getGetRunUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteRunResponse200 = {
+  data: void;
+  status: 200;
+};
+
+export type deleteRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type deleteRunResponseSuccess = deleteRunResponse200 & {
+  headers: Headers;
+};
+export type deleteRunResponseError = deleteRunResponse429 & {
+  headers: Headers;
+};
+
+export type deleteRunResponse = deleteRunResponseSuccess | deleteRunResponseError;
+
+export const getDeleteRunUrl = (id: string) => {
+  return `/api/v1/runs/${id}`;
+};
+
+export const deleteRun = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteRunResponse> => {
+  return customFetch<deleteRunResponse>(getDeleteRunUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateRunResponse200 = {
+  data: RunHistoryRowResponse;
+  status: 200;
+};
+
+export type updateRunResponse400 = {
+  data: IdempotencyKeyInvalidResponse;
+  status: 400;
+};
+
+export type updateRunResponse409 = {
+  data: IdempotencyInProgressResponse;
+  status: 409;
+};
+
+export type updateRunResponse422 = {
+  data: IdempotencyKeyReusedResponse;
+  status: 422;
+};
+
+export type updateRunResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type updateRunResponseSuccess = updateRunResponse200 & {
+  headers: Headers;
+};
+export type updateRunResponseError = (
+  updateRunResponse400 | updateRunResponse409 | updateRunResponse422 | updateRunResponse429
+) & {
+  headers: Headers;
+};
+
+export type updateRunResponse = updateRunResponseSuccess | updateRunResponseError;
+
+export const getUpdateRunUrl = (id: string) => {
+  return `/api/v1/runs/${id}`;
+};
+
+export const updateRun = async (
+  id: string,
+  updateRunRequest: UpdateRunRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateRunResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateRunResponse>(getUpdateRunUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateRunRequest),
+  });
+};
+
+export type getNotificationPreferencesResponse200 = {
+  data: NotificationPreferencesView;
+  status: 200;
+};
+
+export type getNotificationPreferencesResponseSuccess = getNotificationPreferencesResponse200 & {
+  headers: Headers;
+};
+export type getNotificationPreferencesResponse = getNotificationPreferencesResponseSuccess;
+
+export const getGetNotificationPreferencesUrl = () => {
+  return `/api/v1/notifications/preferences`;
+};
+
+export const getNotificationPreferences = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getNotificationPreferencesResponse> => {
+  return customFetch<getNotificationPreferencesResponse>(getGetNotificationPreferencesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type updateNotificationPreferencesResponse200 = {
+  data: NotificationPreferencesView;
+  status: 200;
+};
+
+export type updateNotificationPreferencesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateNotificationPreferencesResponseSuccess =
+  updateNotificationPreferencesResponse200 & {
+    headers: Headers;
+  };
+export type updateNotificationPreferencesResponseError =
+  updateNotificationPreferencesResponse400 & {
+    headers: Headers;
+  };
+
+export type updateNotificationPreferencesResponse =
+  updateNotificationPreferencesResponseSuccess | updateNotificationPreferencesResponseError;
+
+export const getUpdateNotificationPreferencesUrl = () => {
+  return `/api/v1/notifications/preferences`;
+};
+
+export const updateNotificationPreferences = async (
+  patchBody?: PatchBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateNotificationPreferencesResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateNotificationPreferencesResponse>(getUpdateNotificationPreferencesUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(patchBody),
+  });
+};
+
+export type getEntityResponse200 = {
+  data: EntityResponse;
+  status: 200;
+};
+
+export type getEntityResponseSuccess = getEntityResponse200 & {
+  headers: Headers;
+};
+export type getEntityResponse = getEntityResponseSuccess;
+
+export const getGetEntityUrl = (id: string) => {
+  return `/api/v1/entities/${id}`;
+};
+
+export const getEntity = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getEntityResponse> => {
+  return customFetch<getEntityResponse>(getGetEntityUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteEntityResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteEntityResponseSuccess = deleteEntityResponse204 & {
+  headers: Headers;
+};
+export type deleteEntityResponse = deleteEntityResponseSuccess;
+
+export const getDeleteEntityUrl = (id: string) => {
+  return `/api/v1/entities/${id}`;
+};
+
+export const deleteEntity = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteEntityResponse> => {
+  return customFetch<deleteEntityResponse>(getDeleteEntityUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateEntityResponse200 = {
+  data: EntityResponse;
+  status: 200;
+};
+
+export type updateEntityResponseSuccess = updateEntityResponse200 & {
+  headers: Headers;
+};
+export type updateEntityResponse = updateEntityResponseSuccess;
+
+export const getUpdateEntityUrl = (id: string) => {
+  return `/api/v1/entities/${id}`;
+};
+
+export const updateEntity = async (
+  id: string,
+  updateEntityRequest: UpdateEntityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateEntityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateEntityResponse>(getUpdateEntityUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateEntityRequest),
+  });
+};
+
+export type getDriveItemResponse200 = {
+  data: DriveItemResponse;
+  status: 200;
+};
+
+export type getDriveItemResponseSuccess = getDriveItemResponse200 & {
+  headers: Headers;
+};
+export type getDriveItemResponse = getDriveItemResponseSuccess;
+
+export const getGetDriveItemUrl = (id: string) => {
+  return `/api/v1/drive/items/${id}`;
+};
+
+export const getDriveItem = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getDriveItemResponse> => {
+  return customFetch<getDriveItemResponse>(getGetDriveItemUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteDriveItemResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteDriveItemResponseSuccess = deleteDriveItemResponse204 & {
+  headers: Headers;
+};
+export type deleteDriveItemResponse = deleteDriveItemResponseSuccess;
+
+export const getDeleteDriveItemUrl = (id: string) => {
+  return `/api/v1/drive/items/${id}`;
+};
+
+export const deleteDriveItem = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteDriveItemResponse> => {
+  return customFetch<deleteDriveItemResponse>(getDeleteDriveItemUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateDriveItemResponse200 = {
+  data: DriveItemResponse;
+  status: 200;
+};
+
+export type updateDriveItemResponseSuccess = updateDriveItemResponse200 & {
+  headers: Headers;
+};
+export type updateDriveItemResponse = updateDriveItemResponseSuccess;
+
+export const getUpdateDriveItemUrl = (id: string) => {
+  return `/api/v1/drive/items/${id}`;
+};
+
+export const updateDriveItem = async (
+  id: string,
+  updateDriveItemRequest: UpdateDriveItemRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateDriveItemResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateDriveItemResponse>(getUpdateDriveItemUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateDriveItemRequest),
+  });
+};
+
+export type disconnectConnectorResponse200 = {
+  data: void;
+  status: 200;
+};
+
+export type disconnectConnectorResponseSuccess = disconnectConnectorResponse200 & {
+  headers: Headers;
+};
+export type disconnectConnectorResponse = disconnectConnectorResponseSuccess;
+
+export const getDisconnectConnectorUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
+};
+
+export const disconnectConnector = async (
+  provider: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<disconnectConnectorResponse> => {
+  return customFetch<disconnectConnectorResponse>(getDisconnectConnectorUrl(provider), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type setConnectorUsageResponse200 = {
+  data: ConnectorListItem;
+  status: 200;
+};
+
+export type setConnectorUsageResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setConnectorUsageResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type setConnectorUsageResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setConnectorUsageResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type setConnectorUsageResponseSuccess = setConnectorUsageResponse200 & {
+  headers: Headers;
+};
+export type setConnectorUsageResponseError = (
+  | setConnectorUsageResponse400
+  | setConnectorUsageResponse403
+  | setConnectorUsageResponse404
+  | setConnectorUsageResponse503
+) & {
+  headers: Headers;
+};
+
+export type setConnectorUsageResponse =
+  setConnectorUsageResponseSuccess | setConnectorUsageResponseError;
+
+export const getSetConnectorUsageUrl = (provider: string) => {
+  return `/api/v1/connectors/${provider}`;
+};
+
+export const setConnectorUsage = async (
+  provider: string,
+  usageRequest: UsageRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setConnectorUsageResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setConnectorUsageResponse>(getSetConnectorUsageUrl(provider), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(usageRequest),
+  });
+};
+
+export type setTelegramDefaultChatResponse200 = {
+  data: TelegramDefaultChat;
+  status: 200;
+};
+
+export type setTelegramDefaultChatResponseSuccess = setTelegramDefaultChatResponse200 & {
+  headers: Headers;
+};
+export type setTelegramDefaultChatResponse = setTelegramDefaultChatResponseSuccess;
+
+export const getSetTelegramDefaultChatUrl = () => {
+  return `/api/v1/connectors/telegram/default-chat`;
+};
+
+export const setTelegramDefaultChat = async (
+  telegramDefaultChatRequest: TelegramDefaultChatRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setTelegramDefaultChatResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setTelegramDefaultChatResponse>(getSetTelegramDefaultChatUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(telegramDefaultChatRequest),
+  });
+};
+
+export type getBillingProfileResponse200 = {
+  data: BillingProfileResponse;
+  status: 200;
+};
+
+export type getBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getBillingProfileResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getBillingProfileResponseSuccess = getBillingProfileResponse200 & {
+  headers: Headers;
+};
+export type getBillingProfileResponseError = (
+  getBillingProfileResponse401 | getBillingProfileResponse404
+) & {
+  headers: Headers;
+};
+
+export type getBillingProfileResponse =
+  getBillingProfileResponseSuccess | getBillingProfileResponseError;
+
+export const getGetBillingProfileUrl = (id: string) => {
+  return `/api/v1/billing/profiles/${id}`;
+};
+
+/**
+ * @summary Read one of the member's invoice details
+ */
+export const getBillingProfile = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBillingProfileResponse> => {
+  return customFetch<getBillingProfileResponse>(getGetBillingProfileUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteBillingProfileResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type deleteBillingProfileResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteBillingProfileResponseSuccess = deleteBillingProfileResponse204 & {
+  headers: Headers;
+};
+export type deleteBillingProfileResponseError = (
+  deleteBillingProfileResponse401 | deleteBillingProfileResponse404
+) & {
+  headers: Headers;
+};
+
+export type deleteBillingProfileResponse =
+  deleteBillingProfileResponseSuccess | deleteBillingProfileResponseError;
+
+export const getDeleteBillingProfileUrl = (id: string) => {
+  return `/api/v1/billing/profiles/${id}`;
+};
+
+/**
+ * When the default is deleted the oldest remaining profile becomes the default.
+ * @summary Delete invoice details
+ */
+export const deleteBillingProfile = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteBillingProfileResponse> => {
+  return customFetch<deleteBillingProfileResponse>(getDeleteBillingProfileUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateBillingProfileResponse200 = {
+  data: BillingProfileResponse;
+  status: 200;
+};
+
+export type updateBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type updateBillingProfileResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateBillingProfileResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateBillingProfileResponseSuccess = updateBillingProfileResponse200 & {
+  headers: Headers;
+};
+export type updateBillingProfileResponseError = (
+  | updateBillingProfileResponse401
+  | updateBillingProfileResponse404
+  | updateBillingProfileResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateBillingProfileResponse =
+  updateBillingProfileResponseSuccess | updateBillingProfileResponseError;
+
+export const getUpdateBillingProfileUrl = (id: string) => {
+  return `/api/v1/billing/profiles/${id}`;
+};
+
+/**
+ * Fields present replace the stored ones, null clears, absent ones are kept; the merged profile must pass the same rules as a new one.
+ * @summary Edit invoice details
+ */
+export const updateBillingProfile = async (
+  id: string,
+  billingProfileRequest: BillingProfileRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateBillingProfileResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateBillingProfileResponse>(getUpdateBillingProfileUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(billingProfileRequest),
+  });
+};
+
+export type setDefaultBillingProfileResponse200 = {
+  data: BillingProfileResponse;
+  status: 200;
+};
+
+export type setDefaultBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type setDefaultBillingProfileResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setDefaultBillingProfileResponseSuccess = setDefaultBillingProfileResponse200 & {
+  headers: Headers;
+};
+export type setDefaultBillingProfileResponseError = (
+  setDefaultBillingProfileResponse401 | setDefaultBillingProfileResponse404
+) & {
+  headers: Headers;
+};
+
+export type setDefaultBillingProfileResponse =
+  setDefaultBillingProfileResponseSuccess | setDefaultBillingProfileResponseError;
+
+export const getSetDefaultBillingProfileUrl = (id: string) => {
+  return `/api/v1/billing/profiles/${id}/default`;
+};
+
+/**
+ * @summary Make one of the member's profiles the default
+ */
+export const setDefaultBillingProfile = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setDefaultBillingProfileResponse> => {
+  return customFetch<setDefaultBillingProfileResponse>(getSetDefaultBillingProfileUrl(id), {
+    ...options,
+    method: 'PATCH',
+  });
+};
+
+export type patchUiResponse200 = {
+  data: UiPreferences;
+  status: 200;
+};
+
+export type patchUiResponseSuccess = patchUiResponse200 & {
+  headers: Headers;
+};
+export type patchUiResponse = patchUiResponseSuccess;
+
+export const getPatchUiUrl = () => {
+  return `/api/v1/auth/profile/preferences/ui`;
+};
+
+/**
+ * Body keys: theme (light|dark), sidebarMode (pinned|rail)
+ */
+export const patchUi = async (
+  uiPreferences: UiPreferences,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<patchUiResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<patchUiResponse>(getPatchUiUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(uiPreferences),
+  });
+};
+
+export type patchPrivacyResponse200 = {
+  data: PrivacySettings;
+  status: 200;
+};
+
+export type patchPrivacyResponseSuccess = patchPrivacyResponse200 & {
+  headers: Headers;
+};
+export type patchPrivacyResponse = patchPrivacyResponseSuccess;
+
+export const getPatchPrivacyUrl = () => {
+  return `/api/v1/auth/profile/preferences/privacy`;
+};
+
+/**
+ * Body keys: profile, activity, message (everyone|followers|only_me), stats (show|hide)
+ */
+export const patchPrivacy = async (
+  privacySettings: PrivacySettings,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<patchPrivacyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<patchPrivacyResponse>(getPatchPrivacyUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(privacySettings),
+  });
+};
+
+export type getAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type getAssetResponseSuccess = getAssetResponse200 & {
+  headers: Headers;
+};
+export type getAssetResponse = getAssetResponseSuccess;
+
+export const getGetAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const getAsset = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetResponse> => {
+  return customFetch<getAssetResponse>(getGetAssetUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type trashAssetResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type trashAssetResponseSuccess = trashAssetResponse204 & {
+  headers: Headers;
+};
+export type trashAssetResponse = trashAssetResponseSuccess;
+
+export const getTrashAssetUrl = (id: string, params?: TrashAssetParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/${id}?${stringifiedParams}`
+    : `/api/v1/assets/${id}`;
+};
+
+export const trashAsset = async (
+  id: string,
+  params?: TrashAssetParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<trashAssetResponse> => {
+  return customFetch<trashAssetResponse>(getTrashAssetUrl(id, params), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAssetResponse200 = {
+  data: AssetItemResponse;
+  status: 200;
+};
+
+export type updateAssetResponseSuccess = updateAssetResponse200 & {
+  headers: Headers;
+};
+export type updateAssetResponse = updateAssetResponseSuccess;
+
+export const getUpdateAssetUrl = (id: string) => {
+  return `/api/v1/assets/${id}`;
+};
+
+export const updateAsset = async (
+  id: string,
+  assetPatchBody: AssetPatchBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAssetResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAssetResponse>(getUpdateAssetUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assetPatchBody),
+  });
+};
+
+export type deleteAdminWorkflowResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type deleteAdminWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAdminWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type deleteAdminWorkflowResponseSuccess = deleteAdminWorkflowResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminWorkflowResponseError = (
+  | deleteAdminWorkflowResponse400
+  | deleteAdminWorkflowResponse404
+  | deleteAdminWorkflowResponse409
+  | deleteAdminWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type deleteAdminWorkflowResponse =
+  deleteAdminWorkflowResponseSuccess | deleteAdminWorkflowResponseError;
+
+export const getDeleteAdminWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}`;
+};
+
+export const deleteAdminWorkflow = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminWorkflowResponse> => {
+  return customFetch<deleteAdminWorkflowResponse>(getDeleteAdminWorkflowUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAdminWorkflowResponse200 = {
+  data: WorkflowResponse;
+  status: 200;
+};
+
+export type updateAdminWorkflowResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAdminWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAdminWorkflowResponseSuccess = updateAdminWorkflowResponse200 & {
+  headers: Headers;
+};
+export type updateAdminWorkflowResponseError = (
+  | updateAdminWorkflowResponse400
+  | updateAdminWorkflowResponse404
+  | updateAdminWorkflowResponse409
+  | updateAdminWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAdminWorkflowResponse =
+  updateAdminWorkflowResponseSuccess | updateAdminWorkflowResponseError;
+
+export const getUpdateAdminWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}`;
+};
+
+export const updateAdminWorkflow = async (
+  id: string,
+  updateWorkflowRequest: UpdateWorkflowRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminWorkflowResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminWorkflowResponse>(getUpdateAdminWorkflowUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateWorkflowRequest),
+  });
+};
+
+export type setAdminWorkflowVisibilityResponse200 = {
+  data: ShareSettingsResponse;
+  status: 200;
+};
+
+export type setAdminWorkflowVisibilityResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type setAdminWorkflowVisibilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type setAdminWorkflowVisibilityResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type setAdminWorkflowVisibilityResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type setAdminWorkflowVisibilityResponseSuccess = setAdminWorkflowVisibilityResponse200 & {
+  headers: Headers;
+};
+export type setAdminWorkflowVisibilityResponseError = (
+  | setAdminWorkflowVisibilityResponse400
+  | setAdminWorkflowVisibilityResponse404
+  | setAdminWorkflowVisibilityResponse409
+  | setAdminWorkflowVisibilityResponse422
+) & {
+  headers: Headers;
+};
+
+export type setAdminWorkflowVisibilityResponse =
+  setAdminWorkflowVisibilityResponseSuccess | setAdminWorkflowVisibilityResponseError;
+
+export const getSetAdminWorkflowVisibilityUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}/visibility`;
+};
+
+export const setAdminWorkflowVisibility = async (
+  id: string,
+  setVisibilityRequest: SetVisibilityRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setAdminWorkflowVisibilityResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<setAdminWorkflowVisibilityResponse>(getSetAdminWorkflowVisibilityUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setVisibilityRequest),
+  });
+};
+
+export type deleteAdminWorkflowStepResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminWorkflowStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type deleteAdminWorkflowStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminWorkflowStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAdminWorkflowStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type deleteAdminWorkflowStepResponseSuccess = deleteAdminWorkflowStepResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminWorkflowStepResponseError = (
+  | deleteAdminWorkflowStepResponse400
+  | deleteAdminWorkflowStepResponse404
+  | deleteAdminWorkflowStepResponse409
+  | deleteAdminWorkflowStepResponse422
+) & {
+  headers: Headers;
+};
+
+export type deleteAdminWorkflowStepResponse =
+  deleteAdminWorkflowStepResponseSuccess | deleteAdminWorkflowStepResponseError;
+
+export const getDeleteAdminWorkflowStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/admin/workflows/${id}/steps/${stepId}`;
+};
+
+export const deleteAdminWorkflowStep = async (
+  id: string,
+  stepId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminWorkflowStepResponse> => {
+  return customFetch<deleteAdminWorkflowStepResponse>(getDeleteAdminWorkflowStepUrl(id, stepId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAdminWorkflowStepResponse200 = {
+  data: WorkflowStepResponse;
+  status: 200;
+};
+
+export type updateAdminWorkflowStepResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminWorkflowStepResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminWorkflowStepResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAdminWorkflowStepResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type updateAdminWorkflowStepResponseSuccess = updateAdminWorkflowStepResponse200 & {
+  headers: Headers;
+};
+export type updateAdminWorkflowStepResponseError = (
+  | updateAdminWorkflowStepResponse400
+  | updateAdminWorkflowStepResponse404
+  | updateAdminWorkflowStepResponse409
+  | updateAdminWorkflowStepResponse422
+) & {
+  headers: Headers;
+};
+
+export type updateAdminWorkflowStepResponse =
+  updateAdminWorkflowStepResponseSuccess | updateAdminWorkflowStepResponseError;
+
+export const getUpdateAdminWorkflowStepUrl = (id: string, stepId: string) => {
+  return `/api/v1/admin/workflows/${id}/steps/${stepId}`;
+};
+
+export const updateAdminWorkflowStep = async (
+  id: string,
+  stepId: string,
+  updateStepRequest: UpdateStepRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminWorkflowStepResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminWorkflowStepResponse>(getUpdateAdminWorkflowStepUrl(id, stepId), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateStepRequest),
+  });
+};
+
+export type deleteAdminTrendTagResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminTrendTagResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminTrendTagResponseSuccess = deleteAdminTrendTagResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminTrendTagResponseError = deleteAdminTrendTagResponse404 & {
+  headers: Headers;
+};
+
+export type deleteAdminTrendTagResponse =
+  deleteAdminTrendTagResponseSuccess | deleteAdminTrendTagResponseError;
+
+export const getDeleteAdminTrendTagUrl = (id: string) => {
+  return `/api/v1/admin/trend/taxonomy/tags/${id}`;
+};
+
+export const deleteAdminTrendTag = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminTrendTagResponse> => {
+  return customFetch<deleteAdminTrendTagResponse>(getDeleteAdminTrendTagUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAdminTrendTagResponse200 = {
+  data: AdminTrendTag;
+  status: 200;
+};
+
+export type updateAdminTrendTagResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminTrendTagResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminTrendTagResponseSuccess = updateAdminTrendTagResponse200 & {
+  headers: Headers;
+};
+export type updateAdminTrendTagResponseError = (
+  updateAdminTrendTagResponse400 | updateAdminTrendTagResponse404
+) & {
+  headers: Headers;
+};
+
+export type updateAdminTrendTagResponse =
+  updateAdminTrendTagResponseSuccess | updateAdminTrendTagResponseError;
+
+export const getUpdateAdminTrendTagUrl = (id: string) => {
+  return `/api/v1/admin/trend/taxonomy/tags/${id}`;
+};
+
+export const updateAdminTrendTag = async (
+  id: string,
+  adminTrendTagUpdateRequest: AdminTrendTagUpdateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminTrendTagResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminTrendTagResponse>(getUpdateAdminTrendTagUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendTagUpdateRequest),
+  });
+};
+
+export type deleteAdminTrendCategoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminTrendCategoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminTrendCategoryResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAdminTrendCategoryResponseSuccess = deleteAdminTrendCategoryResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminTrendCategoryResponseError = (
+  deleteAdminTrendCategoryResponse404 | deleteAdminTrendCategoryResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteAdminTrendCategoryResponse =
+  deleteAdminTrendCategoryResponseSuccess | deleteAdminTrendCategoryResponseError;
+
+export const getDeleteAdminTrendCategoryUrl = (key: string) => {
+  return `/api/v1/admin/trend/taxonomy/categories/${key}`;
+};
+
+export const deleteAdminTrendCategory = async (
+  key: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminTrendCategoryResponse> => {
+  return customFetch<deleteAdminTrendCategoryResponse>(getDeleteAdminTrendCategoryUrl(key), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAdminTrendCategoryResponse200 = {
+  data: AdminTrendCategory;
+  status: 200;
+};
+
+export type updateAdminTrendCategoryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminTrendCategoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminTrendCategoryResponseSuccess = updateAdminTrendCategoryResponse200 & {
+  headers: Headers;
+};
+export type updateAdminTrendCategoryResponseError = (
+  updateAdminTrendCategoryResponse400 | updateAdminTrendCategoryResponse404
+) & {
+  headers: Headers;
+};
+
+export type updateAdminTrendCategoryResponse =
+  updateAdminTrendCategoryResponseSuccess | updateAdminTrendCategoryResponseError;
+
+export const getUpdateAdminTrendCategoryUrl = (key: string) => {
+  return `/api/v1/admin/trend/taxonomy/categories/${key}`;
+};
+
+export const updateAdminTrendCategory = async (
+  key: string,
+  adminTrendCategoryUpdateRequest: AdminTrendCategoryUpdateRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminTrendCategoryResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminTrendCategoryResponse>(getUpdateAdminTrendCategoryUrl(key), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminTrendCategoryUpdateRequest),
+  });
+};
+
+export type getAdminRoleResponse200 = {
+  data: RoleResponse;
+  status: 200;
+};
+
+export type getAdminRoleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminRoleResponseSuccess = getAdminRoleResponse200 & {
+  headers: Headers;
+};
+export type getAdminRoleResponseError = getAdminRoleResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminRoleResponse = getAdminRoleResponseSuccess | getAdminRoleResponseError;
+
+export const getGetAdminRoleUrl = (code: string) => {
+  return `/api/v1/admin/roles/${code}`;
+};
+
+export const getAdminRole = async (
+  code: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRoleResponse> => {
+  return customFetch<getAdminRoleResponse>(getGetAdminRoleUrl(code), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteAdminRoleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAdminRoleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteAdminRoleResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type deleteAdminRoleResponseSuccess = deleteAdminRoleResponse204 & {
+  headers: Headers;
+};
+export type deleteAdminRoleResponseError = (
+  deleteAdminRoleResponse404 | deleteAdminRoleResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteAdminRoleResponse = deleteAdminRoleResponseSuccess | deleteAdminRoleResponseError;
+
+export const getDeleteAdminRoleUrl = (code: string) => {
+  return `/api/v1/admin/roles/${code}`;
+};
+
+export const deleteAdminRole = async (
+  code: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAdminRoleResponse> => {
+  return customFetch<deleteAdminRoleResponse>(getDeleteAdminRoleUrl(code), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type updateAdminRoleResponse200 = {
+  data: RoleResponse;
+  status: 200;
+};
+
+export type updateAdminRoleResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type updateAdminRoleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type updateAdminRoleResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type updateAdminRoleResponseSuccess = updateAdminRoleResponse200 & {
+  headers: Headers;
+};
+export type updateAdminRoleResponseError = (
+  updateAdminRoleResponse400 | updateAdminRoleResponse404 | updateAdminRoleResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateAdminRoleResponse = updateAdminRoleResponseSuccess | updateAdminRoleResponseError;
+
+export const getUpdateAdminRoleUrl = (code: string) => {
+  return `/api/v1/admin/roles/${code}`;
+};
+
+export const updateAdminRole = async (
+  code: string,
+  updateRoleRequest: UpdateRoleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateAdminRoleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<updateAdminRoleResponse>(getUpdateAdminRoleUrl(code), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateRoleRequest),
+  });
+};
+
+export type changeAdminAccountRoleResponse200 = {
+  data: AdminAccountResponse;
+  status: 200;
+};
+
+export type changeAdminAccountRoleResponseSuccess = changeAdminAccountRoleResponse200 & {
+  headers: Headers;
+};
+export type changeAdminAccountRoleResponse = changeAdminAccountRoleResponseSuccess;
+
+export const getChangeAdminAccountRoleUrl = (id: string) => {
+  return `/api/v1/admin/accounts/${id}/role`;
+};
+
+export const changeAdminAccountRole = async (
+  id: string,
+  changeRoleRequest: ChangeRoleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<changeAdminAccountRoleResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<changeAdminAccountRoleResponse>(getChangeAdminAccountRoleUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeRoleRequest),
+  });
+};
+
+export type getWorkflowVisibilityAuditResponse200 = {
+  data: VisibilityAuditPageResponse;
+  status: 200;
+};
+
+export type getWorkflowVisibilityAuditResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowVisibilityAuditResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowVisibilityAuditResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowVisibilityAuditResponseSuccess = getWorkflowVisibilityAuditResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowVisibilityAuditResponseError = (
+  | getWorkflowVisibilityAuditResponse400
+  | getWorkflowVisibilityAuditResponse403
+  | getWorkflowVisibilityAuditResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowVisibilityAuditResponse =
+  getWorkflowVisibilityAuditResponseSuccess | getWorkflowVisibilityAuditResponseError;
+
+export const getGetWorkflowVisibilityAuditUrl = (
+  id: string,
+  params?: GetWorkflowVisibilityAuditParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/visibility-audit?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/visibility-audit`;
+};
+
+export const getWorkflowVisibilityAudit = async (
+  id: string,
+  params?: GetWorkflowVisibilityAuditParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowVisibilityAuditResponse> => {
+  return customFetch<getWorkflowVisibilityAuditResponse>(
+    getGetWorkflowVisibilityAuditUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getWorkflowSharingResponse200 = {
+  data: ShareSettingsResponse;
+  status: 200;
+};
+
+export type getWorkflowSharingResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowSharingResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowSharingResponseSuccess = getWorkflowSharingResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowSharingResponseError = (
+  getWorkflowSharingResponse403 | getWorkflowSharingResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowSharingResponse =
+  getWorkflowSharingResponseSuccess | getWorkflowSharingResponseError;
+
+export const getGetWorkflowSharingUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/sharing`;
+};
+
+export const getWorkflowSharing = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowSharingResponse> => {
+  return customFetch<getWorkflowSharingResponse>(getGetWorkflowSharingUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowScheduleRunsResponse200 = {
+  data: PageViewScheduleFireResponse;
+  status: 200;
+};
+
+export type listWorkflowScheduleRunsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listWorkflowScheduleRunsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listWorkflowScheduleRunsResponseSuccess = listWorkflowScheduleRunsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowScheduleRunsResponseError = (
+  listWorkflowScheduleRunsResponse400 | listWorkflowScheduleRunsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowScheduleRunsResponse =
+  listWorkflowScheduleRunsResponseSuccess | listWorkflowScheduleRunsResponseError;
+
+export const getListWorkflowScheduleRunsUrl = (
+  id: string,
+  params?: ListWorkflowScheduleRunsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/schedule/runs?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/schedule/runs`;
+};
+
+/**
+ * @summary The caller's fires of the workflow, newest first
+ */
+export const listWorkflowScheduleRuns = async (
+  id: string,
+  params?: ListWorkflowScheduleRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowScheduleRunsResponse> => {
+  return customFetch<listWorkflowScheduleRunsResponse>(getListWorkflowScheduleRunsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowReviewsResponse200 = {
+  data: ReviewPageResponse;
+  status: 200;
+};
+
+export type listWorkflowReviewsResponseSuccess = listWorkflowReviewsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowReviewsResponse = listWorkflowReviewsResponseSuccess;
+
+export const getListWorkflowReviewsUrl = (id: string, params?: ListWorkflowReviewsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/reviews?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/reviews`;
+};
+
+export const listWorkflowReviews = async (
+  id: string,
+  params?: ListWorkflowReviewsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowReviewsResponse> => {
+  return customFetch<listWorkflowReviewsResponse>(getListWorkflowReviewsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowReviewSummaryResponse200 = {
+  data: ReviewSummaryResponse;
+  status: 200;
+};
+
+export type getWorkflowReviewSummaryResponseSuccess = getWorkflowReviewSummaryResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowReviewSummaryResponse = getWorkflowReviewSummaryResponseSuccess;
+
+export const getGetWorkflowReviewSummaryUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/reviews/summary`;
+};
+
+export const getWorkflowReviewSummary = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowReviewSummaryResponse> => {
+  return customFetch<getWorkflowReviewSummaryResponse>(getGetWorkflowReviewSummaryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowReadinessResponse200 = {
+  data: WorkflowReadinessResponse;
+  status: 200;
+};
+
+export type getWorkflowReadinessResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getWorkflowReadinessResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowReadinessResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowReadinessResponseSuccess = getWorkflowReadinessResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowReadinessResponseError = (
+  | getWorkflowReadinessResponse401
+  | getWorkflowReadinessResponse403
+  | getWorkflowReadinessResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowReadinessResponse =
+  getWorkflowReadinessResponseSuccess | getWorkflowReadinessResponseError;
+
+export const getGetWorkflowReadinessUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/readiness`;
+};
+
+export const getWorkflowReadiness = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowReadinessResponse> => {
+  return customFetch<getWorkflowReadinessResponse>(getGetWorkflowReadinessUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowLinkGrantsResponse200 = {
+  data: LinkGrantPageResponse;
+  status: 200;
+};
+
+export type listWorkflowLinkGrantsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listWorkflowLinkGrantsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listWorkflowLinkGrantsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listWorkflowLinkGrantsResponseSuccess = listWorkflowLinkGrantsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowLinkGrantsResponseError = (
+  | listWorkflowLinkGrantsResponse400
+  | listWorkflowLinkGrantsResponse403
+  | listWorkflowLinkGrantsResponse404
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowLinkGrantsResponse =
+  listWorkflowLinkGrantsResponseSuccess | listWorkflowLinkGrantsResponseError;
+
+export const getListWorkflowLinkGrantsUrl = (id: string, params?: ListWorkflowLinkGrantsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/link-grants?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/link-grants`;
+};
+
+export const listWorkflowLinkGrants = async (
+  id: string,
+  params?: ListWorkflowLinkGrantsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowLinkGrantsResponse> => {
+  return customFetch<listWorkflowLinkGrantsResponse>(getListWorkflowLinkGrantsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type revokeAllWorkflowLinkGrantsResponse200 = {
+  data: RevokedResponse;
+  status: 200;
+};
+
+export type revokeAllWorkflowLinkGrantsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type revokeAllWorkflowLinkGrantsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type revokeAllWorkflowLinkGrantsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type revokeAllWorkflowLinkGrantsResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type revokeAllWorkflowLinkGrantsResponseSuccess = revokeAllWorkflowLinkGrantsResponse200 & {
+  headers: Headers;
+};
+export type revokeAllWorkflowLinkGrantsResponseError = (
+  | revokeAllWorkflowLinkGrantsResponse403
+  | revokeAllWorkflowLinkGrantsResponse404
+  | revokeAllWorkflowLinkGrantsResponse409
+  | revokeAllWorkflowLinkGrantsResponse429
+) & {
+  headers: Headers;
+};
+
+export type revokeAllWorkflowLinkGrantsResponse =
+  revokeAllWorkflowLinkGrantsResponseSuccess | revokeAllWorkflowLinkGrantsResponseError;
+
+export const getRevokeAllWorkflowLinkGrantsUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/link-grants`;
+};
+
+export const revokeAllWorkflowLinkGrants = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revokeAllWorkflowLinkGrantsResponse> => {
+  return customFetch<revokeAllWorkflowLinkGrantsResponse>(getRevokeAllWorkflowLinkGrantsUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type getWorkflowGraphResponse200 = {
+  data: WorkflowGraphResponse;
+  status: 200;
+};
+
+export type getWorkflowGraphResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getWorkflowGraphResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowGraphResponseSuccess = getWorkflowGraphResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowGraphResponseError = (
+  getWorkflowGraphResponse401 | getWorkflowGraphResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowGraphResponse =
+  getWorkflowGraphResponseSuccess | getWorkflowGraphResponseError;
+
+export const getGetWorkflowGraphUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/graph`;
+};
+
+export const getWorkflowGraph = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowGraphResponse> => {
+  return customFetch<getWorkflowGraphResponse>(getGetWorkflowGraphUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowEstimateResponse200 = {
+  data: WorkflowEstimate;
+  status: 200;
+};
+
+export type getWorkflowEstimateResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getWorkflowEstimateResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowEstimateResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getWorkflowEstimateResponseSuccess = getWorkflowEstimateResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowEstimateResponseError = (
+  getWorkflowEstimateResponse401 | getWorkflowEstimateResponse404 | getWorkflowEstimateResponse503
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowEstimateResponse =
+  getWorkflowEstimateResponseSuccess | getWorkflowEstimateResponseError;
+
+export const getGetWorkflowEstimateUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/estimate`;
+};
+
+export const getWorkflowEstimate = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowEstimateResponse> => {
+  return customFetch<getWorkflowEstimateResponse>(getGetWorkflowEstimateUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type diffWorkflowVersionsResponse200 = {
+  data: WorkflowVersionDiffResponse;
+  status: 200;
+};
+
+export type diffWorkflowVersionsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type diffWorkflowVersionsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type diffWorkflowVersionsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type diffWorkflowVersionsResponseSuccess = diffWorkflowVersionsResponse200 & {
+  headers: Headers;
+};
+export type diffWorkflowVersionsResponseError = (
+  | diffWorkflowVersionsResponse400
+  | diffWorkflowVersionsResponse403
+  | diffWorkflowVersionsResponse404
+) & {
+  headers: Headers;
+};
+
+export type diffWorkflowVersionsResponse =
+  diffWorkflowVersionsResponseSuccess | diffWorkflowVersionsResponseError;
+
+export const getDiffWorkflowVersionsUrl = (id: string, params?: DiffWorkflowVersionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/diff?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/diff`;
+};
+
+export const diffWorkflowVersions = async (
+  id: string,
+  params?: DiffWorkflowVersionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<diffWorkflowVersionsResponse> => {
+  return customFetch<diffWorkflowVersionsResponse>(getDiffWorkflowVersionsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowDataResponse200 = {
+  data: DataEntryListResponse;
+  status: 200;
+};
+
+export type listWorkflowDataResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listWorkflowDataResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listWorkflowDataResponseSuccess = listWorkflowDataResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowDataResponseError = (
+  listWorkflowDataResponse403 | listWorkflowDataResponse404
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowDataResponse =
+  listWorkflowDataResponseSuccess | listWorkflowDataResponseError;
+
+export const getListWorkflowDataUrl = (id: string) => {
+  return `/api/v1/workflows/${id}/data`;
+};
+
+export const listWorkflowData = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowDataResponse> => {
+  return customFetch<listWorkflowDataResponse>(getListWorkflowDataUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowAccessLogResponse200 = {
+  data: AccessLogPageResponse;
+  status: 200;
+};
+
+export type getWorkflowAccessLogResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowAccessLogResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type getWorkflowAccessLogResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowAccessLogResponseSuccess = getWorkflowAccessLogResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowAccessLogResponseError = (
+  | getWorkflowAccessLogResponse400
+  | getWorkflowAccessLogResponse403
+  | getWorkflowAccessLogResponse404
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowAccessLogResponse =
+  getWorkflowAccessLogResponseSuccess | getWorkflowAccessLogResponseError;
+
+export const getGetWorkflowAccessLogUrl = (id: string, params?: GetWorkflowAccessLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/${id}/access-log?${stringifiedParams}`
+    : `/api/v1/workflows/${id}/access-log`;
+};
+
+export const getWorkflowAccessLog = async (
+  id: string,
+  params?: GetWorkflowAccessLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowAccessLogResponse> => {
+  return customFetch<getWorkflowAccessLogResponse>(getGetWorkflowAccessLogUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowCountsResponse200 = {
+  data: WorkflowCountsResponse;
+  status: 200;
+};
+
+export type getWorkflowCountsResponseSuccess = getWorkflowCountsResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowCountsResponse = getWorkflowCountsResponseSuccess;
+
+export const getGetWorkflowCountsUrl = () => {
+  return `/api/v1/workflows/counts`;
+};
+
+export const getWorkflowCounts = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowCountsResponse> => {
+  return customFetch<getWorkflowCountsResponse>(getGetWorkflowCountsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowByShareKeyResponse200 = {
+  data: SharedWorkflowResponse;
+  status: 200;
+};
+
+export type getWorkflowByShareKeyResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowByShareKeyResponse410 = {
+  data: ProblemDetail;
+  status: 410;
+};
+
+export type getWorkflowByShareKeyResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type getWorkflowByShareKeyResponseSuccess = getWorkflowByShareKeyResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowByShareKeyResponseError = (
+  | getWorkflowByShareKeyResponse404
+  | getWorkflowByShareKeyResponse410
+  | getWorkflowByShareKeyResponse429
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowByShareKeyResponse =
+  getWorkflowByShareKeyResponseSuccess | getWorkflowByShareKeyResponseError;
+
+export const getGetWorkflowByShareKeyUrl = (key: string) => {
+  return `/api/v1/workflows/by-key/${key}`;
+};
+
+export const getWorkflowByShareKey = async (
+  key: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowByShareKeyResponse> => {
+  return customFetch<getWorkflowByShareKeyResponse>(getGetWorkflowByShareKeyUrl(key), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBookmarkedWorkflowsResponse200 = {
+  data: BookmarkedWorkflowPageResponse;
+  status: 200;
+};
+
+export type listBookmarkedWorkflowsResponseSuccess = listBookmarkedWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listBookmarkedWorkflowsResponse = listBookmarkedWorkflowsResponseSuccess;
+
+export const getListBookmarkedWorkflowsUrl = (params?: ListBookmarkedWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/workflows/bookmarked?${stringifiedParams}`
+    : `/api/v1/workflows/bookmarked`;
+};
+
+export const listBookmarkedWorkflows = async (
+  params?: ListBookmarkedWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBookmarkedWorkflowsResponse> => {
+  return customFetch<listBookmarkedWorkflowsResponse>(getListBookmarkedWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowExamplesResponse200 = {
+  data: WorkflowExampleResponse[];
+  status: 200;
+};
+
+export type listWorkflowExamplesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type listWorkflowExamplesResponseSuccess = listWorkflowExamplesResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowExamplesResponseError = listWorkflowExamplesResponse401 & {
+  headers: Headers;
+};
+
+export type listWorkflowExamplesResponse =
+  listWorkflowExamplesResponseSuccess | listWorkflowExamplesResponseError;
+
+export const getListWorkflowExamplesUrl = () => {
+  return `/api/v1/workflow-examples`;
+};
+
+export const listWorkflowExamples = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowExamplesResponse> => {
+  return customFetch<listWorkflowExamplesResponse>(getListWorkflowExamplesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type revealUserIdentityResponse200 = {
+  data: IdentityResponse;
+  status: 200;
+};
+
+export type revealUserIdentityResponseSuccess = revealUserIdentityResponse200 & {
+  headers: Headers;
+};
+export type revealUserIdentityResponse = revealUserIdentityResponseSuccess;
+
+export const getRevealUserIdentityUrl = (id: string) => {
+  return `/api/v1/users/${id}/identity`;
+};
+
+export const revealUserIdentity = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revealUserIdentityResponse> => {
+  return customFetch<revealUserIdentityResponse>(getRevealUserIdentityUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getUserActivityResponse200 = {
+  data: ActivityPageResponse;
+  status: 200;
+};
+
+export type getUserActivityResponseSuccess = getUserActivityResponse200 & {
+  headers: Headers;
+};
+export type getUserActivityResponse = getUserActivityResponseSuccess;
+
+export const getGetUserActivityUrl = (id: string, params?: GetUserActivityParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/users/${id}/activity?${stringifiedParams}`
+    : `/api/v1/users/${id}/activity`;
+};
+
+export const getUserActivity = async (
+  id: string,
+  params?: GetUserActivityParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUserActivityResponse> => {
+  return customFetch<getUserActivityResponse>(getGetUserActivityUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getUserStatsResponse200 = {
+  data: UserStats;
+  status: 200;
+};
+
+export type getUserStatsResponseSuccess = getUserStatsResponse200 & {
+  headers: Headers;
+};
+export type getUserStatsResponse = getUserStatsResponseSuccess;
+
+export const getGetUserStatsUrl = () => {
+  return `/api/v1/users/stats`;
+};
+
+export const getUserStats = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUserStatsResponse> => {
+  return customFetch<getUserStatsResponse>(getGetUserStatsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportUsersResponse200TextCsv = {
+  data: string;
+  status: 200;
+};
+
+export type exportUsersResponse200ApplicationProblemJson = {
+  data: string;
+  status: 200;
+};
+
+export type exportUsersResponseSuccess = (
+  exportUsersResponse200TextCsv | exportUsersResponse200ApplicationProblemJson
+) & {
+  headers: Headers;
+};
+export type exportUsersResponse = exportUsersResponseSuccess;
+
+export const getExportUsersUrl = (params?: ExportUsersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/users/export?${stringifiedParams}`
+    : `/api/v1/users/export`;
+};
+
+export const exportUsers = async (
+  params?: ExportUsersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportUsersResponse> => {
+  return customFetch<exportUsersResponse>(getExportUsersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listTrashResponse200 = {
+  data: TrashList;
+  status: 200;
+};
+
+export type listTrashResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listTrashResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listTrashResponseSuccess = listTrashResponse200 & {
+  headers: Headers;
+};
+export type listTrashResponseError = (listTrashResponse400 | listTrashResponse503) & {
+  headers: Headers;
+};
+
+export type listTrashResponse = listTrashResponseSuccess | listTrashResponseError;
+
+export const getListTrashUrl = (params?: ListTrashParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/trash?${stringifiedParams}` : `/api/v1/trash`;
+};
+
+/**
+ * @summary List the caller's Trash with the badge counts
+ */
+export const listTrash = async (
+  params?: ListTrashParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTrashResponse> => {
+  return customFetch<listTrashResponse>(getListTrashUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getSupportSettingsResponse200 = {
+  data: SupportSettings;
+  status: 200;
+};
+
+export type getSupportSettingsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getSupportSettingsResponseSuccess = getSupportSettingsResponse200 & {
+  headers: Headers;
+};
+export type getSupportSettingsResponseError = getSupportSettingsResponse503 & {
+  headers: Headers;
+};
+
+export type getSupportSettingsResponse =
+  getSupportSettingsResponseSuccess | getSupportSettingsResponseError;
+
+export const getGetSupportSettingsUrl = () => {
+  return `/api/v1/support/settings`;
+};
+
+export const getSupportSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getSupportSettingsResponse> => {
+  return customFetch<getSupportSettingsResponse>(getGetSupportSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getSupportRequestResponse200 = {
+  data: SupportRequestDetail;
+  status: 200;
+};
+
+export type getSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getSupportRequestResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getSupportRequestResponseSuccess = getSupportRequestResponse200 & {
+  headers: Headers;
+};
+export type getSupportRequestResponseError = (
+  getSupportRequestResponse404 | getSupportRequestResponse503
+) & {
+  headers: Headers;
+};
+
+export type getSupportRequestResponse =
+  getSupportRequestResponseSuccess | getSupportRequestResponseError;
+
+export const getGetSupportRequestUrl = (number: number) => {
+  return `/api/v1/support/requests/${number}`;
+};
+
+export const getSupportRequest = async (
+  number: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getSupportRequestResponse> => {
+  return customFetch<getSupportRequestResponse>(getGetSupportRequestUrl(number), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type countUnreadSupportRequestsResponse200 = {
+  data: SupportCount;
+  status: 200;
+};
+
+export type countUnreadSupportRequestsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type countUnreadSupportRequestsResponseSuccess = countUnreadSupportRequestsResponse200 & {
+  headers: Headers;
+};
+export type countUnreadSupportRequestsResponseError = countUnreadSupportRequestsResponse503 & {
+  headers: Headers;
+};
+
+export type countUnreadSupportRequestsResponse =
+  countUnreadSupportRequestsResponseSuccess | countUnreadSupportRequestsResponseError;
+
+export const getCountUnreadSupportRequestsUrl = () => {
+  return `/api/v1/support/requests/unread-count`;
+};
+
+export const countUnreadSupportRequests = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<countUnreadSupportRequestsResponse> => {
+  return customFetch<countUnreadSupportRequestsResponse>(getCountUnreadSupportRequestsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type searchSupportKbResponse200 = {
+  data: SupportKbSearchHit[];
+  status: 200;
+};
+
+export type searchSupportKbResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type searchSupportKbResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type searchSupportKbResponseSuccess = searchSupportKbResponse200 & {
+  headers: Headers;
+};
+export type searchSupportKbResponseError = (
+  searchSupportKbResponse400 | searchSupportKbResponse503
+) & {
+  headers: Headers;
+};
+
+export type searchSupportKbResponse = searchSupportKbResponseSuccess | searchSupportKbResponseError;
+
+export const getSearchSupportKbUrl = (params: SearchSupportKbParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/support/kb/search?${stringifiedParams}`
+    : `/api/v1/support/kb/search`;
+};
+
+export const searchSupportKb = async (
+  params: SearchSupportKbParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<searchSupportKbResponse> => {
+  return customFetch<searchSupportKbResponse>(getSearchSupportKbUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listSupportKbGroupsResponse200 = {
+  data: SupportKbGroup[];
+  status: 200;
+};
+
+export type listSupportKbGroupsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSupportKbGroupsResponseSuccess = listSupportKbGroupsResponse200 & {
+  headers: Headers;
+};
+export type listSupportKbGroupsResponseError = listSupportKbGroupsResponse503 & {
+  headers: Headers;
+};
+
+export type listSupportKbGroupsResponse =
+  listSupportKbGroupsResponseSuccess | listSupportKbGroupsResponseError;
+
+export const getListSupportKbGroupsUrl = () => {
+  return `/api/v1/support/kb/groups`;
+};
+
+export const listSupportKbGroups = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSupportKbGroupsResponse> => {
+  return customFetch<listSupportKbGroupsResponse>(getListSupportKbGroupsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listSupportKbFeaturedResponse200 = {
+  data: SupportKbFeaturedArticle[];
+  status: 200;
+};
+
+export type listSupportKbFeaturedResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSupportKbFeaturedResponseSuccess = listSupportKbFeaturedResponse200 & {
+  headers: Headers;
+};
+export type listSupportKbFeaturedResponseError = listSupportKbFeaturedResponse503 & {
+  headers: Headers;
+};
+
+export type listSupportKbFeaturedResponse =
+  listSupportKbFeaturedResponseSuccess | listSupportKbFeaturedResponseError;
+
+export const getListSupportKbFeaturedUrl = () => {
+  return `/api/v1/support/kb/featured`;
+};
+
+export const listSupportKbFeatured = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSupportKbFeaturedResponse> => {
+  return customFetch<listSupportKbFeaturedResponse>(getListSupportKbFeaturedUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getSupportKbArticleResponse200 = {
+  data: SupportKbArticle;
+  status: 200;
+};
+
+export type getSupportKbArticleResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getSupportKbArticleResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getSupportKbArticleResponseSuccess = getSupportKbArticleResponse200 & {
+  headers: Headers;
+};
+export type getSupportKbArticleResponseError = (
+  getSupportKbArticleResponse404 | getSupportKbArticleResponse503
+) & {
+  headers: Headers;
+};
+
+export type getSupportKbArticleResponse =
+  getSupportKbArticleResponseSuccess | getSupportKbArticleResponseError;
+
+export const getGetSupportKbArticleUrl = (slug: string) => {
+  return `/api/v1/support/kb/articles/${slug}`;
+};
+
+export const getSupportKbArticle = async (
+  slug: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getSupportKbArticleResponse> => {
+  return customFetch<getSupportKbArticleResponse>(getGetSupportKbArticleUrl(slug), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getSupportAssistantGuestLatestConversationResponse200 = {
+  data: SupportAssistantConversation;
+  status: 200;
+};
+
+export type getSupportAssistantGuestLatestConversationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getSupportAssistantGuestLatestConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getSupportAssistantGuestLatestConversationResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getSupportAssistantGuestLatestConversationResponseSuccess =
+  getSupportAssistantGuestLatestConversationResponse200 & {
+    headers: Headers;
+  };
+export type getSupportAssistantGuestLatestConversationResponseError = (
+  | getSupportAssistantGuestLatestConversationResponse400
+  | getSupportAssistantGuestLatestConversationResponse404
+  | getSupportAssistantGuestLatestConversationResponse503
+) & {
+  headers: Headers;
+};
+
+export type getSupportAssistantGuestLatestConversationResponse =
+  | getSupportAssistantGuestLatestConversationResponseSuccess
+  | getSupportAssistantGuestLatestConversationResponseError;
+
+export const getGetSupportAssistantGuestLatestConversationUrl = () => {
+  return `/api/v1/support/assistant/guest/conversations/latest`;
+};
+
+export const getSupportAssistantGuestLatestConversation = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getSupportAssistantGuestLatestConversationResponse> => {
+  return customFetch<getSupportAssistantGuestLatestConversationResponse>(
+    getGetSupportAssistantGuestLatestConversationUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getSupportAssistantLatestConversationResponse200 = {
+  data: SupportAssistantConversation;
+  status: 200;
+};
+
+export type getSupportAssistantLatestConversationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getSupportAssistantLatestConversationResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getSupportAssistantLatestConversationResponseSuccess =
+  getSupportAssistantLatestConversationResponse200 & {
+    headers: Headers;
+  };
+export type getSupportAssistantLatestConversationResponseError = (
+  | getSupportAssistantLatestConversationResponse404
+  | getSupportAssistantLatestConversationResponse503
+) & {
+  headers: Headers;
+};
+
+export type getSupportAssistantLatestConversationResponse =
+  | getSupportAssistantLatestConversationResponseSuccess
+  | getSupportAssistantLatestConversationResponseError;
+
+export const getGetSupportAssistantLatestConversationUrl = () => {
+  return `/api/v1/support/assistant/conversations/latest`;
+};
+
+export const getSupportAssistantLatestConversation = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getSupportAssistantLatestConversationResponse> => {
+  return customFetch<getSupportAssistantLatestConversationResponse>(
+    getGetSupportAssistantLatestConversationUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getStepTypesResponse200 = {
+  data: StepType[];
+  status: 200;
+};
+
+export type getStepTypesResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getStepTypesResponseSuccess = getStepTypesResponse200 & {
+  headers: Headers;
+};
+export type getStepTypesResponseError = getStepTypesResponse401 & {
+  headers: Headers;
+};
+
+export type getStepTypesResponse = getStepTypesResponseSuccess | getStepTypesResponseError;
+
+export const getGetStepTypesUrl = () => {
+  return `/api/v1/step-types`;
+};
+
+export const getStepTypes = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getStepTypesResponse> => {
+  return customFetch<getStepTypesResponse>(getGetStepTypesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listSchedulesResponse200 = {
+  data: PageViewScheduleListItem;
+  status: 200;
+};
+
+export type listSchedulesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listSchedulesResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listSchedulesResponseSuccess = listSchedulesResponse200 & {
+  headers: Headers;
+};
+export type listSchedulesResponseError = (listSchedulesResponse400 | listSchedulesResponse503) & {
+  headers: Headers;
+};
+
+export type listSchedulesResponse = listSchedulesResponseSuccess | listSchedulesResponseError;
+
+export const getListSchedulesUrl = (params?: ListSchedulesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/schedules?${stringifiedParams}`
+    : `/api/v1/schedules`;
+};
+
+/**
+ * @summary The caller's schedules whose workflow is visible: active by next fire, then paused
+ */
+export const listSchedules = async (
+  params?: ListSchedulesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSchedulesResponse> => {
+  return customFetch<listSchedulesResponse>(getListSchedulesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listRunsResponse200 = {
+  data: PageViewRunHistoryRowResponse;
+  status: 200;
+};
+
+export type listRunsResponseSuccess = listRunsResponse200 & {
+  headers: Headers;
+};
+export type listRunsResponse = listRunsResponseSuccess;
+
+export const getListRunsUrl = (params?: ListRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/runs?${stringifiedParams}` : `/api/v1/runs`;
+};
+
+export const listRuns = async (
+  params?: ListRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRunsResponse> => {
+  return customFetch<listRunsResponse>(getListRunsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type getReviewTasksResponse200 = {
@@ -883,43 +26185,12 @@ export const getGetReviewTasksUrl = (runId: string) => {
 
 export const getReviewTasks = async (
   runId: string,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<getReviewTasksResponse> => {
-  const res = await fetch(getGetReviewTasksUrl(runId), {
+  return customFetch<getReviewTasksResponse>(getGetReviewTasksUrl(runId), {
     ...options,
     method: 'GET',
   });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getReviewTasksResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as getReviewTasksResponse;
-};
-
-export type getRunResponse200 = {
-  data: RunResponse;
-  status: 200;
-};
-
-export type getRunResponseSuccess = getRunResponse200 & {
-  headers: Headers;
-};
-export type getRunResponse = getRunResponseSuccess;
-
-export const getGetRunUrl = (id: string) => {
-  return `/api/v1/runs/${id}`;
-};
-
-export const getRun = async (id: string, options?: RequestInit): Promise<getRunResponse> => {
-  const res = await fetch(getGetRunUrl(id), {
-    ...options,
-    method: 'GET',
-  });
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getRunResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as getRunResponse;
 };
 
 export type getOutputUrlResponse200 = {
@@ -940,17 +26211,766 @@ export const getOutputUrl = async (
   id: string,
   order: number,
   name: string,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<getOutputUrlResponse> => {
-  const res = await fetch(getGetOutputUrlUrl(id, order, name), {
+  return customFetch<getOutputUrlResponse>(getGetOutputUrlUrl(id, order, name), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type getStepOutputPeaksResponse200 = {
+  data: PeaksResponse;
+  status: 200;
+};
 
-  const data: getOutputUrlResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as getOutputUrlResponse;
+export type getStepOutputPeaksResponseSuccess = getStepOutputPeaksResponse200 & {
+  headers: Headers;
+};
+export type getStepOutputPeaksResponse = getStepOutputPeaksResponseSuccess;
+
+export const getGetStepOutputPeaksUrl = (id: string, order: number, name: string) => {
+  return `/api/v1/runs/${id}/steps/${order}/outputs/${name}/peaks`;
+};
+
+export const getStepOutputPeaks = async (
+  id: string,
+  order: number,
+  name: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getStepOutputPeaksResponse> => {
+  return customFetch<getStepOutputPeaksResponse>(getGetStepOutputPeaksUrl(id, order, name), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRunLogResponse200 = {
+  data: RunLogResponse;
+  status: 200;
+};
+
+export type getRunLogResponseSuccess = getRunLogResponse200 & {
+  headers: Headers;
+};
+export type getRunLogResponse = getRunLogResponseSuccess;
+
+export const getGetRunLogUrl = (id: string, params?: GetRunLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/runs/${id}/logs?${stringifiedParams}`
+    : `/api/v1/runs/${id}/logs`;
+};
+
+export const getRunLog = async (
+  id: string,
+  params?: GetRunLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunLogResponse> => {
+  return customFetch<getRunLogResponse>(getGetRunLogUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRunInputsResponse200 = {
+  data: RunInputResponse[];
+  status: 200;
+};
+
+export type getRunInputsResponseSuccess = getRunInputsResponse200 & {
+  headers: Headers;
+};
+export type getRunInputsResponse = getRunInputsResponseSuccess;
+
+export const getGetRunInputsUrl = (id: string) => {
+  return `/api/v1/runs/${id}/inputs`;
+};
+
+export const getRunInputs = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunInputsResponse> => {
+  return customFetch<getRunInputsResponse>(getGetRunInputsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listRunWorkflowsResponse200 = {
+  data: WorkflowOptionResponse[];
+  status: 200;
+};
+
+export type listRunWorkflowsResponseSuccess = listRunWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listRunWorkflowsResponse = listRunWorkflowsResponseSuccess;
+
+export const getListRunWorkflowsUrl = () => {
+  return `/api/v1/runs/workflows`;
+};
+
+export const listRunWorkflows = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRunWorkflowsResponse> => {
+  return customFetch<listRunWorkflowsResponse>(getListRunWorkflowsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRunUsageSummaryResponse200 = {
+  data: UsageSummaryResponse;
+  status: 200;
+};
+
+export type getRunUsageSummaryResponseSuccess = getRunUsageSummaryResponse200 & {
+  headers: Headers;
+};
+export type getRunUsageSummaryResponse = getRunUsageSummaryResponseSuccess;
+
+export const getGetRunUsageSummaryUrl = (params?: GetRunUsageSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/runs/usage-summary?${stringifiedParams}`
+    : `/api/v1/runs/usage-summary`;
+};
+
+export const getRunUsageSummary = async (
+  params?: GetRunUsageSummaryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunUsageSummaryResponse> => {
+  return customFetch<getRunUsageSummaryResponse>(getGetRunUsageSummaryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRunTrayResponse200 = {
+  data: RunTrayResponse;
+  status: 200;
+};
+
+export type getRunTrayResponseSuccess = getRunTrayResponse200 & {
+  headers: Headers;
+};
+export type getRunTrayResponse = getRunTrayResponseSuccess;
+
+export const getGetRunTrayUrl = () => {
+  return `/api/v1/runs/tray`;
+};
+
+export const getRunTray = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRunTrayResponse> => {
+  return customFetch<getRunTrayResponse>(getGetRunTrayUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportRunsResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type exportRunsResponseSuccess = exportRunsResponse200 & {
+  headers: Headers;
+};
+export type exportRunsResponse = exportRunsResponseSuccess;
+
+export const getExportRunsUrl = (params?: ExportRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/runs/export?${stringifiedParams}`
+    : `/api/v1/runs/export`;
+};
+
+export const exportRuns = async (
+  params?: ExportRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportRunsResponse> => {
+  return customFetch<exportRunsResponse>(getExportRunsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type openRealtimeStreamResponse200 = {
+  data: string;
+  status: 200;
+};
+
+export type openRealtimeStreamResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type openRealtimeStreamResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type openRealtimeStreamResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type openRealtimeStreamResponseSuccess = openRealtimeStreamResponse200 & {
+  headers: Headers;
+};
+export type openRealtimeStreamResponseError = (
+  openRealtimeStreamResponse400 | openRealtimeStreamResponse404 | openRealtimeStreamResponse429
+) & {
+  headers: Headers;
+};
+
+export type openRealtimeStreamResponse =
+  openRealtimeStreamResponseSuccess | openRealtimeStreamResponseError;
+
+export const getOpenRealtimeStreamUrl = (params?: OpenRealtimeStreamParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['topic'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/realtime/stream?${stringifiedParams}`
+    : `/api/v1/realtime/stream`;
+};
+
+export const openRealtimeStream = async (
+  params?: OpenRealtimeStreamParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openRealtimeStreamResponse> => {
+  return customFetch<openRealtimeStreamResponse>(getOpenRealtimeStreamUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getCurrentProfileImagesResponse200 = {
+  data: CurrentImages;
+  status: 200;
+};
+
+export type getCurrentProfileImagesResponseSuccess = getCurrentProfileImagesResponse200 & {
+  headers: Headers;
+};
+export type getCurrentProfileImagesResponse = getCurrentProfileImagesResponseSuccess;
+
+export const getGetCurrentProfileImagesUrl = () => {
+  return `/api/v1/profile/images`;
+};
+
+export const getCurrentProfileImages = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCurrentProfileImagesResponse> => {
+  return customFetch<getCurrentProfileImagesResponse>(getGetCurrentProfileImagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getOnboardingStatusResponse200 = {
+  data: OnboardingStatusResponse;
+  status: 200;
+};
+
+export type getOnboardingStatusResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getOnboardingStatusResponseSuccess = getOnboardingStatusResponse200 & {
+  headers: Headers;
+};
+export type getOnboardingStatusResponseError = getOnboardingStatusResponse401 & {
+  headers: Headers;
+};
+
+export type getOnboardingStatusResponse =
+  getOnboardingStatusResponseSuccess | getOnboardingStatusResponseError;
+
+export const getGetOnboardingStatusUrl = () => {
+  return `/api/v1/onboarding/status`;
+};
+
+export const getOnboardingStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getOnboardingStatusResponse> => {
+  return customFetch<getOnboardingStatusResponse>(getGetOnboardingStatusUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getOnboardingResultResponse200 = {
+  data: OnboardingResultResponse;
+  status: 200;
+};
+
+export type getOnboardingResultResponse401 = {
+  data: ProblemDetail;
+  status: 401;
+};
+
+export type getOnboardingResultResponseSuccess = getOnboardingResultResponse200 & {
+  headers: Headers;
+};
+export type getOnboardingResultResponseError = getOnboardingResultResponse401 & {
+  headers: Headers;
+};
+
+export type getOnboardingResultResponse =
+  getOnboardingResultResponseSuccess | getOnboardingResultResponseError;
+
+export const getGetOnboardingResultUrl = () => {
+  return `/api/v1/onboarding/result`;
+};
+
+export const getOnboardingResult = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getOnboardingResultResponse> => {
+  return customFetch<getOnboardingResultResponse>(getGetOnboardingResultUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type checkOAuthAuthorizationResponse200 = {
+  data: CheckResponse;
+  status: 200;
+};
+
+export type checkOAuthAuthorizationResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type checkOAuthAuthorizationResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type checkOAuthAuthorizationResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type checkOAuthAuthorizationResponseSuccess = checkOAuthAuthorizationResponse200 & {
+  headers: Headers;
+};
+export type checkOAuthAuthorizationResponseError = (
+  | checkOAuthAuthorizationResponse400
+  | checkOAuthAuthorizationResponse403
+  | checkOAuthAuthorizationResponse503
+) & {
+  headers: Headers;
+};
+
+export type checkOAuthAuthorizationResponse =
+  checkOAuthAuthorizationResponseSuccess | checkOAuthAuthorizationResponseError;
+
+export const getCheckOAuthAuthorizationUrl = (params?: CheckOAuthAuthorizationParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/oauth/authorize/request?${stringifiedParams}`
+    : `/api/v1/oauth/authorize/request`;
+};
+
+export const checkOAuthAuthorization = async (
+  params?: CheckOAuthAuthorizationParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<checkOAuthAuthorizationResponse> => {
+  return customFetch<checkOAuthAuthorizationResponse>(getCheckOAuthAuthorizationUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listNotificationsResponse200 = {
+  data: NotificationPage;
+  status: 200;
+};
+
+export type listNotificationsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listNotificationsResponseSuccess = listNotificationsResponse200 & {
+  headers: Headers;
+};
+export type listNotificationsResponseError = listNotificationsResponse400 & {
+  headers: Headers;
+};
+
+export type listNotificationsResponse =
+  listNotificationsResponseSuccess | listNotificationsResponseError;
+
+export const getListNotificationsUrl = (params?: ListNotificationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/notifications?${stringifiedParams}`
+    : `/api/v1/notifications`;
+};
+
+export const listNotifications = async (
+  params?: ListNotificationsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listNotificationsResponse> => {
+  return customFetch<listNotificationsResponse>(getListNotificationsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getUnreadNotificationCountResponse200 = {
+  data: UnreadCount;
+  status: 200;
+};
+
+export type getUnreadNotificationCountResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getUnreadNotificationCountResponseSuccess = getUnreadNotificationCountResponse200 & {
+  headers: Headers;
+};
+export type getUnreadNotificationCountResponseError = getUnreadNotificationCountResponse400 & {
+  headers: Headers;
+};
+
+export type getUnreadNotificationCountResponse =
+  getUnreadNotificationCountResponseSuccess | getUnreadNotificationCountResponseError;
+
+export const getGetUnreadNotificationCountUrl = (params?: GetUnreadNotificationCountParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/notifications/unread-count?${stringifiedParams}`
+    : `/api/v1/notifications/unread-count`;
+};
+
+export const getUnreadNotificationCount = async (
+  params?: GetUnreadNotificationCountParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUnreadNotificationCountResponse> => {
+  return customFetch<getUnreadNotificationCountResponse>(getGetUnreadNotificationCountUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMyPhoneResponse200 = {
+  data: PhoneResponse;
+  status: 200;
+};
+
+export type getMyPhoneResponseSuccess = getMyPhoneResponse200 & {
+  headers: Headers;
+};
+export type getMyPhoneResponse = getMyPhoneResponseSuccess;
+
+export const getGetMyPhoneUrl = () => {
+  return `/api/v1/me/phone`;
+};
+
+export const getMyPhone = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyPhoneResponse> => {
+  return customFetch<getMyPhoneResponse>(getGetMyPhoneUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getDriveMigrationResponse200 = {
+  data: DriveMigrationResponse;
+  status: 200;
+};
+
+export type getDriveMigrationResponseSuccess = getDriveMigrationResponse200 & {
+  headers: Headers;
+};
+export type getDriveMigrationResponse = getDriveMigrationResponseSuccess;
+
+export const getGetDriveMigrationUrl = () => {
+  return `/api/v1/me/drive-migration`;
+};
+
+export const getDriveMigration = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getDriveMigrationResponse> => {
+  return customFetch<getDriveMigrationResponse>(getGetDriveMigrationUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAccountDeletionEligibilityResponse200 = {
+  data: DeletionEligibilityView;
+  status: 200;
+};
+
+export type getAccountDeletionEligibilityResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getAccountDeletionEligibilityResponseSuccess =
+  getAccountDeletionEligibilityResponse200 & {
+    headers: Headers;
+  };
+export type getAccountDeletionEligibilityResponseError =
+  getAccountDeletionEligibilityResponse503 & {
+    headers: Headers;
+  };
+
+export type getAccountDeletionEligibilityResponse =
+  getAccountDeletionEligibilityResponseSuccess | getAccountDeletionEligibilityResponseError;
+
+export const getGetAccountDeletionEligibilityUrl = () => {
+  return `/api/v1/me/account-deletion/eligibility`;
+};
+
+export const getAccountDeletionEligibility = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAccountDeletionEligibilityResponse> => {
+  return customFetch<getAccountDeletionEligibilityResponse>(getGetAccountDeletionEligibilityUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listMarketplaceWorkflowsResponse200 = {
+  data: MarketplacePageResponse;
+  status: 200;
+};
+
+export type listMarketplaceWorkflowsResponseSuccess = listMarketplaceWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listMarketplaceWorkflowsResponse = listMarketplaceWorkflowsResponseSuccess;
+
+export const getListMarketplaceWorkflowsUrl = (params?: ListMarketplaceWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['stepType'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/workflows?${stringifiedParams}`
+    : `/api/v1/marketplace/workflows`;
+};
+
+export const listMarketplaceWorkflows = async (
+  params?: ListMarketplaceWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMarketplaceWorkflowsResponse> => {
+  return customFetch<listMarketplaceWorkflowsResponse>(getListMarketplaceWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listSimilarWorkflowsResponse200 = {
+  data: MarketplaceItemsResponse;
+  status: 200;
+};
+
+export type listSimilarWorkflowsResponseSuccess = listSimilarWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listSimilarWorkflowsResponse = listSimilarWorkflowsResponseSuccess;
+
+export const getListSimilarWorkflowsUrl = (id: string, params?: ListSimilarWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/workflows/${id}/similar?${stringifiedParams}`
+    : `/api/v1/marketplace/workflows/${id}/similar`;
+};
+
+export const listSimilarWorkflows = async (
+  id: string,
+  params?: ListSimilarWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSimilarWorkflowsResponse> => {
+  return customFetch<listSimilarWorkflowsResponse>(getListSimilarWorkflowsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMarketplaceStatsResponse200 = {
+  data: MarketplaceStatsResponse;
+  status: 200;
+};
+
+export type getMarketplaceStatsResponseSuccess = getMarketplaceStatsResponse200 & {
+  headers: Headers;
+};
+export type getMarketplaceStatsResponse = getMarketplaceStatsResponseSuccess;
+
+export const getGetMarketplaceStatsUrl = () => {
+  return `/api/v1/marketplace/stats`;
+};
+
+export const getMarketplaceStats = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMarketplaceStatsResponse> => {
+  return customFetch<getMarketplaceStatsResponse>(getGetMarketplaceStatsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listRecommendedWorkflowsResponse200 = {
+  data: MarketplaceItemsResponse;
+  status: 200;
+};
+
+export type listRecommendedWorkflowsResponseSuccess = listRecommendedWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type listRecommendedWorkflowsResponse = listRecommendedWorkflowsResponseSuccess;
+
+export const getListRecommendedWorkflowsUrl = (params?: ListRecommendedWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/marketplace/recommended?${stringifiedParams}`
+    : `/api/v1/marketplace/recommended`;
+};
+
+export const listRecommendedWorkflows = async (
+  params?: ListRecommendedWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRecommendedWorkflowsResponse> => {
+  return customFetch<listRecommendedWorkflowsResponse>(getListRecommendedWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getMarketplaceFacetsResponse200 = {
+  data: MarketplaceFacetsResponse;
+  status: 200;
+};
+
+export type getMarketplaceFacetsResponseSuccess = getMarketplaceFacetsResponse200 & {
+  headers: Headers;
+};
+export type getMarketplaceFacetsResponse = getMarketplaceFacetsResponseSuccess;
+
+export const getGetMarketplaceFacetsUrl = () => {
+  return `/api/v1/marketplace/facets`;
+};
+
+export const getMarketplaceFacets = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMarketplaceFacetsResponse> => {
+  return customFetch<getMarketplaceFacetsResponse>(getGetMarketplaceFacetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type healthResponse200 = {
@@ -967,16 +26987,1994 @@ export const getHealthUrl = () => {
   return `/api/v1/health`;
 };
 
-export const health = async (options?: RequestInit): Promise<healthResponse> => {
-  const res = await fetch(getHealthUrl(), {
+export const health = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<healthResponse> => {
+  return customFetch<healthResponse>(getHealthUrl(), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type featuresResponse200 = {
+  data: FeaturesResponse;
+  status: 200;
+};
 
-  const data: healthResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as healthResponse;
+export type featuresResponseSuccess = featuresResponse200 & {
+  headers: Headers;
+};
+export type featuresResponse = featuresResponseSuccess;
+
+export const getFeaturesUrl = () => {
+  return `/api/v1/features`;
+};
+
+export const features = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<featuresResponse> => {
+  return customFetch<featuresResponse>(getFeaturesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listEntityVersionsResponse200 = {
+  data: PageViewEntityVersionResponse;
+  status: 200;
+};
+
+export type listEntityVersionsResponseSuccess = listEntityVersionsResponse200 & {
+  headers: Headers;
+};
+export type listEntityVersionsResponse = listEntityVersionsResponseSuccess;
+
+export const getListEntityVersionsUrl = (id: string, params?: ListEntityVersionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities/${id}/versions?${stringifiedParams}`
+    : `/api/v1/entities/${id}/versions`;
+};
+
+export const listEntityVersions = async (
+  id: string,
+  params?: ListEntityVersionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntityVersionsResponse> => {
+  return customFetch<listEntityVersionsResponse>(getListEntityVersionsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getEntityVersionResponse200 = {
+  data: EntityVersionDetailResponse;
+  status: 200;
+};
+
+export type getEntityVersionResponseSuccess = getEntityVersionResponse200 & {
+  headers: Headers;
+};
+export type getEntityVersionResponse = getEntityVersionResponseSuccess;
+
+export const getGetEntityVersionUrl = (id: string, n: number) => {
+  return `/api/v1/entities/${id}/versions/${n}`;
+};
+
+export const getEntityVersion = async (
+  id: string,
+  n: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getEntityVersionResponse> => {
+  return customFetch<getEntityVersionResponse>(getGetEntityVersionUrl(id, n), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listEntityRunsResponse200 = {
+  data: PageViewEntityRunResponse;
+  status: 200;
+};
+
+export type listEntityRunsResponseSuccess = listEntityRunsResponse200 & {
+  headers: Headers;
+};
+export type listEntityRunsResponse = listEntityRunsResponseSuccess;
+
+export const getListEntityRunsUrl = (id: string, params?: ListEntityRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities/${id}/runs?${stringifiedParams}`
+    : `/api/v1/entities/${id}/runs`;
+};
+
+export const listEntityRuns = async (
+  id: string,
+  params?: ListEntityRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntityRunsResponse> => {
+  return customFetch<listEntityRunsResponse>(getListEntityRunsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listEntityTagsResponse200 = {
+  data: EntityTagSuggestionResponse;
+  status: 200;
+};
+
+export type listEntityTagsResponseSuccess = listEntityTagsResponse200 & {
+  headers: Headers;
+};
+export type listEntityTagsResponse = listEntityTagsResponseSuccess;
+
+export const getListEntityTagsUrl = (params?: ListEntityTagsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities/tags?${stringifiedParams}`
+    : `/api/v1/entities/tags`;
+};
+
+export const listEntityTags = async (
+  params?: ListEntityTagsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntityTagsResponse> => {
+  return customFetch<listEntityTagsResponse>(getListEntityTagsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listEntityLabelsResponse200 = {
+  data: EntitySuggestionResponse;
+  status: 200;
+};
+
+export type listEntityLabelsResponseSuccess = listEntityLabelsResponse200 & {
+  headers: Headers;
+};
+export type listEntityLabelsResponse = listEntityLabelsResponseSuccess;
+
+export const getListEntityLabelsUrl = (params?: ListEntityLabelsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities/labels?${stringifiedParams}`
+    : `/api/v1/entities/labels`;
+};
+
+export const listEntityLabels = async (
+  params?: ListEntityLabelsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntityLabelsResponse> => {
+  return customFetch<listEntityLabelsResponse>(getListEntityLabelsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listEntityCategoriesResponse200 = {
+  data: EntitySuggestionResponse;
+  status: 200;
+};
+
+export type listEntityCategoriesResponseSuccess = listEntityCategoriesResponse200 & {
+  headers: Headers;
+};
+export type listEntityCategoriesResponse = listEntityCategoriesResponseSuccess;
+
+export const getListEntityCategoriesUrl = (params?: ListEntityCategoriesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/entities/categories?${stringifiedParams}`
+    : `/api/v1/entities/categories`;
+};
+
+export const listEntityCategories = async (
+  params?: ListEntityCategoriesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listEntityCategoriesResponse> => {
+  return customFetch<listEntityCategoriesResponse>(getListEntityCategoriesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type viewEmailLinkResponse200 = {
+  data: EmailLinkView;
+  status: 200;
+};
+
+export type viewEmailLinkResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type viewEmailLinkResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type viewEmailLinkResponseSuccess = viewEmailLinkResponse200 & {
+  headers: Headers;
+};
+export type viewEmailLinkResponseError = (viewEmailLinkResponse404 | viewEmailLinkResponse429) & {
+  headers: Headers;
+};
+
+export type viewEmailLinkResponse = viewEmailLinkResponseSuccess | viewEmailLinkResponseError;
+
+export const getViewEmailLinkUrl = (token: string) => {
+  return `/api/v1/email-links/${token}`;
+};
+
+export const viewEmailLink = async (
+  token: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<viewEmailLinkResponse> => {
+  return customFetch<viewEmailLinkResponse>(getViewEmailLinkUrl(token), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listDriveSuggestionsResponse200 = {
+  data: SuggestionResponse[];
+  status: 200;
+};
+
+export type listDriveSuggestionsResponseSuccess = listDriveSuggestionsResponse200 & {
+  headers: Headers;
+};
+export type listDriveSuggestionsResponse = listDriveSuggestionsResponseSuccess;
+
+export const getListDriveSuggestionsUrl = (params?: ListDriveSuggestionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/drive/suggestions?${stringifiedParams}`
+    : `/api/v1/drive/suggestions`;
+};
+
+export const listDriveSuggestions = async (
+  params?: ListDriveSuggestionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listDriveSuggestionsResponse> => {
+  return customFetch<listDriveSuggestionsResponse>(getListDriveSuggestionsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listDriveMemoryResponse200 = {
+  data: MemoryListResponse;
+  status: 200;
+};
+
+export type listDriveMemoryResponseSuccess = listDriveMemoryResponse200 & {
+  headers: Headers;
+};
+export type listDriveMemoryResponse = listDriveMemoryResponseSuccess;
+
+export const getListDriveMemoryUrl = (params?: ListDriveMemoryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['type', 'size'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/drive/memory?${stringifiedParams}`
+    : `/api/v1/drive/memory`;
+};
+
+export const listDriveMemory = async (
+  params?: ListDriveMemoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listDriveMemoryResponse> => {
+  return customFetch<listDriveMemoryResponse>(getListDriveMemoryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getDriveMemoryTextResponse200 = {
+  data: MemoryTextResponse;
+  status: 200;
+};
+
+export type getDriveMemoryTextResponseSuccess = getDriveMemoryTextResponse200 & {
+  headers: Headers;
+};
+export type getDriveMemoryTextResponse = getDriveMemoryTextResponseSuccess;
+
+export const getGetDriveMemoryTextUrl = (id: string) => {
+  return `/api/v1/drive/memory/${id}/text`;
+};
+
+export const getDriveMemoryText = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getDriveMemoryTextResponse> => {
+  return customFetch<getDriveMemoryTextResponse>(getGetDriveMemoryTextUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type balanceResponse200 = {
+  data: BalanceResponse;
+  status: 200;
+};
+
+export type balanceResponseSuccess = balanceResponse200 & {
+  headers: Headers;
+};
+export type balanceResponse = balanceResponseSuccess;
+
+export const getBalanceUrl = () => {
+  return `/api/v1/credits/balance`;
+};
+
+export const balance = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<balanceResponse> => {
+  return customFetch<balanceResponse>(getBalanceUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getContentMediaResponse302 = {
+  data: void;
+  status: 302;
+};
+
+export type getContentMediaResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getContentMediaResponseError = (
+  getContentMediaResponse302 | getContentMediaResponse404
+) & {
+  headers: Headers;
+};
+
+export type getContentMediaResponse = getContentMediaResponseError;
+
+export const getGetContentMediaUrl = (id: string) => {
+  return `/api/v1/content/media/${id}`;
+};
+
+export const getContentMedia = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getContentMediaResponse> => {
+  return customFetch<getContentMediaResponse>(getGetContentMediaUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getLegalIndexResponse200 = {
+  data: LegalIndex;
+  status: 200;
+};
+
+export type getLegalIndexResponseSuccess = getLegalIndexResponse200 & {
+  headers: Headers;
+};
+export type getLegalIndexResponse = getLegalIndexResponseSuccess;
+
+export const getGetLegalIndexUrl = () => {
+  return `/api/v1/content/legal-index`;
+};
+
+export const getLegalIndex = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getLegalIndexResponse> => {
+  return customFetch<getLegalIndexResponse>(getGetLegalIndexUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPublishedContentDocumentResponse200 = {
+  data: ContentDocumentPublication;
+  status: 200;
+};
+
+export type getPublishedContentDocumentResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getPublishedContentDocumentResponseSuccess = getPublishedContentDocumentResponse200 & {
+  headers: Headers;
+};
+export type getPublishedContentDocumentResponseError = getPublishedContentDocumentResponse404 & {
+  headers: Headers;
+};
+
+export type getPublishedContentDocumentResponse =
+  getPublishedContentDocumentResponseSuccess | getPublishedContentDocumentResponseError;
+
+export const getGetPublishedContentDocumentUrl = (slug: string) => {
+  return `/api/v1/content/documents/${slug}`;
+};
+
+export const getPublishedContentDocument = async (
+  slug: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPublishedContentDocumentResponse> => {
+  return customFetch<getPublishedContentDocumentResponse>(getGetPublishedContentDocumentUrl(slug), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listContentDocumentHistoryResponse200 = {
+  data: PageViewContentDocumentHistoryEntry;
+  status: 200;
+};
+
+export type listContentDocumentHistoryResponseSuccess = listContentDocumentHistoryResponse200 & {
+  headers: Headers;
+};
+export type listContentDocumentHistoryResponse = listContentDocumentHistoryResponseSuccess;
+
+export const getListContentDocumentHistoryUrl = (
+  slug: string,
+  params?: ListContentDocumentHistoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/content/documents/${slug}/history?${stringifiedParams}`
+    : `/api/v1/content/documents/${slug}/history`;
+};
+
+export const listContentDocumentHistory = async (
+  slug: string,
+  params?: ListContentDocumentHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listContentDocumentHistoryResponse> => {
+  return customFetch<listContentDocumentHistoryResponse>(
+    getListContentDocumentHistoryUrl(slug, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getContentDocumentPublicationResponse200 = {
+  data: ContentDocumentHistoryPublication;
+  status: 200;
+};
+
+export type getContentDocumentPublicationResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getContentDocumentPublicationResponseSuccess =
+  getContentDocumentPublicationResponse200 & {
+    headers: Headers;
+  };
+export type getContentDocumentPublicationResponseError =
+  getContentDocumentPublicationResponse404 & {
+    headers: Headers;
+  };
+
+export type getContentDocumentPublicationResponse =
+  getContentDocumentPublicationResponseSuccess | getContentDocumentPublicationResponseError;
+
+export const getGetContentDocumentPublicationUrl = (slug: string, id: string) => {
+  return `/api/v1/content/documents/${slug}/history/${id}`;
+};
+
+export const getContentDocumentPublication = async (
+  slug: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getContentDocumentPublicationResponse> => {
+  return customFetch<getContentDocumentPublicationResponse>(
+    getGetContentDocumentPublicationUrl(slug, id),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listConnectorsResponse200 = {
+  data: ConnectorListItem[];
+  status: 200;
+};
+
+export type listConnectorsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorsResponseSuccess = listConnectorsResponse200 & {
+  headers: Headers;
+};
+export type listConnectorsResponseError = listConnectorsResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorsResponse = listConnectorsResponseSuccess | listConnectorsResponseError;
+
+export const getListConnectorsUrl = () => {
+  return `/api/v1/connectors`;
+};
+
+export const listConnectors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorsResponse> => {
+  return customFetch<listConnectorsResponse>(getListConnectorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type readTelegramConnectionResponse200 = {
+  data: TelegramConnection;
+  status: 200;
+};
+
+export type readTelegramConnectionResponseSuccess = readTelegramConnectionResponse200 & {
+  headers: Headers;
+};
+export type readTelegramConnectionResponse = readTelegramConnectionResponseSuccess;
+
+export const getReadTelegramConnectionUrl = () => {
+  return `/api/v1/connectors/telegram`;
+};
+
+export const readTelegramConnection = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<readTelegramConnectionResponse> => {
+  return customFetch<readTelegramConnectionResponse>(getReadTelegramConnectionUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getTelegramConnectorHealthResponse200 = {
+  data: TelegramHealth;
+  status: 200;
+};
+
+export type getTelegramConnectorHealthResponseSuccess = getTelegramConnectorHealthResponse200 & {
+  headers: Headers;
+};
+export type getTelegramConnectorHealthResponse = getTelegramConnectorHealthResponseSuccess;
+
+export const getGetTelegramConnectorHealthUrl = () => {
+  return `/api/v1/connectors/telegram/health`;
+};
+
+export const getTelegramConnectorHealth = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getTelegramConnectorHealthResponse> => {
+  return customFetch<getTelegramConnectorHealthResponse>(getGetTelegramConnectorHealthUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type googleReadResponse200 = {
+  data: GoogleConnection;
+  status: 200;
+};
+
+export type googleReadResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type googleReadResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type googleReadResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type googleReadResponseSuccess = googleReadResponse200 & {
+  headers: Headers;
+};
+export type googleReadResponseError = (
+  googleReadResponse403 | googleReadResponse404 | googleReadResponse503
+) & {
+  headers: Headers;
+};
+
+export type googleReadResponse = googleReadResponseSuccess | googleReadResponseError;
+
+export const getGoogleReadUrl = () => {
+  return `/api/v1/connectors/google`;
+};
+
+export const googleRead = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<googleReadResponse> => {
+  return customFetch<googleReadResponse>(getGoogleReadUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listGoogleSpreadsheetsResponse200 = {
+  data: SpreadsheetPage;
+  status: 200;
+};
+
+export type listGoogleSpreadsheetsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listGoogleSpreadsheetsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listGoogleSpreadsheetsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listGoogleSpreadsheetsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type listGoogleSpreadsheetsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type listGoogleSpreadsheetsResponse502 = {
+  data: ProblemDetail;
+  status: 502;
+};
+
+export type listGoogleSpreadsheetsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listGoogleSpreadsheetsResponseSuccess = listGoogleSpreadsheetsResponse200 & {
+  headers: Headers;
+};
+export type listGoogleSpreadsheetsResponseError = (
+  | listGoogleSpreadsheetsResponse400
+  | listGoogleSpreadsheetsResponse403
+  | listGoogleSpreadsheetsResponse404
+  | listGoogleSpreadsheetsResponse409
+  | listGoogleSpreadsheetsResponse422
+  | listGoogleSpreadsheetsResponse502
+  | listGoogleSpreadsheetsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listGoogleSpreadsheetsResponse =
+  listGoogleSpreadsheetsResponseSuccess | listGoogleSpreadsheetsResponseError;
+
+export const getListGoogleSpreadsheetsUrl = (params?: ListGoogleSpreadsheetsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/connectors/google/sheets?${stringifiedParams}`
+    : `/api/v1/connectors/google/sheets`;
+};
+
+export const listGoogleSpreadsheets = async (
+  params?: ListGoogleSpreadsheetsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listGoogleSpreadsheetsResponse> => {
+  return customFetch<listGoogleSpreadsheetsResponse>(getListGoogleSpreadsheetsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listGoogleSpreadsheetTabsResponse200 = {
+  data: Tabs;
+  status: 200;
+};
+
+export type listGoogleSpreadsheetTabsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listGoogleSpreadsheetTabsResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listGoogleSpreadsheetTabsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listGoogleSpreadsheetTabsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type listGoogleSpreadsheetTabsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type listGoogleSpreadsheetTabsResponse502 = {
+  data: ProblemDetail;
+  status: 502;
+};
+
+export type listGoogleSpreadsheetTabsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listGoogleSpreadsheetTabsResponseSuccess = listGoogleSpreadsheetTabsResponse200 & {
+  headers: Headers;
+};
+export type listGoogleSpreadsheetTabsResponseError = (
+  | listGoogleSpreadsheetTabsResponse400
+  | listGoogleSpreadsheetTabsResponse403
+  | listGoogleSpreadsheetTabsResponse404
+  | listGoogleSpreadsheetTabsResponse409
+  | listGoogleSpreadsheetTabsResponse422
+  | listGoogleSpreadsheetTabsResponse502
+  | listGoogleSpreadsheetTabsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listGoogleSpreadsheetTabsResponse =
+  listGoogleSpreadsheetTabsResponseSuccess | listGoogleSpreadsheetTabsResponseError;
+
+export const getListGoogleSpreadsheetTabsUrl = (id: string) => {
+  return `/api/v1/connectors/google/sheets/${id}/tabs`;
+};
+
+export const listGoogleSpreadsheetTabs = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listGoogleSpreadsheetTabsResponse> => {
+  return customFetch<listGoogleSpreadsheetTabsResponse>(getListGoogleSpreadsheetTabsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type previewGoogleSpreadsheetTabResponse200 = {
+  data: Preview;
+  status: 200;
+};
+
+export type previewGoogleSpreadsheetTabResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type previewGoogleSpreadsheetTabResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type previewGoogleSpreadsheetTabResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type previewGoogleSpreadsheetTabResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type previewGoogleSpreadsheetTabResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type previewGoogleSpreadsheetTabResponse502 = {
+  data: ProblemDetail;
+  status: 502;
+};
+
+export type previewGoogleSpreadsheetTabResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type previewGoogleSpreadsheetTabResponseSuccess = previewGoogleSpreadsheetTabResponse200 & {
+  headers: Headers;
+};
+export type previewGoogleSpreadsheetTabResponseError = (
+  | previewGoogleSpreadsheetTabResponse400
+  | previewGoogleSpreadsheetTabResponse403
+  | previewGoogleSpreadsheetTabResponse404
+  | previewGoogleSpreadsheetTabResponse409
+  | previewGoogleSpreadsheetTabResponse422
+  | previewGoogleSpreadsheetTabResponse502
+  | previewGoogleSpreadsheetTabResponse503
+) & {
+  headers: Headers;
+};
+
+export type previewGoogleSpreadsheetTabResponse =
+  previewGoogleSpreadsheetTabResponseSuccess | previewGoogleSpreadsheetTabResponseError;
+
+export const getPreviewGoogleSpreadsheetTabUrl = (
+  id: string,
+  params?: PreviewGoogleSpreadsheetTabParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/connectors/google/sheets/${id}/preview?${stringifiedParams}`
+    : `/api/v1/connectors/google/sheets/${id}/preview`;
+};
+
+export const previewGoogleSpreadsheetTab = async (
+  id: string,
+  params?: PreviewGoogleSpreadsheetTabParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewGoogleSpreadsheetTabResponse> => {
+  return customFetch<previewGoogleSpreadsheetTabResponse>(
+    getPreviewGoogleSpreadsheetTabUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type googleHealthResponse200 = {
+  data: GoogleHealth;
+  status: 200;
+};
+
+export type googleHealthResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type googleHealthResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type googleHealthResponse502 = {
+  data: ProblemDetail;
+  status: 502;
+};
+
+export type googleHealthResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type googleHealthResponseSuccess = googleHealthResponse200 & {
+  headers: Headers;
+};
+export type googleHealthResponseError = (
+  | googleHealthResponse403
+  | googleHealthResponse404
+  | googleHealthResponse502
+  | googleHealthResponse503
+) & {
+  headers: Headers;
+};
+
+export type googleHealthResponse = googleHealthResponseSuccess | googleHealthResponseError;
+
+export const getGoogleHealthUrl = () => {
+  return `/api/v1/connectors/google/health`;
+};
+
+export const googleHealth = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<googleHealthResponse> => {
+  return customFetch<googleHealthResponse>(getGoogleHealthUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type googleCallbackResponse302 = {
+  data: void;
+  status: 302;
+};
+
+export type googleCallbackResponseError = googleCallbackResponse302 & {
+  headers: Headers;
+};
+
+export type googleCallbackResponse = googleCallbackResponseError;
+
+export const getGoogleCallbackUrl = (params?: GoogleCallbackParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/connectors/google/callback?${stringifiedParams}`
+    : `/api/v1/connectors/google/callback`;
+};
+
+export const googleCallback = async (
+  params?: GoogleCallbackParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<googleCallbackResponse> => {
+  return customFetch<googleCallbackResponse>(getGoogleCallbackUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listConnectorDirectoryResponse200 = {
+  data: ConnectorDirectoryEntry[];
+  status: 200;
+};
+
+export type listConnectorDirectoryResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listConnectorDirectoryResponseSuccess = listConnectorDirectoryResponse200 & {
+  headers: Headers;
+};
+export type listConnectorDirectoryResponseError = listConnectorDirectoryResponse403 & {
+  headers: Headers;
+};
+
+export type listConnectorDirectoryResponse =
+  listConnectorDirectoryResponseSuccess | listConnectorDirectoryResponseError;
+
+export const getListConnectorDirectoryUrl = () => {
+  return `/api/v1/connectors/directory`;
+};
+
+export const listConnectorDirectory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listConnectorDirectoryResponse> => {
+  return customFetch<listConnectorDirectoryResponse>(getListConnectorDirectoryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getChatOpeningResponse200 = {
+  data: ChatOpening;
+  status: 200;
+};
+
+export type getChatOpeningResponseSuccess = getChatOpeningResponse200 & {
+  headers: Headers;
+};
+export type getChatOpeningResponse = getChatOpeningResponseSuccess;
+
+export const getGetChatOpeningUrl = () => {
+  return `/api/v1/chat/opening`;
+};
+
+export const getChatOpening = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChatOpeningResponse> => {
+  return customFetch<getChatOpeningResponse>(getGetChatOpeningUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listChatMemoryResponse200 = {
+  data: ChatMemoryList;
+  status: 200;
+};
+
+export type listChatMemoryResponseSuccess = listChatMemoryResponse200 & {
+  headers: Headers;
+};
+export type listChatMemoryResponse = listChatMemoryResponseSuccess;
+
+export const getListChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+export const listChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatMemoryResponse> => {
+  return customFetch<listChatMemoryResponse>(getListChatMemoryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type deleteAllChatMemoryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteAllChatMemoryResponseSuccess = deleteAllChatMemoryResponse204 & {
+  headers: Headers;
+};
+export type deleteAllChatMemoryResponse = deleteAllChatMemoryResponseSuccess;
+
+export const getDeleteAllChatMemoryUrl = () => {
+  return `/api/v1/chat/memory`;
+};
+
+/**
+ * Answers 204 also when nothing was stored. Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteAllChatMemory = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteAllChatMemoryResponse> => {
+  return customFetch<deleteAllChatMemoryResponse>(getDeleteAllChatMemoryUrl(), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type listChatMessagesResponse200 = {
+  data: ChatMessage[];
+  status: 200;
+};
+
+export type listChatMessagesResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listChatMessagesResponseSuccess = listChatMessagesResponse200 & {
+  headers: Headers;
+};
+export type listChatMessagesResponseError = listChatMessagesResponse404 & {
+  headers: Headers;
+};
+
+export type listChatMessagesResponse =
+  listChatMessagesResponseSuccess | listChatMessagesResponseError;
+
+export const getListChatMessagesUrl = (id: string) => {
+  return `/api/v1/chat/conversations/${id}/messages`;
+};
+
+export const listChatMessages = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listChatMessagesResponse> => {
+  return customFetch<listChatMessagesResponse>(getListChatMessagesUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type countChatConversationsResponse200 = {
+  data: ChatConversationCounts;
+  status: 200;
+};
+
+export type countChatConversationsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type countChatConversationsResponseSuccess = countChatConversationsResponse200 & {
+  headers: Headers;
+};
+export type countChatConversationsResponseError = countChatConversationsResponse400 & {
+  headers: Headers;
+};
+
+export type countChatConversationsResponse =
+  countChatConversationsResponseSuccess | countChatConversationsResponseError;
+
+export const getCountChatConversationsUrl = (params: CountChatConversationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/chat/conversations/counts?${stringifiedParams}`
+    : `/api/v1/chat/conversations/counts`;
+};
+
+export const countChatConversations = async (
+  params: CountChatConversationsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<countChatConversationsResponse> => {
+  return customFetch<countChatConversationsResponse>(getCountChatConversationsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type capabilitiesResponse200 = {
+  data: CapabilitiesResponse;
+  status: 200;
+};
+
+export type capabilitiesResponseSuccess = capabilitiesResponse200 & {
+  headers: Headers;
+};
+export type capabilitiesResponse = capabilitiesResponseSuccess;
+
+export const getCapabilitiesUrl = () => {
+  return `/api/v1/capabilities`;
+};
+
+export const capabilities = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<capabilitiesResponse> => {
+  return customFetch<capabilitiesResponse>(getCapabilitiesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getBuilderSummaryResponse200 = {
+  data: BuilderSummaryResponse;
+  status: 200;
+};
+
+export type getBuilderSummaryResponseSuccess = getBuilderSummaryResponse200 & {
+  headers: Headers;
+};
+export type getBuilderSummaryResponse = getBuilderSummaryResponseSuccess;
+
+export const getGetBuilderSummaryUrl = () => {
+  return `/api/v1/builder/dashboard/summary`;
+};
+
+export const getBuilderSummary = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBuilderSummaryResponse> => {
+  return customFetch<getBuilderSummaryResponse>(getGetBuilderSummaryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getBuilderRunsChartResponse200 = {
+  data: BuilderChartResponse;
+  status: 200;
+};
+
+export type getBuilderRunsChartResponseSuccess = getBuilderRunsChartResponse200 & {
+  headers: Headers;
+};
+export type getBuilderRunsChartResponse = getBuilderRunsChartResponseSuccess;
+
+export const getGetBuilderRunsChartUrl = (params?: GetBuilderRunsChartParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/builder/dashboard/runs-chart?${stringifiedParams}`
+    : `/api/v1/builder/dashboard/runs-chart`;
+};
+
+export const getBuilderRunsChart = async (
+  params?: GetBuilderRunsChartParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBuilderRunsChartResponse> => {
+  return customFetch<getBuilderRunsChartResponse>(getGetBuilderRunsChartUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBillingTransactionsResponse200 = {
+  data: TransactionListResponse;
+  status: 200;
+};
+
+export type listBillingTransactionsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listBillingTransactionsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listBillingTransactionsResponseSuccess = listBillingTransactionsResponse200 & {
+  headers: Headers;
+};
+export type listBillingTransactionsResponseError = (
+  listBillingTransactionsResponse400 | listBillingTransactionsResponse401
+) & {
+  headers: Headers;
+};
+
+export type listBillingTransactionsResponse =
+  listBillingTransactionsResponseSuccess | listBillingTransactionsResponseError;
+
+export const getListBillingTransactionsUrl = (params?: ListBillingTransactionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/billing/transactions?${stringifiedParams}`
+    : `/api/v1/billing/transactions`;
+};
+
+/**
+ * Newest first. page counts from 0; settled=true keeps payments where money reached us.
+ * @summary List the member's payments
+ */
+export const listBillingTransactions = async (
+  params?: ListBillingTransactionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBillingTransactionsResponse> => {
+  return customFetch<listBillingTransactionsResponse>(getListBillingTransactionsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getBillingTransactionResponse200 = {
+  data: TransactionDetailResponse;
+  status: 200;
+};
+
+export type getBillingTransactionResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getBillingTransactionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getBillingTransactionResponseSuccess = getBillingTransactionResponse200 & {
+  headers: Headers;
+};
+export type getBillingTransactionResponseError = (
+  getBillingTransactionResponse401 | getBillingTransactionResponse404
+) & {
+  headers: Headers;
+};
+
+export type getBillingTransactionResponse =
+  getBillingTransactionResponseSuccess | getBillingTransactionResponseError;
+
+export const getGetBillingTransactionUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}`;
+};
+
+/**
+ * @summary Read one of the member's payments
+ */
+export const getBillingTransaction = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBillingTransactionResponse> => {
+  return customFetch<getBillingTransactionResponse>(getGetBillingTransactionUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getRefundEligibilityResponse200 = {
+  data: RefundEligibilityResponse;
+  status: 200;
+};
+
+export type getRefundEligibilityResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getRefundEligibilityResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getRefundEligibilityResponseSuccess = getRefundEligibilityResponse200 & {
+  headers: Headers;
+};
+export type getRefundEligibilityResponseError = (
+  getRefundEligibilityResponse401 | getRefundEligibilityResponse404
+) & {
+  headers: Headers;
+};
+
+export type getRefundEligibilityResponse =
+  getRefundEligibilityResponseSuccess | getRefundEligibilityResponseError;
+
+export const getGetRefundEligibilityUrl = (transactionId: string) => {
+  return `/api/v1/billing/transactions/${transactionId}/refund-eligibility`;
+};
+
+/**
+ * @summary Read the refund right over one of the member's payments
+ */
+export const getRefundEligibility = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getRefundEligibilityResponse> => {
+  return customFetch<getRefundEligibilityResponse>(getGetRefundEligibilityUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getBillingTransactionByOrderResponse200 = {
+  data: TransactionDetailResponse;
+  status: 200;
+};
+
+export type getBillingTransactionByOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getBillingTransactionByOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getBillingTransactionByOrderResponseSuccess =
+  getBillingTransactionByOrderResponse200 & {
+    headers: Headers;
+  };
+export type getBillingTransactionByOrderResponseError = (
+  getBillingTransactionByOrderResponse401 | getBillingTransactionByOrderResponse404
+) & {
+  headers: Headers;
+};
+
+export type getBillingTransactionByOrderResponse =
+  getBillingTransactionByOrderResponseSuccess | getBillingTransactionByOrderResponseError;
+
+export const getGetBillingTransactionByOrderUrl = (orderRef: string) => {
+  return `/api/v1/billing/transactions/by-order/${orderRef}`;
+};
+
+/**
+ * @summary Read one of the member's payments by order reference
+ */
+export const getBillingTransactionByOrder = async (
+  orderRef: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBillingTransactionByOrderResponse> => {
+  return customFetch<getBillingTransactionByOrderResponse>(
+    getGetBillingTransactionByOrderUrl(orderRef),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listTopupPackagesResponse200 = {
+  data: TopupPackageListResponse;
+  status: 200;
+};
+
+export type listTopupPackagesResponseSuccess = listTopupPackagesResponse200 & {
+  headers: Headers;
+};
+export type listTopupPackagesResponse = listTopupPackagesResponseSuccess;
+
+export const getListTopupPackagesUrl = () => {
+  return `/api/v1/billing/topup-packages`;
+};
+
+/**
+ * Anyone may read it. Packages by position, then price.
+ * @summary List the top-up packages on sale
+ */
+export const listTopupPackages = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTopupPackagesResponse> => {
+  return customFetch<listTopupPackagesResponse>(getListTopupPackagesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getDefaultBillingProfileResponse200 = {
+  data: DefaultBillingProfileResponse;
+  status: 200;
+};
+
+export type getDefaultBillingProfileResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getDefaultBillingProfileResponseSuccess = getDefaultBillingProfileResponse200 & {
+  headers: Headers;
+};
+export type getDefaultBillingProfileResponseError = getDefaultBillingProfileResponse401 & {
+  headers: Headers;
+};
+
+export type getDefaultBillingProfileResponse =
+  getDefaultBillingProfileResponseSuccess | getDefaultBillingProfileResponseError;
+
+export const getGetDefaultBillingProfileUrl = () => {
+  return `/api/v1/billing/profiles/default`;
+};
+
+/**
+ * profile is null when the member has none.
+ * @summary Read the member's default invoice details
+ */
+export const getDefaultBillingProfile = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getDefaultBillingProfileResponse> => {
+  return customFetch<getDefaultBillingProfileResponse>(getGetDefaultBillingProfileUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBillingPlansResponse200 = {
+  data: PlanListResponse;
+  status: 200;
+};
+
+export type listBillingPlansResponseSuccess = listBillingPlansResponse200 & {
+  headers: Headers;
+};
+export type listBillingPlansResponse = listBillingPlansResponseSuccess;
+
+export const getListBillingPlansUrl = () => {
+  return `/api/v1/billing/plans`;
+};
+
+/**
+ * Anyone may read it. Tiers by position, each with the cycles it is sold on.
+ * @summary List the plans on sale
+ */
+export const listBillingPlans = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBillingPlansResponse> => {
+  return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getChangeOfMindRightResponse200 = {
+  data: ChangeOfMindResponse;
+  status: 200;
+};
+
+export type getChangeOfMindRightResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getChangeOfMindRightResponseSuccess = getChangeOfMindRightResponse200 & {
+  headers: Headers;
+};
+export type getChangeOfMindRightResponseError = getChangeOfMindRightResponse401 & {
+  headers: Headers;
+};
+
+export type getChangeOfMindRightResponse =
+  getChangeOfMindRightResponseSuccess | getChangeOfMindRightResponseError;
+
+export const getGetChangeOfMindRightUrl = () => {
+  return `/api/v1/billing/change-of-mind`;
+};
+
+/**
+ * With the surface switch off nothing is computed. Otherwise the verdict of the member's newest collected plan purchase, with its latest request, and the member's turn standing.
+ * @summary Read the change-of-mind right of the latest plan purchase
+ */
+export const getChangeOfMindRight = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getChangeOfMindRightResponse> => {
+  return customFetch<getChangeOfMindRightResponse>(getGetChangeOfMindRightUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listPurchaseAgreementsResponse200 = {
+  data: AgreementListResponse;
+  status: 200;
+};
+
+export type listPurchaseAgreementsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listPurchaseAgreementsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listPurchaseAgreementsResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type listPurchaseAgreementsResponseSuccess = listPurchaseAgreementsResponse200 & {
+  headers: Headers;
+};
+export type listPurchaseAgreementsResponseError = (
+  | listPurchaseAgreementsResponse400
+  | listPurchaseAgreementsResponse401
+  | listPurchaseAgreementsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listPurchaseAgreementsResponse =
+  listPurchaseAgreementsResponseSuccess | listPurchaseAgreementsResponseError;
+
+export const getListPurchaseAgreementsUrl = (params?: ListPurchaseAgreementsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/billing/agreements?${stringifiedParams}`
+    : `/api/v1/billing/agreements`;
+};
+
+/**
+ * Newest first. Each entry says which publication of the payment terms the purchase is under, without the text.
+ * @summary List the member's purchases with their terms
+ */
+export const listPurchaseAgreements = async (
+  params?: ListPurchaseAgreementsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listPurchaseAgreementsResponse> => {
+  return customFetch<listPurchaseAgreementsResponse>(getListPurchaseAgreementsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPurchaseAgreementResponse200 = {
+  data: AgreementDetailResponse;
+  status: 200;
+};
+
+export type getPurchaseAgreementResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getPurchaseAgreementResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getPurchaseAgreementResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getPurchaseAgreementResponseSuccess = getPurchaseAgreementResponse200 & {
+  headers: Headers;
+};
+export type getPurchaseAgreementResponseError = (
+  | getPurchaseAgreementResponse401
+  | getPurchaseAgreementResponse404
+  | getPurchaseAgreementResponse503
+) & {
+  headers: Headers;
+};
+
+export type getPurchaseAgreementResponse =
+  getPurchaseAgreementResponseSuccess | getPurchaseAgreementResponseError;
+
+export const getGetPurchaseAgreementUrl = (transactionId: string) => {
+  return `/api/v1/billing/agreements/${transactionId}`;
+};
+
+/**
+ * @summary Read the terms behind one of the member's purchases
+ */
+export const getPurchaseAgreement = async (
+  transactionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPurchaseAgreementResponse> => {
+  return customFetch<getPurchaseAgreementResponse>(getGetPurchaseAgreementUrl(transactionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBatchesResponse200 = {
+  data: PageViewBatchResponse;
+  status: 200;
+};
+
+export type listBatchesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listBatchesResponseSuccess = listBatchesResponse200 & {
+  headers: Headers;
+};
+export type listBatchesResponseError = listBatchesResponse400 & {
+  headers: Headers;
+};
+
+export type listBatchesResponse = listBatchesResponseSuccess | listBatchesResponseError;
+
+export const getListBatchesUrl = (params?: ListBatchesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/batches?${stringifiedParams}` : `/api/v1/batches`;
+};
+
+export const listBatches = async (
+  params?: ListBatchesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBatchesResponse> => {
+  return customFetch<listBatchesResponse>(getListBatchesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getBatchResponse200 = {
+  data: BatchResponse;
+  status: 200;
+};
+
+export type getBatchResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getBatchResponseSuccess = getBatchResponse200 & {
+  headers: Headers;
+};
+export type getBatchResponseError = getBatchResponse404 & {
+  headers: Headers;
+};
+
+export type getBatchResponse = getBatchResponseSuccess | getBatchResponseError;
+
+export const getGetBatchUrl = (id: string) => {
+  return `/api/v1/batches/${id}`;
+};
+
+export const getBatch = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getBatchResponse> => {
+  return customFetch<getBatchResponse>(getGetBatchUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listBatchRowsResponse200 = {
+  data: PageViewBatchRowResponse;
+  status: 200;
+};
+
+export type listBatchRowsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listBatchRowsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listBatchRowsResponseSuccess = listBatchRowsResponse200 & {
+  headers: Headers;
+};
+export type listBatchRowsResponseError = (listBatchRowsResponse400 | listBatchRowsResponse404) & {
+  headers: Headers;
+};
+
+export type listBatchRowsResponse = listBatchRowsResponseSuccess | listBatchRowsResponseError;
+
+export const getListBatchRowsUrl = (id: string, params?: ListBatchRowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/batches/${id}/rows?${stringifiedParams}`
+    : `/api/v1/batches/${id}/rows`;
+};
+
+export const listBatchRows = async (
+  id: string,
+  params?: ListBatchRowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listBatchRowsResponse> => {
+  return customFetch<listBatchRowsResponse>(getListBatchRowsUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getTotpStatusResponse200 = {
+  data: TotpStatusResponse;
+  status: 200;
+};
+
+export type getTotpStatusResponseSuccess = getTotpStatusResponse200 & {
+  headers: Headers;
+};
+export type getTotpStatusResponse = getTotpStatusResponseSuccess;
+
+export const getGetTotpStatusUrl = () => {
+  return `/api/v1/auth/totp`;
+};
+
+export const getTotpStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getTotpStatusResponse> => {
+  return customFetch<getTotpStatusResponse>(getGetTotpStatusUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAccountPreferencesResponse200 = {
+  data: PreferencesView;
+  status: 200;
+};
+
+export type getAccountPreferencesResponseSuccess = getAccountPreferencesResponse200 & {
+  headers: Headers;
+};
+export type getAccountPreferencesResponse = getAccountPreferencesResponseSuccess;
+
+export const getGetAccountPreferencesUrl = () => {
+  return `/api/v1/auth/profile/preferences`;
+};
+
+export const getAccountPreferences = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAccountPreferencesResponse> => {
+  return customFetch<getAccountPreferencesResponse>(getGetAccountPreferencesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type callbackResponse302 = {
+  data: void;
+  status: 302;
+};
+
+export type callbackResponseError = callbackResponse302 & {
+  headers: Headers;
+};
+
+export type callbackResponse = callbackResponseError;
+
+export const getCallbackUrl = (params?: CallbackParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/auth/oauth/google/callback?${stringifiedParams}`
+    : `/api/v1/auth/oauth/google/callback`;
+};
+
+export const callback = async (
+  params?: CallbackParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<callbackResponse> => {
+  return customFetch<callbackResponse>(getCallbackUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type authorizeResponse302 = {
+  data: void;
+  status: 302;
+};
+
+export type authorizeResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type authorizeResponseError = (authorizeResponse302 | authorizeResponse503) & {
+  headers: Headers;
+};
+
+export type authorizeResponse = authorizeResponseError;
+
+export const getAuthorizeUrl = (params?: AuthorizeParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/auth/oauth/google/authorize?${stringifiedParams}`
+    : `/api/v1/auth/oauth/google/authorize`;
+};
+
+export const authorize = async (
+  params?: AuthorizeParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<authorizeResponse> => {
+  return customFetch<authorizeResponse>(getAuthorizeUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type meResponse200 = {
@@ -993,16 +28991,773 @@ export const getMeUrl = () => {
   return `/api/v1/auth/me`;
 };
 
-export const me = async (options?: RequestInit): Promise<meResponse> => {
-  const res = await fetch(getMeUrl(), {
+export const me = async (options?: Parameters<typeof customFetch>[1]): Promise<meResponse> => {
+  return customFetch<meResponse>(getMeUrl(), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type listAssetsResponse200 = {
+  data: AssetPageResponse;
+  status: 200;
+};
 
-  const data: meResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as meResponse;
+export type listAssetsResponseSuccess = listAssetsResponse200 & {
+  headers: Headers;
+};
+export type listAssetsResponse = listAssetsResponseSuccess;
+
+export const getListAssetsUrl = (params?: ListAssetsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/assets?${stringifiedParams}` : `/api/v1/assets`;
+};
+
+export const listAssets = async (
+  params?: ListAssetsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAssetsResponse> => {
+  return customFetch<listAssetsResponse>(getListAssetsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAssetViewUrlResponse200 = {
+  data: AssetLinkResponse;
+  status: 200;
+};
+
+export type getAssetViewUrlResponseSuccess = getAssetViewUrlResponse200 & {
+  headers: Headers;
+};
+export type getAssetViewUrlResponse = getAssetViewUrlResponseSuccess;
+
+export const getGetAssetViewUrlUrl = (id: string) => {
+  return `/api/v1/assets/${id}/view-url`;
+};
+
+export const getAssetViewUrl = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetViewUrlResponse> => {
+  return customFetch<getAssetViewUrlResponse>(getGetAssetViewUrlUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAssetDownloadUrlResponse200 = {
+  data: AssetLinkResponse;
+  status: 200;
+};
+
+export type getAssetDownloadUrlResponseSuccess = getAssetDownloadUrlResponse200 & {
+  headers: Headers;
+};
+export type getAssetDownloadUrlResponse = getAssetDownloadUrlResponseSuccess;
+
+export const getGetAssetDownloadUrlUrl = (id: string) => {
+  return `/api/v1/assets/${id}/download-url`;
+};
+
+export const getAssetDownloadUrl = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetDownloadUrlResponse> => {
+  return customFetch<getAssetDownloadUrlResponse>(getGetAssetDownloadUrlUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAssetUsageResponse200 = {
+  data: AssetUsageResponse;
+  status: 200;
+};
+
+export type getAssetUsageResponseSuccess = getAssetUsageResponse200 & {
+  headers: Headers;
+};
+export type getAssetUsageResponse = getAssetUsageResponseSuccess;
+
+export const getGetAssetUsageUrl = () => {
+  return `/api/v1/assets/usage`;
+};
+
+export const getAssetUsage = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAssetUsageResponse> => {
+  return customFetch<getAssetUsageResponse>(getGetAssetUsageUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAssetTagsResponse200 = {
+  data: AssetTagListResponse;
+  status: 200;
+};
+
+export type listAssetTagsResponseSuccess = listAssetTagsResponse200 & {
+  headers: Headers;
+};
+export type listAssetTagsResponse = listAssetTagsResponseSuccess;
+
+export const getListAssetTagsUrl = () => {
+  return `/api/v1/assets/tags`;
+};
+
+export const listAssetTags = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAssetTagsResponse> => {
+  return customFetch<listAssetTagsResponse>(getListAssetTagsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listRunResultsResponse200 = {
+  data: RunResultListResponse;
+  status: 200;
+};
+
+export type listRunResultsResponseSuccess = listRunResultsResponse200 & {
+  headers: Headers;
+};
+export type listRunResultsResponse = listRunResultsResponseSuccess;
+
+export const getListRunResultsUrl = (params: ListRunResultsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['runId'];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/run-results?${stringifiedParams}`
+    : `/api/v1/assets/run-results`;
+};
+
+export const listRunResults = async (
+  params: ListRunResultsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRunResultsResponse> => {
+  return customFetch<listRunResultsResponse>(getListRunResultsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAssetGroupsResponse200 = {
+  data: AssetGroupPageResponse;
+  status: 200;
+};
+
+export type listAssetGroupsResponseSuccess = listAssetGroupsResponse200 & {
+  headers: Headers;
+};
+export type listAssetGroupsResponse = listAssetGroupsResponseSuccess;
+
+export const getListAssetGroupsUrl = (params?: ListAssetGroupsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/assets/groups?${stringifiedParams}`
+    : `/api/v1/assets/groups`;
+};
+
+export const listAssetGroups = async (
+  params?: ListAssetGroupsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAssetGroupsResponse> => {
+  return customFetch<listAssetGroupsResponse>(getListAssetGroupsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminWorkflowReportResponse200 = {
+  data: WorkflowReportResponse;
+  status: 200;
+};
+
+export type getAdminWorkflowReportResponseSuccess = getAdminWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type getAdminWorkflowReportResponse = getAdminWorkflowReportResponseSuccess;
+
+export const getGetAdminWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}/report`;
+};
+
+export const getAdminWorkflowReport = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminWorkflowReportResponse> => {
+  return customFetch<getAdminWorkflowReportResponse>(getGetAdminWorkflowReportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAdminWorkflowResponse200 = {
+  data: WorkflowArtifact;
+  status: 200;
+};
+
+export type exportAdminWorkflowResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type exportAdminWorkflowResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type exportAdminWorkflowResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type exportAdminWorkflowResponseSuccess = exportAdminWorkflowResponse200 & {
+  headers: Headers;
+};
+export type exportAdminWorkflowResponseError = (
+  exportAdminWorkflowResponse404 | exportAdminWorkflowResponse409 | exportAdminWorkflowResponse422
+) & {
+  headers: Headers;
+};
+
+export type exportAdminWorkflowResponse =
+  exportAdminWorkflowResponseSuccess | exportAdminWorkflowResponseError;
+
+export const getExportAdminWorkflowUrl = (id: string) => {
+  return `/api/v1/admin/workflows/${id}/export`;
+};
+
+export const exportAdminWorkflow = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAdminWorkflowResponse> => {
+  return customFetch<exportAdminWorkflowResponse>(getExportAdminWorkflowUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAdminWorkflowsResponse200 = {
+  data: string;
+  status: 200;
+};
+
+export type exportAdminWorkflowsResponseSuccess = exportAdminWorkflowsResponse200 & {
+  headers: Headers;
+};
+export type exportAdminWorkflowsResponse = exportAdminWorkflowsResponseSuccess;
+
+export const getExportAdminWorkflowsUrl = (params?: ExportAdminWorkflowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/workflows/export?${stringifiedParams}`
+    : `/api/v1/admin/workflows/export`;
+};
+
+export const exportAdminWorkflows = async (
+  params?: ExportAdminWorkflowsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAdminWorkflowsResponse> => {
+  return customFetch<exportAdminWorkflowsResponse>(getExportAdminWorkflowsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listWorkflowReportsResponse200 = {
+  data: PageViewWorkflowReportRowResponse;
+  status: 200;
+};
+
+export type listWorkflowReportsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listWorkflowReportsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listWorkflowReportsResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type listWorkflowReportsResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type listWorkflowReportsResponseSuccess = listWorkflowReportsResponse200 & {
+  headers: Headers;
+};
+export type listWorkflowReportsResponseError = (
+  | listWorkflowReportsResponse400
+  | listWorkflowReportsResponse404
+  | listWorkflowReportsResponse409
+  | listWorkflowReportsResponse422
+) & {
+  headers: Headers;
+};
+
+export type listWorkflowReportsResponse =
+  listWorkflowReportsResponseSuccess | listWorkflowReportsResponseError;
+
+export const getListWorkflowReportsUrl = (params?: ListWorkflowReportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/workflow-reports?${stringifiedParams}`
+    : `/api/v1/admin/workflow-reports`;
+};
+
+export const listWorkflowReports = async (
+  params?: ListWorkflowReportsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listWorkflowReportsResponse> => {
+  return customFetch<listWorkflowReportsResponse>(getListWorkflowReportsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowReportResponse200 = {
+  data: WorkflowReportDetailResponse;
+  status: 200;
+};
+
+export type getWorkflowReportResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowReportResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowReportResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type getWorkflowReportResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type getWorkflowReportResponseSuccess = getWorkflowReportResponse200 & {
+  headers: Headers;
+};
+export type getWorkflowReportResponseError = (
+  | getWorkflowReportResponse400
+  | getWorkflowReportResponse404
+  | getWorkflowReportResponse409
+  | getWorkflowReportResponse422
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowReportResponse =
+  getWorkflowReportResponseSuccess | getWorkflowReportResponseError;
+
+export const getGetWorkflowReportUrl = (id: string) => {
+  return `/api/v1/admin/workflow-reports/${id}`;
+};
+
+export const getWorkflowReport = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowReportResponse> => {
+  return customFetch<getWorkflowReportResponse>(getGetWorkflowReportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminTrendTaxonomyResponse200 = {
+  data: AdminTrendTaxonomy;
+  status: 200;
+};
+
+export type listAdminTrendTaxonomyResponseSuccess = listAdminTrendTaxonomyResponse200 & {
+  headers: Headers;
+};
+export type listAdminTrendTaxonomyResponse = listAdminTrendTaxonomyResponseSuccess;
+
+export const getListAdminTrendTaxonomyUrl = () => {
+  return `/api/v1/admin/trend/taxonomy`;
+};
+
+export const listAdminTrendTaxonomy = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminTrendTaxonomyResponse> => {
+  return customFetch<listAdminTrendTaxonomyResponse>(getListAdminTrendTaxonomyUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminSupportRequestsResponse200 = {
+  data: AdminSupportRequestPage;
+  status: 200;
+};
+
+export type listAdminSupportRequestsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listAdminSupportRequestsResponseSuccess = listAdminSupportRequestsResponse200 & {
+  headers: Headers;
+};
+export type listAdminSupportRequestsResponseError = listAdminSupportRequestsResponse400 & {
+  headers: Headers;
+};
+
+export type listAdminSupportRequestsResponse =
+  listAdminSupportRequestsResponseSuccess | listAdminSupportRequestsResponseError;
+
+export const getListAdminSupportRequestsUrl = (params?: ListAdminSupportRequestsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/support/requests?${stringifiedParams}`
+    : `/api/v1/admin/support/requests`;
+};
+
+export const listAdminSupportRequests = async (
+  params?: ListAdminSupportRequestsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSupportRequestsResponse> => {
+  return customFetch<listAdminSupportRequestsResponse>(getListAdminSupportRequestsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminSupportRequestResponse200 = {
+  data: AdminSupportRequestDetail;
+  status: 200;
+};
+
+export type getAdminSupportRequestResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getAdminSupportRequestResponseSuccess = getAdminSupportRequestResponse200 & {
+  headers: Headers;
+};
+export type getAdminSupportRequestResponseError = getAdminSupportRequestResponse404 & {
+  headers: Headers;
+};
+
+export type getAdminSupportRequestResponse =
+  getAdminSupportRequestResponseSuccess | getAdminSupportRequestResponseError;
+
+export const getGetAdminSupportRequestUrl = (number: number) => {
+  return `/api/v1/admin/support/requests/${number}`;
+};
+
+export const getAdminSupportRequest = async (
+  number: number,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminSupportRequestResponse> => {
+  return customFetch<getAdminSupportRequestResponse>(getGetAdminSupportRequestUrl(number), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminSupportSlaSummaryResponse200 = {
+  data: AdminSupportSlaSummary;
+  status: 200;
+};
+
+export type getAdminSupportSlaSummaryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getAdminSupportSlaSummaryResponseSuccess = getAdminSupportSlaSummaryResponse200 & {
+  headers: Headers;
+};
+export type getAdminSupportSlaSummaryResponseError = getAdminSupportSlaSummaryResponse400 & {
+  headers: Headers;
+};
+
+export type getAdminSupportSlaSummaryResponse =
+  getAdminSupportSlaSummaryResponseSuccess | getAdminSupportSlaSummaryResponseError;
+
+export const getGetAdminSupportSlaSummaryUrl = (params?: GetAdminSupportSlaSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/support/requests/sla-summary?${stringifiedParams}`
+    : `/api/v1/admin/support/requests/sla-summary`;
+};
+
+export const getAdminSupportSlaSummary = async (
+  params?: GetAdminSupportSlaSummaryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminSupportSlaSummaryResponse> => {
+  return customFetch<getAdminSupportSlaSummaryResponse>(getGetAdminSupportSlaSummaryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type countOpenSupportRequestsResponse200 = {
+  data: SupportCount;
+  status: 200;
+};
+
+export type countOpenSupportRequestsResponseSuccess = countOpenSupportRequestsResponse200 & {
+  headers: Headers;
+};
+export type countOpenSupportRequestsResponse = countOpenSupportRequestsResponseSuccess;
+
+export const getCountOpenSupportRequestsUrl = () => {
+  return `/api/v1/admin/support/requests/open-count`;
+};
+
+export const countOpenSupportRequests = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<countOpenSupportRequestsResponse> => {
+  return customFetch<countOpenSupportRequestsResponse>(getCountOpenSupportRequestsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminSupportRequestFacetsResponse200 = {
+  data: AdminSupportRequestFacets;
+  status: 200;
+};
+
+export type getAdminSupportRequestFacetsResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getAdminSupportRequestFacetsResponseSuccess =
+  getAdminSupportRequestFacetsResponse200 & {
+    headers: Headers;
+  };
+export type getAdminSupportRequestFacetsResponseError = getAdminSupportRequestFacetsResponse400 & {
+  headers: Headers;
+};
+
+export type getAdminSupportRequestFacetsResponse =
+  getAdminSupportRequestFacetsResponseSuccess | getAdminSupportRequestFacetsResponseError;
+
+export const getGetAdminSupportRequestFacetsUrl = (params?: GetAdminSupportRequestFacetsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/support/requests/facets?${stringifiedParams}`
+    : `/api/v1/admin/support/requests/facets`;
+};
+
+export const getAdminSupportRequestFacets = async (
+  params?: GetAdminSupportRequestFacetsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminSupportRequestFacetsResponse> => {
+  return customFetch<getAdminSupportRequestFacetsResponse>(
+    getGetAdminSupportRequestFacetsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listAdminSmsOutboxResponse200 = {
+  data: SmsOutboxEntryResponse[];
+  status: 200;
+};
+
+export type listAdminSmsOutboxResponseSuccess = listAdminSmsOutboxResponse200 & {
+  headers: Headers;
+};
+export type listAdminSmsOutboxResponse = listAdminSmsOutboxResponseSuccess;
+
+export const getListAdminSmsOutboxUrl = (params?: ListAdminSmsOutboxParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/sms-outbox?${stringifiedParams}`
+    : `/api/v1/admin/sms-outbox`;
+};
+
+export const listAdminSmsOutbox = async (
+  params?: ListAdminSmsOutboxParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSmsOutboxResponse> => {
+  return customFetch<listAdminSmsOutboxResponse>(getListAdminSmsOutboxUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminSettingsResponse200 = {
+  data: AdminSettingList;
+  status: 200;
+};
+
+export type listAdminSettingsResponseSuccess = listAdminSettingsResponse200 & {
+  headers: Headers;
+};
+export type listAdminSettingsResponse = listAdminSettingsResponseSuccess;
+
+export const getListAdminSettingsUrl = () => {
+  return `/api/v1/admin/settings`;
+};
+
+export const listAdminSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSettingsResponse> => {
+  return customFetch<listAdminSettingsResponse>(getListAdminSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminSettingHistoryResponse200 = {
+  data: PageViewAdminSettingChange;
+  status: 200;
+};
+
+export type listAdminSettingHistoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listAdminSettingHistoryResponseSuccess = listAdminSettingHistoryResponse200 & {
+  headers: Headers;
+};
+export type listAdminSettingHistoryResponseError = listAdminSettingHistoryResponse404 & {
+  headers: Headers;
+};
+
+export type listAdminSettingHistoryResponse =
+  listAdminSettingHistoryResponseSuccess | listAdminSettingHistoryResponseError;
+
+export const getListAdminSettingHistoryUrl = (
+  key: string,
+  params?: ListAdminSettingHistoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/settings/${key}/history?${stringifiedParams}`
+    : `/api/v1/admin/settings/${key}/history`;
+};
+
+export const listAdminSettingHistory = async (
+  key: string,
+  params?: ListAdminSettingHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminSettingHistoryResponse> => {
+  return customFetch<listAdminSettingHistoryResponse>(getListAdminSettingHistoryUrl(key, params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listAdminRunsResponse200 = {
@@ -1033,17 +29788,313 @@ export const getListAdminRunsUrl = (params?: ListAdminRunsParams) => {
 
 export const listAdminRuns = async (
   params?: ListAdminRunsParams,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<listAdminRunsResponse> => {
-  const res = await fetch(getListAdminRunsUrl(params), {
+  return customFetch<listAdminRunsResponse>(getListAdminRunsUrl(params), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type getAdminRunResponse200 = {
+  data: AdminRunDetailResponse;
+  status: 200;
+};
 
-  const data: listAdminRunsResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as listAdminRunsResponse;
+export type getAdminRunResponseSuccess = getAdminRunResponse200 & {
+  headers: Headers;
+};
+export type getAdminRunResponse = getAdminRunResponseSuccess;
+
+export const getGetAdminRunUrl = (id: string) => {
+  return `/api/v1/admin/runs/${id}`;
+};
+
+export const getAdminRun = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRunResponse> => {
+  return customFetch<getAdminRunResponse>(getGetAdminRunUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminRunStatusSummaryResponse200 = {
+  data: RunStatusSummary;
+  status: 200;
+};
+
+export type getAdminRunStatusSummaryResponseSuccess = getAdminRunStatusSummaryResponse200 & {
+  headers: Headers;
+};
+export type getAdminRunStatusSummaryResponse = getAdminRunStatusSummaryResponseSuccess;
+
+export const getGetAdminRunStatusSummaryUrl = () => {
+  return `/api/v1/admin/runs/status-summary`;
+};
+
+export const getAdminRunStatusSummary = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRunStatusSummaryResponse> => {
+  return customFetch<getAdminRunStatusSummaryResponse>(getGetAdminRunStatusSummaryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAdminRunsResponse200 = {
+  data: string;
+  status: 200;
+};
+
+export type exportAdminRunsResponseSuccess = exportAdminRunsResponse200 & {
+  headers: Headers;
+};
+export type exportAdminRunsResponse = exportAdminRunsResponseSuccess;
+
+export const getExportAdminRunsUrl = (params?: ExportAdminRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/runs/export?${stringifiedParams}`
+    : `/api/v1/admin/runs/export`;
+};
+
+export const exportAdminRuns = async (
+  params?: ExportAdminRunsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAdminRunsResponse> => {
+  return customFetch<exportAdminRunsResponse>(getExportAdminRunsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminRunsDailyStatsResponse200 = {
+  data: DayCountResponse[];
+  status: 200;
+};
+
+export type getAdminRunsDailyStatsResponseSuccess = getAdminRunsDailyStatsResponse200 & {
+  headers: Headers;
+};
+export type getAdminRunsDailyStatsResponse = getAdminRunsDailyStatsResponseSuccess;
+
+export const getGetAdminRunsDailyStatsUrl = (params?: GetAdminRunsDailyStatsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/runs/daily-stats?${stringifiedParams}`
+    : `/api/v1/admin/runs/daily-stats`;
+};
+
+export const getAdminRunsDailyStats = async (
+  params?: GetAdminRunsDailyStatsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminRunsDailyStatsResponse> => {
+  return customFetch<getAdminRunsDailyStatsResponse>(getGetAdminRunsDailyStatsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAdminPhoneVerificationStatusResponse200 = {
+  data: AdminPhoneVerificationStatus;
+  status: 200;
+};
+
+export type getAdminPhoneVerificationStatusResponseSuccess =
+  getAdminPhoneVerificationStatusResponse200 & {
+    headers: Headers;
+  };
+export type getAdminPhoneVerificationStatusResponse =
+  getAdminPhoneVerificationStatusResponseSuccess;
+
+export const getGetAdminPhoneVerificationStatusUrl = () => {
+  return `/api/v1/admin/phone-verification/status`;
+};
+
+export const getAdminPhoneVerificationStatus = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAdminPhoneVerificationStatusResponse> => {
+  return customFetch<getAdminPhoneVerificationStatusResponse>(
+    getGetAdminPhoneVerificationStatusUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listAdminPermissionCatalogResponse200 = {
+  data: PermissionCatalogEntry[];
+  status: 200;
+};
+
+export type listAdminPermissionCatalogResponseSuccess = listAdminPermissionCatalogResponse200 & {
+  headers: Headers;
+};
+export type listAdminPermissionCatalogResponse = listAdminPermissionCatalogResponseSuccess;
+
+export const getListAdminPermissionCatalogUrl = () => {
+  return `/api/v1/admin/permission-catalog`;
+};
+
+export const listAdminPermissionCatalog = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminPermissionCatalogResponse> => {
+  return customFetch<listAdminPermissionCatalogResponse>(getListAdminPermissionCatalogUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listPaymentSettingsResponse200 = {
+  data: PaymentSettingView[];
+  status: 200;
+};
+
+export type listPaymentSettingsResponseSuccess = listPaymentSettingsResponse200 & {
+  headers: Headers;
+};
+export type listPaymentSettingsResponse = listPaymentSettingsResponseSuccess;
+
+export const getListPaymentSettingsUrl = () => {
+  return `/api/v1/admin/payment-settings`;
+};
+
+export const listPaymentSettings = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listPaymentSettingsResponse> => {
+  return customFetch<listPaymentSettingsResponse>(getListPaymentSettingsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listPaymentSettingHistoryResponse200 = {
+  data: PageViewPaymentSettingChangeView;
+  status: 200;
+};
+
+export type listPaymentSettingHistoryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listPaymentSettingHistoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listPaymentSettingHistoryResponseSuccess = listPaymentSettingHistoryResponse200 & {
+  headers: Headers;
+};
+export type listPaymentSettingHistoryResponseError = (
+  listPaymentSettingHistoryResponse400 | listPaymentSettingHistoryResponse404
+) & {
+  headers: Headers;
+};
+
+export type listPaymentSettingHistoryResponse =
+  listPaymentSettingHistoryResponseSuccess | listPaymentSettingHistoryResponseError;
+
+export const getListPaymentSettingHistoryUrl = (params?: ListPaymentSettingHistoryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/payment-settings/history?${stringifiedParams}`
+    : `/api/v1/admin/payment-settings/history`;
+};
+
+export const listPaymentSettingHistory = async (
+  params?: ListPaymentSettingHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listPaymentSettingHistoryResponse> => {
+  return customFetch<listPaymentSettingHistoryResponse>(getListPaymentSettingHistoryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getWorkflowModerationHistoryResponse200 = {
+  data: ModerationHistoryEntryResponse[];
+  status: 200;
+};
+
+export type getWorkflowModerationHistoryResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type getWorkflowModerationHistoryResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getWorkflowModerationHistoryResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type getWorkflowModerationHistoryResponse422 = {
+  data: ProblemDetail;
+  status: 422;
+};
+
+export type getWorkflowModerationHistoryResponseSuccess =
+  getWorkflowModerationHistoryResponse200 & {
+    headers: Headers;
+  };
+export type getWorkflowModerationHistoryResponseError = (
+  | getWorkflowModerationHistoryResponse400
+  | getWorkflowModerationHistoryResponse404
+  | getWorkflowModerationHistoryResponse409
+  | getWorkflowModerationHistoryResponse422
+) & {
+  headers: Headers;
+};
+
+export type getWorkflowModerationHistoryResponse =
+  getWorkflowModerationHistoryResponseSuccess | getWorkflowModerationHistoryResponseError;
+
+export const getGetWorkflowModerationHistoryUrl = (id: string) => {
+  return `/api/v1/admin/moderation/workflows/${id}/history`;
+};
+
+export const getWorkflowModerationHistory = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getWorkflowModerationHistoryResponse> => {
+  return customFetch<getWorkflowModerationHistoryResponse>(getGetWorkflowModerationHistoryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listAdminMediaJobsResponse200 = {
@@ -1074,15 +30125,688 @@ export const getListAdminMediaJobsUrl = (params?: ListAdminMediaJobsParams) => {
 
 export const listAdminMediaJobs = async (
   params?: ListAdminMediaJobsParams,
-  options?: RequestInit,
+  options?: Parameters<typeof customFetch>[1],
 ): Promise<listAdminMediaJobsResponse> => {
-  const res = await fetch(getListAdminMediaJobsUrl(params), {
+  return customFetch<listAdminMediaJobsResponse>(getListAdminMediaJobsUrl(params), {
     ...options,
     method: 'GET',
   });
+};
 
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+export type listAdminFeaturesResponse200 = {
+  data: AdminFeatureList;
+  status: 200;
+};
 
-  const data: listAdminMediaJobsResponse['data'] = body ? JSON.parse(body) : {};
-  return { data, status: res.status, headers: res.headers } as listAdminMediaJobsResponse;
+export type listAdminFeaturesResponseSuccess = listAdminFeaturesResponse200 & {
+  headers: Headers;
+};
+export type listAdminFeaturesResponse = listAdminFeaturesResponseSuccess;
+
+export const getListAdminFeaturesUrl = () => {
+  return `/api/v1/admin/features`;
+};
+
+export const listAdminFeatures = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminFeaturesResponse> => {
+  return customFetch<listAdminFeaturesResponse>(getListAdminFeaturesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listContentDocumentsResponse200 = {
+  data: ContentDocumentSummary[];
+  status: 200;
+};
+
+export type listContentDocumentsResponseSuccess = listContentDocumentsResponse200 & {
+  headers: Headers;
+};
+export type listContentDocumentsResponse = listContentDocumentsResponseSuccess;
+
+export const getListContentDocumentsUrl = () => {
+  return `/api/v1/admin/content/documents`;
+};
+
+export const listContentDocuments = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listContentDocumentsResponse> => {
+  return customFetch<listContentDocumentsResponse>(getListContentDocumentsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listContentDocumentRevisionsResponse200 = {
+  data: PageViewContentDocumentRevisionSummary;
+  status: 200;
+};
+
+export type listContentDocumentRevisionsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listContentDocumentRevisionsResponseSuccess =
+  listContentDocumentRevisionsResponse200 & {
+    headers: Headers;
+  };
+export type listContentDocumentRevisionsResponseError = listContentDocumentRevisionsResponse404 & {
+  headers: Headers;
+};
+
+export type listContentDocumentRevisionsResponse =
+  listContentDocumentRevisionsResponseSuccess | listContentDocumentRevisionsResponseError;
+
+export const getListContentDocumentRevisionsUrl = (
+  slug: string,
+  params?: ListContentDocumentRevisionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/content/documents/${slug}/revisions?${stringifiedParams}`
+    : `/api/v1/admin/content/documents/${slug}/revisions`;
+};
+
+export const listContentDocumentRevisions = async (
+  slug: string,
+  params?: ListContentDocumentRevisionsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listContentDocumentRevisionsResponse> => {
+  return customFetch<listContentDocumentRevisionsResponse>(
+    getListContentDocumentRevisionsUrl(slug, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type getContentDocumentRevisionResponse200 = {
+  data: ContentDocumentRevision;
+  status: 200;
+};
+
+export type getContentDocumentRevisionResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getContentDocumentRevisionResponseSuccess = getContentDocumentRevisionResponse200 & {
+  headers: Headers;
+};
+export type getContentDocumentRevisionResponseError = getContentDocumentRevisionResponse404 & {
+  headers: Headers;
+};
+
+export type getContentDocumentRevisionResponse =
+  getContentDocumentRevisionResponseSuccess | getContentDocumentRevisionResponseError;
+
+export const getGetContentDocumentRevisionUrl = (slug: string, id: string) => {
+  return `/api/v1/admin/content/documents/${slug}/revisions/${id}`;
+};
+
+export const getContentDocumentRevision = async (
+  slug: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getContentDocumentRevisionResponse> => {
+  return customFetch<getContentDocumentRevisionResponse>(
+    getGetContentDocumentRevisionUrl(slug, id),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listAuditLogResponse200 = {
+  data: AuditLogPage;
+  status: 200;
+};
+
+export type listAuditLogResponseSuccess = listAuditLogResponse200 & {
+  headers: Headers;
+};
+export type listAuditLogResponse = listAuditLogResponseSuccess;
+
+export const getListAuditLogUrl = (params?: ListAuditLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/audit-log?${stringifiedParams}`
+    : `/api/v1/admin/audit-log`;
+};
+
+export const listAuditLog = async (
+  params?: ListAuditLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAuditLogResponse> => {
+  return customFetch<listAuditLogResponse>(getListAuditLogUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getAuditLogFacetsResponse200 = {
+  data: AuditLogFacets;
+  status: 200;
+};
+
+export type getAuditLogFacetsResponseSuccess = getAuditLogFacetsResponse200 & {
+  headers: Headers;
+};
+export type getAuditLogFacetsResponse = getAuditLogFacetsResponseSuccess;
+
+export const getGetAuditLogFacetsUrl = () => {
+  return `/api/v1/admin/audit-log/facets`;
+};
+
+export const getAuditLogFacets = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getAuditLogFacetsResponse> => {
+  return customFetch<getAuditLogFacetsResponse>(getGetAuditLogFacetsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type exportAuditLogResponse200TextCsv = {
+  data: string;
+  status: 200;
+};
+
+export type exportAuditLogResponse200ApplicationProblemJson = {
+  data: string;
+  status: 200;
+};
+
+export type exportAuditLogResponseSuccess = (
+  exportAuditLogResponse200TextCsv | exportAuditLogResponse200ApplicationProblemJson
+) & {
+  headers: Headers;
+};
+export type exportAuditLogResponse = exportAuditLogResponseSuccess;
+
+export const getExportAuditLogUrl = (params?: ExportAuditLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/audit-log/export?${stringifiedParams}`
+    : `/api/v1/admin/audit-log/export`;
+};
+
+export const exportAuditLog = async (
+  params?: ExportAuditLogParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<exportAuditLogResponse> => {
+  return customFetch<exportAuditLogResponse>(getExportAuditLogUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAssigneesResponse200 = {
+  data: AdminAssignee[];
+  status: 200;
+};
+
+export type listAdminAssigneesResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type listAdminAssigneesResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type listAdminAssigneesResponseSuccess = listAdminAssigneesResponse200 & {
+  headers: Headers;
+};
+export type listAdminAssigneesResponseError = (
+  listAdminAssigneesResponse400 | listAdminAssigneesResponse403
+) & {
+  headers: Headers;
+};
+
+export type listAdminAssigneesResponse =
+  listAdminAssigneesResponseSuccess | listAdminAssigneesResponseError;
+
+export const getListAdminAssigneesUrl = (params: ListAdminAssigneesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/assignees?${stringifiedParams}`
+    : `/api/v1/admin/assignees`;
+};
+
+export const listAdminAssignees = async (
+  params: ListAdminAssigneesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAssigneesResponse> => {
+  return customFetch<listAdminAssigneesResponse>(getListAdminAssigneesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAiProvidersResponse200 = {
+  data: AiProviderOverview;
+  status: 200;
+};
+
+export type listAdminAiProvidersResponseSuccess = listAdminAiProvidersResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiProvidersResponse = listAdminAiProvidersResponseSuccess;
+
+export const getListAdminAiProvidersUrl = () => {
+  return `/api/v1/admin/ai/providers`;
+};
+
+export const listAdminAiProviders = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiProvidersResponse> => {
+  return customFetch<listAdminAiProvidersResponse>(getListAdminAiProvidersUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAiProviderModelsResponse200 = {
+  data: VendorModels;
+  status: 200;
+};
+
+export type listAdminAiProviderModelsResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type listAdminAiProviderModelsResponseSuccess = listAdminAiProviderModelsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiProviderModelsResponseError = listAdminAiProviderModelsResponse404 & {
+  headers: Headers;
+};
+
+export type listAdminAiProviderModelsResponse =
+  listAdminAiProviderModelsResponseSuccess | listAdminAiProviderModelsResponseError;
+
+export const getListAdminAiProviderModelsUrl = (providerKey: string) => {
+  return `/api/v1/admin/ai/providers/${providerKey}/models`;
+};
+
+export const listAdminAiProviderModels = async (
+  providerKey: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiProviderModelsResponse> => {
+  return customFetch<listAdminAiProviderModelsResponse>(
+    getListAdminAiProviderModelsUrl(providerKey),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listAdminAiModelDescriptorsResponse200 = {
+  data: ModelDescriptor[];
+  status: 200;
+};
+
+export type listAdminAiModelDescriptorsResponseSuccess = listAdminAiModelDescriptorsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiModelDescriptorsResponse = listAdminAiModelDescriptorsResponseSuccess;
+
+export const getListAdminAiModelDescriptorsUrl = () => {
+  return `/api/v1/admin/ai/model-descriptors`;
+};
+
+export const listAdminAiModelDescriptors = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiModelDescriptorsResponse> => {
+  return customFetch<listAdminAiModelDescriptorsResponse>(getListAdminAiModelDescriptorsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAiCapabilitiesResponse200 = {
+  data: CatalogCapabilityList;
+  status: 200;
+};
+
+export type listAdminAiCapabilitiesResponseSuccess = listAdminAiCapabilitiesResponse200 & {
+  headers: Headers;
+};
+export type listAdminAiCapabilitiesResponse = listAdminAiCapabilitiesResponseSuccess;
+
+export const getListAdminAiCapabilitiesUrl = () => {
+  return `/api/v1/admin/ai/capabilities`;
+};
+
+export const listAdminAiCapabilities = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAiCapabilitiesResponse> => {
+  return customFetch<listAdminAiCapabilitiesResponse>(getListAdminAiCapabilitiesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminAccountsResponse200 = {
+  data: PageViewAdminAccountResponse;
+  status: 200;
+};
+
+export type listAdminAccountsResponseSuccess = listAdminAccountsResponse200 & {
+  headers: Headers;
+};
+export type listAdminAccountsResponse = listAdminAccountsResponseSuccess;
+
+export const getListAdminAccountsUrl = (params?: ListAdminAccountsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/accounts?${stringifiedParams}`
+    : `/api/v1/admin/accounts`;
+};
+
+export const listAdminAccounts = async (
+  params?: ListAdminAccountsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminAccountsResponse> => {
+  return customFetch<listAdminAccountsResponse>(getListAdminAccountsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type listAdminDeletionBlockConditionsResponse200 = {
+  data: DeletionBlockConditionView[];
+  status: 200;
+};
+
+export type listAdminDeletionBlockConditionsResponseSuccess =
+  listAdminDeletionBlockConditionsResponse200 & {
+    headers: Headers;
+  };
+export type listAdminDeletionBlockConditionsResponse =
+  listAdminDeletionBlockConditionsResponseSuccess;
+
+export const getListAdminDeletionBlockConditionsUrl = () => {
+  return `/api/v1/admin/account-deletion/block-conditions`;
+};
+
+export const listAdminDeletionBlockConditions = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listAdminDeletionBlockConditionsResponse> => {
+  return customFetch<listAdminDeletionBlockConditionsResponse>(
+    getListAdminDeletionBlockConditionsUrl(),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export type listTemplatesResponse200 = {
+  data: TemplatesResponse;
+  status: 200;
+};
+
+export type listTemplatesResponseSuccess = listTemplatesResponse200 & {
+  headers: Headers;
+};
+export type listTemplatesResponse = listTemplatesResponseSuccess;
+
+export const getListTemplatesUrl = () => {
+  return `/api/v1/ad-videos/templates`;
+};
+
+export const listTemplates = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listTemplatesResponse> => {
+  return customFetch<listTemplatesResponse>(getListTemplatesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getPresetImageResponse200 = {
+  data: Blob;
+  status: 200;
+};
+
+export type getPresetImageResponseSuccess = getPresetImageResponse200 & {
+  headers: Headers;
+};
+export type getPresetImageResponse = getPresetImageResponseSuccess;
+
+export const getGetPresetImageUrl = (category: string, id: string) => {
+  return `/api/v1/ad-videos/presets/${category}/${id}`;
+};
+
+export const getPresetImage = async (
+  category: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPresetImageResponse> => {
+  return customFetch<getPresetImageResponse>(getGetPresetImageUrl(category, id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type oauthMetadataResponse200 = {
+  data: Metadata;
+  status: 200;
+};
+
+export type oauthMetadataResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type oauthMetadataResponseSuccess = oauthMetadataResponse200 & {
+  headers: Headers;
+};
+export type oauthMetadataResponseError = oauthMetadataResponse503 & {
+  headers: Headers;
+};
+
+export type oauthMetadataResponse = oauthMetadataResponseSuccess | oauthMetadataResponseError;
+
+export const getOauthMetadataUrl = () => {
+  return `/.well-known/oauth-authorization-server`;
+};
+
+export const oauthMetadata = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<oauthMetadataResponse> => {
+  return customFetch<oauthMetadataResponse>(getOauthMetadataUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type revokeWorkflowLinkGrantResponse200 = {
+  data: RevokedResponse;
+  status: 200;
+};
+
+export type revokeWorkflowLinkGrantResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type revokeWorkflowLinkGrantResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type revokeWorkflowLinkGrantResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type revokeWorkflowLinkGrantResponse429 = {
+  data: ApiTokenDailyLimitResponse;
+  status: 429;
+};
+
+export type revokeWorkflowLinkGrantResponseSuccess = revokeWorkflowLinkGrantResponse200 & {
+  headers: Headers;
+};
+export type revokeWorkflowLinkGrantResponseError = (
+  | revokeWorkflowLinkGrantResponse403
+  | revokeWorkflowLinkGrantResponse404
+  | revokeWorkflowLinkGrantResponse409
+  | revokeWorkflowLinkGrantResponse429
+) & {
+  headers: Headers;
+};
+
+export type revokeWorkflowLinkGrantResponse =
+  revokeWorkflowLinkGrantResponseSuccess | revokeWorkflowLinkGrantResponseError;
+
+export const getRevokeWorkflowLinkGrantUrl = (id: string, userId: string) => {
+  return `/api/v1/workflows/${id}/link-grants/${userId}`;
+};
+
+export const revokeWorkflowLinkGrant = async (
+  id: string,
+  userId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revokeWorkflowLinkGrantResponse> => {
+  return customFetch<revokeWorkflowLinkGrantResponse>(getRevokeWorkflowLinkGrantUrl(id, userId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type revokeResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type revokeResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type revokeResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type revokeResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type revokeResponseSuccess = revokeResponse204 & {
+  headers: Headers;
+};
+export type revokeResponseError = (revokeResponse403 | revokeResponse404 | revokeResponse503) & {
+  headers: Headers;
+};
+
+export type revokeResponse = revokeResponseSuccess | revokeResponseError;
+
+export const getRevokeUrl = (id: string) => {
+  return `/api/v1/me/api-tokens/${id}`;
+};
+
+export const revoke = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<revokeResponse> => {
+  return customFetch<revokeResponse>(getRevokeUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export type deleteChatMemoryFactResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteChatMemoryFactResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type deleteChatMemoryFactResponseSuccess = deleteChatMemoryFactResponse204 & {
+  headers: Headers;
+};
+export type deleteChatMemoryFactResponseError = deleteChatMemoryFactResponse404 & {
+  headers: Headers;
+};
+
+export type deleteChatMemoryFactResponse =
+  deleteChatMemoryFactResponseSuccess | deleteChatMemoryFactResponseError;
+
+export const getDeleteChatMemoryFactUrl = (id: string) => {
+  return `/api/v1/chat/memory/${id}`;
+};
+
+/**
+ * Also stops the member's conversations from teaching the assistant anything they said before now.
+ */
+export const deleteChatMemoryFact = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteChatMemoryFactResponse> => {
+  return customFetch<deleteChatMemoryFactResponse>(getDeleteChatMemoryFactUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
 };

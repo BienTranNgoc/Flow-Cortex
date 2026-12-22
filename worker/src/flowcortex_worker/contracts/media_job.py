@@ -18,7 +18,7 @@ class MediaJobInput(BaseModel):
 
 class MediaJob(BaseModel):
     """
-    A job the API publishes to the media worker. Inputs are references to objects already in the store; the worker fetches nothing by URL.
+    A job the API publishes to the media worker. Inputs are references to objects already in the store; a fetch_video job has none and names its link in params.url.
     """
 
     model_config = ConfigDict(
@@ -34,14 +34,36 @@ class MediaJob(BaseModel):
         ),
     ]
     stepOrder: Annotated[StrictInt, Field(ge=1)]
-    capability: Annotated[Literal["probe", "extract_audio"], Field(title="MediaCapability")]
-    inputs: Annotated[list[MediaJobInput], Field(min_length=1)]
+    capability: Annotated[
+        Literal[
+            "probe",
+            "extract_audio",
+            "align_audio",
+            "render_video",
+            "separate_audio",
+            "fetch_video",
+            "compose_dub",
+            "inspect",
+            "contact_sheet",
+            "detect_shots",
+            "still",
+            "flip",
+            "reframe",
+            "derive",
+            "grade_match",
+            "concat_video",
+            "caption_burn",
+            "clean_overlay",
+        ],
+        Field(title="MediaCapability"),
+    ]
+    inputs: list[MediaJobInput]
     params: dict[str, Any]
     outputPrefix: Annotated[
         StrictStr,
         Field(
-            description="The only key prefix the worker writes under: runs/{runId}/steps/{stepOrder}/.",
-            pattern="^runs/[0-9a-f-]{36}/steps/[1-9][0-9]*/$",
+            description="The only key prefix the worker writes under. New jobs use runs/{runId}/steps/{stepOrder}/attempts/{attempt}/; the shorter legacy shape remains readable during rollout.",
+            pattern="^runs/[0-9a-f-]{36}/steps/[1-9][0-9]*/(?:attempts/[1-9][0-9]*/)?$",
         ),
     ]
     attempt: Annotated[StrictInt, Field(ge=1)]

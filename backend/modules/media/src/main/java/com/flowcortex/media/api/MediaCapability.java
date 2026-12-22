@@ -6,7 +6,23 @@ import java.util.Arrays;
 /** Capabilities the worker executes; the closed {@code capability} enum of the job schema. */
 public enum MediaCapability {
     PROBE("probe"),
-    EXTRACT_AUDIO("extract_audio");
+    EXTRACT_AUDIO("extract_audio"),
+    ALIGN_AUDIO("align_audio"),
+    RENDER_VIDEO("render_video"),
+    SEPARATE_AUDIO("separate_audio"),
+    FETCH_VIDEO("fetch_video"),
+    COMPOSE_DUB("compose_dub"),
+    INSPECT("inspect"),
+    CONTACT_SHEET("contact_sheet"),
+    DETECT_SHOTS("detect_shots"),
+    STILL("still"),
+    FLIP("flip"),
+    REFRAME("reframe"),
+    DERIVE("derive"),
+    GRADE_MATCH("grade_match"),
+    CONCAT_VIDEO("concat_video"),
+    CAPTION_BURN("caption_burn"),
+    CLEAN_OVERLAY("clean_overlay");
 
     private final String value;
 

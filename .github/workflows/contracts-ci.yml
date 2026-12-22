@@ -1,8 +1,9 @@
 name: contracts-ci
 
-# contracts/*.schema.json is the single source of the media messages: the Java
-# records must still validate against it and the committed Python models must
-# match a fresh generation. Either side drifting fails this workflow.
+# contracts/*.schema.json is the single source of the media messages and of the
+# payment schemas: the Java records must still validate against them (the media
+# and billing contract tests) and the committed Python models must match a fresh
+# generation. Either side drifting fails this workflow.
 on:
   workflow_call:
 
@@ -29,7 +30,10 @@ jobs:
         uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
 
       - name: Java records validate against the schemas
-        run: ./gradlew --no-daemon :modules:media:test
+        run: >-
+          ./gradlew --no-daemon :modules:media:test :modules:billing:test
+          --tests 'com.flowcortex.billing.payment.PaymentProviderEventSchemaTest'
+          --tests 'com.flowcortex.billing.journey.PaymentJourneySchemaAgreementTest'
 
   python:
     runs-on: ubuntu-latest
@@ -58,12 +62,14 @@ jobs:
       - name: Check the committed models are in sync
         working-directory: .
         run: |
-          git diff --exit-code worker/src/flowcortex_worker/contracts
-          drift=$(git status --porcelain worker/src/flowcortex_worker/contracts)
+          git diff --exit-code worker/src/flowcortex_worker/contracts worker/src/flowcortex_worker/provider/contracts
+          drift=$(git status --porcelain worker/src/flowcortex_worker/contracts worker/src/flowcortex_worker/provider/contracts)
           if [ -n "$drift" ]; then
             echo "$drift"
             exit 1
           fi
 
+      # test_step_param_schemas.py drives each media handler's param reading with the params
+      # contracts/step-param-schemas.json publishes; the backend test of that file is in backend-ci.
       - name: Contract tests
-        run: uv run --frozen --no-build pytest tests/test_contracts.py
+        run: uv run --frozen --no-build pytest tests/test_contracts.py tests/test_step_param_schemas.py

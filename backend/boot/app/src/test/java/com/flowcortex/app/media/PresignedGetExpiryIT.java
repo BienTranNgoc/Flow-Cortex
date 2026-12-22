@@ -47,13 +47,34 @@ class PresignedGetExpiryIT extends AbstractPostgresBootTest {
     }
 
     private static MediaProperties properties() {
-        return new MediaProperties(true, Duration.ofMinutes(30), Map.of(
-            "probe", Duration.ofMinutes(5),
-            "extract_audio", Duration.ofMinutes(10)),
-                Duration.ofMinutes(20), Duration.ofSeconds(1),
-                new MediaProperties.Upload(524_288_000L, List.of("mp4"), Duration.ofMinutes(15)),
+        return new MediaProperties(true, Duration.ofMinutes(30), Map.ofEntries(
+            Map.entry("probe", Duration.ofMinutes(5)),
+            Map.entry("extract_audio", Duration.ofMinutes(10)),
+            Map.entry("align_audio", Duration.ofMinutes(10)),
+            Map.entry("render_video", Duration.ofMinutes(10)),
+            Map.entry("separate_audio", Duration.ofMinutes(15)),
+            Map.entry("fetch_video", Duration.ofMinutes(10)),
+            Map.entry("compose_dub", Duration.ofMinutes(15)),
+            Map.entry("inspect", Duration.ofMinutes(10)),
+            Map.entry("contact_sheet", Duration.ofMinutes(10)),
+            Map.entry("detect_shots", Duration.ofMinutes(10)),
+            Map.entry("still", Duration.ofMinutes(15)),
+            Map.entry("flip", Duration.ofMinutes(15)),
+            Map.entry("reframe", Duration.ofMinutes(15)),
+            Map.entry("derive", Duration.ofMinutes(15)),
+            Map.entry("grade_match", Duration.ofMinutes(15)),
+            Map.entry("concat_video", Duration.ofMinutes(15)),
+            Map.entry("caption_burn", Duration.ofMinutes(15)),
+            Map.entry("clean_overlay", Duration.ofMinutes(10))),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(2), Duration.ofMinutes(5),
+                Duration.ofMinutes(10), Duration.ofMinutes(15),
+                Duration.ofSeconds(1),
+                new MediaProperties.Upload(524_288_000L, 104_857_600L, 10_485_760L, List.of("mp4"),
+                        List.of("jpg", "jpeg", "png", "webp"), Duration.ofMinutes(15),
+                        new MediaProperties.Upload.ContentCheck(true)),
                 new MediaProperties.S3(internalEndpoint(), publicEndpoint(), "us-east-1", true, UPLOAD_BUCKET,
                         MEDIA_BUCKET, SILO.getUserName(), SILO.getPassword(), Duration.ofSeconds(5),
-                        Duration.ofSeconds(2)));
+                        Duration.ofSeconds(2), Duration.ofMinutes(2)));
     }
 }

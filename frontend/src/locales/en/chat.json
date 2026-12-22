@@ -1,0 +1,233 @@
+{
+  "page": {
+    "title": "Chat"
+  },
+  "list": {
+    "label": "Your conversations",
+    "heading": "Conversations",
+    "open": "Conversations",
+    "close": "Close",
+    "new": "New chat",
+    "loading": "Loading conversations…",
+    "empty": "No conversations yet. Start a new chat.",
+    "recentEmpty": "No conversations outside folders.",
+    "loadFailed": "Could not load your conversations.",
+    "retry": "Retry",
+    "history": "History",
+    "memory": "What Nodi remembers",
+    "pinned": "Pinned",
+    "folders": "Folders",
+    "recent": "Recent",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "loadMoreFailed": "Could not load more conversations."
+  },
+  "row": {
+    "rename": "Rename",
+    "delete": "Delete",
+    "actions": "Actions",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "move": "Move to folder",
+    "time": {
+      "todayAt": "Today {{time}}",
+      "yesterday": "Yesterday"
+    },
+    "renameLabel": "Conversation title",
+    "save": "Save",
+    "cancel": "Cancel",
+    "counter": "{{length}}/{{max}}",
+    "titleEmpty": "Give the conversation a title.",
+    "titleTooLong": "A title can have at most {{max}} characters.",
+    "renameFailed": "Could not rename the conversation."
+  },
+  "folders": {
+    "new": "New folder",
+    "loading": "Loading folders…",
+    "loadFailed": "Could not load your folders.",
+    "retry": "Retry",
+    "empty": "No folders yet.",
+    "folderEmpty": "This folder is empty.",
+    "createTitle": "New folder",
+    "renameTitle": "Rename folder",
+    "nameLabel": "Folder name",
+    "counter": "{{length}}/{{max}}",
+    "nameEmpty": "Give the folder a name.",
+    "nameTooLong": "A folder name can have at most {{max}} characters.",
+    "create": "Create",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "limit": "You have reached the folder limit. Delete one to add another.",
+    "gone": "This folder no longer exists."
+  },
+  "move": {
+    "title": "Move to folder",
+    "text": "Choose where “{{title}}” goes.",
+    "none": "No folder",
+    "current": "Current",
+    "moving": "Moving…",
+    "cancel": "Cancel"
+  },
+  "history": {
+    "title": "Conversation history",
+    "toChat": "Back to chat",
+    "back": "All conversations",
+    "searchLabel": "Search conversations",
+    "search": "Search",
+    "clear": "Clear search",
+    "sortLabel": "Sort",
+    "sortNewest": "Newest first",
+    "sortOldest": "Oldest first",
+    "noMatch": "No conversations match “{{q}}”.",
+    "group": {
+      "today": "Today",
+      "last7": "Last 7 days",
+      "earlier": "Earlier"
+    },
+    "folderCount_one": "{{count}} conversation",
+    "folderCount_other": "{{count}} conversations",
+    "renameFolder": "Rename folder {{name}}",
+    "deleteFolder": "Delete folder {{name}}",
+    "deleteFolderDialog": {
+      "title": "Delete this folder?",
+      "text": "“{{name}}” will be deleted. Its conversations are kept and return to Recent.",
+      "failed": "Could not delete the folder."
+    }
+  },
+  "delete": {
+    "title": "Delete this conversation?",
+    "text": "“{{title}}” and all its messages will be removed. This cannot be undone.",
+    "keep": "Keep",
+    "confirm": "Delete",
+    "deleting": "Deleting…",
+    "failed": "Could not delete the conversation."
+  },
+  "thread": {
+    "empty": "Ask anything, or describe what you want to create.",
+    "loading": "Loading messages…",
+    "loadFailed": "Could not load this conversation.",
+    "retry": "Retry",
+    "log": "Messages",
+    "you": "You",
+    "assistant": "Assistant",
+    "streaming": "Writing…",
+    "failed": "The assistant couldn't answer.",
+    "tryAgain": "Try again",
+    "stopped": "Stopped"
+  },
+  "composer": {
+    "followUp": "Follow up or request a change…",
+    "label": "Message",
+    "placeholder": "Describe what you want to create…",
+    "send": "Send",
+    "sending": "Sending…",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "attach": "Attach images",
+    "counter": "{{length}}/{{max}}",
+    "over": "A message can have at most {{max}} characters."
+  },
+  "attach": {
+    "uploading": "Uploading…",
+    "ready": "Ready",
+    "failed": "This image could not be uploaded.",
+    "remove": "Remove {{name}}",
+    "tooMany": "At most {{max}} images."
+  },
+  "card": {
+    "label": "Proposed run: {{name}}",
+    "input": "Input:",
+    "images": "Input images:",
+    "noImages": "None attached",
+    "optional": "(optional)",
+    "field": {
+      "productName": "Product name",
+      "description": "Description",
+      "cta": "Call to action",
+      "price": "Price",
+      "promotion": "Promotion"
+    },
+    "imagesExpired": "Image expired — attach again",
+    "attachAgain": "Attach images again",
+    "changeImages": "Change images",
+    "run": "Run",
+    "running": "Starting…",
+    "started": "Run started",
+    "invalid": "Some details need fixing before this can run.",
+    "failed": "Could not start the run. Please try again.",
+    "estimateSteps": "Cost per step",
+    "expired": "This card expired. Ask again to get a fresh one.",
+    "validUntil": "Valid until {{time}}",
+    "askAgain": "Ask again",
+    "askAgainText": "Please prepare “{{name}}” again.",
+    "repriced": "The price changed to {{amount}} credits. Review it, then run again.",
+    "repricedGeneric": "The price changed. Review it, then run again."
+  },
+  "run": {
+    "label": "Run",
+    "loading": "Loading run…",
+    "loadFailed": "Could not load this run.",
+    "retry": "Retry",
+    "statusLabel": "Status:",
+    "status": {
+      "pending": "Pending",
+      "running": "Running",
+      "waitingApproval": "Waiting for your review",
+      "cancelling": "Stopping…",
+      "completed": "Completed",
+      "error": "Failed",
+      "cancelled": "Cancelled",
+      "other": "{{status}}"
+    },
+    "progress": "{{done}} of {{total}} steps done",
+    "review": "Review needed",
+    "outputs": "Results:",
+    "results": "Open results",
+    "open": "Open run"
+  },
+  "memory": {
+    "title": "What Nodi remembers",
+    "intro": "Facts Nodi learned from your chats to help you better. Delete any you do not want kept.",
+    "toChat": "Back to chat",
+    "off": "Nodi is not learning new things from your chats right now. What it already remembers is listed below and you can still delete it.",
+    "loading": "Loading what Nodi remembers…",
+    "loadFailed": "Could not load what Nodi remembers.",
+    "retry": "Retry",
+    "empty": "Nodi does not remember anything about you yet.",
+    "listLabel": "Remembered facts",
+    "deleteOne": "Delete {{label}}",
+    "deleteOneFailed": "Could not delete this fact. Please try again.",
+    "deleteAll": "Delete all",
+    "time": {
+      "justNow": "Just now",
+      "minutes_one": "{{count}} minute ago",
+      "minutes_other": "{{count}} minutes ago",
+      "hours_one": "{{count}} hour ago",
+      "hours_other": "{{count}} hours ago",
+      "yesterday": "Yesterday"
+    },
+    "deleteAllDialog": {
+      "title": "Delete everything Nodi remembers?",
+      "text": "All remembered facts will be deleted and Nodi will not learn from your earlier messages. This cannot be undone.",
+      "failed": "Could not delete what Nodi remembers."
+    }
+  },
+  "opening": {
+    "heading": "What would you like to create today?",
+    "description": "Describe what you need. Nodi will suggest a workflow for you to review before running it.",
+    "new": "Welcome! Tell me what you would like to make and I can suggest a workflow to start with.",
+    "activating": "You are all set up. Tell me what you would like to make and I will help you run your first workflow.",
+    "returning": "Welcome back. What would you like to continue or make today?",
+    "neutral": "Ask anything, or describe what you want to create."
+  },
+  "problems": {
+    "notFound": "This conversation no longer exists.",
+    "startNew": "Start a new chat",
+    "off": "Chat is turned off for now.",
+    "quota": "You've reached today's chat limit.",
+    "resumeAt": "You can chat again {{time}}.",
+    "inProgress": "The assistant is still answering.",
+    "generic": "Something went wrong. Please try again."
+  }
+}

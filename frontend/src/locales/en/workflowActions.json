@@ -1,0 +1,24 @@
+{
+  "bookmark": {
+    "save": "Save {{name}}",
+    "unsave": "Remove {{name}} from saved",
+    "filterSaved": "Saved only",
+    "filterEmpty": "You have not saved any workflow yet.",
+    "gone": "This workflow is no longer available.",
+    "saveFailed": "Could not save this workflow. Try again."
+  },
+  "fork": {
+    "button": "Fork",
+    "busy": "Copying...",
+    "forkedFrom": "Forked from",
+    "backToList": "Back to workflows",
+    "gone": "This workflow is no longer available.",
+    "notAllowed": "The owner has turned off copying.",
+    "fixed": "This built-in workflow cannot be copied.",
+    "own": "This is your own workflow, so it cannot be copied.",
+    "connector": "This workflow has a step that calls a connected service, so it cannot be copied.",
+    "referenceUnresolved": "This workflow calls another workflow you cannot see.",
+    "referenceLine": "Step {{n}} calls a workflow you cannot see",
+    "failed": "Could not copy this workflow."
+  }
+}

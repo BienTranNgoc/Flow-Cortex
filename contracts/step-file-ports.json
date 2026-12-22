@@ -1,0 +1,577 @@
+{
+  "version" : 1,
+  "types" : {
+    "APPROVAL_CHECKPOINT" : {
+      "inputs" : [ ],
+      "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "align_audio" : {
+      "inputs" : [ {
+        "key" : "speech",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "aligned-speech.wav",
+        "kind" : "audio"
+      }, {
+        "name" : "alignment-manifest.json",
+        "kind" : "json"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "caption_burn" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "preview.png",
+        "kind" : "image"
+      }, {
+        "name" : "video.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "clean_overlay" : {
+      "inputs" : [ {
+        "key" : "image",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "image" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "clean.png",
+        "kind" : "image"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "compose_dub" : {
+      "inputs" : [ {
+        "key" : "voice",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      }, {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video" ],
+        "runUpload" : true
+      }, {
+        "key" : "background",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      }, {
+        "key" : "effects",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "video.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "concat_video" : {
+      "inputs" : [ {
+        "key" : "clip",
+        "numbered" : true,
+        "min" : 2,
+        "max" : 20,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      }, {
+        "key" : "narration",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "video.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "connector.call" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "contact_sheet" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "sheet.jpg",
+        "kind" : "image"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "derive" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "derive.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "detect_shots" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "drive.read" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "echo" : {
+      "inputs" : [ ],
+      "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "evaluate_cv" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "extract_audio" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video", "audio" ],
+        "runUpload" : true
+      } ],
+      "outputs" : [ {
+        "name" : "source-audio.wav",
+        "kind" : "audio"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "fail" : {
+      "inputs" : [ ],
+      "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "fetch_video" : {
+      "inputs" : [ ],
+      "outputs" : [ {
+        "name" : "audio",
+        "kind" : "audio"
+      }, {
+        "name" : "video",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "flip" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "flip.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "generate_keyframe" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "generate_script" : {
+      "inputs" : null,
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "generate_speech" : {
+      "inputs" : null,
+      "outputs" : [ {
+        "name" : "manifest.json",
+        "kind" : "json"
+      }, {
+        "name" : "speech.wav",
+        "kind" : "audio"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "generate_storyboard" : {
+      "inputs" : null,
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "generate_video" : {
+      "inputs" : null,
+      "outputs" : [ {
+        "name" : "clip.mp4",
+        "kind" : "video"
+      }, {
+        "name" : "manifest.json",
+        "kind" : "json"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "grade_match" : {
+      "inputs" : [ {
+        "key" : "shot",
+        "numbered" : true,
+        "min" : 1,
+        "max" : 2,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "graded.mp4",
+        "kind" : "video"
+      }, {
+        "name" : "ungraded.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "image.gen" : {
+      "inputs" : null,
+      "outputs" : [ {
+        "name" : "image-1.jpg",
+        "kind" : "image"
+      }, {
+        "name" : "image-1.png",
+        "kind" : "image"
+      }, {
+        "name" : "image-1.webp",
+        "kind" : "image"
+      }, {
+        "name" : "image-2.jpg",
+        "kind" : "image"
+      }, {
+        "name" : "image-2.png",
+        "kind" : "image"
+      }, {
+        "name" : "image-2.webp",
+        "kind" : "image"
+      }, {
+        "name" : "image-3.jpg",
+        "kind" : "image"
+      }, {
+        "name" : "image-3.png",
+        "kind" : "image"
+      }, {
+        "name" : "image-3.webp",
+        "kind" : "image"
+      }, {
+        "name" : "image-4.jpg",
+        "kind" : "image"
+      }, {
+        "name" : "image-4.png",
+        "kind" : "image"
+      }, {
+        "name" : "image-4.webp",
+        "kind" : "image"
+      } ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "ingest_image" : {
+      "inputs" : [ ],
+      "outputs" : [ {
+        "name" : "image",
+        "kind" : "image"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "ingest_video" : {
+      "inputs" : [ ],
+      "outputs" : [ {
+        "name" : "video",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "inspect" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "iterate" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "lipsync_video" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "llm.text" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "load_template" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "probe" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video", "audio" ],
+        "runUpload" : true
+      } ],
+      "outputs" : [ {
+        "name" : "video-details.json",
+        "kind" : "json"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "qa.review" : {
+      "inputs" : [ ],
+      "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "recommend_jobs" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "reframe" : {
+      "inputs" : [ {
+        "key" : "video",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "reframe.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "render_video" : {
+      "inputs" : [ {
+        "key" : "image",
+        "numbered" : true,
+        "min" : 0,
+        "max" : 10,
+        "required" : false,
+        "kinds" : [ "image" ],
+        "runUpload" : true
+      }, {
+        "key" : "speech",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      }, {
+        "key" : "generated_video",
+        "numbered" : true,
+        "min" : 1,
+        "max" : 2,
+        "required" : true,
+        "kinds" : [ "video" ],
+        "runUpload" : false
+      }, {
+        "key" : "mc",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "image" ],
+        "runUpload" : false
+      }, {
+        "key" : "background",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "image" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "manifest.json",
+        "kind" : "json"
+      }, {
+        "name" : "video.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "separate_audio" : {
+      "inputs" : [ {
+        "key" : "audio",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio", "video" ],
+        "runUpload" : true
+      } ],
+      "outputs" : [ {
+        "name" : "no_vocals.m4a",
+        "kind" : "audio"
+      }, {
+        "name" : "vocals.m4a",
+        "kind" : "audio"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
+    "still" : {
+      "inputs" : [ {
+        "key" : "image",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "image" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "still.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : true
+    },
+    "translate" : {
+      "inputs" : [ ],
+      "outputs" : [ ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "tts" : {
+      "inputs" : [ ],
+      "outputs" : [ {
+        "name" : "voice-manifest.json",
+        "kind" : "json"
+      }, {
+        "name" : "voice.wav",
+        "kind" : "audio"
+      } ],
+      "source" : false,
+      "remoteSourcesOnly" : false
+    },
+    "workflow.call" : {
+      "inputs" : null,
+      "outputs" : null,
+      "source" : false,
+      "remoteSourcesOnly" : false
+    }
+  }
+}

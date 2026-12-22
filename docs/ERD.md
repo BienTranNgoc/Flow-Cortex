@@ -1,20 +1,39 @@
-# Entity–Relationship Diagram — Flow-Cortex
+# Sơ đồ thực thể và quan hệ — Flow-Cortex
 
-Source of truth for the schema is the Flyway migration set under
-`backend/boot/app/src/main/resources/db/migration/` (ADR-0004: migration-first,
-Hibernate `ddl-auto: validate`). This diagram mirrors those files and is updated
-in the same PR as any migration that changes it. Column notes list only what a
-reader cannot infer from the name.
+Đối chiếu schema với [các migration Flyway](../backend/boot/app/src/main/resources/db/migration) theo ADR-0004. Hibernate dùng `ddl-auto: validate`. Cập nhật sơ đồ trong cùng PR khi migration thay đổi schema được mô tả. Chú thích cột bổ sung ý nghĩa và ràng buộc cần thiết.
 
-## Current schema (`V2026.09.22.001` – `V2026.10.01.002`)
+## Sơ đồ tổng quan (`V2026.09.22.001` – `V2026.12.03.452`)
+
+Sơ đồ nhóm các bảng tài khoản, workflow và dữ liệu hỗ trợ được trình bày chung. Các phần hồ sơ, MCP OAuth, cấu hình runtime, batch runs, space entities và trend taxonomy có sơ đồ riêng bên dưới. Phạm vi của mỗi sơ đồ được xác định bởi các bảng được liệt kê.
 
 ```mermaid
 erDiagram
   app_user ||--o{ workflow : "owner_id (no FK)"
   app_user ||--o{ workflow_run : "owner_id (no FK)"
+  app_user ||--o{ step_up_proof : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ personal_access_token : "user_id, ON DELETE CASCADE"
   workflow ||--|{ workflow_step : "workflow_id"
   workflow ||--o{ workflow_run : "workflow_id"
   workflow_run ||--|{ run_step : "run_id"
+  workflow_run ||--o{ media_asset_binding : "run_id"
+  workflow_run ||--o| ad_video_input : "run_id"
+  workflow_run ||--o| clip_run_claim : "run_id, UNIQUE, ON DELETE SET NULL"
+  workflow_run ||--o{ review_task : "run_id"
+  run_step ||--o| review_task : "run_step_id, UNIQUE — one checkpoint per step"
+  review_task ||--o{ script_revision : "review_task_id"
+  media_asset ||--o{ media_asset_binding : "asset_id"
+  workflow ||--o{ workflow_bookmark : "workflow_id"
+  workflow ||--o{ workflow_review : "workflow_id"
+  workflow ||--o| workflow_discovery_stats : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o| workflow_rating_total : "workflow_id, ON DELETE CASCADE"
+  workflow_review ||--o{ workflow_review_image : "review_id, ON DELETE CASCADE"
+  workflow_review ||--o{ workflow_review_helpful : "review_id, ON DELETE CASCADE"
+  workflow_review ||--o{ workflow_review_report : "review_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_report : "workflow_id, ON DELETE CASCADE"
+  workflow ||--o{ workflow_moderation_action : "workflow_id, ON DELETE CASCADE"
+  workflow_report ||--o{ workflow_moderation_action : "report_id, ON DELETE SET NULL"
+  media_asset ||--o| space_asset : "media_asset_id, UNIQUE (no FK)"
+  space_asset ||--o{ space_asset_tag : "asset_id, ON DELETE CASCADE"
 
   app_user {
     uuid id PK
@@ -24,6 +43,7 @@ erDiagram
     varchar name
     varchar role "ADMIN | MEMBER"
     varchar status "ACTIVE | SUSPENDED"
+    timestamptz username_changed_at "NULL until the first username change; the 30-day cooldown reads it"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -32,6 +52,7 @@ erDiagram
     uuid owner_id
     varchar name
     boolean is_shared "true = listed to every authenticated user"
+    varchar moderation_status "visible | hidden | removed, default visible; only a visible workflow reaches non-owners"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -40,7 +61,7 @@ erDiagram
     uuid workflow_id FK
     smallint step_order "UNIQUE (workflow_id, step_order), contiguous from 1"
     varchar name
-    varchar type "capability key: echo | fail (inline) | probe (remote, first step only)"
+    varchar type "inline, provider remote, media remote, APPROVAL_CHECKPOINT or qa.review"
     jsonb config
     varchar input_ref "{step:K.field}; NULL = previous step's output"
   }
@@ -60,6 +81,8 @@ erDiagram
     uuid run_id FK
     smallint step_order "UNIQUE (run_id, step_order)"
     varchar type
+    jsonb config "copied from workflow_step when the run starts; dispatch reads only this copy"
+    varchar input_ref "copied from workflow_step when the run starts"
     varchar status "pending | running | completed | error — claim = UPDATE ... WHERE status = 'pending'"
     text input "resolved input"
     text output
@@ -71,10 +94,235 @@ erDiagram
     timestamptz lease_until "extended by each heartbeat — lapsed = lease_expired"
     timestamptz run_deadline "set by each delivery's started — passed = run_timeout"
     smallint progress_percent "CHECK 0–100"
+    text vendor_wait_phase "NULL; in_queue | starting_machine | no_capacity | rendering — the clip provider's wait, from the current delivery's heartbeat"
+    integer vendor_wait_queue_position "NULL; jobs ahead, CHECK >= 0"
+    integer vendor_wait_eta_min_seconds "NULL; CHECK >= 0"
+    integer vendor_wait_eta_max_seconds "NULL; CHECK >= 0"
+    timestamptz vendor_wait_reported_at "NULL; cleared by each delivery's started and by a re-arm"
     smallint attempt "DEFAULT 1; API-owned fencing token every result CAS checks, constant 1 here"
     smallint delivery_count "DEFAULT 0; broker redeliveries, display only"
-    varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation"
+    varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation | speech_too_long | workflow_changed"
     jsonb outputs "MediaOutput[] {name, bucket, objectKey, mime, bytes, meta} — object keys runs/{runId}/steps/{order}/{name}"
+  }
+  clip_run_claim {
+    uuid id PK
+    uuid owner_id "application-enforced owner scope; index (owner_id, claimed_at)"
+    timestamptz claimed_at "when the start passed the clip guard under the owner's advisory lock"
+    uuid run_id FK "UNIQUE, NULL until the run-started event links it; unlinked past 5 minutes stops counting"
+  }
+  media_asset {
+    uuid id PK "upload id for uploaded inputs"
+    uuid owner_id "application-enforced owner scope"
+    uuid space_id "personal space of the owner, NOT NULL, no FK"
+    varchar kind "image | audio | video | binary"
+    varchar bucket
+    varchar object_key UK
+    varchar mime_type
+    bigint bytes
+    varchar checksum "object-store SHA-256 when available"
+    varchar status "ready"
+    timestamptz expires_at "NULL until a retention policy is assigned"
+    uuid source_run_step_id "output provenance; NULL for uploads"
+    smallint source_attempt "attempt fence; NULL for uploads"
+    timestamptz created_at
+  }
+  media_asset_binding {
+    uuid run_id PK,FK
+    varchar binding_key PK "image_1 .. image_10"
+    uuid asset_id FK
+    smallint position "UNIQUE (run_id, position), preserves request order"
+    timestamptz created_at
+  }
+  space_asset {
+    uuid id PK
+    uuid space_id "owning space, no FK"
+    uuid owner_id "no FK"
+    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, no FK"
+    varchar source "run | upload"
+    varchar kind "video | image | audio"
+    text title "1-200 code points"
+    text title_base "run titles: the name before the (N) and index suffixes"
+    integer title_version "N of the (N) suffix, 1 = none"
+    varchar bucket "UNIQUE with object_key"
+    varchar object_key
+    varchar mime_type
+    bigint bytes
+    uuid run_id "producing run, or the run that bound the upload"
+    uuid run_step_id "NOT NULL exactly when source = run"
+    uuid workflow_id
+    text workflow_name "copied at registration"
+    timestamptz created_at "index (space_id, created_at DESC, id DESC) serves the newest-first walk"
+    boolean favorite "default false"
+    timestamptz missing_at "set by a link route when the stored file is gone, NULL otherwise"
+    text title_search "generated: asset_search_fold(title), accents/case/d-stroke folded"
+    timestamptz deleted_at "Trash state, set together with deleted_by (CHECK ck_space_asset_trash), NULL = live"
+    uuid deleted_by "member who moved it to the Trash, no FK"
+  }
+  space_asset_tag {
+    uuid asset_id PK,FK "ON DELETE CASCADE"
+    uuid space_id "copied for the per-space tag list, no FK"
+    text label "1-40 characters, first label kept per tag_key"
+    text tag_key PK "generated: asset_search_fold(label)"
+    timestamptz created_at
+  }
+  space_asset_registration {
+    uuid id PK
+    varchar source_type "run_outputs | run_inputs, UNIQUE with source_id"
+    uuid source_id "run id"
+    uuid owner_id
+    varchar status "pending | done | skipped | stuck"
+    integer attempts "stuck at 288"
+    varchar last_error_code
+    timestamptz next_attempt_at "partial index WHERE status = pending"
+    timestamptz lease_until "5 minutes from claim"
+    uuid lease_token "fences finish and retry"
+    timestamptz created_at
+    timestamptz updated_at "finished rows deleted after 30 days"
+  }
+  trash_entry {
+    uuid id PK
+    varchar item_type "lowercase key, UNIQUE with item_id; the owning module's provider type"
+    varchar item_id "the trashed row's id in its own module, no FK"
+    uuid owner_id "the account that sees and acts on the entry, no FK"
+    uuid deleted_by "no FK"
+    text name "1-200 characters; NULL = untitled"
+    text name_key "folded search key written by Java; empty when untitled"
+    varchar location_code "message code of where the item lived"
+    timestamptz deleted_at "expiry = deleted_at + retention, never stored"
+    timestamptz reminded_at "NULL until the expiry reminder claims it; cleared when the item is deleted again"
+  }
+  ad_video_input {
+    uuid run_id PK,FK
+    varchar product_name
+    varchar description
+    varchar cta
+    varchar price "optional confirmed claim"
+    varchar promotion "optional confirmed claim"
+    varchar aspect_ratio "9:16 in MVP"
+    timestamptz created_at
+  }
+  review_task {
+    uuid id PK
+    uuid run_id FK "ON DELETE CASCADE"
+    uuid run_step_id FK,UK "ON DELETE CASCADE — a step pauses at most once"
+    varchar review_type "APPROVAL_CHECKPOINT | QA_REVIEW"
+    varchar status "pending | approved | rejected | expired"
+    text original_payload "the checkpoint's input, unwrapped from the provider result"
+    text reviewed_payload "plain checkpoints only; a script task approves a revision instead"
+    uuid reviewed_by
+    timestamptz reviewed_at
+    timestamptz created_at
+    bigint version "JPA @Version — the decision's optimistic lock"
+    uuid current_revision_id FK "the revision on screen; NULL = task keeps no revisions"
+    uuid approved_revision_id FK "the revision that was approved; NULL until a decision"
+    timestamptz expires_at "time limit; a pending task past it is ended expired by the sweep"
+    jsonb questions "QA_REVIEW only: the questions shown"
+    text questions_state "generating | ready; NOT NULL exactly when review_type = QA_REVIEW"
+    jsonb answers "QA_REVIEW only: the answers given"
+    text decision_key "Idempotency-Key of the decision that ended the task, 1-80 chars"
+  }
+  script_revision {
+    uuid id PK
+    uuid run_id FK "ON DELETE CASCADE"
+    uuid review_task_id FK "ON DELETE CASCADE"
+    integer revision_number "UNIQUE (review_task_id, revision_number), CHECK > 0"
+    text content "CHECK length(btrim(content)) > 0 — revisions are never blank"
+    uuid created_by "NULL for revision 1, which the provider wrote"
+    timestamptz created_at
+  }
+  step_up_proof {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar purpose "closed list in code (StepUpPurpose), no CHECK"
+    varchar token_hash UK "SHA-256 hex of the proof; the proof itself is never stored"
+    timestamptz created_at
+    timestamptz expires_at "index — retention scan"
+    timestamptz consumed_at "set once by a conditional UPDATE; NULL = unspent"
+  }
+  personal_access_token {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar name "1-128 characters, chosen by the owner"
+    varchar token_hash UK "SHA-256 hex of the fc_pat_ token; the token itself is never stored"
+    timestamptz created_at
+    timestamptz expires_at "1-365 days after creation"
+    timestamptz last_used_at "NULL until first use; written at most once a minute"
+    timestamptz revoked_at "NULL = not revoked; soft, the retention job deletes the row"
+  }
+  workflow_bookmark {
+    uuid user_id PK "no FK — the user table belongs to another module"
+    uuid workflow_id PK,FK
+    timestamptz created_at "kept when the workflow leaves the member's sight, so it returns with its date"
+  }
+  workflow_review {
+    uuid id PK
+    uuid workflow_id FK "UNIQUE (workflow_id, user_id) — one review per member"
+    uuid user_id "no FK"
+    smallint rating "CHECK 1..5"
+    varchar body "up to 5000, NULL when blank"
+    integer helpful_count "CHECK >= 0; moved only by additive updates beside a mark insert or delete"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  workflow_review_image {
+    uuid id PK
+    uuid review_id FK
+    smallint position "1..5, UNIQUE (review_id, position) DEFERRABLE INITIALLY DEFERRED"
+    varchar bucket
+    varchar object_key "workflow-review/<workflowId>/<userId>/<batch>/..."
+    varchar content_type
+    bigint size_bytes
+    timestamptz created_at
+  }
+  workflow_review_helpful {
+    uuid review_id PK,FK
+    uuid user_id PK "no FK"
+    timestamptz created_at
+  }
+  workflow_review_report {
+    uuid review_id PK,FK
+    uuid reporter_id PK "no FK; one report per reporter"
+    varchar reason "spam | scam | harmful | harassment | misinformation | copyright | nsfw | other"
+    varchar details "up to 1000"
+    timestamptz created_at
+  }
+  workflow_discovery_stats {
+    uuid workflow_id PK,FK "ON DELETE CASCADE; one row per catalogue workflow, removed when it leaves the catalogue"
+    integer runners_7d "CHECK >= 0; distinct non-owner members who started a workflow run (child runs excluded) in the last 7 days"
+    integer saves_7d "CHECK >= 0; non-owner bookmarks created in the last 7 days"
+    integer members_30d "CHECK >= 0; distinct non-owner members with a completed run (child runs excluded) in the last 30 days"
+    integer trending_score "CHECK >= 0; 3 per runner + 5 per save, saturating at the integer maximum"
+    timestamptz computed_at "stamped by the discovery stats job"
+  }
+  workflow_rating_total {
+    uuid workflow_id PK,FK "ON DELETE CASCADE"
+    integer rating_count "CHECK >= 0; moved by the review write that changes it, never recomputed by a job"
+    integer rating_sum "CHECK >= 0; sum of the stars, so average = sum / count"
+  }
+  workflow_report {
+    uuid id PK
+    uuid workflow_id FK "UNIQUE (workflow_id, reporter_id) — one report per member"
+    uuid reporter_id "no FK"
+    varchar reason "spam | harmful | scam | inappropriate | copyright | pii_data_leak | misleading | other"
+    varchar details "up to 1000"
+    varchar status "pending | dismissed | resolved | hidden | removed"
+    varchar resolution "dismiss | resolve | hide | remove | restore; NULL while pending"
+    uuid reviewer_id "no FK; NULL exactly while pending, with reviewed_at and resolution"
+    timestamptz reviewed_at
+    varchar internal_note "staff only, up to 1000"
+    timestamptz created_at
+  }
+  workflow_moderation_action {
+    uuid id PK
+    uuid workflow_id FK
+    uuid report_id FK "NULL for a direct action, and after the report is deleted"
+    varchar source "report | direct"
+    varchar action "dismiss | resolve | hide | remove | restore; a direct action is hide, remove or restore"
+    uuid moderator_id "no FK"
+    varchar reason "required (non-blank) for hide, remove and restore"
+    varchar internal_note "up to 1000"
+    varchar moderation_status "the workflow status after the action"
+    timestamptz created_at
   }
   event_publication {
     uuid id PK "Spring Modulith event publication registry (transactional outbox)"
@@ -87,30 +335,645 @@ erDiagram
     integer completion_attempts
     timestamptz last_resubmission_date
   }
+  drive_item {
+    uuid id PK
+    uuid space_id "personal space of the owner, no FK; INDEX (space_id, created_at DESC, id DESC)"
+    uuid owner_id "no FK"
+    varchar name "1-160 chars, sent by the client"
+    varchar content_type "text | image | video | audio"
+    varchar semantic_role "role vocabulary checked by the application"
+    text text_value "text items only"
+    varchar source "text | upload | run_output — CHECK ck_drive_item_payload ties source to the columns that must be set or empty"
+    varchar bucket "media items"
+    varchar object_key "upload: drive/{spaceId}/{itemId}; run_output: the run's own output key"
+    varchar file_name
+    varchar mime_type
+    bigint size_bytes
+    uuid run_id "run_output only, no FK"
+    smallint step_order "run_output only"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  memory_result {
+    uuid id PK
+    uuid space_id "UNIQUE (space_id, result_key)"
+    uuid owner_id "no FK"
+    uuid run_id "INDEX; no FK"
+    uuid run_step_id "no FK"
+    smallint step_order
+    varchar result_key "run_step_id for text, run_step_id/outputName for media — stable across attempts"
+    varchar kind "text | image | video | audio"
+    varchar title
+    varchar preview_text "text results, first 500 chars"
+    varchar bucket "media results"
+    varchar object_key "media results"
+    varchar file_name
+    varchar mime_type
+    bigint size_bytes "text: UTF-8 byte length"
+    timestamptz result_at "run finished_at"
+    boolean pinned "member-owned, survives re-population"
+    boolean hidden "member-owned, survives re-population"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  drive_backfill {
+    uuid space_id PK
+    uuid owner_id
+    timestamptz migrated_at "NULL until an apply inserted an entry for the space"
+    jsonb counts "{runs, results} inserted by applies"
+    timestamptz reconciled_at
+    boolean ok
+    timestamptz updated_at
+  }
 ```
 
-Indexes: `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_workflow_run_owner_id`,
-`idx_workflow_run_workflow_id`, `idx_workflow_run_started_at` (`started_at DESC, id DESC` — the admin Runs
-list, newest first), `idx_run_step_run_id`, `idx_run_step_running` (partial, `WHERE status = 'running'` —
-the reaper scan), `idx_event_publication_serialized_event` (hash), `idx_event_publication_completion_date`.
+Các chỉ mục gồm `idx_app_user_owner_id`, `idx_workflow_owner_id`, `idx_workflow_run_owner_id`,
+`idx_workflow_run_workflow_id`, `idx_workflow_run_started_at` (`started_at DESC, id DESC` cho danh sách lượt chạy phía admin),
+`idx_run_step_run_id`, `idx_run_step_running` (chỉ các hàng có `status = 'running'` để quét bước chạy),
+`idx_review_task_run_id`, `idx_review_task_pending_expiry` (chỉ các hàng có `status = 'pending'` để quét tác vụ hết hạn),
+`idx_script_revision_run`, `idx_step_up_proof_expires_at`, `idx_pat_user_live` (chỉ các hàng có `revoked_at IS NULL`), `idx_event_publication_serialized_event` (hash),
+`idx_event_publication_completion_date`,
+`idx_workflow_bookmark_page` (`user_id, created_at DESC, workflow_id DESC` cho danh sách đã lưu),
+`idx_workflow_review_newest` (`workflow_id, created_at DESC, id DESC`), `idx_workflow_review_helpful`
+(`workflow_id, helpful_count DESC, created_at DESC, id DESC`),
+`idx_workflow_report_queue` (`created_at DESC, id DESC` — the report queue), `idx_workflow_report_status_queue`
+(`status, created_at DESC, id DESC` — the queue filtered by status), `idx_workflow_report_reporter`
+(`reporter_id, created_at DESC` — the per-reporter hourly bound), `idx_wma_workflow_history`
+(`workflow_id, created_at DESC, id DESC` — a workflow's moderation history),
+`idx_workflow_bookmark_created` (`created_at DESC` — the 7-day saves window of the discovery stats),
+`idx_workflow_catalogue` (`created_at DESC, id DESC`, partial `WHERE deleted_at IS NULL AND status = 'published' AND visibility = 'public'` — the catalogue),
+`idx_workflow_name_fold_trgm` (GIN `gin_trgm_ops` over `workflow_search_fold(name)` — Explore search).
 
-`owner_id` columns carry no foreign key on purpose: the user module owns `app_user`, the workflow module
-owns the other tables, and the module boundary (ADR-0003) is kept at the schema level too — ownership is
-enforced in the application, not by a cross-module constraint.
+`workflow_search_fold(text)` is an `IMMUTABLE` SQL function (NFC, `lower()`, Vietnamese letters mapped to ASCII
+with `translate()`) that reuses the rule and constants of `app_user_search_fold`; Explore search folds both
+the name and the typed terms with it, so case and accents do not matter. `workflow_rating_total` is
+backfilled from `workflow_review` when the migration runs and is then kept equal to the reviews by every
+review insert, replace and delete in the same transaction. `workflow_discovery_stats` is rewritten
+periodically by a cluster job. Neither table has a user column, so neither needs the no-FK rule below.
 
-`run_step` *is* the media job: its `id` is the `jobId` on the broker, so no separate job table exists, and
-no upload table either — an upload is an object at a server-derived key. `input_rejected` = the uploaded
-object was missing or over size when the worker checked it. Objects never live in the database: uploads in
-the bucket `flowcortex-uploads`, the objects `outputs` references in `flowcortex-media`.
+Các cột `owner_id` cố ý không có khóa ngoại. Mô-đun user sở hữu `app_user`, còn mô-đun workflow sở hữu các bảng liên quan đến workflow, nên ranh giới mô-đun (ADR-0003) được giữ ngay ở mức schema. Quyền sở hữu do ứng dụng kiểm soát, không dựa vào ràng buộc giữa các mô-đun.
 
-## Roadmap tables (each arrives with its own change)
+`run_step` chính là job media: `run_step.id` được dùng làm `jobId` trên broker, vì vậy không có bảng job riêng và cũng không có bảng upload. Một lần tải lên là một đối tượng nằm ở khóa do máy chủ xác định. Đối tượng không bao giờ nằm trong cơ sở dữ liệu: đối tượng tải lên ở bucket `flowcortex-uploads`, còn các đối tượng mà `outputs` tham chiếu ở bucket `flowcortex-media`. Worker trả `input_rejected` khi đối tượng tải lên bị thiếu hoặc vượt giới hạn kích thước.
 
-| Table | Purpose | Arrives with |
+Mỗi lần sửa kịch bản thêm một hàng vào `script_revision` và chuyển `review_task.current_revision_id` sang bản mới. Yêu cầu duyệt gửi mã bản sửa và `version` của tác vụ đã đọc. Phiên bản cũ nhận `409`. Bước `generate_speech` dùng nội dung của bản được duyệt.
+
+## Cấu hình và ảnh hồ sơ (`V2026.11.11.090` – `V2026.11.11.091`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ username_hold : "user_id, ON DELETE CASCADE"
+  app_user ||--o| account_preference : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ profile_image : "user_id (no FK)"
+
+  username_hold {
+    varchar username PK "one row per released name"
+    uuid user_id FK "former owner; may take the name back"
+    timestamptz expires_at "hold ends; an expired row is overwritten by the next hold"
+    timestamptz created_at
+  }
+  account_preference {
+    uuid user_id PK, FK
+    varchar locale "vi | en | NULL = follow the device"
+    jsonb ui "closed key set validated in Java"
+    jsonb privacy "closed key set validated in Java"
+    timestamptz updated_at
+  }
+  profile_image {
+    uuid id PK
+    uuid user_id "no FK: owned by the profile module"
+    varchar slot "avatar | cover"
+    varchar role "original (history) | current (shown)"
+    varchar object_key UK
+    varchar mime_type
+    integer width
+    integer height
+    bigint bytes
+    timestamptz created_at
+  }
+```
+
+Chỉ mục duy nhất `uq_profile_image_current` áp dụng khi `role = 'current'`, bảo đảm mỗi thành viên chỉ có một ảnh hiển thị trên mỗi vị trí ngay cả khi lưu đồng thời. Chỉ mục `idx_profile_image_history` sắp ảnh gốc mới nhất trước với điều kiện `role = 'original'`.
+
+`username_hold` và `account_preference` thuộc mô-đun user và được xóa dây chuyền theo `app_user`. `profile_image` thuộc mô-đun profile và cố ý không có khóa ngoại đến `app_user`, giống các bảng liên mô-đun khác: schema giữ ranh giới mô-đun tại quan hệ này, nên các hàng ảnh được giữ lại khi xóa tài khoản.
+
+## Máy chủ ủy quyền MCP và kiểm soát yêu cầu qua token (`V2026.11.15.225` – `V2026.11.15.226`)
+
+```mermaid
+erDiagram
+  oauth_client ||--o{ oauth_authorization_code : "client_id, ON DELETE CASCADE"
+  oauth_client ||--o{ oauth_issued_token : "client_id, ON DELETE CASCADE"
+  app_user ||--o{ oauth_authorization_code : "user_id, ON DELETE CASCADE"
+  personal_access_token ||--o| oauth_issued_token : "token_id, ON DELETE CASCADE"
+
+  oauth_client {
+    varchar client_id PK "mcp_ + 24 hex"
+    varchar client_secret_hash "SHA-256 hex; NULL for a public client (auth_method none)"
+    varchar client_name "1-128 characters, shown on the consent page"
+    jsonb redirect_uris "1-5 URIs validated in Java"
+    varchar auth_method "client_secret_post | client_secret_basic | none"
+    timestamptz created_at "index — unused-client purge"
+  }
+  oauth_authorization_code {
+    varchar code_hash PK "SHA-256 hex of the code; the code itself is never stored"
+    varchar client_id FK "ON DELETE CASCADE"
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar redirect_uri "the exact URI the consent accepted"
+    varchar code_challenge "PKCE S256"
+    varchar scope
+    timestamptz created_at
+    timestamptz expires_at "5 minutes after consent; index — retention scan"
+    timestamptz redeemed_at "set once by a conditional UPDATE; NULL = unspent"
+    uuid issued_token_id "no FK: the token row may be purged before the code row"
+  }
+  oauth_issued_token {
+    uuid token_id PK, FK "personal_access_token, ON DELETE CASCADE"
+    varchar client_id FK "ON DELETE CASCADE; a client with a row here is never purged"
+    timestamptz issued_at
+  }
+  api_token_call {
+    uuid id PK
+    uuid user_id "no FK: rows outlive tokens and accounts until retention"
+    uuid token_id
+    varchar method
+    varchar route "normalized pattern, never the query or body"
+    varchar outcome "ok | error | blocked | replayed"
+    smallint http_status
+    varchar error_code
+    integer duration_ms
+    timestamptz occurred_at "index — daily cap count and 90-day purge"
+  }
+  api_token_idempotency {
+    uuid user_id PK "no FK"
+    varchar idem_key PK "1-80 characters from the Idempotency-Key header"
+    varchar fingerprint "SHA-256 hex of method, path, query and body"
+    varchar state "running | done"
+    timestamptz reserved_at "a running reservation older than 5 minutes is taken over"
+    smallint http_status
+    varchar content_type
+    bytea response_body "the stored answer, at most 256 KiB"
+    timestamptz expires_at "24 hours after the reservation; index — retention scan"
+  }
+```
+
+Các chỉ mục gồm `idx_oauth_client_created_at`, `idx_oauth_code_expires_at`, `idx_oauth_issued_token_client`,
+`idx_api_token_call_user_time` (`user_id, occurred_at`), `idx_api_token_call_occurred_at`,
+`idx_api_token_idempotency_expires_at`.
+
+`api_token_call` và `api_token_idempotency` cố ý không có khóa ngoại: lịch sử yêu cầu và phản hồi đã lưu tồn tại lâu hơn token và tài khoản cho đến khi job xóa chúng. Job `user.mcp-oauth-retention` xóa mã đã dùng, client không sử dụng, lịch sử yêu cầu cũ và lượt giữ chỗ đã kết thúc.
+
+## Cấu hình runtime (`V2026.11.11.180`, `V2026.11.11.320`)
+
+```mermaid
+erDiagram
+  app_setting {
+    varchar key PK "declared in code; a row exists only while an admin value is stored"
+    text value "canonical text; the type lives in the key's declaration"
+    uuid updated_by "no FK — deleting an account keeps the history"
+    timestamptz updated_at
+  }
+  app_setting_change {
+    uuid id PK
+    varchar key "no FK; index idx_app_setting_change_key_at (key, changed_at DESC, id DESC)"
+    text previous_value "NULL = no stored value before"
+    text new_value "NULL = the stored value was reset"
+    uuid changed_by "no FK"
+    timestamptz changed_at
+    varchar reason "NULL; varchar(2000), trimmed, NULL when blank — written by the payment console only"
+  }
+```
+
+`app_setting_change` là lịch sử chỉ thêm. Giao dịch lưu hoặc đặt lại giá trị ghi một hàng khi giá trị thay đổi.
+
+## Batch runs (`V2026.11.26.505`)
+
+```mermaid
+erDiagram
+  app_user ||--o{ batch_run : "owner_id (no FK)"
+  workflow ||--o{ batch_run : "workflow_id"
+  batch_run ||--o| batch_run : "parent_batch_id, ON DELETE SET NULL"
+  batch_run ||--|{ batch_run_row : "batch_id, ON DELETE CASCADE"
+  workflow_run ||--o| batch_run_row : "run_id, ON DELETE SET NULL"
+
+  batch_run {
+    uuid id PK
+    uuid owner_id "no FK, like workflow_run.owner_id"
+    uuid workflow_id FK
+    uuid parent_batch_id FK "the batch a retry was made from; unique where set"
+    varchar name "NULL = unnamed; varchar(200)"
+    smallint concurrency "1-10"
+    boolean acknowledge_cost
+    varchar status "running | paused | completed | completed_with_errors | cancelled"
+    varchar pause_reason "member | insufficientCredits | unavailable"
+    varchar cancel_reason "member | workflowUnavailable | ownerInactive"
+    integer total_rows
+    timestamptz created_at
+    timestamptz finished_at "set once no row is pending, starting or running"
+    uuid lease_token "holder of the dispatch lease; every dispatcher write carries it"
+    timestamptz lease_until
+    timestamptz dispatched_at "last dispatch pass; oldest first, NULL first"
+  }
+  batch_run_row {
+    uuid id PK
+    uuid batch_id FK
+    integer row_index "unique per batch"
+    integer source_row_index "set on a retry batch's rows"
+    text input
+    varchar status "pending | starting | running | completed | failed | cancelled; starting is internal, shown as pending"
+    uuid run_id FK "NULL until the run is recorded, and after the run is removed"
+    smallint start_failures
+    boolean stop_requested
+    varchar error_code
+    varchar error_message "varchar(300)"
+    timestamptz claimed_at "when the row was claimed for start"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+```
+
+Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC, id DESC` cho danh sách của thành viên),
+`idx_batch_run_open` (chỉ các hàng có `finished_at IS NULL`, `dispatched_at NULLS FIRST` để chọn lô cho bộ điều phối),
+`uq_batch_run_parent` (duy nhất, chỉ các hàng có `parent_batch_id IS NOT NULL`, bảo đảm mỗi lô chỉ có một lần chạy lại),
+`idx_batch_run_row_open` (chỉ các hàng có `status IN ('pending','starting','running')`, `batch_id, row_index`),
+`idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
+
+`batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
+
+## Two-factor sign-in (`V2026.12.03.460`)
+
+```mermaid
+erDiagram
+  app_user ||--o| user_totp : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ user_recovery_code : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ login_challenge : "user_id, ON DELETE CASCADE"
+  app_user ||--o{ refresh_token : "user_id, ON DELETE CASCADE"
+
+  user_totp {
+    uuid user_id PK, FK
+    text secret_encrypted "AES-256-GCM, kid.iv.tag.ct, bound to the account id"
+    timestamptz enabled_at "NULL = setup pending, not yet confirmed with a code"
+    bigint last_used_step "highest accepted 30 s step; moved forward by a conditional UPDATE, so a code is accepted once"
+    integer failed_attempts "CHECK >= 0; back to 0 when the account locks or a code is accepted"
+    timestamptz locked_until "NULL = not locked"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  user_recovery_code {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    varchar key_id "keyring id the hash was made under"
+    char code_hash "UNIQUE (user_id, key_id, code_hash); hex HMAC-SHA256 of the normalized code"
+    timestamptz created_at
+  }
+  login_challenge {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE; index idx_login_challenge_user"
+    char token_hash UK "SHA-256 hex of the cookie value; the value itself is never stored"
+    boolean remember_me "carried to the session the completed challenge opens"
+    varchar origin "password | google | link, CHECK"
+    integer failed_codes "CHECK >= 0; the limit is configuration, enforced in the statement"
+    timestamptz expires_at "index idx_login_challenge_expires — retention scan"
+    timestamptz spent_at "set once by a conditional UPDATE; NULL = unspent"
+    timestamptz created_at
+  }
+  refresh_token {
+    uuid id PK
+    uuid user_id FK "ON DELETE CASCADE"
+    uuid family_id "one family = one session"
+    timestamptz mfa_verified_at "NULL = the session never passed the second factor; copied to every rotation"
+  }
+```
+
+`refresh_token` shows only the columns this section touches; the rest are in `V2026.10.14.002`.
+
+A recovery code is spent by deleting its row, so nothing reads a used code and no purge exists. A pending
+setup is the one `user_totp` row of the account with `enabled_at` NULL, replaced in place by a new setup
+without clearing `failed_attempts` and `locked_until`, so starting over does not lift a lock. Live
+challenges of an account are deleted with its disable and reset; the auth retention job deletes the dead
+ones.
+
+## Space entities (`V2026.11.26.501`)
+
+```mermaid
+erDiagram
+  space ||--o{ space_entity : "space_id (no FK)"
+  space_asset ||--o{ space_entity_part : "asset_id (no FK)"
+  workflow_run ||--o{ space_entity_run : "run_id (no FK)"
+  space_entity ||--o{ space_entity_part : "entity_id, ON DELETE CASCADE"
+  space_entity ||--o{ space_entity_tag : "entity_id, ON DELETE CASCADE"
+  space_entity ||--|{ space_entity_version : "entity_id, ON DELETE CASCADE"
+  space_entity ||--o{ space_entity_run : "entity_id, ON DELETE CASCADE"
+
+  space_entity {
+    uuid id PK
+    uuid space_id "owning space, no FK; UNIQUE (space_id, handle) WHERE deleted_at IS NULL"
+    varchar kind "brand | product | character | voice"
+    varchar handle "2-48 of a-z 0-9 hyphen"
+    text name "1-200 code points"
+    text search_key "normalised key of name, computed in Java"
+    jsonb fields "per-kind field values"
+    varchar category_label "NULL = no category; NULL exactly when category_key is"
+    text category_key
+    integer version "current version, 1 on create"
+    uuid created_by "no FK"
+    timestamptz created_at
+    timestamptz updated_at "INDEX (space_id, updated_at DESC, id) WHERE deleted_at IS NULL"
+    timestamptz deleted_at "trash; NULL exactly when deleted_by is, frees the handle"
+    uuid deleted_by "no FK"
+  }
+  space_entity_part {
+    uuid id PK
+    uuid entity_id FK "UNIQUE (entity_id, sort)"
+    uuid asset_id "library asset, no FK; INDEX"
+    varchar role "checked against the kind by the application"
+    varchar label "optional, up to 60 code points; NULL exactly when label_key is"
+    text label_key
+    integer sort "0-19"
+    timestamptz created_at
+  }
+  space_entity_tag {
+    uuid entity_id PK,FK
+    text tag_key PK "normalised key; INDEX"
+    varchar tag_label "40 code points, the space's first spelling"
+    timestamptz created_at
+  }
+  space_entity_version {
+    uuid entity_id PK,FK
+    integer version PK
+    jsonb snapshot "name, handle, fields, category, tags, parts; no URL"
+    jsonb changes "change codes of this version"
+    timestamptz created_at
+  }
+  space_entity_run {
+    uuid run_id PK "no FK"
+    uuid entity_id PK,FK
+    uuid space_id "no FK"
+    integer version "entity version at the time of the run"
+    uuid workflow_id "no FK"
+    text workflow_name "copied at recording"
+    timestamptz created_at
+    timestamptz completed_at "NULL while the run is open; partial INDEX (entity_id, completed_at DESC, run_id)"
+  }
+```
+
+Thực thể được đưa vào thùng rác bằng cách ghi `deleted_at` và `deleted_by`, không bị xóa hàng. Chỉ mục duy nhất theo
+`handle` chỉ áp dụng cho các hàng chưa xóa, nên `handle` của thực thể trong thùng rác được dùng lại được.
+`ON DELETE CASCADE` chỉ có tác dụng khi có thao tác xóa hẳn sau này.
+
+## Trend taxonomy (`V2026.11.15.260`)
+
+```mermaid
+erDiagram
+  trend_category {
+    varchar key PK "derived from name_vi, 1-64 chars of a-z0-9 joined by single hyphens (CHECK); never changes after create"
+    varchar name_vi "varchar(60)"
+    varchar name_en "varchar(60)"
+    int display_order "ties are read in key order"
+    boolean visible "hidden categories stay stored"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  trend_tag {
+    uuid id PK "generated in the application"
+    varchar name_vi "varchar(30)"
+    varchar name_en "varchar(30)"
+    int display_order "ties are read in creation order"
+    boolean visible
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+Chưa có quan hệ nào: bảng mẫu và khóa ngoại đến danh mục sẽ được thêm cùng thay đổi về mẫu. Migration khởi tạo
+bốn danh mục (`nguoi`, `san-pham`, `thu-cung`, `nhay-chuyen-canh`) và hai khóa quyền `content.trend_template.*`.
+
+## Tạm giữ credit cho tác tử (`V2026.12.12.100`)
+
+```mermaid
+erDiagram
+  credit_wallet ||--o{ credit_ledger : "user_id (no FK)"
+  credit_wallet ||--o{ credit_reservation : "user_id (no FK)"
+
+  credit_ledger {
+    uuid id PK
+    uuid user_id "no FK"
+    uuid run_id "NULL cho các debit không thuộc workflow run"
+    uuid run_step_id "NULL cho các debit không thuộc workflow step"
+    smallint attempt "DEFAULT 1, CHECK >= 1"
+    varchar kind "grant | debit | refund"
+    bigint amount "CHECK > 0"
+    varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
+    uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
+    uuid scope_id "phạm vi phụ tùy chọn (vd bot_id), no FK"
+    timestamptz created_at
+  }
+  credit_reservation {
+    uuid id PK
+    uuid user_id "no FK"
+    varchar source_kind "vd teammate_turn; partial INDEX khi status = reserved"
+    uuid source_id "no FK"
+    uuid scope_id "tùy chọn (vd bot_id), no FK"
+    bigint reserved_amount "CHECK > 0; trừ nguyên tử khỏi credit_wallet khi tạo"
+    bigint settled_amount "NULL cho tới khi settle; CHECK >= 0 AND <= reserved_amount"
+    varchar status "reserved | settled | released"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+```
+
+Đặt giữ credit (`reserve`) trừ trực tiếp `reserved_amount` khỏi `credit_wallet` và chèn một hàng `credit_reservation`
+ở trạng thái `reserved` trong một câu SQL CTE nguyên tử. Khi `settle`, phần dư `reserved_amount - actual` được hoàn
+về ví và chỉ ghi một dòng `debit` vào `credit_ledger` khi `actual > 0`. Khi `release`, toàn bộ `reserved_amount` được
+hoàn về ví và không ghi dòng sổ cái nào.
+
+## Teammate core (`V2026.12.12.200`)
+
+```mermaid
+erDiagram
+  teammate_bot ||--o{ teammate_thread : "bot_id, ON DELETE SET NULL"
+  teammate_thread ||--o{ teammate_thread_member : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_thread_member : "bot_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_message : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_message : "bot_id, ON DELETE SET NULL"
+  teammate_thread ||--o{ teammate_turn : "thread_id, ON DELETE CASCADE"
+  teammate_bot ||--o{ teammate_turn : "bot_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_turn : "parent_turn_id / root_turn_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_tool_call : "turn_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_artifact : "thread_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_artifact : "turn_id, ON DELETE SET NULL"
+  teammate_bot ||--o{ teammate_lesson : "bot_id, ON DELETE CASCADE"
+  teammate_turn ||--o{ teammate_lesson : "source_turn_id, ON DELETE SET NULL"
+  teammate_bot ||--o{ teammate_routine : "bot_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_routine : "thread_id, ON DELETE CASCADE"
+  teammate_thread ||--o{ teammate_deliverable_comment : "thread_id, ON DELETE CASCADE"
+  teammate_message ||--o{ teammate_message_reaction : "message_id, ON DELETE CASCADE"
+
+  teammate_bot {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    varchar kind "preset | custom"
+    varchar name "non-blank"
+    varchar role_key
+    varchar tone_hue
+    varchar intelligence_tier "fast | standard | pro"
+    text instructions
+    bigint daily_credit_cap "CHECK > 0"
+    boolean is_archived "DEFAULT false"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  teammate_thread {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    uuid bot_id FK
+    varchar kind "dm | group | routine"
+    varchar title
+    varchar visibility "private | space"
+    bigint next_seq "DEFAULT 1, CHECK >= 1"
+    bigint last_read_seq "DEFAULT 0, CHECK >= 0"
+    timestamptz deleted_at
+    timestamptz created_at
+    timestamptz last_activity_at
+  }
+  teammate_thread_member {
+    uuid thread_id PK,FK
+    uuid bot_id PK,FK
+  }
+  teammate_message {
+    uuid id PK
+    uuid thread_id FK "UNIQUE (thread_id, seq)"
+    bigint seq "CHECK >= 1"
+    varchar author_kind "user | bot | system"
+    uuid bot_id FK
+    varchar kind "DEFAULT text"
+    text body
+    jsonb payload
+    uuid turn_id
+    varchar status "streaming | final | stopped | failed"
+    timestamptz created_at
+  }
+  teammate_turn {
+    uuid id PK
+    uuid thread_id FK "partial UNIQUE khi parent_turn_id IS NULL và status đang chạy"
+    uuid bot_id FK
+    uuid owner_id "no FK"
+    uuid parent_turn_id FK
+    uuid root_turn_id FK
+    uuid routine_id
+    varchar status "queued | running | waiting_input | completed | stopped | failed"
+    timestamptz deadline_at
+    boolean stop_requested "DEFAULT false"
+    jsonb turn_facts "DEFAULT []"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  teammate_tool_call {
+    uuid id PK
+    uuid turn_id FK "UNIQUE (turn_id, step_seq)"
+    integer step_seq "CHECK >= 1"
+    varchar tool_name
+    varchar capability
+    jsonb params_json
+    uuid text_ref_id
+    varchar status "queued | running | completed | failed | cancelled"
+    bigint cost_credits "DEFAULT 0, CHECK >= 0"
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  teammate_artifact {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid thread_id FK
+    uuid turn_id FK
+    varchar kind
+    varchar title
+    varchar mime_type
+    text content_text
+    jsonb metadata
+    uuid asset_id "media_asset, no FK"
+    timestamptz created_at
+  }
+  teammate_lesson {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid space_id "no FK"
+    uuid bot_id FK
+    varchar scope "global | space | bot"
+    varchar lesson_key "UNIQUE cùng owner_id, scope, COALESCE(space_id), COALESCE(bot_id)"
+    varchar label
+    text value
+    varchar status "pending | accepted | rejected | superseded"
+    uuid source_turn_id FK
+    timestamptz decided_at
+    timestamptz updated_at
+  }
+  teammate_routine {
+    uuid id PK
+    uuid owner_id "no FK"
+    uuid bot_id FK
+    uuid thread_id FK
+    varchar cron_expr
+    varchar timezone "DEFAULT UTC"
+    text prompt
+    bigint per_run_cap "CHECK > 0"
+    boolean enabled "DEFAULT true"
+    timestamptz next_run_at "partial INDEX khi enabled = true"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  teammate_deliverable_comment {
+    uuid id PK
+    uuid thread_id FK
+    uuid asset_id "media_asset, no FK"
+    uuid author_id "app_user, no FK"
+    text body "non-blank"
+    timestamptz created_at
+  }
+  teammate_message_reaction {
+    uuid id PK
+    uuid message_id FK "UNIQUE (message_id, user_id, emoji)"
+    uuid user_id "app_user, no FK"
+    varchar emoji "non-blank"
+    timestamptz created_at
+  }
+```
+
+Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asset`. Partial unique index
+`uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
+`waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
+
+## Kho việc làm cho CV Checker (`V2026.12.03.470` – `V2026.12.03.471`, `V2026.12.16.200`)
+
+```mermaid
+erDiagram
+  cv_job_postings {
+    uuid id PK
+    varchar source "UNIQUE (source, external_id, role_key)"
+    varchar external_id "UNIQUE (source, external_id, role_key)"
+    varchar role_key "DEFAULT '', INDEX (role_key, synced_at DESC)"
+    varchar title
+    varchar company
+    varchar location
+    varchar salary "DEFAULT ''"
+    varchar work_mode "DEFAULT ''"
+    text tags "DEFAULT ''"
+    text description "DEFAULT ''"
+    text apply_url
+    timestamptz published_at "NULL"
+    timestamptz synced_at "DEFAULT now(), INDEX (synced_at DESC)"
+    real_array embedding "REAL[], NULL"
+    varchar embedding_model "VARCHAR(64), NULL"
+  }
+```
+
+Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm (768 chiều với `gemini-embedding-001`, 1024 với `ollama/bge-m3`). Cột `embedding_model` ghi model đã tạo vector; vector và model luôn được ghi cùng nhau, và vector của model khác model đang cấu hình bị bỏ qua cho tới khi job đồng bộ nhúng lại.
+
+## Các bảng dự kiến
+
+| Bảng | Mục đích | Hạng mục triển khai |
 |---|---|---|
-| `provider` | provider catalogue + fallback order per capability | Providers page / first real capability |
-| `media_asset` | first-class assets (sha256, size, expiry) for retention and dedup | first download/demucs capability |
-| `usage_event` | per-step provider units and cost | first paid provider |
-| `audit_log` | admin actions with before/after | first admin write beyond Users |
-| `app_setting`, `settings_audit` | DB-backed runtime settings (override > env > default) | Settings page |
-| `channel_account` | publish targets with encrypted tokens | Publish step |
-| `run_step.status += awaiting_review` (+ `reviewed_by`, `reviewed_at`) | manual approval checkpoint — a ladder change, not a new table | Review checkpoint change |
+| `provider` | Danh mục nhà cung cấp và thứ tự dự phòng theo năng lực | Trang nhà cung cấp hoặc năng lực đầu tiên |
+| `usage_event` | Mức sử dụng và chi phí nhà cung cấp theo bước | Nhà cung cấp trả phí đầu tiên |
+| `audit_log` | Thao tác quản trị và dữ liệu trước/sau | Thao tác ghi đầu tiên ngoài quản lý người dùng |
+| `channel_account` | Đích xuất bản và token mã hóa | Bước xuất bản |

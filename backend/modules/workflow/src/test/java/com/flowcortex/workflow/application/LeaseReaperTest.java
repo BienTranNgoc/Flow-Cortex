@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaLimits;
+import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.workflow.domain.RunStep;
 import com.flowcortex.workflow.domain.WorkflowRun;
 import com.flowcortex.workflow.infrastructure.RunStepRepository;
@@ -31,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 
 /** {@link LeaseReaper}: which bound closed a stuck step, that only a won CAS counts, and the stalled-run sweep. */
@@ -45,7 +47,8 @@ class LeaseReaperTest {
     private final RunAdvancer advancer = mock(RunAdvancer.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final LeaseReaper reaper = new LeaseReaper(runStepRepository, workflowRunRepository,
-            new RunStepTransactions(runStepRepository, workflowRunRepository),
+            new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
+                    mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
             new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), advancer, meters,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -72,6 +75,11 @@ class LeaseReaperTest {
 
     private double reaped(String code, String mode) {
         return meters.get("media.reaper.reaped").tags("code", code, "mode", mode).counter().count();
+    }
+
+    @Test
+    void theClusterClaimOnTheReaperLastsTwoMinutes() {
+        assertThat(reaper.lease()).isEqualTo(Duration.ofMinutes(2));
     }
 
     @Test
@@ -135,6 +143,24 @@ class LeaseReaperTest {
         verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "run_timeout",
                 "exceeded the maximum run time of 300 s", NOW);
         assertThat(reaped("run_timeout")).isEqualTo(1.0);
+    }
+
+    @Test
+    void aFanOutStepPastItsDeadlineNamesTheDeadlineItWasHeldTo() {
+        LeaseReaper fanOutReaper = new LeaseReaper(runStepRepository, workflowRunRepository,
+                new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
+                        mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
+                new StepExecutorRegistry(List.of(new IterateStepExecutor(runStepRepository))), advancer, meters,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        RunStep step = new RunStep(UUID.randomUUID(), runId, (short) 1, "iterate");
+        step.markRunning(NOW.minusSeconds(3600), NOW.plusSeconds(1000));
+        step.recordPickup(NOW.minusSeconds(600), NOW.plusSeconds(60), NOW.minusSeconds(60), (short) 0);
+        givenReapable(List.of(step), 1);
+
+        fanOutReaper.reap();
+
+        verify(runStepRepository).failIfRunning(step.getId(), runId, (short) 1, "run_timeout",
+                "exceeded the maximum run time of 540 s", NOW);
     }
 
     @Test
@@ -238,5 +264,24 @@ class LeaseReaperTest {
 
         verify(advancer).advance(second);
         assertThat(output).contains("ERROR").contains(first.toString());
+    }
+
+    @Test
+    void whenParallelClipsEnabledUsesTheParallelStalledQueryToRecoverPendingClip() {
+        LeaseReaper parallelReaper = new LeaseReaper(runStepRepository, workflowRunRepository,
+                new RunStepTransactions(runStepRepository, workflowRunRepository, mock(CreditAccounts.class),
+                        mock(RunUpdates.class), mock(ApplicationEventPublisher.class), mock(ChildRuns.class)),
+                new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), advancer, meters,
+                Clock.fixed(NOW, ZoneOffset.UTC), true);
+        givenReapable(List.of(), 1);
+        UUID partialParallel = UUID.randomUUID();
+        when(workflowRunRepository.findStalledRunIdsWithParallelClips(any(Pageable.class)))
+                .thenReturn(List.of(partialParallel));
+
+        parallelReaper.reap();
+
+        verify(workflowRunRepository).findStalledRunIdsWithParallelClips(any(Pageable.class));
+        verify(workflowRunRepository, never()).findStalledRunIds(any(Pageable.class));
+        verify(advancer).advance(partialParallel);
     }
 }

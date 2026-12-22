@@ -1,0 +1,2857 @@
+/* Admin SPA base styles. Tokens come from `tokens.css`; this file sets resets,
+   element defaults and shared shell pieces (topbar, nav, panels, table, form).
+   Light is default; dark via [data-theme="dark"].
+
+   Naming follows the project convention: `cortex-admin-*` (BEM-ish, mirrors
+   `cortex-header__*` from the member SPA). No class here relies on a hard-coded
+   color — every value is a token reference. */
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-3) var(--admin-paper);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  width: 100%;
+}
+
+body {
+  font-family: var(--admin-font-sans);
+  color: var(--admin-ink);
+  background: var(--admin-paper);
+  overflow-x: hidden;
+  transition:
+    color var(--dur-standard) var(--ease-standard),
+    background-color var(--dur-standard) var(--ease-standard);
+}
+
+a {
+  color: var(--admin-primary);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--admin-input-placeholder);
+  opacity: 1;
+}
+
+/* ===== SHELL ============================================================= */
+
+.cortex-admin-shell {
+  --admin-sidebar-w: 260px;
+  display: grid;
+  grid-template-columns: var(--admin-sidebar-w) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'sidebar header'
+    'sidebar content';
+  min-height: 100svh;
+}
+
+.cortex-admin-shell:has(.cortex-admin-nav--collapsed) {
+  --admin-sidebar-w: 72px;
+}
+
+/* ===== TOPBAR ============================================================ */
+
+.cortex-admin-header {
+  grid-area: header;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--admin-topbar-h);
+  border-bottom: 1px solid var(--admin-border-subtle);
+  background: var(--admin-paper-2);
+}
+
+.cortex-admin-header__inner {
+  width: 100%;
+  margin: 0;
+  padding: 0 clamp(0.85rem, 1.5vw, 1.1rem);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.cortex-admin-header__menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-hit-min);
+  height: var(--admin-hit-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--admin-ink-2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cortex-admin-header__menu:hover {
+  background: var(--admin-chrome-hover);
+  color: var(--admin-ink);
+}
+
+.cortex-admin-header__menu:active {
+  transform: scale(0.98);
+}
+
+.cortex-admin-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* ===== USER MENU (premium, mirrors `cortex-user-menu` from the member SPA) === */
+
+.cortex-admin-user-menu {
+  position: relative;
+}
+
+.cortex-admin-user-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--admin-control-h);
+  padding: 0.15rem 0.65rem 0.15rem 0.2rem;
+  background: transparent;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-pill);
+  color: var(--admin-ink);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.cortex-admin-user-menu__trigger:hover {
+  background: var(--admin-chrome-hover);
+}
+
+.cortex-admin-user-menu__trigger[aria-expanded='true'] {
+  background: var(--admin-chrome-active);
+}
+
+.cortex-admin-user-menu__trigger:active {
+  transform: scale(0.98);
+}
+
+.cortex-admin-user-menu__avatar {
+  position: relative;
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-weight: 700;
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+}
+
+.cortex-admin-user-menu__avatar--lg {
+  width: 2.85rem;
+  height: 2.85rem;
+  font-size: 1.05rem;
+}
+
+.cortex-admin-user-menu__presence {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--admin-green);
+  border: 2px solid var(--admin-paper-2);
+}
+
+.cortex-admin-user-menu__name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--admin-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cortex-admin-user-menu__chevron {
+  color: var(--admin-ink-3);
+  flex-shrink: 0;
+  transition: transform var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-user-menu__trigger[aria-expanded='true'] .cortex-admin-user-menu__chevron {
+  transform: rotate(180deg);
+}
+
+.cortex-admin-user-menu__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  width: min(20rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--admin-paper-2);
+  box-shadow: var(--admin-shadow-lg);
+  padding: 0.4rem;
+  animation: cortex-admin-menu-enter var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-user-menu__identity {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.85rem 0.85rem 1rem;
+  border-bottom: 1px solid var(--admin-card-edge);
+  margin: -0.4rem -0.4rem 0.4rem;
+  background: var(--admin-paper-3);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.cortex-admin-user-menu__identity-text {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.cortex-admin-user-menu__identity-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--admin-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.cortex-admin-user-menu__identity-text span {
+  color: var(--admin-ink-3);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cortex-admin-user-menu__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: var(--admin-hit-min);
+  padding: 0 0.75rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--admin-ink-2);
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  margin: 0;
+  text-decoration: none;
+}
+
+.cortex-admin-user-menu__item > svg {
+  color: var(--admin-ink-3);
+  flex-shrink: 0;
+}
+
+.cortex-admin-user-menu__item:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--admin-chrome-hover);
+  color: var(--admin-ink);
+}
+
+.cortex-admin-user-menu__item:hover:not(:disabled, [aria-disabled='true']) > svg {
+  color: var(--admin-primary);
+}
+
+.cortex-admin-user-menu__item:disabled,
+.cortex-admin-user-menu__item[aria-disabled='true'] {
+  color: var(--admin-ink-5);
+  cursor: not-allowed;
+}
+
+.cortex-admin-user-menu__item--danger {
+  color: var(--admin-red);
+}
+
+.cortex-admin-user-menu__item--danger > svg {
+  color: var(--admin-red);
+}
+
+.cortex-admin-user-menu__item--danger:hover:not(:disabled) {
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+}
+
+.cortex-admin-user-menu__item--danger:hover:not(:disabled) > svg {
+  color: var(--admin-red);
+}
+
+.cortex-admin-user-menu__divider {
+  border: 0;
+  height: 1px;
+  margin: 0.4rem 0;
+  background: var(--admin-card-edge);
+}
+
+.cortex-admin-user-menu__role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  padding: 0.18rem 0.55rem 0.18rem 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  width: fit-content;
+}
+
+@keyframes cortex-admin-menu-enter {
+  from { opacity: 0; transform: translateY(-0.25rem) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ===== THEME TOGGLE (mirrors member SPA) ================================ */
+
+.cortex-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.85rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--admin-card-edge-strong);
+  background: color-mix(in srgb, var(--admin-card-surface) 80%, transparent);
+  color: var(--admin-ink-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: var(--target-min);
+  margin: 0;
+  transition:
+    color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-theme-toggle:hover {
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  border-color: var(--admin-card-edge-strong);
+}
+
+.cortex-theme-toggle:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.cortex-theme-toggle--compact {
+  padding: 0.38rem;
+  min-width: var(--target-min);
+  width: var(--target-min);
+  justify-content: center;
+}
+
+.cortex-theme-toggle--compact span {
+  display: none;
+}
+
+:root.theme-transitioning::view-transition-old(root),
+:root.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root.theme-transitioning::view-transition-new(root) {
+  z-index: 1;
+}
+
+/* ===== LANGUAGE TOGGLE ================================================== */
+
+.language-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--admin-card-edge-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--admin-card-surface) 80%, transparent);
+}
+
+.language-toggle__option {
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  margin: 0;
+  padding: 0 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--admin-nav-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard);
+}
+
+.language-toggle__option:hover {
+  color: var(--admin-ink);
+  background: var(--admin-chrome-hover);
+}
+
+.language-toggle__option[aria-pressed='true'],
+.language-toggle__option[aria-pressed='true']:hover {
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  border-color: color-mix(in srgb, var(--admin-primary) 40%, transparent);
+}
+
+.language-toggle__option:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.auth-shell__language {
+  position: absolute;
+  top: clamp(1rem, 2vw, 1.5rem);
+  right: clamp(1rem, 2vw, 1.5rem);
+  z-index: 2;
+  align-self: flex-end;
+}
+
+/* ===== SIDEBAR NAV ====================================================== */
+
+.cortex-admin-nav {
+  grid-area: sidebar;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100svh;
+  border-right: 1px solid var(--admin-border-subtle);
+  background: var(--admin-paper-2);
+}
+
+.cortex-admin-nav__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 56px;
+  padding: 0 0.75rem 0 1rem;
+  border-bottom: 1px solid var(--admin-border-subtle);
+}
+
+.cortex-admin-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--admin-ink);
+}
+
+.cortex-admin-nav__brand svg {
+  flex: 0 0 auto;
+}
+
+.cortex-admin-nav__brand-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.cortex-admin-nav__brand-label {
+  color: var(--admin-ink-3);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cortex-admin-nav__collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--admin-control-h);
+  height: var(--admin-control-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--admin-ink-3);
+  cursor: pointer;
+}
+
+.cortex-admin-nav__collapse-toggle:hover {
+  background: var(--admin-chrome-hover);
+  color: var(--admin-ink);
+}
+
+.cortex-admin-nav__collapse-toggle:active {
+  transform: scale(0.98);
+}
+
+.cortex-admin-nav__collapse-toggle[aria-pressed='true'] {
+  color: var(--admin-primary);
+}
+
+.cortex-admin-nav__groups {
+  padding: 1rem 0.6rem 0.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  min-height: 0;
+}
+
+.cortex-admin-nav__group + .cortex-admin-nav__group {
+  margin-top: 1.25rem;
+}
+
+.cortex-admin-nav__group-label {
+  margin: 0 0.5rem 0.4rem;
+  padding: 0 0.5rem;
+  color: var(--admin-ink-3);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cortex-admin-nav__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.cortex-admin-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--admin-hit-min);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--admin-ink-3);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cortex-admin-nav__item:hover {
+  color: var(--admin-ink);
+  background: var(--admin-chrome-hover);
+}
+
+.cortex-admin-nav__item:active {
+  transform: scale(0.98);
+}
+
+.cortex-admin-nav__item.is-active {
+  color: var(--admin-primary);
+  background: var(--admin-chrome-active);
+  font-weight: 700;
+}
+
+.cortex-admin-nav__item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--admin-primary);
+  transform: scaleY(0);
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cortex-admin-nav__item.is-active::before {
+  transform: scaleY(1);
+}
+
+.cortex-admin-nav__item[aria-disabled='true'] {
+  color: var(--admin-ink-5);
+  cursor: not-allowed;
+  opacity: 0.7;
+  flex-wrap: wrap;
+  row-gap: 0.1rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.cortex-admin-nav__item[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.cortex-admin-nav__item[aria-disabled='true']:active {
+  transform: none;
+}
+
+.cortex-admin-nav__item-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  color: currentColor;
+}
+
+.cortex-admin-nav__item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cortex-admin-nav__badge {
+  flex: 0 0 auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cortex-admin-nav__dot,
+.cortex-admin-nav__tip {
+  display: none;
+}
+
+.cortex-admin-nav__item-tag {
+  font-size: 0.7rem;
+  color: var(--admin-ink-5);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.cortex-admin-nav__item[aria-disabled='true'] .cortex-admin-nav__item-label {
+  flex-basis: 0;
+  white-space: normal;
+}
+
+.cortex-admin-nav__item[aria-disabled='true'] .cortex-admin-nav__item-tag {
+  flex-basis: 100%;
+  padding-left: 2.1rem;
+}
+
+.cortex-admin-nav__list > li {
+  min-width: 0;
+}
+
+.cortex-admin-nav__item-badge {
+  margin-left: auto;
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-full);
+  background: var(--admin-pill-warning-bg);
+  color: var(--admin-pill-warning-fg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item-badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 0;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+  padding: 0;
+  background: var(--admin-warning);
+  font-size: 0;
+}
+
+.cortex-admin-nav__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ===== SIDEBAR COLLAPSED (icon-only) ==================================== */
+
+.cortex-admin-nav--collapsed {
+  z-index: 110;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__groups {
+  padding: 0.5rem;
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__top {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__brand-name,
+.cortex-admin-nav--collapsed .cortex-admin-nav__brand-label,
+.cortex-admin-nav--collapsed .cortex-admin-nav__footer {
+  display: none;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__group-label {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__group + .cortex-admin-nav__group {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--admin-border-subtle);
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item {
+  width: var(--admin-hit-min);
+  height: var(--admin-hit-min);
+  margin: 0 auto;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item::before {
+  display: none;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item-label,
+.cortex-admin-nav--collapsed .cortex-admin-nav__item-tag,
+.cortex-admin-nav--collapsed .cortex-admin-nav__badge {
+  flex: 0 0 0;
+  min-width: 0;
+  max-width: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-primary);
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__tip {
+  position: fixed;
+  left: calc(var(--admin-sidebar-w) + 0.5rem);
+  top: 0;
+  z-index: 30;
+  display: block;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--admin-ink);
+  color: var(--admin-paper);
+  box-shadow: var(--admin-shadow);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__tip::before {
+  content: attr(data-tip);
+}
+
+.cortex-admin-nav--collapsed .cortex-admin-nav__item:focus-visible .cortex-admin-nav__tip {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .cortex-admin-nav--collapsed .cortex-admin-nav__item:hover .cortex-admin-nav__tip {
+    opacity: 1;
+  }
+}
+
+/* ===== SIDEBAR DRAWER (below 1024px) ===================================== */
+
+.cortex-admin-nav--drawer {
+  display: none;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(320px, 86vw);
+  max-width: none;
+  height: 100svh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--admin-chrome-border);
+  overscroll-behavior: contain;
+  color: var(--admin-ink);
+  transform: translateX(-100%);
+  transition:
+    transform var(--dur-standard) var(--ease-standard),
+    overlay var(--dur-standard) allow-discrete,
+    display var(--dur-standard) allow-discrete;
+}
+
+.cortex-admin-nav--drawer[open] {
+  display: grid;
+  transform: translateX(0);
+}
+
+@starting-style {
+  .cortex-admin-nav--drawer[open] {
+    transform: translateX(-100%);
+  }
+}
+
+.cortex-admin-nav--drawer::backdrop {
+  background: color-mix(in srgb, var(--admin-ink) 45%, transparent);
+  opacity: 0;
+  transition:
+    opacity var(--dur-standard) var(--ease-standard),
+    overlay var(--dur-standard) allow-discrete,
+    display var(--dur-standard) allow-discrete;
+}
+
+.cortex-admin-nav--drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .cortex-admin-nav--drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+html:has(dialog.cortex-admin-nav--drawer[open]) {
+  overflow: hidden;
+}
+
+/* ===== SIDEBAR FOOTER =================================================== */
+
+.cortex-admin-nav__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.85rem;
+  border-top: 1px solid var(--admin-chrome-border);
+}
+
+.cortex-admin-nav__status {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.cortex-admin-nav__status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-green);
+}
+
+.cortex-admin-nav__status-text {
+  color: var(--admin-ink-3);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== CONTENT AREA ===================================================== */
+
+.cortex-admin-content {
+  grid-area: content;
+  padding: var(--admin-content-pad);
+  min-width: 0;
+  max-width: 1600px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.cortex-admin-content:focus {
+  outline: none;
+}
+
+.cortex-admin-content h1 {
+  margin: 0 0 0.5rem;
+  color: var(--admin-ink);
+  font-size: clamp(1.6rem, 2.6vw, 2rem);
+  line-height: 1.15;
+}
+
+/* ===== PAGE HEADING (shared) ============================================ */
+
+.cortex-admin-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.cortex-admin-page-heading h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@media (min-width: 1024px) {
+  .cortex-admin-page-heading h1 {
+    font-size: 1.75rem;
+  }
+}
+
+.cortex-admin-page-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cortex-admin-eyebrow {
+  margin: 0 0 0.35rem;
+  color: var(--admin-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.cortex-admin-page-description {
+  margin: 0;
+  color: var(--admin-ink-3);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+
+.cortex-admin-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.cortex-admin-section-heading h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  color: var(--admin-ink);
+}
+
+.cortex-admin-section-heading p {
+  margin: 0;
+  color: var(--admin-ink-3);
+  font-size: 0.85rem;
+}
+
+.cortex-admin-link {
+  color: var(--admin-accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: var(--admin-control-h);
+}
+
+.cortex-admin-link:hover {
+  text-decoration: underline;
+}
+
+.cortex-admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.cortex-admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  min-height: var(--admin-control-h);
+  color: var(--admin-accent);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cortex-admin-back-link:hover {
+  text-decoration: underline;
+}
+
+/* ===== METRIC GRID ====================================================== */
+
+.cortex-admin-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+}
+
+.cortex-admin-metric-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 120px;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--admin-card-surface);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.cortex-admin-metric-card__heading > span:first-child {
+  color: var(--admin-ink-3);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cortex-admin-metric-card strong {
+  font-size: 1.8rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-ink);
+}
+
+.cortex-admin-metric-card small {
+  color: var(--admin-ink-3);
+  font-size: 0.78rem;
+}
+
+/* ===== PANELS =========================================================== */
+
+.cortex-admin-panel {
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--admin-card-surface);
+  box-shadow: var(--admin-shadow-sm);
+  padding: 1.25rem;
+  min-width: 0;
+}
+
+.cortex-admin-panel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 1rem;
+}
+
+.cortex-admin-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+/* ===== BUTTONS ========================================================== */
+
+.cortex-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--admin-control-h);
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--admin-btn-bg);
+  color: var(--admin-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  margin: 0;
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-btn:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--admin-card-edge-strong);
+  background: var(--admin-btn-bg-hover);
+}
+
+.cortex-admin-btn:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.cortex-admin-btn:disabled,
+.cortex-admin-btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  border-color: var(--admin-paper-3);
+  background: var(--admin-paper-3);
+  color: var(--admin-ink-4);
+  opacity: 1;
+}
+
+.cortex-admin-btn--secondary {
+  border-color: var(--admin-border-subtle);
+  background: var(--admin-btn-bg);
+  color: var(--admin-ink);
+}
+
+.cortex-admin-btn--secondary:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--admin-card-edge-strong);
+  background: var(--admin-btn-bg-hover);
+}
+
+.cortex-admin-btn--primary {
+  border-color: transparent;
+  background: var(--admin-primary);
+  color: var(--admin-primary-foreground);
+}
+
+.cortex-admin-btn--primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--admin-primary-hover);
+}
+
+.cortex-admin-btn--ghost {
+  border-color: var(--admin-card-edge);
+  background: color-mix(in srgb, var(--admin-card-surface) 70%, transparent);
+}
+
+.cortex-admin-btn--ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--admin-card-surface) 95%, transparent);
+}
+
+.cortex-admin-btn--danger {
+  border-color: color-mix(in srgb, var(--admin-red) 40%, transparent);
+  background: color-mix(in srgb, var(--admin-red) 12%, transparent);
+  color: var(--admin-red);
+}
+
+.cortex-admin-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--admin-red) 22%, transparent);
+  border-color: var(--admin-red);
+}
+
+.cortex-admin-btn--sm {
+  min-height: var(--admin-control-h);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+@media (hover: hover) {
+  .cortex-admin-btn:not(:disabled, [aria-disabled='true']):hover {
+    transform: translateY(-1px);
+  }
+}
+
+.cortex-admin-btn:not(:disabled, [aria-disabled='true']):active {
+  transform: scale(0.98);
+}
+
+/* ===== FORM / FIELDS ==================================================== */
+
+.cortex-admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  max-width: 32rem;
+}
+
+.cortex-admin-field label {
+  font-weight: 600;
+  color: var(--admin-ink);
+  font-size: 0.9rem;
+}
+
+.cortex-admin-field input,
+.cortex-admin-field select,
+.cortex-admin-field textarea {
+  padding: 0.55rem 0.7rem;
+  min-height: var(--admin-control-h);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  width: 100%;
+  background: var(--admin-input-bg);
+  color: var(--admin-input-text);
+  font-family: inherit;
+}
+
+.cortex-admin-field input:focus-visible,
+.cortex-admin-field select:focus-visible,
+.cortex-admin-field textarea:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 1px;
+  border-color: var(--admin-primary);
+}
+
+.cortex-admin-form-error {
+  color: var(--admin-red);
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  animation: cortex-admin-shake var(--dur-slow) var(--ease-standard);
+}
+
+@keyframes cortex-admin-shake {
+  0%, 100% { transform: translateX(0); }
+  14%, 43%, 71% { transform: translateX(-4px); }
+  28%, 57%, 86% { transform: translateX(4px); }
+}
+
+.cortex-admin-form-success {
+  color: var(--admin-green);
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+}
+
+/* ===== TABLE ============================================================ */
+
+.cortex-admin-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 1rem;
+  border: 1px solid var(--admin-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--admin-card-surface);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.cortex-admin-table-wrapper:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.cortex-admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cortex-admin-table th,
+.cortex-admin-table td {
+  text-align: left;
+  padding: 0.65rem 0.7rem;
+  border-bottom: 1px solid var(--admin-border-subtle);
+  vertical-align: middle;
+  color: var(--admin-ink);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.cortex-admin-table th {
+  color: var(--admin-ink-3);
+  background: var(--admin-paper);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.cortex-admin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cortex-admin-table tbody tr:hover {
+  background: var(--admin-chrome-hover);
+}
+
+.cortex-admin-table td > strong {
+  font-size: 0.92rem;
+}
+
+.cortex-admin-table-job-id {
+  display: inline-block;
+  max-width: 24ch;
+  user-select: all;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  color: var(--admin-ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: color-mix(in srgb, var(--admin-card-surface-2) 50%, transparent);
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--radius-sm);
+}
+
+.cortex-admin-table-job-marker {
+  color: var(--admin-red);
+}
+
+.cortex-admin-table-job-message {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--admin-ink-3);
+}
+
+/* ===== STATUS PILLS ===================================================== */
+
+.cortex-admin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.7rem;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-full);
+  background: var(--admin-card-surface-2);
+  color: var(--admin-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cortex-admin-pill--success {
+  border-color: color-mix(in srgb, var(--admin-green) 35%, transparent);
+  background: var(--admin-green-soft);
+  color: var(--admin-green);
+}
+
+.cortex-admin-pill--warning {
+  border-color: color-mix(in srgb, var(--admin-warning) 35%, transparent);
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+}
+
+.cortex-admin-pill--error {
+  border-color: color-mix(in srgb, var(--admin-red) 40%, transparent);
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+}
+
+.cortex-admin-pill--info {
+  border-color: var(--admin-card-edge);
+  background: var(--admin-pill-info-bg);
+  color: var(--admin-pill-info-fg);
+}
+
+.cortex-admin-pill--muted {
+  border-color: var(--admin-card-edge);
+  background: var(--admin-pill-muted-bg);
+  color: var(--admin-ink-3);
+}
+
+.cortex-admin-pill__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+/* ===== FAILURE LIST (dashboard) ========================================= */
+
+.cortex-admin-failure-list {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cortex-admin-failure-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--admin-card-edge);
+}
+
+.cortex-admin-failure-list li:last-child {
+  border-bottom: 0;
+}
+
+.cortex-admin-failure-list li > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.cortex-admin-failure-list span,
+.cortex-admin-failure-list small,
+.cortex-admin-failure-list time {
+  color: var(--admin-ink-3);
+}
+
+.cortex-admin-failure-list small {
+  overflow: hidden;
+  max-width: 38rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cortex-admin-failure-list time {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+}
+
+/* ===== STATUS LIST (dashboard) ========================================== */
+
+.cortex-admin-status-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.cortex-admin-status-list__row {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.cortex-admin-status-list__label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cortex-admin-status-list__label strong {
+  margin-left: auto;
+  font-size: 1.1rem;
+  color: var(--admin-ink);
+}
+
+/* ===== STATUS TRACK (progress) ========================================== */
+
+.cortex-admin-status-track {
+  position: relative;
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--admin-ink-5) 25%, transparent);
+}
+
+.cortex-admin-status-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.cortex-admin-status-fill--running {
+  background: var(--admin-accent);
+}
+
+.cortex-admin-status-fill--completed {
+  background: var(--admin-teal);
+}
+
+.cortex-admin-status-fill--failed {
+  background: var(--admin-red);
+}
+
+.cortex-admin-status-fill--cancelled {
+  background: var(--admin-ink-4);
+}
+
+/* ===== TOOLBAR / FILTERS ================================================ */
+
+.cortex-admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cortex-admin-toolbar .cortex-admin-field {
+  margin: 0;
+  min-width: 12rem;
+  max-width: none;
+}
+
+.cortex-admin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.cortex-admin-filters .cortex-admin-field {
+  margin: 0;
+  max-width: none;
+}
+
+/* ===== EMPTY / ERROR / SKELETON ======================================== */
+
+.cortex-admin-empty,
+.cortex-admin-error {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--admin-card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--admin-card-surface);
+  color: var(--admin-ink-2);
+  text-align: center;
+}
+
+.cortex-admin-error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--admin-red) 35%, transparent);
+  background: var(--admin-red-soft);
+  color: var(--admin-red);
+  text-align: left;
+}
+
+.cortex-admin-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--admin-ink-3);
+  padding: 1rem 0;
+}
+
+.cortex-admin-loading::after {
+  content: '';
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid var(--admin-chrome-border);
+  border-top-color: var(--admin-teal);
+  animation: cortex-admin-spin 0.8s linear infinite;
+}
+
+@keyframes cortex-admin-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cortex-admin-stale {
+  color: var(--admin-ink-3);
+  font-style: italic;
+}
+
+/* ===== USER CELL ======================================================== */
+
+.cortex-admin-user-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.cortex-admin-user-avatar {
+  display: inline-grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--admin-card-edge-strong);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--admin-primary-soft) 80%, transparent);
+  color: var(--admin-teal);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.cortex-admin-user-avatar--lg {
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1.25rem;
+}
+
+/* ===== ACCOUNT DIALOG (premium — gradient cover, sections, actions) ===== */
+
+.cortex-admin-account-dialog {
+  position: relative;
+  width: min(34rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--admin-card-edge-strong);
+  border-radius: var(--radius-lg);
+  background: var(--admin-card-surface);
+  color: var(--admin-ink);
+  box-shadow: var(--admin-shadow-lg);
+  overflow: hidden;
+  animation: cortex-admin-dialog-enter var(--dur-standard) var(--ease-standard);
+}
+
+.cortex-admin-account-dialog::backdrop {
+  background: color-mix(in srgb, var(--admin-ink) 45%, transparent);
+}
+
+@keyframes cortex-admin-dialog-enter {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.cortex-admin-account-dialog__cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5rem;
+  background: var(--admin-primary-soft);
+  pointer-events: none;
+}
+
+.cortex-admin-account-dialog__header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem 1.4rem 1rem;
+  border-bottom: 1px solid var(--admin-card-edge);
+  background: transparent;
+}
+
+.cortex-admin-account-dialog__avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--admin-primary);
+  border-radius: 50%;
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.cortex-admin-account-dialog__presence {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--admin-green);
+  border: 2.5px solid var(--admin-card-surface);
+}
+
+.cortex-admin-account-dialog__identity {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cortex-admin-account-dialog__name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.cortex-admin-account-dialog__name-row h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--admin-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cortex-admin-account-dialog__role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.55rem 0.18rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--admin-primary) 40%, transparent);
+  border-radius: var(--radius-full);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.cortex-admin-account-dialog__email-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--admin-ink-3);
+  font-size: 0.82rem;
+  min-width: 0;
+}
+
+.cortex-admin-account-dialog__email-row > svg {
+  flex-shrink: 0;
+  color: var(--admin-ink-3);
+}
+
+.cortex-admin-account-dialog__email-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cortex-admin-account-dialog__copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--admin-ink-3);
+  cursor: pointer;
+  margin: 0;
+  flex-shrink: 0;
+  transition:
+    color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-account-dialog__copy:hover {
+  color: var(--admin-teal);
+  background: var(--admin-chrome-hover);
+  border-color: var(--admin-card-edge-strong);
+}
+
+.cortex-admin-account-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface-2);
+  color: var(--admin-ink-2);
+  cursor: pointer;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1;
+  align-self: start;
+  transition:
+    color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-account-dialog__close:hover {
+  color: var(--admin-ink);
+  background: var(--admin-chrome-active);
+  border-color: var(--admin-card-edge-strong);
+  transform: scale(1.05);
+}
+
+.cortex-admin-account-dialog__close:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 2px;
+}
+
+.cortex-admin-account-dialog__section {
+  padding: 1.1rem 1.4rem;
+  display: grid;
+  gap: 0.7rem;
+  border-bottom: 1px solid var(--admin-card-edge);
+}
+
+.cortex-admin-account-dialog__section:last-child {
+  border-bottom: 0;
+}
+
+.cortex-admin-account-dialog__section h3 {
+  margin: 0;
+  color: var(--admin-ink-3);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cortex-admin-account-dialog__action {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface-2);
+  color: var(--admin-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  margin: 0;
+  transition:
+    background var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+}
+
+.cortex-admin-account-dialog__action > svg {
+  color: var(--admin-teal);
+  flex-shrink: 0;
+}
+
+.cortex-admin-account-dialog__action:hover {
+  background: var(--admin-chrome-hover);
+  border-color: var(--admin-card-edge-strong);
+  transform: translateX(2px);
+}
+
+.cortex-admin-account-dialog__action:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 1px;
+}
+
+.cortex-admin-account-dialog__action-meta {
+  color: var(--admin-ink-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 11rem;
+  text-align: right;
+}
+
+.cortex-admin-account-dialog__section--danger {
+  background: color-mix(in srgb, var(--admin-red) 5%, transparent);
+}
+
+.cortex-admin-account-dialog__danger {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--admin-red) 35%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--admin-red) 8%, transparent);
+  color: var(--admin-red);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: not-allowed;
+  margin: 0;
+  opacity: 0.65;
+}
+
+.cortex-admin-account-dialog__danger > svg {
+  color: var(--admin-red);
+  flex-shrink: 0;
+}
+
+.cortex-admin-account-dialog__danger .cortex-admin-account-dialog__action-meta {
+  color: color-mix(in srgb, var(--admin-red) 70%, var(--admin-ink-3));
+  max-width: 12rem;
+}
+
+.cortex-admin-account-dialog .cortex-admin-section-heading {
+  margin-bottom: 1rem;
+}
+
+.cortex-admin-meta-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.cortex-admin-meta-list > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.4fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--admin-card-edge);
+}
+
+.cortex-admin-meta-list > div:last-child {
+  border-bottom: 0;
+}
+
+.cortex-admin-meta-list dt {
+  color: var(--admin-ink-3);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cortex-admin-meta-list dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--admin-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ===== UTILITIES ======================================================== */
+
+.cortex-admin-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cortex-admin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.cortex-admin-breadcrumb {
+  display: none;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--admin-ink-4);
+}
+
+.cortex-admin-breadcrumb__group {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cortex-admin-breadcrumb__sep {
+  color: var(--admin-ink-5);
+}
+
+.cortex-admin-breadcrumb__current {
+  color: var(--admin-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 1024px) {
+  .cortex-admin-breadcrumb {
+    display: inline-flex;
+  }
+}
+
+.cortex-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6875rem 1rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--admin-chrome-border, var(--chrome-border));
+  background: var(--admin-paper, var(--paper));
+}
+
+.cortex-pagination__summary {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--admin-ink-4, var(--ink-4));
+}
+
+.cortex-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cortex-pagination__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--admin-chrome-border, var(--chrome-border));
+  border-radius: 0.5rem;
+  background: var(--admin-paper-2, var(--paper-2));
+  color: var(--admin-ink-2, var(--ink-2));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.cortex-pagination__btn:hover:not([aria-disabled='true']) {
+  background: var(--admin-paper-3, var(--paper-3));
+}
+
+.cortex-pagination__btn[aria-disabled='true'] {
+  background: var(--admin-paper-3, var(--paper-3));
+  color: var(--admin-ink-5, var(--ink-5));
+  cursor: not-allowed;
+}
+
+.cortex-pagination__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--admin-ink-4, var(--ink-4));
+}
+
+.cortex-pagination__input {
+  width: 3rem;
+  min-width: 2.75rem;
+  max-width: 4rem;
+  height: 2rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--input-border, var(--admin-chrome-border));
+  border-radius: 0.5rem;
+  background: var(--admin-paper-2, var(--paper-2));
+  color: var(--admin-ink-2, var(--ink-2));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.cortex-pagination__input:focus {
+  outline: none;
+  border-color: var(--admin-primary, var(--primary));
+  box-shadow: var(--admin-focus-ring);
+}
+
+.cortex-pagination__input[aria-disabled='true'] {
+  background: var(--admin-paper-3, var(--paper-3));
+  color: var(--admin-ink-5, var(--ink-5));
+}
+
+@media (max-width: 640px) {
+  .cortex-pagination {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .cortex-pagination__summary {
+    font-size: 0.6875rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .cortex-pagination__btn,
+  .cortex-pagination__input {
+    min-height: var(--admin-hit-min, 44px);
+  }
+}
+
+.cortex-admin-disabled-banner {
+  display: block;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--admin-warning) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+}
+
+.cortex-admin-divider {
+  border: 0;
+  height: 1px;
+  background: var(--admin-card-edge);
+  margin: 1rem 0;
+}
+
+/* ===== REDUCED MOTION =================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .cortex-admin-eyebrow,
+  .cortex-admin-btn,
+  .cortex-admin-form-error,
+  .cortex-admin-loading::after,
+  .cortex-admin-user-menu__trigger,
+  .cortex-admin-user-menu__panel,
+  .cortex-admin-user-menu__chevron,
+  .cortex-admin-nav__item,
+  .cortex-admin-nav__item::before,
+  .cortex-admin-nav__collapse-toggle,
+  .cortex-admin-nav--drawer,
+  .cortex-admin-nav--drawer::backdrop,
+  .cortex-admin-header__menu,
+  .cortex-admin-account-dialog,
+  .cortex-admin-account-dialog__presence,
+  .cortex-admin-account-dialog__copy,
+  .cortex-admin-account-dialog__close,
+  .cortex-admin-account-dialog__action,
+  .cortex-admin-account-dialog__danger {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cortex-admin-header__menu {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .cortex-admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'header'
+      'content';
+  }
+}
+
+/* ===== RESPONSIVE ======================================================= */
+
+@media (max-width: 1440px) {
+  .cortex-admin-table th,
+  .cortex-admin-table td {
+    padding: 0.55rem 0.55rem;
+    font-size: 0.85rem;
+  }
+  .cortex-admin-table-job-id {
+    max-width: 18ch;
+  }
+  .cortex-admin-metric-card strong {
+    font-size: 1.55rem;
+  }
+}
+
+@media (max-width: 1024px) {
+  .cortex-admin-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cortex-admin-panel-grid,
+  .cortex-admin-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cortex-admin-table th,
+  .cortex-admin-table td {
+    padding: 0.5rem 0.45rem;
+    font-size: 0.82rem;
+  }
+  .cortex-admin-table-job-id {
+    max-width: 14ch;
+    font-size: 0.72rem;
+  }
+}
+
+/* The trigger keeps its aria-label, so the visible name can go where the bar runs out of room. */
+@media (max-width: 480px) {
+  .cortex-admin-header__inner {
+    gap: 0.5rem;
+  }
+
+  .cortex-admin-user-menu__name,
+  .cortex-admin-user-menu__chevron {
+    display: none;
+  }
+
+  .cortex-admin-header__actions {
+    gap: 0.5rem;
+  }
+
+  .cortex-admin-user-menu__trigger {
+    padding: 0.2rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .cortex-admin-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cortex-admin-page-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cortex-admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cortex-admin-table,
+  .cortex-admin-table tbody,
+  .cortex-admin-table tr,
+  .cortex-admin-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .cortex-admin-table tr {
+    margin-bottom: 1rem;
+    border: 1px solid var(--admin-card-edge);
+    border-radius: var(--radius-md);
+    padding: 0.5rem;
+    background: var(--admin-card-surface);
+  }
+
+  .cortex-admin-table td {
+    border: none;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .cortex-admin-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: var(--admin-ink-3);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+}
+
+/* ===== AUTH SHELL (login / no-access / session error) ================== */
+
+.auth-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 100svh;
+  width: 100%;
+  padding: clamp(1rem, 4vw, 2rem);
+  background: var(--admin-paper);
+  color: var(--admin-ink);
+}
+
+.auth-shell__card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  background: var(--admin-paper-2);
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.auth-shell__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.auth-shell__brand-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.auth-shell__brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.auth-shell__brand-text strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--admin-ink);
+}
+
+.auth-shell__brand-text span {
+  font-size: 0.78rem;
+  color: var(--admin-ink-3);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.auth-shell__pitch {
+  width: 100%;
+  max-width: 440px;
+  padding: 0 0.25rem;
+}
+
+.auth-shell__pitch h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 0.35rem;
+  color: var(--admin-ink);
+}
+
+.auth-shell__pitch p {
+  margin: 0 0 0.75rem;
+  color: var(--admin-ink-3);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.auth-shell__pitch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.auth-shell__pitch-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.85rem;
+  color: var(--admin-ink-2);
+  font-weight: 500;
+}
+
+.auth-shell__pitch-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--admin-primary);
+  flex-shrink: 0;
+}
+
+.auth-shell__aside-foot {
+  margin: 0.75rem 0 0;
+  font-size: 0.78rem;
+  color: var(--admin-ink-4);
+}
+
+.auth-shell__form-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.auth-shell__form-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.auth-shell__eyebrow {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--admin-primary);
+  margin: 0;
+}
+
+.auth-shell__form-header h1 {
+  font-size: clamp(1.6rem, 2.2vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--admin-ink);
+}
+
+.auth-shell__form-header p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--admin-ink-3);
+  line-height: 1.55;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.auth-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.auth-form__label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--admin-ink-2);
+  letter-spacing: 0.01em;
+}
+
+.auth-form__input {
+  display: block;
+  width: 100%;
+  min-height: var(--admin-control-h);
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-input-bg);
+  color: var(--admin-ink);
+  font-size: 0.95rem;
+  font-family: inherit;
+  line-height: 1.4;
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard);
+}
+
+.auth-form__input::placeholder {
+  color: var(--admin-ink-5);
+}
+
+.auth-form__input:hover:not(:focus):not(:disabled) {
+  border-color: var(--admin-card-edge-strong);
+}
+
+.auth-form__input:focus {
+  outline: none;
+  border-color: var(--admin-primary);
+  box-shadow: var(--admin-focus-ring);
+}
+
+.auth-form__input.is-invalid {
+  border-color: var(--admin-red);
+}
+
+.auth-form__error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  background: var(--admin-red-soft);
+  border: 1px solid color-mix(in srgb, var(--admin-red) 28%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--admin-red);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.auth-form__error--server {
+  margin-top: 0.1rem;
+}
+
+.auth-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--admin-control-h);
+  padding: 0.5rem 1rem;
+  margin-top: 0.3rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--admin-primary);
+  color: var(--admin-primary-foreground);
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    opacity var(--dur-quick) var(--ease-standard);
+}
+
+.auth-form__submit:hover:not(:disabled) {
+  background: var(--admin-primary-hover);
+}
+
+.auth-form__submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.auth-form__submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.auth-form__submit:focus-visible {
+  outline: none;
+  box-shadow: var(--admin-focus-ring);
+}
+
+.auth-form__spinner {
+  animation: cortex-auth-spin 0.9s linear infinite;
+}
+
+@keyframes cortex-auth-spin {
+  to { transform: rotate(360deg); }
+}
+
+.auth-shell__form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--admin-ink-3);
+}
+
+.auth-shell__form-foot a {
+  color: var(--admin-primary);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 1px solid color-mix(in srgb, var(--admin-primary) 40%, transparent);
+}
+
+.auth-shell__form-foot a:hover {
+  color: var(--admin-ink);
+  border-color: var(--admin-ink);
+}
+
+/* Plain auth-page fallback (for NoAccess / session error states) */
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 100vh;
+  padding: 2rem;
+  text-align: center;
+  color: var(--admin-ink);
+}
+
+.auth-page h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.auth-page p {
+  margin: 0;
+  color: var(--admin-ink-3);
+  max-width: 32rem;
+  line-height: 1.55;
+}
+
+.auth-page button {
+  padding: 0.65rem 1.1rem;
+  border: 0;
+  min-height: var(--admin-control-h);
+  border-radius: var(--radius-md);
+  background: var(--admin-primary);
+  color: var(--admin-primary-foreground);
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.auth-page button:hover {
+  background: var(--admin-primary-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-form__spinner {
+    animation: none !important;
+  }
+}
+
+.cortex-admin-content:has(> .cortex-admin-ops) {
+  padding: clamp(1rem, 1.67vw, 1.5rem);
+}
+
+.cortex-admin-ops {
+  --ops-control-height: 2rem;
+}
+
+.cortex-admin-ops .cortex-admin-page-heading {
+  align-items: center;
+  gap: 0.75rem 1.125rem;
+  margin-bottom: 1.125rem;
+}
+
+.cortex-admin-ops .cortex-admin-page-heading h1 {
+  margin-bottom: 0.1875rem;
+  font-size: 1.375rem;
+}
+
+.cortex-admin-ops .cortex-admin-eyebrow {
+  margin-bottom: 0.1875rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.045em;
+}
+
+.cortex-admin-ops .cortex-admin-page-description {
+  max-width: 76ch;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-btn,
+.cortex-admin-ops .cortex-admin-toolbar input,
+.cortex-admin-ops .cortex-admin-toolbar select {
+  min-height: var(--ops-control-height);
+  padding: 0.375rem 0.75rem;
+  border-color: var(--admin-card-edge);
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar input,
+.cortex-admin-ops .cortex-admin-toolbar select {
+  border-color: var(--input-border);
+}
+
+.cortex-admin-ops .cortex-admin-toolbar {
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar .cortex-admin-field {
+  min-width: 0;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar label:not(.cortex-admin-ops__date label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cortex-admin-ops .cortex-admin-toolbar .cortex-admin-ops__date {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline-start: 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--admin-input-bg);
+}
+
+.cortex-admin-ops__date label {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.cortex-admin-ops .cortex-admin-ops__date input {
+  width: auto;
+  min-height: calc(var(--ops-control-height) - 2px);
+  padding-inline-start: 0;
+  border: 0;
+}
+
+.cortex-admin-ops .cortex-admin-ops__chip {
+  min-height: 1.5rem;
+  background-color: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  border-radius: var(--radius-full);
+}
+
+.cortex-admin-ops .cortex-admin-search--compact {
+  max-width: 100%;
+}
+
+.cortex-admin-ops .cortex-admin-search--compact input {
+  width: min(20rem, calc(100vw - 3rem));
+  padding-inline-end: 2rem;
+}
+
+.cortex-admin-search--compact > .cortex-admin-field {
+  position: relative;
+}
+
+.cortex-admin-ops .cortex-admin-search--compact button[type='submit'] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding: 0;
+  width: var(--ops-control-height);
+  border-color: transparent;
+  background: transparent;
+  color: var(--admin-ink-4);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper {
+  margin-top: 1.125rem;
+  border-radius: var(--radius-sm);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper:has(+ .cortex-admin-pager) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.cortex-admin-ops .cortex-admin-table th,
+.cortex-admin-ops .cortex-admin-table td {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-table th {
+  padding-block: 0.625rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.025em;
+  background: var(--admin-paper);
+}
+
+.cortex-admin-ops .cortex-admin-pill {
+  min-height: 1.1875rem;
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+
+.cortex-admin-ops .cortex-admin-pill--info {
+  color: var(--admin-blue);
+  background: var(--admin-blue-soft);
+}
+
+.cortex-admin-ops .cortex-admin-ops__shared .cortex-admin-pill--info {
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+}
+
+.cortex-admin-ops .cortex-admin-pager {
+  margin: 0;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.cortex-admin-ops .cortex-admin-table-wrapper + .cortex-admin-pager {
+  border-top: 0;
+}
+
+.cortex-admin-ops .cortex-admin-empty {
+  margin-top: 1.125rem;
+  border-style: solid;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+
+.cortex-admin-ops__details {
+  display: inline-block;
+  color: var(--admin-ink-4);
+  font-size: 0.75rem;
+}
+
+.cortex-admin-ops__details summary {
+  cursor: pointer;
+  min-height: 1.5rem;
+  align-content: center;
+}
+
+.cortex-admin-ops__details--icon {
+  margin-inline-start: 0.25rem;
+}
+
+.cortex-admin-ops__details--icon summary {
+  display: inline-grid;
+  width: 1.5rem;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.cortex-admin-ops__details dl {
+  margin: 0.25rem 0 0;
+}
+
+.cortex-admin-ops__details dd {
+  color: var(--admin-ink-2);
+  margin: 0 0 0.25rem;
+}
+
+@media (min-width: 721px) {
+  .cortex-admin-ops .cortex-admin-table tbody tr {
+    height: 2.6875rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .cortex-admin-ops .cortex-admin-page-heading {
+    flex-wrap: wrap;
+  }
+
+  .cortex-admin-ops .cortex-admin-search--compact {
+    width: 100%;
+  }
+}

@@ -1,6 +1,11 @@
 package com.flowcortex;
 
 import java.net.URI;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -41,6 +46,9 @@ public abstract class AbstractPostgresBootTest {
     protected static final String UPLOAD_BUCKET = "flowcortex-uploads";
     protected static final String MEDIA_BUCKET = "flowcortex-media";
 
+    /** 32 bytes in base64: the keyring entry every booted context seals TOTP secrets under. */
+    protected static final String TOTP_TEST_KEY = "dGVzdC10b3RwLWtleS1rMS0zMi1ieXRlcy1sb25nISE=";
+
     @ServiceConnection
     protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
 
@@ -61,12 +69,29 @@ public abstract class AbstractPostgresBootTest {
         }
     }
 
+    /**
+     * Rate-limit budgets live in the shared database, so a 429 spent by one class would leak into the
+     * next. Plain JDBC, because some subclasses have no Spring context; a no-op until Flyway has created the table.
+     */
+    @BeforeEach
+    void emptyRateLimitBuckets() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement statement = connection.createStatement()) {
+            statement.execute("DO $$ BEGIN IF to_regclass('public.rate_limit_bucket') IS NOT NULL THEN "
+                    + "DELETE FROM rate_limit_bucket; END IF; END $$");
+        }
+    }
+
     @DynamicPropertySource
     static void objectStoreProperties(DynamicPropertyRegistry registry) {
         registry.add("flowcortex.media.s3.endpoint", AbstractPostgresBootTest::internalEndpoint);
         registry.add("flowcortex.media.s3.public-endpoint", AbstractPostgresBootTest::publicEndpoint);
         registry.add("flowcortex.media.s3.access-key", SILO::getUserName);
         registry.add("flowcortex.media.s3.secret-key", SILO::getPassword);
+        registry.add("flowcortex.auth.totp.keys.k1", () -> TOTP_TEST_KEY);
+        // Sign-in helpers log admins in with a password alone; the TOTP ITs switch the requirement back on.
+        registry.add("flowcortex.auth.totp.admin-required", () -> "false");
     }
 
     protected static String internalEndpoint() {

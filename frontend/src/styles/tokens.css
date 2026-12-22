@@ -1,0 +1,275 @@
+/* Member SPA design tokens. The light scheme is the default; dark opt-in via
+   [data-theme="dark"] on the root element. One accent family (--primary), flat
+   chrome, no gradients outside the --auth-* group. */
+
+:root {
+  color-scheme: light;
+
+  /* Surface — light: paper-2 is chrome and cards, paper the canvas, paper-3 the sunken well. */
+  --paper: #f7f8fa;
+  --paper-2: #ffffff;
+  --paper-3: #eef1f5;
+  --bg: var(--paper);
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #eef1f5;
+  --input-bg: #ffffff;
+  --chrome-hover: #eef1f5;
+  --chrome-active: var(--primary-soft);
+  --chrome-border: #e6e9ed;
+  --border-subtle: #e6e9ed;
+
+  /* Text — light: dark ink, softer grays for secondary copy. */
+  --ink: #0c1620;
+  --ink-2: #1c2530;
+  --ink-3: #2b3641;
+  --ink-4: #4a5762;
+  --ink-5: #76838f;
+  --nav-ink: #2b3641;
+
+  /* Border */
+  --line: #98a3ad;
+  --line-2: #76838f;
+  --line-3: #b6c0cb;
+  --line-soft: #c4ccd5;
+  --card-border: #98a3ad;
+  --input-border: #5a6b78;
+  --input-border-hover: #3a4a5b;
+  --edge: #5a6b78;
+
+  /* Brand */
+  --primary: #066058;
+  --primary-foreground: #ffffff;
+  --primary-hover: #054842;
+  --accent: var(--primary);
+  --primary-soft: #cfeae6;
+  --teal: #066058;
+  --teal-bright: #054842;
+  --teal-deep: #04332f;
+
+  /* Brand: workflow category tones */
+  --tone-blue-text: #1d4ed8;
+  --tone-blue-bg: #e6efff;
+  --tone-cyan-text: #0b6f7a;
+  --tone-cyan-bg: #dff7fb;
+  --tone-violet-text: #4f3bd6;
+  --tone-violet-bg: #ece6ff;
+  --tone-amber-text: #92580a;
+  --tone-amber-bg: #fff3dd;
+  --tone-green-bg: #d6f3df;
+  --tone-rose-text: #b8264b;
+  --tone-rose-bg: #fde0e6;
+
+  /* Status */
+  --red: #b8264b;
+  --red-soft: #fde0e6;
+  --red-strong: #d12d57;
+  --red-light: #b8264b;
+  --warning: #92580a;
+  --warning-soft: #fff3dd;
+  --green: #0a6b3e;
+  --green-soft: #cdebd6;
+  --green-bright: #0a6b3e;
+  --green-vivid: #0a6b3e;
+
+  /* Form controls */
+  --input-text: var(--ink);
+  --input-placeholder: var(--ink-3);
+
+  /* Shadows: ink-tinted, the only place a raw shadow value lives */
+  --shadow-color: #0c1620;
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 6%, transparent);
+  --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
+  --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  --focus-ring: 0 0 0 2px var(--primary);
+  --shadow-ring-soft: 0 0 0 3px var(--primary-soft);
+
+  /* Shape, spacing and size */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  --radius-pill: var(--radius-full);
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --target-min: 44px;
+  --control-h: 2.25rem;
+  --hit-min: 2.75rem;
+  --run-thumb-size: 1.75rem;
+  --support-launcher-clearance: 88px;
+
+  /* Nodi mascot art */
+  --nodi-body: #35e5e0;
+  --nodi-ink: #061016;
+  --nodi-cheek: #5174ff;
+  --nodi-blush: #ff8fa3;
+  --nodi-eye: #ffffff;
+  --nodi-port: #0b6a80;
+  --nodi-headset: #ff7a59;
+  --nodi-earcup: #ffb46b;
+
+  /* Motion */
+  --dur-quick: 120ms;
+  --dur-standard: 220ms;
+  --dur-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Dashboard tokens (Home redesign) — additive, no change to existing values. */
+  --nav-active-bg: color-mix(in srgb, var(--primary) 18%, transparent);
+  --nav-active-fg: var(--teal-deep);
+  --nav-inactive-fg: var(--ink-3);
+
+  --card-surface: #ffffff;
+  --card-edge: #e6e9ed;
+  --card-edge-strong: color-mix(in srgb, var(--primary) 55%, transparent);
+
+  --pill-warning-fg: var(--warning);
+  --pill-warning-bg: var(--warning-soft);
+  --pill-error-fg: var(--red);
+  --pill-error-bg: var(--red-soft);
+
+  --connector: color-mix(in srgb, var(--ink-5) 50%, transparent);
+
+  /* Logo glow — referenced from the header logo + footer mark so they
+     stay in sync, light or dark. */
+
+  /* Auth palette: fixed light surface of the public auth screens, under `color-scheme: light`.
+     The gradient, glow and progress tokens carry a dark override: the auth shell reads them
+     from the root scheme. */
+  --auth-ocean: #0b57a6;
+  --auth-card: #f1f6f8;
+  --auth-ink: #061016;
+  --auth-ink-2: #26343d;
+  --auth-ink-3: #4d5f6b;
+  --auth-ink-4: #5b6b76;
+  --auth-field: #e9f0f3;
+  --auth-field-border: #6b7b86;
+  --auth-accent: #0b6a80;
+  --auth-google: #0d1a24;
+  --auth-glass-dark: #062b52;
+  --auth-on-ocean: #ffffff;
+  --auth-line: #d3dee4;
+  --auth-radius-card: 20px;
+  --auth-radius-control: 6px;
+  --auth-gradient-cta: linear-gradient(100deg, #2a4acc, #6f5cff);
+  --auth-glow: #066058;
+  --auth-progress-from: #f4a04a;
+  --auth-progress-to: #e25c3a;
+  --auth-progress-on: #3a1503;
+
+  /* Typography */
+  --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 1.75rem;
+  --text-body: var(--fs-md);
+  --text-section: var(--fs-lg);
+  --text-card-title: 1rem;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #0e1419;
+  --paper-2: #161d24;
+  --paper-3: #1d2630;
+  --btn-bg: #161d24;
+  --btn-bg-hover: #1d2630;
+  --input-bg: #0e1419;
+  --chrome-hover: #1d2630;
+  --chrome-active: #0b2a2c;
+  --chrome-border: #25303c;
+  --border-subtle: #25303c;
+
+  --ink: #e8f1f2;
+  --ink-2: #c8d4dc;
+  --ink-3: #b6c4ce;
+  --ink-4: #9aaab6;
+  --ink-5: #7b8d9c;
+  --nav-ink: #a3b2c7;
+
+  --line: #25303c;
+  --line-2: #344352;
+  --line-3: #2d3b49;
+  --line-soft: #1d2732;
+  --card-border: #25303c;
+  --input-border: #687886;
+  --input-border-hover: #81919e;
+  --edge: var(--input-border);
+
+  --primary: #35e5e0;
+  --primary-foreground: #061016;
+  --primary-hover: #5ef0e0;
+  --accent: var(--primary);
+  --primary-soft: #0b2a2c;
+  --teal: #00e5db;
+  --teal-bright: #5ef0e0;
+  --teal-deep: #00d4ce;
+
+  --tone-blue-text: #9fc4ff;
+  --tone-blue-bg: #0a1a2c;
+  --tone-cyan-text: #7fe1f5;
+  --tone-cyan-bg: #062028;
+  --tone-violet-text: #c0b0ff;
+  --tone-violet-bg: #16102a;
+  --tone-amber-text: #ffcd6b;
+  --tone-amber-bg: #2a200a;
+  --tone-green-bg: #0a2618;
+  --tone-rose-text: #ff9bb0;
+  --tone-rose-bg: #2a0e16;
+
+  --red: #ff9a9a;
+  --red-soft: #3b1518;
+  --red-strong: #ff7a7a;
+  --red-light: #ffb8b8;
+  --warning: #ffd766;
+  --warning-soft: #3a2f0b;
+  --green: #7ee2a8;
+  --green-soft: #0f3320;
+  --green-bright: #69f0a8;
+  --green-vivid: #4ade80;
+
+  --input-text: var(--ink);
+  --input-placeholder: var(--ink-3);
+
+  --shadow-color: #000000;
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 40%, transparent);
+  --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 45%, transparent);
+  --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 55%, transparent);
+
+  --nav-active-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --nav-active-fg: var(--ink);
+  --nav-inactive-fg: var(--ink-3);
+
+  --card-surface: #161d24;
+  --card-edge: #25303c;
+  --card-edge-strong: color-mix(in srgb, var(--primary) 40%, transparent);
+
+  --pill-warning-fg: var(--warning);
+  --pill-warning-bg: var(--warning-soft);
+  --pill-error-fg: var(--red);
+  --pill-error-bg: var(--red-soft);
+
+  --connector: color-mix(in srgb, var(--ink-5) 35%, transparent);
+
+
+  --auth-gradient-cta: linear-gradient(100deg, #1be0d1, #5174ff);
+  --auth-glow: #5eead4;
+  --auth-progress-from: #ffb46b;
+  --auth-progress-to: #ff7a59;
+  --auth-progress-on: #2a1106;
+}
+
+@media (any-pointer: coarse), (max-width: 1023px) {
+  :root {
+    --control-h: var(--hit-min);
+  }
+}

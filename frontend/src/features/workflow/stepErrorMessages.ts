@@ -1,33 +1,184 @@
-/** Every `errorCode` the server writes on a step, with the sentence a member reads for it. */
-const SENTENCES: Record<string, string> = {
-  input_rejected: "We couldn't use that uploaded file. Upload it again.",
-  probe_failed:
-    "We couldn't read that file as audio or video. Upload a video or audio file (for example .mp4).",
-  lease_expired: 'The media engine stopped responding. Try running again.',
-  queue_timeout: 'The media engine was too busy to start this in time. Try running again.',
-  run_timeout: 'This file took too long to process and was stopped. Try a shorter file.',
-  media_disabled: 'The media engine is switched off right now.',
-  contract_violation: 'The media engine rejected this job. Try again later.',
+import type { TFunction } from 'i18next';
+import type { Locale } from '../../lib/i18n';
+
+/** Every `errorCode` the server or worker writes on a step, mapped to a member-facing i18n key. */
+const SENTENCE_KEYS: Record<string, string> = {
+  input_rejected: 'workflow.stepError.input_rejected',
+  probe_failed: 'workflow.stepError.probe_failed',
+  audio_extraction_failed: 'workflow.stepError.audio_extraction_failed',
+  audio_alignment_failed: 'workflow.stepError.audio_alignment_failed',
+  audio_alignment_out_of_range: 'workflow.stepError.audio_alignment_out_of_range',
+  duration_exceeded: 'workflow.stepError.duration_exceeded',
+  no_audio_stream: 'workflow.stepError.no_audio_stream',
+  lease_expired: 'workflow.stepError.lease_expired',
+  queue_timeout: 'workflow.stepError.queue_timeout',
+  run_timeout: 'workflow.stepError.run_timeout',
+  media_disabled: 'workflow.stepError.media_disabled',
+  contract_violation: 'workflow.stepError.contract_violation',
+  speech_too_long: 'workflow.stepError.speech_too_long',
+  provider_capability_unavailable: 'workflow.stepError.provider_capability_unavailable',
+  provider_request_failed: 'workflow.stepError.provider_request_failed',
+  provider_response_invalid: 'workflow.stepError.provider_response_invalid',
+  provider_timeout: 'workflow.stepError.provider_timeout',
+  provider_quota_exceeded: 'workflow.stepError.provider_quota_exceeded',
+  provider_unavailable: 'workflow.stepError.provider_unavailable',
+  provider_busy: 'workflow.stepError.provider_busy',
+  provider_no_capacity: 'workflow.stepError.provider_no_capacity',
+  sibling_failed: 'workflow.stepError.sibling_failed',
+  run_cancelled: 'workflow.stepError.run_cancelled',
+  APPROVAL_REJECTED: 'workflow.stepError.APPROVAL_REJECTED',
+  INSUFFICIENT_CREDITS: 'workflow.stepError.INSUFFICIENT_CREDITS',
+  dub_disabled: 'workflow.stepError.dub_disabled',
+  store_unavailable: 'workflow.stepError.store_unavailable',
+  translation_invalid: 'workflow.stepError.translation_invalid',
+  REVIEW_EXPIRED: 'workflow.stepError.REVIEW_EXPIRED',
+  load_template_invalid_input: 'workflow.stepError.load_template_invalid_input',
+  load_template_not_found: 'workflow.stepError.load_template_not_found',
+  load_template_invalid_template: 'workflow.stepError.load_template_invalid_template',
+  load_template_missing_input: 'workflow.stepError.load_template_missing_input',
+};
+
+export const KNOWN_STEP_ERROR_CODES: readonly string[] = Object.keys(SENTENCE_KEYS);
+
+const AI_STEP_TYPES: ReadonlySet<string> = new Set([
+  'generate_script',
+  'generate_storyboard',
+  'generate_speech',
+  'generate_video',
+  'render_video',
+]);
+
+const AI_CONTEXT_KEYS: Record<string, string> = {
+  run_timeout: 'workflow.stepError.context.ai.run_timeout',
+  queue_timeout: 'workflow.stepError.context.ai.queue_timeout',
+  lease_expired: 'workflow.stepError.context.ai.lease_expired',
+  contract_violation: 'workflow.stepError.context.ai.contract_violation',
+  media_disabled: 'workflow.stepError.context.ai.media_disabled',
 };
 
 /** The reaper closes inline steps with these codes too, and those never reached the media engine. */
-const REAPED_CODES: ReadonlySet<string> = new Set(['queue_timeout', 'lease_expired', 'run_timeout']);
-const REAPED_INLINE = 'This step stopped before it finished. Try running again.';
+const REAPED_CODES: ReadonlySet<string> = new Set([
+  'queue_timeout',
+  'lease_expired',
+  'run_timeout',
+]);
+const REAPED_INLINE = 'workflow.stepError.reapedInline';
 
-export const NO_MESSAGE = 'This step stopped with an error.';
+/** Codes whose server message is written for members and carries specifics the sentence lacks. */
+const MEMBER_MESSAGE_CODES: ReadonlySet<string> = new Set(['speech_too_long']);
 
 /**
- * A step failure in the member's words. A failure without a known code (an engine error such as an
- * unknown step type) carries a message the server already wrote for members, so it is shown as is.
- * Unless the step is known to run on the media engine, a reaped step gets the neutral sentence.
+ * Codes whose server message names specifics (identifiers, the same in every language) that belong in
+ * the sentence. `parse` returns the sentence's values, or null when the message is not in the shape
+ * the server writes; the plain sentence then applies. Keep `parse` in step with the backend `TemplateLoad`.
+ */
+const MESSAGE_DETAILS: Record<
+  string,
+  {
+    key: string;
+    parse: (message: string, t: TFunction) => Record<string, string> | null;
+  }
+> = {
+  load_template_missing_input: {
+    key: 'workflow.stepError.load_template_missing_input_fields',
+    parse: (message) => {
+      const match = /^Required input missing: (.+)\.$/.exec(message);
+      const fields = match?.[1];
+      return fields ? { fields } : null;
+    },
+  },
+  speech_too_long: {
+    key: 'workflow.stepError.speech_too_long_scene',
+    parse: (message, t) => {
+      const match = /^(MC hook|Product close) speech is (\d+) ms, exceeding the (\d+) ms scene limit$/.exec(
+        message.trim(),
+      );
+      if (!match) return null;
+      const [, kind, actualMs, limitMs] = match;
+      const segment =
+        kind === 'MC hook'
+          ? t('workflow.stepError.speechSegmentMc')
+          : t('workflow.stepError.speechSegmentProduct');
+      return {
+        segment,
+        actual: (Number(actualMs) / 1000).toFixed(1),
+        limit: String(Math.round(Number(limitMs) / 1000)),
+      };
+    },
+  },
+};
+
+export const NO_MESSAGE = 'workflow.stepError.noMessage';
+
+/** The closed category set of the server's failure record. */
+const CATEGORIES: ReadonlySet<string> = new Set([
+  'validation',
+  'handoff',
+  'configuration',
+  'contract',
+  'review_rejected',
+  'insufficient_credits',
+  'timeout',
+  'provider_error',
+  'quota_exceeded',
+  'unavailable',
+  'processing',
+  'internal',
+]);
+
+/** Recoveries that come with advice; `none` has none. */
+const ADVISED_RECOVERIES: ReadonlySet<string> = new Set([
+  'retry',
+  'change_input',
+  'edit_workflow',
+  'top_up',
+]);
+
+/** The i18n key of the advice for a failure record's `recovery`, or null when there is none to give. */
+export function recoveryKey(recovery: string | undefined): string | null {
+  return recovery && ADVISED_RECOVERIES.has(recovery)
+    ? `workflow.stepError.recovery.${recovery}`
+    : null;
+}
+
+/**
+ * Resolves a step failure into a member-facing sentence using one ordered rule table. A code without
+ * its own sentence reads the sentence of its failure `category`; only with no category either does it
+ * fall back to `NO_MESSAGE`, so raw server/worker errors never leak.
  */
 export function stepErrorSentence(
   code: string | undefined,
   message: string | undefined,
   remote: boolean,
+  t: TFunction,
+  locale: Locale,
+  stepType?: string,
+  category?: string,
 ): string {
   if (code && REAPED_CODES.has(code) && !remote) {
-    return REAPED_INLINE;
+    return t(REAPED_INLINE);
   }
-  return (code ? SENTENCES[code] : undefined) ?? message ?? NO_MESSAGE;
+  const detail = code && message ? MESSAGE_DETAILS[code] : undefined;
+  const values = detail?.parse(message as string, t);
+  if (detail && values) {
+    // React escapes text nodes, so i18next escaping would only show entities for names like `a&b`.
+    return t(detail.key, { ...values, interpolation: { escapeValue: false } });
+  }
+  if (code && MEMBER_MESSAGE_CODES.has(code) && message && locale === 'en') {
+    return message;
+  }
+  if (code && stepType && AI_STEP_TYPES.has(stepType)) {
+    const contextKey = AI_CONTEXT_KEYS[code];
+    if (contextKey) {
+      return t(contextKey);
+    }
+  }
+  const key = code ? SENTENCE_KEYS[code] : undefined;
+  if (key) {
+    return t(key);
+  }
+  if (category && CATEGORIES.has(category)) {
+    return t(`workflow.stepError.category.${category}`);
+  }
+  return t(NO_MESSAGE);
 }

@@ -1,0 +1,148 @@
+{
+  "eyebrow": "Credits & Billing",
+  "title": "Payment settings",
+  "description": "How payments behave at runtime. A change takes effect from the next request, without a restart.",
+  "tabs": {
+    "label": "Payment settings sections",
+    "settings": "Settings",
+    "history": "History",
+    "vat": "VAT"
+  },
+  "vat": {
+    "loading": "Loading the VAT rate…",
+    "loadFailed": "Could not load the VAT rate.",
+    "forbidden": "You do not have permission to view the VAT rate.",
+    "currentTitle": "Rate in force today",
+    "since": "In force since {{date}}",
+    "noNote": "No source note was recorded for this rate.",
+    "notSet": "No rate covers today. Set one before the next payment is collected.",
+    "setRate": "Set rate",
+    "readOnly": "Setting the rate needs the payment settings update permission.",
+    "rateSet": "Rate set to {{rate}} from {{date}}.",
+    "timelineTitle": "Rate timeline",
+    "tableLabel": "VAT rate timeline, newest first",
+    "columns": {
+      "rate": "Rate",
+      "from": "From",
+      "to": "Until (not included)",
+      "note": "Source note"
+    },
+    "openEnded": "No end date",
+    "errors": {
+      "save": "Could not set the rate. Please try again."
+    },
+    "dialog": {
+      "title": "Set the VAT rate",
+      "description": "The new rate applies from today, {{date}} (Vietnam time), and replaces any rate scheduled after today.",
+      "percentLabel": "Rate (percent)",
+      "invalidPercent": "Enter a percentage from 0 to 100 with at most two decimals, for example 8 or 8.5.",
+      "noteLabel": "Source note (optional)",
+      "save": "Set rate"
+    }
+  },
+  "loading": "Loading…",
+  "loadFailed": "Could not load the payment settings.",
+  "retry": "Retry",
+  "empty": {
+    "title": "No payment settings",
+    "description": "No payment setting is declared on this server."
+  },
+  "groups": {
+    "region": "Region",
+    "refund": "Refunds"
+  },
+  "settings": {
+    "payment_region_gate_mode": {
+      "label": "Region gate mode",
+      "description": "What the payments region gate does with a request from outside Vietnam: Off places nothing, Shadow only measures, Enforce refuses the payment.",
+      "options": {
+        "off": "Off",
+        "shadow": "Shadow",
+        "enforce": "Enforce"
+      }
+    },
+    "payment_customer_refund_surface_enabled": {
+      "label": "Show the refund offer",
+      "description": "Whether the plan-page offer of the change-of-mind refund is shown to members at all. Turning it off hides that offer only; the refund block on a payment page keeps working. On by default."
+    },
+    "payment_customer_refund_enabled": {
+      "label": "Refund offer available",
+      "description": "Whether the plan-page offer says the change-of-mind refund can be requested right now. It governs only that offer and does not stop requests from the payment page. On by default."
+    },
+    "payment_change_of_mind_limit_enabled": {
+      "label": "Limit refund requests",
+      "description": "Whether a member's change-of-mind refund requests are limited to the number below within the window below. When off, a member can request without a count. The limit is advisory while every request is decided by a person, and a failed settings read turns it off. On by default."
+    },
+    "payment_change_of_mind_limit_uses": {
+      "label": "Refund requests allowed",
+      "description": "How many change-of-mind refund requests a member may have pending or approved within the window. Members who are over it after a change are told when their next request opens. Default 2."
+    },
+    "payment_change_of_mind_limit_window_months": {
+      "label": "Refund limit window (months)",
+      "description": "How many calendar months back the limit counts a member's refund requests. Default 6."
+    }
+  },
+  "source": {
+    "STORED": "Set by an admin",
+    "CONFIGURED": "From server configuration",
+    "DEFAULT": "Default",
+    "VETOED": "Turned off by the server configuration",
+    "DEGRADED": "Settings store unavailable"
+  },
+  "readOnly": "Changing this setting needs the payment settings update permission.",
+  "allowedValues": "Allowed values: {{values}}",
+  "bounds": "From {{min}} to {{max}}",
+  "dangerous": "Affects real customers' payments",
+  "switch": {
+    "on": "On",
+    "off": "Off"
+  },
+  "save": "Save",
+  "saving": "Saving…",
+  "draftError": {
+    "options": "Pick one of the allowed values.",
+    "range": "Enter a whole number from {{min}} to {{max}}.",
+    "blank": "Enter a value."
+  },
+  "errors": {
+    "save": "Could not save. Please try again."
+  },
+  "dialog": {
+    "title": "Reason for the change",
+    "description": "{{setting}} will change from {{from}} to {{to}}. The reason is kept in the change history.",
+    "reasonLabel": "Reason",
+    "counter": "{{count}} / {{max}}",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…"
+  },
+  "history": {
+    "loading": "Loading history…",
+    "loadFailed": "Could not load the change history.",
+    "retry": "Retry",
+    "tableLabel": "Payment setting changes",
+    "filterLabel": "Setting",
+    "filterAll": "All settings",
+    "columns": {
+      "time": "Time",
+      "setting": "Setting",
+      "change": "Change",
+      "actor": "Changed by",
+      "reason": "Reason"
+    },
+    "transition": "{{from}} → {{to}}",
+    "unset": "not set",
+    "deletedAccount": "deleted account",
+    "noReason": "—",
+    "emptyTitle": "No changes yet",
+    "emptyDescription": "No payment setting has been changed.",
+    "emptyFilteredDescription": "This setting has not been changed.",
+    "noun_one": "change",
+    "noun_other": "changes",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "previous": "Previous",
+    "next": "Next",
+    "previousLabel": "Previous page of changes",
+    "nextLabel": "Next page of changes"
+  }
+}

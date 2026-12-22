@@ -1,0 +1,39 @@
+{
+  "title": "Tác vụ media",
+  "deadlineDetails": "Xem hạn xử lý và thông tin giao tác vụ",
+  "runningOnPage": "Đang chạy trên trang: {{count}}",
+  "expiredOnPage": "Quá hạn lease trên trang: {{count}}",
+  "noun_one": "tác vụ media",
+  "noun_other": "tác vụ media",
+  "tableLabel": "Bảng tác vụ media",
+  "columns": {
+    "jobId": "ID tác vụ",
+    "run": "Lượt chạy",
+    "step": "Bước",
+    "capability": "Năng lực",
+    "status": "Trạng thái",
+    "detail": "Chi tiết",
+    "attempt": "Lần thử",
+    "deliveryCount": "Số lần giao",
+    "pickedUp": "Đã nhận lúc",
+    "queueDeadline": "Hạn chờ hàng đợi",
+    "leaseUntil": "Giữ đến",
+    "runDeadline": "Hạn lượt chạy",
+    "deadline": "Hạn xử lý"
+  },
+  "detail": {
+    "queueTimeoutPending": "sắp hết hạn hàng đợi",
+    "waiting": "đang chờ",
+    "runTimeoutPending": "sắp hết hạn lượt chạy",
+    "leaseExpired": "hết hạn giữ tác vụ",
+    "running": "đang chạy"
+  },
+  "status": {
+    "pending": "Chờ xử lý",
+    "running": "Đang chạy",
+    "completed": "Hoàn tất",
+    "error": "Lỗi"
+  },
+  "eyebrow": "Hệ thống · Worker",
+  "description": "Theo dõi hàng đợi xử lý video và audio, số lần thử lại và thời hạn lease của worker."
+}

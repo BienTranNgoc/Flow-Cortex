@@ -1,0 +1,19 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Chủ sở hữu" as Owner
+actor "Thành viên khác" as Member
+rectangle "Phiên bản workflow" {
+  usecase "UC-WF-VER-01\nXem danh sách phiên bản" as List
+  usecase "UC-WF-VER-02\nLưu, đổi ghi chú, sửa nóng,\nkhôi phục, đặt bản phát hành" as Manage
+  usecase "UC-WF-VER-03\nSo sánh hai phiên bản" as Diff
+  usecase "UC-WF-VER-04\nGhim và bỏ ghim phiên bản" as Pin
+}
+Owner -- List
+Owner -- Manage
+Owner -- Diff
+Member -- List
+Member -- Diff
+Member -- Pin
+@enduml

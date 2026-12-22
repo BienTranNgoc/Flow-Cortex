@@ -2,6 +2,8 @@ import { setToken } from '@flow-cortex/api-client';
 import type { AdminRunResponse } from '@flow-cortex/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import i18n from '../../lib/i18n';
+import viRuns from '../../locales/vi/runs.json';
 import { renderRoute, settled, stubApi, type FakeReply } from '../../test/fakeApi';
 import { RunsPage } from './RunsPage';
 
@@ -16,6 +18,8 @@ const DISABLED: FakeReply = {
 function run(overrides: Partial<AdminRunResponse> = {}): AdminRunResponse {
   return {
     id: 'run-1',
+    workflowId: 'w-1',
+    ownerId: 'u-1',
     workflowName: 'Resize video',
     ownerEmail: 'member1@flowcortex.dev',
     status: 'completed',
@@ -29,7 +33,7 @@ function page(items: AdminRunResponse[], total = items.length, pageNumber = 0) {
   return { status: 200, body: { items, page: pageNumber, size: 20, total } };
 }
 
-beforeEach(() => setToken('admin-token-runs'));
+beforeEach(() => setToken('admin-token-runs', true));
 afterEach(() => {
   setToken(null);
   vi.unstubAllGlobals();
@@ -64,6 +68,9 @@ describe('RunsPage', () => {
     renderRoute('/runs', '/runs', <RunsPage />);
 
     const table = await screen.findByRole('table');
+    const region = screen.getByRole('region', { name: 'Runs table' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toContainElement(table);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('ffmpeg exited with status 1');
@@ -91,13 +98,25 @@ describe('RunsPage', () => {
     });
     renderRoute('/runs', '/runs', <RunsPage />);
 
-    expect(await screen.findByText('Page 1 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByText('Total 45 runs')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('1');
     expect(screen.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('Page 2 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('2')).toBeInTheDocument();
     expect(calls.at(-1)?.query.get('page')).toBe('1');
     expect(screen.getByRole('button', { name: 'Previous page' })).toHaveAttribute('aria-disabled', 'false');
+  });
+
+  it('says "run" for a single row and "runs" for several', async () => {
+    stubApi({ [RUNS_PATH]: page([run()], 1) });
+    const single = renderRoute('/runs', '/runs', <RunsPage />);
+    expect(await screen.findByText('Total 1 run')).toBeInTheDocument();
+    single.unmount();
+
+    stubApi({ [RUNS_PATH]: page([run(), run({ id: 'run-2' })], 2) });
+    renderRoute('/runs', '/runs', <RunsPage />);
+    expect(await screen.findByText('Total 2 runs')).toBeInTheDocument();
   });
 
   it('marks the previous rows as busy while the next page loads', async () => {
@@ -115,12 +134,18 @@ describe('RunsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('Loading runs…')).toBeInTheDocument();
-    expect(screen.getByRole('table').closest('.table-wrapper')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('table').closest('.cortex-admin-table-wrapper')).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
 
     release(page([run({ id: 'run-p1' })], 45, 1));
-    expect(await screen.findByText('Page 2 of 3 · 45 runs')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('2')).toBeInTheDocument();
     expect(screen.queryByText('Loading runs…')).not.toBeInTheDocument();
-    expect(screen.getByRole('table').closest('.table-wrapper')).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByRole('table').closest('.cortex-admin-table-wrapper')).toHaveAttribute(
+      'aria-busy',
+      'false',
+    );
   });
 
   it('offers the first page and keeps the pager when a later page comes back empty', async () => {
@@ -195,5 +220,67 @@ describe('RunsPage', () => {
     expect(await screen.findByText('Admin console is disabled')).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText('Showing the results loaded before this error.')).toBeInTheDocument();
+  });
+
+  it('labels every status in English and shows an unknown code as sent', async () => {
+    stubApi({
+      [RUNS_PATH]: page([
+        run({ id: 'run-3', status: 'waiting_approval' }),
+        run({ id: 'run-2', status: 'running' }),
+        run({ id: 'run-1', status: 'paused' }),
+      ]),
+    });
+    renderRoute('/runs', '/runs', <RunsPage />);
+    const rows = within(await screen.findByRole('table'))
+      .getAllByRole('row')
+      .slice(1);
+
+    expect(within(rows[0] as HTMLElement).getByText('Waiting for approval')).toBeInTheDocument();
+    expect(within(rows[1] as HTMLElement).getByText('Running')).toBeInTheDocument();
+    expect(within(rows[2] as HTMLElement).getByText('paused')).toBeInTheDocument();
+  });
+
+  describe('in Vietnamese', () => {
+    beforeEach(async () => {
+      await i18n.changeLanguage('vi');
+    });
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    it('labels a running run in Vietnamese and leaves an unknown status as sent', async () => {
+      stubApi({
+        [RUNS_PATH]: page([
+          run({ id: 'run-2', status: 'running' }),
+          run({ id: 'run-1', status: 'paused' }),
+          run({ id: 'run-0', status: 'waiting_approval' }),
+        ]),
+      });
+      renderRoute('/runs', '/runs', <RunsPage />);
+      const rows = within(await screen.findByRole('table'))
+        .getAllByRole('row')
+        .slice(1);
+
+      expect(within(rows[0] as HTMLElement).getByText(viRuns.status.running)).toBeInTheDocument();
+      expect(within(rows[0] as HTMLElement).getByText('Đang chạy')).toBeInTheDocument();
+      expect(within(rows[1] as HTMLElement).getByText('paused')).toBeInTheDocument();
+      expect(within(rows[2] as HTMLElement).getByText(viRuns.status.waiting_approval)).toBeInTheDocument();
+    });
+
+    it('labels the status filter options in Vietnamese and keeps their values', async () => {
+      stubApi({ [RUNS_PATH]: page([run()]) });
+      renderRoute('/runs', '/runs', <RunsPage />);
+      await screen.findByRole('table');
+
+      const options = within(screen.getByRole('combobox')).getAllByRole('option').slice(1);
+      expect(options.map((option) => [option.getAttribute('value'), option.textContent])).toEqual([
+        ['running', viRuns.status.running],
+        ['waiting_approval', viRuns.status.waiting_approval],
+        ['completed', viRuns.status.completed],
+        ['error', viRuns.status.error],
+        ['cancelling', 'Đang dừng'],
+        ['cancelled', 'Đã hủy'],
+      ]);
+    });
   });
 });

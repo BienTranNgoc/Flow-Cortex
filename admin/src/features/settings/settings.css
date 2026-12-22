@@ -1,0 +1,174 @@
+.settings-group {
+  margin-bottom: 1.5rem;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.settings-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+
+.settings-item-label {
+  font-weight: 600;
+}
+
+.settings-muted {
+  margin: 0;
+  color: var(--admin-ink-4);
+}
+
+.settings-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.settings-meta .cortex-admin-pill,
+.settings-notice {
+  margin: 0;
+  white-space: normal;
+}
+
+.settings-switch {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--admin-primary);
+  cursor: pointer;
+}
+
+.settings-switch:disabled,
+.settings-switch[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.settings-number {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-number input {
+  width: 9rem;
+  min-height: var(--admin-control-h);
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  background: var(--admin-input-bg);
+  color: var(--admin-input-text);
+  font: inherit;
+}
+
+.settings-number input:focus-visible {
+  outline: 2px solid var(--admin-primary);
+  outline-offset: 1px;
+  border-color: var(--admin-primary);
+}
+
+.settings-number button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* The shared dialog class sets position: relative, which a top-layer box computes to absolute:
+   the dialog then centres on the document origin and leaves the viewport once the page scrolls. */
+.settings-dialog[open] {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-dialog__body {
+  min-height: 0;
+  padding: 1.25rem 1.25rem 0.5rem;
+  overflow-y: auto;
+}
+
+.settings-dialog__body h2 {
+  margin: 0 0 0.5rem;
+}
+
+.settings-dialog__body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-dialog__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem 1.25rem;
+  border-top: 1px solid var(--admin-card-edge);
+}
+
+.settings-history {
+  width: 100%;
+}
+
+.settings-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--admin-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--admin-card-surface-2);
+  list-style: none;
+}
+
+.settings-history-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-size: 0.88rem;
+}
+
+.settings-history-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-condition-messages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+}
+
+.settings-condition-messages .cortex-admin-field {
+  margin: 0;
+  max-width: none;
+}
+
+@media (min-width: 768px) {
+  .settings-condition-messages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

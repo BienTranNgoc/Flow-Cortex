@@ -1,0 +1,201 @@
+.workflow-card {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard);
+}
+
+.workflow-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-standard);
+}
+
+.workflow-card:hover,
+.workflow-card:focus-within {
+  border-color: var(--card-edge-strong);
+  transform: translateY(-1px);
+}
+
+.workflow-card:hover::after,
+.workflow-card:focus-within::after {
+  opacity: 1;
+}
+
+.workflow-card:active {
+  transform: scale(0.98);
+}
+
+.workflow-card:has(.workflow-card__link:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.workflow-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3);
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+/* The save toggle floats over the media tile's corner; it is a sibling of the link, not inside it. */
+.workflow-card__save {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  z-index: 1;
+}
+
+.workflow-card__media {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  aspect-ratio: 16 / 9;
+  padding: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--tone-cyan-bg);
+  color: var(--tone-cyan-text);
+}
+
+.workflow-card__media[data-tone='blue'] {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-text);
+}
+
+.workflow-card__media[data-tone='violet'] {
+  background: var(--tone-violet-bg);
+  color: var(--tone-violet-text);
+}
+
+.workflow-card__media[data-tone='amber'] {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-text);
+}
+
+.workflow-card__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.workflow-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0 0.25rem;
+}
+
+.workflow-card__title {
+  margin: 0;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.workflow-card__description {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.workflow-card__chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+}
+
+.workflow-card__chip {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--paper-3);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.workflow-card__status--ready {
+  color: var(--green-bright);
+  background: var(--green-soft);
+  border-color: color-mix(in srgb, var(--green-bright) 35%, transparent);
+}
+
+.workflow-card__status--experimental {
+  color: var(--pill-warning-fg);
+  background: var(--pill-warning-bg);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+
+.workflow-card__status--attention {
+  color: var(--pill-error-fg);
+  background: var(--pill-error-bg);
+  border-color: color-mix(in srgb, var(--red) 35%, transparent);
+}
+
+.workflow-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0.25rem 0.25rem auto;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.workflow-card:hover .workflow-card__cta,
+.workflow-card:focus-within .workflow-card__cta {
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-card {
+    transition: border-color var(--dur-quick) var(--ease-standard);
+  }
+
+  .workflow-card::after {
+    transition: none;
+  }
+
+  .workflow-card:hover,
+  .workflow-card:focus-within,
+  .workflow-card:active {
+    transform: none;
+  }
+}

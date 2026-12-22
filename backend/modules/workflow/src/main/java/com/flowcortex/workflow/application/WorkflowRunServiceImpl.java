@@ -3,16 +3,25 @@ package com.flowcortex.workflow.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.credit.api.CreditAccounts;
 import com.flowcortex.media.api.MediaDownload;
 import com.flowcortex.media.api.MediaJob;
 import com.flowcortex.media.api.MediaJobInput;
+import com.flowcortex.media.api.MediaAssetInput;
 import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.media.api.UploadPurpose;
 import com.flowcortex.media.api.UploadRejectedException;
+import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.user.api.UserDirectory;
+import com.flowcortex.workflow.api.AdminRunDetailView;
+import com.flowcortex.workflow.api.AdminRunFilter;
 import com.flowcortex.workflow.api.AdminRunView;
+import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.MediaJobView;
+import com.flowcortex.workflow.api.RunOptions;
+import com.flowcortex.workflow.api.RunInputView;
 import com.flowcortex.workflow.api.RunOutputUrlView;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowRunService;
@@ -26,26 +35,21 @@ import com.flowcortex.workflow.infrastructure.RunStepRepository;
 import com.flowcortex.workflow.infrastructure.RunWithWorkflowName;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRunRepository;
-import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Implementation of {@link WorkflowRunService}. {@link #startRun} is tx#1 of the async
@@ -67,36 +71,52 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     private static final Pattern UNSAFE_IN_FILE_NAME = Pattern.compile("[\\p{Cc}\\p{Cf}/\\\\]");
     private static final int MAX_FILE_NAME_LENGTH = 255;
 
+    /** Open ends of the admin start-time filter: outside any real run, inside what PostgreSQL stores. */
+    private static final Instant EARLIEST_START = Instant.EPOCH;
+    private static final Instant LATEST_START = Instant.parse("9999-12-31T00:00:00Z");
+
     private static final ObjectMapper OUTPUTS_READER = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final WorkflowRepository workflowRepository;
-    private final WorkflowStepRepository workflowStepRepository;
     private final WorkflowRunRepository workflowRunRepository;
     private final RunStepRepository runStepRepository;
-    private final ApplicationEventPublisher events;
     private final StepExecutorRegistry registry;
     private final MediaJobs mediaJobs;
     private final UserDirectory userDirectory;
-    private final TransactionTemplate transactionTemplate;
-    private final boolean workflowEnabled;
+    private final RunStartPreflight preflight;
+    private final RunCreation runCreation;
+    private final CreditAccounts creditAccounts;
+    private final RunViewFactsFactory viewFacts;
 
-    WorkflowRunServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
-            WorkflowRunRepository workflowRunRepository, RunStepRepository runStepRepository,
-            ApplicationEventPublisher events, StepExecutorRegistry registry, MediaJobs mediaJobs,
-            UserDirectory userDirectory, TransactionTemplate transactionTemplate,
-            @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled) {
+    @Autowired
+    WorkflowRunServiceImpl(WorkflowRepository workflowRepository, WorkflowRunRepository workflowRunRepository,
+            RunStepRepository runStepRepository, StepExecutorRegistry registry, MediaJobs mediaJobs,
+            UserDirectory userDirectory, RunStartPreflight preflight, RunCreation runCreation,
+            CreditAccounts creditAccounts, RunViewFactsFactory viewFacts) {
+        this.creditAccounts = creditAccounts;
+        this.viewFacts = viewFacts;
         this.workflowRepository = workflowRepository;
-        this.workflowStepRepository = workflowStepRepository;
         this.workflowRunRepository = workflowRunRepository;
         this.runStepRepository = runStepRepository;
-        this.events = events;
         this.registry = registry;
         this.mediaJobs = mediaJobs;
         this.userDirectory = userDirectory;
-        this.transactionTemplate = transactionTemplate;
-        this.workflowEnabled = workflowEnabled;
+        this.preflight = preflight;
+        this.runCreation = runCreation;
+    }
+
+    /** Builds its own preflight from the pieces it is made of, so a test wires the service without the bean. */
+    WorkflowRunServiceImpl(WorkflowRepository workflowRepository, ServedDefinitions servedDefinitions,
+            WorkflowRunRepository workflowRunRepository, RunStepRepository runStepRepository,
+            StepExecutorRegistry registry, MediaJobs mediaJobs, UserDirectory userDirectory,
+            RunStartGuards runStartGuards, RunCreation runCreation, CreditAccounts creditAccounts,
+            RunViewFactsFactory viewFacts, boolean workflowEnabled) {
+        this(workflowRepository, workflowRunRepository, runStepRepository, registry, mediaJobs, userDirectory,
+                new RunStartPreflight(workflowRepository, servedDefinitions, registry, mediaJobs, runStartGuards,
+                        workflowEnabled),
+                runCreation, creditAccounts, viewFacts);
     }
 
     @Override
@@ -104,65 +124,91 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         return startRun(currentUserId, workflowId, input, null, null);
     }
 
-    // Not @Transactional: the checks and the object-store lookup run before the run's own
-    // transaction opens, so a slow store never holds a database connection.
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, String originalName) {
-        // Kill switch — checked BEFORE anything is persisted: off means no
-        // run is created at all, not a run that is immediately refused.
-        if (!workflowEnabled) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Workflow execution is currently disabled");
+        return startRun(currentUserId, workflowId, input, uploadId, null, originalName);
+    }
+
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName) {
+        return startRun(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, false);
+    }
+
+    // Not @Transactional: the checks, the upload lookup and the copy into the run's inputs all run
+    // before the run's own transaction opens, so no database transaction waits on the object store.
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, RunOptions options, boolean acknowledgeCost) {
+        return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, options, acknowledgeCost,
+                null);
+    }
+
+    @Override
+    public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, boolean acknowledgeCost, String requestKey) {
+        return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, acknowledgeCost,
+                requestKey);
+    }
+
+    private RunView start(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, RunOptions options, boolean acknowledgeCost, String requestKey) {
+        Workflow workflow = preflight.resolve(currentUserId, workflowId);
+        // A retried start answers with its run before any cost guard or object copy runs again.
+        Optional<RunView> started = RunRequestKeys.existing(workflowRunRepository, runStepRepository, registry,
+                mediaJobs::isDownloadable, viewFacts, currentUserId, requestKey);
+        if (started.isPresent()) {
+            return started.get();
+        }
+        return RunRequestKeys.orWinner(
+                () -> startNew(currentUserId, workflow, input, uploadId, uploadIds, originalName, options,
+                        acknowledgeCost, requestKey),
+                workflowRunRepository, runStepRepository, registry,
+                mediaJobs::isDownloadable, viewFacts, currentUserId, requestKey);
+    }
+
+    private RunView startNew(UUID currentUserId, Workflow workflow, String input, UUID uploadId,
+            List<UUID> uploadIds, String originalName, RunOptions options, boolean acknowledgeCost,
+            String requestKey) {
+        List<WorkflowStep> stepDefs = preflight.checkSteps(currentUserId, workflow, acknowledgeCost);
+        if (!stepDefs.isEmpty() && WorkflowMapper.takesLink(stepDefs.getFirst())
+                && FetchVideoConfig.linkFault(input) != null) {
+            throw new UploadRejectedException("input", new LocalizedMessage("workflow.start.linkRequired"));
         }
 
-        Workflow workflow = workflowRepository.findVisibleTo(workflowId, currentUserId)
-                .orElseThrow(() -> new NotFoundException("Workflow not found: " + workflowId));
-        List<WorkflowStep> stepDefs = workflowStepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId());
-        // Refused up front: a run whose remote step would only fail media_disabled later.
-        if (stepDefs.stream().anyMatch(step -> registry.isRemote(step.getType())) && !mediaJobs.isEnabled()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Media engine is currently disabled");
-        }
-
-        boolean mediaWorkflow = !stepDefs.isEmpty() && registry.isRemote(stepDefs.getFirst().getType());
+        boolean mediaWorkflow = !stepDefs.isEmpty() && registry.snapshotsRunInputs(stepDefs.getFirst().getType());
         String runInput = input;
-        String remoteStepInput = null;
+        boolean singleUpload = false;
+        List<MediaAssetInput> assetInputs = List.of();
         if (mediaWorkflow) {
-            if (uploadId == null) {
-                throw new UploadRejectedException("uploadId", "Choose a video or audio file to upload");
+            if (uploadIds != null && !uploadIds.isEmpty()) {
+                assetInputs = mediaJobs.resolveImageUploads(UploadPurpose.RUN_INPUT, currentUserId, uploadIds);
+            } else if (uploadId != null) {
+                assetInputs = List.of(mediaJobs.resolveUpload(currentUserId, uploadId));
+                singleUpload = true;
+            } else {
+                throw new UploadRejectedException("uploadId", new LocalizedMessage("upload.mediaRequired"));
             }
-            remoteStepInput = json(mediaJobs.resolveUpload(currentUserId, uploadId));
             runInput = displayName(originalName);
         }
 
-        String displayedInput = runInput;
-        String storedRemoteInput = remoteStepInput;
-        return transactionTemplate.execute(status -> {
-            WorkflowRun run = workflowRunRepository.save(new WorkflowRun(UUID.randomUUID(), workflow.getId(),
-                    currentUserId, displayedInput, Instant.now()));
-            List<RunStep> runSteps = new ArrayList<>();
-            for (WorkflowStep stepDef : stepDefs) {
-                String stepInput = registry.isRemote(stepDef.getType()) ? storedRemoteInput : null;
-                runSteps.add(new RunStep(
-                        UUID.randomUUID(),
-                        run.getId(),
-                        stepDef.getStepOrder(),
-                        stepDef.getType(),
-                        stepInput));
-            }
-            runSteps = runStepRepository.saveAll(runSteps);
+        UUID runId = UUID.randomUUID();
+        List<MediaAssetInput> copies = assetInputs.isEmpty() ? List.of() : mediaJobs.copyRunInputs(runId, assetInputs);
+        List<MediaJobInput> copied = copies.stream().map(MediaAssetInput::input).toList();
+        // The remote step reads a JSON object as its one input and an array as several.
+        String stepInputJson = copied.isEmpty() ? null : json(singleUpload ? copied.getFirst() : copied);
 
-            // Published within this tx; RunAdvancer's @ApplicationModuleListener only
-            // fires after commit — this method returns first.
-            events.publishEvent(new WorkflowRunStartedEvent(run.getId()));
-            return WorkflowMapper.toRunView(run, runSteps, registry::isRemote);
-        });
+        String displayedInput = runInput;
+        String runOptions = json(options == null || options.voice() == null ? RunOptions.DEFAULTS : options);
+        return runCreation.create(RunCreation.NewRun.started(runId, workflow.getId(), currentUserId, stepDefs,
+                displayedInput, runOptions, stepInputJson, copies, requestKey));
     }
 
-    private String json(MediaJobInput reference) {
+    private String json(Object value) {
         try {
-            return objectMapper.writeValueAsString(reference);
+            return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("An object reference could not be serialized", e);
+            throw new IllegalStateException(value.getClass().getSimpleName() + " could not be serialized", e);
         }
     }
 
@@ -182,45 +228,107 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     @Transactional(readOnly = true)
     public RunView getRun(UUID currentUserId, UUID runId) {
         WorkflowRun run = workflowRunRepository.findByIdAndOwnerId(runId, currentUserId)
-                .orElseThrow(() -> new NotFoundException("Workflow run not found: " + runId));
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
         List<RunStep> steps = runStepRepository.findByRunIdOrderByStepOrderAsc(runId);
-        return WorkflowMapper.toRunView(run, steps, registry::isRemote);
+        return WorkflowMapper.toRunView(run, steps, runStepRepository.findCurrentChildren(runId), registry::isRemote,
+                mediaJobs::isDownloadable, viewFacts.of(run, steps));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RunInputView> getRunInputs(UUID currentUserId, UUID runId) {
+        workflowRunRepository.findByIdAndOwnerId(runId, currentUserId)
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+        return mediaJobs.runInputs(runId).stream()
+                .map(input -> new RunInputView(input.bindingKey(), input.kind(), input.mimeType(), input.url(),
+                        input.expiresAt()))
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public RunOutputUrlView getOutputUrl(UUID currentUserId, UUID runId, int stepOrder, String name) {
-        workflowRunRepository.findByIdAndOwnerId(runId, currentUserId)
-                .orElseThrow(() -> new NotFoundException("Workflow run not found: " + runId));
-        RunStep step = runStepRepository.findByRunIdOrderByStepOrderAsc(runId).stream()
-                .filter(candidate -> candidate.getStepOrder() == stepOrder)
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Step " + stepOrder + " not found in run " + runId));
-        StoredOutput output = storedOutputs(step).stream()
-                .filter(candidate -> candidate.name().equals(name))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Step " + stepOrder + " has no output named " + name));
-        if (!MediaJob.isBelow(MediaJob.outputPrefix(runId, stepOrder), output.objectKey())) {
-            LOG.warn("Stored output not signed, it lies outside its step: runId={} stepOrder={} name={} bucket={} key={}",
-                    runId, stepOrder, name, output.bucket(), output.objectKey());
-            throw new NotFoundException("Step " + stepOrder + " has no output named " + name);
-        }
+        DownloadableOutput output = downloadableOutput(currentUserId, runId, stepOrder, name);
         MediaDownload download = mediaJobs.presignedGet(output.bucket(), output.objectKey(), output.name());
         return new RunOutputUrlView(download.url(), download.expiresAt());
     }
 
+    /**
+     * The stored output of the caller's run that lies under its step and sits in a downloadable bucket.
+     * @throws NotFoundException if the run is not the caller's, or the step or output is absent or not downloadable
+     */
+    DownloadableOutput downloadableOutput(UUID currentUserId, UUID runId, int stepOrder, String name) {
+        workflowRunRepository.findByIdAndOwnerId(runId, currentUserId)
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+        RunStep step = runStepRepository.findByRunIdOrderByStepOrderAsc(runId).stream()
+                .filter(candidate -> candidate.getStepOrder() == stepOrder)
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.step.notFound", stepOrder, runId)));
+        RunStep owner = step;
+        Optional<StoredOutput> stored = namedOutput(step, name);
+        if (stored.isEmpty() && IterateStepConfig.TYPE.equals(step.getType())) {
+            // An iterate step lists its own files only once it completes; its items' files are signed from the start.
+            for (RunStep child : runStepRepository.findCurrentChildren(runId)) {
+                if (step.getId().equals(child.getParentStepId())) {
+                    stored = namedOutput(child, name);
+                    if (stored.isPresent()) {
+                        owner = child;
+                        break;
+                    }
+                }
+            }
+        }
+        StoredOutput output = stored
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.step.outputNotFound", stepOrder, name)));
+        if (!MediaJob.isBelow(MediaJob.outputPrefix(runId, stepOrder), output.objectKey())) {
+            LOG.warn("Stored output not signed, it lies outside its step: runId={} stepOrder={} name={} bucket={} key={}",
+                    runId, stepOrder, name, output.bucket(), output.objectKey());
+            throw new NotFoundException(new LocalizedMessage("workflow.step.outputNotFound", stepOrder, name));
+        }
+        if (!mediaJobs.isDownloadable(output.bucket())) {
+            // An inline step's intermediate in the uploads bucket is recorded but never offered for download.
+            LOG.info("Stored output not signed, its bucket is not downloadable: runId={} stepOrder={} name={} bucket={}",
+                    runId, stepOrder, name, output.bucket());
+            throw new NotFoundException(new LocalizedMessage("workflow.step.outputNotFound", stepOrder, name));
+        }
+        return new DownloadableOutput(owner.getId(), owner.getAttempt(), output.name(), output.bucket(),
+                output.objectKey(), output.mime());
+    }
+
+    private Optional<StoredOutput> namedOutput(RunStep step, String name) {
+        return storedOutputs(step).stream().filter(candidate -> candidate.name().equals(name)).findFirst();
+    }
+
     @Override
     @Transactional(readOnly = true)
-    public PageView<AdminRunView> listAllRuns(int page, int size, String status) {
+    public PageView<AdminRunView> listAllRuns(AdminRunFilter filter, int page, int size) {
+        String status = filter.status();
         Page<RunWithWorkflowName> runs = workflowRunRepository.findAllNewestFirst(
-                status == null ? null : RunStatus.valueOf(status.toUpperCase(Locale.ROOT)), PageRequest.of(page, size));
+                status == null ? null : RunStatus.valueOf(status.toUpperCase(Locale.ROOT)), filter.workflowId(),
+                filter.from() == null ? EARLIEST_START : filter.from(), filter.to() == null ? LATEST_START : filter.to(),
+                PageRequest.of(page, size));
         // One lookup for the whole page, not one per row.
         Map<UUID, String> emails = userDirectory.findEmailsByIds(
                 runs.stream().map(row -> row.run().getOwnerId()).collect(Collectors.toSet()));
+        Map<UUID, Long> charged = creditAccounts.enabled() && runs.hasContent()
+                ? creditAccounts.chargedForRuns(runs.stream().map(row -> row.run().getId()).toList()) : null;
         return new PageView<>(runs.stream()
                 .map(row -> WorkflowMapper.toAdminRunView(row.run(), row.workflowName(),
-                        emails.get(row.run().getOwnerId())))
+                        emails.get(row.run().getOwnerId()),
+                        charged == null ? null : charged.getOrDefault(row.run().getId(), 0L)))
                 .toList(), page, size, runs.getTotalElements());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminRunDetailView getAdminRun(UUID runId) {
+        WorkflowRun run = workflowRunRepository.findById(runId)
+                .orElseThrow(() -> new NotFoundException(new LocalizedMessage("workflow.run.notFound", runId)));
+        String workflowName = workflowRepository.findById(run.getWorkflowId()).map(Workflow::getName).orElse(null);
+        String ownerEmail = userDirectory.findEmailsByIds(List.of(run.getOwnerId())).get(run.getOwnerId());
+        Long charged = creditAccounts.enabled() ? creditAccounts.chargedForRun(runId) : null;
+        return WorkflowMapper.toAdminRunDetailView(run, workflowName, ownerEmail, charged,
+                runStepRepository.findByRunIdOrderByStepOrderAsc(runId), registry::isRemote);
     }
 
     @Override
@@ -245,6 +353,11 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     }
 
     /** Where a step's output is stored; this never leaves the server. */
-    private record StoredOutput(String name, String bucket, String objectKey) {
+    private record StoredOutput(String name, String bucket, String objectKey, String mime) {
+    }
+
+    /** A step attempt's output that may be read from the media bucket; {@code mime} is as the worker reported it. */
+    record DownloadableOutput(UUID runStepId, short attempt, String name, String bucket, String objectKey,
+            String mime) {
     }
 }

@@ -1,0 +1,247 @@
+.wf-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--card-surface);
+  color: var(--ink);
+}
+
+.wf-versions__toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wf-versions__toggle[aria-expanded='true']::after {
+  content: ' -';
+}
+
+.wf-versions__toggle[aria-expanded='false']::after {
+  content: ' +';
+}
+
+.wf-versions__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.wf-versions__body[hidden] {
+  display: none;
+}
+
+.wf-versions__owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.wf-versions__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.wf-versions__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 12rem;
+}
+
+.wf-versions__field input,
+.wf-versions__select {
+  min-height: var(--target-min);
+  padding: 0 0.75rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+}
+
+.wf-versions__counter {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}
+
+.wf-versions__btn,
+.wf-versions__more,
+.wf-versions__dialog .wf-versions__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0 1rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wf-versions__btn--quiet {
+  background: transparent;
+}
+
+.wf-versions__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.wf-versions__btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.wf-versions__btn:focus-visible,
+.wf-versions__toggle:focus-visible,
+.wf-versions__select:focus-visible,
+.wf-versions__field input:focus-visible,
+.wf-versions__scroll:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.wf-versions__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wf-versions__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.wf-versions__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wf-versions__name {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.wf-versions__badge {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-full);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+
+.wf-versions__badge--published {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.wf-versions__changelog,
+.wf-versions__meta {
+  margin: 0;
+}
+
+.wf-versions__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+}
+
+.wf-versions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wf-versions__more {
+  align-self: flex-start;
+}
+
+.wf-versions__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+}
+
+.wf-versions__banner p {
+  margin: 0;
+}
+
+.wf-versions__notice {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.wf-versions__error {
+  margin: 0;
+  color: var(--pill-error-fg);
+  font-size: 0.88rem;
+}
+
+.wf-versions__dialog {
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.wf-versions__dialog--wide {
+  width: min(48rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.wf-versions__dialog h3 {
+  margin: 0 0 0.75rem;
+}
+
+.wf-versions__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wf-versions__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.wf-versions__table th,
+.wf-versions__table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  white-space: nowrap;
+}

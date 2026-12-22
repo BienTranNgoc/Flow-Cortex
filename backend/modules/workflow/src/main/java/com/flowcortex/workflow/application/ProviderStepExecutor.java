@@ -1,0 +1,211 @@
+package com.flowcortex.workflow.application;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.media.api.MediaJob;
+import com.flowcortex.media.api.MediaJobs;
+import com.flowcortex.media.api.provider.ProviderJob;
+import com.flowcortex.media.api.provider.VendorLedger;
+import com.flowcortex.workflow.application.vendor.VendorJobLedger;
+import com.flowcortex.workflow.application.vendor.VendorJobsProperties;
+import com.flowcortex.workflow.application.vendor.VendorRequestKey;
+import jakarta.validation.ConstraintViolationException;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+
+/** Dispatches provider-neutral script, speech and generated-video jobs. */
+class ProviderStepExecutor implements StepExecutor {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ProviderStepExecutor.class);
+
+    private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() { };
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ProviderInputResolver inputResolver = new ProviderInputResolver(objectMapper);
+    private final String capability;
+    private final String profile;
+    private final MediaJobs mediaJobs;
+    private final Clock clock;
+    private final VendorJobLedger ledger;
+    private final VendorJobsProperties vendorJobs;
+
+    ProviderStepExecutor(String capability, String profile, MediaJobs mediaJobs, Clock clock) {
+        this(capability, profile, mediaJobs, clock, null, null);
+    }
+
+    /** With a ledger, a {@code generate_video} job carries the vendor-job block; other capabilities ignore it. */
+    ProviderStepExecutor(String capability, String profile, MediaJobs mediaJobs, Clock clock, VendorJobLedger ledger,
+            VendorJobsProperties vendorJobs) {
+        this.capability = capability;
+        this.profile = profile;
+        this.mediaJobs = mediaJobs;
+        this.clock = clock;
+        this.ledger = ledger;
+        this.vendorJobs = vendorJobs;
+    }
+
+    @Override
+    public String type() {
+        return capability;
+    }
+
+    @Override
+    public Mode mode() {
+        return Mode.REMOTE;
+    }
+
+    @Override
+    public boolean bindsRunInputs() {
+        return "generate_script".equals(capability)
+                || "generate_storyboard".equals(capability)
+                || "generate_keyframe".equals(capability)
+                || "generate_video".equals(capability);
+    }
+
+    @Override
+    public Duration maxRuntime() {
+        return mediaJobs.providerLimits(capability).maxRuntime();
+    }
+
+    @Override
+    public Duration queueTimeout(Duration lease) {
+        return mediaJobs.providerLimits(capability).queueTimeout();
+    }
+
+    @Override
+    public String execute(StepContext context) {
+        Map<String, Object> rawInput = payload(context.input());
+        Map<String, Object> payload = mappedPayload(rawInput, context.config());
+        Map<String, Object> params = new LinkedHashMap<>();
+        String jobProfile = profile(context.config());
+        params.put("profile", jobProfile);
+        params.put("payload", payload);
+        ProviderJob job = new ProviderJob("1", context.stepId(), context.runId(), context.runId(),
+                context.stepOrder(), capability, params,
+                inputResolver.resolve(capability, bindsRunInputs(), context, payload, rawInput),
+                MediaJob.outputPrefix(context.runId(), context.stepOrder(), context.attempt()),
+                (int) context.attempt(), Math.toIntExact(maxRuntime().toSeconds()), clock.instant(),
+                vendorLedger(context, jobProfile, payload));
+        try {
+            mediaJobs.enqueueProvider(job);
+        } catch (ConstraintViolationException e) {
+            throw new StepFailedException("contract_violation",
+                    "The provider job breaks its contract: " + e.getMessage(), e);
+        }
+        return null;
+    }
+
+    /**
+     * The attach candidates for this request, claimed inside the dispatching transaction. A ledger
+     * that cannot answer must not stop a paid step, so it dispatches with none.
+     */
+    private VendorLedger vendorLedger(StepContext context, String jobProfile, Map<String, Object> payload) {
+        if (ledger == null || (!"generate_video".equals(capability)
+                && !"generate_keyframe".equals(capability)
+                && !"lipsync_video".equals(capability))) {
+            return null;
+        }
+        String requestKey = VendorRequestKey.of(capability, jobProfile, payload);
+        List<VendorLedger.Candidate> candidates = List.of();
+        if (vendorJobs.resumeEnabled()) {
+            try {
+                candidates = ledger.claimCandidates(context.runId(), context.stepId(), capability, requestKey);
+            } catch (DataAccessException e) {
+                LOG.warn("vendor_job outcome=ledger_error op=claim run={} step={}", context.runId(),
+                        context.stepId(), e);
+            }
+        }
+        return new VendorLedger(requestKey, candidates);
+    }
+
+    private Map<String, Object> payload(String input) {
+        if (input == null || input.isBlank()) {
+            throw new StepFailedException("contract_violation", "The provider step has no input");
+        }
+        try {
+            return objectMapper.readValue(input, OBJECT);
+        } catch (JsonProcessingException e) {
+            throw new StepFailedException("contract_violation", "Provider input is not valid JSON", e);
+        }
+    }
+
+    private String profile(String config) {
+        if (config == null || config.isBlank()) {
+            return profile;
+        }
+        try {
+            Object configured = objectMapper.readValue(config, OBJECT).get("profile");
+            if (configured instanceof String value && !value.isBlank()) {
+                return value;
+            }
+            throw new StepFailedException("contract_violation", "Provider step config needs a profile");
+        } catch (JsonProcessingException e) {
+            throw new StepFailedException("contract_violation", "Provider step config is not valid JSON", e);
+        }
+    }
+
+    private Map<String, Object> mappedPayload(Map<String, Object> input, String config) {
+        if (config == null || config.isBlank()) {
+            return input;
+        }
+        try {
+            Map<String, Object> parsedConfig = objectMapper.readValue(config, OBJECT);
+            Object mapping = parsedConfig.get("payloadFields");
+            Map<String, Object> result;
+            if (mapping == null) {
+                result = new LinkedHashMap<>(input);
+            } else {
+                if (!(mapping instanceof Map<?, ?> fields) || fields.isEmpty()) {
+                    throw new StepFailedException("contract_violation",
+                            "Provider payloadFields must be a non-empty object");
+                }
+                result = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> field : fields.entrySet()) {
+                    if (!(field.getKey() instanceof String target) || target.isBlank()
+                            || !(field.getValue() instanceof String source) || source.isBlank()
+                            || !input.containsKey(source)) {
+                        throw new StepFailedException("contract_violation",
+                                "Provider payloadFields contains an invalid or missing source field");
+                    }
+                    result.put(target, input.get(source));
+                }
+            }
+            if (parsedConfig.get("payloadDefaults") instanceof Map<?, ?> defaults) {
+                for (Map.Entry<?, ?> entry : defaults.entrySet()) {
+                    if (entry.getKey() instanceof String key && !key.isBlank() && entry.getValue() != null) {
+                        result.putIfAbsent(key, entry.getValue());
+                    }
+                }
+            }
+            if (parsedConfig.get("promptSuffix") instanceof String suffix && !suffix.isBlank()
+                    && result.get("prompt") instanceof String basePrompt && !basePrompt.isBlank()) {
+                String combined = basePrompt + "\nAdjustment: " + suffix.trim();
+                result.put("prompt", combined.length() <= 2500 ? combined : combined.substring(0, 2500));
+            }
+            appendPromptInstruction(result, parsedConfig);
+            return result;
+        } catch (JsonProcessingException e) {
+            throw new StepFailedException("contract_violation", "Provider step config is not valid JSON", e);
+        }
+    }
+
+    private void appendPromptInstruction(Map<String, Object> payload, Map<String, Object> config) {
+        Object instruction = config.get("promptInstruction");
+        if (instruction == null) {
+            return;
+        }
+        if (!(instruction instanceof String text) || text.isBlank()
+                || !(payload.get("prompt") instanceof String prompt) || prompt.isBlank()) {
+            throw new StepFailedException("contract_violation",
+                    "Provider promptInstruction requires a non-empty prompt and instruction");
+        }
+        payload.put("prompt", prompt + "\n\nVisual direction: " + text);
+    }
+}

@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở bảng Versions;
+|Giao diện|
+:Gửi GET versions (limit 50);
+if (Người xem sở hữu workflow?) then (Có, chủ sở hữu)
+  |Thành viên|
+  :Chọn Save, Hotfix, Rename,\nSet as published hoặc Roll back;
+  |Giao diện|
+  if (Roll back?) then (Có)
+    :Mở hộp thoại xác nhận\n(bản nháp sẽ bị ghi đè);
+    if (Xác nhận?) then (Hủy hoặc Escape)
+      :Không gửi yêu cầu,\ntrả tiêu điểm về nút Roll back;
+      |Thành viên|
+      stop
+    endif
+  endif
+  :Chặn nếu ghi chú quá 200 ký tự;
+  :Gửi yêu cầu ghi;
+  |Hệ thống|
+  if (Được chấp nhận?) then (Có)
+    if (Bản nháp không đổi?) then (Có, deduplicated)
+      |Giao diện|
+      :Hiện thông báo không có gì thay đổi;
+    else (Không)
+      |Giao diện|
+      :Đánh dấu workflow và danh sách là cũ,\nlàm mới danh sách;
+    endif
+  else (Từ chối)
+    |Giao diện|
+    :Hiện thông báo theo trạng thái\nvà trường lỗi (403, 404, 409, 422, 400);
+    :Tải lại workflow, tải lại danh sách\nhoặc gỡ bảng theo từng dòng lỗi;
+  endif
+else (Không, thành viên khác)
+  |Thành viên|
+  :Chọn Pin trên một phiên bản đã phát hành,\nnhập lý do tùy chọn;
+  |Giao diện|
+  :Gửi POST pin (version, reason);
+  |Hệ thống|
+  if (Được chấp nhận?) then (Có)
+    |Giao diện|
+    :Làm mới workflow và ghim;\nhiện biểu ngữ "You run version N";
+    |Thành viên|
+    :Nhấn Unpin (tùy chọn);
+    |Giao diện|
+    :Gửi DELETE pin (204), biểu ngữ biến mất;
+  else (422)
+    |Giao diện|
+    :Hiện thông báo; ẩn nút Pin\nnếu người gọi đã là chủ sở hữu;
+  endif
+endif
+|Thành viên|
+stop
+@enduml

@@ -2,6 +2,7 @@ package com.flowcortex.workflow.api;
 
 import com.flowcortex.shared.web.PageView;
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Public API backing {@code /api/v1/workflows/{id}/runs} (start), {@code /api/v1/runs/{id}}
@@ -24,6 +25,27 @@ public interface WorkflowRunService {
      */
     RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, String originalName);
 
+    /** Starts a run with ordered image uploads while keeping the single-upload API compatible. */
+    RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName);
+
+    /**
+     * {@link #startRun(UUID, UUID, String, UUID, List, String)} with the run's {@code options} and
+     * {@code acknowledgeCost}: the member has confirmed the run's cost, which a {@link RunStartGuard} may require.
+     * <p>The run keeps {@code options} for its steps; {@code null}, or a {@code null} voice, means
+     * {@link RunOptions#DEFAULTS}. The caller has checked the voice is one the steps know.
+     */
+    RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, RunOptions options, boolean acknowledgeCost);
+
+    /**
+     * {@link #startRun(UUID, UUID, String, UUID, List, String, RunOptions, boolean)} with default options, made
+     * idempotent per owner by {@code requestKey} ({@code null}: not idempotent). A key {@code currentUserId} already used returns that run
+     * unchanged, before any cost guard or upload copy; two racing starts with one key create one run.
+     */
+    RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
+            String originalName, boolean acknowledgeCost, String requestKey);
+
     /** {@link #startRun(UUID, UUID, String, UUID, String)} without an upload: a workflow whose first step takes text. */
     RunView startRun(UUID currentUserId, UUID workflowId, String input);
 
@@ -37,10 +59,23 @@ public interface WorkflowRunService {
     RunOutputUrlView getOutputUrl(UUID currentUserId, UUID runId, int stepOrder, String name);
 
     /**
-     * Every user's runs, newest first, for the admin console — not owner-scoped, so callers must
-     * be ADMIN-only. {@code status} is a lowercase run status, or {@code null} for all.
+     * The inputs the run was started with, in start order, each with a time-limited URL to the run's stored
+     * copy; empty for a run without uploads. Always owner-scoped.
+     * @throws NotFoundException if the run is not {@code currentUserId}'s or does not exist
      */
-    PageView<AdminRunView> listAllRuns(int page, int size, String status);
+    List<RunInputView> getRunInputs(UUID currentUserId, UUID runId);
+
+    /**
+     * Every user's runs, newest first, for the admin console — not owner-scoped, so callers must
+     * be staff-only. Each row carries the credits it was charged when credits are on, from one grouped read.
+     */
+    PageView<AdminRunView> listAllRuns(AdminRunFilter filter, int page, int size);
+
+    /**
+     * Any member's run with its steps, without the run's or a step's input and output.
+     * @throws NotFoundException if there is no such run
+     */
+    AdminRunDetailView getAdminRun(UUID runId);
 
     /**
      * Every remote step across all runs, newest first, for the admin console — not owner-scoped.

@@ -1,0 +1,170 @@
+{
+  "errorView": {
+    "title": "Đã xảy ra lỗi",
+    "message": "Không thể hiển thị trang này. Hãy tải lại để thử lần nữa.",
+    "reload": "Tải lại"
+  },
+  "errors": {
+    "requestFailed": "Không thực hiện được yêu cầu. Hãy thử lại."
+  },
+  "bell": {
+    "label": "Thông báo, {{unread}} chưa đọc",
+    "title": "Thông báo",
+    "unreadMark": "Chưa đọc:",
+    "markAllRead": "Đánh dấu tất cả là đã đọc",
+    "markAllFailed": "Không đánh dấu được các thông báo là đã đọc. Hãy thử lại.",
+    "loading": "Đang tải thông báo…",
+    "empty": "Bạn chưa có thông báo nào.",
+    "loadError": "Không tải được thông báo.",
+    "retry": "Thử lại"
+  },
+  "language": {
+    "groupLabel": "Ngôn ngữ",
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "theme": {
+    "switchToLight": "Chuyển sang giao diện sáng",
+    "switchToDark": "Chuyển sang giao diện tối",
+    "light": "Sáng",
+    "dark": "Tối"
+  },
+  "header": {
+    "title": "Quản trị Flow-Cortex",
+    "console": "Trang quản trị"
+  },
+  "account": {
+    "fallbackName": "Tài khoản",
+    "trigger": "{{name}}, menu tài khoản",
+    "menu": "Menu tài khoản",
+    "details": "Thông tin tài khoản",
+    "signOut": "Đăng xuất",
+    "dialogTitle": "Tài khoản",
+    "copyEmail": "Sao chép email vào bộ nhớ tạm",
+    "copyEmailShort": "Sao chép email",
+    "close": "Đóng hộp thoại tài khoản",
+    "closeButton": "Đóng",
+    "roleLabel": "Vai trò",
+    "twoFactorLabel": "Xác thực hai lớp (2FA)",
+    "twoFactorOn": "Đã bật",
+    "twoFactorOff": "Chưa bật",
+    "sessionLabel": "Phiên đăng nhập",
+    "sessionActive": "Đang hoạt động",
+    "logoutConfirmTitle": "Đăng xuất khỏi trang quản trị?",
+    "logoutConfirmDescription": "Phiên làm việc hiện tại trên thiết bị này sẽ kết thúc. Bạn cần đăng nhập lại (kèm mã 2FA nếu đã bật) để tiếp tục.",
+    "logoutConfirmCancel": "Hủy",
+    "dangerZone": "Vùng nguy hiểm",
+    "delete": "Xóa tài khoản",
+    "deleteDisabled": "Không áp dụng cho quản trị viên",
+    "deleteHint": "Không thể xóa tài khoản quản trị trong hộp thoại này. Hãy dùng nhà cung cấp định danh."
+  },
+  "shell": {
+    "noPage": "Tài khoản này không có trang nào để truy cập.",
+    "brandAdmin": "Quản trị",
+    "breadcrumb": "Vị trí hiện tại",
+    "nav": {
+      "label": "Điều hướng quản trị",
+      "openMenu": "Mở menu",
+      "closeMenu": "Đóng menu",
+      "withCount": "{{label}}, {{count}}",
+      "expand": "Mở rộng thanh bên",
+      "collapse": "Thu gọn thanh bên",
+      "comingSoon": "Sắp ra mắt",
+      "disabledTitle": "{{label}} — {{tag}}",
+      "unavailable": "không khả dụng",
+      "withOpenCount_one": "{{label}}, {{count}} yêu cầu đang mở",
+      "withOpenCount_other": "{{label}}, {{count}} yêu cầu đang mở",
+      "systemStatus": "Hệ thống ổn định",
+      "groups": {
+        "overview": "Tổng quan",
+        "workflowOps": "Vận hành quy trình",
+        "creditsBilling": "Credit & thanh toán",
+        "administration": "Quản trị",
+        "system": "Hệ thống",
+        "support": "Hỗ trợ",
+        "content": "Nội dung",
+        "chat": "Trò chuyện"
+      },
+      "items": {
+        "dashboard": "Tổng quan",
+        "workflows": "Quy trình & mẫu",
+        "runs": "Lượt chạy",
+        "workflowReports": "Workflow bị báo cáo",
+        "approvals": "Hàng chờ duyệt",
+        "credits": "Credit & ví",
+        "providers": "Nhà cung cấp mô hình",
+        "modelCatalog": "Danh mục mô hình",
+        "paymentSettings": "Cài đặt thanh toán",
+        "users": "Người dùng",
+        "smsOutbox": "Hộp thư đi SMS",
+        "phoneVerification": "Xác minh số điện thoại",
+        "settings": "Cài đặt",
+        "features": "Công tắc tính năng",
+        "auditLog": "Nhật ký kiểm toán",
+        "mediaJobs": "Tác vụ media",
+        "voiceQuota": "Hạn mức giọng nói",
+        "health": "Tình trạng hệ thống",
+        "supportArticles": "Bài hướng dẫn",
+        "supportGroups": "Chủ đề",
+        "supportRequests": "Yêu cầu",
+        "supportSettings": "Cài đặt trợ lý",
+        "onboardingSample": "Mẫu làm quen",
+        "adminAccounts": "Tài khoản quản trị",
+        "roles": "Vai trò & quyền",
+        "contentDocuments": "Tài liệu",
+        "contentMedia": "Thư viện media",
+        "trendTaxonomy": "Phân loại mẫu trend",
+        "chatSettings": "Cài đặt"
+      }
+    },
+    "noAccess": {
+      "title": "Không có quyền truy cập",
+      "messageWithEmail": "<account>{{email}}</account> không có quyền quản trị nào nên không thể dùng trang quản trị.",
+      "message": "Tài khoản này không có quyền quản trị nào nên không thể dùng trang quản trị.",
+      "signOut": "Đăng xuất"
+    },
+    "disabled": {
+      "title": "Tài khoản quản trị của bạn đã bị vô hiệu hóa",
+      "messageWithEmail": "<account>{{email}}</account> đã bị vô hiệu hóa nên không thể dùng trang quản trị. Hãy nhờ quản trị viên cấp cao kích hoạt lại. Bạn vẫn dùng được ứng dụng thành viên.",
+      "message": "Tài khoản quản trị này đã bị vô hiệu hóa nên không thể dùng trang quản trị. Hãy nhờ quản trị viên cấp cao kích hoạt lại. Bạn vẫn dùng được ứng dụng thành viên.",
+      "signOut": "Đăng xuất"
+    },
+    "session": {
+      "checkingSession": "Đang kiểm tra phiên đăng nhập…",
+      "checkingAccount": "Đang kiểm tra tài khoản…",
+      "accountError": "Không thể kiểm tra tài khoản của bạn.",
+      "retry": "Thử lại"
+    },
+    "list": {
+      "emptyPage": "Không có {{noun}} nào trên trang này.",
+      "backToFirstPage": "Về trang đầu",
+      "noMatch": "Không có {{noun}} nào khớp với bộ lọc này",
+      "clearFilter": "Xóa bộ lọc",
+      "empty": "Chưa có {{noun}} nào.",
+      "status": "Trạng thái",
+      "allStatuses": "Tất cả trạng thái",
+      "refresh": "Làm mới",
+      "disabled": "Trang quản trị đang tạm tắt",
+      "loadError": "Không tải được {{noun}}.",
+      "retry": "Thử lại",
+      "loading": "Đang tải {{noun}}…",
+      "stale": "Đang hiển thị kết quả đã tải trước khi xảy ra lỗi này.",
+      "previousPage": "Trang trước",
+      "pager": "Trang {{page}}/{{pages}} · {{total}} {{noun}}",
+      "nextPage": "Trang sau",
+      "paginationNav": "Phân trang",
+      "paginationSummary": "Tổng cộng {{total}} {{noun}}",
+      "paginationPagePrefix": "Trang",
+      "paginationPageInput": "Chuyển tới trang"
+    },
+    "export": {
+      "button": "Xuất CSV",
+      "working": "Đang chuẩn bị tệp…",
+      "done": "Đã lưu {{fileName}}.",
+      "capped": "Tệp chứa {{shown}} {{noun}} mới nhất trong tổng số {{total}}.",
+      "forbidden": "Bạn không có quyền xuất dữ liệu.",
+      "disabled": "Trang quản trị đang tạm tắt",
+      "failed": "Không xuất được. Hãy thử lại."
+    }
+  }
+}

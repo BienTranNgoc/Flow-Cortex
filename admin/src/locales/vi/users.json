@@ -1,0 +1,259 @@
+{
+  "title": "Người dùng",
+  "eyebrow": "Quản trị",
+  "description": "Quản lý quyền truy cập và vai trò của tài khoản. Lịch sử tài khoản được giữ lại khi quyền truy cập bị tạm ngưng.",
+  "addUser": "Thêm người dùng",
+  "cancel": "Hủy",
+  "noun_one": "tài khoản",
+  "noun_other": "tài khoản",
+  "roleOptions": {
+    "MEMBER": "Thành viên",
+    "ADMIN": "Quản trị viên",
+    "CREATOR": "Nhà sáng tạo",
+    "OPERATION_MANAGER": "Quản lý vận hành",
+    "CUSTOMER_SUPPORT": "Hỗ trợ khách hàng",
+    "CONTENT_EDITOR": "Biên tập nội dung",
+    "PLATFORM_OPERATOR": "Vận hành nền tảng"
+  },
+  "role": {
+    "MEMBER": "Thành viên",
+    "ADMIN": "Quản trị viên",
+    "CREATOR": "Nhà sáng tạo",
+    "OPERATION_MANAGER": "Quản lý vận hành",
+    "CUSTOMER_SUPPORT": "Hỗ trợ khách hàng",
+    "CONTENT_EDITOR": "Biên tập nội dung",
+    "PLATFORM_OPERATOR": "Vận hành nền tảng"
+  },
+  "status": {
+    "ACTIVE": "Đang hoạt động",
+    "SUSPENDED": "Đã tạm ngưng"
+  },
+  "state": {
+    "active": "Đang hoạt động",
+    "pending_confirmation": "Chờ xác nhận",
+    "locked": "Đang bị khóa",
+    "suspended": "Đã tạm ngưng"
+  },
+  "signInMethod": {
+    "PASSWORD": "Mật khẩu",
+    "GOOGLE": "Google"
+  },
+  "sort": {
+    "label": "Sắp xếp theo",
+    "newest": "Mới nhất trước",
+    "oldest": "Cũ nhất trước",
+    "email": "Email A–Z",
+    "name": "Tên A–Z"
+  },
+  "pagination": {
+    "label": "Phân trang",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "summary_one": "Trang {{page}} / {{pages}} · {{total}} tài khoản",
+    "summary_other": "Trang {{page}} / {{pages}} · {{total}} tài khoản"
+  },
+  "export": {
+    "button": "Xuất CSV",
+    "busy": "Đang xuất…",
+    "error": "Không xuất được danh sách người dùng.",
+    "retry": "Thử xuất lại",
+    "tooManyRows": "Hãy thu hẹp tìm kiếm hoặc bộ lọc rồi xuất lại."
+  },
+  "readOnlyAdminAccount": "Chỉ siêu quản trị viên mới thay đổi được tài khoản quản trị.",
+  "stats": {
+    "label": "Thống kê người dùng",
+    "total": "Tổng số người dùng",
+    "active": "Đang hoạt động",
+    "pendingConfirmation": "Chờ xác nhận",
+    "locked": "Đang bị khóa",
+    "suspended": "Đã tạm ngưng",
+    "newThisWeek": "Mới trong 7 ngày",
+    "loadError": "Không tải được thống kê người dùng.",
+    "retry": "Thử lại"
+  },
+  "create": {
+    "form": "Thêm người dùng",
+    "title": "Tạo người dùng",
+    "hint": "Đặt mật khẩu và vai trò ban đầu. Người dùng có thể đổi cả hai sau này.",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "name": "Tên",
+    "role": "Vai trò",
+    "submit": "Tạo người dùng",
+    "submitting": "Đang tạo…"
+  },
+  "directory": {
+    "label": "Danh sách người dùng",
+    "tableLabel": "Bảng người dùng",
+    "title": "Tất cả người dùng",
+    "refresh": "Làm mới",
+    "refreshing": "Đang làm mới…",
+    "search": "Tìm kiếm",
+    "searchPlaceholder": "Tên, email hoặc tên đăng nhập",
+    "state": "Tình trạng",
+    "allStates": "Tất cả tình trạng",
+    "role": "Vai trò",
+    "allRoles": "Tất cả vai trò",
+    "loading": "Đang tải người dùng…",
+    "loadError": "Không tải được danh sách người dùng.",
+    "retry": "Thử lại",
+    "empty": "Chưa có người dùng nào.",
+    "emptyHint": "Hãy thêm quản trị viên hoặc thành viên đầu tiên ở phía trên.",
+    "noMatch": "Không có tài khoản nào khớp với bộ lọc này.",
+    "emptyPage": "Trang này không có tài khoản nào.",
+    "backToFirstPage": "Về trang đầu",
+    "clearFilters": "Xóa bộ lọc"
+  },
+  "columns": {
+    "name": "Tên",
+    "email": "Email",
+    "role": "Vai trò",
+    "status": "Trạng thái",
+    "state": "Tình trạng",
+    "joined": "Ngày tham gia",
+    "actions": "Thao tác"
+  },
+  "row": {
+    "editForm": "Sửa {{target}}",
+    "email": "Email",
+    "name": "Tên",
+    "role": "Vai trò",
+    "status": "Trạng thái",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "cancel": "Hủy",
+    "view": "Xem",
+    "edit": "Sửa",
+    "keepHint": "Để trống nếu muốn giữ giá trị hiện tại."
+  },
+  "detail": {
+    "title": "Chi tiết người dùng",
+    "notFound": "Không tìm thấy người dùng",
+    "invalidId": "ID người dùng không hợp lệ.",
+    "backToUsers": "Quay lại danh sách người dùng",
+    "loading": "Đang tải người dùng…",
+    "loadError": "Không tải được người dùng này.",
+    "retry": "Thử lại",
+    "allUsers": "Tất cả người dùng",
+    "eyebrow": "Tài khoản người dùng",
+    "userFallback": "Người dùng",
+    "accountInfo": "Thông tin tài khoản",
+    "accountInfoHint": "Thông tin định danh và quyền truy cập.",
+    "userId": "ID người dùng",
+    "email": "Email",
+    "role": "Vai trò",
+    "status": "Trạng thái",
+    "username": "Tên đăng nhập",
+    "emailConfirmed": "Email đã xác nhận lúc",
+    "signInMethods": "Cách đăng nhập",
+    "lockedUntil": "Bị khóa đến",
+    "adminDisabled": "Quyền truy cập quản trị đã bị vô hiệu hóa",
+    "yes": "Có",
+    "registered": "Ngày đăng ký",
+    "lastUpdated": "Cập nhật lần cuối",
+    "access": "Quản lý quyền truy cập",
+    "accessHint": "Các thay đổi được ghi lại mà không xóa lịch sử tài khoản.",
+    "saveRole": "Lưu vai trò",
+    "saving": "Đang lưu…",
+    "suspend": "Tạm ngưng tài khoản",
+    "reactivate": "Kích hoạt lại tài khoản",
+    "updated": "Đã cập nhật tài khoản.",
+    "invalidRole": "Hãy chọn một vai trò hợp lệ.",
+    "totp": "Xác thực hai lớp",
+    "totpOn": "Bật",
+    "totpOff": "Tắt",
+    "totpResetHint": "Nếu người này mất thiết bị, đặt lại sẽ đăng xuất họ khỏi mọi nơi và cho họ thiết lập lại xác thực hai lớp.",
+    "totpReset": "Đặt lại xác thực hai lớp",
+    "totpResetTitle": "Đặt lại xác thực hai lớp?",
+    "totpResetMessage": "{{name}} sẽ bị đăng xuất khỏi mọi nơi và các token truy cập cá nhân sẽ ngừng hoạt động. Xác thực hai lớp sẽ tắt cho đến khi họ thiết lập lại.",
+    "totpResetConfirm": "Đặt lại",
+    "totpResetDone": "Đã đặt lại xác thực hai lớp.",
+    "reveal": "Hiện thông tin liên hệ",
+    "revealing": "Đang hiện…",
+    "revealed": "Thông tin liên hệ chỉ được hiện trong lần xem trang này.",
+    "revealError": "Không thể hiện thông tin liên hệ. Hãy thử lại.",
+    "revealUnavailable": "Thông tin liên hệ chưa được hiện vì nhật ký kiểm toán không ghi lại được yêu cầu này. Hãy thử lại sau ít phút."
+  },
+  "activity": {
+    "title": "Hoạt động",
+    "hint": "Những gì thành viên này đã làm và những gì quản trị viên đã làm với tài khoản, mới nhất trước.",
+    "loading": "Đang tải hoạt động…",
+    "loadError": "Không thể tải hoạt động.",
+    "loadMoreError": "Không thể tải thêm hoạt động.",
+    "retry": "Thử lại",
+    "empty": "Chưa có hoạt động nào.",
+    "emptyHint": "Lượt đăng nhập, quy trình, yêu cầu hỗ trợ và thao tác của quản trị viên sẽ hiện ở đây.",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải…",
+    "actorMember": "Thành viên này",
+    "columns": {
+      "time": "Thời gian",
+      "source": "Nguồn",
+      "action": "Hành động",
+      "actor": "Thực hiện bởi",
+      "object": "Đối tượng"
+    },
+    "sources": {
+      "admin_action": "Thao tác quản trị",
+      "auth": "Đăng nhập",
+      "workflow": "Quy trình",
+      "workflow_run": "Lượt chạy",
+      "support_request": "Hỗ trợ"
+    },
+    "actions": {
+      "user": {
+        "create": "Tạo tài khoản",
+        "update": "Cập nhật tài khoản",
+        "delete": "Xóa tài khoản",
+        "reveal_identity": "Hiện thông tin liên hệ",
+        "export": "Xuất danh sách người dùng"
+      },
+      "admin_account": {
+        "change_role": "Đổi vai trò quản trị",
+        "deactivate": "Vô hiệu hóa quyền quản trị",
+        "activate": "Kích hoạt quyền quản trị"
+      },
+      "auth": {
+        "login_success": "Đăng nhập",
+        "login_failed_bad_credentials": "Đăng nhập thất bại: sai thông tin",
+        "login_failed_account_locked": "Từ chối đăng nhập: tài khoản bị khóa",
+        "login_failed_account_suspended": "Từ chối đăng nhập: tài khoản bị tạm ngưng",
+        "registration_accepted": "Đăng ký",
+        "registration_rejected_rate_limited": "Từ chối đăng ký: quá nhiều lần thử",
+        "password_set": "Đặt mật khẩu",
+        "password_reset_requested": "Yêu cầu đặt lại mật khẩu",
+        "password_reset_completed": "Hoàn tất đặt lại mật khẩu",
+        "oauth_login_success": "Đăng nhập bằng Google",
+        "oauth_login_failed": "Đăng nhập Google thất bại",
+        "oauth_unconfirmed_account_claimed": "Google tiếp nhận tài khoản chưa xác nhận",
+        "refresh_token_rotated": "Gia hạn phiên đăng nhập",
+        "refresh_token_reuse_detected": "Phát hiện dùng lại mã phiên",
+        "step_up_succeeded": "Xác nhận lại danh tính",
+        "step_up_failed_invalid_password": "Xác nhận lại thất bại: sai mật khẩu",
+        "step_up_failed_password_required": "Xác nhận lại thất bại: cần mật khẩu",
+        "step_up_rate_limited": "Từ chối xác nhận lại: quá nhiều lần thử",
+        "pat_created": "Tạo mã truy cập",
+        "pat_revoked": "Thu hồi mã truy cập",
+        "phone_changed": "Đổi số điện thoại",
+        "phone_change_reverted": "Hoàn tác đổi số điện thoại",
+        "logout": "Đăng xuất"
+      },
+      "workflow": {
+        "create": "Tạo quy trình"
+      },
+      "workflow_run": {
+        "start": "Bắt đầu lượt chạy"
+      },
+      "support_request": {
+        "create": "Mở yêu cầu hỗ trợ"
+      }
+    }
+  },
+  "validation": {
+    "emailRequired": "Hãy nhập email",
+    "emailInvalid": "Hãy nhập địa chỉ email hợp lệ",
+    "passwordMin": "Mật khẩu phải có ít nhất 8 ký tự",
+    "passwordMax": "Mật khẩu chỉ được tối đa 72 ký tự",
+    "nameRequired": "Hãy nhập tên"
+  }
+}

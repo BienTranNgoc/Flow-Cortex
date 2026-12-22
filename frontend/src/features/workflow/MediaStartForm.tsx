@@ -1,42 +1,75 @@
-import { ApiError } from '@flow-cortex/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { mediaFileProblem, NO_FILE, type FileProblem } from './startRunSchema';
+import { useTranslation } from 'react-i18next';
+import type { StartRunRequest } from '@flow-cortex/api-client';
+import { useTransitionNavigate } from '../../app/useTransitionNavigate';
+import { activeLocale } from '../../lib/i18n';
+import { CreditsRefusal } from '../credits/CreditsRefusal';
+import { invalidateBalance } from '../credits/useBalance';
+import { startProblem, type IncompleteWorkflow } from './startProblem';
+import { EMPTY_IMAGE_LIST, imageFileProblem } from './ad-video/adVideoUpload';
+import { IMAGE, mediaFileProblem, NO_FILE, type FileProblem } from './startRunSchema';
 import { createStartWithUpload, StartStageError, type StartPhase } from './startWithUpload';
 import { uploadFile } from './uploadFile';
 import { useCreateUploadMutation, useStartRunMutation } from './useWorkflows';
 
-const NEXT_ACTION = 'Try again later, or go back to the Workflows list.';
+type Failure =
+  | { kind: 'upload' }
+  | { kind: 'alert'; message: string }
+  | { kind: 'credits'; message: string; resend: StartRunRequest | null };
 
-type Failure = { kind: 'upload' } | { kind: 'alert'; message: string };
+/** A check made here (translated at render) or a field message the server wrote (shown as received). */
+type FieldProblem = { kind: 'check'; problem: FileProblem } | { kind: 'server'; message: string };
 
-function startButtonLabel(phase: StartPhase | null): string {
+const asCheck = (problem: FileProblem | null): FieldProblem | null =>
+  problem ? { kind: 'check', problem } : null;
+
+function startButtonLabel(phase: StartPhase | null, t: TFunction): string {
   if (phase?.kind === 'uploading') {
-    return `Uploading… ${phase.percent} %`;
+    return t('workflow.start.uploadingPercent', { percent: phase.percent });
   }
-  return phase?.kind === 'starting' ? 'Starting…' : 'Start run';
+  return phase?.kind === 'starting' ? t('workflow.start.starting') : t('workflow.start.button');
 }
 
 /**
- * Start form of a workflow whose first step works on an uploaded file. Pressing Start uploads the
- * picked file and then starts the run, as one sequence; Start stays focusable while it runs and a
- * press during it changes nothing.
+ * Start form of a workflow whose first step works on an uploaded file (one image in `image` mode).
+ * Pressing Start uploads the picked file and then starts the run, as one sequence; Start stays
+ * focusable while it runs and a press during it changes nothing. A refusal because a step is not
+ * configured goes to `onIncomplete`, which the page shows next to the pipeline.
  */
-export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>) {
-  const navigate = useNavigate();
+export function MediaStartForm({
+  workflowId,
+  disabled,
+  onIncomplete,
+  mode = 'media',
+}: Readonly<{
+  workflowId: string;
+  disabled: boolean;
+  onIncomplete: (problem: IncompleteWorkflow | null) => void;
+  mode?: 'media' | 'image';
+}>) {
+  const { t } = useTranslation();
+  const { go } = useTransitionNavigate();
+  const queryClient = useQueryClient();
   const createUpload = useCreateUploadMutation();
   const startRun = useStartRunMutation(workflowId);
+  const isImage = mode === 'image';
+  const fileProblem = isImage ? imageFileProblem : mediaFileProblem;
   const start = useMemo(
     () =>
-      createStartWithUpload({
-        requestUpload: createUpload.mutateAsync,
-        uploadFile,
-        startRun: startRun.mutateAsync,
-      }),
-    [createUpload.mutateAsync, startRun.mutateAsync],
+      createStartWithUpload(
+        {
+          requestUpload: createUpload.mutateAsync,
+          uploadFile,
+          startRun: startRun.mutateAsync,
+        },
+        mode,
+      ),
+    [createUpload.mutateAsync, startRun.mutateAsync, mode],
   );
   const [file, setFile] = useState<File | null>(null);
-  const [fieldProblem, setFieldProblem] = useState<FileProblem | null>(null);
+  const [fieldProblem, setFieldProblem] = useState<FieldProblem | null>(null);
   const [phase, setPhase] = useState<StartPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -56,7 +89,7 @@ export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>)
     const picked = event.target.files?.[0] ?? null;
     setFile(picked);
     setFailure(null);
-    setFieldProblem(picked ? mediaFileProblem(picked) : null);
+    setFieldProblem(picked ? asCheck(fileProblem(picked)) : null);
   };
 
   const showFailure = (error: unknown) => {
@@ -64,30 +97,54 @@ export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>)
       setFailure({ kind: 'upload' });
       return;
     }
-    const cause = error instanceof StartStageError ? error.cause : error;
-    const problem = cause instanceof ApiError ? cause.problem : undefined;
-    const fieldMessage =
-      problem?.errors?.uploadId ?? problem?.errors?.size ?? problem?.errors?.fileName;
-    if (fieldMessage) {
-      setFieldProblem({ message: fieldMessage });
-      return;
+    const stageError = error instanceof StartStageError ? error : null;
+    const problem = startProblem(stageError ? stageError.cause : error, undefined, t, activeLocale());
+    if (problem.kind === 'field') {
+      setFieldProblem({ kind: 'server', message: problem.message });
+    } else if (problem.kind === 'incomplete') {
+      onIncomplete(problem);
+    } else if (problem.kind === 'credits') {
+      const refused = problem.canRunAnyway ? stageError?.request : undefined;
+      setFailure({
+        kind: 'credits',
+        message: problem.message,
+        resend: refused ? { ...refused, acknowledgeCost: true } : null,
+      });
+    } else {
+      setFailure({ kind: 'alert', message: problem.message });
     }
-    setFailure({ kind: 'alert', message: problem?.detail ?? 'Could not start the run.' });
   };
 
-  const run = async (picked: File) => {
-    setFailure(null);
-    setFieldProblem(null);
+  const settle = async (started: Promise<string | null>) => {
     try {
-      const runId = await start(picked, setPhase);
+      const runId = await started;
       // `null`: this press came while a start was already running, which owns the form state.
-      if (runId !== null && mounted.current) {
-        navigate(`/workflows/${workflowId}/runs/${runId}`);
+      if (runId !== null) {
+        void invalidateBalance(queryClient);
+        if (mounted.current) {
+          go(`/workflows/${workflowId}/runs/${runId}`);
+        }
       }
     } catch (error) {
       setPhase(null);
       showFailure(error);
     }
+  };
+
+  const clearProblems = () => {
+    setFailure(null);
+    setFieldProblem(null);
+    onIncomplete(null);
+  };
+
+  const run = (picked: File) => {
+    clearProblems();
+    return settle(start(picked, setPhase));
+  };
+
+  const runAnyway = (request: StartRunRequest) => {
+    clearProblems();
+    return settle(start.resend(request, setPhase));
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -96,22 +153,32 @@ export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>)
       return;
     }
     if (!file) {
-      setFieldProblem(NO_FILE);
+      setFieldProblem(asCheck(isImage ? EMPTY_IMAGE_LIST : NO_FILE));
       return;
     }
-    if (mediaFileProblem(file)) {
+    if (fileProblem(file)) {
       return;
     }
     void run(file);
   };
 
+  const resend = failure?.kind === 'credits' ? failure.resend : null;
+
   return (
-    <form onSubmit={onSubmit} noValidate aria-label="Start run" className="media-start-form">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      aria-label={t('workflow.start.formLabel')}
+      className="media-start-form"
+    >
       <div className="field">
-        <label htmlFor="run-file">Media file</label>
+        <label htmlFor="run-file">
+          {t(isImage ? 'workflow.start.imageLabel' : 'workflow.start.mediaFile')}
+        </label>
         <input
           id="run-file"
           type="file"
+          accept={isImage ? IMAGE.extensions.map((extension) => `.${extension}`).join(',') : undefined}
           required
           onChange={onPick}
           aria-invalid={fieldProblem ? true : undefined}
@@ -119,8 +186,11 @@ export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>)
         />
         {fieldProblem && (
           <div id="run-file-problem" className="field-error" role="alert">
-            <p>{fieldProblem.message}</p>
-            {fieldProblem.nextAction && <p>{fieldProblem.nextAction}</p>}
+            <p>
+              {fieldProblem.kind === 'server'
+                ? fieldProblem.message
+                : t(fieldProblem.problem.messageKey, fieldProblem.problem.values ?? {})}
+            </p>
           </div>
         )}
       </div>
@@ -129,25 +199,37 @@ export function MediaStartForm({ workflowId }: Readonly<{ workflowId: string }>)
           className="upload-progress"
           max={100}
           value={phase.kind === 'uploading' ? phase.percent : 100}
-          aria-label="Upload progress"
+          aria-label={t('workflow.start.uploadProgress')}
         />
       )}
       {failure?.kind === 'upload' && (
         <div role="alert">
-          <p>The upload didn&apos;t finish. Try again.</p>
+          <p>{t('workflow.start.uploadUnfinished')}</p>
           <button type="button" onClick={() => file && void run(file)}>
-            Retry
+            {t('workflow.start.retry')}
           </button>
         </div>
       )}
       {failure?.kind === 'alert' && (
         <div role="alert">
           <p>{failure.message}</p>
-          <p>{NEXT_ACTION}</p>
+          <p>{t('workflow.start.nextActionLater')}</p>
         </div>
       )}
-      <button type="submit" aria-busy={phase !== null}>
-        {startButtonLabel(phase)}
+      {failure?.kind === 'credits' && (
+        <CreditsRefusal
+          message={failure.message}
+          busy={phase !== null}
+          onRunAnyway={resend ? () => void runAnyway(resend) : undefined}
+        />
+      )}
+      <button
+        type="submit"
+        className="cortex-btn cortex-btn--primary"
+        aria-busy={phase !== null}
+        disabled={disabled}
+      >
+        {startButtonLabel(phase, t)}
       </button>
     </form>
   );

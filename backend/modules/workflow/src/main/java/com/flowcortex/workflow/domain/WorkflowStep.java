@@ -10,9 +10,9 @@ import org.hibernate.type.SqlTypes;
 
 /**
  * One ordered step in a {@link Workflow} definition. {@code inputRef}, when set, is the raw
- * {@code {step:K.field}} reference resolved at run time; {@code null} defaults to the previous
- * step's output (or, for step 1, the run's input). {@code config} is reserved for a future step
- * type's settings — the MVP types ({@code echo}/{@code fail}) need none.
+ * {@code {step:K}} or {@code {step:K.field}} reference resolved at run time; {@code null} defaults to the previous
+ * step's output (or, for step 1, the run's input). {@code config} is the step type's settings as
+ * JSON, {@code null} when it needs none; a remote step's config may declare its job inputs.
  */
 @Entity
 @Table(name = "workflow_step")
@@ -46,11 +46,24 @@ public class WorkflowStep {
     }
 
     public WorkflowStep(UUID id, UUID workflowId, short stepOrder, String name, String type, String inputRef) {
+        this(id, workflowId, stepOrder, name, type, inputRef, null);
+    }
+
+    public WorkflowStep(UUID id, UUID workflowId, short stepOrder, String name, String type, String inputRef,
+            String config) {
         this.id = id;
         this.workflowId = workflowId;
         this.stepOrder = stepOrder;
         this.name = name;
         this.type = type;
+        this.inputRef = inputRef;
+        this.config = config;
+    }
+
+    /** Replaces the three editable fields; the type and position of a step never change. */
+    public void edit(String name, String config, String inputRef) {
+        this.name = name;
+        this.config = config;
         this.inputRef = inputRef;
     }
 
