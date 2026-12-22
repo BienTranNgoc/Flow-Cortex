@@ -3158,6 +3158,47 @@ export interface RefundRequestView {
   rejectionReason: string | null;
 }
 
+export type TestPaymentRequestChoice =
+  (typeof TestPaymentRequestChoice)[keyof typeof TestPaymentRequestChoice];
+
+export const TestPaymentRequestChoice = {
+  PAY: 'PAY',
+  FAIL: 'FAIL',
+  CANCEL: 'CANCEL',
+} as const;
+
+export interface TestPaymentRequest {
+  choice: TestPaymentRequestChoice;
+}
+
+export type CheckoutOrderResponseState =
+  (typeof CheckoutOrderResponseState)[keyof typeof CheckoutOrderResponseState];
+
+export const CheckoutOrderResponseState = {
+  WAITING: 'WAITING',
+  PAID: 'PAID',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
+  REFUNDED: 'REFUNDED',
+} as const;
+
+export interface CheckoutOrderResponse {
+  transactionId: string;
+  orderRef: string;
+  packageId: string;
+  description: string;
+  amountVnd: number;
+  credits: number;
+  state: CheckoutOrderResponseState;
+  credited: boolean;
+  testPayment: boolean;
+  /** @nullable */
+  payUrl: string | null;
+  openedAt: string;
+  expiresAt: string;
+}
+
 export type BillingProfileRequestType =
   (typeof BillingProfileRequestType)[keyof typeof BillingProfileRequestType];
 
@@ -3215,6 +3256,11 @@ export interface BillingProfileResponse {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TopupCheckoutRequest {
+  packageId: string;
+  idempotencyKey: string;
 }
 
 export interface StepUpProofRequest {
@@ -5655,6 +5701,8 @@ export interface FeaturesResponse {
   chat: boolean;
   drive: boolean;
   schedules: boolean;
+  checkout: boolean;
+  testPayments: boolean;
 }
 
 export interface EntityKindCounts {
@@ -5853,6 +5901,8 @@ export const CreditLedgerItemType = {
   CHARGE: 'CHARGE',
   REFUND: 'REFUND',
   ADJUSTMENT: 'ADJUSTMENT',
+  PURCHASE: 'PURCHASE',
+  REVERSAL: 'REVERSAL',
 } as const;
 
 export interface CreditLedgerItem {
@@ -6735,6 +6785,8 @@ export const MemberCreditLedgerItemType = {
   CHARGE: 'CHARGE',
   REFUND: 'REFUND',
   ADJUSTMENT: 'ADJUSTMENT',
+  PURCHASE: 'PURCHASE',
+  REVERSAL: 'REVERSAL',
 } as const;
 
 export interface MemberCreditLedgerItem {
@@ -8120,6 +8172,8 @@ export const ListCreditLedgerType = {
   CHARGE: 'CHARGE',
   REFUND: 'REFUND',
   ADJUSTMENT: 'ADJUSTMENT',
+  PURCHASE: 'PURCHASE',
+  REVERSAL: 'REVERSAL',
 } as const;
 
 export type ListContentDocumentHistoryParams = {
@@ -8486,6 +8540,8 @@ export const ListMemberCreditLedgerType = {
   CHARGE: 'CHARGE',
   REFUND: 'REFUND',
   ADJUSTMENT: 'ADJUSTMENT',
+  PURCHASE: 'PURCHASE',
+  REVERSAL: 'REVERSAL',
 } as const;
 
 export type ListAdminSupportRequestsParams = {
@@ -19031,6 +19087,78 @@ export const cancelRefundRequest = async (
   });
 };
 
+export type answerTestPaymentResponse200 = {
+  data: CheckoutOrderResponse;
+  status: 200;
+};
+
+export type answerTestPaymentResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type answerTestPaymentResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type answerTestPaymentResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type answerTestPaymentResponseSuccess = answerTestPaymentResponse200 & {
+  headers: Headers;
+};
+export type answerTestPaymentResponseError = (
+  answerTestPaymentResponse401 | answerTestPaymentResponse404 | answerTestPaymentResponse409
+) & {
+  headers: Headers;
+};
+
+export type answerTestPaymentResponse =
+  answerTestPaymentResponseSuccess | answerTestPaymentResponseError;
+
+export const getAnswerTestPaymentUrl = (orderRef: string) => {
+  return `/api/v1/billing/test-gateway/orders/${orderRef}/answer`;
+};
+
+/**
+ * No real money moves. The first answer to an order counts; the order changes a few seconds later, once the answer is applied.
+ * @summary Pay, fail or cancel an order at the test gateway
+ */
+export const answerTestPayment = async (
+  orderRef: string,
+  testPaymentRequest: TestPaymentRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<answerTestPaymentResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<answerTestPaymentResponse>(getAnswerTestPaymentUrl(orderRef), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(testPaymentRequest),
+  });
+};
+
 export type listBillingProfilesResponse200 = {
   data: BillingProfileResponse[];
   status: 200;
@@ -19210,6 +19338,103 @@ export const recordPaymentJourneyEvent = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(recordPaymentJourneyEventBody),
+  });
+};
+
+export type openTopupCheckoutResponse200 = {
+  data: CheckoutOrderResponse;
+  status: 200;
+};
+
+export type openTopupCheckoutResponse400 = {
+  data: ProblemDetail;
+  status: 400;
+};
+
+export type openTopupCheckoutResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type openTopupCheckoutResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type openTopupCheckoutResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type openTopupCheckoutResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type openTopupCheckoutResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type openTopupCheckoutResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type openTopupCheckoutResponseSuccess = openTopupCheckoutResponse200 & {
+  headers: Headers;
+};
+export type openTopupCheckoutResponseError = (
+  | openTopupCheckoutResponse400
+  | openTopupCheckoutResponse401
+  | openTopupCheckoutResponse403
+  | openTopupCheckoutResponse404
+  | openTopupCheckoutResponse409
+  | openTopupCheckoutResponse429
+  | openTopupCheckoutResponse503
+) & {
+  headers: Headers;
+};
+
+export type openTopupCheckoutResponse =
+  openTopupCheckoutResponseSuccess | openTopupCheckoutResponseError;
+
+export const getOpenTopupCheckoutUrl = () => {
+  return `/api/v1/billing/checkout/topups`;
+};
+
+/**
+ * A repeated key answers the order it opened. With a new key, the member's order of the same package that still waits for a payment is continued.
+ * @summary Open or continue the order of a top-up package
+ */
+export const openTopupCheckout = async (
+  topupCheckoutRequest: TopupCheckoutRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openTopupCheckoutResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<openTopupCheckoutResponse>(getOpenTopupCheckoutUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(topupCheckoutRequest),
   });
 };
 
@@ -29240,6 +29465,51 @@ export const listBillingPlans = async (
   options?: Parameters<typeof customFetch>[1],
 ): Promise<listBillingPlansResponse> => {
   return customFetch<listBillingPlansResponse>(getListBillingPlansUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export type getCheckoutOrderResponse200 = {
+  data: CheckoutOrderResponse;
+  status: 200;
+};
+
+export type getCheckoutOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getCheckoutOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getCheckoutOrderResponseSuccess = getCheckoutOrderResponse200 & {
+  headers: Headers;
+};
+export type getCheckoutOrderResponseError = (
+  getCheckoutOrderResponse401 | getCheckoutOrderResponse404
+) & {
+  headers: Headers;
+};
+
+export type getCheckoutOrderResponse =
+  getCheckoutOrderResponseSuccess | getCheckoutOrderResponseError;
+
+export const getGetCheckoutOrderUrl = (orderRef: string) => {
+  return `/api/v1/billing/checkout/orders/${orderRef}`;
+};
+
+/**
+ * The only source a result page may trust. It answers while checkout is off too.
+ * @summary Read where one of the member's orders stands
+ */
+export const getCheckoutOrder = async (
+  orderRef: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getCheckoutOrderResponse> => {
+  return customFetch<getCheckoutOrderResponse>(getGetCheckoutOrderUrl(orderRef), {
     ...options,
     method: 'GET',
   });

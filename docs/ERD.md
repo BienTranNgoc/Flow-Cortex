@@ -759,8 +759,8 @@ erDiagram
     uuid run_id "NULL cho các debit không thuộc workflow run"
     uuid run_step_id "NULL cho các debit không thuộc workflow step"
     smallint attempt "DEFAULT 1, CHECK >= 1"
-    varchar kind "grant | debit | refund | adjustment"
-    bigint amount "CHECK > 0; riêng adjustment có dấu, âm là trừ"
+    varchar kind "grant | debit | refund | adjustment | purchase | reversal"
+    bigint amount "CHECK > 0; adjustment có dấu, âm là trừ; reversal luôn âm"
     varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
     uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
     uuid scope_id "phạm vi phụ tùy chọn (vd bot_id), no FK"
@@ -804,6 +804,39 @@ erDiagram
 
 Bản ghi này, số dư của `credit_wallet` và dòng `adjustment` trong `credit_ledger` được ghi trong một giao dịch. Xem
 [Sổ credit và điều chỉnh credit](features/credits/README.md).
+
+## Nạp credit (`V2026.12.23.610`, `V2026.12.23.611`)
+
+```mermaid
+erDiagram
+  payment_transaction ||--o| payment_checkout_order : "transaction_id"
+  payment_transaction ||--o{ credit_ledger : "source_id (no FK)"
+  payment_transaction ||--o| credit_purchase_reversal : "payment_id (no FK)"
+
+  payment_checkout_order {
+    uuid transaction_id PK "FK payment_transaction"
+    uuid user_id "no FK; UNIQUE cùng idempotency_key"
+    text item_ref "gói credit; UNIQUE cùng user_id khi closed_at IS NULL"
+    uuid idempotency_key
+    bigint credits "CHECK > 0; số credit chốt lúc mở đơn"
+    text pay_url "tối đa 2048 ký tự"
+    timestamptz expires_at "CHECK > created_at"
+    timestamptz closed_at "NULL khi đơn còn được dùng tiếp"
+    text fulfilled_status "trạng thái thanh toán đã được phản ánh vào ví"
+    timestamptz created_at
+  }
+  credit_purchase_reversal {
+    uuid payment_id PK "no FK"
+    uuid user_id "no FK"
+    bigint credits "CHECK > 0; bằng taken cộng shortfall"
+    bigint taken "đã thu hồi, tối đa bằng số dư"
+    bigint shortfall "phần không còn để thu hồi; partial INDEX khi > 0"
+    timestamptz created_at
+  }
+```
+
+Mỗi thanh toán có tối đa một dòng `purchase` và một dòng `reversal` trong `credit_ledger` nhờ chỉ mục duy nhất trên
+`(source_id, kind)`. Dòng sổ cái và số dư ví được ghi trong một giao dịch. Xem [Nạp credit](features/credit-topup/README.md).
 
 ## Teammate core (`V2026.12.12.200`)
 

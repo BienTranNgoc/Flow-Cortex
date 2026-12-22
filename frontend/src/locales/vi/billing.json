@@ -100,6 +100,75 @@
     "lede": "Theo dõi lịch sử nạp Credit, trạng thái giao dịch và hồ sơ xuất hóa đơn.",
     "navigation": "Các mục thanh toán"
   },
+  "topup": {
+    "title": "Nạp Credit",
+    "listLabel": "Các gói Credit",
+    "buy": "Mua gói này",
+    "buyNamed": "Mua gói {{name}}",
+    "opening": "Đang mở đơn hàng…",
+    "empty": "Hiện chưa có gói Credit nào được bán.",
+    "turnedOff": "Tính năng nạp Credit đang tắt.",
+    "loadError": "Không thể tải các gói Credit.",
+    "openError": "Không thể mở đơn hàng. Vui lòng thử lại.",
+    "retry": "Thử lại"
+  },
+  "checkout": {
+    "credits": "{{amount}} Credit",
+    "testNotice": "Thanh toán thử, không có tiền thật.",
+    "loadError": "Không thể tải đơn hàng này.",
+    "notFound": "Không tìm thấy đơn hàng này.",
+    "back": "Về trang Nạp Credit",
+    "fact": {
+      "credits": "Số Credit",
+      "amount": "Số tiền",
+      "orderRef": "Mã đơn hàng"
+    }
+  },
+  "testGateway": {
+    "title": "Cổng thanh toán thử",
+    "orderLabel": "Đơn hàng cần thanh toán",
+    "pay": "Thanh toán",
+    "fail": "Thanh toán lỗi",
+    "cancel": "Hủy thanh toán",
+    "sending": "Đang gửi…",
+    "error": "Không gửi được lựa chọn của bạn. Vui lòng thử lại."
+  },
+  "result": {
+    "title": "Kết quả nạp Credit",
+    "next": "Bước tiếp theo",
+    "pay": "Mở trang thanh toán",
+    "again": "Nạp lại",
+    "payment": "Xem khoản thanh toán",
+    "ledger": "Xem sổ Credit",
+    "WAITING": {
+      "title": "Đang chờ thanh toán",
+      "text": "Trang này tự cập nhật khi cổng thanh toán xác nhận."
+    },
+    "CREDITING": {
+      "title": "Đã thanh toán, đang cộng Credit",
+      "text": "Chúng tôi đã nhận thanh toán. Credit sẽ có trong ví sau ít phút."
+    },
+    "PAID": {
+      "title": "Nạp Credit thành công",
+      "text": "Credit đã được cộng vào ví của bạn."
+    },
+    "FAILED": {
+      "title": "Thanh toán thất bại",
+      "text": "Không có Credit nào được cộng. Bạn có thể nạp lại."
+    },
+    "CANCELLED": {
+      "title": "Đã hủy thanh toán",
+      "text": "Bạn đã hủy đơn hàng này nên không có Credit nào được cộng."
+    },
+    "EXPIRED": {
+      "title": "Đơn hàng đã hết hạn",
+      "text": "Đơn hàng không được thanh toán đúng hạn. Hãy mở đơn hàng mới."
+    },
+    "REFUNDED": {
+      "title": "Đã hoàn tiền",
+      "text": "Khoản thanh toán này đã được hoàn lại và Credit của đơn hàng được thu hồi."
+    }
+  },
   "history": {
     "visibleCount": "Hiển thị {{shown}} / {{total}} giao dịch",
     "title": "Lịch sử thanh toán",

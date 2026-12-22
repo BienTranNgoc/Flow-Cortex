@@ -44,6 +44,14 @@
     "schedules": {
       "label": "Lịch chạy",
       "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
+    },
+    "checkout": {
+      "label": "Nạp credit",
+      "help": "Thành viên có thể mua gói credit tại trang Nạp credit."
+    },
+    "testPayments": {
+      "label": "Cổng thanh toán thử",
+      "help": "Đơn hàng được thanh toán thử, không có tiền thật. Không thể bật ở môi trường production."
     }
   }
 }

@@ -1,0 +1,19 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+actor "Tác vụ đối soát" as Job
+rectangle "Nạp credit" {
+  usecase "UC-TOPUP-01\nNạp credit" as Topup
+  usecase "UC-TOPUP-02\nTrả lời tại cổng thử" as Answer
+  usecase "Xem kết quả" as Result
+  usecase "Cộng credit một lần" as Credit
+}
+Member -- Topup
+Member -- Answer
+Job -- Credit
+Topup ..> Answer : <<include>>
+Topup ..> Result : <<include>>
+Answer ..> Credit : <<include>>
+@enduml

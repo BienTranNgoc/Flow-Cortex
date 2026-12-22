@@ -64,7 +64,9 @@
     "GIFT": "Gift",
     "CHARGE": "Charge",
     "REFUND": "Refund",
-    "ADJUSTMENT": "Adjustment"
+    "ADJUSTMENT": "Adjustment",
+    "PURCHASE": "Top-up",
+    "REVERSAL": "Taken back after a refund"
   },
   "ledger": {
     "title": "Credit ledger",

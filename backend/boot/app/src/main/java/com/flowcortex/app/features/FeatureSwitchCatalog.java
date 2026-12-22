@@ -49,7 +49,9 @@ class FeatureSwitchCatalog implements SmartInitializingSingleton {
                 environmentOnly("onboarding", environment, "flowcortex.onboarding.enabled", false),
                 environmentOnly("chat", environment, "flowcortex.chat.enabled", false),
                 environmentOnly("drive", environment, "flowcortex.spaces.enabled", false),
-                environmentOnly("schedules", environment, "flowcortex.workflow.schedules.enabled", false));
+                environmentOnly("schedules", environment, "flowcortex.workflow.schedules.enabled", false),
+                environmentOnly("checkout", environment, "flowcortex.billing.checkout.enabled", false),
+                environmentOnly("testPayments", environment, "flowcortex.billing.test-gateway.enabled", false));
     }
 
     @Override

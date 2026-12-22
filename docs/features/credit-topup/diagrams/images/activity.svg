@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-diagram-type="ACTIVITY" height="1267px" style="width:764px;height:1267px;background:#FFFFFF;" version="1.1" viewBox="0 0 764 1267" width="764px">
+<defs>
+<marker id="arrow" markerHeight="10" markerUnits="userSpaceOnUse" markerWidth="10" orient="auto" refX="10" refY="4" viewBox="0 0 10 8"><path d="M0,0 L10,4 L0,8 L4,4 z" fill="#181818"/></marker>
+<style>.b{fill:#F1F1F1;stroke:#181818;stroke-width:.5}.l{fill:none;stroke:#181818}.a{fill:none;stroke:#181818;marker-end:url(#arrow)}.s{stroke:#000;stroke-width:1.5}.d{fill:#222}.o{fill:none;stroke:#222}text{font-family:Arial;font-size:12px}.c{font-size:11px}.h{font-size:18px}</style>
+</defs>
+<path class="s" d="M15,13.8V1255.9M208.2,13.8V1255.9M554.8,13.8V1255.9M745.3,13.8V1255.9"/>
+<text class="h" x="65" y="33">Thành viên</text>
+<text class="h" x="342" y="33">Hệ thống</text>
+<text class="h" x="610.6" y="33">Cổng thử</text>
+<circle class="d" cx="112.6" cy="53.3" r="10"/>
+<path class="a" d="M112.6,63.3V83.3"/>
+<rect class="b" height="36.3" rx="12.5" width="105.9" x="59.6" y="83.3"/>
+<text x="69.6" y="106.1">Chọn gói credit</text>
+<path class="a" d="M112.6,119.6V124.6H362.8V139.6"/>
+<path class="b" d="M309,139.6H416.7L428.7,151.6L416.7,163.6H309L297,151.6z"/>
+<text class="c" x="309" y="155.9">Nạp credit đang bật?</text>
+<text class="c" x="366.8" y="175.4">Không</text>
+<path class="a" d="M362.8,163.6V189.1"/>
+<rect class="b" height="36.3" rx="12.5" width="62.1" x="331.8" y="189.1"/>
+<text x="341.8" y="212">Trả 503</text>
+<path class="a" d="M362.8,225.5V252.8"/>
+<circle class="o" cx="362.8" cy="263.8" r="11"/><circle class="d" cx="362.8" cy="263.8" r="6"/>
+<path class="a" d="M428.7,151.6H440.7V296.8H362.8V316.8"/>
+<path class="b" d="M301.3,316.8H424.4L436.4,331.8L424.4,346.8H301.3L289.3,331.8z"/>
+<text class="c" x="301.3" y="328.6">Có đơn chờ của gói này,</text>
+<text class="c" x="301.3" y="343.5">giá không đổi?</text>
+<text class="c" x="275.6" y="328.6">Có</text>
+<text class="c" x="436.4" y="328.6">Không</text>
+<path class="a" d="M289.3,331.8H273.7V356.8"/>
+<path class="a" d="M436.4,331.8H452V356.8"/>
+<rect class="b" height="36.3" rx="12.5" width="118.8" x="214.3" y="356.8"/>
+<text x="224.3" y="379.6">Dùng tiếp đơn đó</text>
+<rect class="b" height="36.3" rx="12.5" width="197.7" x="353.1" y="356.8"/>
+<text x="363.1" y="379.6">Mở đơn với giá trong danh mục</text>
+<path class="a" d="M273.7,393.1V411.1H350.8"/>
+<path class="a" d="M452,393.1V411.1H374.8"/>
+<path class="b" d="M362.8,399.1L374.8,411.1L362.8,423.1L350.8,411.1z"/>
+<path class="a" d="M362.8,423.1V428.1H112.6V443.1"/>
+<rect class="b" height="52.7" rx="12.5" width="183.2" x="21" y="443.1"/>
+<text x="31" y="465.9">Thanh toán, báo lỗi hoặc hủy</text>
+<text x="31" y="482.3">tại cổng thử</text>
+<path class="a" d="M112.6,495.8V500.8H651V515.8"/>
+<rect class="b" height="52.7" rx="12.5" width="180.5" x="560.8" y="515.8"/>
+<text x="570.8" y="538.6">Ký câu trả lời,</text>
+<text x="570.8" y="555">gửi vào hộp nhận thông báo</text>
+<path class="a" d="M651,568.5V573.5H362.8V588.5"/>
+<path class="b" d="M285,588.5H440.7L452.7,600.5L440.7,612.5H285L273,600.5z"/>
+<text class="c" x="285" y="604.7">Đúng chữ ký, mã đơn, số tiền?</text>
+<text class="c" x="366.8" y="624.2">Không</text>
+<path class="a" d="M362.8,612.5V638"/>
+<rect class="b" height="36.3" rx="12.5" width="149.8" x="287.9" y="638"/>
+<text x="297.9" y="660.8">Từ chối, đơn không đổi</text>
+<path class="a" d="M362.8,674.3V701.6"/>
+<circle class="o" cx="362.8" cy="712.6" r="11"/><circle class="d" cx="362.8" cy="712.6" r="6"/>
+<path class="a" d="M452.7,600.5H464.7V745.6H362.8V765.6"/>
+<rect class="b" height="52.7" rx="12.5" width="166.4" x="279.6" y="765.6"/>
+<text x="289.6" y="788.5">Ghi trạng thái thanh toán,</text>
+<text x="289.6" y="804.8">lưu sự kiện</text>
+<path class="a" d="M362.8,818.3V838.3"/>
+<path class="b" d="M323.4,838.3H402.2L414.2,850.3L402.2,862.3H323.4L311.4,850.3z"/>
+<text class="c" x="323.4" y="854.6">Đã thanh toán?</text>
+<text class="c" x="366.8" y="874.1">Không</text>
+<path class="a" d="M362.8,862.3V875.1H112.6V887.8"/>
+<rect class="b" height="52.7" rx="12.5" width="163.1" x="31" y="887.8"/>
+<text x="41" y="910.7">Thấy đơn thất bại, đã hủy</text>
+<text x="41" y="927">hoặc hết hạn</text>
+<path class="a" d="M112.6,940.5V960.5"/>
+<circle class="o" cx="112.6" cy="971.5" r="11"/><circle class="d" cx="112.6" cy="971.5" r="6"/>
+<path class="a" d="M414.2,850.3H454.4V1004.5H362.8V1024.5"/>
+<path class="b" d="M281.8,1024.5H443.8L455.8,1036.5L443.8,1048.5H281.8L269.8,1036.5z"/>
+<text class="c" x="281.8" y="1040.8">Thanh toán này đã cộng credit?</text>
+<text class="c" x="253.5" y="1033.3">Rồi</text>
+<text class="c" x="455.8" y="1033.3">Chưa</text>
+<path class="a" d="M269.8,1036.5H259.8V1058.5"/>
+<path class="a" d="M455.8,1036.5H465.8V1058.5"/>
+<rect class="b" height="36.3" rx="12.5" width="91.4" x="214.2" y="1058.5"/>
+<text x="224.2" y="1081.3">Không đổi gì</text>
+<rect class="b" height="52.7" rx="12.5" width="133.7" x="399" y="1058.5"/>
+<text x="409" y="1081.3">Cộng ví và ghi sổ cái</text>
+<text x="409" y="1097.7">trong một giao dịch</text>
+<path class="a" d="M259.8,1094.9V1129.2H350.8"/>
+<path class="a" d="M465.8,1111.2V1129.2H374.8"/>
+<path class="b" d="M362.8,1117.2L374.8,1129.2L362.8,1141.2L350.8,1129.2z"/>
+<path class="a" d="M362.8,1141.2V1146.2H112.6V1161.2"/>
+<rect class="b" height="52.7" rx="12.5" width="132.3" x="46.4" y="1161.2"/>
+<text x="56.4" y="1184">Thấy credit trong ví,</text>
+<text x="56.4" y="1200.4">lịch sử và sổ credit</text>
+<path class="a" d="M112.6,1213.9V1233.9"/>
+<circle class="o" cx="112.6" cy="1244.9" r="11"/><circle class="d" cx="112.6" cy="1244.9" r="6"/>
+</svg>

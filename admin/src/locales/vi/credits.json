@@ -64,7 +64,9 @@
     "GIFT": "Quà tặng",
     "CHARGE": "Trừ phí",
     "REFUND": "Hoàn lại",
-    "ADJUSTMENT": "Điều chỉnh"
+    "ADJUSTMENT": "Điều chỉnh",
+    "PURCHASE": "Nạp credit",
+    "REVERSAL": "Thu hồi do hoàn tiền"
   },
   "ledger": {
     "title": "Sổ credit",

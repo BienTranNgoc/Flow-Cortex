@@ -31,10 +31,10 @@ public class CreditLedgerPages {
         private final String parameter;
         private final transient LocalizedMessage reason;
 
-        InvalidQueryException(String parameter, String messageKey) {
+        InvalidQueryException(String parameter, LocalizedMessage reason) {
             super("Invalid ledger query parameter " + parameter);
             this.parameter = parameter;
-            this.reason = new LocalizedMessage(messageKey);
+            this.reason = reason;
         }
 
         public String parameter() {
@@ -46,17 +46,25 @@ public class CreditLedgerPages {
         }
     }
 
+    private static final Instant EARLIEST = Instant.parse("0001-01-01T00:00:00Z");
+    private static final Instant LATEST = Instant.parse("9999-12-31T23:59:59Z");
+
     private final CreditLedgerReader reader;
 
     CreditLedgerPages(CreditLedgerReader reader) {
         this.reader = reader;
     }
 
-    /** @throws InvalidQueryException for a malformed cursor or a period that does not start before it ends */
+    /**
+     * @throws InvalidQueryException for a malformed cursor, a time outside the years 1 to 9999 or a period that
+     *         does not start before it ends
+     */
     @Transactional(readOnly = true)
     public Page page(UUID userId, Query query) {
+        requireStorable("from", query.from());
+        requireStorable("to", query.to());
         if (query.from() != null && query.to() != null && !query.from().isBefore(query.to())) {
-            throw new InvalidQueryException("from", "credits.ledger.range");
+            throw new InvalidQueryException("from", new LocalizedMessage("credits.ledger.range"));
         }
         List<LedgerLine> lines = reader.page(userId, query.type(), query.from(), query.to(), decode(query.cursor()),
                 query.limit() + 1);
@@ -69,6 +77,12 @@ public class CreditLedgerPages {
                 new ActivityCursor(last.createdAt(), CreditLedgerReader.CURSOR_SOURCE, last.id()).encode());
     }
 
+    private static void requireStorable(String parameter, Instant at) {
+        if (at != null && (at.isBefore(EARLIEST) || at.isAfter(LATEST))) {
+            throw new InvalidQueryException(parameter, new LocalizedMessage("credits.ledger.time"));
+        }
+    }
+
     private static ActivityCursor decode(String cursor) {
         if (cursor == null) {
             return null;
@@ -76,7 +90,7 @@ public class CreditLedgerPages {
         try {
             return ActivityCursor.decode(cursor);
         } catch (IllegalArgumentException malformed) {
-            throw new InvalidQueryException("cursor", "credits.ledger.cursor");
+            throw new InvalidQueryException("cursor", new LocalizedMessage("credits.ledger.cursor"));
         }
     }
 }

@@ -3,6 +3,7 @@ package com.flowcortex.credit.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.credit.application.CreditLedgerPages.InvalidQueryException;
@@ -57,7 +58,22 @@ class CreditLedgerPagesTest {
     }
 
     @Test
+    void aTimeThePlatformCannotStoreNamesItsParameterAndIsNeverRead() {
+        for (Instant unstorable : List.of(Instant.MIN, Instant.MAX, Instant.parse("-9999-01-01T00:00:00Z"))) {
+            assertThatThrownBy(() -> pages.page(userId, new Query(null, unstorable, null, null, 1)))
+                    .isInstanceOf(InvalidQueryException.class)
+                    .extracting(e -> ((InvalidQueryException) e).parameter()).isEqualTo("from");
+            assertThatThrownBy(() -> pages.page(userId, new Query(null, null, unstorable, null, 1)))
+                    .isInstanceOf(InvalidQueryException.class)
+                    .extracting(e -> ((InvalidQueryException) e).parameter()).isEqualTo("to");
+        }
+        verifyNoInteractions(reader);
+    }
+
+    @Test
     void onlyAChargeIsShownNegatedAndEveryStoredKindHasAType() {
+        assertThat(LedgerEntryType.ofKind("purchase").signed(7)).isEqualTo(7);
+        assertThat(LedgerEntryType.ofKind("reversal").signed(-7)).isEqualTo(-7);
         assertThat(LedgerEntryType.ofKind("debit").signed(7)).isEqualTo(-7);
         assertThat(LedgerEntryType.ofKind("grant").signed(7)).isEqualTo(7);
         assertThat(LedgerEntryType.ofKind("refund").signed(7)).isEqualTo(7);

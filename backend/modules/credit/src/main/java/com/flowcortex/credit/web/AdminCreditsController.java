@@ -8,9 +8,12 @@ import com.flowcortex.credit.domain.LedgerEntryType;
 import com.flowcortex.credit.domain.LedgerLine;
 import com.flowcortex.shared.security.authz.Permission;
 import com.flowcortex.shared.security.authz.RequirePermission;
+import com.flowcortex.shared.web.LocalizedMessage;
+import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.shared.web.audit.AdminAudit;
 import com.flowcortex.user.api.UserDirectory;
 import com.flowcortex.user.api.UserService;
+import com.flowcortex.user.api.UserView;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -105,7 +108,8 @@ class AdminCreditsController {
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422",
-            description = "CREDIT_ADJUSTMENT_AMOUNT or CREDIT_ADJUSTMENT_BELOW_ZERO (errors.amount)",
+            description = "CREDIT_ADJUSTMENT_AMOUNT or CREDIT_ADJUSTMENT_BELOW_ZERO (errors.amount), or"
+                    + " CREDIT_ADJUSTMENT_UNCONFIRMED",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class)))
     @AdminAudit(value = "user.adjust_credit", resourceParam = "userId",
@@ -115,18 +119,25 @@ class AdminCreditsController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     CreditAdjustmentResult adjust(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId,
             @Valid @RequestBody CreditAdjustmentRequest body) {
-        CreditAdjustment done = adjustments.adjust(requireVisible(jwt, userId), userId, body.amount(), body.reason(),
-                body.idempotencyKey(), body.stepUpProof());
+        requireConfirmed(requireVisible(jwt, userId));
+        CreditAdjustment done = adjustments.adjust(UUID.fromString(jwt.getSubject()), userId, body.amount(),
+                body.reason(), body.idempotencyKey(), body.stepUpProof());
         return new CreditAdjustmentResult(done.id(), done.amount(), creditAccounts.balance(userId),
                 done.createdAt());
     }
 
-    /** Answers the caller's id; an account outside the caller's owner scope is a 404, as on the users routes. */
-    private UUID requireVisible(Jwt jwt, UUID userId) {
+    /** An account outside the caller's owner scope is a 404, as on the users routes. */
+    private UserView requireVisible(Jwt jwt, UUID userId) {
         CreditsController.requireEnabled(creditAccounts);
-        UUID callerId = UUID.fromString(jwt.getSubject());
-        userService.getUser(callerId, userId);
-        return callerId;
+        return userService.getUser(UUID.fromString(jwt.getSubject()), userId);
+    }
+
+    /** An account that has not confirmed its email holds no credit, as with the signup grant. */
+    private static void requireConfirmed(UserView member) {
+        if (member.emailConfirmedAt() == null) {
+            throw new UnprocessableEntityException(new LocalizedMessage("credits.adjustment.unconfirmed"),
+                    "CREDIT_ADJUSTMENT_UNCONFIRMED");
+        }
     }
 
     /** {@code adjustmentLimit}: the most credit one adjustment may add or remove. */

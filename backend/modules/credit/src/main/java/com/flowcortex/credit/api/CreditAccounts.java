@@ -58,7 +58,10 @@ public interface CreditAccounts {
     /** The member's balance; {@code 0} when they have no wallet yet. */
     long balance(UUID userId);
 
-    /** Credits given to the member: the signup grant plus admin adjustments, those that took credit subtracted. */
+    /**
+     * Credits given to the member: the signup grant, admin adjustments and purchases, with what adjustments and
+     * reversed purchases took away subtracted.
+     */
     long granted(UUID userId);
 
     /**

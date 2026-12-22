@@ -7,7 +7,9 @@ public enum LedgerEntryType {
     GIFT(CreditLedgerEntry.GRANT),
     CHARGE(CreditLedgerEntry.DEBIT),
     REFUND(CreditLedgerEntry.REFUND),
-    ADJUSTMENT(CreditLedgerEntry.ADJUSTMENT);
+    ADJUSTMENT(CreditLedgerEntry.ADJUSTMENT),
+    PURCHASE(CreditLedgerEntry.PURCHASE),
+    REVERSAL(CreditLedgerEntry.REVERSAL);
 
     private final String kind;
 

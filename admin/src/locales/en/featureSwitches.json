@@ -44,6 +44,14 @@
     "schedules": {
       "label": "Schedules",
       "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
+    },
+    "checkout": {
+      "label": "Top-up",
+      "help": "Members can buy credit packages on the Top up page."
+    },
+    "testPayments": {
+      "label": "Test payment gateway",
+      "help": "Orders are paid as a test, with no real money. It cannot be turned on in production."
     }
   }
 }
