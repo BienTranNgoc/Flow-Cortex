@@ -49,12 +49,15 @@ Flow-Cortex/
 bash scripts/setup-hooks.sh
 
 # 2. Backend — needs a JDK 25 on JAVA_HOME (no auto-provision configured)
-cd backend && ./gradlew build      # compiles + runs tests
+cd backend && ./gradlew build      # compiles + runs tests (on Windows, add --max-workers=2 if parallel CPU load causes timeout flakes)
 
 # 3. Member app and admin console (npm workspaces — install once at the root)
 npm install
 npm run dev -w frontend    # member app
 npm run dev -w admin       # admin console
+
+# 4. 5-layer QA & E2E test suite (Unit, Integration, API/Newman, Playwright UI/E2E, k6 Performance)
+# See local-e2e/README.md for full clean-machine instructions and local-e2e/TEST-PLAN.md for the IEEE 829 test plan.
 ```
 
 Prefer one command? `cp .env.example .env`, replace the `change-me` values, then

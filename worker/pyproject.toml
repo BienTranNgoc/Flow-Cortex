@@ -103,3 +103,15 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 addopts = "-m 'not engines'"
 markers = ["engines: needs the engine libraries and models of the audio or trend image"]
+
+[tool.coverage.run]
+branch = true
+source = ["src/flowcortex_worker"]
+omit = [
+    "src/flowcortex_worker/contracts/*",
+    "src/flowcortex_worker/provider/contracts/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
