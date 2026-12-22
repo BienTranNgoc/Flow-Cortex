@@ -3471,13 +3471,13 @@ export interface BillingProfileResponse {
   updatedAt: string;
 }
 
-export interface RetryBatchRequest {
-  acknowledgeRepeat?: boolean;
-}
-
 export interface TopupCheckoutRequest {
   packageId: string;
   idempotencyKey: string;
+}
+
+export interface RetryBatchRequest {
+  acknowledgeRepeat?: boolean;
 }
 
 export interface StepUpProofRequest {

@@ -21822,11 +21822,6 @@ components:
       - legalName
       - type
       - updatedAt
-    RetryBatchRequest:
-      type: object
-      properties:
-        acknowledgeRepeat:
-          type: boolean
     TopupCheckoutRequest:
       type: object
       properties:
@@ -21839,6 +21834,11 @@ components:
       required:
       - idempotencyKey
       - packageId
+    RetryBatchRequest:
+      type: object
+      properties:
+        acknowledgeRepeat:
+          type: boolean
     StepUpProofRequest:
       type: object
       properties:
