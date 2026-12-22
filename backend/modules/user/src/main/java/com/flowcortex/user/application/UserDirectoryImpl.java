@@ -3,6 +3,8 @@ package com.flowcortex.user.application;
 import com.flowcortex.shared.web.RequestLocale;
 import com.flowcortex.user.api.CurrentUser;
 import com.flowcortex.user.api.UserDirectory;
+import com.flowcortex.user.domain.AppUser;
+import com.flowcortex.user.domain.UserStatus;
 import com.flowcortex.user.infrastructure.AppUserRepository;
 import com.flowcortex.user.infrastructure.UserEmail;
 import com.flowcortex.user.infrastructure.UserName;
@@ -81,5 +83,13 @@ class UserDirectoryImpl implements UserDirectory {
             return Map.of();
         }
         return userRepository.findNamesByIdIn(ids).stream().collect(Collectors.toMap(UserName::id, UserName::name));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> findConfirmedEmail(UUID id) {
+        return userRepository.findById(id)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE && user.isEmailConfirmed())
+                .map(AppUser::getEmail);
     }
 }

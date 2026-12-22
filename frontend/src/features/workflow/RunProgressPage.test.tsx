@@ -600,6 +600,18 @@ describe('RunProgressPage', () => {
     );
   });
 
+  it('shows a completed step whose output the API sends as null as one without a result', async () => {
+    const nothing = { output: null, editedOutput: null } as unknown as Partial<RunStepResponse>;
+    renderRun(
+      run([step({ type: 'echo', mode: 'inline', status: 'completed', ...nothing })], {
+        status: 'completed',
+        input: '',
+      }),
+    );
+
+    expect(await screen.findByText('This step finished without a result.')).toBeInTheDocument();
+  });
+
   it('renders a structured output as labelled fields with the technical ones hidden', async () => {
     renderRun(completedCheck());
 

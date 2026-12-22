@@ -118,6 +118,10 @@ public class RunStep {
     @Column(name = "item_index", updatable = false)
     private Short itemIndex;
 
+    /** The first step this one does over again, the same for every later copy; {@code null} when it repeats nothing. */
+    @Column(name = "origin_step_id", updatable = false)
+    private UUID originStepId;
+
     /** Written only by {@code RunStepRepository#applyEdit}, so no entity flush can put a stale copy back. */
     @Column(name = "edited_output", updatable = false)
     private String editedOutput;
@@ -208,6 +212,17 @@ public class RunStep {
         step.startedAt = earlier.startedAt;
         step.finishedAt = earlier.finishedAt;
         return step;
+    }
+
+    /** Marks this step, not stored yet, as {@code earlier} done over again in a new run. */
+    public RunStep repeating(RunStep earlier) {
+        this.originStepId = earlier.origin();
+        return this;
+    }
+
+    /** The first step of the chain of copies this one belongs to; the step itself when it repeats nothing. */
+    public UUID origin() {
+        return originStepId == null ? id : originStepId;
     }
 
     public UUID getId() {

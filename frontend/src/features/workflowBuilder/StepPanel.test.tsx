@@ -40,6 +40,19 @@ afterEach(() => {
 });
 
 describe('StepPanel', () => {
+  it('says next to a delivery step, and to no other, that only the owner can run it', async () => {
+    const note = /works only in runs you start yourself/;
+    stubBuilderApi({
+      steps: [...STEPS, { id: 'c', type: 'slack.deliver', name: 'Tell me' }],
+      stepTypes: snapshotStepTypes(),
+    });
+    const user = await openPanel('Tell me');
+
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit Say hi' }));
+    await waitFor(() => expect(screen.queryByText(note)).not.toBeInTheDocument());
+  });
+
   it('sends only the name when only the name changed', async () => {
     const { calls } = stubBuilderApi({ steps: STEPS });
     const user = await openPanel();

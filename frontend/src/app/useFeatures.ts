@@ -19,6 +19,9 @@ const ALL_OFF: FeaturesResponse = {
   checkout: false,
   testPayments: false,
   trash: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
 };
 
 /**

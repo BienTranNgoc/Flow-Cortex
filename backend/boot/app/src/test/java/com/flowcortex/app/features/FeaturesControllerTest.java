@@ -30,7 +30,10 @@ class FeaturesControllerTest {
                 new Reading("community", null, true),
                 new Reading("checkout", null, false),
                 new Reading("testPayments", null, true),
-                new Reading("trash", null, false)));
+                new Reading("trash", null, false),
+                new Reading("telegramDelivery", null, false),
+                new Reading("emailDelivery", null, true),
+                new Reading("slackDelivery", null, false)));
 
         FeaturesController.FeaturesResponse response = new FeaturesController(catalog).features();
 
@@ -51,6 +54,9 @@ class FeaturesControllerTest {
         assertThat(response.checkout()).isFalse();
         assertThat(response.testPayments()).isTrue();
         assertThat(response.trash()).isFalse();
+        assertThat(response.telegramDelivery()).isFalse();
+        assertThat(response.emailDelivery()).isTrue();
+        assertThat(response.slackDelivery()).isFalse();
     }
 
     @Test

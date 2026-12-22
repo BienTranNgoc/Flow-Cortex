@@ -22,6 +22,9 @@ const ALL_OFF = {
   checkout: false,
   testPayments: false,
   trash: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
 };
 
 function setup() {

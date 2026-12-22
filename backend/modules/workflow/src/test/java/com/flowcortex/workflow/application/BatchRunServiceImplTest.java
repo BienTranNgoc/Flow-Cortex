@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.shared.web.ConflictException;
+import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.shared.web.UnprocessableEntityException;
@@ -46,6 +47,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
@@ -70,6 +72,7 @@ class BatchRunServiceImplTest {
     private TransactionTemplate transactions;
     private ApplicationEventPublisher events;
     private JdbcTemplate jdbc;
+    private final DeliveryRepeats repeats = mock(DeliveryRepeats.class);
     private BatchRunServiceImpl service;
 
     private final UUID callerId = UUID.randomUUID();
@@ -105,7 +108,7 @@ class BatchRunServiceImplTest {
             return null;
         }).when(jdbc).query(anyString(), any(RowCallbackHandler.class), any());
 
-        service = new BatchRunServiceImpl(batches, rows, workflows, runs, preflight, registry,
+        service = new BatchRunServiceImpl(batches, rows, workflows, runs, preflight, registry, repeats,
                 transactions, events, jdbc, clock);
     }
 
@@ -340,21 +343,55 @@ class BatchRunServiceImplTest {
         assertThatThrownBy(() -> service.cancel(callerId, batchId)).isInstanceOf(ConflictException.class);
     }
 
+    /** The second failed row never started a run of its own, so the run it retried is still the one that may have sent. */
+    @Test
+    void aRetryThatMaySendAgainNeedsTheConfirmationAndKeepsTheRunOfEachRow() {
+        UUID parentId = UUID.randomUUID();
+        UUID sentRun = UUID.randomUUID();
+        UUID olderRun = UUID.randomUUID();
+        BatchRun finished = newBatch(parentId, BatchRun.COMPLETED_WITH_ERRORS, NOW, "Parent");
+        when(batches.findByIdAndOwnerId(parentId, callerId)).thenReturn(Optional.of(finished));
+        BatchRunRow neverStarted = newRow(parentId, 1, "b", BatchRunRow.FAILED, null);
+        ReflectionTestUtils.setField(neverStarted, "retryOfRunId", olderRun);
+        when(rows.findFailedOrdered(parentId)).thenReturn(
+                List.of(newRow(parentId, 0, "a", BatchRunRow.FAILED, sentRun), neverStarted));
+        Workflow wf = mockWorkflow("WF");
+        List<WorkflowStep> steps = List.of(mockStep("echo"), mockStep("slack.deliver"));
+        when(preflight.resolve(callerId, workflowId)).thenReturn(wf);
+        when(preflight.checkStepsWithoutClaim(callerId, wf, true)).thenReturn(steps);
+        UnprocessableEntityException asks = new UnprocessableEntityException(
+                new LocalizedMessage("workflow.batch.noFailedRows"), DeliveryRepeats.CODE);
+        doThrow(asks).when(repeats).requireNothingSentByRuns(List.of(sentRun, olderRun));
+
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isSameAs(asks);
+        verify(batches, never()).save(any());
+
+        service.retry(callerId, parentId, true);
+
+        ArgumentCaptor<BatchRun> batch = ArgumentCaptor.captor();
+        verify(batches).save(batch.capture());
+        assertThat(batch.getValue().getRepeatConfirmedAt()).isEqualTo(NOW);
+        ArgumentCaptor<List<BatchRunRow>> stored = ArgumentCaptor.captor();
+        verify(rows).saveAll(stored.capture());
+        assertThat(stored.getValue()).extracting(BatchRunRow::getRetryOfRunId).containsExactly(sentRun, olderRun);
+        assertThat(stored.getValue()).extracting(BatchRunRow::getSourceRowIndex).containsExactly(0, 1);
+    }
+
     @Test
     void retryValidatesParentFiltersRowsTruncatesNameAndHandlesRaces() {
         UUID parentId = UUID.randomUUID();
         BatchRun unfinished = newBatch(parentId, BatchRun.RUNNING, null, "Parent");
         when(batches.findByIdAndOwnerId(parentId, callerId)).thenReturn(Optional.of(unfinished));
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isInstanceOf(ConflictException.class);
 
         BatchRun finished = newBatch(parentId, BatchRun.COMPLETED_WITH_ERRORS, NOW, "Parent");
         when(batches.findByIdAndOwnerId(parentId, callerId)).thenReturn(Optional.of(finished));
         when(jdbc.queryForList(anyString(), eq(UUID.class), eq(parentId))).thenReturn(List.of(UUID.randomUUID()));
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isInstanceOf(ConflictException.class);
 
         when(jdbc.queryForList(anyString(), eq(UUID.class), eq(parentId))).thenReturn(List.of());
         when(rows.findFailedOrdered(parentId)).thenReturn(List.of());
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isInstanceOf(UnprocessableEntityException.class);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isInstanceOf(UnprocessableEntityException.class);
 
         UUID errorRunId = UUID.randomUUID();
         UUID completedRunId = UUID.randomUUID();
@@ -379,24 +416,24 @@ class BatchRunServiceImplTest {
         when(preflight.checkStepsWithoutClaim(callerId, wf, true)).thenReturn(List.of());
         when(batches.countUnfinishedByOwner(callerId)).thenReturn(0L);
 
-        BatchView retried = service.retry(callerId, parentId);
+        BatchView retried = service.retry(callerId, parentId, false);
         assertThat(retried.parentBatchId()).isEqualTo(parentId);
         assertThat(retried.name()).isEqualTo("Parent (retry)");
         assertThat(retried.totalRows()).isEqualTo(3);
 
         BatchRun unnamed = newBatch(parentId, BatchRun.COMPLETED_WITH_ERRORS, NOW, null);
         when(batches.findByIdAndOwnerId(parentId, callerId)).thenReturn(Optional.of(unnamed));
-        assertThat(service.retry(callerId, parentId).name()).isEqualTo("Retry");
+        assertThat(service.retry(callerId, parentId, false).name()).isEqualTo("Retry");
 
         String longName = "a".repeat(200);
         BatchRun longNamed = newBatch(parentId, BatchRun.COMPLETED_WITH_ERRORS, NOW, longName);
         when(batches.findByIdAndOwnerId(parentId, callerId)).thenReturn(Optional.of(longNamed));
-        assertThat(service.retry(callerId, parentId).name()).isEqualTo("a".repeat(192) + " (retry)");
+        assertThat(service.retry(callerId, parentId, false).name()).isEqualTo("a".repeat(192) + " (retry)");
 
         DataIntegrityViolationException otherConstraint = new DataIntegrityViolationException(
                 "other", new RuntimeException((String) null));
         doThrow(otherConstraint).when(batches).save(any());
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isSameAs(otherConstraint);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isSameAs(otherConstraint);
 
         DataIntegrityViolationException parentConflict = new DataIntegrityViolationException(
                 "outer", new RuntimeException("violates uq_batch_run_parent"));
@@ -404,9 +441,9 @@ class BatchRunServiceImplTest {
         when(jdbc.queryForList(anyString(), eq(UUID.class), eq(parentId)))
                 .thenReturn(List.of())
                 .thenReturn(List.of(UUID.randomUUID()));
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isInstanceOf(ConflictException.class);
 
         when(jdbc.queryForList(anyString(), eq(UUID.class), eq(parentId))).thenReturn(List.of());
-        assertThatThrownBy(() -> service.retry(callerId, parentId)).isSameAs(parentConflict);
+        assertThatThrownBy(() -> service.retry(callerId, parentId, false)).isSameAs(parentConflict);
     }
 }

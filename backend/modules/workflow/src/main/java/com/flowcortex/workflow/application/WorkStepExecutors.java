@@ -12,12 +12,15 @@ class WorkStepExecutors {
     private final List<StepExecutor> all;
 
     WorkStepExecutors(SaveTemplateStepExecutor saveTemplate, DocumentReadStepExecutor documentRead,
-            MediaJobs mediaJobs) {
+            MediaJobs mediaJobs, DeliverySteps delivery) {
         List<StepExecutor> executors = new ArrayList<>(List.of(new FixedTextStepExecutor(),
                 new TextValidateStepExecutor(), saveTemplate, documentRead));
         for (ExportStepExecutor.Format format : ExportStepExecutor.Format.values()) {
             executors.add(new ExportStepExecutor(format, mediaJobs));
         }
+        executors.add(new TableStepExecutor(TableStepExecutor.COMPUTE));
+        executors.add(new TableStepExecutor(TableStepExecutor.CHART));
+        executors.addAll(delivery.executors());
         this.all = List.copyOf(executors);
     }
 

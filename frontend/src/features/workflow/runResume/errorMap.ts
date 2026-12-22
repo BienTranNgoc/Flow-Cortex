@@ -27,6 +27,8 @@ export interface ResumeProblem {
   readonly effect: ResumeEffect;
   /** Set for a refusal for credits; "Run anyway" only for a positive balance (S5-1, S5-17). */
   readonly credits?: { readonly canAcknowledge: boolean };
+  /** Set when the new run would send again what an earlier one sent or may have sent: the member confirms first. */
+  readonly repeatsDelivery?: boolean;
   /** Set when the server named the `fromStepOrder` field: the text goes under the select (S5-15). */
   readonly field?: 'fromStepOrder';
   /** The server's own text, shown beside a mapped message that asks for it (S5-2). */
@@ -78,6 +80,10 @@ function unprocessable(error: ApiError, t: TFunction): ResumeProblem | undefined
   const code = error.problem?.code;
   if (code === 'WORKFLOW_RETRY_FROM_INVALID') {
     return problem(t, 'fromInvalid', 'none', { field: 'fromStepOrder' });
+  }
+  if (code === 'DELIVERY_REPEAT_UNCONFIRMED') {
+    const message = problemDetailOf(error) ?? t('runResume.errors.repeat');
+    return { message, effect: 'none', repeatsDelivery: true };
   }
   if (code === 'WORKFLOW_INCOMPLETE' || code === 'CONNECTOR_STEP_NOT_OWNER') {
     const detail = problemDetailOf(error);

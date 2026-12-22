@@ -148,6 +148,11 @@ borderPairs.push(
   ['auth-field-border', 'auth-card'],
 );
 
+for (let series = 1; series <= 6; series++) {
+  borderPairs.push([`chart-${series}`, 'card-surface']);
+  textPairs.push(['chart-on', `chart-${series}`]);
+}
+
 describe.each(schemes)('token contrast, %s scheme', (scheme) => {
   it.each(textPairs)('text --%s on --%s is at least 4.5:1', (text, background) => {
     expect(contrastRatio(token(text, scheme), token(background, scheme))).toBeGreaterThanOrEqual(

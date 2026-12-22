@@ -41,4 +41,10 @@ public interface UserDirectory {
      * show the email too. Otherwise as {@link #findNamesByIds}.
      */
     Map<UUID, String> findStoredNamesByIds(Collection<UUID> ids);
+
+    /**
+     * The email of an active account whose owner has confirmed it; empty for an unconfirmed, suspended or unknown
+     * account. It is the only address content a member produced may be mailed to.
+     */
+    Optional<String> findConfirmedEmail(UUID id);
 }

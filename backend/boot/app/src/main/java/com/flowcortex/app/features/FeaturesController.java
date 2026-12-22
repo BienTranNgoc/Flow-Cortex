@@ -43,7 +43,8 @@ public class FeaturesController {
                 byName.get("passwordReset"), byName.get("supportWidget"), byName.get("supportAssistant"),
                 byName.get("personalAccessTokens"), byName.get("onboarding"), byName.get("chat"), byName.get("drive"),
                 byName.get("schedules"), byName.get("community"), byName.get("checkout"), byName.get("testPayments"),
-                byName.get("trash"));
+                byName.get("trash"), byName.get("telegramDelivery"), byName.get("emailDelivery"),
+                byName.get("slackDelivery"));
     }
 
     public record FeaturesResponse(
@@ -63,6 +64,9 @@ public class FeaturesController {
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean community,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean checkout,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean testPayments,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean trash) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean trash,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean telegramDelivery,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean emailDelivery,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean slackDelivery) {
     }
 }

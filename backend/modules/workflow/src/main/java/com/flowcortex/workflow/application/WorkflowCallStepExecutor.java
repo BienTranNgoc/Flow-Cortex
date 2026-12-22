@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -35,6 +36,7 @@ class WorkflowCallStepExecutor implements StepExecutor {
 
     private static final Logger LOG = LoggerFactory.getLogger(WorkflowCallStepExecutor.class);
     private static final String UNAVAILABLE = "workflow_call_unavailable";
+    private static final String CHILD_NOT_OWNER = "workflow_call_child_connector_not_owner";
     private static final int MAX_ANCESTOR_READS = WorkflowCallRules.MAX_PARENT_DEPTH + 1;
 
     private final WorkflowRunRepository runs;
@@ -127,9 +129,25 @@ class WorkflowCallStepExecutor implements StepExecutor {
                 workflowsEnabled, mediaJobs.isEnabled())));
 
         Workflow workflow = found.orElseThrow();
+        if (types.stream().anyMatch(ConnectorStepOwnerGuard::readsMemberConnector)) {
+            requireOwnCallers(ownerId, parent.getWorkflowId(), ancestors);
+        }
         checkGuards(ownerId, workflow, steps);
         return RunCreation.NewRun.child(workflow.getId(), ownerId, steps, context.input(), parent.getOptions(),
                 parent.getId(), context.stepId(), context.attempt(), (short) (parentDepth + 1));
+    }
+
+    /**
+     * A caller chooses the input of the workflow it calls, so another member's workflow would put its author's words
+     * through the runner's own accounts even when the called workflow is the runner's.
+     */
+    private void requireOwnCallers(UUID ownerId, UUID callerId, List<UUID> ancestors) {
+        for (UUID id : Stream.concat(Stream.of(callerId), ancestors.stream()).distinct().toList()) {
+            if (workflows.findById(id).filter(caller -> ownerId.equals(caller.getOwnerId())).isEmpty()) {
+                throw new StepFailedException(CHILD_NOT_OWNER, "The called workflow acts through the runner's "
+                        + "accounts, so only the runner's own workflows can call it");
+            }
+        }
     }
 
     private List<UUID> ancestorWorkflowIds(WorkflowRun parent) {
@@ -156,8 +174,12 @@ class WorkflowCallStepExecutor implements StepExecutor {
                         "The called workflow is not complete", e);
             }
             if (ConnectorStepOwnerGuard.CODE.equals(e.getCode())) {
-                throw new StepFailedException("workflow_call_child_connector_not_owner",
+                throw new StepFailedException(CHILD_NOT_OWNER,
                         "The called workflow calls a connected service, so only its owner can run it", e);
+            }
+            if (DeliveryReadinessGuard.CODE.equals(e.getCode())) {
+                throw new StepFailedException("workflow_call_child_delivery_not_ready",
+                        "The called workflow sends a message over a channel the runner has not set up", e);
             }
             if (CatalogRunStartGuard.CODE_SWITCHED_OFF.equals(e.getCode())) {
                 throw new StepFailedException("workflow_call_child_capability_off",

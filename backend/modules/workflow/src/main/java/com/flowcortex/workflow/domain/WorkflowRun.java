@@ -85,6 +85,10 @@ public class WorkflowRun {
     @Column(name = "call_depth", nullable = false, updatable = false)
     private short callDepth;
 
+    /** When the member agreed that this run sends again what earlier runs sent before then; {@code null} for never. */
+    @Column(name = "repeat_confirmed_at", updatable = false)
+    private Instant repeatConfirmedAt;
+
     @Column(name = "feedback_verdict")
     private String feedbackVerdict;
 
@@ -141,6 +145,12 @@ public class WorkflowRun {
             throw new IllegalStateException("The trace id of run " + id + " is already fixed");
         }
         this.traceId = traceId;
+        return this;
+    }
+
+    /** Stores the member's agreement on a run that is not stored yet; {@code null} records none. */
+    public WorkflowRun withRepeatConfirmedAt(Instant confirmedAt) {
+        this.repeatConfirmedAt = confirmedAt;
         return this;
     }
 

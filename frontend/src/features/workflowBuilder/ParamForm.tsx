@@ -499,7 +499,7 @@ function ChoiceControl({ field, path, ctx }: Readonly<NodeProps>) {
         )}
         {choices.map((choice) => (
           <option key={choice} value={choice}>
-            {choice}
+            {t(`workflowBuilder.paramChoices.${ctx.type}.${choice}`, { defaultValue: choice })}
           </option>
         ))}
       </select>

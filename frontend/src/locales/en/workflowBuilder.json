@@ -25,6 +25,19 @@
     "csv": {
       "export": "Export to CSV"
     },
+    "telegram": {
+      "deliver": "Send to my Telegram"
+    },
+    "email": {
+      "deliver": "Send to my email"
+    },
+    "slack": {
+      "deliver": "Send to my Slack"
+    },
+    "table": {
+      "compute": "Sort, filter and total a table",
+      "chart": "Draw a chart"
+    },
     "iterate": "Repeat for each item",
     "workflow": {
       "call": "Run another workflow"
@@ -530,6 +543,74 @@
     "byType": {
       "fetch_video": {
         "url": "Video link"
+      },
+      "telegram": {
+        "deliver": {
+          "message": "Message (empty = the input of this step)",
+          "attachFile": "Attach the file of the nearest earlier step"
+        }
+      },
+      "email": {
+        "deliver": {
+          "subject": "Subject",
+          "message": "Message (empty = the input of this step)"
+        }
+      },
+      "slack": {
+        "deliver": {
+          "message": "Message (empty = the input of this step)"
+        }
+      },
+      "table": {
+        "compute": {
+          "filters": "Keep only rows where (all must hold)",
+          "column": "Column",
+          "op": "Condition",
+          "value": "Value",
+          "computed": "Computed column",
+          "name": "Name of the new column",
+          "expression": "Formula, for example [Price] * [Quantity]",
+          "groupBy": "Group by columns",
+          "aggregates": "Totals per group",
+          "fn": "Total",
+          "as": "Name of the total",
+          "sort": "Sort by",
+          "direction": "Direction",
+          "limit": "Keep at most this many rows"
+        },
+        "chart": {
+          "type": "Chart type",
+          "title": "Chart title",
+          "label": "Column with the labels",
+          "values": "Columns with the numbers"
+        }
+      }
+    }
+  },
+  "paramChoices": {
+    "table": {
+      "compute": {
+        "eq": "equals",
+        "neq": "is not",
+        "gt": "is greater than",
+        "gte": "is at least",
+        "lt": "is less than",
+        "lte": "is at most",
+        "contains": "contains the text",
+        "empty": "is empty",
+        "not_empty": "is not empty",
+        "sum": "Sum",
+        "average": "Average",
+        "count": "Count",
+        "min": "Smallest",
+        "max": "Largest",
+        "asc": "Smallest first",
+        "desc": "Largest first"
+      },
+      "chart": {
+        "bar": "Bars",
+        "line": "Line",
+        "pie": "Pie"
       }
     }
   },
@@ -558,6 +639,7 @@
   "form": {
     "settings": "Settings",
     "noSettings": "This step has no settings.",
+    "deliveryOwnRuns": "This step sends to you and works only in runs you start yourself. Nobody else can run a workflow that has it.",
     "required": "Required",
     "remove": "Remove",
     "removeSetting": "Remove {{key}}",

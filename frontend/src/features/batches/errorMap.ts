@@ -28,6 +28,8 @@ export type BatchEffect =
   | 'retry'
   /** A retry already exists: disable Retry and link to the child batch. */
   | 'alreadyRetried'
+  /** The retry would send again what a failed row sent or may have sent: the member confirms first. */
+  | 'confirmRepeat'
   /** No failed row is left: remove Retry. */
   | 'removeRetry';
 
@@ -125,6 +127,7 @@ function unprocessable(error: ApiError, route: BatchRoute, t: TFunction): BatchP
   const code = error.problem?.code;
   const detail = problemDetailOf(error);
   const extra = detail ? { detail } : {};
+  if (code === 'DELIVERY_REPEAT_UNCONFIRMED') return problem(t, 'repeat', 'confirmRepeat', extra);
   if (code === 'workflow.batch.noFailedRows') return problem(t, 'noFailedRows', 'removeRetry');
   if (code === 'workflow.batch.textInputOnly') return problem(t, 'textInputOnly', 'hideEntry');
   if (code === 'WORKFLOW_INCOMPLETE') {
@@ -159,7 +162,7 @@ export function batchProblem(
     }
     case 402:
       if (error.problem?.code === 'INSUFFICIENT_CREDITS' && (route === 'create' || route === 'retry')) {
-        // A retry takes no body, so only the top-up link is offered there (S4-17).
+        // A retry takes no cost confirmation, so only the top-up link is offered there (S4-17).
         return problem(t, 'credits', 'none', {
           credits: { canAcknowledge: route === 'create' && (balanceOf(error) ?? 0) > 0 },
         });

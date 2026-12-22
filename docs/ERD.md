@@ -81,12 +81,14 @@ erDiagram
     timestamptz started_at
     timestamptz finished_at
     timestamptz last_swept_at "reaper's stalled-run sweep; NULL = never (NULLS FIRST)"
+    timestamptz repeat_confirmed_at "NULL; when the member agreed to send again what earlier runs sent before then"
   }
   run_step {
     uuid id PK
     uuid run_id FK
     smallint step_order "UNIQUE (run_id, step_order)"
     varchar type
+    uuid origin_step_id "NULL; the first step this one does over again, no FK; partial index"
     jsonb config "copied from workflow_step when the run starts; dispatch reads only this copy"
     varchar input_ref "copied from workflow_step when the run starts"
     varchar status "pending | running | completed | error — claim = UPDATE ... WHERE status = 'pending'"
@@ -109,6 +111,18 @@ erDiagram
     smallint delivery_count "DEFAULT 0; broker redeliveries, display only"
     varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation | speech_too_long | workflow_changed"
     jsonb outputs "MediaOutput[] {name, bucket, objectKey, mime, bytes, meta} — object keys runs/{runId}/steps/{order}/{name}"
+  }
+  workflow_delivery {
+    uuid id PK
+    uuid run_step_id "UNIQUE with attempt; no FK, so a deleted run keeps counting"
+    uuid origin_step_id "run_step.origin_step_id, or run_step_id when the step repeats nothing; index"
+    smallint attempt "the step attempt that sent"
+    uuid run_id "no FK"
+    uuid owner_id "the runner; index (owner_id, channel, created_at)"
+    text channel "telegram | email | slack"
+    text status "sending | sent | unclear | failed"
+    timestamptz created_at "written before the message leaves"
+    timestamptz finished_at "NULL while sending"
   }
   clip_run_claim {
     uuid id PK
@@ -577,12 +591,14 @@ erDiagram
     uuid lease_token "holder of the dispatch lease; every dispatcher write carries it"
     timestamptz lease_until
     timestamptz dispatched_at "last dispatch pass; oldest first, NULL first"
+    timestamptz repeat_confirmed_at "NULL; a retry batch's agreement to send messages again, copied to its runs"
   }
   batch_run_row {
     uuid id PK
     uuid batch_id FK
     integer row_index "unique per batch"
     integer source_row_index "set on a retry batch's rows"
+    uuid retry_of_run_id "NULL; the last run of the failed row this one retries, no FK"
     text input
     varchar status "pending | starting | running | completed | failed | cancelled; starting is internal, shown as pending"
     uuid run_id FK "NULL until the run is recorded, and after the run is removed"

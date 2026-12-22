@@ -20,6 +20,7 @@ import com.flowcortex.workflow.api.AdminRunFilter;
 import com.flowcortex.workflow.api.AdminRunView;
 import com.flowcortex.workflow.api.IterateStepConfig;
 import com.flowcortex.workflow.api.MediaJobView;
+import com.flowcortex.workflow.api.RerunOf;
 import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.api.RunInputView;
 import com.flowcortex.workflow.api.RunOutputUrlView;
@@ -141,18 +142,24 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, RunOptions options, boolean acknowledgeCost) {
         return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, options, acknowledgeCost,
-                null);
+                null, null);
+    }
+
+    @Override
+    public RunView startRerun(UUID currentUserId, UUID workflowId, String input, boolean acknowledgeCost,
+            String requestKey, RerunOf rerunOf) {
+        return start(currentUserId, workflowId, input, null, null, null, null, acknowledgeCost, requestKey, rerunOf);
     }
 
     @Override
     public RunView startRun(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
             String originalName, boolean acknowledgeCost, String requestKey) {
         return start(currentUserId, workflowId, input, uploadId, uploadIds, originalName, null, acknowledgeCost,
-                requestKey);
+                requestKey, null);
     }
 
     private RunView start(UUID currentUserId, UUID workflowId, String input, UUID uploadId, List<UUID> uploadIds,
-            String originalName, RunOptions options, boolean acknowledgeCost, String requestKey) {
+            String originalName, RunOptions options, boolean acknowledgeCost, String requestKey, RerunOf rerunOf) {
         Workflow workflow = preflight.resolve(currentUserId, workflowId);
         // A retried start answers with its run before any cost guard or object copy runs again.
         Optional<RunView> started = RunRequestKeys.existing(workflowRunRepository, runStepRepository, registry,
@@ -162,14 +169,14 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         }
         return RunRequestKeys.orWinner(
                 () -> startNew(currentUserId, workflow, input, uploadId, uploadIds, originalName, options,
-                        acknowledgeCost, requestKey),
+                        acknowledgeCost, requestKey, rerunOf),
                 workflowRunRepository, runStepRepository, registry,
                 mediaJobs::isDownloadable, viewFacts, currentUserId, requestKey);
     }
 
     private RunView startNew(UUID currentUserId, Workflow workflow, String input, UUID uploadId,
             List<UUID> uploadIds, String originalName, RunOptions options, boolean acknowledgeCost,
-            String requestKey) {
+            String requestKey, RerunOf rerunOf) {
         List<WorkflowStep> stepDefs = preflight.checkSteps(currentUserId, workflow, acknowledgeCost);
         if (!stepDefs.isEmpty() && WorkflowMapper.takesLink(stepDefs.getFirst())
                 && FetchVideoConfig.linkFault(input) != null) {
@@ -207,7 +214,7 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         String displayedInput = runInput;
         String runOptions = json(options == null || options.voice() == null ? RunOptions.DEFAULTS : options);
         return runCreation.create(RunCreation.NewRun.started(runId, workflow.getId(), currentUserId, stepDefs,
-                displayedInput, runOptions, stepInputJson, copies, requestKey));
+                displayedInput, runOptions, stepInputJson, copies, requestKey).repeating(rerunOf));
     }
 
     private String json(Object value) {

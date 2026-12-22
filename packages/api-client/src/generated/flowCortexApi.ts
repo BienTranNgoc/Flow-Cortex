@@ -122,6 +122,7 @@ export const ScheduleResponsePauseReason = {
   workflowIncomplete: 'workflowIncomplete',
   textInputOnly: 'textInputOnly',
   connectorNotOwned: 'connectorNotOwned',
+  deliveryNotReady: 'deliveryNotReady',
   ruleInvalid: 'ruleInvalid',
 } as const;
 
@@ -2376,6 +2377,7 @@ export interface StepResumeRequest {
 export interface RetryRunRequest {
   fromStepOrder?: number;
   acknowledgeCost?: boolean;
+  acknowledgeRepeat?: boolean;
 }
 
 export interface CreateScriptRevisionRequest {
@@ -3138,6 +3140,25 @@ export interface TelegramConnection {
   usageEnabled?: boolean;
 }
 
+export interface SlackConnectRequest {
+  /**
+   * @minLength 0
+   * @maxLength 300
+   */
+  webhookUrl: string;
+  /**
+   * @minLength 0
+   * @maxLength 80
+   */
+  label?: string;
+}
+
+export interface SlackConnection {
+  provider?: string;
+  label?: string;
+  usageEnabled?: boolean;
+}
+
 export type SaveRequestExtraHeaders = { [key: string]: string };
 
 export interface SaveRequest {
@@ -3444,6 +3465,10 @@ export interface BillingProfileResponse {
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RetryBatchRequest {
+  acknowledgeRepeat?: boolean;
 }
 
 export interface TopupCheckoutRequest {
@@ -5436,6 +5461,7 @@ export const ScheduleListItemPauseReason = {
   workflowIncomplete: 'workflowIncomplete',
   textInputOnly: 'textInputOnly',
   connectorNotOwned: 'connectorNotOwned',
+  deliveryNotReady: 'deliveryNotReady',
   ruleInvalid: 'ruleInvalid',
 } as const;
 
@@ -5926,6 +5952,9 @@ export interface FeaturesResponse {
   checkout: boolean;
   testPayments: boolean;
   trash: boolean;
+  telegramDelivery: boolean;
+  emailDelivery: boolean;
+  slackDelivery: boolean;
 }
 
 export interface EntityKindCounts {
@@ -19491,6 +19520,51 @@ export const connectTelegram = async (
   });
 };
 
+export type connectSlackResponse200 = {
+  data: SlackConnection;
+  status: 200;
+};
+
+export type connectSlackResponseSuccess = connectSlackResponse200 & {
+  headers: Headers;
+};
+export type connectSlackResponse = connectSlackResponseSuccess;
+
+export const getConnectSlackUrl = () => {
+  return `/api/v1/connectors/slack/connect`;
+};
+
+export const connectSlack = async (
+  slackConnectRequest: SlackConnectRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<connectSlackResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<connectSlackResponse>(getConnectSlackUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(slackConnectRequest),
+  });
+};
+
 export type listHttpConnectorsResponse200 = {
   data: Summary[];
   status: 200;
@@ -21084,11 +21158,33 @@ export const getRetryBatchUrl = (id: string) => {
 
 export const retryBatch = async (
   id: string,
+  retryBatchRequest?: RetryBatchRequest,
   options?: Parameters<typeof customFetch>[1],
 ): Promise<retryBatchResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
   return customFetch<retryBatchResponse>(getRetryBatchUrl(id), {
     ...options,
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(retryBatchRequest),
   });
 };
 
