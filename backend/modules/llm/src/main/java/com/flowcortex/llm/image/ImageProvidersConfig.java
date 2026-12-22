@@ -9,6 +9,8 @@ import com.flowcortex.llm.image.gemini.GeminiImageAdapter;
 import com.flowcortex.llm.image.gemini.GeminiImageRegisteredProvider;
 import com.flowcortex.llm.image.ideogram.IdeogramAdapter;
 import com.flowcortex.llm.image.ideogram.IdeogramRegisteredProvider;
+import com.flowcortex.llm.image.selfhost.SelfhostImageAdapter;
+import com.flowcortex.llm.image.selfhost.SelfhostImageRegisteredProvider;
 import com.flowcortex.llm.registry.RegisteredProvider;
 import com.flowcortex.llm.vendor.VendorHttp;
 import java.util.List;
@@ -54,6 +56,16 @@ class ImageProvidersConfig {
     @Bean
     IdeogramAdapter ideogramAdapter(ImageProperties properties, VendorHttp imageVendorHttp) {
         return new IdeogramAdapter(properties.ideogramApiKey(), imageVendorHttp, properties.deadline());
+    }
+
+    @Bean
+    SelfhostImageRegisteredProvider selfhostImageRegisteredProvider(ImageProperties properties) {
+        return new SelfhostImageRegisteredProvider(properties.selfhostImageBaseUrl());
+    }
+
+    @Bean
+    SelfhostImageAdapter selfhostImageAdapter(ImageProperties properties) {
+        return new SelfhostImageAdapter(properties.selfhostImageBaseUrl(), properties.selfhostImageTimeout());
     }
 
     @Bean

@@ -288,7 +288,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
         -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
-        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts|image-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
@@ -367,6 +367,10 @@ services:
       FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:
       # The local TTS service (profile local-tts) for the dub-speech slot (a model id starting tts/): off while
       # the base URL is empty. The dub voice and speech-slot variables have no value here either.
+      # The self-hosted image server (profile local-image, or a Colab tunnel) for the image.gen step: off while
+      # the base URL is empty.
+      SELFHOST_IMAGE_BASE_URL: ${SELFHOST_IMAGE_BASE_URL:-}
+      SELFHOST_IMAGE_TIMEOUT:
       TTS_BASE_URL: ${TTS_BASE_URL:-}
       TTS_TIMEOUT:
       TTS_MAX_CHARS_PER_REQUEST:
@@ -910,6 +914,25 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    restart: unless-stopped
+
+  # Optional self-hosted image server in fixture mode (deterministic stripes, CPU, no model); see .env.example.
+  # Off unless the local-image profile is named. Real FLUX.1-schnell runs on a GPU host through
+  # infra/image-server/colab.ipynb, not here. No host port: the backend reaches it on the internal network.
+  image-server:
+    build:
+      context: ./infra/image-server
+    image: flow-cortex-image-server:local
+    profiles: [local-image]
+    networks: [internal]
+    environment:
+      IMAGE_SERVER_MODE: fixture
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
 networks:

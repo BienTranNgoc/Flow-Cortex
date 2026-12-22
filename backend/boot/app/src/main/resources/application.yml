@@ -714,6 +714,11 @@ flowcortex:
       api-key: ${IDEOGRAM_API_KEY:}
     image:
       deadline: 600s
+    # Self-hosted image server (infra/image-server). Blank base URL = provider unconfigured, no request.
+    # https, or http only for an internal host. The timeout is per call (a Colab T4 is slow).
+    selfhost-image:
+      base-url: ${SELFHOST_IMAGE_BASE_URL:}
+      timeout: ${SELFHOST_IMAGE_TIMEOUT:180s}
     text:
       default-model: ${FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL:gemini-3.8-flash}
       estimate-input-tokens: ${FLOWCORTEX_LLM_TEXT_ESTIMATE_INPUT_TOKENS:1000}
