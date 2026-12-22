@@ -181,7 +181,13 @@ class WorkflowRunServiceImpl implements WorkflowRunService {
         boolean singleUpload = false;
         List<MediaAssetInput> assetInputs = List.of();
         if (mediaWorkflow) {
-            if (uploadIds != null && !uploadIds.isEmpty()) {
+            if (DocumentReadStepExecutor.TYPE.equals(stepDefs.getFirst().getType())) {
+                if (uploadId == null) {
+                    throw new UploadRejectedException("uploadId", new LocalizedMessage("upload.documentRequired"));
+                }
+                assetInputs = List.of(mediaJobs.resolveDocumentUpload(currentUserId, uploadId));
+                singleUpload = true;
+            } else if (uploadIds != null && !uploadIds.isEmpty()) {
                 assetInputs = mediaJobs.resolveImageUploads(UploadPurpose.RUN_INPUT, currentUserId, uploadIds);
             } else if (uploadId != null) {
                 assetInputs = List.of(mediaJobs.resolveUpload(currentUserId, uploadId));

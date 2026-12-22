@@ -135,6 +135,10 @@ public class ChatTools {
         List<Attachment> uploads = List.of();
         ObjectNode adVideo = null;
         String input = null;
+        if ("document".equals(workflow.inputKind())) {
+            return refused("document", "This workflow starts with a PDF, DOCX or XLSX file, which cannot be attached "
+                    + "in chat; tell the member to start it from the workflow's own page.", List.of());
+        }
         if ("image".equals(workflow.inputKind())) {
             if (context.attachments().isEmpty() || context.attachments().size() > MAX_IMAGES) {
                 return refused("attachments", "This workflow needs 1 to " + MAX_IMAGES

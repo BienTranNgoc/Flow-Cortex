@@ -109,6 +109,9 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         if (AdVideoWorkflow.isAdVideo(view.id())) {
             return "ad_video";
         }
+        if ("document".equals(view.startInput())) {
+            return "document";
+        }
         boolean imageFirst = !view.steps().isEmpty() && "remote".equals(view.steps().getFirst().mode());
         return imageFirst ? "image" : "text";
     }

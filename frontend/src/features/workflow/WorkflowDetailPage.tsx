@@ -218,12 +218,12 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
   } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
     startForm =
-      startInput === 'upload' || startInput === 'image' ? (
+      startInput === 'upload' || startInput === 'image' || startInput === 'document' ? (
         <MediaStartForm
           workflowId={workflowId}
           disabled={startDisabled}
           onIncomplete={setIncomplete}
-          mode={startInput === 'image' ? 'image' : 'media'}
+          mode={startInput === 'upload' ? 'media' : startInput}
         />
       ) : (
         <InlineStartForm

@@ -28,7 +28,7 @@ record WorkflowResponse(
         @Schema(nullable = true) UUID publishedVersionId, @Schema(nullable = true) Integer servedVersion,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean allowFork,
         @Schema(requiredMode = RequiredMode.REQUIRED) int forkCount, @Schema(nullable = true) UUID forkedFromId,
-        @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "upload", "text"})
+        @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "document", "upload", "text"})
         String startInput,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean generateInsight,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean owned,

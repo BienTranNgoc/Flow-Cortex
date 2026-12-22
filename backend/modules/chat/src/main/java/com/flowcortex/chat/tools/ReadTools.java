@@ -69,6 +69,8 @@ final class ReadTools {
         switch (workflow.get().inputKind()) {
             case "image" -> input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_IMAGES
                     + " images the member attaches to their message; they are used automatically.");
+            case "document" -> input(inputs, "document", "file", true, "One PDF, DOCX or XLSX file. It cannot be "
+                    + "attached in chat: the member starts this workflow from its own page.");
             case "ad_video" -> {
                 input(inputs, "images", "image", true, "1 to " + ChatTools.MAX_AD_VIDEO_IMAGES
                         + " product images the member attaches to their message; they are used automatically.");

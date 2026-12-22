@@ -146,6 +146,22 @@ class ChatToolsTest {
     }
 
     @Test
+    void aWorkflowThatStartsWithADocumentIsSentToItsOwnPageInsteadOfTakingText() {
+        ChatWorkflowView documentFlow = new ChatWorkflowView(UUID.randomUUID(), "Summary",
+                List.of("document.read"), "document", null);
+        catalog(documentFlow);
+        String args = "{\"workflowId\":\"" + documentFlow.id() + "\",\"inputText\":\"hi\"}";
+
+        JsonNode refusal = propose(context(1), args);
+        JsonNode inputs = JSON.readTree(tools.call(context(0), "get_workflow_inputs", args).json()).path("inputs");
+
+        assertRefused(refusal, "document");
+        assertThat(refusal.path("message").asString()).contains("workflow's own page");
+        assertThat(inputs).extracting(node -> node.path("name").asString()).containsExactly("document");
+        assertThat(inputs.get(0).path("description").asString()).contains("cannot be attached in chat");
+    }
+
+    @Test
     void proposeRunRefusesAnImageWorkflowWithNoImageOrMoreThanTen() {
         catalog(imageFlow);
         String args = "{\"workflowId\":\"" + imageFlow.id() + "\"}";

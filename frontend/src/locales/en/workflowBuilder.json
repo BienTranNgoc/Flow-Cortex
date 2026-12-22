@@ -2,7 +2,29 @@
   "stepTypes": {
     "echo": "Echo",
     "fail": "Fail on purpose",
+    "fixed": {
+      "text": "Fixed text"
+    },
+    "text": {
+      "validate": "Check a text"
+    },
     "load_template": "Load template",
+    "save_template": "Save as template",
+    "document": {
+      "read": "Read an uploaded document"
+    },
+    "xlsx": {
+      "export": "Export to Excel (XLSX)"
+    },
+    "docx": {
+      "export": "Export to Word (DOCX)"
+    },
+    "pdf": {
+      "export": "Export to PDF"
+    },
+    "csv": {
+      "export": "Export to CSV"
+    },
     "iterate": "Repeat for each item",
     "workflow": {
       "call": "Run another workflow"
@@ -456,6 +478,17 @@
     "connector": "Connector",
     "durationPolicy": "Duration policy",
     "extractAudio": "Extract audio",
+    "fileName": "File name",
+    "forbidden": "Forbidden words",
+    "key": "Template key",
+    "maxLength": "Longest length (characters)",
+    "minLength": "Shortest length (characters)",
+    "pattern": "Pattern (regular expression)",
+    "required": "Required words",
+    "sheet": "Sheet to read (empty = all)",
+    "sheetName": "Sheet name",
+    "text": "Text",
+    "title": "Document title",
     "folderFromInput": "Folder from input",
     "folderId": "Folder ID",
     "headers": "Headers",

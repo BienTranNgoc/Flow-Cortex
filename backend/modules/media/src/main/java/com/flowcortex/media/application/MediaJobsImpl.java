@@ -237,6 +237,13 @@ class MediaJobsImpl implements MediaJobs {
 
     @Override
     @Transactional
+    public MediaAssetInput resolveDocumentUpload(UUID ownerId, UUID uploadId) {
+        return resolveAndRegister(UploadPurpose.RUN_INPUT, ownerId, uploadId, UPLOAD_INPUT_KEY,
+                List.copyOf(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet()), null);
+    }
+
+    @Override
+    @Transactional
     public List<MediaAssetInput> resolveImageUploads(UploadPurpose purpose, UUID ownerId, List<UUID> uploadIds) {
         if (uploadIds == null || uploadIds.isEmpty() || uploadIds.size() > 10
                 || uploadIds.stream().distinct().count() != uploadIds.size()) {
@@ -1100,6 +1107,7 @@ class MediaJobsImpl implements MediaJobs {
         return switch (kind) {
             case "video" -> new LocalizedMessage("upload.invalidVideo", formats);
             case "audio" -> new LocalizedMessage("upload.invalidAudio", formats);
+            case MediaProperties.Upload.DOCUMENT -> new LocalizedMessage("upload.invalidDocument", formats);
             default -> new LocalizedMessage("upload.invalidImage", formats);
         };
     }

@@ -2,7 +2,29 @@
   "stepTypes": {
     "echo": "Phản hồi lại",
     "fail": "Cố tình báo lỗi",
+    "fixed": {
+      "text": "Văn bản cố định"
+    },
+    "text": {
+      "validate": "Kiểm tra văn bản"
+    },
     "load_template": "Nạp mẫu",
+    "save_template": "Lưu thành mẫu",
+    "document": {
+      "read": "Đọc tài liệu tải lên"
+    },
+    "xlsx": {
+      "export": "Xuất ra Excel (XLSX)"
+    },
+    "docx": {
+      "export": "Xuất ra Word (DOCX)"
+    },
+    "pdf": {
+      "export": "Xuất ra PDF"
+    },
+    "csv": {
+      "export": "Xuất ra CSV"
+    },
     "iterate": "Lặp cho từng mục",
     "workflow": {
       "call": "Chạy quy trình khác"
@@ -456,6 +478,17 @@
     "connector": "Kết nối",
     "durationPolicy": "Cách xử lý độ dài",
     "extractAudio": "Tách âm thanh",
+    "fileName": "Tên tệp",
+    "forbidden": "Từ không được có",
+    "key": "Khóa của mẫu",
+    "maxLength": "Độ dài tối đa (ký tự)",
+    "minLength": "Độ dài tối thiểu (ký tự)",
+    "pattern": "Mẫu so khớp (biểu thức chính quy)",
+    "required": "Từ bắt buộc có",
+    "sheet": "Trang tính cần đọc (để trống = tất cả)",
+    "sheetName": "Tên trang tính",
+    "text": "Văn bản",
+    "title": "Tiêu đề tài liệu",
     "folderFromInput": "Lấy thư mục từ đầu vào",
     "folderId": "Mã thư mục",
     "headers": "Tiêu đề (headers)",
