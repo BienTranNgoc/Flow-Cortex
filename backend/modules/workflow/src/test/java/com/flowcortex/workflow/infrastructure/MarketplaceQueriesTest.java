@@ -147,6 +147,7 @@ class MarketplaceQueriesTest {
         NamedParameterJdbcTemplate untouched = mock(NamedParameterJdbcTemplate.class);
         MarketplaceQueries emptyCheck = new MarketplaceQueries(untouched, false, 3);
         assertThat(emptyCheck.bookmarkedAmong(caller, List.of())).isEmpty();
+        assertThat(emptyCheck.publishedNames(List.of())).isEmpty();
         verifyNoInteractions(untouched);
         assertThat(MarketplaceQuery.DEFAULT_SIZE).isEqualTo(20);
     }

@@ -25,8 +25,11 @@
     "telegram": {
       "description": "Gửi tin nhắn tới các cuộc trò chuyện Telegram qua bot của riêng bạn."
     },
+    "slack": {
+      "description": "Gửi kết quả lượt chạy tới một kênh Slack qua webhook của riêng bạn."
+    },
     "http": {
-      "description": "Gọi mọi API HTTPS bằng bearer token, header hoặc khóa trên query."
+      "description": "Kết nối dịch vụ bên ngoài qua khóa API hoặc đường dẫn HTTPS riêng."
     },
     "gmail": {
       "description": "Đọc và gửi email từ quy trình của bạn."
@@ -127,6 +130,19 @@
     "defaultChatHint": "Hãy chọn cuộc trò chuyện mặc định để tin nhắn biết gửi đi đâu.",
     "defaultFailed": "Chưa đặt được cuộc trò chuyện mặc định. Hãy thử lại."
   },
+  "slack": {
+    "title": "Slack",
+    "account": "Kết nối",
+    "webhookLabel": "Địa chỉ webhook",
+    "webhookHint": "Trong ứng dụng Slack của bạn, mở Incoming Webhooks, thêm webhook cho kênh cần gửi rồi dán địa chỉ vào đây. Địa chỉ được lưu mã hóa và không hiển thị lại.",
+    "nameLabel": "Tên (không bắt buộc)",
+    "nameHint": "Ví dụ tên kênh, #bao-cao. Chỉ mình bạn thấy.",
+    "connect": "Kết nối Slack",
+    "connecting": "Đang kết nối…",
+    "connectFailed": "Chưa kết nối được Slack. Hãy kiểm tra địa chỉ và thử lại.",
+    "untested": "Slack không có cách kiểm tra webhook mà không gửi tin, nên tin nhắn đầu tiên từ quy trình sẽ cho biết kết nối có hoạt động không.",
+    "replaceHint": "Muốn dùng kênh khác, hãy ngắt kết nối rồi kết nối webhook của kênh đó."
+  },
   "http": {
     "title": "API tùy chỉnh",
     "listLoading": "Đang tải các kết nối…",
@@ -164,5 +180,6 @@
     "deleting": "Đang xóa…",
     "deleteFailed": "Chưa xóa được kết nối. Hãy thử lại.",
     "deleted": "Đã xóa {{key}}."
-  }
+  },
+  "turnedOffHint": "Liên hệ quản trị viên để kích hoạt kết nối này."
 }

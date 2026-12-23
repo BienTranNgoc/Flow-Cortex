@@ -26,7 +26,7 @@ export function pointerVersion(
   return diff?.source.version ?? null;
 }
 
-/** Changed steps (added, removed, modified or moved), plus one for a new name. */
+/** Changed steps (added, removed, modified or moved), plus one for a new name and one for a changed input form. */
 export function draftChangeCount(diff: WorkflowVersionDiffResponse): number {
-  return diff.steps.length + (diff.name.changed ? 1 : 0);
+  return diff.steps.length + (diff.name.changed ? 1 : 0) + (diff.inputFormChanged ? 1 : 0);
 }

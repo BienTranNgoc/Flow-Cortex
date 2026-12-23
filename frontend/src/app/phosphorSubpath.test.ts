@@ -6,6 +6,7 @@ const appRoot = process.cwd();
 const GUARDED_FILES = [
   'src/features/auth/PasswordRevealButton.tsx',
   'src/features/chat/RowMenu.tsx',
+  'src/features/chat/memory/FactRow.tsx',
   'src/features/chat/memory/MemoryPage.tsx',
   'src/features/dashboard/SearchBar.tsx',
   'src/features/onboarding/JourneyDialog.tsx',

@@ -176,11 +176,17 @@ export function useCancelBatch(batchId: string) {
   return useBatchAction(() => unwrap(cancelBatch(batchId, authHeaders())));
 }
 
-/** Retries the failed rows as a new batch whose `parentBatchId` is this one; the caller opens the answer on 201. */
+/**
+ * Retries the failed rows as a new batch whose `parentBatchId` is this one; the caller opens the answer on 201.
+ * `true` once the member agreed to send the rows' messages again.
+ */
 export function useRetryBatch(batchId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(retryBatch(batchId, authHeaders())),
+    mutationFn: (acknowledgeRepeat: boolean) =>
+      unwrap(
+        retryBatch(batchId, acknowledgeRepeat ? { acknowledgeRepeat } : undefined, authHeaders()),
+      ),
     onSuccess: (batch) => stored(client, batch),
   });
 }

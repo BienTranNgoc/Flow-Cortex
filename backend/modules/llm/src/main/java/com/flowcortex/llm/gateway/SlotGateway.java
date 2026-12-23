@@ -64,12 +64,6 @@ public final class SlotGateway implements LlmSlots {
     private static final ExecutorService DEADLINE_THREADS = ContextExecutorService.wrap(
             Executors.newVirtualThreadPerTaskExecutor(), ContextSnapshotFactory.builder().build());
 
-    private static final int UNAUTHORIZED = 401;
-
-    private static final int FORBIDDEN = 403;
-
-    private static final int NOT_FOUND = 404;
-
     /** Waits between attempts; tests replace it so they do not sleep. */
     @FunctionalInterface
     public interface Sleeper {
@@ -235,8 +229,8 @@ public final class SlotGateway implements LlmSlots {
     }
 
     /**
-     * Whether the model's vendor reads the call: speech only a speaking vendor, images only Gemini, JSON never the TTS
-     * service, a video only Ark, other input all.
+     * Whether the model's vendor reads the call: speech only a speaking vendor, images only Gemini and Ollama
+     * (whose operator picks a model with vision), JSON never the TTS service, a video only Ark, other input all.
      */
     private static boolean reads(String model, Mode mode, boolean hasVideo, boolean hasImages) {
         ModelVendor vendor = ModelVendor.of(model);
@@ -244,7 +238,7 @@ public final class SlotGateway implements LlmSlots {
             return vendor.speaks();
         }
         if (hasImages) {
-            return vendor == ModelVendor.GEMINI;
+            return vendor == ModelVendor.GEMINI || vendor == ModelVendor.OLLAMA;
         }
         return vendor != ModelVendor.TTS && (!hasVideo || vendor == ModelVendor.ARK);
     }
@@ -431,13 +425,8 @@ public final class SlotGateway implements LlmSlots {
      */
     private static boolean modelFault(Sent<?> sent) {
         AttemptResult<?> result = sent.result();
-        return switch (result.failure()) {
-            case TIMEOUT -> !sent.cut() || sent.fullAttempt();
-            case UPSTREAM, UNREACHABLE, QUOTA_EXCEEDED -> true;
-            case REJECTED -> result.status() == UNAUTHORIZED || result.status() == FORBIDDEN
-                    || result.status() == NOT_FOUND;
-            case UNUSABLE -> false;
-        };
+        boolean cutShort = sent.cut() && !sent.fullAttempt();
+        return !cutShort && ChainPolicy.modelFault(result.failure(), result.status());
     }
 
     /**

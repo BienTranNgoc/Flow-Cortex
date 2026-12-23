@@ -10,6 +10,7 @@ import com.flowcortex.shared.web.PageView;
 import com.flowcortex.shared.web.RequestLocale;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.schedule.ScheduleFireView;
 import com.flowcortex.workflow.api.schedule.ScheduleFrequency;
@@ -33,6 +34,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -99,7 +101,11 @@ class ScheduleServiceImpl implements ScheduleService {
     public ScheduleView set(UUID callerId, UUID workflowId, SetSchedule schedule) {
         requireEnabled();
         ZoneId zone = ScheduleClock.parseZone(schedule.timezone());
-        checkStartable(callerId, workflowId, schedule.active());
+        List<InputField> fields = checkStartable(callerId, workflowId, schedule.active());
+        InputAnswers.requireSameKind(fields, schedule.values() != null);
+        if (!fields.isEmpty()) {
+            InputAnswers.check(fields, schedule.values());
+        }
         Integer dayOfWeek = schedule.frequency() == ScheduleFrequency.WEEKLY && schedule.dayOfWeek() != null
                 ? schedule.dayOfWeek().getValue() : null;
         Integer dayOfMonth = schedule.frequency() == ScheduleFrequency.MONTHLY ? schedule.dayOfMonth() : null;
@@ -107,10 +113,15 @@ class ScheduleServiceImpl implements ScheduleService {
         Instant next = schedule.active()
                 ? ScheduleClock.next(schedule.frequency().wire(), dayOfWeek, dayOfMonth, schedule.time(), zone, now)
                 : null;
-        return view(schedules.upsert(UUID.randomUUID(), callerId, workflowId, schedule.frequency().wire(),
-                dayOfWeek == null ? null : dayOfWeek.shortValue(),
-                dayOfMonth == null ? null : dayOfMonth.shortValue(), schedule.time(), schedule.timezone(),
-                schedule.active(), next, schedule.input(), schedule.acknowledgeCost(), now));
+        Short weekday = dayOfWeek == null ? null : dayOfWeek.shortValue();
+        Short monthDay = dayOfMonth == null ? null : dayOfMonth.shortValue();
+        return view(fields.isEmpty()
+                ? schedules.upsert(UUID.randomUUID(), callerId, workflowId, schedule.frequency().wire(), weekday,
+                        monthDay, schedule.time(), schedule.timezone(), schedule.active(), next, schedule.input(),
+                        schedule.acknowledgeCost(), now)
+                : schedules.upsert(UUID.randomUUID(), callerId, workflowId, schedule.frequency().wire(), weekday,
+                        monthDay, schedule.time(), schedule.timezone(), schedule.active(), next,
+                        InputAnswers.write(schedule.values()), true, schedule.acknowledgeCost(), now));
     }
 
     @Override
@@ -147,7 +158,11 @@ class ScheduleServiceImpl implements ScheduleService {
         if (current.isActive()) {
             return view(current);
         }
-        checkStartable(callerId, workflowId, true);
+        List<InputField> fields = checkStartable(callerId, workflowId, true);
+        InputAnswers.requireSameKind(fields, current.isFormInput());
+        if (!fields.isEmpty()) {
+            InputAnswers.check(fields, current.getInput());
+        }
         // The write holds only while the stored rule is the one the next fire came from; a rule replaced in
         // between is re-read and its own next fire written. The start checks depend on the workflow, not the
         // rule, so they are not repeated.
@@ -210,9 +225,9 @@ class ScheduleServiceImpl implements ScheduleService {
      * The checks of the start path that decide whether a schedule could fire, on the steps the caller is served: the
      * workflow is the caller's to run, its first step takes text or a link, not an upload (a fire has none to give;
      * judged by the start path's own {@code snapshotsRunInputs}), and, when {@code active}, the readiness guard
-     * accepts it.
+     * accepts it. Answers the workflow's input form, empty for a workflow without one.
      */
-    private void checkStartable(UUID callerId, UUID workflowId, boolean active) {
+    private List<InputField> checkStartable(UUID callerId, UUID workflowId, boolean active) {
         if (AdVideoWorkflow.isAdVideo(workflowId)) {
             throw new LocalizedStatusException(HttpStatus.BAD_REQUEST,
                     new LocalizedMessage("workflow.adVideo.startElsewhere"));
@@ -223,10 +238,13 @@ class ScheduleServiceImpl implements ScheduleService {
         if (!steps.isEmpty() && registry.snapshotsRunInputs(steps.getFirst().getType())) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.schedule.textInputOnly"), null);
         }
+        List<InputField> fields = servedDefinitions.inputFieldsFor(workflow, callerId);
         if (active) {
             runStartGuards.checkReadiness(callerId, workflowId, steps);
+            InputFormSteps.check(fields, RunStartGuards.defsOf(steps), registry::snapshotsRunInputs);
             runStartGuards.checkRegion(callerId, steps);
         }
+        return fields;
     }
 
     private static ScheduleView view(WorkflowSchedule schedule) {
@@ -237,8 +255,20 @@ class ScheduleServiceImpl implements ScheduleService {
                 schedule.getDayOfWeek() == null ? null : DayOfWeek.of(schedule.getDayOfWeek()),
                 toInt(schedule.getDayOfMonth()), schedule.getLocalTime(), schedule.getTimeZone(),
                 schedule.getStatus(), schedule.getPausedAt(), schedule.getPauseReason(), next,
-                next == null ? null : ScheduleClock.local(next, zone), schedule.getInput(),
-                schedule.isAcknowledgeCost(), schedule.getCreatedAt(), schedule.getUpdatedAt());
+                next == null ? null : ScheduleClock.local(next, zone),
+                schedule.isFormInput() ? null : schedule.getInput(), schedule.isAcknowledgeCost(),
+                schedule.getCreatedAt(), schedule.getUpdatedAt(),
+                schedule.isFormInput() ? storedAnswers(schedule) : null);
+    }
+
+    /** Null when the stored text cannot be read, so the schedule can still be listed, answered again or deleted. */
+    private static Map<String, Object> storedAnswers(WorkflowSchedule schedule) {
+        try {
+            return InputAnswers.sent(schedule.getInput());
+        } catch (UnprocessableEntityException unreadable) {
+            LOG.warn("Schedule {} holds form answers that cannot be read", schedule.getId());
+            return null;
+        }
     }
 
     private static Integer toInt(Short value) {

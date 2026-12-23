@@ -9,7 +9,8 @@ import {
   parseSpeechOutput,
   parseStoryboardOutput,
 } from './ad-video/adVideoSchemas';
-import { runningAdvice } from './runResultModel';
+import { dubStepErrorKey, isDubWorkflow } from './dubWorkflow';
+import { readText, runningAdvice } from './runResultModel';
 import { StepActivityCard } from './StepActivityCard';
 import { StepEditPanel } from './StepEditPanel';
 import { StepFailureActions } from './StepFailureActions';
@@ -216,7 +217,7 @@ export function CompletedAdVideoStepDetail({
   const headingId = `${id}-name`;
   const type = step.type;
   const completed = step.status === 'completed';
-  const output = completed ? step.editedOutput ?? step.output : undefined;
+  const output = completed ? readText(step.editedOutput ?? step.output) : undefined;
   const script = type === 'generate_script' ? parseAdVideoScriptOutput(output) : null;
   const storyboard = type === 'generate_storyboard' ? parseStoryboardOutput(output) : null;
   const stepOrder = step.stepOrder;
@@ -349,6 +350,7 @@ function StepErrorSection({
     return <p className="result-note run-step-stopped">{t('workflow.stepError.run_cancelled')}</p>;
   }
   const advice = recoveryKey(step.failure?.recovery);
+  const dubKey = isDubWorkflow(steps) ? dubStepErrorKey(step.errorCode) : null;
   const canReopenScript =
     isAdVideo &&
     step.type === 'generate_speech' &&
@@ -357,15 +359,17 @@ function StepErrorSection({
   return (
     <div className="run-step-failure">
       <p role="alert" className="run-step-error">
-        {stepErrorSentence(
-          step.errorCode,
-          step.errorMessage,
-          step.mode === 'remote',
-          t,
-          locale,
-          step.type,
-          step.failure?.category,
-        )}
+        {dubKey
+          ? t(dubKey)
+          : stepErrorSentence(
+              step.errorCode,
+              step.errorMessage,
+              step.mode === 'remote',
+              t,
+              locale,
+              step.type,
+              step.failure?.category,
+            )}
         {advice && (
           <>
             <br />
@@ -442,7 +446,7 @@ export function StepDetail({
   const displayedArtifacts = isAdVideo
     ? visibleAdVideoArtifacts(step.type, artifacts)
     : artifacts;
-  const shownOutput = step.editedOutput ?? step.output;
+  const shownOutput = readText(step.editedOutput ?? step.output);
   const storyboard =
     isAdVideo && step.type === 'generate_storyboard'
       ? parseStoryboardOutput(shownOutput)
@@ -541,7 +545,7 @@ export function StepDetail({
           <StepDownloads
             runId={runId}
             stepOrder={stepOrder}
-            output={step.output}
+            output={readText(step.output)}
             details={details}
             fileName={fileName}
           />
@@ -556,6 +560,11 @@ export function StepDetail({
               output={artifact}
               allowDownload={allowDownloadForStep}
               downloadLabel={downloadLabelFor(artifact.name)}
+              videoTitle={
+                step.type === 'compose_sales_dub'
+                  ? t('workflow.download.video', { name: artifact.name })
+                  : undefined
+              }
             />
           ))}
         {status === 'error' && (

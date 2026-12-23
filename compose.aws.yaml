@@ -70,6 +70,9 @@ services:
       FLOWCORTEX_SMS_SENDER: ""
       FLOWCORTEX_PHONE_VERIFICATION_ENABLED: "false"
       FLOWCORTEX_PHONE_HASH_SECRET: ""
+      # Off until a real payment gateway exists: the test gateway adds credit for no money.
+      FLOWCORTEX_BILLING_CHECKOUT_ENABLED: "false"
+      FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED: "false"
       # Ships off; once the release is live, switch it on here and restart the backend.
       FLOWCORTEX_AUTH_PASSWORD_RESET_ENABLED: "false"
       # No dev fallback: with the assistant on, a blank secret stops startup instead of keying
@@ -78,6 +81,8 @@ services:
       # Same rule for the share access-log hashes: a blank value stops startup instead of
       # falling back to the dev key published in docker-compose.yml.
       FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET: ${FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET:-}
+      # Enabled by default in public deployments; set false in .env as a kill-switch.
+      FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:-true}
 
   # Seedance and Wan read the product photo through a presigned URL on this host.
   provider-video-worker:

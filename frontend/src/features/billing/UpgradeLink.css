@@ -1,0 +1,40 @@
+/* An outline pill beside the wallet badge, and a full row in the navigation drawer. */
+.upgrade-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding-inline: var(--sp-3);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-pill);
+  color: var(--primary);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.upgrade-link:hover {
+  background: var(--primary-soft);
+}
+
+.upgrade-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.upgrade-link__percent {
+  padding: 0 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--tone-rose-bg);
+  color: var(--tone-rose-text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-drawer .upgrade-link {
+  min-height: var(--hit-min);
+}

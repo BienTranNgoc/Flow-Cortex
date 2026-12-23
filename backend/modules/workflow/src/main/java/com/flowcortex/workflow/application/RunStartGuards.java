@@ -43,12 +43,12 @@ public class RunStartGuards {
                 .forEach(guard -> guard.checkRegion(ownerId, defs));
     }
 
-    /** Runs only the readiness guard: whether the steps can start at all, with no cost or ownership check. */
+    /** Runs only the readiness guards: whether the steps can start at all, with no cost or ownership check. */
     void checkReadiness(UUID ownerId, UUID workflowId, List<WorkflowStep> steps) {
         List<StepDef> defs = defsOf(steps);
         StartContext context = new StartContext(false);
         guards.stream()
-                .filter(WorkflowReadinessGuard.class::isInstance)
+                .filter(guard -> guard instanceof WorkflowReadinessGuard || guard instanceof DeliveryReadinessGuard)
                 .forEach(guard -> guard.check(ownerId, workflowId, defs, context));
     }
 

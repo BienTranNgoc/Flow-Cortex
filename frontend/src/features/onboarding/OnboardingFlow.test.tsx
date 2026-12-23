@@ -19,6 +19,10 @@ const FEATURES = {
   supportAssistant: false,
   onboarding: true,
   schedules: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
+  simulatedTopups: false,
 };
 
 const ANSWERED = {

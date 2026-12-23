@@ -10,15 +10,15 @@ Backend (các tuyến `/api/v1/workflows/{id}/batches` và `/api/v1/batches...`)
 - Số lượt chạy cùng lúc (`concurrency`) từ **1 đến 10**, mặc định 1.
 - Mỗi thành viên có tối đa **5 lượt chạy hàng loạt chưa xong** cùng lúc (`409` `workflow.batch.tooManyActive` khi vượt).
 - Mỗi lượt chỉ được **chạy lại một lần** (`409` `workflow.batch.alreadyRetried`); lượt chạy lại là một lượt mới có `parentBatchId` trỏ về lượt gốc.
-- Chỉ workflow có `startInput` là `text` và không phải Product Video. Workflow bước đầu cần tệp trả `422` `workflow.batch.textInputOnly`.
+- Chỉ workflow có `startInput` là `text` và không phải Ad Video. Workflow bước đầu cần tệp trả `422` `workflow.batch.textInputOnly`.
 
 Giao diện kiểm tra trước mọi giới hạn trên ([batchInputRules.ts](../../../frontend/src/features/batches/batchInputRules.ts)) để không gửi thân yêu cầu chắc chắn bị từ chối; máy chủ vẫn kiểm tra lại.
 
 ## UC-BATCH-01 — Bắt đầu một lượt chạy hàng loạt
 
-- **Tác nhân** — Thành viên xem được workflow có `startInput` là `text`, trừ Product Video.
+- **Tác nhân** — Thành viên xem được workflow có `startInput` là `text`, trừ Ad Video.
 - **Luồng chính** — "Run a batch" mở hộp thoại `<dialog>` gốc với hai tab. "Paste rows": mỗi dòng một mục, dòng trống bị bỏ, thân gửi `rows`. "Upload file": một `input[type=file]` có nhãn hiển thị, đọc tệp thành văn bản, định dạng suy từ đuôi tệp, ô "Skip the first line" gửi `skipFirstLine: true`, thân gửi `content` và `format`, không bao giờ gửi `rows`. Thêm tên, ô chọn số lượt chạy cùng lúc và ô xác nhận chi phí. `201` mở `/runs/batches/{id}`.
-- **Luồng thay thế** — 501 dòng, một dòng quá 10000 ký tự, tệp quá 2.000.000 ký tự hoặc số lượt chạy ngoài 1 đến 10: hộp thoại báo lỗi dưới ô tương ứng và không gửi yêu cầu. `402` dùng khối credit chung; "Run anyway" gửi lại cùng thân với `acknowledgeCost: true` (chỉ khi số dư dương). `409` `tooManyActive` nêu giới hạn 5 và liên kết tới `/runs/batches`. `422` `textInputOnly`, `400` Product Video và `404` giải thích trong hộp thoại rồi ẩn nút sau khi đóng. `503` báo "Starting runs is unavailable right now. Try again later." kèm "Retry".
+- **Luồng thay thế** — 501 dòng, một dòng quá 10000 ký tự, tệp quá 2.000.000 ký tự hoặc số lượt chạy ngoài 1 đến 10: hộp thoại báo lỗi dưới ô tương ứng và không gửi yêu cầu. `402` dùng khối credit chung; "Run anyway" gửi lại cùng thân với `acknowledgeCost: true` (chỉ khi số dư dương). `409` `tooManyActive` nêu giới hạn 5 và liên kết tới `/runs/batches`. `422` `textInputOnly`, `400` Ad Video và `404` giải thích trong hộp thoại rồi ẩn nút sau khi đóng. `503` báo "Starting runs is unavailable right now. Try again later." kèm "Retry".
 - **Bàn phím** — Enter trên nút mở hộp thoại, Escape đóng và trả tiêu điểm về nút "Run a batch"; tab có `role="tab"` và phím mũi tên.
 
 ## UC-BATCH-02 — Xem danh sách các lượt chạy
@@ -40,7 +40,7 @@ Giao diện kiểm tra trước mọi giới hạn trên ([batchInputRules.ts](.
 
 - **Tác nhân** — Thành viên sở hữu lượt chạy.
 - **Luồng chính** — "Pause" chỉ khi `running`; "Resume" chỉ khi `paused`; "Cancel batch" khi `running` hoặc `paused`, qua hộp thoại xác nhận gốc (tiêu điểm khởi đầu ở "Keep running", Escape giữ lượt chạy); "Retry failed rows" chỉ khi lượt chạy đã kết thúc, có ít nhất một dòng thất bại và chưa có lượt chạy lại. Mỗi thao tác ghi câu trả lời vào bộ nhớ đệm của trang. Sau `201` của "Retry failed rows", giao diện mở lượt chạy mới.
-- **Từ chối** — Bảng ánh xạ S4-1 đến S4-20 nằm trong [errorMap.ts](../../../frontend/src/features/batches/errorMap.ts). `409` của pause, resume, cancel làm trang đọc lại lượt chạy và nêu trạng thái hiện tại. `422` `workflow.batch.noFailedRows` gỡ nút Retry. `402` khi chạy lại chỉ hiện liên kết nạp credit, không có "Run anyway" vì chạy lại không nhận thân yêu cầu.
+- **Từ chối** — Bảng ánh xạ S4-1 đến S4-20 nằm trong [errorMap.ts](../../../frontend/src/features/batches/errorMap.ts). `409` của pause, resume, cancel làm trang đọc lại lượt chạy và nêu trạng thái hiện tại. `422` `workflow.batch.noFailedRows` gỡ nút Retry. `402` khi chạy lại chỉ hiện liên kết nạp credit, không có "Run anyway" vì chạy lại không nhận xác nhận chi phí. `422` `DELIVERY_REPEAT_UNCONFIRMED` khi một dòng thất bại đã gửi hoặc có thể đã gửi tin: trang hỏi, nút "Send them again" gửi lại với `acknowledgeRepeat: true`.
 - **Lưu ý ánh xạ** — Các `404`, `409` và `503` của backend không có `code`, nên giao diện phân biệt theo tuyến và theo trạng thái của lượt chạy, không bao giờ theo chữ của `detail`. Ba lỗi `409` của chạy lại (chưa kết thúc, đã chạy lại, đã đủ 5 lượt chưa xong) được tách bằng `finishedAt` của lượt chạy trong bộ nhớ đệm và bằng việc tìm lượt chạy con theo `parentBatchId` trong danh sách cùng workflow. `404` của "Retry failed rows" luôn được hiểu là lượt chạy không tồn tại (S4-10), vì không thể tách với "workflow không còn" (S4-5) khi không có `code`.
 
 ## Cơ sở dữ liệu

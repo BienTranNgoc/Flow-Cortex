@@ -1,0 +1,52 @@
+name: infra-ci
+
+# Lint and test the Python services under infra/. Their tests need no GPU and no
+# model: tts stubs the engine, image-server runs in fixture mode and test_flux
+# uses a fake pipeline. So only pytest, numpy and soxr are installed, from wheels.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [tts, image-server]
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: '0.12.21'
+          python-version: '3.12'
+
+      - name: Lint
+        # ruff 0.16.9 and pytest 9.1.1 match worker/uv.lock.
+        run: uvx --no-build ruff@0.16.9 check .
+
+      - name: Install
+        # --no-build: wheels only. The numpy and soxr pins are read from
+        # requirements.txt so the version lives in one place.
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          pins=""
+          if [ "$SERVICE" = tts ]; then
+            pins=$(grep -E '^(numpy|soxr)==' requirements.txt | sed 's/ .*//')
+            [ "$(wc -l <<<"$pins")" -eq 2 ] || { echo "::error::numpy and soxr pins not both found in requirements.txt"; exit 1; }
+          fi
+          uv venv -p 3.12
+          uv pip install --no-build pytest==9.1.1 $pins
+
+      - name: Test
+        # No pass-with-no-tests flag: pytest exits 5 on an empty set and that must fail.
+        run: .venv/bin/python -m pytest -rs -p no:cacheprovider tests

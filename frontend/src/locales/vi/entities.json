@@ -32,7 +32,7 @@
     "kindLabel": "Loại",
     "kindOption": "{{kind}} ({{count}})",
     "searchLabel": "Tìm kiếm",
-    "searchPlaceholder": "Tìm theo tên, định danh hoặc thẻ",
+    "searchPlaceholder": "Tìm theo tên, mã hoặc thẻ",
     "tagLabel": "Thẻ",
     "tagAll": "Mọi thẻ",
     "categoryLabel": "Danh mục",

@@ -155,6 +155,10 @@ export function AssetDetailPage() {
     <div className="assets-page assets-detail">
       {back}
       <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.assets'), to: '/assets' },
+          { label: asset.title },
+        ]}
         title={asset.title}
         actions={
           <div className="assets-detail__actions">

@@ -190,11 +190,20 @@ function textView(text: string): string {
   return text;
 }
 
+/** A step's or an item's text. The API sends `null` for an absent one, whatever the generated type says. */
+export type StepText = string | null | undefined;
+
+/** The text as it is, or undefined when there is none: null, undefined and blank all mean that. */
+export function readText(text: StepText): string | undefined {
+  return text?.trim() ? text : undefined;
+}
+
 /**
- * How a completed step's result is drawn: the first rule that applies. `text` is what the step's
+ * How a completed step's result is drawn: the first rule that applies. `stored` is what the step's
  * result reads as, which is `step.output` unless an edit replaced it.
  */
-export function stepOutcome(step: RunStepResponse, text: string | undefined): Outcome {
+export function stepOutcome(step: RunStepResponse, stored: StepText): Outcome {
+  const text = readText(stored);
   if (step.type === 'generate_storyboard') {
     const storyboard = parseStoryboardOutput(text);
     if (storyboard) {
@@ -204,7 +213,10 @@ export function stepOutcome(step: RunStepResponse, text: string | undefined): Ou
   if (step.type === 'iterate' && (step.children ?? []).length > 0) {
     return { kind: 'iterate' };
   }
-  if (text !== undefined && text.trim() !== '') {
+  if (step.type === 'table.compute' && text?.trim() === '[]') {
+    return { kind: 'empty' };
+  }
+  if (text !== undefined) {
     const rows = parseTableRows(text);
     if (rows) {
       return { kind: 'table', rows, columns: tableColumns(rows) };
@@ -251,12 +263,12 @@ export function iterateSummary(step: RunStepResponse): {
 } {
   const children = [...(step.children ?? [])].sort((a, b) => a.itemIndex - b.itemIndex);
   const items = children.map((child): IterateItem => {
-    const hasText = child.output !== undefined && child.output.trim() !== '';
+    const text = readText(child.output);
     return {
       n: child.itemIndex + 1,
       state: ITEM_STATES[child.status] ?? 'pending',
-      text: hasText ? cut(child.output!) : null,
-      full: hasText ? child.output! : null,
+      text: text === undefined ? null : cut(text),
+      full: text ?? null,
       files: child.outputs.length,
     };
   });
@@ -337,7 +349,10 @@ export function runMeta(run: RunResponse): RunMeta {
       !Number.isNaN(started) && !Number.isNaN(finished) && finished >= started
         ? Math.floor((finished - started) / 1000)
         : null,
-    credits: run.chargedCredits !== undefined && run.chargedCredits > 0 ? run.chargedCredits : null,
+    credits:
+      run.chargedCredits !== undefined && run.chargedCredits !== null && run.chargedCredits > 0
+        ? run.chargedCredits
+        : null,
   };
 }
 

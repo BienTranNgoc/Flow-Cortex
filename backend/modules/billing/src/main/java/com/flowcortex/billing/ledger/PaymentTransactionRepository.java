@@ -38,9 +38,10 @@ class PaymentTransactionRepository {
         jdbc.update("""
                 INSERT INTO payment_transaction (id, user_id, kind, item_ref, description, amount_vnd, provider,
                     merchant_code, instrument, order_ref, request_ref, terms_revision_id, status, created_at,
-                    updated_at)
+                    updated_at, credits, transfer_code, expires_at)
                 VALUES (:id, :userId, :kind, :itemRef, :description, :amountVnd, :provider, :merchantCode,
-                    :instrument, :orderRef, CAST(:requestRef AS uuid), :termsRevisionId, 'pending', :now, :now)
+                    :instrument, :orderRef, CAST(:requestRef AS uuid), :termsRevisionId, 'pending', :now, :now,
+                    CAST(:credits AS bigint), :transferCode, CAST(:expiresAt AS timestamptz))
                 """,
                 new MapSqlParameterSource("id", id)
                         .addValue("userId", opening.userId())
@@ -54,6 +55,11 @@ class PaymentTransactionRepository {
                         .addValue("orderRef", orderRef)
                         .addValue("requestRef", requestRef)
                         .addValue("termsRevisionId", termsRevisionId)
+                        .addValue("credits", opening.terms().map(OpenPayment.OrderTerms::credits).orElse(null))
+                        .addValue("transferCode",
+                                opening.terms().map(OpenPayment.OrderTerms::transferCode).orElse(null))
+                        .addValue("expiresAt",
+                                opening.terms().map(t -> Timestamp.from(t.expiresAt())).orElse(null))
                         .addValue("now", Timestamp.from(now)));
     }
 
@@ -164,16 +170,16 @@ class PaymentTransactionRepository {
     }
 
     /** What a payment's status event states about it besides the move; the row is read after the move. */
-    record EventFacts(UUID userId, String kind, String itemRef, long amountVnd) {
+    record EventFacts(UUID userId, String kind, String itemRef, long amountVnd, Long credits) {
     }
 
     EventFacts eventFacts(UUID id) {
         return jdbc.query("""
-                SELECT user_id, kind, item_ref, amount_vnd FROM payment_transaction WHERE id = :id
+                SELECT user_id, kind, item_ref, amount_vnd, credits FROM payment_transaction WHERE id = :id
                 """,
                 new MapSqlParameterSource("id", id),
                 (rs, row) -> new EventFacts(rs.getObject("user_id", UUID.class), rs.getString("kind"),
-                        rs.getString("item_ref"), rs.getLong("amount_vnd")))
+                        rs.getString("item_ref"), rs.getLong("amount_vnd"), rs.getObject("credits", Long.class)))
                 .stream().findFirst().orElseThrow(() -> new IllegalStateException("The payment row is gone"));
     }
 

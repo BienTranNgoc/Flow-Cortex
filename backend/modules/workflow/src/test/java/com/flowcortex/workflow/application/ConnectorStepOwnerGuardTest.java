@@ -103,6 +103,22 @@ class ConnectorStepOwnerGuardTest {
     }
 
     @Test
+    void aDeliveryStepOfAnyChannelIsRefusedWhenTheStarterIsNotTheOwner() {
+        workflowOwnedBy(AUTHOR);
+
+        for (String type : List.of("telegram.deliver", "slack.deliver", "email.deliver")) {
+            List<StepDef> steps = List.of(echo(1), new StepDef(2, "Send", type, "{\"message\":\"Any text\"}", null));
+
+            assertThatThrownBy(() -> guard.check(OTHER, WORKFLOW, steps, CONTEXT)).as(type)
+                    .isInstanceOfSatisfying(UnprocessableEntityException.class, e -> {
+                        assertThat(e.getCode()).isEqualTo("CONNECTOR_STEP_NOT_OWNER");
+                        assertThat(englishErrors(e)).containsOnlyKeys("step2");
+                    });
+            assertThatCode(() -> guard.check(AUTHOR, WORKFLOW, steps, CONTEXT)).as(type).doesNotThrowAnyException();
+        }
+    }
+
+    @Test
     void aWorkflowWithoutConnectorStepsIsNeverRefused() {
         assertThat(ConnectorStepOwnerGuard.firstRefusedStep(OTHER, AUTHOR, List.of(echo(1), echo(2)))).isEmpty();
     }

@@ -120,6 +120,19 @@ describe('workflow rename and delete', () => {
     ]);
   });
 
+  it('says the workflow moves to the Trash while the Trash is on', async () => {
+    stubBuilderApi({
+      override: (call) =>
+        call.path === '/api/v1/features' ? { status: 200, body: { trash: true } } : undefined,
+    });
+    open();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Delete workflow' }));
+
+    expect(await screen.findByText(/"Caption clips" will move to the Trash/)).toBeInTheDocument();
+  });
+
   it('lands on the list even when the workflow was already deleted', async () => {
     stubBuilderApi({
       override: (call) =>

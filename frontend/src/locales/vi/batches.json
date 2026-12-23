@@ -12,7 +12,9 @@
     "tabUpload": "Tải tệp lên",
     "rows": "Các dòng, mỗi dòng một mục",
     "rowsHelp": "Dòng trống sẽ bị bỏ. Một lượt chạy hàng loạt có tối đa 500 dòng.",
-    "rowCount": "Đã đếm {{count}} dòng",
+    "formRowsHelp": "Dòng đầu ghi tên các cột: {{columns}}. Mỗi dòng sau là một lượt chạy, tối đa 499 dòng. Đặt ô có dấu phẩy trong dấu nháy kép.",
+    "formFileHelp": "Tệp csv có dòng đầu ghi tên các cột ({{columns}}), hoặc tệp json hay jsonl có một đối tượng cho mỗi lượt chạy. Tối đa 2000000 ký tự.",
+    "rowCount":"Đã đếm {{count}} dòng",
     "file": "Chọn tệp",
     "fileHelp": "Tệp csv, json hoặc jsonl dài tối đa 2000000 ký tự.",
     "fileNone": "Chưa chọn tệp.",
@@ -20,7 +22,7 @@
     "skipFirstLine": "Bỏ qua dòng đầu tiên",
     "name": "Tên (không bắt buộc)",
     "concurrency": "Số lượt chạy cùng lúc",
-    "cost": "Tôi chấp nhận lượt chạy hàng loạt này tốn credit, kể cả khi số dư sắp hết",
+    "cost": "Tôi chấp nhận lượt chạy hàng loạt này tốn điểm, kể cả khi số dư sắp hết",
     "start": "Bắt đầu chạy hàng loạt",
     "starting": "Đang bắt đầu",
     "close": "Đóng"
@@ -52,9 +54,9 @@
   },
   "pause": {
     "member": "Bạn đã tạm dừng lượt chạy hàng loạt này.",
-    "insufficientCredits": "Đã tạm dừng vì bạn hết credit",
+    "insufficientCredits": "Đã tạm dừng vì bạn hết điểm",
     "unavailable": "Đã tạm dừng vì hiện chưa thể bắt đầu lượt chạy",
-    "topUp": "Nạp thêm credit"
+    "topUp": "Nạp thêm điểm"
   },
   "cancel": {
     "member": "Bạn đã hủy lượt chạy hàng loạt này.",
@@ -68,8 +70,10 @@
       "name": "Hãy kiểm tra tên.",
       "concurrency": "Hãy kiểm tra số lượt chạy cùng lúc."
     },
+    "formRows": "Một số dòng không khớp với biểu mẫu đầu vào. Chưa có lượt chạy nào được bắt đầu.",
+    "formAnswer": "Dòng {{row}}, {{field}}: {{reason}}",
     "adVideo": "Hãy bắt đầu Ad Video từ trang riêng của nó.",
-    "credits": "Không đủ credit cho lượt chạy hàng loạt này.",
+    "credits": "Không đủ điểm cho lượt chạy hàng loạt này.",
     "workflowGone": "Quy trình này không còn khả dụng.",
     "tooManyActive": "Bạn đang có 5 lượt chạy hàng loạt chưa xong. Hãy chờ một lượt xong hoặc hủy một lượt.",
     "textInputOnly": "Quy trình này bắt đầu từ một tệp tải lên nên không thể chạy hàng loạt theo các dòng văn bản.",
@@ -82,10 +86,12 @@
     "notFinished": "Chỉ có thể chạy lại một lượt chạy hàng loạt sau khi nó đã kết thúc.",
     "alreadyRetried": "Lượt chạy hàng loạt này đã được chạy lại rồi.",
     "openRetry": "Mở lượt chạy lại",
+    "repeat": "Có dòng thất bại đã gửi, hoặc có thể đã gửi, tin nhắn. Chạy lại sẽ gửi những tin đó lần nữa.",
+    "sendAgain": "Gửi lại các tin này",
     "noFailedRows": "Lượt chạy hàng loạt này không còn dòng thất bại nào để chạy lại.",
     "failed": "Đã xảy ra lỗi. Hãy thử lại.",
     "retry": "Thử lại",
-    "topUp": "Nạp thêm credit",
+    "topUp": "Nạp thêm điểm",
     "openList": "Mở danh sách chạy hàng loạt",
     "unfinishedLink": "Xem các lượt chạy hàng loạt"
   },

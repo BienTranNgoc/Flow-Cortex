@@ -32,16 +32,19 @@
   },
   "nav": {
     "homeLink": "FlowCortex home",
+    "breadcrumbs": "Breadcrumb",
     "label": "Main navigation",
     "home": "Home",
     "explore": "Explore",
     "workflows": "Workflows",
     "cvCheck": "Check CV",
     "chat": "Chat",
+    "community": "Community",
     "runs": "Runs",
     "assets": "Assets",
     "entities": "Entities",
     "drive": "Drive",
+    "trash": "Trash",
     "integrations": "Integrations",
     "docs": "Docs",
     "docsGroup": "Docs sections",
@@ -51,7 +54,7 @@
       "data": "Data",
       "system": "System"
     },
-    "brand": "Nodi",
+    "brand": "Flow Cortex",
     "menu": "Menu",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
@@ -70,6 +73,7 @@
     "accountSettings": "Account settings",
     "billing": "Billing & invoices",
     "notificationPreferences": "Notification preferences",
+    "wordingMemory": "Wording memory",
     "supportButton": "Help button",
     "hideSupportButton": "Hide help button",
     "connectedServices": "Connected services",
@@ -78,9 +82,14 @@
   },
   "state": {
     "retry": "Retry",
+    "loading": "Loading…",
     "empty": "There are no workflows yet.",
     "noMatch": "No workflow matches your search.",
     "clearFilters": "Clear filters"
+  },
+  "dialog": {
+    "loadFailed": "This dialog could not be loaded.",
+    "close": "Close"
   },
   "networkStatus": {
     "offline": "You are offline. Changes will not load until you reconnect.",
@@ -155,6 +164,7 @@
     "recentRunsTitle": "Continue recent work",
     "viewAllHistory": "View all history",
     "emptyRecentRuns": "No recent runs yet. Pick a workflow above to get started.",
+    "recentCredits": "{{amount}} credits",
     "recentAction": {
       "review": "Review checkpoint now",
       "completed": "View & download output",
@@ -165,7 +175,71 @@
       "grid": "Cards",
       "list": "List"
     },
-    "readGuide": "Read the guide"
+    "readGuide": "Read the guide",
+    "viewSwitch": {
+      "label": "Home view mode",
+      "agents": "Agents",
+      "tools": "Tools"
+    },
+    "heroNodes": {
+      "adVideo": "Ad Video",
+      "scriptAi": "AI Script",
+      "dubVideo": "Video Dub",
+      "cvScore": "CV Score"
+    },
+    "toolsPanel": {
+      "tabsLabel": "Tool categories",
+      "tabs": {
+        "all": "All",
+        "create": "Create",
+        "workspace": "Workspace"
+      },
+      "seeAll": "View all workflows",
+      "items": {
+        "workflows": {
+          "title": "AI Workflows",
+          "desc": "Run and build multi-step media pipelines"
+        },
+        "cvCheck": {
+          "title": "CV Checker",
+          "desc": "ATS scoring, STAR bullet rewrite and job match"
+        },
+        "explore": {
+          "title": "Explore templates",
+          "desc": "Start from curated production-ready templates"
+        },
+        "assets": {
+          "title": "Media assets",
+          "desc": "Browse generated videos, images and exports"
+        },
+        "entities": {
+          "title": "Entities",
+          "desc": "Reusable brands, personas and visual references"
+        },
+        "drive": {
+          "title": "Drive",
+          "desc": "Shared source files, snippets and media inputs"
+        },
+        "schedules": {
+          "title": "Schedules",
+          "desc": "Automate recurring workflow runs on a timer"
+        },
+        "integrations": {
+          "title": "Integrations",
+          "desc": "Connect external accounts and publishing targets"
+        },
+        "docs": {
+          "title": "Docs & API",
+          "desc": "Walk-throughs and full HTTP API reference"
+        }
+      }
+    },
+    "showcase": {
+      "title": "Start right away",
+      "cta": "Open now",
+      "badgeWorkflow": "Featured workflow",
+      "badgeTool": "Featured tool"
+    }
   },
   "docs": {
     "navigation": "Documentation sections",

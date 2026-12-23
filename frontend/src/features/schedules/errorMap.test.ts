@@ -104,7 +104,7 @@ const ROWS: readonly Row[] = [
     route: 'runNow',
     error: refused(402, { code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 }),
     en: 'Not enough credits to run this now.',
-    vi: 'Không đủ credit để chạy ngay lúc này.',
+    vi: 'Không đủ điểm để chạy ngay lúc này.',
     effect: 'none',
     canAcknowledge: true,
   },

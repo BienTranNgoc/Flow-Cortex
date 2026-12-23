@@ -7,11 +7,11 @@ import { TextResult } from './StepOutcome';
 import './StepResult.css';
 import { useRunInputsQuery } from './useWorkflows';
 
-const UPLOAD_KINDS = ['video', 'audio', 'image'] as const;
+const UPLOAD_KINDS = ['video', 'audio', 'image', 'document'] as const;
 
-/** An upload is a video or an audio file by its kind, and an image otherwise, as `RunInputs` draws it. */
+/** An upload counts by its kind, and as an image when that is another one, as `RunInputs` draws it. */
 function uploadKind(input: RunInputResponse): (typeof UPLOAD_KINDS)[number] {
-  return input.kind === 'video' || input.kind === 'audio' ? input.kind : 'image';
+  return UPLOAD_KINDS.find((kind) => kind === input.kind) ?? 'image';
 }
 
 interface RunInputPanelProps {
@@ -26,7 +26,7 @@ export function RunInputPanel({ id, panelRef, run, runId }: Readonly<RunInputPan
   const { t } = useTranslation();
   const uploads = useRunInputsQuery(runId).data;
   const rows = inputRows(run, uploads ? uploads.length : null);
-  const counts = { video: 0, audio: 0, image: 0 };
+  const counts = { video: 0, audio: 0, image: 0, document: 0 };
   for (const upload of uploads ?? []) {
     counts[uploadKind(upload)] += 1;
   }

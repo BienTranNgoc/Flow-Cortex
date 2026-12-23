@@ -19,7 +19,7 @@ Nút "Saved only" trên trang `/workflows` lọc phía client theo `bookmarked`,
 ## UC-WF-BF-03 — Sao chép workflow thành bản nháp
 
 - **Tác nhân** — Thành viên đã đăng nhập.
-- **Điều kiện trước** — Nút chỉ hiện khi workflow không thuộc thành viên, chủ sở hữu bật `allowFork` và đó không phải workflow Product Video.
+- **Điều kiện trước** — Nút chỉ hiện khi workflow không thuộc thành viên, chủ sở hữu bật `allowFork` và đó không phải workflow Ad Video.
 - **Luồng chính** — Nhấn nút, nút khóa (`aria-busy`) trong lúc chờ, rồi giao diện chuyển tới `/workflows/{id mới}`.
 - **Luồng thay thế** — Mỗi từ chối có thông báo riêng: `403` chủ sở hữu tắt chép (tải lại workflow); `404` không còn khả dụng (ẩn nút, liên kết về `/workflows`); `409` workflow dựng sẵn (ẩn nút); `422` `CANNOT_FORK_OWN` (tải lại workflow), `CANNOT_FORK_CONNECTOR_STEP`, `FORK_REFERENCE_UNRESOLVED` (kèm một dòng cho mỗi bước); 5xx hoặc mạng giữ nút để thử lại.
 - **Kết quả** — Bản nháp mới mang liên kết "Forked from" tới workflow gốc.

@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>A line the member did not change that would take longer than the configured multiple of its
  * slot is first reworded shorter — one translation request for all such lines; a line the member
- * changed is voiced as written. The manifest records the text actually voiced.
+ * changed, and every line of a sales run, is voiced as approved. The manifest records the text actually voiced;
+ * the step's output repeats the reworded lines, because the manifest expires.
  */
 @Component
 class TtsStepExecutor implements StepExecutor {
@@ -108,7 +109,8 @@ class TtsStepExecutor implements StepExecutor {
         }
         Map<Integer, String> text = voiced.stream().collect(Collectors.toMap(DubSegments.Segment::index,
                 DubSegments.Segment::vi, (a, b) -> a, LinkedHashMap::new));
-        shortenOverruns(voiced, text);
+        Map<Integer, String> reworded = context.options().sales() == null ? shortenOverruns(voiced) : Map.of();
+        text.putAll(reworded);
 
         String model = null;
         if (!voiced.isEmpty()) {
@@ -121,18 +123,28 @@ class TtsStepExecutor implements StepExecutor {
             }
         }
         store(context, MANIFEST, "application/json", manifest(voice, model, voiced, text));
-        return "{\"voiced\":" + voiced.size() + "}";
+        return output(voiced.size(), reworded);
     }
 
-    /** Rewords, in one request, every unedited line expected to overrun its slot; keeps a line the answer did not shorten. */
-    private void shortenOverruns(List<DubSegments.Segment> voiced, Map<Integer, String> text) {
+    private String output(int voiced, Map<Integer, String> reworded) {
+        ObjectNode output = json.createObjectNode().put("voiced", voiced);
+        ArrayNode lines = output.putArray("reworded");
+        reworded.forEach((index, vi) -> lines.addObject().put("index", index).put("vi", vi));
+        return output.toString();
+    }
+
+    /**
+     * Rewords, in one request, every unedited line expected to overrun its slot; keeps a line the answer did not
+     * shorten. Returns the reworded lines only, by index.
+     */
+    private Map<Integer, String> shortenOverruns(List<DubSegments.Segment> voiced) {
         List<DubSegments.Segment> overruns = voiced.stream()
                 .filter(segment -> !segment.edited())
                 .filter(segment -> DubSegments.length(segment.vi()) / dub.charsPerSecond()
                         > dub.shortenAbove() * segment.slotMs() / 1000.0)
                 .toList();
         if (overruns.isEmpty()) {
-            return;
+            return Map.of();
         }
         StringBuilder prompt = new StringBuilder("Reword each numbered Vietnamese line of a dubbed short video "
                 + "shorter, keeping its meaning, so it can be spoken within the line's time. Answer with one entry "
@@ -144,17 +156,17 @@ class TtsStepExecutor implements StepExecutor {
         }
         Map<Integer, String> answer = DubSegments.lines(json,
                 llm.generateJson(DubSlots.TRANSLATE, prompt.toString(), DubSegments.LINES_SCHEMA));
-        int shortened = 0;
+        Map<Integer, String> reworded = new LinkedHashMap<>();
         for (DubSegments.Segment segment : overruns) {
             String shorter = answer == null || answer.get(segment.index()) == null ? null
                     : withoutTags(answer.get(segment.index()));
             if (shorter != null && !shorter.isBlank()
                     && DubSegments.length(shorter) < DubSegments.length(segment.vi())) {
-                text.put(segment.index(), shorter);
-                shortened++;
+                reworded.put(segment.index(), shorter);
             }
         }
-        LOG.info("Overrunning lines reworded before voicing: {} of {}", shortened, overruns.size());
+        LOG.info("Overrunning lines reworded before voicing: {} of {}", reworded.size(), overruns.size());
+        return reworded;
     }
 
     /** The speech model reads {@code <…>} as a delivery tag, so a line keeps none: only {@link #PAUSE} joins lines. */

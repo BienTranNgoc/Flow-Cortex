@@ -80,11 +80,190 @@
       }
     }
   },
+  "topup": {
+    "tab": "Top up credits",
+    "test": "Test",
+    "testBanner": "Test mode – no real money is transferred.",
+    "loading": "Loading…",
+    "heading": "Choose the extra-credit package that fits you",
+    "subheading": "Top up whenever you like",
+    "loadError": "The credit packages could not be loaded.",
+    "empty": "No credit package is on sale right now.",
+    "off": "Payment is not open yet. You can see the packages but cannot top up right now.",
+    "toWorkflow": "Back to the workflow",
+    "best": "★ Best value",
+    "vat": "(VAT included)",
+    "creditLine": "{{credits}} credits",
+    "choose": "Choose {{name}}",
+    "creating": "Creating order…",
+    "openError": "The order could not be created. Please try again.",
+    "trust": "Prices include 10% VAT, with no hidden fees.",
+    "orderName": "Top up {{credits}} credits",
+    "plus": "+{{credits}} credits",
+    "payType": "VietQR (test)",
+    "continuePayment": "Continue payment",
+    "newOrder": "Create a new order",
+    "open": {
+      "title": "You have an unfinished payment.",
+      "body": "{{name}}, {{amount}} ₫, held until {{time}}. Only one order can be open at a time. If you create a new one, this order expires at once.",
+      "close": "Close",
+      "continue": "Continue the waiting order"
+    },
+    "pay": {
+      "title": "Pay for your order",
+      "backToPackages": "Back to packages",
+      "loadError": "We could not load this payment.",
+      "waiting": "Waiting for payment",
+      "timeLeft": "Time left",
+      "details": "Transfer details",
+      "field": {
+        "bank": "Bank",
+        "accountName": "Account name",
+        "accountNumber": "Account number",
+        "amount": "Amount",
+        "content": "Transfer content"
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyWhat": "Copy {{what}}",
+      "copiedWhat": "Copied {{what}}.",
+      "copyFailed": "Could not copy. Select the text and copy it by hand.",
+      "qrAlt": "Test VietQR code. The details of order {{code}} are listed under Transfer details.",
+      "qrMark": "TEST – DO NOT TRANSFER MONEY",
+      "qrFailed": "The QR code could not be drawn. The transfer details still work.",
+      "qrReload": "Reload code",
+      "qrReloaded": "QR code reloaded.",
+      "leave": "Your order is kept if you leave, and expires by itself when the time runs out.",
+      "minutesLeft": "{{minutes}} minutes left on this order.",
+      "lastMinute": "1 minute left on this order.",
+      "lost": "Connection lost, retrying. The status below is the last one received.",
+      "back": "Connected again.",
+      "expired": "This order has expired.",
+      "expiredMore": "If an exact payment is reported late, this order is still credited."
+    },
+    "diff": {
+      "short": "The amount received is too low. No credits were added.",
+      "over": "The amount received is too high. No credits were added.",
+      "received": "Received",
+      "expected": "Expected",
+      "shortBy": "Short",
+      "overBy": "Over",
+      "next": "The order is still unpaid. It needs a new payment of exactly {{amount}} ₫; payments are not added together."
+    },
+    "panel": {
+      "title": "Test panel",
+      "text": "Stands in for the bank’s notice. Present only while test payment is on.",
+      "legend": "The bank reports",
+      "option": {
+        "exact": "Exact amount",
+        "short": "Too little",
+        "over": "Too much",
+        "wrongContent": "Wrong content",
+        "resend": "Send the same notice again"
+      },
+      "line": "{{amount}}, content “{{content}}”",
+      "wrongContentHint": "{{amount}}, content that matches no order",
+      "send": "Simulate money received",
+      "sending": "Sending…",
+      "paid": "Sent. The order is paid.",
+      "mismatch": "Sent {{amount}}. The order is still unpaid.",
+      "notMatched": "Sent. The content matches no order, so this order is still unpaid and no credits were added.",
+      "notMatchedExpired": "Sent. The content matches no order, so this order stays expired and no credits were added.",
+      "alreadyProcessed": "This notice was already recorded. Nothing changed.",
+      "alreadyPaid": "This order was already paid. No credits were added.",
+      "pending": "Sent. The notice is still being processed.",
+      "nothingToResend": "No notice to send again yet",
+      "failed": "The simulated notice was not sent. The order has not changed. Try again."
+    },
+    "paid": {
+      "title": "Received {{amount}} ₫ (test)",
+      "adding": "Money received. Credits are being added…",
+      "added": "{{credits}} credits added.",
+      "late": "Paid late: the money was reported after the order expired.",
+      "balance": "New balance: {{balance}} credits",
+      "view": "View transaction",
+      "more": "Top up again"
+    },
+    "need": {
+      "title": "This needs an active paid plan",
+      "body": "Extra credit can only be bought while a paid plan is active. Credit you have already bought is still there and still spendable."
+    }
+  },
+  "plans": {
+    "tab": "Monthly plans",
+    "loading": "Loading…",
+    "loadError": "The plans could not be loaded.",
+    "empty": "No plan is on sale right now.",
+    "paymentOff": "Payment is not open yet, so the monthly plans cannot be shown.",
+    "heading": "Choose the plan that fits your needs",
+    "subheading": "Explore a wide range of automation workflows. Upgrade anytime",
+    "popular": "Top pick",
+    "planName": "{{name}} Plan",
+    "was": "Regular price {{amount}}",
+    "percentOff": "{{percent}}% off for {{campaign}}",
+    "unit": "/month\n(VAT included)",
+    "perMonth": "{{credits}} credits/month",
+    "cheaper": "Lower cost per credit than the {{name}} plan",
+    "current": "Current plan",
+    "upgradeTo": "Upgrade to {{name}}",
+    "choose": "Choose this plan",
+    "chooseNamed": "Choose this plan: {{name}}",
+    "orderName": "{{name}} plan (1 month)",
+    "running": {
+      "title": "Current plan",
+      "ends": "Period ends",
+      "endsValue": "{{date}} ({{days}} days left)",
+      "planLeft": "Plan credits left",
+      "otherLeft": "Bought and gift credits left",
+      "loadError": "Your current plan could not be loaded."
+    },
+    "lower": {
+      "title": "A smaller plan starts at your renewal",
+      "body": "The period you have paid for is still running, so a smaller plan cannot start now. From {{date}} you can choose the plan for your next cycle, smaller ones included. Nothing has been charged.",
+      "close": "Close"
+    },
+    "confirm": {
+      "title": "Confirm your upgrade",
+      "toPlans": "Back to monthly plans",
+      "from": "Upgrading from",
+      "to": "New plan",
+      "cost": "{{name}} plan (1 month)",
+      "period": "New period",
+      "periodValue": "Today, {{from}} to {{to}}",
+      "credits": "New plan credits",
+      "carry": "Credits carried over from the old plan",
+      "sum": "Plan credits after the upgrade",
+      "fullPrice": "You pay the full price of the new plan. The rest of your {{name}} period is not deducted.",
+      "newPeriod": "Your {{name}} period ends and a new one-month period starts when the order is paid.",
+      "carryRule": "Unused credits of the old plan carry over, up to {{credits}} credits.",
+      "boughtStay": "Credits you bought separately stay as they are.",
+      "pay": "Pay {{amount}} ₫",
+      "back": "Back"
+    },
+    "paid": {
+      "lede": "{{name}} plan, 1 month: {{credits}} credits",
+      "processing": "Money received and being processed.",
+      "active": "The {{name}} plan is active.",
+      "until": "This period runs until {{date}}.",
+      "ended": "This period ended on {{date}}.",
+      "carried": "{{credits}} unused credits of the old plan carried over.",
+      "held": "The money arrived. It is waiting for review; no plan or credits changed.",
+      "view": "View my plan"
+    },
+    "trust": "Prices include 10% VAT, with no hidden fees. Plan credits are issued per billing cycle. Nodi charges once per plan and does not auto-renew.",
+    "upgrade": "Upgrade",
+    "upgradeSale": "Upgrade, up to {{percent}}% off for {{campaign}}",
+    "upgradePlan": "Upgrade to a paid plan",
+    "strip": "{{campaign}}: up to {{percent}}% off monthly plans, until the end of {{date}}",
+    "seePrices": "See prices",
+    "closeStrip": "Close the offer notice"
+  },
   "amount": "{{amount}} ₫",
   "none": "Not available",
   "status": {
     "pending": "Pending",
     "succeeded": "Paid",
+    "paidLate": "Paid (late)",
     "failed": "Failed",
     "expired": "Expired",
     "partially_refunded": "Partially refunded",
@@ -99,6 +278,109 @@
     "title": "Billing",
     "lede": "Track credit payments and manage invoice profiles.",
     "navigation": "Billing sections"
+  },
+  "checkout": {
+    "listLabel": "Credit packages",
+    "buy": "Buy this package",
+    "buyNamed": "Buy {{name}}",
+    "opening": "Opening the order…",
+    "empty": "No credit packages are on sale right now.",
+    "turnedOff": "Top-up is turned off.",
+    "packagesError": "Could not load the credit packages.",
+    "openError": "Could not open the order. Please try again.",
+    "retry": "Retry",
+    "credits": "{{amount}} credits",
+    "testNotice": "Test payment, no real money.",
+    "loadError": "Could not load this order.",
+    "notFound": "This order was not found.",
+    "back": "Back to Top up",
+    "fact": {
+      "credits": "Credits",
+      "amount": "Amount",
+      "orderRef": "Order reference"
+    }
+  },
+  "testGateway": {
+    "title": "Test payment gateway",
+    "orderLabel": "Order to pay",
+    "pay": "Pay",
+    "fail": "Fail the payment",
+    "cancel": "Cancel the payment",
+    "sending": "Sending…",
+    "error": "Your choice could not be sent. Please try again."
+  },
+  "result": {
+    "title": "Top-up result",
+    "next": "Next steps",
+    "pay": "Open the payment page",
+    "again": "Top up again",
+    "payment": "View the payment",
+    "ledger": "View the credit ledger",
+    "WAITING": {
+      "title": "Waiting for the payment",
+      "text": "This page updates by itself once the payment gateway confirms."
+    },
+    "CREDITING": {
+      "title": "Paid, adding your credits",
+      "text": "We received your payment. The credits reach your wallet in a few minutes."
+    },
+    "PAID": {
+      "title": "Top-up complete",
+      "text": "The credits are in your wallet."
+    },
+    "FAILED": {
+      "title": "The payment failed",
+      "text": "No credits were added. You can top up again."
+    },
+    "CANCELLED": {
+      "title": "The payment was cancelled",
+      "text": "You cancelled this order, so no credits were added."
+    },
+    "EXPIRED": {
+      "title": "The order expired",
+      "text": "The order was not paid in time. Open a new one."
+    },
+    "REFUNDED": {
+      "title": "Refunded",
+      "text": "This payment was refunded and the credits of the order are taken back."
+    },
+    "HELD": {
+      "title": "We are checking this payment",
+      "text": "This payment needs a check, so its credits are not in your wallet. A member of our staff will look at it."
+    },
+    "HELD_REFUNDED": {
+      "title": "Refunded",
+      "text": "This payment was refunded. No credits were added for it, so your wallet did not change."
+    }
+  },
+  "pricing": {
+    "title": "Pricing",
+    "plans": "Subscription plans",
+    "plansNote": "Subscriptions are not open yet. The prices below are for reference.",
+    "packages": "Credit packages",
+    "popular": "Popular",
+    "free": "Free",
+    "perMonth": "{{price}} / month",
+    "perYear": "{{price}} / year",
+    "creditsPerMonth": "{{amount}} credits each month",
+    "noPrice": "No price yet.",
+    "notOpen": "Not open yet",
+    "notOpenNamed": "{{name}}: not open yet",
+    "plansEmpty": "There are no subscription plans right now.",
+    "plansError": "Could not load the subscription plans.",
+    "retry": "Retry"
+  },
+  "terms": {
+    "link": "View the terms you accepted",
+    "title": "Terms you accepted",
+    "back": "Back to the payment",
+    "recorded": "This is the version recorded when you opened this payment on {{date}}.",
+    "reconstructed": "This is the version that was in force when you opened this payment on {{date}}.",
+    "no_record": "No version was recorded for this payment. This is the version published now.",
+    "notFound": "We could not find this payment.",
+    "unavailable": "There are no terms to show for this payment right now.",
+    "loadError": "We could not load the terms.",
+    "retry": "Retry"
   },
   "history": {
     "visibleCount": "Showing {{shown}} of {{total}} transactions",
@@ -135,6 +417,7 @@
       "kind": "Type",
       "amount": "Amount",
       "status": "Status",
+      "credits": "Credits added",
       "openedAt": "Opened",
       "paidAt": "Paid",
       "payType": "Pay type",
@@ -148,7 +431,17 @@
       "paid": "Payment received",
       "payment_failed": "Payment failed",
       "payment_expired": "Payment expired",
+      "partially_refunded": "Partly refunded",
+      "refunded": "Refunded",
+      "disputed": "Payment disputed",
       "code": "Provider code {{code}}"
+    },
+    "openOrder": "Open the order",
+    "creditStatus": {
+      "waiting": "Being added to your wallet",
+      "added": "Added to your wallet",
+      "taken_back": "Taken back",
+      "held": "Not added, waiting for a check"
     }
   },
   "refund": {
@@ -174,6 +467,7 @@
       "window_elapsed": "The {{days}}-day window to ask for a refund on this payment has ended.",
       "turn_limit_reached": "You have reached the limit on refund requests ({{limit}} in any {{months}}-month period). Your next request opens on {{date}}.",
       "turn_limit_reached_no_date": "You have reached the limit on refund requests ({{limit}} in any {{months}}-month period).",
+      "simulated_payment": "This was a test payment with no real money, so there is nothing to refund.",
       "not_settled": "This payment has not been completed, so there is nothing to refund yet.",
       "already_refunded": "This payment has already been refunded or is being refunded.",
       "previously_rejected": "A refund request for this payment was already declined, so it cannot be requested again.",

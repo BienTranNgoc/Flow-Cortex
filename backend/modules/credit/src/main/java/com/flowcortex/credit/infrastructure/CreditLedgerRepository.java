@@ -19,12 +19,19 @@ import org.springframework.data.repository.query.Param;
  */
 public interface CreditLedgerRepository extends JpaRepository<CreditLedgerEntry, UUID> {
 
-    /** Takes {@code amount} from the wallet only if it holds that much; {@code 1} when charged, {@code 0} when not. */
+    /**
+     * Takes {@code amount} from the wallet, plan credit first, only if it holds that much; {@code 1} when charged,
+     * {@code 0} when not.
+     */
     @Modifying
-    @Query(value = "WITH charged AS (UPDATE credit_wallet SET balance = balance - :amount "
-            + "WHERE user_id = :userId AND balance >= :amount RETURNING user_id) "
-            + "INSERT INTO credit_ledger (id, user_id, run_id, run_step_id, attempt, kind, amount, created_at) "
-            + "SELECT :id, user_id, :runId, :runStepId, :attempt, 'debit', :amount, :now FROM charged",
+    @Query(value = "WITH held AS (SELECT user_id, LEAST(plan_balance, :amount) AS plan_part FROM credit_wallet "
+            + "WHERE user_id = :userId AND balance >= :amount FOR UPDATE), "
+            + "charged AS (UPDATE credit_wallet w SET balance = w.balance - :amount, "
+            + "plan_balance = w.plan_balance - h.plan_part FROM held h WHERE w.user_id = h.user_id "
+            + "RETURNING w.user_id, h.plan_part) "
+            + "INSERT INTO credit_ledger (id, user_id, run_id, run_step_id, attempt, kind, amount, plan_amount, "
+            + "created_at) SELECT :id, user_id, :runId, :runStepId, :attempt, 'debit', :amount, plan_part, :now "
+            + "FROM charged",
             nativeQuery = true)
     int debit(@Param("id") UUID id, @Param("userId") UUID userId, @Param("runId") UUID runId,
             @Param("runStepId") UUID runStepId, @Param("attempt") short attempt, @Param("amount") long amount,
@@ -36,12 +43,14 @@ public interface CreditLedgerRepository extends JpaRepository<CreditLedgerEntry,
      * index, then does nothing).
      */
     @Modifying
-    @Query(value = "WITH refunded AS (INSERT INTO credit_ledger (id, user_id, run_id, run_step_id, attempt, kind, amount, created_at) "
-            + "SELECT :id, d.user_id, d.run_id, d.run_step_id, d.attempt, 'refund', d.amount, :now FROM credit_ledger d "
+    @Query(value = "WITH refunded AS (INSERT INTO credit_ledger (id, user_id, run_id, run_step_id, attempt, kind, "
+            + "amount, plan_amount, created_at) SELECT :id, d.user_id, d.run_id, d.run_step_id, d.attempt, 'refund', "
+            + "d.amount, d.plan_amount, :now FROM credit_ledger d "
             + "WHERE d.run_step_id = :runStepId AND d.attempt = :attempt AND d.kind = 'debit' "
             + "ON CONFLICT (run_step_id, attempt, kind) WHERE run_step_id IS NOT NULL DO NOTHING "
-            + "RETURNING user_id, amount) "
-            + "UPDATE credit_wallet w SET balance = w.balance + r.amount FROM refunded r WHERE w.user_id = r.user_id",
+            + "RETURNING user_id, amount, plan_amount) "
+            + "UPDATE credit_wallet w SET balance = w.balance + r.amount, plan_balance = w.plan_balance + r.plan_amount "
+            + "FROM refunded r WHERE w.user_id = r.user_id",
             nativeQuery = true)
     int refund(@Param("id") UUID id, @Param("runStepId") UUID runStepId, @Param("attempt") short attempt,
             @Param("now") Instant now);
@@ -56,6 +65,26 @@ public interface CreditLedgerRepository extends JpaRepository<CreditLedgerEntry,
             nativeQuery = true)
     int grant(@Param("id") UUID id, @Param("userId") UUID userId, @Param("amount") long amount,
             @Param("now") Instant now);
+
+    /**
+     * The one top-up of a payment, creating the wallet if needed; {@code 1} when added, {@code 0} when that
+     * payment was already credited.
+     */
+    @Modifying
+    @Query(value = "WITH bought AS (INSERT INTO credit_ledger "
+            + "(id, user_id, kind, amount, source_kind, source_id, created_at) "
+            + "VALUES (:id, :userId, 'topup', :amount, 'payment', :paymentId, :now) "
+            + "ON CONFLICT (source_id) WHERE kind = 'topup' DO NOTHING RETURNING user_id, amount) "
+            + "INSERT INTO credit_wallet (user_id, balance) SELECT user_id, amount FROM bought "
+            + "ON CONFLICT (user_id) DO UPDATE SET balance = credit_wallet.balance + EXCLUDED.balance",
+            nativeQuery = true)
+    int topup(@Param("id") UUID id, @Param("userId") UUID userId, @Param("paymentId") UUID paymentId,
+            @Param("amount") long amount, @Param("now") Instant now);
+
+    /** The credits the payment added to this member's wallet; empty when it added none to it. */
+    @Query(value = "SELECT amount FROM credit_ledger "
+            + "WHERE kind = 'topup' AND source_id = :paymentId AND user_id = :userId", nativeQuery = true)
+    Optional<Long> findTopupAmount(@Param("userId") UUID userId, @Param("paymentId") UUID paymentId);
 
     Optional<CreditLedgerEntry> findByRunStepIdAndAttemptAndKind(UUID runStepId, short attempt, String kind);
 

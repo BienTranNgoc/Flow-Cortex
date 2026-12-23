@@ -1,7 +1,8 @@
+import '@fontsource-variable/google-sans-flex';
+import '@flow-cortex/ui-kit/styles/tailwind.css';
 import { configureClientErrorReporting } from '@flow-cortex/ui-kit';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/google-sans-flex';
 import './lib/i18n';
 import { App } from './App';
 import { configureAdminClient } from './app/configureClient';

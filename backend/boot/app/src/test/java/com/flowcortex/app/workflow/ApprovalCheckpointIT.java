@@ -16,6 +16,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -227,6 +229,55 @@ class ApprovalCheckpointIT extends AbstractWorkflowHttpIT {
         }
     }
 
+    @Test
+    void aDubbingReviewIsNeverAPickListAndEveryLineReachesTheNextStep() {
+        UserView owner = newUser("dub-original");
+        String token = loginAs(owner);
+        String lines = dubLines(-1, null);
+        UUID runId = startCheckpointRun(owner, token, lines);
+        ReviewTaskResponseView task = singlePendingTask(token, runId);
+        assertThat(task.pickOptions()).isNull();
+
+        ResponseEntity<ProblemView> refused = post("/api/v1/review-tasks/" + task.id() + "/approve", token,
+                Map.of("pickedOption", 0), ProblemView.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(refused.getBody().errors()).containsOnlyKeys("pickedOption");
+        assertThat(singlePendingTask(token, runId).status()).isEqualTo("pending");
+
+        assertThat(post("/api/v1/review-tasks/" + task.id() + "/approve", token, null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(awaitStatus(owner, runId, "completed").steps().get(2).output()).isEqualTo(lines);
+    }
+
+    @Test
+    void anEditedDubbingReviewIsCheckedAndCarriesEveryLineToTheNextStep() {
+        UserView owner = newUser("dub-edited");
+        String token = loginAs(owner);
+        UUID runId = startCheckpointRun(owner, token, dubLines(-1, null));
+        ReviewTaskResponseView task = singlePendingTask(token, runId);
+
+        ResponseEntity<ProblemView> refused = post("/api/v1/review-tasks/" + task.id() + "/approve", token,
+                new ApproveRequestView(dubLines(3, "a".repeat(53))), ProblemView.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(refused.getBody().errors()).containsOnlyKeys("segments[3].vi");
+        assertThat(refused.getBody().errors().get("segments[3].vi")).contains("52");
+        assertThat(singlePendingTask(token, runId).status()).isEqualTo("pending");
+
+        assertThat(post("/api/v1/review-tasks/" + task.id() + "/approve", token,
+                new ApproveRequestView(dubLines(3, "Xin chào")), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        String output = awaitStatus(owner, runId, "completed").steps().get(2).output();
+        assertThat(output).contains("\"index\":0,", "\"index\":11,", "\"vi\":\"Xin chào\",\"edited\":true");
+        assertThat(output.split("\"edited\":false", -1)).hasSize(12);
+    }
+
+    /** Twelve lines of two seconds each; line {@code edited} reads {@code text} instead of its own. */
+    private static String dubLines(int edited, String text) {
+        return IntStream.range(0, 12)
+                .mapToObj(i -> "{\"index\":%d,\"startMs\":%d,\"endMs\":%d,\"zh\":\"第%d句\",\"vi\":\"%s\"}"
+                        .formatted(i, i * 2000, (i + 1) * 2000, i, i == edited ? text : "Câu số " + i))
+                .collect(Collectors.joining(",", "{\"segments\":[", "]}"));
+    }
+
     /** Starts an echo → APPROVAL_CHECKPOINT → echo run over HTTP and waits until it pauses. */
     private UUID startCheckpointRun(UserView owner, String token, String input) {
         WorkflowView workflow = newWorkflow(owner.id(), false,
@@ -264,6 +315,7 @@ class ApprovalCheckpointIT extends AbstractWorkflowHttpIT {
 
     record ReviewTaskResponseView(
             UUID id, UUID runId, UUID runStepId, String reviewType, String status, String originalPayload,
-            String reviewedPayload, UUID reviewedBy, Instant reviewedAt, Instant createdAt) {
+            String reviewedPayload, UUID reviewedBy, Instant reviewedAt, Instant createdAt,
+            List<Map<String, Object>> pickOptions) {
     }
 }

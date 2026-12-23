@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "PDF CV Verification Frame",
-    "desc": "Upload your PDF CV directly for full in-browser preview and automated text extraction via Apache PDFBox + Google Gemini 3.5 Flash."
+    "desc": "Upload your PDF CV directly for full in-browser preview and automated text extraction via Apache PDFBox and an AI model."
   },
   "verdict": {
     "tier1": "Tier 1 — Fast-Track (Big Tech Standard)",
@@ -33,7 +33,9 @@
     "analyze": "Analyze CV",
     "analyzeWithJd": "Evaluate CV vs JD",
     "analyzing": "Analyzing CV...",
-    "clearJd": "Clear JD"
+    "clearJd": "Clear JD",
+    "needCvHint": "Upload a PDF CV on the left to start the check.",
+    "openPdfNewTab": "Open in a new tab"
   },
   "progress": {
     "readPdf": "Reading PDF",
@@ -45,7 +47,66 @@
     "canvasRegion": "CV analysis progress",
     "canvasTitle": "Execution progress",
     "expandCanvas": "Expand diagram",
-    "collapseCanvas": "Collapse"
+    "collapseCanvas": "Collapse",
+    "live": {
+      "completed": "Analysis finished. Select a step to see its result.",
+      "failed": "The analysis was interrupted",
+      "readPdf": "Nodi is reading the text of your PDF...",
+      "checkAts": "Nodi is checking the layout and ATS readability...",
+      "scoreCv": "Nodi is scoring your skills and STAR achievements...",
+      "findJobs": "Nodi is looking for jobs and interview questions...",
+      "preparing": "Preparing the analysis..."
+    },
+    "hints": {
+      "readPdf": "Extract and read the text",
+      "checkAts": "Analyze the CV structure",
+      "scoreCvJd": "Assess skills against the JD",
+      "scoreCv": "Assess skills and score",
+      "findJobs": "Match jobs and suggest"
+    },
+    "done": {
+      "readPdfSize": "Done · {{size}}",
+      "readPdf": "Done · text read",
+      "checkAtsCount": "Done · {{passed}}/{{total}} passed",
+      "checkAts": "Done · valid",
+      "scoreCv": "Done · {{score}}/100",
+      "generic": "Done",
+      "findJobsCount": "Done · jobs: {{count}}"
+    },
+    "verdict": {
+      "good": "Good",
+      "fair": "Fair",
+      "improve": "Needs work"
+    },
+    "badge": {
+      "running": "Running · Step {{n}}/4",
+      "completed": "4/4 steps done",
+      "failed": "Something went wrong"
+    },
+    "totalTime": "Total time: {{s}} s",
+    "startedAt": "Started at {{time}}",
+    "inspectorTitle": "Result: Step {{n}} — {{label}}",
+    "copiedJson": "Copied",
+    "copyJson": "Copy JSON result",
+    "viewDetail": "View details",
+    "stageStateLabel": "Step status",
+    "status": {
+      "completed": "Done",
+      "running": "Running",
+      "pending": "Waiting"
+    },
+    "stageTaskLabel": "What it does",
+    "readPdfFile": "CV file",
+    "readPdfSize": "Size",
+    "readPdfMode": "Mode",
+    "atsScore": "ATS standard",
+    "atsChecksCount": "Checks run",
+    "overallScore": "Overall score",
+    "scoreWithVerdict": "{{score}}/100 ({{verdict}})",
+    "expScore": "Experience",
+    "skillsScore": "Skills",
+    "targetRole": "Suggested role",
+    "jobsCount": "Suggested jobs"
   },
   "run": {
     "runningTitle": "Analyzing CV...",
@@ -77,7 +138,12 @@
     "jdHint": "Paste a target JD to check role fit directly, or leave blank for a standalone CV review.",
     "jdPlaceholder": "Paste the target job description here (required skills, responsibilities, experience)...",
     "maxChars": "Max 20,000 characters",
-    "maxCharsJd": "{{count}} / 10,000 characters"
+    "maxCharsJd": "{{count}} / 10,000 characters",
+    "highlights": {
+      "ats": "ATS score",
+      "skills": "Core skills",
+      "star": "STAR wording"
+    }
   },
   "jdFit": {
     "modeBadge": "Evaluated against target JD",

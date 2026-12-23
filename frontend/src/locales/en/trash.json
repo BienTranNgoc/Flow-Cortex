@@ -1,0 +1,40 @@
+{
+  "title": "Trash",
+  "lede": "Items stay here for a while after you delete them. Restore what you want to keep.",
+  "loading": "Loading the Trash",
+  "loadError": "Could not load the Trash.",
+  "empty": "Your Trash is empty.",
+  "noMatch": "Nothing of this type is in your Trash.",
+  "filter": "Type",
+  "sort": "Sort",
+  "sortBy": {
+    "recent": "Deleted last",
+    "expiring": "Fewest days left"
+  },
+  "type": {
+    "all": "All types",
+    "workflow": "Workflow",
+    "asset": "Asset"
+  },
+  "typeCount": "{{type}} ({{n}})",
+  "deletedBy": {
+    "member": "Deleted {{time}} by you ({{name}})",
+    "staff": "Deleted {{time}} by FlowCortex staff"
+  },
+  "days_one": "{{n}} day left",
+  "days_other": "{{n}} days left",
+  "daysNone": "Will be deleted soon",
+  "restore": "Restore",
+  "restoreNamed": "Restore {{name}}",
+  "restored": "\"{{name}}\" is restored.",
+  "restoredWorkflow": "\"{{name}}\" is restored as a private workflow. Its schedules stay paused.",
+  "restoreFailed": "Could not restore this item. Try again.",
+  "purge": "Delete forever",
+  "purgeNamed": "Delete {{name}} forever",
+  "purging": "Deleting",
+  "purged": "\"{{name}}\" is deleted forever.",
+  "purgeFailed": "Could not delete this item. Try again.",
+  "confirmTitle": "Delete forever?",
+  "confirm": "\"{{name}}\" cannot be restored after this.",
+  "confirmWorkflow": "\"{{name}}\" cannot be restored after this. Its past runs stay readable."
+}

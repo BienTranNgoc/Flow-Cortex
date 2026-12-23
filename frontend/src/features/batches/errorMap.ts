@@ -28,6 +28,8 @@ export type BatchEffect =
   | 'retry'
   /** A retry already exists: disable Retry and link to the child batch. */
   | 'alreadyRetried'
+  /** The retry would send again what a failed row sent or may have sent: the member confirms first. */
+  | 'confirmRepeat'
   /** No failed row is left: remove Retry. */
   | 'removeRetry';
 
@@ -46,6 +48,26 @@ export interface BatchProblem {
   readonly credits?: { readonly canAcknowledge: boolean };
   /** The create refused for the five-batch limit: show the link to the list (S4-6). */
   readonly linkToList?: boolean;
+  /** The answers of an input form the server refused, in row order. */
+  readonly rows?: readonly RowProblem[];
+}
+
+/** `row` counts from 1; `field` is the key of the refused answer, undefined when the whole row is unreadable. */
+export interface RowProblem {
+  readonly row: number;
+  readonly field: string | undefined;
+  readonly reason: string;
+}
+
+const ROW_KEY = /^rows\[(\d+)\](?:\.values\.(.+))?$/;
+
+function rowProblems(error: ApiError): RowProblem[] {
+  return Object.entries(error.problem?.errors ?? {})
+    .flatMap(([path, reason]) => {
+      const match = ROW_KEY.exec(path);
+      return match ? [{ row: Number(match[1]) + 1, field: match[2], reason }] : [];
+    })
+    .sort((a, b) => a.row - b.row);
 }
 
 const STEP_KEY = /^step(\d+)$/;
@@ -125,6 +147,7 @@ function unprocessable(error: ApiError, route: BatchRoute, t: TFunction): BatchP
   const code = error.problem?.code;
   const detail = problemDetailOf(error);
   const extra = detail ? { detail } : {};
+  if (code === 'DELIVERY_REPEAT_UNCONFIRMED') return problem(t, 'repeat', 'confirmRepeat', extra);
   if (code === 'workflow.batch.noFailedRows') return problem(t, 'noFailedRows', 'removeRetry');
   if (code === 'workflow.batch.textInputOnly') return problem(t, 'textInputOnly', 'hideEntry');
   if (code === 'WORKFLOW_INCOMPLETE') {
@@ -134,6 +157,8 @@ function unprocessable(error: ApiError, route: BatchRoute, t: TFunction): BatchP
       : problem(t, 'incomplete', 'none', extra, { n: step });
   }
   if (code === 'CONNECTOR_STEP_NOT_OWNER') return problem(t, 'connectorNotOwner', 'none', extra);
+  const rows = code === 'INPUT_FORM_INVALID' ? rowProblems(error) : [];
+  if (rows.length > 0) return { ...problem(t, 'formRows'), rows };
   return undefined;
 }
 
@@ -159,7 +184,7 @@ export function batchProblem(
     }
     case 402:
       if (error.problem?.code === 'INSUFFICIENT_CREDITS' && (route === 'create' || route === 'retry')) {
-        // A retry takes no body, so only the top-up link is offered there (S4-17).
+        // A retry takes no cost confirmation, so only the top-up link is offered there (S4-17).
         return problem(t, 'credits', 'none', {
           credits: { canAcknowledge: route === 'create' && (balanceOf(error) ?? 0) > 0 },
         });

@@ -14,6 +14,7 @@ from ..contracts.provider_job import (
 )
 from ..edge_adapter import resolve_edge_voice
 from ..speech_wav import make_music_only_wav, split_mc_script_segments
+from ..vieneu_adapter import VieneuSpeechAdapter
 from .checkpoints import _reuse_existing_artifact
 from .media_helpers import _speech_idempotency_key
 from .types import ExecutionContext, ProviderFile, ProviderOutcome, UnsupportedCapability
@@ -24,6 +25,16 @@ def _resolve_speech_identity(base: SpeechIdentity, request: SpeechRequest) -> Sp
         return base
     resolved_voice = resolve_edge_voice(request, base.voice)
     return SpeechIdentity(base.provider, resolved_voice, base.speed, base.sample_rate)
+
+
+def _primary_speech_identity(
+    adapter: SpeechAdapter, request: SpeechRequest, context: ExecutionContext
+) -> SpeechIdentity:
+    inner = getattr(adapter, "speech_adapter", adapter)
+    if isinstance(inner, VieneuSpeechAdapter):
+        # Only the service's voice list tells whether the requested voice will be used.
+        return inner.speech_identity_for(request, context.abort)
+    return _resolve_speech_identity(adapter.speech_identity(), request)
 
 
 def _fallback_speech_identity(adapter: SpeechAdapter) -> SpeechIdentity | None:
@@ -81,7 +92,7 @@ def _generate_speech(
         mc_hook_script=mc_hook,
         product_close_script=product_close,
     )
-    identity = _resolve_speech_identity(adapter.speech_identity(), request)
+    identity = _primary_speech_identity(adapter, request, context)
     fallback_base = _fallback_speech_identity(adapter)
     fallback_identity = (
         _resolve_speech_identity(fallback_base, request)

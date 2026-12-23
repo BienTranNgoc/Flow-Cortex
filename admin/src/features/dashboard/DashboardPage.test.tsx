@@ -45,7 +45,7 @@ describe('DashboardPage', () => {
           items: [
             {
               id: 'run-error',
-              workflowName: 'Product Video',
+              workflowName: 'Ad Video',
               ownerEmail: 'active@example.com',
               status: 'error',
               startedAt: '2026-10-01T10:00:00Z',

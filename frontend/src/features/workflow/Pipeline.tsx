@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
+import { deliverySentence, parseDelivery } from './deliveryModel';
 import './Pipeline.css';
 import {
   edgeState,
@@ -14,6 +15,7 @@ import {
 } from './stepDisplay';
 import { outputFields, parseReport } from './stepOutputFields';
 import { StatusGlyph, TypeGlyph } from './stepGlyphs';
+import { StepNodeMediaPreview } from './StepNodeMediaPreview';
 
 export interface PipelineStep {
   id: string;
@@ -22,6 +24,8 @@ export interface PipelineStep {
   run?: RunStepResponse;
   /** The step's own order in its workflow, when known; display position otherwise. */
   order?: number | undefined;
+  /** Optional concise summary line shown inside the node when structured output fields are absent. */
+  summary?: string | undefined;
 }
 
 interface PipelineProps {
@@ -38,13 +42,23 @@ interface PipelineProps {
 
 const CURRENT_STATES: ReadonlySet<StepState> = new Set(['waiting', 'running', 'needs-you']);
 
-/** "Retried N×" for a redelivered job, else the first labelled field of a completed step. */
+/**
+ * "Retried N×" for a redelivered job, else what a completed step gave: where a delivery went, nothing for a
+ * chart, the first labelled field of any other report.
+ */
 function metaLine(step: RunStepResponse, t: TFunction): string {
   const deliveries = step.deliveryCount ?? 0;
   if (deliveries >= 1) {
     return t('workflow.pipeline.retried', { n: deliveries });
   }
-  const report = step.status === 'completed' && step.output ? parseReport(step.output) : null;
+  if (step.status !== 'completed' || !step.output || step.type === 'table.chart') {
+    return '';
+  }
+  if (step.type?.endsWith('.deliver')) {
+    const delivery = parseDelivery(step.output);
+    return delivery ? deliverySentence(delivery, t) : '';
+  }
+  const report = parseReport(step.output);
   const first = report ? outputFields(report, t, activeLocale())[0] : undefined;
   return first ? `${first.label}: ${first.value}` : '';
 }
@@ -86,6 +100,7 @@ export interface PipelineNodeProps {
   /** Id of the element holding the name; the default is unique per step on a page. */
   nameId?: string | undefined;
   buttonRef?: ((button: HTMLButtonElement | null) => void) | undefined;
+  runId?: string | undefined;
 }
 
 export function PipelineNode({
@@ -99,6 +114,7 @@ export function PipelineNode({
   elapsed,
   nameId,
   buttonRef,
+  runId,
 }: Readonly<PipelineNodeProps>) {
   const { t } = useTranslation();
   const finished = step.run ? stepDuration(step.run, t, activeLocale()) : null;
@@ -148,7 +164,8 @@ export function PipelineNode({
           {duration}
         </span>
       )}
-      {step.run && <span className="pipeline-meta">{metaLine(step.run, t)}</span>}
+      {step.run && <span className="pipeline-meta">{metaLine(step.run, t) || step.summary}</span>}
+      {step.run && <StepNodeMediaPreview runId={runId} step={step.run} />}
       {credits && <span className="pipeline-credits">{credits}</span>}
     </>
   );

@@ -81,7 +81,7 @@
   letter-spacing: 0.01em;
   text-shadow:
     0 0.18cqw 0 color-mix(in srgb, var(--auth-ocean) 70%, var(--auth-glass-dark)),
-    0 0 1.2cqw var(--teal-bright),
+    0 0 1.2cqw var(--primary-hover),
     0 0 2.6cqw color-mix(in srgb, var(--primary) 70%, transparent);
   -webkit-text-stroke: 0.08cqw color-mix(in srgb, var(--primary) 70%, transparent);
 }
@@ -277,7 +277,8 @@
   view-transition-name: auth-card;
   border: 2px solid color-mix(in srgb, var(--auth-on-ocean) 75%, transparent);
   border-radius: var(--auth-radius-card);
-  background: linear-gradient(
+  background-color: var(--auth-card);
+  background-image: linear-gradient(
     145.6deg,
     color-mix(in srgb, var(--auth-card) 90%, transparent) 0%,
     color-mix(in srgb, var(--auth-card) 96%, transparent) 27.4%,
@@ -612,7 +613,7 @@
 
 .auth-btn--primary {
   background: var(--auth-gradient-cta);
-  color: var(--primary-foreground);
+  color: var(--auth-on-ocean);
 }
 
 .auth-btn.auth-btn--google {

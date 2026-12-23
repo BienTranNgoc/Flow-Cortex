@@ -67,6 +67,7 @@ S3_ENDPOINT=http://localhost:9000 \
 S3_PUBLIC_ENDPOINT=http://localhost:9000 \
 S3_ACCESS_KEY=$BACKEND_S3_ACCESS_KEY \
 S3_SECRET_KEY=$BACKEND_S3_SECRET_KEY \
+OLLAMA_BASE_URL=http://localhost:11434/v1 \
 SPRING_PROFILES_ACTIVE=dev \
   ./gradlew bootRun                # start the API on http://localhost:8080
 
@@ -104,6 +105,14 @@ An admin's **Users** page lists only the users that admin created: `member1`
 belongs to `admin1`, so sign in to the console as `admin1` to see it; `admin2`
 starts with no users of its own. The **Runs** and **Media jobs** pages list every
 user's runs, whichever admin signs in.
+
+Text features (chat, CV check, `llm.text` steps) run on a local Ollama and need no
+key. Compose does not publish its Ollama port, so for `bootRun` run Ollama 0.40.25 or
+newer on the host, started with `OLLAMA_CONTEXT_LENGTH=16384`, then
+`ollama pull qwen3.5:4b` and `ollama pull bge-m3`. Without it the API still starts and
+only those features fail. The window must not be smaller than that: Ollama cuts a longer
+prompt without saying so, and the backend refuses only what may not fit in 16384 tokens
+(or in the `OLLAMA_CONTEXT_LENGTH` you give the backend).
 
 Health and metrics (`/actuator/health`, `/actuator/prometheus`) answer on the
 management port 8081, which compose never publishes; on 8080 use `/livez` and
@@ -165,7 +174,23 @@ sets `SPRING_PROFILES_ACTIVE=dev`, so the stack seeds the demo accounts and the
 three demo workflows of §1 (Echo, Failing, "Check a video file"); remove that
 line for any shared or deployed stack.
 
-`docker compose ps -a` then shows twelve services `healthy`, `rabbitmq-init` and
+It also sets `COMPOSE_PROFILES=local-llm`, which starts Ollama, and `OLLAMA_BASE_URL`,
+which points the backend at it, so every text feature works without an API key. On the
+first start the `ollama` service downloads the text and the embedding model (about 5 GB):
+follow `docker compose logs -f ollama`; it turns `healthy` when both are there, and text
+features fail until then. `up --wait` waits for it, so give a first start a long
+`--wait-timeout`. Later starts reuse the `ollama_data` volume. With an NVIDIA card and the
+[Container Toolkit](https://docs.docker.com/compose/how-tos/gpu-support/), add the
+GPU file; without one the models run on the CPU, and slow answers can time out:
+
+```bash
+docker compose -f docker-compose.yml -f compose.gpu.yaml up --build
+```
+
+To use Gemini instead, set `GEMINI_API_KEY` and the model variables in `.env`, and
+empty `COMPOSE_PROFILES` and `OLLAMA_BASE_URL`.
+
+`docker compose ps -a` then shows thirteen services `healthy`, `rabbitmq-init` and
 `minio-init` `Exited (0)`, and `mailpit`, `api-publish`, `egress-proxy` and
 `egress-fetch` `Up` with no health status (they carry no healthcheck):
 
@@ -184,10 +209,11 @@ line for any shared or deployed stack.
 | `fetch-worker` | the same image on `media.fetch.jobs`: `fetch_video` only, the one service on `internal` and `fetch`. It downloads a member's link through `egress-fetch` (yt-dlp for platform pages, a guarded download for direct files); `FETCH_PLATFORM_LINKS_ENABLED` and `FETCH_UPSTREAM_ROTATES` set its behaviour. Its store key (`FETCH_S3_*`) can only write under `runs/`, its broker login (`FETCH_RABBITMQ_*`) can only consume `media.fetch.jobs` and publish to `media`, and it holds no database credential | none — it reaches the internet only through `egress-fetch` |
 | `worker` | the Python media worker on `media.jobs` (internal network only, no proxy): probe, audio and caption jobs | none — and no internet access |
 | `render-worker` | the same image on `media.render.jobs`: `render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn` only. `MEDIA_RENDER_WORKERS` replicas (default 1), one encode each, so a render never waits behind a probe or audio job | none — and no internet access |
-| `audio-worker` | the audio image (`audio-runtime`: torch, demucs and the models baked in, large) on `media.audio.jobs`: `separate_audio` only. `MEDIA_AUDIO_WORKERS` replicas (default 1), one separation each, so a separation never waits behind a probe or render. The first build of this image is slow and large | none — and no internet access |
+| `audio-worker` | the audio image (`audio-runtime`: torch, demucs, faster-whisper and the models baked in, large) on `media.audio.jobs`: `separate_audio`, `transcribe` and `compose_sales_dub` only. `MEDIA_AUDIO_WORKERS` replicas (default 1), one job each, so a separation never waits behind a probe or render. The first build of this image is slow and large | none — and no internet access |
 | `overlay-worker` | the overlay image (`overlay-runtime`: OpenCV, EasyOCR, LaMa and YuNet baked in, large) on `media.overlay.jobs`: `clean_overlay`, `derive` and `reframe` only. `MEDIA_OVERLAY_WORKERS` replicas (default 1), one job each, so a watermark clean or a stabilize never waits behind an encode. On `internal` only. The first build of this image is slow and large | none — and no internet access |
 | `provider-worker` | the Python provider worker, on `provider.jobs`: script, storyboard and speech — `SCRIPT_PROVIDER` (fixture or openai) and `SPEECH_PROVIDER` (fixture or edge). Edge TTS is demo-only — it calls Microsoft's undocumented Edge Read Aloud endpoint (no SLA, it has broken before) and sends the approved script there; keep the pinned `edge-tts` current and move production speech to a contracted provider | none |
 | `provider-video-worker` | the same image on `provider.video.jobs`: the video clips — `VIDEO_PROVIDER` (fixture, seedance, veo or wan). `PROVIDER_VIDEO_WORKERS` replicas (default 2), one clip each, so a clip that runs for minutes never delays another run's script or speech. Seedance, Veo and Wan receive the storyboard scene prompts and the run's first product image | none |
+| `ollama` | the local text and embedding models, with the `local-llm` profile: downloads the two default models when they are missing and keeps them loaded; the backend calls it on `internal` | not published |
 | `frontend` | the member app (nginx, proxies `/api` to the backend) | <http://localhost:5173> |
 | `admin` | the admin console (same) | <http://localhost:5174> |
 
@@ -332,7 +358,8 @@ the member app reads it once per session.
 | `FLOWCORTEX_PHONE_VERIFICATION_ENABLED` | the profile offers phone verification by SMS code | the phone endpoints answer 503 and the profile hides the section |
 | `FLOWCORTEX_MEDIA_UPLOAD_CONTENT_CHECK_ENABLED` | an upload whose first bytes do not match its type is refused | the bytes are not checked (the size caps still apply) |
 | `FLOWCORTEX_WORKFLOW_CANCEL_ENABLED` | a member can stop a running run | stopping answers 503 and the button is hidden |
-| `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` | a member can set, pause and run workflow schedules (no timer fires them yet) | every schedule route answers 503 |
+| `FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED` | a member can set, pause and run workflow schedules and the cluster tick job fires due schedules | every schedule route answers 503 and the cluster tick job is idle |
+| `FLOWCORTEX_COMMUNITY_ENABLED` | a member can turn on a page at `/u/<username>`, follow and block others, and post in the feed at `/community` | every community route answers 503 and the page sends the visitor home |
 | `FLOWCORTEX_CREDITS_ENABLED` | runs are charged per step from a 1000-credit signup grant, and refunded on system failures | no balance check, charge or refund, and no balance in the header |
 
 - **Payments region gate.** `FLOWCORTEX_BILLING_REGION_GATE_MODE` takes `off` (nobody is
@@ -446,7 +473,7 @@ fix named in each case, when:
 **Upgrading an existing deployment** (a host with its own `.env` and volumes, such
 as the demo server). Compare the host's `.env` with `.env.example` before pulling a
 new release: compose refuses to start **any** service while a required variable is
-missing, and names it. For the Product Video release:
+missing, and names it. For the Ad Video release:
 
 1. Add to `.env`:
    - **required:** `PROVIDER_RABBITMQ_USER` and `PROVIDER_RABBITMQ_PASS` — the provider
@@ -463,6 +490,29 @@ missing, and names it. For the Product Video release:
 
 3. If `FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT` changed, delete the job queues as in
    **Queue settings changed** above; otherwise the backend stays not-ready.
+
+**Upgrading to the local text models.** The default text and embedding models changed
+from Gemini to Ollama, and Ollama is off until `.env` sets `OLLAMA_BASE_URL`. On a host
+that changes nothing, an `llm.text` step without a pinned model still runs on Gemini, but
+chat and every other text feature fail. Do one of these before `up`:
+
+- keep Gemini: in `.env`, set `FLOWCORTEX_CHAT_MODEL` for chat,
+  `FLOWCORTEX_EMBEDDING_MODEL=gemini-embedding-001`, and the slots
+  `FLOWCORTEX_DUB_TRANSLATE_MODELS`, `FLOWCORTEX_SUPPORT_ASSISTANT_MODEL`,
+  `FLOWCORTEX_IMAGE_INSPECTION_MODELS`, `FLOWCORTEX_CV_CHECK_MODELS`,
+  `FLOWCORTEX_CV_RANK_MODEL`, `FLOWCORTEX_QA_QUESTIONS_MODELS`,
+  `FLOWCORTEX_RUN_INSIGHT_MODELS` and `FLOWCORTEX_CHAT_MEMORY_MODELS` to Gemini ids. With
+  two ids in `FLOWCORTEX_CV_CHECK_MODELS`, also set `FLOWCORTEX_CV_CHECK_CALL_TIMEOUT=27s`,
+  or a slow answer outlasts the step's 2 minutes; or
+- use Ollama: set `COMPOSE_PROFILES=local-llm` and
+  `OLLAMA_BASE_URL=http://ollama:11434/v1`.
+
+Two old values in `.env` stop the backend from starting, so remove them or raise them:
+
+- `GEMINI_ANSWER_TIMEOUT` below `60s` (`120s` with two assistant models): the Help Center
+  assistant's models would outlast it;
+- `FLOWCORTEX_CHAT_MEMORY_LEASE` below `250s` (`500s` with two memory models): the lease
+  must cover two passes.
 
 **Upgrading to the video worker pool.** Video clips now go to their own queue,
 `provider.video.jobs`, which the backend declares at startup, and run on
@@ -524,7 +574,7 @@ and results now carry the approved script revision and its provenance, and neith
 side accepts the old shape, so an old message must not meet a new service:
 
 1. **Before pulling or building the release**, so the old images are still the ones
-   compose starts: stop new Product Video work by setting
+   compose starts: stop new Ad Video work by setting
    `FLOWCORTEX_PRODUCT_VIDEO_ENABLED=false` and running `docker compose up -d backend`,
    and hold off script approvals for the window.
 2. Keep the **old** backend and provider worker running until both provider queues
@@ -573,6 +623,23 @@ Without the new origin, the browser's upload is blocked by CORS.
 This is for running/demoing the assembled stack. Day-to-day coding is still
 faster with the compose infrastructure + `./gradlew bootRun` + `npm run dev`
 (hot reload) as in §1 and §2.
+
+### Trying the simulated credit top-up
+
+A simulation: there is no bank and no money, and any member can mark their own order paid. It is off by default.
+
+1. In `.env` set `FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED=true`, and keep `SPRING_PROFILES_ACTIVE=dev`
+   (without `dev` the backend refuses to start) and `FLOWCORTEX_CREDITS_ENABLED=true` (the screens need credits;
+   compose defaults to on, a bare `bootRun` without `.env` does not).
+2. Rebuild and restart the app: `docker compose up -d --build backend frontend` (or restart `bootRun` with the same
+   variables and `npm run dev -w frontend`).
+3. `curl http://localhost:8080/api/v1/features` should show `"credits":true` and `"simulatedTopups":true`.
+4. Sign in to the member app as `member1`, open `/billing/topups` (or select the balance in the header), pick a
+   package, and on the payment screen use the test panel to send the exact amount. The screen reports completion once
+   the credits are in the wallet. **Do not transfer money to the code shown.**
+
+An order stays open for `FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME` (default `PT15M`). What the other panel choices do
+is listed in [the feature page](docs/features/credit-topup/README.md).
 
 ## 4. Observability overlay (optional)
 

@@ -14,8 +14,10 @@ import type { Item, MarketplaceItem } from '@flow-cortex/api-client';
 import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { StatusBlock } from '../../app/StatusBlock';
+import { isDemoWorkflow } from '../dashboard/workflowMeta';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { useShowcases } from '../workflow/showcase/useShowcase';
 import {
   EXPLORE_SORTS,
   MAX_SEARCH_LENGTH,
@@ -66,8 +68,7 @@ type Update = (patch: Partial<ExploreState>, replace?: boolean) => void;
 
 const itemKey = (item: MarketplaceItem) => item.workflow.id ?? item.workflow.name ?? '';
 const savedKey = (item: Item) => item.workflow.id ?? item.bookmarkedAt;
-const catalogueCard = (item: MarketplaceItem) => <MarketplaceCard item={item} />;
-const savedCard = (item: Item) => <MarketplaceCard saved={item} />;
+const isListed = (item: Item | MarketplaceItem) => !isDemoWorkflow(item.workflow.name);
 
 function SearchField({
   value,
@@ -107,13 +108,22 @@ function SearchField({
   );
 }
 
+const HIDDEN_EXPLORE_STEP_TYPES: ReadonlySet<string> = new Set(['echo', 'fail']);
+
 function StepTypeChips({ state, update }: Readonly<{ state: ExploreState; update: Update }>) {
   const { t } = useTranslation();
   const facets = useMarketplaceFacets();
   const chips = useMemo(() => {
-    const listed = facets.data?.stepTypes ?? [];
+    const listed = (facets.data?.stepTypes ?? []).filter(
+      ({ type }) => Boolean(stepTypeLabelKey(type)) && !HIDDEN_EXPLORE_STEP_TYPES.has(type),
+    );
     const missing = state.types
-      .filter((type) => !listed.some((facet) => facet.type === type))
+      .filter(
+        (type) =>
+          Boolean(stepTypeLabelKey(type)) &&
+          !HIDDEN_EXPLORE_STEP_TYPES.has(type) &&
+          !listed.some((facet) => facet.type === type),
+      )
       .map((type) => ({ type, count: undefined as number | undefined }));
     return [...listed.map(({ type, count }) => ({ type, count })), ...missing];
   }, [facets.data, state.types]);
@@ -161,7 +171,9 @@ function Row({
   onSeeAll,
 }: Readonly<{ id: string; title: string; items: MarketplaceItem[]; onSeeAll?: () => void }>) {
   const { t } = useTranslation();
-  if (items.length === 0) return null;
+  const visible = items.filter(isListed);
+  const showcases = useShowcases(visible.map((item) => item.workflow.id));
+  if (visible.length === 0) return null;
   return (
     <section className="mp-section" aria-labelledby={id}>
       <div className="mp-section__head">
@@ -180,9 +192,9 @@ function Row({
         )}
       </div>
       <ul className="mp-grid">
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={itemKey(item)}>
-            <MarketplaceCard item={item} />
+            <MarketplaceCard item={item} showcase={showcases.get(item.workflow.id ?? '')} />
           </li>
         ))}
       </ul>
@@ -205,6 +217,9 @@ function DiscoverPanel({
   const filtered = hasFilters(state);
   const results = useMarketplaceBrowse({ q: state.q, types: state.types, sort: state.sort });
   const recommended = useRecommended(3, !filtered);
+  const showcases = useShowcases(
+    (results.data?.items ?? []).filter(isListed).map((item) => item.workflow.id),
+  );
 
   const choose = (sort: ExploreSort) => update({ sort, sortChosen: true });
   const clearFilters = () => update({ q: '', types: [], sort: 'trending', sortChosen: false });
@@ -240,8 +255,11 @@ function DiscoverPanel({
       <PagedCards
         query={results}
         heading={t('workflow.marketplace.results.heading')}
-        card={catalogueCard}
+        card={(item) => (
+          <MarketplaceCard item={item} showcase={showcases.get(item.workflow.id ?? '')} />
+        )}
         itemKey={itemKey}
+        filter={isListed}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
         empty={
@@ -269,12 +287,18 @@ function SavedPanel({
 }>) {
   const { t } = useTranslation();
   const saved = useSavedWorkflows();
+  const showcases = useShowcases(
+    (saved.data?.items ?? []).filter(isListed).map((item) => item.workflow.id),
+  );
   return (
     <PagedCards
       query={saved}
       heading={t('workflow.marketplace.results.savedHeading')}
-      card={savedCard}
+      card={(item) => (
+        <MarketplaceCard saved={item} showcase={showcases.get(item.workflow.id ?? '')} />
+      )}
       itemKey={savedKey}
+      filter={isListed}
       viewMode={viewMode}
       onViewModeChange={onViewModeChange}
       empty={

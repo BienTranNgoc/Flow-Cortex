@@ -2,13 +2,18 @@ package com.flowcortex.llm.gemini;
 
 import com.flowcortex.llm.api.EmbeddingProperties;
 import com.flowcortex.llm.api.LlmChatClient;
+import com.flowcortex.llm.api.LlmChats;
 import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmEmbeddingClient;
 import com.flowcortex.llm.api.LlmSlots;
 import com.flowcortex.llm.api.LlmTimeouts;
+import com.flowcortex.llm.api.ModelDescriptors;
 import com.flowcortex.llm.ark.ArkFiles;
 import com.flowcortex.llm.ark.ArkModelPort;
+import com.flowcortex.llm.catalog.SlotChainStore;
 import com.flowcortex.llm.cooldown.CooldownGate;
+import com.flowcortex.llm.gateway.ChatChainProperties;
+import com.flowcortex.llm.gateway.ChatGateway;
 import com.flowcortex.llm.gateway.ModelPort;
 import com.flowcortex.llm.gateway.ModelVendor;
 import com.flowcortex.llm.gateway.SlotGateway;
@@ -26,6 +31,7 @@ import com.flowcortex.llm.tts.TtsModelPort;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -33,7 +39,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({GeminiProperties.class, GeminiSlotProperties.class, EmbeddingProperties.class})
+@EnableConfigurationProperties({GeminiProperties.class, GeminiSlotProperties.class, EmbeddingProperties.class,
+        ChatChainProperties.class})
 class GeminiConfig {
 
     @Bean
@@ -77,9 +84,25 @@ class GeminiConfig {
 
     @Bean
     LlmChatClient llmChatClient(GeminiProperties properties, OllamaProperties ollamaProperties,
-            HttpClient geminiHttpClient, MeterRegistry meters) {
-        return new VendorRoutingLlmChatClient(new GeminiChatClient(properties, geminiHttpClient, meters),
+            HttpClient geminiHttpClient, MeterRegistry meters, ModelDescriptors descriptors) {
+        return new VendorRoutingLlmChatClient(
+                new GeminiChatClient(properties, geminiHttpClient, meters, descriptors),
                 OllamaChatClient.create(ollamaProperties, geminiHttpClient, meters));
+    }
+
+    @Bean
+    LlmChats llmChats(LlmChatClient chat, SlotChainStore chains, ChatChainProperties settings,
+            GeminiProperties properties, OllamaModelPort ollama, MeterRegistry meters, ModelActivity modelActivity,
+            CooldownGate cooldown) {
+        return new ChatGateway(chat,
+                () -> chains.find(ChatGateway.SLOT).map(SlotChainStore.Chain::models).orElse(List.of()),
+                model -> switch (ModelVendor.of(model)) {
+                    case GEMINI -> properties.hasApiKey();
+                    case OLLAMA -> ollama.keyed();
+                    case ARK, TTS -> false;
+                },
+                modelActivity::activeByModelKey, cooldown, settings, Thread::sleep,
+                new SlotTelemetry(meters, ObservationRegistry.NOOP));
     }
 
     @Bean

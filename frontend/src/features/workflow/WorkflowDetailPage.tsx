@@ -22,10 +22,12 @@ import './WorkflowPages.css';
 import './ad-video/AdVideoStudio.css';
 import { WorkflowAfterStart } from './detailSlots/WorkflowAfterStart';
 import { WorkflowHeaderActions } from './detailSlots/WorkflowHeaderActions';
+import { FieldsStartForm } from './inputForm/FieldsStartForm';
 import { MediaStartForm } from './MediaStartForm';
 import { Pipeline } from './Pipeline';
 import { AdVideoStartForm } from './ad-video/AdVideoStartForm';
 import { AD_VIDEO_MC_WORKFLOW_ID } from './ad-video/adVideoSchemas';
+import { isDubWorkflow } from './dubWorkflow';
 import { stepKey } from './stepDisplay';
 import { startProblem, type IncompleteStep, type IncompleteWorkflow } from './startProblem';
 import {
@@ -212,20 +214,36 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
         disabled={startDisabled}
         onIncomplete={setIncomplete}
         initialTemplateId={isMcWorkflow ? 'mc-v1' : 'showroom-v1'}
-        defaultEstimatedCredits={workflow?.estimatedCredits}
+        defaultEstimatedCredits={workflow?.estimatedCredits ?? undefined}
       />
     );
   } else if (!isAdVideo && workflow && !capabilitiesQuery.isPending) {
     const startInput = workflow.startInput;
-    startForm =
-      startInput === 'upload' || startInput === 'image' ? (
+    const dub = isDubWorkflow(workflow.steps);
+    const inputFields = workflow.inputFields ?? [];
+    if (inputFields.length > 0) {
+      startForm = (
+        <FieldsStartForm
+          workflowId={workflowId}
+          fields={inputFields}
+          fileMode={startInput === 'image' || startInput === 'document' ? startInput : 'media'}
+          disabled={startDisabled}
+          onIncomplete={setIncomplete}
+        />
+      );
+    } else if (startInput === 'upload' || startInput === 'image' || startInput === 'document') {
+      startForm = (
         <MediaStartForm
           workflowId={workflowId}
           disabled={startDisabled}
           onIncomplete={setIncomplete}
-          mode={startInput === 'image' ? 'image' : 'media'}
+          mode={startInput === 'upload' ? 'media' : startInput}
+          dub={dub}
+          unavailable={dub && !workflow.available}
         />
-      ) : (
+      );
+    } else {
+      startForm = (
         <InlineStartForm
           workflowId={workflowId}
           disabled={startDisabled}
@@ -233,6 +251,7 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
           link={startInput === 'link'}
         />
       );
+    }
   }
 
   return (
@@ -240,6 +259,10 @@ function WorkflowDetailView({ workflowId }: Readonly<{ workflowId: string }>) {
       {(!isAdVideo || workflowQuery.isError) && (
         <>
           <PageHeading
+            breadcrumbs={[
+              { label: t('common.nav.workflows'), to: '/workflows' },
+              { label: workflow?.name ?? t('workflow.detail.heading') },
+            ]}
             title={workflow?.name ?? t('workflow.detail.heading')}
             actions={
               workflow && !isAdVideo && (

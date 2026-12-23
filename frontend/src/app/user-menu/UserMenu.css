@@ -106,7 +106,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  z-index: 110;
+  z-index: var(--z-popover);
 }
 
 .cortex-user-menu__identity {
@@ -307,12 +307,12 @@
 .cortex-user-menu__item--danger:hover,
 .cortex-user-menu__item--danger:focus-visible {
   background: color-mix(in srgb, var(--red) 14%, transparent);
-  color: var(--red-light);
+  color: var(--status-danger-fg);
 }
 
 .cortex-user-menu__item--danger:hover .cortex-user-menu__icon,
 .cortex-user-menu__item--danger:focus-visible .cortex-user-menu__icon {
-  color: var(--red-light);
+  color: var(--status-danger-fg);
 }
 
 @media (prefers-reduced-motion: reduce) {

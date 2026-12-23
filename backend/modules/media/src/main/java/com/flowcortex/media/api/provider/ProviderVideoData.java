@@ -13,7 +13,7 @@ import java.util.UUID;
 public record ProviderVideoData(
         @NotBlank @Pattern(regexp = "vertical_ad_clip_v1|vertical_ad_clip_v2|vertical_ad_lipsync_v1") String profile,
         @NotNull Integer durationSeconds,
-        @NotBlank @Pattern(regexp = "seedance|veo|wan|minimax|kling_lipsync|fixture") String provider,
+        @NotBlank @Pattern(regexp = "seedance|veo|wan|minimax|h3|kling_lipsync|fixture") String provider,
         @NotBlank @Size(max = 200) String model,
         @NotBlank @Pattern(regexp = "9:16") String aspectRatio,
         @NotBlank @Pattern(regexp = "480p|720p|768p") String resolution,

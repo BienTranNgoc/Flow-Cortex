@@ -213,4 +213,75 @@ class TransactionHistoryIT extends AbstractPostgresBootTest {
         assertThat(detail.status()).isEqualTo("pending");
         assertThat(detail.timeline()).extracting(TimelineEvent::kind).containsExactly("opened");
     }
+
+    /** A simulated top-up of {@code memberA}; only one of a member's may be pending at a time. */
+    private OpenedPayment openTopup(String transferCode, Instant expiresAt) {
+        return ledger.open(new OpenPayment(memberA, "topup", "topup:p", "Nạp 10.000 credit", 60_000L, "vietqr",
+                "SIMULATED", Optional.empty(),
+                Optional.of(new OpenPayment.OrderTerms(10_000L, transferCode, expiresAt))));
+    }
+
+    @Test
+    void aPaidTestOrderAndALateOneCarryTheirCreditsAndTheTestMark() {
+        Instant expiry = BASE.plusSeconds(900);
+        OpenedPayment onTime = openTopup("FCHISTORY222", expiry);
+        moveTo(onTime, "pending", "succeeded", "paid", BASE.plusSeconds(60), true);
+        OpenedPayment late = openTopup("FCHISTORY333", expiry);
+        moveTo(late, "pending", "succeeded", "paid", expiry.plusSeconds(60), true);
+
+        Detail paid = reader.findOwn(memberA, onTime.transactionId()).orElseThrow();
+        Detail paidLate = reader.findOwn(memberA, late.transactionId()).orElseThrow();
+
+        assertThat(paid.credits()).isEqualTo(10_000L);
+        assertThat(paid.simulated()).isTrue();
+        assertThat(paid.expiresAt()).isEqualTo(expiry);
+        assertThat(paid.late()).isFalse();
+        assertThat(paidLate.late()).isTrue();
+        assertThat(reader.page(memberA, new HistoryQuery(0, 20, true)).rows())
+                .extracting(Row::id, Row::credits, Row::simulated, Row::expiresAt, Row::late)
+                .containsExactlyInAnyOrder(tuple(onTime.transactionId(), 10_000L, true, expiry, false),
+                        tuple(late.transactionId(), 10_000L, true, expiry, true));
+    }
+
+    @Test
+    void aPendingOrderPastItsExpiryReadsAsExpiredInTheListAndTheDetail() {
+        OpenedPayment payment = openTopup("FCHISTORY444", BASE);
+
+        Row row = reader.page(memberA, new HistoryQuery(0, 20, false)).rows().get(0);
+        Detail detail = reader.findOwn(memberA, payment.transactionId()).orElseThrow();
+
+        assertThat(row.status()).isEqualTo("expired");
+        assertThat(row.late()).isFalse();
+        assertThat(detail.status()).isEqualTo("expired");
+    }
+
+    @Test
+    void onlyAPlanPurchaseNamesItsPlan() {
+        OpenedPayment topup = open(memberA, 50_000L);
+        openedAt(topup, BASE);
+        OpenedPayment plan = ledger.open(new OpenPayment(memberA, "plan_purchase", "basic:monthly",
+                "Gói Cơ bản (1 tháng)", 449_000L, PROVIDER, MERCHANT, Optional.empty()));
+        openedAt(plan, BASE.plusSeconds(60));
+
+        assertThat(reader.page(memberA, new HistoryQuery(0, 20, false)).rows()).extracting(Row::id, Row::planId)
+                .containsExactly(tuple(plan.transactionId(), "basic"), tuple(topup.transactionId(), null));
+        assertThat(reader.findOwn(memberA, plan.transactionId()).orElseThrow().planId()).isEqualTo("basic");
+        assertThat(reader.findOwn(memberA, topup.transactionId()).orElseThrow().planId()).isNull();
+    }
+
+    @Test
+    void aPaymentOfAnotherProviderHasNoCreditsNoTestMarkAndNoExpiry() {
+        OpenedPayment payment = open(memberA, 50_000L);
+        moveTo(payment, "pending", "succeeded", "0", BASE, true);
+
+        Row row = reader.page(memberA, new HistoryQuery(0, 20, false)).rows().get(0);
+        Detail detail = reader.findOwn(memberA, payment.transactionId()).orElseThrow();
+
+        assertThat(row.credits()).isNull();
+        assertThat(row.simulated()).isFalse();
+        assertThat(row.expiresAt()).isNull();
+        assertThat(row.late()).isFalse();
+        assertThat(detail.credits()).isNull();
+        assertThat(detail.simulated()).isFalse();
+    }
 }

@@ -6,8 +6,10 @@ import { getToken } from './tokenStore';
 const STREAM_PATH = '/api/v1/realtime/stream';
 const BACKOFF_BASE_MS = 1000;
 const BACKOFF_CAP_MS = 30_000;
-/** Three missed server heartbeats (the hub pings every 15 s). */
-const IDLE_TIMEOUT_MS = 45_000;
+/** How often the hub pings every stream. */
+const HEARTBEAT_MS = 15_000;
+/** Three missed server heartbeats. */
+const IDLE_TIMEOUT_MS = 3 * HEARTBEAT_MS;
 let nextStreamId = 0;
 
 type Outcome = 'retry' | 'reauth' | 'stop';
@@ -98,6 +100,15 @@ class SseParser {
 function backoffDelay(failures: number): number {
   const ceiling = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** failures);
   return Math.random() * ceiling;
+}
+
+/** Parses an HTTP `Retry-After` header (integer seconds) into positive whole seconds, or null. */
+function parseRetryAfterSeconds(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const seconds = Number.parseInt(trimmed, 10);
+  return seconds > 0 ? Math.min(seconds, 300) : null;
 }
 
 /** Only a malformed (400), forbidden (403) or unknown (404) topic will not change on retry. */
@@ -191,8 +202,13 @@ export function openEventStream(options: EventStreamOptions): EventStream {
   }
 
   /** One connection attempt: connect, then pump until the body ends. */
-  async function connectOnce(state: { refreshedOn401: boolean; failures: number }): Promise<Outcome> {
+  async function connectOnce(state: {
+    refreshedOn401: boolean;
+    failures: number;
+    retryAfterMs: number | null;
+  }): Promise<Outcome> {
     controller = new AbortController();
+    state.retryAfterMs = null;
     try {
       const headers = withLocale({ Accept: 'text/event-stream' });
       const token = getToken();
@@ -217,13 +233,22 @@ export function openEventStream(options: EventStreamOptions): EventStream {
         return 'stop';
       }
       if (response.status === 429) {
+        // The member's other tabs hold the streams, or a closed one still counts: nothing to tell them.
         markUp();
-        emitNetworkSignal({ type: 'rate-limited', waitSeconds: null });
+        const waitSeconds = parseRetryAfterSeconds(response.headers.get('Retry-After'));
+        state.retryAfterMs = waitSeconds !== null ? waitSeconds * 1000 : null;
       } else if (response.ok && response.body) {
         state.refreshedOn401 = false;
         markUp();
         onOpen?.();
-        if (await pump(response.body, () => (state.failures = 0))) {
+        const openedAt = Date.now();
+        // Not on the first bytes: every accepted stream gets a comment at once, also one dropped right after.
+        const onActivity = () => {
+          if (Date.now() - openedAt >= HEARTBEAT_MS) {
+            state.failures = 0;
+          }
+        };
+        if (await pump(response.body, onActivity)) {
           return 'stop';
         }
       } else {
@@ -240,14 +265,22 @@ export function openEventStream(options: EventStreamOptions): EventStream {
   }
 
   async function run(): Promise<void> {
-    const state = { refreshedOn401: false, failures: 0 };
+    const state = {
+      refreshedOn401: false,
+      failures: 0,
+      retryAfterMs: null as number | null,
+    };
     while (!closed) {
       const outcome = await connectOnce(state);
       if (outcome === 'stop') {
         return;
       }
       if (outcome === 'retry') {
-        await sleep(backoffDelay(state.failures));
+        const delayMs =
+          state.retryAfterMs !== null
+            ? Math.max(backoffDelay(state.failures), state.retryAfterMs)
+            : backoffDelay(state.failures);
+        await sleep(delayMs);
         state.failures += 1;
       }
     }

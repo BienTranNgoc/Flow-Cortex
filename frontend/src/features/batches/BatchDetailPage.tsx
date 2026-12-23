@@ -231,9 +231,9 @@ export function BatchDetailPage() {
     }
   }
 
-  function act(
+  function act<V = void>(
     route: BatchRoute,
-    start: (options: MutateOptions<BatchResponse, Error, void>) => void,
+    start: (options: MutateOptions<BatchResponse, Error, V>) => void,
     onSuccess?: (batch: BatchResponse) => void,
   ) {
     setNotice(null);
@@ -244,8 +244,8 @@ export function BatchDetailPage() {
   }
 
   /** A retry opens the batch it created. */
-  function startRetry() {
-    act('retry', (options) => retry.mutate(undefined, options), (created) =>
+  function startRetry(acknowledgeRepeat: boolean) {
+    act<boolean>('retry', (options) => retry.mutate(acknowledgeRepeat, options), (created) =>
       navigate(`/runs/batches/${created.id}`),
     );
   }
@@ -293,14 +293,12 @@ export function BatchDetailPage() {
   return (
     <div className="batch-detail">
       <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.runs'), to: '/runs' },
+          { label: t('batches.detail.back'), to: '/runs/batches' },
+          { label: name },
+        ]}
         title={name}
-        lede={
-          <>
-            <Link className="batch-link" to="/runs/batches">
-              {t('batches.detail.back')}
-            </Link>
-          </>
-        }
       />
       <div className="batch-detail__head">
         <BatchStatusPill status={batch.status} />
@@ -393,7 +391,7 @@ export function BatchDetailPage() {
             className="batch-btn batch-btn--primary"
             aria-busy={retry.isPending}
             disabled={busy || alreadyRetriedId !== null}
-            onClick={startRetry}
+            onClick={() => startRetry(false)}
           >
             {t('batches.actions.retryFailed')}
           </button>
@@ -420,8 +418,17 @@ export function BatchDetailPage() {
             </Link>
           )}
           {notice.effect === 'retry' && (
-            <button type="button" className="batch-btn" onClick={startRetry}>
+            <button
+              type="button"
+              className="batch-btn"
+              onClick={() => startRetry(retry.variables ?? false)}
+            >
               {t('batches.errors.retry')}
+            </button>
+          )}
+          {notice.effect === 'confirmRepeat' && (
+            <button type="button" className="batch-btn" onClick={() => startRetry(true)}>
+              {t('batches.errors.sendAgain')}
             </button>
           )}
         </div>

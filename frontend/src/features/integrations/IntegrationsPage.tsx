@@ -22,6 +22,7 @@ import {
   type CardState,
   type ConnectorCard,
 } from './integrationsView';
+import { SlackConnectionDialog } from './SlackConnectionDialog';
 import { TelegramConnectionDialog } from './TelegramConnectionDialog';
 import { useConnectorDirectory, useConnectorList } from './useConnectorReads';
 import { useConnectorUsage } from './useConnectorUsage';
@@ -42,7 +43,7 @@ const STATE_KEYS: Readonly<Record<CardState, string>> = {
   coming_soon: 'integrations.state.comingSoon',
 };
 
-/** Connectors the member can connect and manage: Google, Telegram and Custom API, with the rest as coming soon. */
+/** Connectors the member can connect and manage: Google, Telegram, Slack and Custom API, with the rest as coming soon. */
 export function IntegrationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -233,6 +234,13 @@ export function IntegrationsPage() {
         onUsage={(next) => usage.setUsage('telegram', next)}
         onClose={closeDialog}
       />
+      <SlackConnectionDialog
+        open={openKey === 'slack'}
+        card={cardOf('slack')}
+        usagePending={usage.isPending('slack')}
+        onUsage={(next) => usage.setUsage('slack', next)}
+        onClose={closeDialog}
+      />
       <HttpConnectionsDialog open={openKey === 'http'} onClose={closeDialog} />
     </div>
   );
@@ -283,6 +291,12 @@ function IntegrationCard({
       {card.account && <p className="integrations-card__account">{card.account}</p>}
       {card.key === 'http' && card.count > 0 && (
         <p className="integrations-card__account">{t('integrations.count', { count: card.count })}</p>
+      )}
+
+      {card.state === 'turned_off' && !card.hasConnection && (
+        <p className="integrations-card__note">
+          {t('integrations.turnedOffHint', 'Liên hệ quản trị viên để kích hoạt kết nối này.')}
+        </p>
       )}
 
       {card.state === 'turned_off' && card.hasConnection && (

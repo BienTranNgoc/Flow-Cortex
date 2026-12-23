@@ -35,6 +35,13 @@ describe('readCard', () => {
     expect(card?.estimatedCredits).toBe(12);
   });
 
+  it('reads the answers of an input form and skips a malformed one', () => {
+    const card = readCard({ ...BASE, answers: [{ label: 'Topic', value: 'Tea' }, { value: 'x' }] });
+
+    expect(card?.answers).toEqual([{ label: 'Topic', value: 'Tea' }]);
+    expect(readCard(BASE)?.answers).toEqual([]);
+  });
+
   it('ignores a malformed estimate or expiry instead of failing the card', () => {
     const card = readCard({ ...BASE, estimate: 'free', expiresAt: 7 });
 

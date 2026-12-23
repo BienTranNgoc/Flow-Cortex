@@ -95,7 +95,7 @@ class TtsStepOverTtsVendorTest {
         assertThat(executor.available()).isTrue();
         String output = executor.execute(context);
 
-        assertThat(output).isEqualTo("{\"voiced\":1}");
+        assertThat(output).isEqualTo("{\"voiced\":1,\"reworded\":[]}");
         verify(mediaJobs).putRunObject(context.runId(), 7, "voice.wav", "audio/wav", WAV);
         ttsServer.verify();
         geminiServer.verify();

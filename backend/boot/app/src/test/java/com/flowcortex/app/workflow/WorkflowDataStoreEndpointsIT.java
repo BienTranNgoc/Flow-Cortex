@@ -299,6 +299,65 @@ class WorkflowDataStoreEndpointsIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void anEditOrADeleteFromAStaleTabIsAConflictAndKeepsTheNewerValue() throws Exception {
+        UserView ana = newUser("ds-stale");
+        WorkflowView workflow = newWorkflow(ana.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(ana);
+        String seen = JSON.readTree(put(path(workflow, "k"), token,
+                "{\"value\":1,\"expectedUpdatedAt\":null}").getBody()).get("updatedAt").asText();
+        String current = JSON.readTree(put(path(workflow, "k"), token,
+                "{\"value\":2,\"expectedUpdatedAt\":\"" + seen + "\"}").getBody()).get("updatedAt").asText();
+
+        ResponseEntity<String> stale = put(path(workflow, "k"), token,
+                "{\"value\":3,\"expectedUpdatedAt\":\"" + seen + "\"}");
+        ResponseEntity<String> taken = put(path(workflow, "k"), token, "{\"value\":3,\"expectedUpdatedAt\":null}");
+        ResponseEntity<String> staleDelete = delete(path(workflow, "k") + "?expectedUpdatedAt=" + seen, token);
+
+        for (ResponseEntity<String> refused : List.of(stale, taken, staleDelete)) {
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(refused.getBody()).contains("DATA_STORE_CONFLICT");
+        }
+        assertThat(JSON.readTree(get(path(workflow, "k"), token, String.class).getBody()).get("value").asInt())
+                .isEqualTo(2);
+        assertThat(delete(path(workflow, "k") + "?expectedUpdatedAt=" + current, token).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void theMarkIsOffAtFirstSetByTheOwnerAndKeptByALaterWrite() throws Exception {
+        UserView ana = newUser("ds-mark");
+        WorkflowView workflow = newWorkflow(ana.id(), false, new NewWorkflowStep("only", "echo", null));
+        String token = loginAs(ana);
+
+        assertThat(marked(put(path(workflow, "k"), token, "{\"value\":1}"))).isFalse();
+        assertThat(marked(put(path(workflow, "k"), token, "{\"value\":1,\"readableByRunners\":true}"))).isTrue();
+        assertThat(marked(put(path(workflow, "k"), token, "{\"valueText\":\"[1.10]\"}"))).isTrue();
+        JsonNode one = JSON.readTree(get(path(workflow, "k"), token, String.class).getBody());
+        assertThat(one.get("valueText").asText()).isEqualTo("[1.10]");
+        assertThat(JSON.readTree(get(data(workflow), token, String.class).getBody()).get("entries").get(0)
+                .get("readableByRunners").asBoolean()).isTrue();
+    }
+
+    @Test
+    void aMarkOpensAnEntryToRunsNotToTheMembersThemselves() {
+        UserView ana = newUser("ds-mark-owner");
+        UserView ben = newUser("ds-mark-reader");
+        WorkflowView workflow = newWorkflow(ana.id(), true, new NewWorkflowStep("only", "echo", null));
+        put(path(workflow, "k"), loginAs(ana), "{\"value\":1,\"readableByRunners\":true}");
+        String benToken = loginAs(ben);
+
+        assertThat(get(path(workflow, "k"), benToken, String.class).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(put(path(workflow, "k"), benToken, "{\"value\":2}").getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(delete(path(workflow, "k"), benToken).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(count(workflow)).isEqualTo(1);
+    }
+
+    private static boolean marked(ResponseEntity<String> response) throws Exception {
+        return JSON.readTree(response.getBody()).get("readableByRunners").asBoolean();
+    }
+
+    @Test
     void twoNewKeysAtNinetyNineLeaveExactlyOneHundred() throws Exception {
         UserView ana = newUser("ds-quota-race");
         WorkflowView workflow = newWorkflow(ana.id(), false, new NewWorkflowStep("only", "echo", null));

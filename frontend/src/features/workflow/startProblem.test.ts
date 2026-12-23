@@ -24,6 +24,29 @@ describe('startProblem', () => {
     });
   });
 
+  it('shows a 400 on options.sales.* as the message of each named sales field', () => {
+    expect(
+      startProblem(
+        refused(400, {
+          errors: { 'options.sales.price': 'Bad price', 'options.sales.product': 'Too long' },
+        }),
+      ),
+    ).toEqual({
+      kind: 'sales',
+      message: 'Too long',
+      errors: { product: 'Too long', price: 'Bad price' },
+    });
+  });
+
+  it('says dubbing is switched off for a 503 dub_disabled, whatever the detail', () => {
+    expect(
+      startProblem(refused(503, { code: 'dub_disabled', detail: 'Service Unavailable' })),
+    ).toEqual({
+      kind: 'alert',
+      message: 'Vietnamese dubbing is switched off right now.',
+    });
+  });
+
   it('turns a 422 WORKFLOW_INCOMPLETE into the summary, every failing step in order, and the first one', () => {
     const problem = startProblem(
       refused(422, {

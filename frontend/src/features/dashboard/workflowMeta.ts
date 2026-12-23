@@ -22,6 +22,14 @@ export interface WorkflowMeta {
 
 const FAILING_TYPE = 'fail';
 
+const DEMO_WORKFLOW_PREFIXES = ['Echo Demo', 'Failing Demo', 'Incomplete Demo'];
+
+/** Developer smoke-test workflows hidden from member-facing lists in non-test builds. */
+export function isDemoWorkflow(name?: string | null): boolean {
+  if (import.meta.env.MODE === 'test' || !name) return false;
+  return DEMO_WORKFLOW_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 const ETA_BY_NAME: Array<[RegExp, number]> = [
   [/tiktok|douyin|short|repurpose/i, 90],
   [/echo/i, 30],

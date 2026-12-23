@@ -15,6 +15,7 @@
     "retry": "Thử lại",
     "history": "Lịch sử",
     "memory": "Nodi nhớ gì về bạn",
+    "profile": "Nodi biết gì về bạn",
     "pinned": "Đã ghim",
     "folders": "Thư mục",
     "recent": "Gần đây",
@@ -116,7 +117,40 @@
     "tryAgain": "Thử lại",
     "stopped": "Đã dừng"
   },
+  "edit": {
+    "open": "Sửa tin nhắn",
+    "short": "Sửa",
+    "label": "Sửa tin nhắn của bạn",
+    "hint": "Khi gửi lại, tin này được thay thế và mọi nội dung phía sau sẽ được ẩn.",
+    "send": "Gửi lại",
+    "cancel": "Huỷ"
+  },
+  "rating": {
+    "label": "Đánh giá câu trả lời này",
+    "up": "Câu trả lời tốt",
+    "down": "Câu trả lời chưa tốt",
+    "addReason": "Thêm lý do",
+    "editReason": "Sửa lý do",
+    "reason": {
+      "up": "Điều gì tốt? (không bắt buộc)",
+      "down": "Điều gì chưa ổn? (không bắt buộc)"
+    },
+    "over": "Lý do tối đa {{max}} ký tự.",
+    "save": "Lưu lý do",
+    "saving": "Đang lưu…",
+    "skip": "Đóng"
+  },
+  "queue": {
+    "heading": "Đang chờ gửi ({{count}}/{{max}})",
+    "images": "Ảnh: {{count}}",
+    "remove": "Bỏ",
+    "removeLabel": "Bỏ khỏi hàng đợi: {{text}}",
+    "heldFailed": "Câu trả lời vừa rồi bị lỗi nên các tin này đang được giữ lại.",
+    "resume": "Gửi tiếp",
+    "full": "Hàng đợi chứa tối đa {{max}} tin. Hãy bỏ bớt một tin hoặc chờ câu trả lời xong."
+  },
   "composer": {
+    "queue": "Xếp hàng",
     "followUp": "Nhập tin nhắn tiếp theo hoặc yêu cầu chỉnh sửa…",
     "label": "Tin nhắn",
     "placeholder": "Mô tả bạn muốn tạo gì…",
@@ -161,7 +195,7 @@
     "validUntil": "Có hiệu lực đến {{time}}",
     "askAgain": "Hỏi lại",
     "askAgainText": "Vui lòng chuẩn bị lại “{{name}}”.",
-    "repriced": "Giá đã đổi thành {{amount}} Credit. Hãy xem lại rồi chạy lại.",
+    "repriced": "Giá đã đổi thành {{amount}} Điểm. Hãy xem lại rồi chạy lại.",
     "repricedGeneric": "Giá đã thay đổi. Hãy xem lại rồi chạy lại."
   },
   "run": {
@@ -184,13 +218,20 @@
     "review": "Cần duyệt",
     "outputs": "Kết quả:",
     "results": "Mở kết quả",
-    "open": "Mở lượt chạy"
+    "open": "Mở lượt chạy",
+    "showSteps": "Xem các bước",
+    "hideSteps": "Ẩn các bước",
+    "retryStep": "Chạy lại bước này",
+    "retryStepNamed": "Chạy lại bước này: {{name}}",
+    "confirmRetry": "Chạy lại bước",
+    "cancelRetry": "Hủy",
+    "noPrice": "Chưa có giá cho bước này."
   },
   "memory": {
     "title": "Nodi nhớ gì về bạn",
-    "intro": "Những điều Nodi học được từ các cuộc trò chuyện để hỗ trợ bạn tốt hơn. Xoá bất kỳ điều nào bạn không muốn giữ.",
+    "intro": "Những điều Nodi học được từ các cuộc trò chuyện để hỗ trợ bạn tốt hơn. Bạn có thể sửa hoặc xoá bất kỳ điều nào.",
     "toChat": "Quay lại trò chuyện",
-    "off": "Hiện Nodi không học thêm điều mới từ các cuộc trò chuyện của bạn. Những gì Nodi đã nhớ vẫn được liệt kê bên dưới và bạn vẫn có thể xoá.",
+    "off": "Hiện Nodi không học thêm điều mới từ các cuộc trò chuyện của bạn. Những gì Nodi đã nhớ vẫn được liệt kê bên dưới và bạn vẫn có thể sửa hoặc xoá.",
     "loading": "Đang tải những gì Nodi nhớ…",
     "loadFailed": "Không tải được những gì Nodi nhớ.",
     "retry": "Thử lại",
@@ -211,6 +252,90 @@
       "title": "Xoá mọi điều Nodi nhớ?",
       "text": "Mọi điều được nhớ sẽ bị xoá và Nodi sẽ không học từ các tin nhắn trước đó của bạn. Không thể hoàn tác.",
       "failed": "Không thể xoá những gì Nodi nhớ."
+    },
+    "topics": {
+      "brand": "Thương hiệu và kinh doanh",
+      "audience": "Khán giả",
+      "style": "Giọng điệu và phong cách",
+      "content": "Nội dung và định dạng",
+      "work": "Cách bạn làm việc",
+      "other": "Khác"
+    },
+    "source": {
+      "learned": "Học từ trò chuyện",
+      "member": "Bạn tự viết"
+    },
+    "switch": {
+      "label": "Cho phép Nodi ghi nhớ về tôi",
+      "on": "Nodi học từ các cuộc trò chuyện mới và dùng những điều bên dưới khi trả lời.",
+      "off": "Đang tắt: Nodi không học điều mới và không dùng những điều bên dưới. Chúng vẫn ở đây cho tới khi bạn xoá, và các cuộc trò chuyện trong thời gian này sẽ không được học lại về sau."
+    },
+    "export": {
+      "action": "Tải về thành tệp",
+      "pending": "Đang chuẩn bị tệp…",
+      "failed": "Không tải được những gì Nodi nhớ. Vui lòng thử lại."
+    },
+    "edit": {
+      "open": "Sửa {{label}}",
+      "topic": "Chủ đề",
+      "label": "Tên",
+      "value": "Điều Nodi cần nhớ",
+      "length": "Nhập từ 1 đến {{max}} ký tự.",
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "cancel": "Huỷ"
+    },
+    "history": {
+      "open": "Các bản trước của {{label}}",
+      "listLabel": "Các bản trước của {{label}}",
+      "loading": "Đang tải các bản trước…",
+      "loadFailed": "Không tải được các bản trước.",
+      "empty": "Điều này chưa từng thay đổi.",
+      "restore": "Khôi phục",
+      "restoreLabel": "Khôi phục: {{value}}",
+      "restored": "Đã khôi phục. Nội dung vừa bị thay đã thành một bản trước."
+    }
+  },
+  "profile": {
+    "title": "Nodi biết gì về bạn",
+    "intro": "Mọi thông tin về bạn mà Nodi dùng khi trả lời, và nơi để thay đổi.",
+    "loading": "Đang tải những gì Nodi biết…",
+    "loadFailed": "Không tải được phần này.",
+    "retry": "Thử lại",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "cancel": "Huỷ",
+    "instructions": {
+      "title": "Chỉ dẫn của bạn",
+      "label": "Nodi nên lưu ý điều gì?",
+      "hint": "Được dùng trong mọi câu trả lời mới. Xoá trống ô rồi lưu để gỡ bỏ. Đừng ghi mật khẩu hay thông tin bí mật ở đây.",
+      "placeholder": "Ví dụ: trả lời ngắn gọn, viết cho các bố mẹ trẻ.",
+      "over": "Chỉ dẫn có tối đa {{max}} ký tự.",
+      "saved": "Đã lưu. Nodi sẽ dùng từ tin nhắn tiếp theo của bạn.",
+      "removed": "Đã gỡ bỏ. Nodi không còn dùng chỉ dẫn nào."
+    },
+    "answers": {
+      "title": "Câu trả lời lúc bắt đầu",
+      "none": "Chưa trả lời",
+      "edit": "Đổi câu trả lời"
+    },
+    "stage": {
+      "title": "Bạn đang ở giai đoạn nào",
+      "new": "Bạn mới bắt đầu.",
+      "activating": "Bạn đã thiết lập xong và chưa chạy xong quy trình nào.",
+      "returning": "Bạn đã từng chạy quy trình.",
+      "neutral": "Hiện Nodi không có thông tin này.",
+      "hint": "Được suy ra từ phần bắt đầu và các lần chạy của bạn, nên sẽ thay đổi theo cách bạn dùng.",
+      "link": "Xem các lần chạy"
+    },
+    "facts": {
+      "title": "Những điều được nhớ",
+      "off": "Ghi nhớ đang tắt nên Nodi không dùng những điều này.",
+      "limit_one": "Mỗi câu trả lời dùng {{count}} điều thay đổi gần đây nhất. Muốn dùng lại một điều cũ hơn, hãy sửa điều đó.",
+      "limit_other": "Mỗi câu trả lời dùng {{count}} điều thay đổi gần đây nhất. Muốn dùng lại một điều cũ hơn, hãy sửa điều đó.",
+      "used": "Đang dùng khi trả lời",
+      "unused": "Vẫn nhớ nhưng hiện chưa dùng",
+      "link": "Thay đổi những gì Nodi nhớ"
     }
   },
   "opening": {

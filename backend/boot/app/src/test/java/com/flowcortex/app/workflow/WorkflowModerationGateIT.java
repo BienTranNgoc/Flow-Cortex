@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class WorkflowModerationGateIT extends AbstractWorkflowHttpIT {
 
     private static final String WORKFLOWS = "/api/v1/workflows/";
+    private static final String MARKETPLACE = "/api/v1/marketplace";
 
     private final List<UUID> moderated = new ArrayList<>();
 
@@ -353,6 +354,68 @@ class WorkflowModerationGateIT extends AbstractWorkflowHttpIT {
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM workflow_run WHERE workflow_id = ?", Long.class, id))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void moderatedWorkflowLeavesEveryMarketplaceRead() {
+        UserView owner = newUser("gate-market-owner");
+        String lan = lanToken(owner, "gate-market-lan");
+        UUID source = publicWorkflow(owner).id();
+        UUID target = publicWorkflow(owner).id();
+        seedSharedRunners(source, target);
+        String similar = MARKETPLACE + "/workflows/" + source + "/similar?limit=20";
+        List<String> lists = List.of(MARKETPLACE + "/workflows?sort=newest&size=50",
+                MARKETPLACE + "/recommended?limit=20", similar);
+        long listed = totalWorkflows(lan);
+        long withEcho = echoFacet(lan);
+        assertThat(withEcho).isGreaterThanOrEqualTo(2);
+        lists.forEach(path -> assertThat(body(path, lan)).as(path).contains(target.toString()));
+
+        for (String status : List.of("hidden", "removed")) {
+            moderate(target, status);
+
+            lists.forEach(path -> assertThat(body(path, lan)).as(status + " " + path)
+                    .doesNotContain(target.toString()));
+            assertThat(totalWorkflows(lan)).as(status).isEqualTo(listed - 1);
+            assertThat(echoFacet(lan)).as(status).isEqualTo(withEcho - 1);
+        }
+        moderate(target, "visible");
+        moderate(source, "hidden");
+
+        assertThat(status(HttpMethod.GET, similar, lan, null)).isEqualTo(HttpStatus.NOT_FOUND);
+        jdbc.update("DELETE FROM workflow_discovery_stats WHERE workflow_id = ?", target);
+        jdbc.update("DELETE FROM workflow_run WHERE workflow_id IN (?, ?)", source, target);
+    }
+
+    /** Three members ran both workflows, and the target counts enough members to be recommended first. */
+    private void seedSharedRunners(UUID source, UUID target) {
+        for (int i = 0; i < 3; i++) {
+            UUID runner = UUID.randomUUID();
+            for (UUID workflow : List.of(source, target)) {
+                jdbc.update("INSERT INTO workflow_run (id, workflow_id, owner_id, status, started_at)"
+                        + " VALUES (?, ?, ?, 'completed', now())", UUID.randomUUID(), workflow, runner);
+            }
+        }
+        jdbc.update("INSERT INTO workflow_discovery_stats (workflow_id, runners_7d, saves_7d, members_30d,"
+                + " trending_score, computed_at) VALUES (?, 3, 0, 1000000, 9, now())", target);
+    }
+
+    private String body(String path, String token) {
+        ResponseEntity<String> response = call(HttpMethod.GET, path, token, null, String.class);
+        assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.OK);
+        return response.getBody();
+    }
+
+    private long totalWorkflows(String token) {
+        return ((Number) call(HttpMethod.GET, MARKETPLACE + "/stats", token, null, Map.class).getBody()
+                .get("totalWorkflows")).longValue();
+    }
+
+    private long echoFacet(String token) {
+        Map<?, ?> facets = call(HttpMethod.GET, MARKETPLACE + "/facets", token, null, Map.class).getBody();
+        return facets.values().stream().filter(List.class::isInstance).flatMap(list -> ((List<?>) list).stream())
+                .map(Map.class::cast).filter(facet -> "echo".equals(facet.get("type")))
+                .mapToLong(facet -> ((Number) facet.get("count")).longValue()).sum();
     }
 
     private WorkflowView publicWorkflow(UserView owner) {

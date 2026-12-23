@@ -59,7 +59,7 @@ class RefundRequestsTest {
     }
 
     private static PaymentRow settledPayment(Instant paidAt) {
-        return new PaymentRow(TX, "plan_purchase", "pro:monthly", 199_000L, "VND", "succeeded", paidAt);
+        return new PaymentRow(TX, "plan_purchase", "pro:monthly", 199_000L, "VND", "succeeded", paidAt, "momo");
     }
 
     private static RequestRow requestRow(String status, Instant decidedAt, String note) {
@@ -93,7 +93,8 @@ class RefundRequestsTest {
         assertThat(res.request().processingAt()).isNull();
         assertThat(res.request().rejectedAt()).isNull();
 
-        PaymentRow unpaid = new PaymentRow(TX, "plan_purchase", "pro:monthly", 199_000L, "VND", "pending", null);
+        PaymentRow unpaid = new PaymentRow(TX, "plan_purchase", "pro:monthly", 199_000L, "VND", "pending", null,
+                "momo");
         when(repo.findPayment(MEMBER, TX)).thenReturn(Optional.of(unpaid));
         when(repo.latest(MEMBER, TX)).thenReturn(Optional.of(requestRow("approved", NOW, "ok")));
 
@@ -233,6 +234,22 @@ class RefundRequestsTest {
                 .isInstanceOf(RefundNotEligibleException.class);
         assertThat(meters.counter("billing.refund.request", "outcome", "refused", "refusal", "window_elapsed").count())
                 .isEqualTo(1.0);
+    }
+
+    @Test
+    void aSimulatedPaymentIsRefusedForEligibilityAndRequestAndNothingIsStored() {
+        PaymentRow simulated = new PaymentRow(TX, "topup", "topup:pkg", 60_000L, "VND", "succeeded",
+                NOW.minusSeconds(100), "vietqr");
+        when(repo.findPayment(MEMBER, TX)).thenReturn(Optional.of(simulated));
+        when(repo.pending(MEMBER, TX)).thenReturn(Optional.empty());
+        when(repo.latest(MEMBER, TX)).thenReturn(Optional.empty());
+        when(repo.countableSince(eq(MEMBER), any())).thenReturn(List.of());
+        when(repo.flags(MEMBER, TX)).thenReturn(new RequestFlags(false, false));
+
+        assertThat(service.eligibility(MEMBER, TX).right().refusal()).isEqualTo("simulated_payment");
+        assertThatThrownBy(() -> service.request(MEMBER, TX, null))
+                .isInstanceOf(RefundNotEligibleException.class);
+        verify(repo, never()).insertPending(any(), any(), any(), any(), any());
     }
 
     @Test
