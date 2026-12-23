@@ -361,4 +361,84 @@ class MediaJobsImplExtraTest {
         assertThatThrownBy(() -> jobs.bindRunInputs(UUID.randomUUID(), eleven))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void inspectRunImageAndCopyDistinctImageRunInputsHandleValidDuplicateAndInvalidCases() throws Exception {
+        var img1 = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        img1.setRGB(0, 0, 0xFF0000);
+        var baos1 = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img1, "png", baos1);
+        byte[] png1 = baos1.toByteArray();
+
+        var img2 = new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        img2.setRGB(0, 0, 0x00FF00);
+        img2.setRGB(1, 1, 0x0000FF);
+        var baos2 = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img2, "png", baos2);
+        byte[] png2 = baos2.toByteArray();
+
+        UUID ownerId = UUID.randomUUID();
+        UUID missingId = UUID.randomUUID();
+        when(store.head(UPLOAD_BUCKET, ownerId + "/" + missingId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> jobs.inspectRunImage(ownerId, missingId))
+                .isInstanceOf(UploadRejectedException.class);
+
+        UUID badTypeId = UUID.randomUUID();
+        when(store.head(UPLOAD_BUCKET, ownerId + "/" + badTypeId))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(10L, "text/plain")));
+        assertThatThrownBy(() -> jobs.inspectRunImage(ownerId, badTypeId))
+                .isInstanceOf(UploadRejectedException.class);
+
+        UUID zeroId = UUID.randomUUID();
+        when(store.head(UPLOAD_BUCKET, ownerId + "/" + zeroId))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(0L, "image/png")));
+        assertThatThrownBy(() -> jobs.inspectRunImage(ownerId, zeroId))
+                .isInstanceOf(UploadRejectedException.class);
+
+        UUID validId = UUID.randomUUID();
+        String validKey = ownerId + "/" + validId;
+        when(store.head(UPLOAD_BUCKET, validKey))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(png1.length, "image/png")));
+        when(store.read(eq(UPLOAD_BUCKET), eq(validKey), anyInt())).thenReturn(png1);
+        var checked = jobs.inspectRunImage(ownerId, validId);
+        assertThat(checked.mimeType()).isEqualTo("image/png");
+        assertThat(checked.fingerprint()).isNotBlank();
+
+        UUID runId = UUID.randomUUID();
+        UUID a1 = UUID.randomUUID();
+        UUID a2 = UUID.randomUUID();
+        UUID a3 = UUID.randomUUID();
+        MediaAsset imgAsset1 = new MediaAsset(a1, ownerId, UUID.randomUUID(), "image", UPLOAD_BUCKET,
+                "u/1.png", "image/png", png1.length, null, Instant.now());
+        MediaAsset imgAsset2 = new MediaAsset(a2, ownerId, UUID.randomUUID(), "image", UPLOAD_BUCKET,
+                "u/2.png", "image/png", png2.length, null, Instant.now());
+        MediaAsset vidAsset = new MediaAsset(a3, ownerId, UUID.randomUUID(), "video", UPLOAD_BUCKET,
+                "u/3.mp4", "video/mp4", 10L, null, Instant.now());
+        when(assets.findById(a1)).thenReturn(Optional.of(imgAsset1));
+        when(assets.findById(a2)).thenReturn(Optional.of(imgAsset2));
+        when(assets.findById(a3)).thenReturn(Optional.of(vidAsset));
+        when(store.read(eq(UPLOAD_BUCKET), eq("u/1.png"), anyInt())).thenReturn(png1);
+        when(store.read(eq(UPLOAD_BUCKET), eq("u/2.png"), anyInt())).thenReturn(png2);
+        byte[] mp4Prefix = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+        when(store.readPrefix(eq(MEDIA_BUCKET), eq("runs/" + runId + "/inputs/img_1"), anyInt()))
+                .thenReturn(Optional.of(png1));
+        when(store.readPrefix(eq(MEDIA_BUCKET), eq("runs/" + runId + "/inputs/img_2"), anyInt()))
+                .thenReturn(Optional.of(png2));
+        when(store.readPrefix(eq(MEDIA_BUCKET), eq("runs/" + runId + "/inputs/vid_1"), anyInt()))
+                .thenReturn(Optional.of(mp4Prefix));
+
+        List<MediaAssetInput> inputs = List.of(
+                new MediaAssetInput(a1, new MediaJobInput("img_1", UPLOAD_BUCKET, "u/1.png")),
+                new MediaAssetInput(a2, new MediaJobInput("img_2", UPLOAD_BUCKET, "u/2.png")),
+                new MediaAssetInput(a3, new MediaJobInput("vid_1", UPLOAD_BUCKET, "u/3.mp4")));
+        List<MediaAssetInput> copied = jobs.copyDistinctImageRunInputs(runId, inputs);
+        assertThat(copied).hasSize(3);
+
+        List<MediaAssetInput> dupInputs = List.of(
+                new MediaAssetInput(a1, new MediaJobInput("img_1", UPLOAD_BUCKET, "u/1.png")),
+                new MediaAssetInput(a2, new MediaJobInput("img_2", UPLOAD_BUCKET, "u/2.png")));
+        when(store.read(eq(UPLOAD_BUCKET), eq("u/2.png"), anyInt())).thenReturn(png1);
+        assertThatThrownBy(() -> jobs.copyDistinctImageRunInputs(runId, dupInputs))
+                .isInstanceOf(UploadRejectedException.class);
+    }
 }
