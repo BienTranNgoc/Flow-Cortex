@@ -302,6 +302,18 @@ describe('RunProgressPage — a dub run', () => {
     expect(screen.getByRole('link', { name: 'Dub another video' })).toBeInTheDocument();
   });
 
+  it('keeps the steps in view when a completed dub stored no video', async () => {
+    const body = dubRun();
+    const steps = (body.steps ?? []).map((entry, index, all) =>
+      index === all.length - 1 ? { ...entry, outputs: [] } : entry,
+    );
+    renderRun({ ...body, steps });
+
+    expect(await screen.findByRole('button', { name: /Extract source audio/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry run' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run details' })).not.toBeInTheDocument();
+  });
+
   it('moves focus to the heading when completion folds the step that had it', async () => {
     const user = userEvent.setup();
     let body: RunResponse = { ...dubRun(), status: 'running' };
