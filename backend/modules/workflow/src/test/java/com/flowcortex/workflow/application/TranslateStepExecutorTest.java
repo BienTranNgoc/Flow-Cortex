@@ -5,6 +5,7 @@ import static com.flowcortex.workflow.application.DubFixtures.context;
 import static com.flowcortex.workflow.application.DubFixtures.dub;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowcortex.workflow.api.RunOptions;
+import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.application.provider.GeminiClient;
 import com.flowcortex.workflow.application.provider.GeminiException;
 import java.text.Normalizer;
@@ -35,6 +37,11 @@ class TranslateStepExecutorTest {
 
     private final ObjectMapper json = new ObjectMapper();
     private final GeminiClient gemini = mock(GeminiClient.class);
+    private final DubRules dubRules = mock(DubRules.class);
+
+    private TranslateStepExecutor executor(DubProperties dub) {
+        return new TranslateStepExecutor(gemini, dub, dubRules);
+    }
 
     private static String answer(String... lines) {
         StringBuilder out = new StringBuilder("[");
@@ -53,7 +60,7 @@ class TranslateStepExecutorTest {
     void everySegmentGetsOneLineAndKeepsItsIndexTimesAndChinese() throws Exception {
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1, LINE_2));
 
-        JsonNode segments = json.readTree(run(new TranslateStepExecutor(gemini, dub()))).path("segments");
+        JsonNode segments = json.readTree(run(executor(dub()))).path("segments");
 
         assertThat(segments).hasSize(2);
         assertThat(segments.get(0).toString()).isEqualTo(
@@ -68,7 +75,7 @@ class TranslateStepExecutorTest {
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1, LINE_2));
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
 
-        run(new TranslateStepExecutor(gemini, dub()));
+        run(executor(dub()));
 
         verify(gemini).generateJson(prompt.capture(), anyString());
         assertThat(prompt.getValue()).isEqualTo("Translate each numbered line of this Chinese short-video dialogue "
@@ -78,7 +85,7 @@ class TranslateStepExecutorTest {
     }
 
     private String sell(String product, Long price, String offer) {
-        return new TranslateStepExecutor(gemini, dub()).execute(context("translate", 4, TRANSCRIPT,
+        return executor(dub()).execute(context("translate", 4, TRANSCRIPT,
                 new RunOptions("female", new RunOptions.Sales(product, price, offer))));
     }
 
@@ -177,7 +184,7 @@ class TranslateStepExecutorTest {
         String limitLine = "a".repeat(33);
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(limitLine, LINE_2));
 
-        assertThat(run(new TranslateStepExecutor(gemini, dub()))).contains(limitLine);
+        assertThat(run(executor(dub()))).contains(limitLine);
         verify(gemini, times(1)).generateJson(anyString(), anyString());
     }
 
@@ -187,7 +194,7 @@ class TranslateStepExecutorTest {
                 .thenReturn(answer("a".repeat(34), LINE_2), answer(LINE_1, LINE_2));
         ArgumentCaptor<String> prompts = ArgumentCaptor.forClass(String.class);
 
-        String output = run(new TranslateStepExecutor(gemini, dub()));
+        String output = run(executor(dub()));
 
         verify(gemini, times(2)).generateJson(prompts.capture(), anyString());
         assertThat(prompts.getAllValues().get(1)).contains("line 1: 34 characters, at most 33")
@@ -200,7 +207,7 @@ class TranslateStepExecutorTest {
         when(gemini.generateJson(anyString(), anyString()))
                 .thenReturn(answer("a".repeat(40), LINE_2), answer("a".repeat(66), LINE_2));
 
-        String output = run(new TranslateStepExecutor(gemini, dub()));
+        String output = run(executor(dub()));
 
         verify(gemini, times(2)).generateJson(anyString(), anyString());
         assertThat(output).contains("\"vi\":\"" + "a".repeat(66) + "\"");
@@ -211,7 +218,7 @@ class TranslateStepExecutorTest {
         when(gemini.generateJson(anyString(), anyString()))
                 .thenReturn(answer("a".repeat(40), LINE_2), answer("a".repeat(67), LINE_2));
 
-        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub())))
+        assertThatThrownBy(() -> run(executor(dub())))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("translation_invalid"));
     }
@@ -221,7 +228,7 @@ class TranslateStepExecutorTest {
         when(gemini.generateJson(anyString(), anyString()))
                 .thenReturn(answer("a".repeat(27), LINE_2), answer("a".repeat(26), LINE_2));
 
-        String output = run(new TranslateStepExecutor(gemini, dub(true, KEY, 10)));
+        String output = run(executor(dub(true, KEY, 10)));
 
         verify(gemini, times(2)).generateJson(anyString(), anyString());
         assertThat(output).contains("\"vi\":\"" + "a".repeat(26) + "\"");
@@ -231,7 +238,7 @@ class TranslateStepExecutorTest {
     void aWrongLineCountIsAskedForOnceMoreThenFailsTranslationInvalid() {
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1), answer(LINE_1));
 
-        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub())))
+        assertThatThrownBy(() -> run(executor(dub())))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("translation_invalid"));
         verify(gemini, times(2)).generateJson(anyString(), anyString());
@@ -241,7 +248,7 @@ class TranslateStepExecutorTest {
     void anEmptyLineOrAnAnswerThatIsNotTheLineListCountsAsInvalid() {
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer("", LINE_2), "not json");
 
-        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub())))
+        assertThatThrownBy(() -> run(executor(dub())))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("translation_invalid"));
     }
@@ -251,14 +258,14 @@ class TranslateStepExecutorTest {
         when(gemini.generateJson(anyString(), anyString()))
                 .thenThrow(new GeminiException(GeminiException.Reason.QUOTA_EXCEEDED, "gemini-3.8-flash"));
 
-        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub())))
+        assertThatThrownBy(() -> run(executor(dub())))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("provider_quota_exceeded"));
     }
 
     @Test
     void anInputThatIsNotASegmentListFailsContractViolationWithoutAProviderCall() {
-        assertThatThrownBy(() -> new TranslateStepExecutor(gemini, dub())
+        assertThatThrownBy(() -> executor(dub())
                 .execute(context("translate", 4, "{\"lines\":[]}", "female")))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("contract_violation"));
@@ -271,7 +278,7 @@ class TranslateStepExecutorTest {
                 + "{\"index\":1,\"startMs\":500,\"endMs\":3100,\"zh\":\"你好朋友们\"},"
                 + "{\"index\":1,\"startMs\":5000,\"endMs\":9800,\"zh\":\"今天我们去吃饭\"}]}";
 
-        assertThatThrownBy(() -> new TranslateStepExecutor(gemini, dub())
+        assertThatThrownBy(() -> executor(dub())
                 .execute(context("translate", 4, duplicated, "female")))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("contract_violation"));
@@ -284,23 +291,79 @@ class TranslateStepExecutorTest {
         String decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD);
         when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(decomposed, LINE_2));
 
-        String output = run(new TranslateStepExecutor(gemini, dub()));
+        String output = run(executor(dub()));
 
         verify(gemini, times(1)).generateJson(anyString(), anyString());
         assertThat(output).contains("\"vi\":\"" + composed + "\"").doesNotContain(decomposed);
     }
 
+    private void remembered(WordingPair... newestFirst) {
+        when(dubRules.rememberedByOwnerOf(any())).thenReturn(List.of(newestFirst));
+    }
+
+    @Test
+    void aRememberedPhraseInTheClipGoesIntoTheRequestAsDataAndOntoItsLine() throws Exception {
+        remembered(new WordingPair("朋友们", "cả \"nhà\" ơi"), new WordingPair("再见", "hẹn gặp lại"));
+        when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1, LINE_2));
+
+        JsonNode segments = json.readTree(run(executor(dub()))).path("segments");
+
+        assertThat(prompts(1).getFirst())
+                .contains("\nPreferred wording: [{\"zh\":\"朋友们\",\"vi\":\"cả \\\"nhà\\\" ơi\"}]\n\n1 (max 33")
+                .doesNotContain("再见").doesNotContain("shop facts");
+        assertThat(segments.get(0).path("rules").toString())
+                .isEqualTo("[{\"zh\":\"朋友们\",\"vi\":\"cả \\\"nhà\\\" ơi\"}]");
+        assertThat(segments.get(1).has("rules")).isFalse();
+    }
+
+    @Test
+    void withoutAMatchOrAReadableMemoryTheRequestAndTheDraftAreAsWithoutAMemory() {
+        when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1, LINE_2));
+        String plain = run(executor(dub()));
+        remembered(new WordingPair("再见", "hẹn gặp lại"));
+        String noMatch = run(executor(dub()));
+        when(dubRules.rememberedByOwnerOf(any())).thenThrow(new IllegalStateException("no database"));
+        String unreadable = run(executor(dub()));
+
+        assertThat(List.of(noMatch, unreadable)).containsOnly(plain);
+        assertThat(prompts(3).stream().distinct()).hasSize(1);
+    }
+
+    @Test
+    void theReAskCarriesTheWordingToo() {
+        remembered(new WordingPair("朋友们", "cả nhà ơi"));
+        when(gemini.generateJson(anyString(), anyString())).thenReturn(answer(LINE_1), answer(LINE_1, LINE_2));
+
+        assertThat(run(executor(dub()))).contains("\"rules\":[{\"zh\":\"朋友们\",\"vi\":\"cả nhà ơi\"}]");
+
+        assertThat(prompts(2)).allSatisfy(prompt -> assertThat(prompt).contains("\"vi\":\"cả nhà ơi\""));
+    }
+
+    @Test
+    void aSalesRunPutsTheShopFactsAboveTheWordingAndKeepsItsAmountCheck() {
+        remembered(new WordingPair("朋友们", "cả nhà ơi"));
+        when(gemini.generateJson(anyString(), anyString()))
+                .thenReturn(answer("Cả nhà ơi, gốc 299k", LINE_2), answer("Cả nhà ơi", "Giá 199 nghìn"));
+
+        String output = sell(null, 199_000L, null);
+
+        assertThat(prompts(2).getFirst()).contains("Shop facts: {\"price\":\"199 nghìn\"}\n")
+                .contains("The shop facts always win over it.\nPreferred wording: [");
+        assertThat(prompts(2).get(1)).contains("line 1: says an amount of money that is not in the facts");
+        assertThat(output).contains("\"rules\":[{\"zh\":\"朋友们\"").contains("\"priceMissing\":false");
+    }
+
     @Test
     void itIsAvailableOnlyWithTheSwitchOnAndAKey() {
-        assertThat(new TranslateStepExecutor(gemini, dub(true, KEY, 13)).available()).isTrue();
-        assertThat(new TranslateStepExecutor(gemini, dub(false, KEY, 13)).available()).isFalse();
-        assertThat(new TranslateStepExecutor(gemini, dub(true, "", 13)).available()).isFalse();
-        assertThat(new TranslateStepExecutor(gemini, dub(true, null, 13)).available()).isFalse();
+        assertThat(executor(dub(true, KEY, 13)).available()).isTrue();
+        assertThat(executor(dub(false, KEY, 13)).available()).isFalse();
+        assertThat(executor(dub(true, "", 13)).available()).isFalse();
+        assertThat(executor(dub(true, null, 13)).available()).isFalse();
     }
 
     @Test
     void whileUnavailableItFailsDubDisabledWithoutAProviderCall() {
-        assertThatThrownBy(() -> run(new TranslateStepExecutor(gemini, dub(false, KEY, 13))))
+        assertThatThrownBy(() -> run(executor(dub(false, KEY, 13))))
                 .isInstanceOfSatisfying(StepFailedException.class,
                         e -> assertThat(e.code()).isEqualTo("dub_disabled"));
         verify(gemini, never()).generateJson(anyString(), anyString());
@@ -309,8 +372,8 @@ class TranslateStepExecutorTest {
     @Test
     void itMayRunLongerThanBothAsksOnBothModelsAtTheirWorst() {
         // Per ask: 2 models x (3 x 60 s + 10 s + 30 s) = 440 s; two asks = 880 s.
-        assertThat(new TranslateStepExecutor(gemini, dub()).maxRuntime()).isGreaterThan(Duration.ofSeconds(880));
-        assertThat(new TranslateStepExecutor(gemini, dub()).mode()).isEqualTo(StepExecutor.Mode.INLINE);
-        assertThat(new TranslateStepExecutor(gemini, dub()).type()).isEqualTo("translate");
+        assertThat(executor(dub()).maxRuntime()).isGreaterThan(Duration.ofSeconds(880));
+        assertThat(executor(dub()).mode()).isEqualTo(StepExecutor.Mode.INLINE);
+        assertThat(executor(dub()).type()).isEqualTo("translate");
     }
 }

@@ -57,6 +57,18 @@ class PassportLinesTest {
     }
 
     @Test
+    void aLineDraftedWithARememberedWordingIsKeptAndDoesNotNameIt() throws Exception {
+        String draft = "{\"segments\":[{\"index\":1,\"startMs\":0,\"endMs\":900,\"zh\":\"中文1\",\"vi\":\"a\","
+                + "\"rules\":[{\"zh\":\"中文\",\"vi\":\"remembered\"}]}]}";
+
+        PassportLines lines = lines(draft, segments("a"), NONE_REWORDED);
+
+        assertThat(lines.edited()).isZero();
+        assertThat(lines.kept()).isEqualTo(1);
+        assertThat(json.writeValueAsString(lines)).doesNotContain("remembered", "rules");
+    }
+
+    @Test
     void spacesAtBothEndsAndTheUnicodeFormOfTheMarksAreNoEdit() {
         String composed = Normalizer.normalize("Tiếng Việt rất đẹp", Normalizer.Form.NFC);
         String decomposed = Normalizer.normalize(composed, Normalizer.Form.NFD);

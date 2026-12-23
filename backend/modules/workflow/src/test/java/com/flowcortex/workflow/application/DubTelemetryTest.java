@@ -100,7 +100,7 @@ class DubTelemetryTest {
                 new MediaOutput(invocation.getArgument(2), "flowcortex-uploads", "runs/r/steps/7/x",
                         invocation.getArgument(3), 1L, null));
 
-        String translated = new TranslateStepExecutor(gemini, dub)
+        String translated = new TranslateStepExecutor(gemini, dub, mock(DubRules.class))
                 .execute(context("translate", 4, TRANSCRIPT, "female"));
         new TtsStepExecutor(gemini, mediaJobs, dub).execute(context("tts", 7, translated, "female"));
 
@@ -131,7 +131,7 @@ class DubTelemetryTest {
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("{\"error\":{\"message\":\"bad " + ZH_1 + "\"}}"));
         GeminiClient client = new GeminiClient(single, oneAttempt.gemini(), wait -> { }, ObservationRegistry.NOOP);
 
-        assertThatThrownBy(() -> new TranslateStepExecutor(client, oneAttempt)
+        assertThatThrownBy(() -> new TranslateStepExecutor(client, oneAttempt, mock(DubRules.class))
                 .execute(context("translate", 4, TRANSCRIPT, "female")))
                 .isInstanceOfSatisfying(StepFailedException.class, e -> {
                     assertThat(e.code()).isEqualTo("provider_unavailable");
