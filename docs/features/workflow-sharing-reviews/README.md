@@ -30,8 +30,8 @@ Chủ sở hữu gửi workflow bằng đường dẫn, thành viên đánh giá
 ## UC-WF-SR-04 — Viết và đọc đánh giá
 
 - **Tác nhân** — Thành viên thấy được workflow. Chủ sở hữu chỉ đọc.
-- **Luồng chính** — Chọn 1 đến 5 sao, viết nhận xét và thêm tối đa 5 ảnh, mỗi ảnh không quá 5 MB. Mỗi thành viên có một đánh giá, sửa và xóa được. Danh sách sắp theo mới nhất hoặc hữu ích nhất, lọc theo số sao. Người khác đánh dấu **Hữu ích** hoặc báo cáo đánh giá.
-- **Luồng thay thế** — Chưa có lượt chạy hoàn tất: máy chủ trả `403` và biểu mẫu giữ nguyên nội dung kèm lý do. Workflow riêng tư không hiện mục đánh giá.
+- **Luồng chính** — Trên trang chi tiết workflow hiển thị thanh tóm tắt gọn (điểm trung bình, tổng số đánh giá, nút mở hộp thoại). Khi mở hộp thoại đánh giá 2 cột: cột trái hiển thị tổng quan điểm, 5 thanh phân bổ bấm lọc theo số sao và khối **Đánh giá của bạn** (biểu mẫu inline chọn 1 đến 5 sao, nhận xét tối đa 5.000 ký tự, tối đa 5 ảnh ≤ 5 MB/ảnh); cột phải hiển thị bộ lọc (`Tất cả`, `Có bình luận`, `Có hình ảnh`, sắp xếp mới nhất/hữu ích nhất) và danh sách đánh giá kèm hộp thoại phóng to ảnh (Lightbox), đánh dấu **Hữu ích** và báo cáo.
+- **Luồng thay thế** — `GET /api/v1/workflows/{id}/reviews/summary` trả thêm cờ `canReview` (`!owner && hasCompletedRun`): thành viên chưa có lượt chạy hoàn tất thấy nút viết đánh giá ở trạng thái khóa kèm gợi ý cuộn lên chạy thử (máy chủ vẫn chặn `403` khi gọi trực tiếp). Workflow riêng tư không hiện mục đánh giá.
 
 ## UC-WF-SR-05 — Xuất và nhập tệp workflow
 

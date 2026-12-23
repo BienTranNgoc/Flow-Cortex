@@ -40,6 +40,8 @@ export interface ReviewFilters {
   readonly sort: ListWorkflowReviewsSort;
   /** Only reviews with this many stars, or all of them. */
   readonly rating: number | null;
+  readonly withComment?: boolean;
+  readonly withImages?: boolean;
 }
 
 /** Offset pages can repeat a review when a new one arrives between reads; the first one stays. */
@@ -59,7 +61,7 @@ function renewal(reviews: readonly { images: readonly { expiresAt: string }[] }[
   );
 }
 
-export function useReviewList(workflowId: string, filters: ReviewFilters) {
+export function useReviewList(workflowId: string, filters: ReviewFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: [...listKey(workflowId), filters],
     queryFn: ({ pageParam }) =>
@@ -71,6 +73,8 @@ export function useReviewList(workflowId: string, filters: ReviewFilters) {
             page: pageParam,
             size: PAGE_SIZE,
             ...(filters.rating === null ? {} : { rating: filters.rating }),
+            ...(filters.withComment ? { withComment: true } : {}),
+            ...(filters.withImages ? { withImages: true } : {}),
           },
           authHeaders(),
         ),
@@ -80,13 +84,15 @@ export function useReviewList(workflowId: string, filters: ReviewFilters) {
       (meta.page + 1) * meta.size < meta.total ? meta.page + 1 : undefined,
     refetchInterval: (query) => renewal((query.state.data?.pages ?? []).flatMap((p) => p.data)),
     select: (data) => ({ items: merged(data.pages), total: data.pages[0]?.meta.total ?? 0 }),
+    enabled,
   });
 }
 
-export function useReviewSummary(workflowId: string) {
+export function useReviewSummary(workflowId: string, enabled = true) {
   return useQuery({
     queryKey: [...reviewsKey(workflowId), 'summary'],
     queryFn: () => unwrap(getWorkflowReviewSummary(workflowId, authHeaders())),
+    enabled,
   });
 }
 

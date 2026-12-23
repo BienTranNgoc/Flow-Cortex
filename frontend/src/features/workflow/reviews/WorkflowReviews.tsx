@@ -1,5 +1,6 @@
-import { ListWorkflowReviewsSort } from '@flow-cortex/api-client';
-import { useId, useRef, useState } from 'react';
+import { ListWorkflowReviewsSort, type ReviewSummaryResponse } from '@flow-cortex/api-client';
+import { ArrowRight, ArrowUp, Lock, PencilSimple, Star, X } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../../app/BusyRegion';
 import { LazyDialog } from '../../../app/LazyDialog';
@@ -20,65 +21,309 @@ const loadConfirmDialog = () =>
 const SORTS = Object.values(ListWorkflowReviewsSort);
 const STARS = [5, 4, 3, 2, 1] as const;
 
-/** Reviews of a workflow other members can open; a private one has nobody to review it. */
+type ModalMode = 'closed' | 'view' | 'write';
+
+/** Compact 1-row summary bar on the workflow page; opens the full 2-column reviews modal. */
 export function WorkflowReviews({ workflow }: Readonly<Pick<WorkflowSlotProps, 'workflow'>>) {
   const { t } = useTranslation();
   const headingId = useId();
-  if (!workflow.id || workflow.visibility === 'private') return null;
+  const [modalMode, setModalMode] = useState<ModalMode>('closed');
+  const isVisible = Boolean(workflow.id && workflow.visibility !== 'private');
+  const workflowId = workflow.id ?? '';
+  const summaryQuery = useReviewSummary(workflowId, isVisible);
+
+  if (!isVisible) return null;
+
+  const summary = summaryQuery.data;
+  const total = summary?.total ?? 0;
+  const locale = activeLocale();
+  const formattedAvg = formatNumber(summary?.average ?? 0, locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
+  const handleScrollToRun = () => {
+    setModalMode('closed');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <section className="reviews" aria-labelledby={headingId}>
-      <h2 id={headingId}>{t('reviews.heading')}</h2>
-      <ReviewSummary workflowId={workflow.id} />
-      {!workflow.owned && <MyReview workflowId={workflow.id} />}
-      <ReviewList workflowId={workflow.id} />
+      <h2 id={headingId} className="visually-hidden">
+        {t('reviews.heading')}
+      </h2>
+      <div className="reviews-bar">
+        {summaryQuery.isError ? (
+          <div className="reviews-bar__error">
+            <span className="review-hint">
+              {problemDetailOf(summaryQuery.error) ?? t('reviews.bar.loadError')}
+            </span>
+            <button
+              type="button"
+              className="review-secondary-btn"
+              onClick={() => void summaryQuery.refetch()}
+            >
+              {t('common.state.retry')}
+            </button>
+          </div>
+        ) : (
+          <div className="reviews-bar__summary">
+            <Star
+              size={16}
+              weight={total > 0 ? 'fill' : 'regular'}
+              className={total > 0 ? 'review-star--filled' : 'review-star--empty'}
+              aria-hidden="true"
+            />
+            <strong className="reviews-bar__score">{formattedAvg}</strong>
+            <span className="review-hint" aria-hidden="true">
+              ·
+            </span>
+            <span className="review-hint">
+              {total > 0
+                ? t('reviews.count', { count: total, n: formatNumber(total, locale) })
+                : t('reviews.bar.empty')}
+            </span>
+          </div>
+        )}
+        <div className="reviews-bar__actions">
+          {!workflow.owned && summary?.canReview && (
+            <button
+              type="button"
+              className="review-ghost-btn"
+              onClick={() => setModalMode('write')}
+            >
+              {t('reviews.mine.write')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="reviews-bar__open"
+            onClick={() => setModalMode('view')}
+          >
+            <span>{t('reviews.bar.viewAll')}</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {modalMode !== 'closed' && (
+        <ReviewsModal
+          workflowId={workflowId}
+          owned={Boolean(workflow.owned)}
+          summary={summary}
+          startWriting={modalMode === 'write'}
+          onClose={() => setModalMode('closed')}
+          onScrollToRun={handleScrollToRun}
+        />
+      )}
     </section>
   );
 }
 
-function ReviewSummary({ workflowId }: Readonly<{ workflowId: string }>) {
+interface ReviewsModalProps {
+  readonly workflowId: string;
+  readonly owned: boolean;
+  readonly summary: ReviewSummaryResponse | undefined;
+  readonly startWriting: boolean;
+  readonly onClose: () => void;
+  readonly onScrollToRun: () => void;
+}
+
+function ReviewsModal({
+  workflowId,
+  owned,
+  summary,
+  startWriting,
+  onClose,
+  onScrollToRun,
+}: Readonly<ReviewsModalProps>) {
   const { t } = useTranslation();
-  const summary = useReviewSummary(workflowId).data;
   const locale = activeLocale();
-  // The list below reports its own failure, so a missing summary stays silent.
-  if (!summary || summary.total === 0) return null;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [ratingFilter, setRatingFilter] = useState<number | null>(null);
+  const total = summary?.total ?? 0;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+
+    const handleCancel = (event: Event) => {
+      event.preventDefault();
+      onClose();
+    };
+    const handleBackdrop = (event: MouseEvent) => {
+      if (event.target === dialog) onClose();
+    };
+
+    dialog.addEventListener('cancel', handleCancel);
+    dialog.addEventListener('click', handleBackdrop);
+    return () => {
+      dialog.removeEventListener('cancel', handleCancel);
+      dialog.removeEventListener('click', handleBackdrop);
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') {
+          dialog.close();
+        } else {
+          dialog.removeAttribute('open');
+        }
+      }
+    };
+  }, [onClose]);
+
+  const toggleStar = (star: number) => {
+    setRatingFilter((current) => (current === star ? null : star));
+  };
+
+  return (
+    <dialog ref={dialogRef} className="reviews-modal" aria-labelledby={titleId}>
+      <div className="reviews-modal__card">
+        <div className="reviews-modal__head">
+          <div className="reviews-modal__title">
+            <h2 id={titleId}>{t('reviews.heading')}</h2>
+            <span className="review-count-pill">
+              {t('reviews.count', { count: total, n: formatNumber(total, locale) })}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="review-icon-btn"
+            aria-label={t('reviews.close')}
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="reviews-modal__grid">
+          <div className="reviews-modal__left">
+            <ReviewSummaryPanel
+              summary={summary}
+              activeRating={ratingFilter}
+              onToggleRating={toggleStar}
+            />
+            {!owned && (
+              <>
+                <hr className="review-divider" />
+                <MyReview
+                  workflowId={workflowId}
+                  canReview={summary?.canReview ?? true}
+                  startWriting={startWriting}
+                  onScrollToRun={onScrollToRun}
+                />
+              </>
+            )}
+          </div>
+          <div className="reviews-modal__right">
+            <ReviewList
+              workflowId={workflowId}
+              totalReviews={total}
+              rating={ratingFilter}
+              onClearRating={() => setRatingFilter(null)}
+            />
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+interface ReviewSummaryPanelProps {
+  readonly summary: ReviewSummaryResponse | undefined;
+  readonly activeRating: number | null;
+  readonly onToggleRating: (star: number) => void;
+}
+
+function ReviewSummaryPanel({
+  summary,
+  activeRating,
+  onToggleRating,
+}: Readonly<ReviewSummaryPanelProps>) {
+  const { t } = useTranslation();
+  const locale = activeLocale();
+  const total = summary?.total ?? 0;
+  const average = summary?.average ?? 0;
+
   return (
     <div className="review-summary">
-      <p>
-        {t('reviews.summary', {
-          count: summary.total,
-          n: formatNumber(summary.total, locale),
-          average: formatNumber(summary.average ?? 0, locale, {
+      <div className="review-summary__hero">
+        <span
+          className={
+            total > 0 ? 'review-summary__score' : 'review-summary__score review-summary__score--empty'
+          }
+        >
+          {formatNumber(average, locale, {
             minimumFractionDigits: 1,
             maximumFractionDigits: 1,
-          }),
-        })}
-      </p>
-      <ul>
+          })}
+        </span>
+        <div className="review-summary__meta">
+          <Stars rating={total > 0 ? Math.round(average) : 0} size={18} />
+          <p className="review-hint">
+            {total > 0
+              ? t('reviews.basedOn', { count: total, n: formatNumber(total, locale) })
+              : t('reviews.list.empty')}
+          </p>
+        </div>
+      </div>
+      <ul className="review-summary__bars">
         {STARS.map((stars) => {
-          const count = summary.distribution[String(stars)] ?? 0;
+          const count = summary?.distribution[String(stars)] ?? 0;
+          const isActive = activeRating === stars;
           return (
             <li key={stars}>
-              <span>{t('reviews.stars', { count: stars })}</span>
-              <meter
-                min={0}
-                max={summary.total}
-                value={count}
-                aria-label={t('reviews.stars', { count: stars })}
-              />
-              <span>{formatNumber(count, locale)}</span>
+              <button
+                type="button"
+                className={
+                  isActive
+                    ? 'review-bar-btn review-bar-btn--active'
+                    : 'review-bar-btn'
+                }
+                aria-pressed={isActive}
+                onClick={() => onToggleRating(stars)}
+              >
+                <span className="review-bar-btn__label">{t('reviews.stars', { count: stars })}</span>
+                <meter
+                  min={0}
+                  max={Math.max(total, 1)}
+                  value={count}
+                  aria-label={t('reviews.stars', { count: stars })}
+                />
+                <span className="review-bar-btn__count">{formatNumber(count, locale)}</span>
+              </button>
             </li>
           );
         })}
       </ul>
+      {total > 0 && <p className="review-hint">{t('reviews.bar.filterHint')}</p>}
     </div>
   );
 }
 
-function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
+interface MyReviewProps {
+  readonly workflowId: string;
+  readonly canReview: boolean;
+  readonly startWriting: boolean;
+  readonly onScrollToRun: () => void;
+}
+
+function MyReview({
+  workflowId,
+  canReview,
+  startWriting,
+  onScrollToRun,
+}: Readonly<MyReviewProps>) {
   const { t } = useTranslation();
   const mine = useMyReview(workflowId, true);
   const remove = useDeleteReview(workflowId);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startWriting);
   const [confirming, setConfirming] = useState(false);
   const [status, setStatus] = useState<'saved' | 'deleted' | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -88,12 +333,11 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
     setEditing(false);
     setConfirming(false);
     setStatus(next);
-    // The form or the button that was used is gone, so focus goes to the block it was in.
     headingRef.current?.focus();
   };
 
   return (
-    <div className="review-mine">
+    <div className={editing ? 'review-mine review-mine--editing' : 'review-mine'}>
       <h3 ref={headingRef} tabIndex={-1}>
         {t('reviews.mine.heading')}
       </h3>
@@ -118,27 +362,24 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
         />
       )}
       {review === null && !editing && (
-        <>
-          <p className="review-hint">{t('reviews.mine.hint')}</p>
-          <button
-            type="button"
-            onClick={() => {
-              setStatus(null);
-              setEditing(true);
-            }}
-          >
-            {t('reviews.mine.write')}
-          </button>
-        </>
+        <MyReviewEmptyPrompt
+          canReview={canReview}
+          onStartWrite={() => {
+            setStatus(null);
+            setEditing(true);
+          }}
+          onScrollToRun={onScrollToRun}
+        />
       )}
       {review && !editing && (
-        <>
+        <div className="review-mine__existing">
           <Stars rating={review.rating} />
           {review.body && <p className="review-item__body">{review.body}</p>}
           <ReviewImages images={review.images} />
           <div className="review-actions">
             <button
               type="button"
+              className="review-secondary-btn"
               onClick={() => {
                 setStatus(null);
                 setEditing(true);
@@ -148,6 +389,7 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
             </button>
             <button
               type="button"
+              className="review-ghost-btn"
               onClick={() => {
                 remove.reset();
                 setStatus(null);
@@ -157,7 +399,7 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
               {t('reviews.mine.delete')}
             </button>
           </div>
-        </>
+        </div>
       )}
       <output className="review-hint">{status && t(`reviews.mine.${status}`)}</output>
       <LazyDialog open={confirming} load={loadConfirmDialog} onClose={() => setConfirming(false)}>
@@ -183,48 +425,134 @@ function MyReview({ workflowId }: Readonly<{ workflowId: string }>) {
   );
 }
 
-function ReviewList({ workflowId }: Readonly<{ workflowId: string }>) {
+function MyReviewEmptyPrompt({
+  canReview,
+  onStartWrite,
+  onScrollToRun,
+}: Readonly<{
+  canReview: boolean;
+  onStartWrite: () => void;
+  onScrollToRun: () => void;
+}>) {
+  const { t } = useTranslation();
+  if (!canReview) {
+    return (
+      <>
+        <p className="review-hint">{t('reviews.mine.hint')}</p>
+        <button type="button" className="review-locked-btn" disabled>
+          <Lock size={14} aria-hidden="true" />
+          <span>{t('reviews.mine.write')}</span>
+        </button>
+        <button type="button" className="review-run-link" onClick={onScrollToRun}>
+          <ArrowUp size={13} aria-hidden="true" />
+          <span>{t('reviews.mine.runFirst')}</span>
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="review-hint">{t('reviews.mine.eligibleHint')}</p>
+      <button type="button" className="cortex-btn cortex-btn--primary review-write-btn" onClick={onStartWrite}>
+        <PencilSimple size={15} aria-hidden="true" />
+        <span>{t('reviews.mine.write')}</span>
+      </button>
+    </>
+  );
+}
+
+interface ReviewListProps {
+  readonly workflowId: string;
+  readonly totalReviews: number;
+  readonly rating: number | null;
+  readonly onClearRating: () => void;
+}
+
+function ReviewList({
+  workflowId,
+  totalReviews,
+  rating,
+  onClearRating,
+}: Readonly<ReviewListProps>) {
   const { t } = useTranslation();
   const [sort, setSort] = useState<ListWorkflowReviewsSort>('newest');
-  const [rating, setRating] = useState<number | null>(null);
-  const reviews = useReviewList(workflowId, { sort, rating });
+  const [withComment, setWithComment] = useState(false);
+  const [withImages, setWithImages] = useState(false);
+  const reviews = useReviewList(workflowId, { sort, rating, withComment, withImages }, true);
   const sortId = useId();
-  const ratingId = useId();
   const items = reviews.data?.items ?? [];
+  const hasFilters = rating !== null || withComment || withImages;
   const retry = () =>
     void (reviews.isFetchNextPageError ? reviews.fetchNextPage() : reviews.refetch());
 
+  const clearAllFilters = () => {
+    onClearRating();
+    setWithComment(false);
+    setWithImages(false);
+  };
+
+  const showToolbar = items.length > 0 || hasFilters || totalReviews > 0;
+
   return (
-    <>
-      {(items.length > 0 || rating !== null) && (
-        <div className="review-filters">
-          <label htmlFor={sortId}>{t('reviews.list.sort')}</label>
-          <select
-            id={sortId}
-            value={sort}
-            onChange={(event) => setSort(event.target.value as ListWorkflowReviewsSort)}
-          >
-            {SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t(`reviews.list.${value}`)}
-              </option>
-            ))}
-          </select>
-          <label htmlFor={ratingId}>{t('reviews.list.rating')}</label>
-          <select
-            id={ratingId}
-            value={rating ?? ''}
-            onChange={(event) =>
-              setRating(event.target.value === '' ? null : Number(event.target.value))
-            }
-          >
-            <option value="">{t('reviews.list.allRatings')}</option>
-            {STARS.map((stars) => (
-              <option key={stars} value={stars}>
-                {t('reviews.stars', { count: stars })}
-              </option>
-            ))}
-          </select>
+    <div className="review-list-panel">
+      {showToolbar && (
+        <div className="review-toolbar">
+          <fieldset className="review-chips">
+            <legend className="visually-hidden">{t('reviews.list.filters')}</legend>
+            <button
+              type="button"
+              className={hasFilters ? 'review-chip' : 'review-chip review-chip--active'}
+              aria-pressed={!hasFilters}
+              onClick={clearAllFilters}
+            >
+              {t('reviews.list.all')}
+            </button>
+            {rating !== null && (
+              <button
+                type="button"
+                className="review-chip review-chip--star"
+                aria-pressed="true"
+                onClick={onClearRating}
+              >
+                <span>{t('reviews.stars', { count: rating })}</span>
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              className={withComment ? 'review-chip review-chip--active' : 'review-chip'}
+              aria-pressed={withComment}
+              onClick={() => setWithComment((current) => !current)}
+            >
+              {t('reviews.list.withComment')}
+            </button>
+            <button
+              type="button"
+              className={withImages ? 'review-chip review-chip--active' : 'review-chip'}
+              aria-pressed={withImages}
+              onClick={() => setWithImages((current) => !current)}
+            >
+              {t('reviews.list.withImages')}
+            </button>
+          </fieldset>
+          <div className="review-sort">
+            <label htmlFor={sortId} className="visually-hidden">
+              {t('reviews.list.sort')}
+            </label>
+            <select
+              id={sortId}
+              className="review-sort__select"
+              aria-label={t('reviews.list.sort')}
+              value={sort}
+              onChange={(event) => setSort(event.target.value as ListWorkflowReviewsSort)}
+            >
+              {SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`reviews.list.${value}`)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       )}
       {reviews.isPending && (
@@ -240,9 +568,7 @@ function ReviewList({ workflowId }: Readonly<{ workflowId: string }>) {
         />
       )}
       {reviews.isSuccess && items.length === 0 && (
-        <p className="review-hint">
-          {t(rating === null ? 'reviews.list.empty' : 'reviews.list.noMatch')}
-        </p>
+        <ReviewEmptyState hasFilters={hasFilters} onClearFilters={clearAllFilters} />
       )}
       {items.length > 0 && (
         <ul className="review-list">
@@ -252,14 +578,40 @@ function ReviewList({ workflowId }: Readonly<{ workflowId: string }>) {
         </ul>
       )}
       {reviews.hasNextPage && !reviews.isError && (
-        <button
-          type="button"
-          disabled={reviews.isFetchingNextPage}
-          onClick={() => void reviews.fetchNextPage()}
-        >
-          {t('reviews.list.more')}
+        <div className="review-list__more">
+          <button
+            type="button"
+            className="review-secondary-btn"
+            disabled={reviews.isFetchingNextPage}
+            onClick={() => void reviews.fetchNextPage()}
+          >
+            {t('reviews.list.more')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReviewEmptyState({
+  hasFilters,
+  onClearFilters,
+}: Readonly<{ hasFilters: boolean; onClearFilters: () => void }>) {
+  const { t } = useTranslation();
+  return (
+    <div className="review-empty">
+      <span className="review-empty__icon" aria-hidden="true">
+        <Star size={24} />
+      </span>
+      <p className="review-empty__title">
+        {t(hasFilters ? 'reviews.list.noMatch' : 'reviews.list.emptyTitle')}
+      </p>
+      {!hasFilters && <p className="review-empty__desc">{t('reviews.list.emptyDesc')}</p>}
+      {hasFilters && (
+        <button type="button" className="review-secondary-btn" onClick={onClearFilters}>
+          {t('reviews.list.clearFilters')}
         </button>
       )}
-    </>
+    </div>
   );
 }

@@ -52,8 +52,8 @@ describe('reviews beside the start form', () => {
     const reviews = await screen.findByRole('region', { name: 'Reviews' });
     await settled(queryClient);
 
-    expect(within(reviews).getByText('Could not load your review.')).toBeInTheDocument();
-    expect(within(reviews).getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
+    expect(within(reviews).getByText('Could not load review summary.')).toBeInTheDocument();
+    expect(within(reviews).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
 
     const form = screen.getByRole('form');
     expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
