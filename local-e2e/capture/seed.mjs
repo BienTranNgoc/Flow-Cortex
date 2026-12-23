@@ -176,6 +176,7 @@ const admin = [
   { name: 'workflow-detail', path: `/workflows/${echo}` },
   { name: 'run-detail', path: `/runs/${runs[0].id}` },
   { name: 'user-detail', path: `/users/${memberId}` },
+  { name: 'member-credits', path: `/credits/${memberId}` },
   { name: 'support-request-detail', path: `/support/requests/${support.number}` },
 ];
 
