@@ -28,6 +28,7 @@ jobs:
       worker_audio: ${{ steps.filter.outputs.worker_audio }}
       worker_trend: ${{ steps.filter.outputs.worker_trend }}
       worker_preview: ${{ steps.filter.outputs.worker_preview }}
+      infra: ${{ steps.filter.outputs.infra }}
       smoke: ${{ steps.filter.outputs.smoke }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,6 +67,7 @@ jobs:
           area worker_audio "${worker_shared}|^worker/(src/flowcortex_worker/(audio/|engines/(__init__|beats|separate|speakers|speaker_clustering)\.py$)|src/flowcortex_worker/handlers/(separate_audio|beats|speakers|align_audio|extract_audio|_audio_input)\.py$|engines/requirements-(torch-cpu|audio.*)\.txt$|tests/engines/test_engines\.py$|eval/|docker/(AUDIO-LICENSES\.md|speakers-NOTICE\.txt)$)"
           area worker_trend "${worker_shared}|^worker/(src/flowcortex_worker/(trend_studio/|video_analysis/|engines/(__init__|role_suggest|track_roles)\.py$)|src/flowcortex_worker/handlers/(role_suggest|track_roles|_audio_input)\.py$|engines/requirements-(torch-cpu|trend|trend-build)\.txt$|engines/requirements-trend\.in$|tests/engines/(test_trend_engine\.py$|test_track_engine\.py$|fixtures/)|scripts/(role_suggest|track_roles)_bench\.py$|docker/TREND-LICENSES\.md$)"
           area worker_preview "${worker_shared}|^worker/(src/flowcortex_worker/preview/|src/flowcortex_worker/handlers/preview_video\.py$|blender/|docker/preview|fonts/be-vietnam-pro/|tests/test_preview_(scene|motions)\.py$|tests/blender/|tests/fixtures/preview/|scripts/preview_bench\.py$)"
+          area infra '^(infra/(tts|image-server)/|\.github/workflows/infra-ci\.yml$)'
           area smoke '^(backend/|worker/|contracts/|frontend/|admin/|packages/|infra/|docker-compose\.yml$|compose\.(aws|observability)\.yaml$|observability/|\.env\.example$|package\.json$|package-lock\.json$|scripts/smoke-probe\.sh$|scripts/check-egress-isolation\.sh$|scripts/check-admin-csp\.sh$|\.github/workflows/compose-smoke\.yml$)|(^|/)Dockerfile$'
 
   backend:
@@ -93,13 +95,18 @@ jobs:
       run_trend: ${{ needs.changes.outputs.worker_trend == 'true' }}
       run_preview: ${{ needs.changes.outputs.worker_preview == 'true' }}
 
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    uses: ./.github/workflows/infra-ci.yml
+
   smoke:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true'
     uses: ./.github/workflows/compose-smoke.yml
 
   ci-gate:
-    needs: [changes, backend, frontend, contracts, worker, smoke]
+    needs: [changes, backend, frontend, contracts, worker, infra, smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

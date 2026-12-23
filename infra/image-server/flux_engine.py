@@ -1,7 +1,8 @@
 """FLUX.1-schnell engine (diffusers) sized for a free Colab T4.
 
 Recipe, from the T4 findings: NF4 (bitsandbytes) transformer and T5 encoder, float16 (a T4 has
-no bf16), model CPU offload, VAE slicing and tiling, 4 steps, guidance 0, max_sequence_length 256.
+no bf16), every module kept on the GPU, VAE slicing and tiling, 4 steps, guidance 0,
+max_sequence_length 256.
 `requirements-flux.txt` pins a diffusers release that contains the fp16 NaN fix (PR #9097). torch,
 diffusers and transformers are imported only inside `load_flux_engine`, so fixture mode and the
 tests never load them.
@@ -76,7 +77,9 @@ def load_flux_engine() -> FluxEngine:
     pipeline = FluxPipeline.from_pretrained(
         name, transformer=transformer, text_encoder_2=text_encoder_2, torch_dtype=dtype
     )
-    pipeline.enable_model_cpu_offload()
+    # No CPU offload: it parks every module in host RAM at once (about 12.8 GB), more than a free
+    # Colab VM has to spare. All modules fit the T4 together (peak about 14.1 of 15 GiB).
+    pipeline.to("cuda")
     pipeline.vae.enable_slicing()
     pipeline.vae.enable_tiling()
     return FluxEngine(pipeline, lambda seed: torch.Generator("cpu").manual_seed(seed))

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class PickOptionsTest {
@@ -44,6 +46,39 @@ class PickOptionsTest {
         assertThat(PickOptions.detect("")).isEmpty();
         assertThat(PickOptions.detect("   ")).isEmpty();
         assertThat(PickOptions.detect(null)).isEmpty();
+    }
+
+    @Test
+    void aTwelveLineDubbingReviewIsNotAPickList() {
+        String lines = IntStream.rangeClosed(1, 12)
+                .mapToObj(i -> line(i, i * 1000L, i * 1000L + 900))
+                .collect(Collectors.joining(","));
+
+        assertThat(PickOptions.detect("{\"segments\":[" + lines + "]}")).isEmpty();
+    }
+
+    @Test
+    void aBareListOfTimedLinesIsNotAPickList() {
+        assertThat(PickOptions.detect("[" + line(1, 0, 900) + "," + line(2, 1000, 1900) + "]")).isEmpty();
+    }
+
+    @Test
+    void aMalformedLineDoesNotTurnTimedLinesIntoOptions() {
+        assertThat(PickOptions.detect("{\"segments\":[" + line(1, 0, 900) + "," + line(2, 1000, 1000) + ","
+                + line(3, 2000, 2900) + "]}")).isEmpty();
+    }
+
+    @Test
+    void objectsThatDoNotAllCarryNumericTimesAreStillOptions() {
+        assertThat(PickOptions.detect("[{\"startMs\":0,\"endMs\":900},{\"title\":\"B\"}]")).isPresent();
+        assertThat(PickOptions.detect("[{\"startMs\":0},{\"startMs\":900}]")).isPresent();
+        assertThat(PickOptions.detect("[{\"startMs\":\"0\",\"endMs\":\"9\"},{\"startMs\":\"9\",\"endMs\":\"18\"}]"))
+                .isPresent();
+    }
+
+    private static String line(int index, long startMs, long endMs) {
+        return "{\"index\":" + index + ",\"startMs\":" + startMs + ",\"endMs\":" + endMs
+                + ",\"zh\":\"中文\",\"vi\":\"Xin chào\"}";
     }
 
     @Test
