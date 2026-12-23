@@ -154,20 +154,32 @@ export function CvCheckPage() {
     navigate('/check-cv/run');
   };
 
+  const hasPdfPreview = Boolean(cvFile && cvPdfUrl);
   const hasContent = Boolean(cvFile || cvText || jobDescription.trim());
   const hasJd = jobDescription.trim().length > 0;
   const analyzeLabel = hasJd
     ? t('cvCheck.actions.analyzeWithJd', 'Đánh giá độ phù hợp CV & JD')
     : t('cvCheck.actions.analyze', 'Đánh giá CV');
 
+  const layoutClass = [
+    'cv-check-layout',
+    hasPdfPreview ? 'cv-check-layout--preview' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className="cv-check-layout">
+    <div className={layoutClass}>
       <PageHeading
         title={t('cvCheck.pageTitle', 'Kiểm tra CV')}
-        lede={t(
-          'cvCheck.pageLede',
-          'Tải lên file CV PDF để phân tích toàn diện: điểm chuẩn ATS, kỹ năng cốt lõi, tối ưu thành tích STAR và gợi ý câu hỏi phỏng vấn.',
-        )}
+        lede={
+          hasPdfPreview
+            ? undefined
+            : t(
+                'cvCheck.pageLede',
+                'Tải lên file CV PDF để phân tích toàn diện: điểm chuẩn ATS, kỹ năng cốt lõi, tối ưu thành tích STAR và gợi ý câu hỏi phỏng vấn.',
+              )
+        }
         actions={
           hasContent ? (
             <div className="cv-check-panel__tools">

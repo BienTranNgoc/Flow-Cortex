@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  ArrowSquareOut,
   Clock,
   Eye,
   EyeSlash,
@@ -39,6 +38,7 @@ import {
   type CvCheckSession,
 } from './cvCheckSession';
 import type { CvCheckReport, JobRecommendationsResponse } from './cvCheckTypes';
+import { CvPdfPreview } from './CvPdfPreview';
 import { CvRunCanvasSection } from './CvRunCanvasSection';
 import {
   useCvCheckMutation,
@@ -464,36 +464,32 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
         t={t}
       />
 
+      {showPdfPreview && pdfUrl && session.cvFile && !report && (
+        <aside
+          className="cv-check-run-pdf-pane cv-check-run-pdf-pane--standalone"
+          aria-label={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
+        >
+          <CvPdfPreview
+            file={session.cvFile}
+            pdfUrl={pdfUrl}
+            previewTitle={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
+            t={t}
+          />
+        </aside>
+      )}
+
       {report && (
         <div className={isSplitView ? 'cv-check-run-split' : undefined}>
-          {isSplitView && pdfUrl && (
+          {isSplitView && pdfUrl && session.cvFile && (
             <aside
               className="cv-check-run-pdf-pane"
               aria-label={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
             >
-              <div className="cv-check-run-pdf-pane__head">
-                <div className="cv-check-run-pdf-pane__file">
-                  <FilePdf size={18} weight="fill" aria-hidden="true" />
-                  <span className="cv-check-run-pdf-pane__name" title={inputName}>
-                    {inputName}
-                  </span>
-                </div>
-                <div className="cv-check-run-pdf-pane__actions">
-                  <a
-                    href={pdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="cortex-btn cortex-btn--ghost cv-check-pdf-toggle"
-                  >
-                    <ArrowSquareOut size={14} aria-hidden="true" />
-                    {t('cvCheck.run.openPdfNewTab', 'Mở tab mới')}
-                  </a>
-                </div>
-              </div>
-              <iframe
-                src={pdfUrl}
-                title={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
-                className="cv-check-run-pdf-frame"
+              <CvPdfPreview
+                file={session.cvFile}
+                pdfUrl={pdfUrl}
+                previewTitle={t('cvCheck.run.pdfPreviewTitle', 'Xem trước CV PDF đối chiếu')}
+                t={t}
               />
             </aside>
           )}

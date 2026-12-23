@@ -1,6 +1,13 @@
 # Kiểm thử Check CV
 
-Các ca sau thuộc **UC-CV-01** và đang ở trạng thái **Chưa tự động hóa**. Khi triển khai, gắn liên kết tới assertion tương ứng và dùng mẫu CV tổng hợp trong fixture.
+## Xem trước PDF tại `/check-cv`
+
+- **CV-UI-01 · Tự động.** PDF mặc định vừa cả trang theo rộng và cao của khung. Đổi kích thước khung, phóng to, chọn **Vừa trang**, chuyển trang rồi đổi tệp. Kỳ vọng giữ tỷ lệ trang, chỉ cuộn vùng PDF khi chuyển trang và trở về trang đầu ở mức vừa trang khi đổi tệp. [Kiểm thử CvPdfPreview](../../../frontend/src/features/cvCheck/CvPdfPreview.test.tsx)
+- **CV-UI-02 · Trình duyệt.** Thử PDF tổng hợp một trang và nhiều trang ở 375, 916 và 1440 px. Kỳ vọng PDF hiển thị trọn trang ở mức mặc định, thanh điều khiển nằm dưới vùng cuộn và không làm đổi chiều cao vùng này khi PDF tải xong.
+
+## UC-CV-01
+
+Các ca dưới đây đang ở trạng thái **Chưa tự động hóa**. Khi triển khai, gắn liên kết tới assertion tương ứng và dùng mẫu CV tổng hợp trong fixture.
 
 - **CV-IT-01 · Integration.** Nộp PDF có lớp văn bản và JD hợp lệ. Kỳ vọng trích xuất đủ dữ liệu và chuyển sang đánh giá.
 - **CV-IT-02 · Integration.** Nộp PDF scan với nội dung hợp lệ. Kỳ vọng đi qua nhánh fallback theo cấu hình và trả dữ liệu trích xuất hoặc lỗi có thể hiển thị nếu xử lý thất bại.

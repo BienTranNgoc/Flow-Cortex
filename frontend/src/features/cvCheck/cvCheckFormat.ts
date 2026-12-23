@@ -58,6 +58,11 @@ const SPECIFIC_ERROR_COPY: Readonly<Record<string, { key: string; fallback: stri
     key: 'cvCheck.error.busy',
     fallback: 'Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.',
   },
+  'cv-check-unavailable': {
+    key: 'cvCheck.error.unavailable',
+    fallback:
+      'Dịch vụ AI phân tích CV tạm thời không khả dụng. Điểm đã được hoàn lại, vui lòng thử lại sau ít phút.',
+  },
 };
 
 export function specificErrorMessage(error: unknown, t: TFunction): string | undefined {

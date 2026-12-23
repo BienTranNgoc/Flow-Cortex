@@ -1,6 +1,6 @@
 import {
   ArrowSquareOut,
-  ArrowsOutLineHorizontal,
+  ArrowsInSimple,
   CaretLeft,
   CaretRight,
   FilePdf,
@@ -12,16 +12,16 @@ import {
 import type { TFunction } from 'i18next';
 import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist';
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatFileSize } from './cvCheckFormat';
 
 const MIN_ZOOM = 0.6;
-const MAX_ZOOM = 2;
-const ZOOM_STEP = 0.15;
-const DEFAULT_FIT_WIDTH = 520;
-const VIEWPORT_HORIZONTAL_INSET = 64;
+const MAX_ZOOM = 2.5;
+const ZOOM_STEP = 0.2;
+const DEFAULT_VIEWPORT_SIZE = { width: 520, height: 480 };
 
 type LoadStatus = 'loading' | 'ready' | 'error';
+type ViewportSize = { width: number; height: number };
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(value * 100) / 100));
@@ -33,21 +33,26 @@ function getDevicePixelRatio(): number {
 
 function PdfPageCanvas({
   page,
-  targetWidth,
+  viewportSize,
+  zoom,
   pageNumber,
 }: Readonly<{
   page: PDFPageProxy;
-  targetWidth: number;
+  viewportSize: ViewportSize;
+  zoom: number;
   pageNumber: number;
 }>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
     const baseViewport = page.getViewport({ scale: 1 });
-    const cssScale = Math.max(0.25, targetWidth / baseViewport.width);
+    const fitWidthScale = viewportSize.width / baseViewport.width;
+    const fitHeightScale = viewportSize.height / baseViewport.height;
+    const baseFitScale = Math.min(fitWidthScale, fitHeightScale);
+    const cssScale = baseFitScale * zoom;
     const viewport = page.getViewport({ scale: cssScale });
     const dpr = getDevicePixelRatio();
 
@@ -66,7 +71,7 @@ function PdfPageCanvas({
     return () => {
       renderTask.cancel();
     };
-  }, [page, targetWidth]);
+  }, [page, viewportSize, zoom]);
 
   return (
     <div className="cv-check-pdf-sheet" data-page-number={pageNumber}>
@@ -79,97 +84,92 @@ function PdfControlPill({
   currentPage,
   pageCount,
   zoom,
-  isFitWidth,
+  ready,
   onPrevPage,
   onNextPage,
   onZoomOut,
   onZoomIn,
-  onFitWidth,
+  onFitPage,
   t,
 }: Readonly<{
   currentPage: number;
   pageCount: number;
   zoom: number;
-  isFitWidth: boolean;
+  ready: boolean;
   onPrevPage: () => void;
   onNextPage: () => void;
   onZoomOut: () => void;
   onZoomIn: () => void;
-  onFitWidth: () => void;
+  onFitPage: () => void;
   t: TFunction;
 }>) {
   const zoomPercent = Math.round(zoom * 100);
-  const fitBtnClass = [
-    'cv-check-pdf-fit-btn',
-    isFitWidth ? 'is-active' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
     <div
       className="cv-check-pdf-pill"
-      role="toolbar"
+      role="group"
+      aria-hidden={!ready}
       aria-label={t('cvCheck.preview.controlsAria', 'Điều khiển xem PDF')}
     >
-      <button
-        type="button"
-        className="cv-check-pdf-pill-btn"
-        onClick={onPrevPage}
-        disabled={currentPage <= 1}
-        title={t('cvCheck.preview.prevPage', 'Trang trước')}
-        aria-label={t('cvCheck.preview.prevPage', 'Trang trước')}
-      >
-        <CaretLeft size={14} weight="bold" aria-hidden="true" />
-      </button>
-      <span className="cv-check-pdf-pill-counter">
-        {currentPage} / {pageCount}
-      </span>
-      <button
-        type="button"
-        className="cv-check-pdf-pill-btn"
-        onClick={onNextPage}
-        disabled={currentPage >= pageCount}
-        title={t('cvCheck.preview.nextPage', 'Trang sau')}
-        aria-label={t('cvCheck.preview.nextPage', 'Trang sau')}
-      >
-        <CaretRight size={14} weight="bold" aria-hidden="true" />
-      </button>
+      <div className="cv-check-pdf-pill-group">
+        <button
+          type="button"
+          className="cv-check-pdf-pill-btn"
+          onClick={onPrevPage}
+          disabled={!ready || currentPage <= 1}
+          title={t('cvCheck.preview.prevPage', 'Trang trước')}
+          aria-label={t('cvCheck.preview.prevPage', 'Trang trước')}
+        >
+          <CaretLeft size={14} weight="bold" aria-hidden="true" />
+        </button>
+        <span className="cv-check-pdf-pill-counter">
+          {currentPage} / {pageCount}
+        </span>
+        <button
+          type="button"
+          className="cv-check-pdf-pill-btn"
+          onClick={onNextPage}
+          disabled={!ready || currentPage >= pageCount}
+          title={t('cvCheck.preview.nextPage', 'Trang sau')}
+          aria-label={t('cvCheck.preview.nextPage', 'Trang sau')}
+        >
+          <CaretRight size={14} weight="bold" aria-hidden="true" />
+        </button>
+      </div>
 
-      <span className="cv-check-pdf-pill-divider" aria-hidden="true" />
+      <div className="cv-check-pdf-pill-group">
+        <button
+          type="button"
+          className="cv-check-pdf-pill-btn"
+          onClick={onZoomOut}
+          disabled={!ready || zoom <= MIN_ZOOM}
+          title={t('cvCheck.preview.zoomOut', 'Thu nhỏ')}
+          aria-label={t('cvCheck.preview.zoomOut', 'Thu nhỏ')}
+        >
+          <Minus size={14} weight="bold" aria-hidden="true" />
+        </button>
+        <span className="cv-check-pdf-pill-zoom">{zoomPercent}%</span>
+        <button
+          type="button"
+          className="cv-check-pdf-pill-btn"
+          onClick={onZoomIn}
+          disabled={!ready || zoom >= MAX_ZOOM}
+          title={t('cvCheck.preview.zoomIn', 'Phóng to')}
+          aria-label={t('cvCheck.preview.zoomIn', 'Phóng to')}
+        >
+          <Plus size={14} weight="bold" aria-hidden="true" />
+        </button>
+      </div>
 
       <button
         type="button"
-        className="cv-check-pdf-pill-btn"
-        onClick={onZoomOut}
-        disabled={zoom <= MIN_ZOOM}
-        title={t('cvCheck.preview.zoomOut', 'Thu nhỏ')}
-        aria-label={t('cvCheck.preview.zoomOut', 'Thu nhỏ')}
+        className="cv-check-pdf-fit-btn"
+        onClick={onFitPage}
+        disabled={!ready}
+        aria-pressed={zoom === 1}
       >
-        <Minus size={14} weight="bold" aria-hidden="true" />
-      </button>
-      <span className="cv-check-pdf-pill-zoom">{zoomPercent}%</span>
-      <button
-        type="button"
-        className="cv-check-pdf-pill-btn"
-        onClick={onZoomIn}
-        disabled={zoom >= MAX_ZOOM}
-        title={t('cvCheck.preview.zoomIn', 'Phóng to')}
-        aria-label={t('cvCheck.preview.zoomIn', 'Phóng to')}
-      >
-        <Plus size={14} weight="bold" aria-hidden="true" />
-      </button>
-
-      <span className="cv-check-pdf-pill-divider" aria-hidden="true" />
-
-      <button
-        type="button"
-        className={fitBtnClass}
-        onClick={onFitWidth}
-        aria-pressed={isFitWidth}
-      >
-        <ArrowsOutLineHorizontal size={14} aria-hidden="true" />
-        <span>{t('cvCheck.preview.fitWidth', 'Vừa khung')}</span>
+        <ArrowsInSimple size={14} aria-hidden="true" />
+        <span>{t('cvCheck.preview.fitPage', 'Vừa trang')}</span>
       </button>
     </div>
   );
@@ -188,35 +188,49 @@ export function CvPdfPreview({
   pdfUrl,
   onChangePdf,
   onRemovePdf,
+  previewTitle,
   t,
 }: Readonly<{
   file: File;
   pdfUrl: string;
-  onChangePdf: () => void;
-  onRemovePdf: () => void;
+  onChangePdf?: () => void;
+  onRemovePdf?: () => void;
+  previewTitle?: string;
   t: TFunction;
 }>) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const activePageRef = useRef(1);
+  const programmaticScrollTop = useRef<number | null>(null);
   const [pages, setPages] = useState<PDFPageProxy[]>([]);
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1);
-  const [isFitWidth, setIsFitWidth] = useState(true);
-  const [fitWidth, setFitWidth] = useState(DEFAULT_FIT_WIDTH);
+  const [viewportSize, setViewportSize] = useState<ViewportSize>(DEFAULT_VIEWPORT_SIZE);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = viewportRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    if (!el) return undefined;
 
-    const updateWidth = () => {
-      const available = el.clientWidth - VIEWPORT_HORIZONTAL_INSET;
-      if (available > 180) {
-        setFitWidth(Math.min(available, 680));
-      }
+    const updateSize = () => {
+      const style = getComputedStyle(el);
+      const width =
+        el.clientWidth -
+        (parseFloat(style.paddingLeft) || 0) -
+        (parseFloat(style.paddingRight) || 0);
+      const height =
+        el.clientHeight -
+        (parseFloat(style.paddingTop) || 0) -
+        (parseFloat(style.paddingBottom) || 0);
+      if (width <= 0 || height <= 0) return;
+
+      setViewportSize((size) =>
+        size.width === width && size.height === height ? size : { width, height },
+      );
     };
 
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -229,8 +243,14 @@ export function CvPdfPreview({
     setStatus('loading');
     setPages([]);
     setCurrentPage(1);
+    activePageRef.current = 1;
     setZoom(1);
-    setIsFitWidth(true);
+    const viewport = viewportRef.current;
+    if (viewport) {
+      viewport.scrollTop = 0;
+      viewport.scrollLeft = 0;
+    }
+    programmaticScrollTop.current = null;
 
     async function loadPdf() {
       try {
@@ -288,51 +308,68 @@ export function CvPdfPreview({
     };
   }, [file, pdfUrl]);
 
+  const alignPage = (targetPage: number, resetHorizontal: boolean) => {
+    const container = viewportRef.current;
+    const sheet = container?.querySelector<HTMLElement>(`[data-page-number="${targetPage}"]`);
+    if (!container || !sheet) return;
+
+    const paddingTop = parseFloat(getComputedStyle(container).paddingTop) || 0;
+    container.scrollTop +=
+      sheet.getBoundingClientRect().top - container.getBoundingClientRect().top - paddingTop;
+    if (resetHorizontal) container.scrollLeft = 0;
+    programmaticScrollTop.current = container.scrollTop;
+  };
+
+  useLayoutEffect(() => {
+    alignPage(activePageRef.current, zoom === 1);
+  }, [zoom, viewportSize]);
+
   const handleScroll = () => {
     const container = viewportRef.current;
     if (!container || pages.length <= 1) return;
+    // Clamping near the end of the document can leave the selected page below the viewport start.
+    if (container.scrollTop === programmaticScrollTop.current) return;
+    programmaticScrollTop.current = null;
 
     const sheets = container.querySelectorAll<HTMLElement>('[data-page-number]');
-    const containerTop = container.getBoundingClientRect().top;
+    const paddingTop = parseFloat(getComputedStyle(container).paddingTop) || 0;
+    const containerTop = container.getBoundingClientRect().top + paddingTop;
     let closestPage = 1;
     let smallestDistance = Number.POSITIVE_INFINITY;
 
     sheets.forEach((sheet) => {
-      const distance = Math.abs(sheet.getBoundingClientRect().top - containerTop - 24);
+      const distance = Math.abs(sheet.getBoundingClientRect().top - containerTop);
       if (distance < smallestDistance) {
         smallestDistance = distance;
         closestPage = Number(sheet.dataset.pageNumber) || 1;
       }
     });
 
+    activePageRef.current = closestPage;
     setCurrentPage(closestPage);
   };
 
   const scrollToPage = (targetPage: number) => {
-    const clamped = Math.min(pages.length, Math.max(1, targetPage));
-    setCurrentPage(clamped);
-    const sheet = viewportRef.current?.querySelector<HTMLElement>(
-      `[data-page-number="${clamped}"]`,
-    );
-    sheet?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    activePageRef.current = targetPage;
+    setCurrentPage(targetPage);
+    alignPage(targetPage, false);
   };
 
   const handleZoomOut = () => {
     setZoom((prev) => clampZoom(prev - ZOOM_STEP));
-    setIsFitWidth(false);
   };
 
   const handleZoomIn = () => {
     setZoom((prev) => clampZoom(prev + ZOOM_STEP));
-    setIsFitWidth(false);
   };
 
-  const handleFitWidth = () => {
+  const handleFitPage = () => {
     setZoom(1);
-    setIsFitWidth(true);
   };
 
   const pageCount = pages.length;
+  const ready = status === 'ready' && pageCount > 0;
+  const previewLabel = previewTitle ?? t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF');
   const metaLabel =
     pageCount > 0
       ? `${formatFileSize(file.size)} · ${t('cvCheck.preview.pageCount', {
@@ -340,8 +377,6 @@ export function CvPdfPreview({
           defaultValue: '{{count}} trang',
         })}`
       : formatFileSize(file.size);
-
-  const renderedWidth = Math.round(fitWidth * zoom);
 
   return (
     <div className="cv-check-pdf-preview-box">
@@ -367,34 +402,33 @@ export function CvPdfPreview({
           >
             <ArrowSquareOut size={15} aria-hidden="true" />
           </a>
-          <button
-            type="button"
-            className="cv-check-pdf-action-btn"
-            onClick={onChangePdf}
-          >
-            <UploadSimple size={14} aria-hidden="true" />
-            <span>{t('cvCheck.actions.changePdf', 'Đổi PDF')}</span>
-          </button>
-          <button
-            type="button"
-            className="cv-check-pdf-icon-btn cv-check-pdf-icon-btn--danger"
-            onClick={onRemovePdf}
-            title={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
-            aria-label={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
-          >
-            <Trash size={15} aria-hidden="true" />
-          </button>
+          {onChangePdf && (
+            <button type="button" className="cv-check-pdf-action-btn" onClick={onChangePdf}>
+              <UploadSimple size={14} aria-hidden="true" />
+              <span>{t('cvCheck.actions.changePdf', 'Đổi PDF')}</span>
+            </button>
+          )}
+          {onRemovePdf && (
+            <button
+              type="button"
+              className="cv-check-pdf-icon-btn cv-check-pdf-icon-btn--danger"
+              onClick={onRemovePdf}
+              title={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
+              aria-label={t('cvCheck.actions.removePdf', 'Xóa file PDF')}
+            >
+              <Trash size={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      <section
-        className="cv-check-pdf-stage"
-        title={t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF')}
-        aria-label={t('cvCheck.form.pdfPreviewTitle', 'Xem trước CV PDF')}
-      >
+      <div className="cv-check-pdf-stage" title={previewLabel}>
         <div
           ref={viewportRef}
           className="cv-check-pdf-viewport"
+          role="region"
+          aria-label={previewLabel}
+          tabIndex={0}
           onScroll={handleScroll}
         >
           {status === 'loading' && (
@@ -426,7 +460,8 @@ export function CvPdfPreview({
                 <PdfPageCanvas
                   key={index + 1}
                   page={page}
-                  targetWidth={renderedWidth}
+                  viewportSize={viewportSize}
+                  zoom={zoom}
                   pageNumber={index + 1}
                 />
               ))}
@@ -434,21 +469,19 @@ export function CvPdfPreview({
           )}
         </div>
 
-        {status === 'ready' && pageCount > 0 && (
-          <PdfControlPill
-            currentPage={currentPage}
-            pageCount={pageCount}
-            zoom={zoom}
-            isFitWidth={isFitWidth}
-            onPrevPage={() => scrollToPage(currentPage - 1)}
-            onNextPage={() => scrollToPage(currentPage + 1)}
-            onZoomOut={handleZoomOut}
-            onZoomIn={handleZoomIn}
-            onFitWidth={handleFitWidth}
-            t={t}
-          />
-        )}
-      </section>
+        <PdfControlPill
+          currentPage={currentPage}
+          pageCount={pageCount}
+          zoom={zoom}
+          ready={ready}
+          onPrevPage={() => scrollToPage(currentPage - 1)}
+          onNextPage={() => scrollToPage(currentPage + 1)}
+          onZoomOut={handleZoomOut}
+          onZoomIn={handleZoomIn}
+          onFitPage={handleFitPage}
+          t={t}
+        />
+      </div>
     </div>
   );
 }

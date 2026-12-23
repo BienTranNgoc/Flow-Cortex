@@ -289,4 +289,36 @@ describe('CvCheckRunPage', () => {
       await i18n.changeLanguage('vi');
     });
   });
+
+  it('toggles PDF preview pane and shows specific 502 message when evaluation fails', async () => {
+    saveCvCheckSession({
+      cvFile: new File(['%PDF-1.4'], 'candidate.pdf', { type: 'application/pdf' }),
+      cvText: '',
+      jobDescription: '',
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ detail: 'upstream unavailable' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      ),
+    );
+
+    renderRunRoute();
+    const user = userEvent.setup();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/tạm thời không khả dụng|temporarily unavailable/i);
+    expect(alert).not.toHaveTextContent('502');
+    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Ẩn CV PDF|Hide PDF CV/i }));
+    expect(screen.queryByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Hiện CV PDF đối chiếu|Show PDF CV/i }));
+    expect(screen.getByTitle(/Xem trước CV PDF đối chiếu|CV PDF reference preview/i)).toBeInTheDocument();
+  });
 });

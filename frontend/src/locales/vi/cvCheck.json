@@ -43,7 +43,7 @@
     "nextPage": "Trang sau",
     "zoomOut": "Thu nhỏ",
     "zoomIn": "Phóng to",
-    "fitWidth": "Vừa khung",
+    "fitPage": "Vừa trang",
     "loading": "Đang tải trang PDF...",
     "loadError": "Không thể hiển thị bản xem trước PDF này.",
     "controlsAria": "Điều khiển xem PDF"
@@ -263,6 +263,7 @@
     "insufficientCredits": "Số dư điểm không đủ để thực hiện. Vui lòng nạp thêm điểm rồi thử lại.",
     "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
     "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
+    "unavailable": "Dịch vụ AI phân tích CV tạm thời không khả dụng. Điểm đã được hoàn lại, vui lòng thử lại sau ít phút.",
     "translateFailed": "Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.",
     "general": "Đã xảy ra lỗi khi phân tích CV. Vui lòng kiểm tra lại file PDF hoặc thử lại sau ít phút."
   }

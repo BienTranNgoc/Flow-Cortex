@@ -140,7 +140,9 @@ describe('CvCheckPage', () => {
     });
     await user.upload(input, pdfFile);
 
-    expect(await screen.findByTitle(/Xem trước CV PDF|PDF CV Preview/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: /Xem trước CV PDF|PDF CV Preview/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/CV_Nguyen_Van_An_Backend_Java.pdf/i)).toBeInTheDocument();
   });
 
