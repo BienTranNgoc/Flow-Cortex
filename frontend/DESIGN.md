@@ -298,8 +298,11 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 ### Home
 
-- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L153) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L259)
-- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L275)
+- Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
+- Decorative node backdrop: on viewports `>= 1024px` with enough side margin around the `795px` stage, two draggable workflow node clusters flank the stage with SVG bezier links in `edge`; marked `aria-hidden="true"` with no focusable controls and hidden below `1024px`.
+- Curated column (`1115px` centred): compact horizontal "Needs your attention" bar (`complementary` landmark), 2-column 16:9 Showcase tiles (`paper-2` badge and `92% paper-2` hover/focus overlay preserving >= 4.5:1 contrast in Light and Dark without gradients or blur), Featured workflows grid (`24px` heading, `Featured / Recently used / Saved` tabs), and Continue recent work grid.
+- Tab Nổi bật ưu tiên CV Checker và các workflow có ảnh bìa. CV Checker vẫn hiển thị khi danh sách workflow tải thành công nhưng rỗng. [Kiểm thử nhãn Nổi bật](src/app/home/HomePage.test.tsx#L156) · [Kiểm thử danh sách rỗng](src/app/home/HomePage.test.tsx#L262)
+- Các mục dùng dữ liệu lượt chạy có trạng thái tải và lỗi kèm nút thử lại. Chỉ hiện thông báo rỗng sau khi tải thành công. Thẻ lượt chạy hiển thị trạng thái từ API tray. [Kiểm thử HomePage](src/app/home/HomePage.test.tsx#L278)
 
 ### Explore
 
