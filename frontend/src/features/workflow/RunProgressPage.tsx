@@ -38,7 +38,7 @@ import {
   parseProductBrief,
 } from './ad-video/adVideoSchemas';
 import { DubResultVideo } from './DubResultVideo';
-import { isDubWorkflow } from './dubWorkflow';
+import { dubVideo, isDubWorkflow } from './dubWorkflow';
 import { RunCanvas, useRunCanvasWide } from './RunCanvas';
 import { RunEvalBar } from './RunEvalBar';
 import { RunInputPanel } from './RunInputPanel';
@@ -567,6 +567,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
   const backTo = workflowId ?? run.workflowId;
   const brief = parseProductBrief(run.input);
   const dub = isDubWorkflow(steps);
+  // Without a video there is nothing to put first, so the steps stay in view.
+  const foldDetails = resultFirst && dub && dubVideo(steps) !== null;
 
   // The panel that is shown after the pick is the one to bring into view, so the scroll waits for
   // the render the pick causes.
@@ -790,8 +792,8 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
           <PassportCard runId={runId} />
         </div>
       )}
-      {/* One slot, so the steps of a run that is not a dub stay mounted when it completes. */}
-      {resultFirst && dub ? (
+      {/* One slot, so steps that are not folded stay mounted when the run completes. */}
+      {foldDetails ? (
         <RunDetails id={detailsId} open={detailsOpen} onToggle={() => setDetailsOpen(!detailsOpen)}>
           {layout}
           {afterSteps}
@@ -799,7 +801,7 @@ function RunView({ run, runId, workflowId }: Readonly<RunViewProps>) {
       ) : (
         layout
       )}
-      {resultFirst && !dub && afterSteps}
+      {resultFirst && !foldDetails && afterSteps}
       {dub && reviewApproved(steps) && <WordingCard runId={runId} />}
       {run.status === 'completed' && (
         <div className="run-result">
