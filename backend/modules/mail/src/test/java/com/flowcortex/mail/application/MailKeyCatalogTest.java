@@ -41,7 +41,9 @@ class MailKeyCatalogTest {
             Map.entry(MailKey.GOOGLE_SIGN_IN_NOTICE, List.of("https://app.example/login")),
             Map.entry(MailKey.SUPPORT_REQUEST_REPLIED, List.of(42, "https://app.example/?help=request-42")),
             Map.entry(MailKey.PHONE_CHANGED, List.of("+84 9•• ••• 321")),
-            Map.entry(MailKey.TRASH_EXPIRING, List.of(2, "18/11/2026", "https://app.example/trash"))));
+            Map.entry(MailKey.TRASH_EXPIRING, List.of(2, "18/11/2026", "https://app.example/trash")),
+            Map.entry(MailKey.WORKFLOW_RESULT, List.of(new LocalizedMessage("email.workflowResult.defaultSubject"),
+                    "Total: 5", new LocalizedMessage("email.workflowResult.link", "https://app.example/runs/1")))));
 
     private final ResourceBundleMessageSource messages = messageSource();
 

@@ -37,6 +37,7 @@ export type RefundBlockState =
 const IN_HANDS: readonly string[] = ['pending', 'approved', 'auto_approved'];
 const REFUSED_KEY = 'billing.refund.refused';
 const PLAIN_REFUSALS: readonly string[] = [
+  'simulated_payment',
   'not_settled',
   'already_refunded',
   'previously_rejected',

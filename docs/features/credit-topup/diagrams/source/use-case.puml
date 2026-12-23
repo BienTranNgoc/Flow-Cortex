@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+actor "Người vận hành\nmôi trường dev" as Operator
+rectangle "Nạp credit bằng VietQR mô phỏng" {
+  usecase "UC-TOPUP-01\nXem ba gói và mở đơn nạp" as Open
+  usecase "UC-TOPUP-02\nTiếp tục đơn đang mở\nhoặc thay bằng đơn mới" as Replace
+  usecase "UC-TOPUP-03\nXem mã VietQR và chờ thanh toán" as Pay
+  usecase "UC-TOPUP-04\nMô phỏng thông báo ngân hàng" as Simulate
+  usecase "UC-TOPUP-05\nXem credit đã vào ví" as Credited
+  usecase "UC-TOPUP-06\nXem đơn trong lịch sử thanh toán" as History
+  usecase "UC-TOPUP-07\nBật mô phỏng (dev)" as Switch
+}
+Member -- Open
+Member -- Replace
+Member -- Pay
+Member -- Simulate
+Member -- Credited
+Member -- History
+Operator -- Switch
+Replace ..> Open : <<extend>>
+@enduml

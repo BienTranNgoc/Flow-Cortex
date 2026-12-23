@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "PDF CV Verification Frame",
-    "desc": "Upload your PDF CV directly for full in-browser preview and automated text extraction via Apache PDFBox + Google Gemini 3.5 Flash."
+    "desc": "Upload your PDF CV directly for full in-browser preview and automated text extraction via Apache PDFBox and an AI model."
   },
   "verdict": {
     "tier1": "Tier 1 — Fast-Track (Big Tech Standard)",

@@ -13,10 +13,11 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**
- * The params schema of every one of the 39 step types, each derived field by field from the code that reads the
+ * The params schema of every step type, each derived field by field from the code that reads the
  * config: the type's Java rule, or the Python handler for a media type ({@link MediaStepParamSchemas}). A schema is
- * closed only where that reader refuses unknown keys ({@code image.gen}, {@code clean_overlay} and the types of the
- * original seven); every other schema is open, so a config with a key it does not list still saves. A type with no
+ * closed only where that reader refuses unknown keys ({@code image.gen}, {@code clean_overlay}, the types of the
+ * original seven and those of {@link WorkStepParamSchemas});
+ * every other schema is open, so a config with a key it does not list still saves. A type with no
  * entry (an unknown type) reads {@link StepParamSchema#undeclared()}. A new type adds one entry here with its
  * executor, and one agreement test beside {@code StepParamSchemasTest}.
  *
@@ -54,6 +55,7 @@ final class StepParamSchemas {
         declare(table, HumanSteps.QA_REVIEW, StepParamSchemas::qaReview);
         declare(table, LlmTextStepExecutor.TYPE, StepParamSchemas::llmText);
         declare(table, ImageGenStepExecutor.TYPE, StepParamSchemas::imageGen);
+        WorkStepParamSchemas.all().forEach((type, schema) -> declare(table, type, schema));
         for (String type : List.of("echo", "fail", "translate", "tts", "ingest_video", "ingest_image",
                 "load_template", HumanSteps.APPROVAL_CHECKPOINT, EvaluateCvStepExecutor.TYPE,
                 RecommendJobsStepExecutor.TYPE)) {
@@ -76,6 +78,8 @@ final class StepParamSchemas {
         declare(table, "render_video", MediaStepParamSchemas::renderVideo);
         declare(table, "separate_audio", MediaStepParamSchemas::separateAudio);
         declare(table, "compose_dub", MediaStepParamSchemas::composeDub);
+        declare(table, "transcribe", MediaStepParamSchemas::transcribe);
+        declare(table, "compose_sales_dub", MediaStepParamSchemas::composeSalesDub);
         declare(table, "inspect", MediaStepParamSchemas::inspect);
         declare(table, "contact_sheet", MediaStepParamSchemas::contactSheet);
         declare(table, "detect_shots", MediaStepParamSchemas::detectShots);

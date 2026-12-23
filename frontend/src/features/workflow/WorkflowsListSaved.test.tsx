@@ -16,6 +16,7 @@ function workflow(id: string, bookmarked: boolean): WorkflowResponse {
     generateInsight: false,
     bookmarked,
     startInput: 'text',
+    inputFields: [],
     steps: [],
   };
 }

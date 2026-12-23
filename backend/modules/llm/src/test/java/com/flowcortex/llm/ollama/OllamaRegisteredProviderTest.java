@@ -95,6 +95,7 @@ class OllamaRegisteredProviderTest {
         VendorModels models = provider("http://o/v1").listModels();
 
         assertThat(models.failure()).isNull();
-        assertThat(models.models()).extracting(VendorModel::id).containsExactly("ollama/qwen2.5:3b");
+        assertThat(models.models()).extracting(VendorModel::id)
+                .containsExactly("ollama/qwen2.5:3b", "ollama/qwen3.5:4b");
     }
 }

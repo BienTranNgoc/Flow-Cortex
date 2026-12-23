@@ -33,7 +33,7 @@ class CreditReservationsImplTest {
     private final UUID reservationId = UUID.randomUUID();
 
     private CreditReservationsImpl service(boolean enabled) {
-        return new CreditReservationsImpl(new CreditProperties(enabled), repository, clock);
+        return new CreditReservationsImpl(new CreditProperties(enabled, 10_000), repository, clock);
     }
 
     @Test

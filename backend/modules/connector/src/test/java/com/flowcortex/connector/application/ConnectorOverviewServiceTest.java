@@ -16,6 +16,7 @@ import com.flowcortex.connector.api.ConnectorException;
 import com.flowcortex.connector.api.ConnectorException.Reason;
 import com.flowcortex.connector.application.ConnectorListing.Item;
 import com.flowcortex.connector.application.google.GoogleProperties;
+import com.flowcortex.connector.application.slack.SlackProperties;
 import com.flowcortex.connector.application.telegram.TelegramProperties;
 import com.flowcortex.user.api.CurrentUser;
 import com.flowcortex.user.api.UserDirectory;
@@ -47,7 +48,7 @@ class ConnectorOverviewServiceTest {
 
     private ConnectorOverviewService service(boolean googleOn, boolean telegramOn) {
         return new ConnectorOverviewService(access, credentials, google(googleOn),
-                new TelegramProperties(telegramOn, null, null, null));
+                new TelegramProperties(telegramOn, null, null, null), new SlackProperties(false, null));
     }
 
     private void memberExists() {
@@ -134,12 +135,21 @@ class ConnectorOverviewServiceTest {
     @Test
     void anActiveRowOfAnUnknownKindIsNotConnectedAndNeverWritten() {
         memberExists();
-        when(credentials.find(member, "slack"))
-                .thenReturn(Optional.of(row("slack", true, true, Map.of("team", "T1"))));
+        when(credentials.find(member, "discord"))
+                .thenReturn(Optional.of(row("discord", true, true, Map.of("team", "T1"))));
 
-        assertRefusal(() -> service(true, true).setUsage(member, "slack", false), Reason.NOT_CONNECTED);
+        assertRefusal(() -> service(true, true).setUsage(member, "discord", false), Reason.NOT_CONNECTED);
 
         verify(credentials, never()).setUsageEnabled(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void theUsageOfASwitchedOffSlackIsRefusedBeforeAnyCredentialIsRead() {
+        memberExists();
+
+        assertRefusal(() -> service(true, true).setUsage(member, "slack", true), Reason.TURNED_OFF);
+
+        verifyNoInteractions(credentials);
     }
 
     @Test
@@ -165,7 +175,7 @@ class ConnectorOverviewServiceTest {
         when(credentials.list(member, true)).thenReturn(List.of(
                 row("google", false, true, Map.of("email", "ana@example.com")),
                 row("notion-main", true, true, Map.of("kind", "http", "label", "Notion")),
-                row("slack", true, true, Map.of()),
+                row("discord", true, true, Map.of()),
                 row("telegram", true, false, Map.of("botUsername", "nodi_bot"))));
 
         List<Item> items = service(true, true).list(member);

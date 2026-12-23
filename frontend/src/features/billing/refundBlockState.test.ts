@@ -141,7 +141,7 @@ describe('refundBlockState', () => {
 });
 
 describe('refusalSentence', () => {
-  it.each(['not_settled', 'already_refunded', 'previously_rejected'] as const)(
+  it.each(['simulated_payment', 'not_settled', 'already_refunded', 'previously_rejected'] as const)(
     'maps %s to its own key',
     (refusal) => {
       expect(refusalSentence(refusal, 3, TURNS)).toEqual({

@@ -244,12 +244,13 @@ class WorkflowForkServiceTest {
     }
 
     @Test
-    void theForkReceivesTheSourcesTemplateRowsThroughTheStoreAndNotItsOtherRows() {
+    void theForkReceivesTheSourcesMarkedRowsThroughTheStoreAndNotItsOtherRows() {
         Workflow source = visible(forkable("Dub"));
         when(stepRepository.findByWorkflowIdOrderByStepOrderAsc(source.getId())).thenReturn(List.of());
-        when(dataEntryRepository.findByWorkflowIdOrderByUpdatedAtDesc(source.getId())).thenReturn(List.of(
-                row(source.getId(), "promo", "template", "{\"data\":{\"brief\":\"Spring sale\"}}"),
-                row(source.getId(), "apiNotes", "json", "{\"secret\":\"token-123\"}")));
+        WorkflowDataEntry marked = row(source.getId(), "promo", "template", "{\"data\":{\"brief\":\"Spring sale\"}}");
+        marked.markReadableByRunners(true);
+        when(dataEntryRepository.findMarked(source.getId())).thenReturn(List.of(marked,
+                row(source.getId(), "apiNotes", "template", "{\"secret\":\"token-123\"}")));
 
         WorkflowView view = service.fork(BINH, source.getId());
 

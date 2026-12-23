@@ -1,18 +1,26 @@
 import { readFileSync } from 'node:fs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const sharedTokensPath = '../../../packages/ui-kit/src/styles/tokens.css';
 
 function rule(css: string, selector: string): string {
   const match = new RegExp(
-    `(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`,
+    `(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`,
   ).exec(css);
   return match?.[1] ?? '';
 }
 
 describe('colour scheme', () => {
-  it('declares a dark default via tokens', () => {
-    const tokens = read('../styles/tokens.css');
-    expect(tokens).toMatch(/--admin-paper:\s*#0e1419;/);
+  it('defaults to light via the shared SSOT tokens with zero duplicated hex values in admin wrapper', () => {
+    const localTokens = read('../styles/tokens.css');
+    const sharedTokens = read(sharedTokensPath);
+
+    expect(localTokens).toMatch(/@import\s+['"]@flow-cortex\/ui-kit\/styles\/tokens\.css['"];/);
+    expect(localTokens).toMatch(/--admin-paper:\s*var\(--paper\);/);
+    expect(localTokens).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(rule(sharedTokens, ':root')).toMatch(/color-scheme:\s*light;/);
+    expect(rule(sharedTokens, ':root')).toMatch(/--paper:\s*#f7f8fa;/);
+    expect(sharedTokens).toMatch(/:root\[data-theme=['"]dark['"]\][\s\S]*color-scheme:\s*dark;/);
   });
 
   it('paints its own page background and button surface from tokens', () => {
@@ -24,14 +32,17 @@ describe('colour scheme', () => {
     expect(rule(css, '.cortex-admin-btn')).toMatch(/color:\s*var\(--admin-ink\)/);
   });
 
-  it('applies the saved theme from a first-party script that loads before the bundle', () => {
+  it('applies the saved theme from a first-party script that loads before the bundle and falls back to light', () => {
     const html = read('../../index.html');
     const init = read('../../public/theme-init.js');
+    const useThemeSrc = read('./useTheme.ts');
 
     expect(html).toMatch(/<meta name="color-scheme" content="light dark" \/>/);
     expect(html.indexOf('src="/theme-init.js"')).toBeGreaterThan(-1);
     expect(html.indexOf('src="/theme-init.js"')).toBeLessThan(html.indexOf('src="/src/main.tsx"'));
     expect(init).toContain("'flow-cortex:admin:theme'");
-    expect(read('./useTheme.ts')).toContain("storageKey: 'flow-cortex:admin:theme'");
+    expect(init).toMatch(/if\s*\(!theme\)\s*theme\s*=\s*'light';/);
+    expect(useThemeSrc).toContain("storageKey: 'flow-cortex:admin:theme'");
+    expect(useThemeSrc).toContain("systemDefault: 'light'");
   });
 });

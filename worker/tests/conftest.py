@@ -26,6 +26,8 @@ import pytest
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from flowcortex_worker.runtime import ProcessRunner
+
 RABBITMQ_IMAGE = "rabbitmq:4.3.6-management"
 SILO_IMAGE = (
     "pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
@@ -34,6 +36,8 @@ SILO_IMAGE = (
 UPLOAD_BUCKET = "flowcortex-uploads"
 MEDIA_BUCKET = "flowcortex-media"
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
+# Beside the engine tests, which are the only tests mounted into the audio image.
+SPEECH_FIXTURES = Path(__file__).resolve().parent / "engines" / "fixtures"
 PROVIDER_POLICY = Path(__file__).resolve().parents[2] / "infra" / "minio" / "provider-policy.json"
 
 SPANS = InMemorySpanExporter()
@@ -527,3 +531,36 @@ def make_clip(path: Path) -> Path:
         check=True,
     )  # fmt: skip
     return path
+
+
+# --- a recogniser that needs no model ----------------------------------------------
+
+
+class FakeRecogniser(ProcessRunner):
+    """Runs every command for real except the speech process, which it answers itself.
+
+    `speech` is the JSON the recogniser child process writes.
+    """
+
+    def __init__(
+        self, speech: dict[str, Any] | None = None, *, recogniser_fails: bool = False
+    ) -> None:
+        super().__init__()
+        self.speech = speech
+        self.recogniser_fails = recogniser_fails
+        self.commands: list[list[str]] = []
+
+    def run(self, argv: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
+        self.commands.append(argv)
+        if argv[1:3] == ["-m", "flowcortex_worker.speech"]:
+            if self.recogniser_fails or self.speech is None:
+                return subprocess.CompletedProcess(argv, 1, b"", b"recogniser crashed")
+            Path(argv[-1]).write_text(json.dumps(self.speech), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+        return super().run(argv, cwd)
+
+    def ran_speech(self) -> list[list[str]]:
+        return [argv for argv in self.commands if argv[1:3] == ["-m", "flowcortex_worker.speech"]]
+
+    def ran_ffmpeg(self) -> list[list[str]]:
+        return [argv for argv in self.commands if argv[0] == "ffmpeg"]

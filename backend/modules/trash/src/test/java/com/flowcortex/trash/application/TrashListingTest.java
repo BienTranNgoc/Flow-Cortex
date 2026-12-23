@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.trash.api.PurgeOutcome;
@@ -101,6 +102,7 @@ class TrashListingTest {
         when(itemRs.getString("item_id")).thenReturn("item-1");
         when(itemRs.getString("name")).thenReturn("Report");
         when(itemRs.getString("location_code")).thenReturn("loc.root");
+        when(itemRs.getBoolean("deleted_by_owner")).thenReturn(true);
         when(jdbc.query(contains("ORDER BY"), any(SqlParameterSource.class), any(RowMapper.class)))
                 .thenAnswer(inv -> List.of(((RowMapper<Entry>) inv.getArgument(2)).mapRow(itemRs, 0)));
 
@@ -115,8 +117,10 @@ class TrashListingTest {
             assertThat(entry.name()).isEqualTo("Report");
             assertThat(entry.locationCode()).isEqualTo("loc.root");
             assertThat(entry.deletedAt()).isEqualTo(deletedAt);
+            assertThat(entry.deletedByOwner()).isTrue();
             assertThat(entry.remainingDays()).isEqualTo(25);
         });
+        verify(jdbc).query(contains("deleted_by"), any(SqlParameterSource.class), any(RowMapper.class));
     }
 
     private static TrashProvider provider(String type, int rank) {

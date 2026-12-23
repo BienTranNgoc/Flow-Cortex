@@ -600,6 +600,18 @@ describe('RunProgressPage', () => {
     );
   });
 
+  it('shows a completed step whose output the API sends as null as one without a result', async () => {
+    const nothing = { output: null, editedOutput: null } as unknown as Partial<RunStepResponse>;
+    renderRun(
+      run([step({ type: 'echo', mode: 'inline', status: 'completed', ...nothing })], {
+        status: 'completed',
+        input: '',
+      }),
+    );
+
+    expect(await screen.findByText('This step finished without a result.')).toBeInTheDocument();
+  });
+
   it('renders a structured output as labelled fields with the technical ones hidden', async () => {
     renderRun(completedCheck());
 
@@ -1826,6 +1838,8 @@ describe('RunProgressPage', () => {
         '/api/v1/capabilities',
         '/api/v1/runs/r1',
         '/api/v1/runs/r1/inputs',
+        // Read by the sample control, not by the link.
+        '/api/v1/workflows/w1',
       ]);
     });
 
@@ -3541,6 +3555,29 @@ describe('RunProgressPage', () => {
       expect(await within(inputPanel()!).findByText('2 images')).toBeInTheDocument();
       expect(screen.queryByText('This run started without input.')).not.toBeInTheDocument();
       expect(screen.getAllByAltText(/Input image/)).toHaveLength(2);
+    });
+
+    it('counts an uploaded document as a document, not as an image', async () => {
+      renderWide(textRun({ input: '' }), {
+        'GET /api/v1/runs/r1/inputs': {
+          status: 200,
+          body: [
+            {
+              bindingKey: 'media',
+              kind: 'document',
+              mimeType: 'application/pdf',
+              url: 'http://localhost:9000/in/a.pdf',
+              expiresAt: '2099-01-01T00:00:00Z',
+            },
+          ],
+        },
+      });
+
+      await screen.findByRole('link', { name: 'Open the uploaded document' });
+      press(await inputNode());
+
+      expect(await within(inputPanel()!).findByText('1 document')).toBeInTheDocument();
+      expect(within(inputPanel()!).queryByText('1 image')).not.toBeInTheDocument();
     });
 
     it('shows no JSON rows for a file run that holds a JSON reference', async () => {

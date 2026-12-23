@@ -18,6 +18,14 @@ const ALL_OFF = {
   chat: false,
   drive: false,
   schedules: false,
+  community: false,
+  checkout: false,
+  testPayments: false,
+  trash: false,
+  telegramDelivery: false,
+  emailDelivery: false,
+  slackDelivery: false,
+  simulatedTopups: false,
 };
 
 function setup() {

@@ -447,6 +447,8 @@ class ChatTurnIT extends ChatItSupport {
         UserView owner = member("turn-retry");
         String token = login(owner.email());
         UUID conversation = conversation(owner.id(), "Thread");
+        // The gateway asks a model that failed before any text once more.
+        stub.script(failed());
         stub.script(failed());
         Sent first = sendOk(token, conversation, "try me");
         awaitStatus(first.assistantMessageId(), "failed");
@@ -463,7 +465,7 @@ class ChatTurnIT extends ChatItSupport {
         assertThat(memberCount(owner.id())).isEqualTo(1);
         assertThat(rows("chat_message", "conversation_id", conversation)).isEqualTo(3);
         assertThat(row(first.assistantMessageId())).containsEntry("status", "failed");
-        List<LlmTurn> turns = stub.requests.get(1).turns();
+        List<LlmTurn> turns = stub.requests.get(2).turns();
         assertThat(turns).hasSize(1);
         assertThat(((LlmTurn.User) turns.getFirst()).text()).contains("try me");
 

@@ -36,7 +36,8 @@ public final class TelegramRules {
         /** The typed failure, with a literal message key per reason so the bundle guard can see it. */
         public ConnectorException exception() {
             return switch (kind) {
-                case UPSTREAM_UNAVAILABLE -> ConnectorException.of(Reason.UPSTREAM_UNAVAILABLE);
+                case UPSTREAM_UNAVAILABLE -> new ConnectorException(Reason.UPSTREAM_UNAVAILABLE, retryable,
+                        new LocalizedMessage("connector.upstreamUnavailable"), null, null);
                 case RATE_LIMITED -> new ConnectorException(Reason.RATE_LIMITED, true,
                         new LocalizedMessage("connector.telegram.send.rateLimited", retryAfter.toSeconds()), reason,
                         retryAfter);
@@ -255,7 +256,8 @@ public final class TelegramRules {
             return new Refusal(Refusal.Kind.RATE_LIMITED, "rateLimited", true, waitFor(text, retryAfter), description);
         }
         if (code >= 500) {
-            return new Refusal(Refusal.Kind.UPSTREAM_UNAVAILABLE, "upstreamUnavailable", true, null, description);
+            // The request reached Telegram, so the message may have been posted and a retry could duplicate it.
+            return new Refusal(Refusal.Kind.UPSTREAM_UNAVAILABLE, "upstreamUnavailable", false, null, description);
         }
         return refused("rejected", description);
     }

@@ -1,0 +1,39 @@
+.community-reports__done {
+  margin: 0;
+  outline: none;
+}
+
+.community-reports__text {
+  max-width: 48ch;
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.community-reports__list {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+}
+
+.community-reports__images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.community-reports__images img {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.community-reports__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

@@ -1,0 +1,40 @@
+{
+  "eyebrow": "Credits & billing",
+  "title": "Payments to check",
+  "description": "Payments the system does not settle by itself. No credit was changed for them.",
+  "loading": "Loading the payments…",
+  "loadFailed": "Could not load the payments.",
+  "forbidden": "You do not have permission to view these payments.",
+  "retry": "Retry",
+  "emptyTitle": "No payment waits for you",
+  "emptyDescription": "Late payments and unusual refunds appear here.",
+  "tableLabel": "Payments to check, newest first",
+  "columns": {
+    "time": "Time",
+    "reason": "Why",
+    "payment": "Payment",
+    "amount": "Amount",
+    "status": "Status now",
+    "member": "Member"
+  },
+  "reason": {
+    "paid_after_close": "Paid after the order closed",
+    "partial_refund": "Partly refunded",
+    "refund_before_payment": "Refund arrived before the payment"
+  },
+  "status": {
+    "pending": "Pending",
+    "succeeded": "Paid",
+    "failed": "Failed",
+    "expired": "Expired",
+    "partially_refunded": "Partly refunded",
+    "refunded": "Refunded",
+    "disputed": "Disputed"
+  },
+  "amount": "{{amount}} ₫",
+  "stated": "Provider stated {{amount}}",
+  "wallet": "Open the wallet",
+  "walletNamed": "Open the wallet of the payer of {{order}}",
+  "noun_one": "payment",
+  "noun_other": "payments"
+}

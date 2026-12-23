@@ -27,4 +27,10 @@ public @interface AdminAudit {
     String[] capture() default {};
 
     String[] params() default {};
+
+    /**
+     * True for a route whose handler writes the row itself, before it releases what the row is about, so the
+     * route is recorded once and a refused request not at all.
+     */
+    boolean recordedByHandler() default false;
 }

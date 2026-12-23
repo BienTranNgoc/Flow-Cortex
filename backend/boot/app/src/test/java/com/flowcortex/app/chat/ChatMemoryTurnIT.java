@@ -138,6 +138,8 @@ class ChatMemoryTurnIT extends ChatItSupport {
         memorySwitch.enabled(true);
         UserView owner = member("memturn-failed");
         UUID conversation = conversation(owner.id(), "Thread");
+        // The gateway asks a model that failed before any text once more.
+        stub.script(failed());
         stub.script(failed());
 
         Sent sent = sendOk(login(owner.email()), conversation, "hello " + marker());

@@ -9,6 +9,7 @@ import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
+import com.flowcortex.llm.descriptor.SeededModelDescriptors;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -31,6 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -102,7 +105,7 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta"), Duration.ofSeconds(2),
                 readTimeout, Duration.ofSeconds(20));
         return new GeminiChatClient(properties, HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(properties.connectTimeout()).build(), meters);
+                .connectTimeout(properties.connectTimeout()).build(), meters, new SeededModelDescriptors());
     }
 
     private GeminiChatClient client() {
@@ -229,6 +232,35 @@ class GeminiChatStreamTest {
     }
 
     @Test
+    void thinkingTokensCountAsOutput() {
+        handler = (call, out) -> event(out, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]},"
+                + "\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":7,"
+                + "\"thoughtsTokenCount\":30}}");
+
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Finished(MODEL, 12, 37, List.of()));
+    }
+
+    @Test
+    void aBlockedCutOrCancelledStreamKeepsTheCountItHadReported() {
+        String counted = "\"usageMetadata\":{\"promptTokenCount\":9,\"candidatesTokenCount\":2}}";
+        LlmChatOutcome.Usage usage = new LlmChatOutcome.Usage(9, 2);
+
+        handler = (call, out) -> event(out, "{\"candidates\":[{\"finishReason\":\"SAFETY\"}]," + counted);
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Blocked("SAFETY", usage));
+
+        String partial = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"one\"}]}}]," + counted;
+        handler = (call, out) -> event(out, partial);
+        assertThat(client().stream(request(), new Recorder()))
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, 0, usage));
+
+        Recorder cancelling = new Recorder();
+        cancelling.cancelAfterFirstText = true;
+        assertThat(client().stream(request(), cancelling)).isEqualTo(new LlmChatOutcome.Cancelled(usage));
+    }
+
+    @Test
     void aMaxTokensFinishIsATruncatedAnswerCarryingItsTextAndTokens() {
         handler = (call, out) -> event(out,
                 "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"cut\"}]},\"finishReason\":\"MAX_TOKENS\"}],"
@@ -271,6 +303,19 @@ class GeminiChatStreamTest {
         JsonNode config = JSON.readTree(requestBodies.get(1)).path("generationConfig");
         assertThat(config.path("thinkingConfig").path("thinkingBudget").asInt()).isEqualTo(1024);
         assertThat(config.path("maxOutputTokens").asInt()).isEqualTo(4096);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"gemini-3.5-flash-lite, MINIMAL", "gemini-3.8-flash, LOW"})
+    void aModelDescribedWithLevelsGetsItsWeakestLevelInsteadOfTheBudget(String model, String level) {
+        handler = (call, out) -> event(out, lastChunk("ok"));
+
+        client().stream(new LlmChatRequest(model, null, List.of(new LlmTurn.User("Hi")), List.of(), 0.4, 4096, "en",
+                1024), new Recorder());
+
+        JsonNode thinking = JSON.readTree(requestBodies.getFirst()).path("generationConfig").path("thinkingConfig");
+        assertThat(thinking.path("thinkingLevel").asString("")).isEqualTo(level);
+        assertThat(thinking.has("thinkingBudget")).isFalse();
     }
 
     @Test
@@ -347,14 +392,15 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + closedPort + "/v1beta"), Duration.ofSeconds(2),
                 Duration.ofSeconds(2), Duration.ofSeconds(2));
         GeminiChatClient unreachable = new GeminiChatClient(properties,
-                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters);
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters,
+                new SeededModelDescriptors());
 
         assertThat(unreachable.stream(request(), new Recorder()))
                 .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UNREACHABLE));
     }
 
     @Test
-    void aRejectedKeyFailsUpstream() {
+    void aRejectedKeyIsRejectedWithItsStatus() {
         server.removeContext("/");
         server.createContext("/", exchange -> {
             exchange.sendResponseHeaders(403, -1);
@@ -362,14 +408,14 @@ class GeminiChatStreamTest {
         });
 
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED, 403));
         assertThat(meters.get("llm.requests").tag("outcome", "config_error").timer().count()).isEqualTo(1);
     }
 
     @Test
-    void aMissingKeyFailsUpstreamWithoutACall() {
+    void aMissingKeyIsRejectedWithoutACall() {
         assertThat(client("", Duration.ofSeconds(1)).stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
         assertThat(requestBodies).isEmpty();
     }
 
@@ -445,7 +491,8 @@ class GeminiChatStreamTest {
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/"), Duration.ofSeconds(2),
                 Duration.ofSeconds(10), Duration.ofSeconds(20));
         GeminiChatClient slashClient = new GeminiChatClient(trailingSlash,
-                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters);
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), meters,
+                new SeededModelDescriptors());
 
         handler = (call, out) -> {
             out.write("event: message\r\n".getBytes(StandardCharsets.UTF_8));
@@ -461,14 +508,14 @@ class GeminiChatStreamTest {
     }
 
     @Test
-    void handlesHttp429And500AsUpstreamFailures() {
+    void anHttp429IsAQuotaRefusalAndA500AnUpstreamFailure() {
         server.removeContext("/");
         server.createContext("/", exchange -> {
             exchange.sendResponseHeaders(429, -1);
             exchange.close();
         });
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED, 429));
 
         server.removeContext("/");
         server.createContext("/", exchange -> {
@@ -476,8 +523,9 @@ class GeminiChatStreamTest {
             exchange.close();
         });
         assertThat(client().stream(request(), new Recorder()))
-                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
-        assertThat(meters.get("llm.requests").tag("outcome", "upstream").timer().count()).isEqualTo(2);
+                .isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, 500));
+        assertThat(meters.get("llm.requests").tag("outcome", "quota_exceeded").timer().count()).isEqualTo(1);
+        assertThat(meters.get("llm.requests").tag("outcome", "upstream").timer().count()).isEqualTo(1);
     }
 
     @Test

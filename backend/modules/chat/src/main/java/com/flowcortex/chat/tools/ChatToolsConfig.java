@@ -23,6 +23,10 @@ class ChatToolsConfig {
             + "\"workflowId\":{\"type\":\"STRING\",\"description\":\"The id of a workflow from find_workflows.\"},"
             + "\"inputText\":{\"type\":\"STRING\",\"description\":\"The text input, for a workflow whose "
             + "inputKind is text.\"},"
+            + "\"values\":{\"type\":\"ARRAY\",\"description\":\"The answers, for a workflow whose inputKind is "
+            + "form: one entry per field, named as get_workflow_inputs names it.\",\"items\":{\"type\":\"OBJECT\","
+            + "\"properties\":{\"name\":{\"type\":\"STRING\"},\"value\":{\"type\":\"STRING\"}},"
+            + "\"required\":[\"name\",\"value\"]}},"
             + "\"adVideo\":{\"type\":\"OBJECT\",\"description\":\"The product, for a workflow whose "
             + "inputKind is ad_video.\",\"properties\":{"
             + "\"productName\":{\"type\":\"STRING\"},\"description\":{\"type\":\"STRING\"},"
@@ -38,7 +42,8 @@ class ChatToolsConfig {
             + "\"description\":\"Only runs in this status; leave out for every status.\",\"enum\":[\"running\","
             + "\"waiting_approval\",\"completed\",\"error\",\"cancelling\",\"cancelled\"]}}}";
     static final String INPUTS_DESCRIPTION = "Lists what a workflow needs from the member before it can run: each "
-            + "input's name, type, whether it is required and what it is for.";
+            + "input's name, type, whether it is required and what it is for. Call it before proposing a workflow "
+            + "whose inputKind is form.";
     static final String INPUTS_SCHEMA = "{\"type\":\"OBJECT\",\"properties\":{\"workflowId\":{\"type\":\"STRING\","
             + "\"description\":\"The id of a workflow from find_workflows.\"}},\"required\":[\"workflowId\"]}";
     static final String ESTIMATE_DESCRIPTION = "Reads how many credits one run of a workflow costs, in total and "

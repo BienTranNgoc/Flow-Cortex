@@ -1,5 +1,6 @@
 import { getExportAdminWorkflowsUrl, ListAdminWorkflowsStatus } from '@flow-cortex/api-client';
 import { Clock } from '@phosphor-icons/react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AdminList, Timestamp } from '../../app/AdminList';
@@ -13,6 +14,7 @@ import { usePageTitle } from '../../app/usePageTitle';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useMeQuery } from '../auth/useAuth';
+import { ImportWorkflowDialog } from './ImportWorkflowDialog';
 import { workflowStatusLabel } from './workflowStatus';
 import { useAdminWorkflows } from './useAdminWorkflows';
 
@@ -25,7 +27,9 @@ export function WorkflowsPage() {
   const filters = useListFilters<ListAdminWorkflowsStatus>();
   const { status, q } = filters;
   const query = useAdminWorkflows(filters.page, status || undefined, q);
-  const canExport = can(useMeQuery().data, 'workflow.workflow.export');
+  const [importing, setImporting] = useState(false);
+  const me = useMeQuery().data;
+  const canExport = can(me, 'workflow.workflow.export');
   const exportUrl = getExportAdminWorkflowsUrl({
     ...(status ? { status } : {}),
     ...(q ? { q } : {}),
@@ -48,8 +52,18 @@ export function WorkflowsPage() {
         eyebrow={t('workflows.eyebrow')}
         title={t('workflows.title')}
         description={t('workflows.description')}
-        actions={canExport && <ExportCsvButton url={exportUrl} nounKey="workflows.noun" />}
+        actions={
+          <>
+            {can(me, 'workflow.workflow.manage') && (
+              <button type="button" className="cortex-admin-btn" onClick={() => setImporting(true)}>
+                {t('workflows.transfer.import')}
+              </button>
+            )}
+            {canExport && <ExportCsvButton url={exportUrl} nounKey="workflows.noun" />}
+          </>
+        }
       />
+      {importing && <ImportWorkflowDialog onClose={() => setImporting(false)} />}
       <AdminList
         query={query}
         nounKey="workflows.noun"

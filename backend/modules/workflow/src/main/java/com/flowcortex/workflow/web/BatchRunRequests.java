@@ -14,6 +14,13 @@ final class BatchRunRequests {
     }
 
     /**
+     * Optional body of a batch retry. {@code acknowledgeRepeat} is the member's confirmation that the retry may send
+     * again what the failed rows sent or may have sent; absent means not confirmed.
+     */
+    record RetryBatchRequest(Boolean acknowledgeRepeat) {
+    }
+
+    /**
      * Exactly one of {@code rows} (one run per non-empty entry) and {@code content} (the text of a file, split
      * by {@code format}, or by its shape when that is left out). The size limits bound what is read before the
      * rows are counted; a batch holds 1 to 500 rows after empty ones are dropped. {@code concurrency} is 1 to 10,

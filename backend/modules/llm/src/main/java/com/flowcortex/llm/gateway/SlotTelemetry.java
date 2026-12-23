@@ -61,6 +61,17 @@ public final class SlotTelemetry {
         LOG.warn("llm.slot.degraded slot={} reason={}", slot, reason);
     }
 
+    /** A chat round that moves to the next model of its chain; {@code reason} is the failure kind in lower case. */
+    public void chatFallback(String slot, String model, String reason) {
+        LOG.warn("llm.chat.fallback slot={} model={} reason={}", slot, model, reason);
+        Counter.builder("llm.chat.fallback")
+                .description("Chat rounds that moved past a model before it had answered anything")
+                .tag("slot", slot)
+                .tag("model", model)
+                .register(meters)
+                .increment();
+    }
+
     /** One model the call passed over because it is cooling after repeated faults. */
     public void cooldownSkipped(String slot, String model) {
         Counter.builder("llm.cooldown.skipped")

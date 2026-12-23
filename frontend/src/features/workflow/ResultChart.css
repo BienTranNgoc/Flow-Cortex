@@ -1,0 +1,137 @@
+/* The chart of a table.chart step. Dashes and numbers back the series colours up. */
+
+.result-chart {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.result-chart__title {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.result-chart__scroll {
+  overflow-x: auto;
+}
+
+.result-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.result-chart__grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.result-chart__zero {
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+
+.result-chart__tick {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.result-chart__series {
+  fill: var(--series);
+  stroke: var(--series);
+  stroke-width: 0;
+}
+
+.result-chart__series--1 {
+  --series: var(--chart-1);
+}
+
+.result-chart__series--2 {
+  --series: var(--chart-2);
+  --dash: 8 4;
+}
+
+.result-chart__series--3 {
+  --series: var(--chart-3);
+  --dash: 2 3;
+}
+
+.result-chart__series--4 {
+  --series: var(--chart-4);
+  --dash: 10 3 2 3;
+}
+
+.result-chart__series--5 {
+  --series: var(--chart-5);
+}
+
+.result-chart__series--6 {
+  --series: var(--chart-6);
+}
+
+.result-chart__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: var(--dash, none);
+}
+
+.result-chart__slice {
+  stroke: var(--card-surface);
+  stroke-width: 2;
+}
+
+.result-chart__number {
+  fill: var(--chart-on);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.result-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  list-style: none;
+}
+
+.result-chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.result-chart__legend--pie {
+  flex-direction: column;
+}
+
+.result-chart__swatch {
+  flex: none;
+  width: 28px;
+  height: 12px;
+}
+
+.result-chart__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.result-chart__pie > svg {
+  flex: none;
+  width: min(240px, 100%);
+}
+
+.result-chart__table > summary {
+  min-height: var(--hit-min);
+  align-content: center;
+  color: var(--primary);
+  cursor: pointer;
+}

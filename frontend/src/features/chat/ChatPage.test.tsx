@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { setToken } from '@flow-cortex/api-client';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { HomePrompt } from './HomePrompt';
 import { renderRoute, settled, stubApi, type FakeReply, type Handler } from '../../test/fakeApi';
+import { jwt } from '../../test/jwt';
 import { ChatFeatureGate } from './ChatFeatureGate';
 import { ChatPage } from './ChatPage';
 
@@ -30,6 +32,20 @@ function renderChat(url = '/chat/c1') {
 describe('ChatPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('empties the composer when another account takes over the tab', async () => {
+    stubApi({ 'GET /api/v1/chat/conversations': LIST() });
+    setToken(jwt('a'), false);
+    renderRoute('/chat', '/chat', <ChatPage />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'secret plan');
+
+    act(() => setToken(jwt('a', 2), false));
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('secret plan');
+    act(() => setToken(jwt('b'), false));
+
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+    act(() => setToken(null));
   });
 
   it('says the conversation no longer exists, with a link to a new chat, when it is gone', async () => {

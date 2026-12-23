@@ -13,7 +13,9 @@ erDiagram
   app_user ||--o{ step_up_proof : "user_id, ON DELETE CASCADE"
   app_user ||--o{ personal_access_token : "user_id, ON DELETE CASCADE"
   workflow ||--|{ workflow_step : "workflow_id"
+  workflow ||--o{ workflow_data_store : "workflow_id"
   workflow ||--o{ workflow_run : "workflow_id"
+  workflow_run ||--o{ workflow : "sample_run_id, ON DELETE SET NULL"
   workflow_run ||--|{ run_step : "run_id"
   workflow_run ||--o{ media_asset_binding : "run_id"
   workflow_run ||--o| ad_video_input : "run_id"
@@ -53,6 +55,12 @@ erDiagram
     varchar name
     boolean is_shared "true = listed to every authenticated user"
     varchar moderation_status "visible | hidden | removed, default visible; only a visible workflow reaches non-owners"
+    timestamptz deleted_at "in the Trash or removed; NULL = live"
+    timestamptz purged_at "deleted for good but kept so run history has its name; CHECK deleted_at is set"
+    uuid cover_asset_id "the owner's space_asset image, no FK; reads drop one that is no longer live"
+    uuid sample_run_id FK "the owner's completed run shown as the sample, ON DELETE SET NULL"
+    varchar sample_hash "SHA-256 of the sample the owner confirmed; a read shows the sample only while its content has it"
+    jsonb input_form "ordered fields of the input form; NULL = no form"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -63,7 +71,18 @@ erDiagram
     varchar name
     varchar type "inline, provider remote, media remote, APPROVAL_CHECKPOINT or qa.review"
     jsonb config
-    varchar input_ref "{step:K.field}; NULL = previous step's output"
+    varchar input_ref "{step:K.field} or {data:KEY}; NULL = previous step's output"
+  }
+  workflow_data_store {
+    uuid id PK
+    uuid workflow_id FK
+    text key "UNIQUE (workflow_id, key), at most 100 per workflow"
+    text data_type "json by default; text, template or the owner's own word"
+    jsonb value "at most 524288 bytes as compact JSON"
+    int size_bytes
+    boolean readable_by_runners "DEFAULT false; only marked entries are read by other members' runs and carried by copies"
+    timestamptz created_at
+    timestamptz updated_at "moves on every write; an edit names the one it saw"
   }
   workflow_run {
     uuid id PK
@@ -71,18 +90,22 @@ erDiagram
     uuid owner_id "runs are always owner-scoped, even for shared workflows"
     varchar status "running | completed | error"
     text input
+    jsonb input_values "checked form answers by field key, read as {input:key}; NULL = run without a form"
     text error_message
     timestamptz started_at
     timestamptz finished_at
     timestamptz last_swept_at "reaper's stalled-run sweep; NULL = never (NULLS FIRST)"
+    timestamptz repeat_confirmed_at "NULL; when the member agreed to send again what earlier runs sent before then"
   }
   run_step {
     uuid id PK
     uuid run_id FK
     smallint step_order "UNIQUE (run_id, step_order)"
     varchar type
+    uuid origin_step_id "NULL; the first step this one does over again, no FK; partial index"
     jsonb config "copied from workflow_step when the run starts; dispatch reads only this copy"
     varchar input_ref "copied from workflow_step when the run starts"
+    uuid reused_from_step_id FK "NULL; the step of an earlier run a retry carried this one over from"
     varchar status "pending | running | completed | error — claim = UPDATE ... WHERE status = 'pending'"
     text input "resolved input"
     text output
@@ -103,6 +126,18 @@ erDiagram
     smallint delivery_count "DEFAULT 0; broker redeliveries, display only"
     varchar error_code "queue_timeout | lease_expired | run_timeout | media_disabled | input_rejected | probe_failed | contract_violation | speech_too_long | workflow_changed"
     jsonb outputs "MediaOutput[] {name, bucket, objectKey, mime, bytes, meta} — object keys runs/{runId}/steps/{order}/{name}"
+  }
+  workflow_delivery {
+    uuid id PK
+    uuid run_step_id "UNIQUE with attempt; no FK, so a deleted run keeps counting"
+    uuid origin_step_id "run_step.origin_step_id, or run_step_id when the step repeats nothing; index"
+    smallint attempt "the step attempt that sent"
+    uuid run_id "no FK"
+    uuid owner_id "the runner; index (owner_id, channel, created_at)"
+    text channel "telegram | email | slack"
+    text status "sending | sent | unclear | failed"
+    timestamptz created_at "written before the message leaves"
+    timestamptz finished_at "NULL while sending"
   }
   clip_run_claim {
     uuid id PK
@@ -562,6 +597,7 @@ erDiagram
     varchar name "NULL = unnamed; varchar(200)"
     smallint concurrency "1-10"
     boolean acknowledge_cost
+    boolean form_input "true = each row's input is form answers as a JSON object"
     varchar status "running | paused | completed | completed_with_errors | cancelled"
     varchar pause_reason "member | insufficientCredits | unavailable"
     varchar cancel_reason "member | workflowUnavailable | ownerInactive"
@@ -571,12 +607,14 @@ erDiagram
     uuid lease_token "holder of the dispatch lease; every dispatcher write carries it"
     timestamptz lease_until
     timestamptz dispatched_at "last dispatch pass; oldest first, NULL first"
+    timestamptz repeat_confirmed_at "NULL; a retry batch's agreement to send messages again, copied to its runs"
   }
   batch_run_row {
     uuid id PK
     uuid batch_id FK
     integer row_index "unique per batch"
     integer source_row_index "set on a retry batch's rows"
+    uuid retry_of_run_id "NULL; the last run of the failed row this one retries, no FK"
     text input
     varchar status "pending | starting | running | completed | failed | cancelled; starting is internal, shown as pending"
     uuid run_id FK "NULL until the run is recorded, and after the run is removed"
@@ -595,6 +633,8 @@ Các chỉ mục gồm `idx_batch_run_owner_created` (`owner_id, created_at DESC
 `uq_batch_run_parent` (duy nhất, chỉ các hàng có `parent_batch_id IS NOT NULL`, bảo đảm mỗi lô chỉ có một lần chạy lại),
 `idx_batch_run_row_open` (chỉ các hàng có `status IN ('pending','starting','running')`, `batch_id, row_index`),
 `idx_batch_run_row_status` (`batch_id, status, row_index` cho số lượng theo trạng thái và danh sách hàng).
+
+`form_input` (`V2026.12.23.402`, có cả ở `workflow_schedule`) cho biết đầu vào đã lưu là câu trả lời của biểu mẫu; lượt chạy bị từ chối, không chạy như văn bản, khi workflow không còn biểu mẫu.
 
 `batch_run` không lưu số lượng hàng. Số lượng được tính bằng một lần đọc có nhóm trên `idx_batch_run_row_status`.
 
@@ -759,8 +799,8 @@ erDiagram
     uuid run_id "NULL cho các debit không thuộc workflow run"
     uuid run_step_id "NULL cho các debit không thuộc workflow step"
     smallint attempt "DEFAULT 1, CHECK >= 1"
-    varchar kind "grant | debit | refund"
-    bigint amount "CHECK > 0"
+    varchar kind "grant | debit | refund | topup | adjustment | purchase | reversal"
+    bigint amount "CHECK > 0; adjustment có dấu, âm là trừ; reversal luôn âm"
     varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
     uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
     uuid scope_id "phạm vi phụ tùy chọn (vd bot_id), no FK"
@@ -784,6 +824,161 @@ erDiagram
 ở trạng thái `reserved` trong một câu SQL CTE nguyên tử. Khi `settle`, phần dư `reserved_amount - actual` được hoàn
 về ví và chỉ ghi một dòng `debit` vào `credit_ledger` khi `actual > 0`. Khi `release`, toàn bộ `reserved_amount` được
 hoàn về ví và không ghi dòng sổ cái nào.
+
+## Điều chỉnh credit (`V2026.12.23.600`)
+
+```mermaid
+erDiagram
+  credit_ledger ||--o| credit_adjustment : "id"
+
+  credit_adjustment {
+    uuid id PK "FK credit_ledger, kiểm tra khi commit"
+    uuid user_id "ví được điều chỉnh, no FK"
+    uuid actor_id "quản trị viên, no FK; UNIQUE cùng idempotency_key"
+    bigint amount "CHECK <> 0; âm là trừ"
+    varchar reason "tối đa 500 ký tự, chỉ quản trị viên đọc được"
+    uuid idempotency_key
+    timestamptz created_at
+  }
+```
+
+Bản ghi này, số dư của `credit_wallet` và dòng `adjustment` trong `credit_ledger` được ghi trong một giao dịch. Xem
+[Sổ credit và điều chỉnh credit](features/credits/README.md).
+
+## Nạp credit qua cổng thanh toán thử (`V2026.12.23.610` – `V2026.12.23.612`)
+
+Đơn VietQR ở mục sau không có dòng nào trong ba bảng này.
+
+```mermaid
+erDiagram
+  payment_transaction ||--o| payment_checkout_order : "transaction_id"
+  payment_transaction ||--o{ payment_review : "transaction_id"
+  payment_transaction ||--o{ credit_ledger : "source_id (no FK)"
+  payment_transaction ||--o| credit_purchase_reversal : "payment_id (no FK)"
+
+  payment_checkout_order {
+    uuid transaction_id PK "FK payment_transaction"
+    uuid user_id "no FK; UNIQUE cùng idempotency_key"
+    text item_ref "gói credit; UNIQUE cùng user_id khi closed_at IS NULL"
+    uuid idempotency_key
+    bigint credits "CHECK > 0; số credit chốt lúc mở đơn"
+    text pay_url "tối đa 2048 ký tự"
+    timestamptz expires_at "CHECK > created_at"
+    timestamptz closed_at "NULL khi đơn còn được dùng tiếp"
+    timestamptz withdrawn_at "có giá trị khi đơn đóng trước lúc tiền đến; đơn không được trả nữa"
+    timestamptz held_at "có giá trị khi tiền cần người xử lý; đơn không bao giờ được cộng credit"
+    text fulfilled_status "trạng thái thanh toán đã được phản ánh vào ví"
+    timestamptz created_at
+  }
+  payment_review {
+    uuid id PK
+    uuid transaction_id "FK payment_transaction; UNIQUE cùng reason, event_key"
+    text reason "paid_after_close, partial_refund, refund_before_payment"
+    text event_key "nhận diện một lần hoàn tiền; cố định với tiền đến muộn"
+    text provider_result_code
+    bigint stated_amount_vnd "số tiền nhà cung cấp báo"
+    text evidence_ref "mã thông báo hoặc query:mã yêu cầu"
+    timestamptz created_at
+  }
+  credit_purchase_reversal {
+    uuid payment_id PK "no FK"
+    uuid user_id "no FK"
+    bigint credits "CHECK > 0; bằng taken cộng shortfall"
+    bigint taken "đã thu hồi, tối đa bằng số dư"
+    bigint shortfall "phần không còn để thu hồi; partial INDEX khi > 0"
+    timestamptz created_at
+  }
+```
+
+Mỗi thanh toán có tối đa một dòng `purchase` và một dòng `reversal` trong `credit_ledger` nhờ chỉ mục duy nhất trên
+`(source_id, kind)`. Dòng sổ cái và số dư ví được ghi trong một giao dịch. Xem [Nạp credit](features/credit-topup/README.md#nạp-credit-qua-cổng-thanh-toán-thử).
+
+## Nạp credit bằng VietQR mô phỏng (`V2026.12.23.050`)
+
+Sơ đồ chỉ liệt kê các cột liên quan đến đơn nạp; các bảng thanh toán còn nhiều cột khác. Ba bảng không có khóa ngoại
+tới module khác.
+
+```mermaid
+erDiagram
+  payment_transaction ||--o{ payment_webhook_event : "transaction_id (NULL khi không khớp đơn)"
+  payment_transaction ||--o| credit_ledger : "source_id khi kind = topup (no FK)"
+
+  payment_transaction {
+    uuid id PK
+    uuid user_id "no FK"
+    text kind "plan_purchase | topup"
+    text item_ref "topup:ID_goi cho đơn nạp"
+    bigint amount_vnd "CHECK > 0"
+    text provider "vietqr là mô phỏng"
+    text status
+    bigint credits "NULL; CHECK > 0; bắt buộc khi provider = vietqr"
+    text transfer_code UK "NULL; 8-19 chữ hoa và số; bắt buộc khi provider = vietqr"
+    timestamptz expires_at "NULL; bắt buộc khi provider = vietqr"
+    timestamptz provider_status_at
+    timestamptz succeeded_at
+  }
+  payment_webhook_event {
+    uuid id PK
+    text provider
+    text provider_request_id "mã giao dịch ngân hàng"
+    text disposition "accepted | rejected"
+    uuid transaction_id "index idx_payment_webhook_event_transaction khi NOT NULL"
+    bytea raw_payload
+  }
+  credit_ledger {
+    uuid id PK
+    uuid user_id
+    varchar kind "topup"
+    bigint amount
+    varchar source_kind "payment"
+    uuid source_id "payment_transaction.id"
+  }
+```
+
+- `uq_payment_transaction_vietqr_open` — chỉ mục duy nhất `(user_id) WHERE provider = 'vietqr' AND status = 'pending'`:
+  mỗi thành viên một đơn mở.
+- `uq_payment_transaction_transfer_code` — mã chuyển khoản không trùng.
+- `uq_credit_ledger_topup_source` — chỉ mục duy nhất `(source_id) WHERE kind = 'topup'`: một đơn chỉ được cộng credit
+  một lần.
+
+Migration cũng thêm ba gói vào `topup_package` và đặt `active = false` cho tám gói cũ. Phần đầu tệp migration ghi cách
+hoàn tác.
+
+## Giá khuyến mãi của gói tháng (`V2026.12.23.060`)
+
+Giá khuyến mãi gắn với một phiên bản giá, thuộc một đợt có thời điểm bắt đầu và kết thúc (tính cả hai đầu).
+
+```mermaid
+erDiagram
+  pricing_tier ||--o{ pricing_tier_version : "tier_id"
+  pricing_tier_version ||--o{ pricing_sale_price : "version_id"
+  price_campaign ||--o{ pricing_sale_price : "campaign_slug"
+
+  pricing_tier_version {
+    uuid id PK
+    text tier_id FK
+    text billing_cycle "monthly | yearly"
+    bigint price_vnd "giá niêm yết"
+    bigint included_credits_per_month
+    timestamptz retired_at "NULL = đang bán"
+  }
+  price_campaign {
+    text slug PK
+    text name
+    text name_en
+    timestamptz starts_at
+    timestamptz ends_at "sau starts_at"
+  }
+  pricing_sale_price {
+    uuid version_id PK, FK
+    text campaign_slug PK, FK
+    bigint price_vnd "lớn hơn 0"
+  }
+```
+
+Giá khuyến mãi không nhỏ hơn giá niêm yết thì bị bỏ qua khi đọc; hai đợt cùng chạy thì lấy giá thấp nhất, rồi theo
+`slug`. Migration cũng cho ngừng bốn giá tháng cũ (không xóa), thêm bốn giá mới, đổi nội dung bốn gói, đánh dấu gói
+Nâng cao là phổ biến và nạp đợt «Holiday Sale» (`hs2026`) cho ba gói trả phí.
 
 ## Teammate core (`V2026.12.12.200`)
 
@@ -943,6 +1138,100 @@ Không có khóa ngoại xuyên module tới `app_user`, `space` hay `media_asse
 `uq_teammate_turn_active_root` bảo đảm mỗi luồng chỉ có tối đa một root turn đang hoạt động (`queued`, `running`,
 `waiting_input`) trong khi vẫn cho phép child turn chạy song song dưới cùng root turn.
 
+## Tin nhắn trò chuyện và đánh giá (`V2026.11.09.001`, `V2026.12.23.300` – `V2026.12.23.301`, `V2026.12.23.400`)
+
+Sơ đồ chỉ gồm các bảng giữ luồng tin. Cột ghim, thư mục và lịch ghi nhớ của `chat_conversation` nằm trong `V2026.11.24.400` và `V2026.12.06.200`.
+
+```mermaid
+erDiagram
+  app_user ||--o{ chat_conversation : "owner_id (no FK)"
+  chat_conversation ||--o{ chat_message : "conversation_id, ON DELETE CASCADE"
+  chat_message ||--o{ chat_message_feedback : "message_id, ON DELETE CASCADE"
+  chat_conversation ||--o{ chat_log_read : "conversation_id, ON DELETE CASCADE"
+  app_user ||--o{ chat_log_read : "reader_id, ON DELETE CASCADE"
+
+  chat_conversation {
+    uuid id PK
+    uuid owner_id "app_user, no FK"
+    varchar title "varchar(80)"
+    int next_seq "hands out message numbers"
+    timestamptz last_activity_at
+  }
+  chat_message {
+    uuid id PK
+    uuid conversation_id FK "UNIQUE (conversation_id, seq)"
+    int seq
+    varchar role "user | assistant"
+    varchar kind "text | card | run | error"
+    text body
+    jsonb payload "attachments, a card or a run reference"
+    varchar status "streaming | done | stopped | failed; one streaming row per conversation"
+    timestamptz superseded_at "set when an edit replaced the row; NULL = live"
+    timestamptz created_at
+  }
+  chat_message_feedback {
+    uuid message_id PK, FK
+    uuid member_id PK "app_user, no FK"
+    varchar verdict "up | down"
+    varchar reason "NULL = none; varchar(500)"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  chat_log_read {
+    uuid id PK
+    uuid reader_id FK "the admin who gave a reason"
+    uuid conversation_id FK
+    timestamptz opened_at "a page is served for one hour from here"
+  }
+```
+
+`chat_log_read` là một lần đọc đã ghi audit của quản trị viên; mỗi trang nội dung chỉ được trả dưới một hàng ở đây.
+
+Hàng có `superseded_at` được giữ lại nhưng bị bỏ qua khi đọc luồng tin, dòng xem trước, tìm kiếm, ngữ cảnh gửi cho mô hình và phần học để ghi nhớ.
+
+## Chỉ dẫn và ghi nhớ của trò chuyện (`V2026.12.06.200`, `V2026.12.23.310` – `V2026.12.23.311`)
+
+```mermaid
+erDiagram
+  app_user ||--o| chat_member_instructions : "owner_id (no FK)"
+  app_user ||--o| chat_memory_setting : "owner_id (no FK)"
+  app_user ||--o{ chat_memory_fact : "owner_id (no FK)"
+  chat_memory_fact ||--o{ chat_memory_fact_version : "fact_id, ON DELETE CASCADE"
+
+  chat_member_instructions {
+    uuid owner_id PK "app_user, no FK"
+    varchar body "varchar(1500), never empty; no row = none"
+    timestamptz updated_at
+  }
+  chat_memory_setting {
+    uuid owner_id PK "app_user, no FK"
+    boolean enabled "no row = on"
+    timestamptz updated_at
+  }
+  chat_memory_fact {
+    uuid id PK
+    uuid owner_id "app_user, no FK; UNIQUE (owner_id, fact_key)"
+    varchar fact_key "the key the model addresses it by"
+    varchar topic "brand | audience | style | content | work | other"
+    varchar label "varchar(80)"
+    varchar value "varchar(300)"
+    varchar source "learned | member: who wrote the current text"
+    timestamptz updated_at
+  }
+  chat_memory_fact_version {
+    uuid fact_id PK, FK
+    int version PK "from 1 per fact; the latest 20 are kept"
+    varchar topic
+    varchar label
+    varchar value
+    varchar source
+    timestamptz written_at
+    timestamptz replaced_at
+  }
+```
+
+`chat_memory_fact_version` giữ nội dung cũ trước mỗi lần thay đổi; nội dung hiện tại chỉ nằm trong `chat_memory_fact`.
+
 ## Kho việc làm cho CV Checker (`V2026.12.03.470` – `V2026.12.03.471`, `V2026.12.16.200`)
 
 ```mermaid
@@ -968,6 +1257,132 @@ erDiagram
 ```
 
 Bảng đứng độc lập, không có khóa ngoại tới các module khác; cột `embedding` (`REAL[]`) lưu vector cho bước truy hồi ngữ nghĩa lai (hybrid RAG) khi gợi ý việc làm (768 chiều với `gemini-embedding-001`, 1024 với `ollama/bge-m3`). Cột `embedding_model` ghi model đã tạo vector; vector và model luôn được ghi cùng nhau, và vector của model khác model đang cấu hình bị bỏ qua cho tới khi job đồng bộ nhúng lại.
+
+## Mô hình chat và sổ sử dụng (`V2026.12.23.320` – `V2026.12.23.321`)
+
+```mermaid
+erDiagram
+  chat_turn_usage {
+    uuid turn_id PK "id tin nhắn trả lời"
+    uuid member_id "INDEX (member_id, created_at)"
+    uuid conversation_id
+    text model_key "NULL khi không rõ"
+    varchar outcome "done | stopped | failed | discarded"
+    varchar error_code "NULL"
+    varchar usage_state "known | partial | unknown"
+    bigint input_tokens "NULL khi unknown"
+    bigint output_tokens "NULL khi unknown"
+    numeric cost_credits "NUMERIC(18,6), NULL khi unknown hoặc chưa có giá"
+    timestamptz created_at "DEFAULT now(), INDEX"
+  }
+  llm_slot_chain {
+    varchar slot PK "hiện chỉ có 'chat'"
+    text_array models "1 đến 5 model theo thứ tự hỏi"
+    timestamptz updated_at
+  }
+```
+
+Hai bảng không có khóa ngoại: dòng sử dụng còn lại sau khi hội thoại bị xóa. Không có dòng `llm_slot_chain` nghĩa là chat dùng mô hình mặc định.
+
+## Cộng đồng (`V2026.12.23.500` – `V2026.12.23.504`, `V2026.12.23.700`)
+
+```mermaid
+erDiagram
+  app_user ||--o| community_profile : "bật trang"
+  app_user ||--o{ community_follow : "theo dõi"
+  app_user ||--o{ community_block : "chặn"
+  app_user ||--o{ community_follow_notice : "được báo"
+  app_user ||--o{ community_post : "đăng"
+  community_post ||--o{ community_post_image : "có ảnh"
+  community_post ||--o{ community_reply : "được trả lời"
+  community_post ||--o{ community_post_like : "được thích"
+  community_post ||--o{ community_post_save : "được lưu"
+  community_post ||--o{ community_like_notice : "đã báo lượt thích"
+  community_post |o--o{ community_report : "bị báo xấu"
+  community_reply |o--o{ community_report : "bị báo xấu"
+  app_user ||--o{ community_report : "báo xấu"
+  community_profile {
+    uuid user_id PK, FK
+    boolean enabled "DEFAULT false"
+    boolean open_to_visitors "DEFAULT false"
+    varchar bio "varchar(300), DEFAULT ''"
+    timestamptz updated_at
+  }
+  community_follow {
+    uuid id PK
+    uuid follower_id FK "UNIQUE (follower_id, member_id), CHECK khác member_id"
+    uuid member_id FK
+    timestamptz created_at
+  }
+  community_block {
+    uuid id PK
+    uuid blocker_id FK "UNIQUE (blocker_id, blocked_id), CHECK khác blocked_id"
+    uuid blocked_id FK
+    varchar username "bản chụp lúc chặn"
+    text name "bản chụp lúc chặn"
+    timestamptz created_at
+  }
+  community_follow_notice {
+    uuid member_id PK, FK
+    uuid follower_id PK, FK
+    date day "ngày gần nhất đã báo cặp này"
+  }
+  community_post {
+    uuid id PK
+    uuid author_id FK
+    varchar body "varchar(4000)"
+    uuid workflow_id "không có khóa ngoại"
+    varchar status "visible | hidden, DEFAULT visible"
+    timestamptz created_at
+    timestamptz edited_at
+  }
+  community_post_image {
+    uuid id PK
+    uuid post_id FK "UNIQUE (post_id, position)"
+    smallint position "0 đến 3"
+    varchar object_key
+    varchar mime_type
+    int width
+    int height
+  }
+  community_reply {
+    uuid id PK
+    uuid post_id FK
+    uuid author_id FK
+    varchar body "varchar(1000)"
+    varchar status "visible | hidden, DEFAULT visible"
+    timestamptz created_at
+  }
+  community_post_like {
+    uuid post_id PK, FK
+    uuid user_id PK, FK
+    timestamptz created_at
+  }
+  community_post_save {
+    uuid post_id PK, FK
+    uuid user_id PK, FK
+    timestamptz created_at
+  }
+  community_like_notice {
+    uuid post_id PK, FK
+    uuid liker_id PK, FK
+    date day "ngày gần nhất đã báo lượt thích này"
+  }
+  community_report {
+    uuid id PK
+    uuid post_id FK "UNIQUE (post_id, reporter_id)"
+    uuid reply_id FK "UNIQUE (reply_id, reporter_id)"
+    uuid reporter_id FK
+    varchar reason "spam | harmful | scam | inappropriate | other"
+    varchar details "varchar(1000), có thể NULL"
+    varchar status "open | dismissed | hidden, DEFAULT open"
+    timestamptz created_at
+    uuid closed_by FK "ON DELETE SET NULL"
+    timestamptz closed_at "NULL khi và chỉ khi open"
+  }
+```
+
+Mọi khóa ngoại tới `app_user` là `ON DELETE CASCADE`, trừ `community_report.closed_by`. Mỗi dòng `community_report` có đúng một trong `post_id` và `reply_id`. View `community_member` là nơi duy nhất quyết định ai có trang hồ sơ (trang bật, có tên người dùng, tài khoản hoạt động, đã xác nhận email, không chờ xóa) kèm ba lựa chọn riêng tư từ `account_preference`. `V2026.12.23.501` thêm `notification.group_size` (`int`, mặc định 1) và `notification_preference.new_follower` (`boolean`, mặc định true). `V2026.12.23.502` thêm hàm `app_user_public_name(name, username, email)`, quy tắc duy nhất cho tên mà người khác đọc được (tên lấy từ email được thay bằng tên người dùng, `NULL` khi chưa có); tạo lại `community_member` theo hàm này, và thêm view `community_account` (mọi thành viên từng có trang, chỉ dùng để bỏ theo dõi và để tác giả thấy bài của chính mình). `community_post.workflow_id` không có khóa ngoại để quy trình đã xóa vẫn hiện là không còn khả dụng. `V2026.12.23.504` thêm `notification_preference.post_reply` và `post_like` (`boolean`, mặc định true).
 
 ## Các bảng dự kiến
 

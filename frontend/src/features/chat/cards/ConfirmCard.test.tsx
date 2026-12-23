@@ -49,6 +49,15 @@ describe('ConfirmCard', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows the answers of an input form by their labels', () => {
+    stubApi({});
+    renderCard({ ...IMAGE_CARD, uploads: [], answers: [{ label: 'Topic', value: 'Tea' }] });
+
+    expect(screen.getByText('Topic')).toBeInTheDocument();
+    expect(screen.getByText('Tea')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
   it('lists the image, the workflow and the estimated cost, and starts one run for a double click', async () => {
     const calls = stubApi({
       [CONFIRM]: { status: 200, body: { runId: 'r1' } },
