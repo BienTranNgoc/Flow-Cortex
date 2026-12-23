@@ -1,47 +1,49 @@
 /* Keeps every viewport (375px/768px/1280px) free of horizontal scroll and
    touch targets >=44px. Colours, radii and sizes come from styles/tokens.css. */
 
-html {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-3) var(--paper);
-}
+@layer base {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-3) var(--paper);
+  }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
-  width: 100%;
-}
+  html,
+  body,
+  #root {
+    margin: 0;
+    min-height: 100%;
+    width: 100%;
+  }
 
-body {
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  color: var(--ink);
-  background: var(--paper);
-  overflow-x: hidden;
-}
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    color: var(--ink);
+    background: var(--paper);
+    overflow-x: hidden;
+  }
 
-button,
-input,
-select,
-textarea {
-  font-family: inherit;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
 
-a {
-  color: var(--primary);
-}
+  a {
+    color: var(--primary);
+  }
 
-::placeholder {
-  color: var(--input-placeholder);
-  opacity: 1;
+  ::placeholder {
+    color: var(--input-placeholder);
+    opacity: 1;
+  }
 }
 
 .cortex-btn {
@@ -292,7 +294,7 @@ a {
   position: fixed;
   top: 0.5rem;
   left: 0.5rem;
-  z-index: 300;
+  z-index: var(--z-skip-link);
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
@@ -370,51 +372,63 @@ a {
   border-color: var(--primary);
 }
 
-button {
-  min-height: var(--target-min);
-  min-width: var(--target-min);
-  padding: 0.5rem 1rem;
-  margin-right: 0.5rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line-2);
-  background: var(--btn-bg);
-  color: inherit;
-  cursor: pointer;
-  font-size: 1rem;
+@layer base {
+  button {
+    min-height: var(--target-min);
+    min-width: var(--target-min);
+    padding: 0.5rem 1rem;
+    margin-right: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line-2);
+    background: var(--btn-bg);
+    color: inherit;
+    cursor: pointer;
+    font-size: 1rem;
+    transition: transform var(--dur-standard) var(--ease-standard);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* A touch screen keeps :hover after a tap, which would leave the control lifted. */
+  @media (hover: hover) {
+    button:not(:disabled, [aria-disabled='true']):hover {
+      transform: translateY(-1px);
+      transition-duration: var(--dur-quick);
+    }
+  }
+
+  button:not(:disabled, [aria-disabled='true']):active {
+    transform: scale(0.98);
+    transition-duration: var(--dur-quick);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-button,
 .action-link {
   transition: transform var(--dur-standard) var(--ease-standard);
 }
 
-/* A touch screen keeps :hover after a tap, which would leave the control lifted. */
 @media (hover: hover) {
-  button:not(:disabled, [aria-disabled='true']):hover,
   .action-link:hover {
     transform: translateY(-1px);
     transition-duration: var(--dur-quick);
   }
 }
 
-button:not(:disabled, [aria-disabled='true']):active,
 .action-link:active {
   transform: scale(0.98);
   transition-duration: var(--dur-quick);
-}
-
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
 }
 
 [role='alert'] {

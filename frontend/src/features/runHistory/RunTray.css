@@ -88,7 +88,7 @@
   /* The extra pixel clears the header's bottom border. */
   inset-block-start: calc(100% + 1px);
   inset-inline: 0;
-  z-index: 200;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
