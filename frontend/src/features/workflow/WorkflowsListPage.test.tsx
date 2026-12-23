@@ -481,7 +481,7 @@ describe('WorkflowsListPage', () => {
     expect(screen.queryByText('CV Checker (Evaluate & Recommend Jobs)')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /List view|Table|List/i }));
-    const row = (await screen.findByRole('row', { name: /CV Checker/ })) as HTMLElement;
+    const row = await screen.findByRole('row', { name: /CV Checker/ });
     expect(within(row).getByRole('link', { name: 'CV Checker' })).toHaveAttribute('href', '/check-cv');
     expect(within(row).getByRole('link', { name: /Run CV Checker/i })).toHaveAttribute('href', '/check-cv');
     expect(screen.getByRole('link', { name: 'Echo Demo (all steps succeed)' })).toHaveAttribute(
