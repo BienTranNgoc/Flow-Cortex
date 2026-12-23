@@ -296,6 +296,12 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 - Duplicate: a "Copy" text button beside Edit and Delete on each row, a "Duplicate step" button in the panel header and the `D` key; the copy is selected and announced in the polite status line.
 - Save status: one line in `ink` at the start of the step panel's action row, a polite live region that reads the saved, saving, unsaved, not-saved-fix-the-field or could-not-save state in words; a failed save adds a Retry button beside it and the typed text stays. State is never carried by colour alone.
 
+### Sections
+
+- Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
+- My space: Workflows, Assets, Entities, Drive, Runs and Trash share a `page-tabs` row above the page heading; a tab carries the name of the page it opens. Detail pages show their breadcrumb instead of the tabs.
+- Settings: Profile, Integrations, Billing, Notifications and Wording memory share a menu: a `page-tabs` row above the page, and from 1440px a 12rem column at its left whose current entry is `primary` on `primary-soft`.
+
 ### Home
 
 - Hero: centred layout with `NodiAvatar`, personalized greeting (`33px` from 768px, `24px` below), lede, and a `795px` central stage. When `chat` is enabled, a flat segmented `Agents | Tools` pill switch (`primary` sliding fill, `transform` only) toggles between the embedded chat `Composer` (creates a conversation and navigates to `/chat/:id`) and the `Tools` panel (`paper-2`, `card-edge`, roving-tabindex category tabs, 2-column tool grid); when `chat` is off, the `Tools` panel renders directly with the primary `/workflows` CTA.
