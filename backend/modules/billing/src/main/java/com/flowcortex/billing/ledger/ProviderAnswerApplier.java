@@ -96,7 +96,7 @@ public class ProviderAnswerApplier {
                 evidenceRef, applied.facts().providerTimestamp(), now);
         EventFacts facts = payments.eventFacts(paymentId);
         events.publishEvent(new PaymentStatusChangedEvent(paymentId, facts.userId(), facts.kind(), facts.itemRef(),
-                facts.amountVnd(), applied.from().wire(), applied.to().wire(), evidenceRef, now));
+                facts.amountVnd(), facts.credits(), applied.from().wire(), applied.to().wire(), evidenceRef, now));
     }
 
     private static MoneyReading read(Optional<PaymentProviderEvent> event, Optional<TransactionSnapshot> snapshot) {

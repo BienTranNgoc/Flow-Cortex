@@ -1,28 +1,30 @@
 package com.flowcortex.credit.domain;
 
 import java.util.Arrays;
+import java.util.List;
 
-/** What a ledger entry is to the member who reads it; each type is stored as one ledger kind. */
+/** What a ledger entry is to the member who reads it. Credit bought through either top-up is a purchase. */
 public enum LedgerEntryType {
     GIFT(CreditLedgerEntry.GRANT),
     CHARGE(CreditLedgerEntry.DEBIT),
     REFUND(CreditLedgerEntry.REFUND),
     ADJUSTMENT(CreditLedgerEntry.ADJUSTMENT),
-    PURCHASE(CreditLedgerEntry.PURCHASE),
+    PURCHASE(CreditLedgerEntry.PURCHASE, CreditLedgerEntry.TOPUP),
     REVERSAL(CreditLedgerEntry.REVERSAL);
 
-    private final String kind;
+    private final List<String> kinds;
 
-    LedgerEntryType(String kind) {
-        this.kind = kind;
+    LedgerEntryType(String... kinds) {
+        this.kinds = List.of(kinds);
     }
 
-    public String kind() {
-        return kind;
+    /** The stored kinds this type covers. */
+    public List<String> kinds() {
+        return kinds;
     }
 
     public static LedgerEntryType ofKind(String kind) {
-        return Arrays.stream(values()).filter(type -> type.kind.equals(kind)).findFirst()
+        return Arrays.stream(values()).filter(type -> type.kinds.contains(kind)).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Unknown ledger kind " + kind));
     }
 

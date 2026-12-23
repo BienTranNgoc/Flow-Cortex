@@ -20,7 +20,6 @@ import com.flowcortex.shared.web.NotFoundException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -46,7 +45,6 @@ public class Checkouts {
 
     private static final Logger LOG = LoggerFactory.getLogger(Checkouts.class);
     private static final String TOPUP = "topup";
-    private static final Locale VIETNAMESE = Locale.of("vi", "VN");
 
     private final CheckoutProperties properties;
     private final PaymentProviders providers;
@@ -132,8 +130,7 @@ public class Checkouts {
                 return order;
             }
         }
-        String description = String.format(VIETNAMESE, "Nạp %,d credit (%s)", offer.credits(), offer.name());
-        OpenedPayment opened = ledger.open(new OpenPayment(member, TOPUP, item, description, offer.priceVnd(),
+        OpenedPayment opened = ledger.open(new OpenPayment(member, TOPUP, item, offer.name(), offer.priceVnd(),
                 TestGateway.KEY, TestGateway.MERCHANT_CODE, Optional.empty()));
         orders.insert(opened.transactionId(), member, item, key, offer.credits(), now.plus(properties.orderTtl()),
                 now);

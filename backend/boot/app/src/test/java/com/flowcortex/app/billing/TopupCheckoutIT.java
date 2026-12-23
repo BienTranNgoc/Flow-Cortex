@@ -63,9 +63,9 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
     private static final String CHECKOUT = "/api/v1/billing/checkout/topups";
     private static final String ORDERS = "/api/v1/billing/checkout/orders/";
     private static final String REVIEWS = "/api/v1/admin/payment-reviews";
-    private static final String SMALL = "a1000000-0000-4000-8000-000000000001";
-    private static final String MEDIUM = "a1000000-0000-4000-8000-000000000002";
-    private static final long SMALL_PRICE = 50_000;
+    private static final String SMALL = "a1000000-0000-4000-8000-000000000009";
+    private static final String MEDIUM = "a1000000-0000-4000-8000-000000000010";
+    private static final long SMALL_PRICE = 60_000;
     private static final long SMALL_CREDITS = 10_000;
     private static final String LISTENER = "com.flowcortex.credit.application.PaidTopupListener.on("
             + PaymentStatusChangedEvent.class.getName() + ")";
@@ -124,10 +124,13 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
         JsonNode history = get("/api/v1/billing/transactions", token, JsonNode.class).getBody().get("data");
         assertThat(history).hasSize(1);
         assertThat(history.get(0).get("status").asString()).isEqualTo("succeeded");
-        assertThat(history.get(0).get("description").asString()).isEqualTo("Nạp 10.000 credit (Trải Nghiệm)");
+        assertThat(history.get(0).get("description").asString()).isEqualTo("Nạp 10.000 credit");
         JsonNode detail = detail(token, ref);
         assertThat(detail.get("credits").asLong()).isEqualTo(SMALL_CREDITS);
         assertThat(detail.get("creditStatus").asString()).isEqualTo("added");
+        assertThat(detail.get("simulated").asBoolean()).as("simulated marks a VietQR order only").isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM credit_ledger WHERE source_id = ?", Long.class,
+                transaction(ref))).as("the VietQR listener adds nothing for a checkout order").isEqualTo(1);
         JsonNode ledger = get("/api/v1/credits/ledger?type=PURCHASE", token, JsonNode.class).getBody().get("items");
         assertThat(ledger).hasSize(1);
         assertThat(ledger.get(0).get("amount").asLong()).isEqualTo(SMALL_CREDITS);
@@ -616,7 +619,7 @@ class TopupCheckoutIT extends AbstractWorkflowHttpIT {
     /** What a restart between payment and credit leaves: the event's publication, failed, for the resubmitter. */
     private void replay(UserView member, String ref) {
         PaymentStatusChangedEvent event = new PaymentStatusChangedEvent(transaction(ref), member.id(), "topup",
-                SMALL, SMALL_PRICE, "pending", "succeeded", ref, Instant.now());
+                SMALL, SMALL_PRICE, null, "pending", "succeeded", ref, Instant.now());
         jdbc.update("INSERT INTO event_publication (id, listener_id, event_type, serialized_event, "
                 + "publication_date, status, completion_attempts) VALUES (?, ?, ?, ?, ?, 'FAILED', 1)",
                 UUID.randomUUID(), LISTENER, PaymentStatusChangedEvent.class.getName(),

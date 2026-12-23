@@ -35,8 +35,8 @@ public class CreditLedgerReader {
                 .addValue("limit", limit);
         StringBuilder where = new StringBuilder("l.user_id = :userId");
         if (type != null) {
-            where.append(" AND l.kind = :kind");
-            params.addValue("kind", type.kind());
+            where.append(" AND l.kind IN (:kinds)");
+            params.addValue("kinds", type.kinds());
         }
         if (from != null) {
             where.append(" AND l.created_at >= :from");

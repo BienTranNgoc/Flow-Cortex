@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -64,6 +65,15 @@ class CreditsController {
         return new CreditLedgerPage(page.lines().stream().map(CreditLedgerItem::of).toList(), page.nextCursor());
     }
 
+    /** Whether the caller's payment has reached the wallet; a payment that is not theirs reads as not yet. */
+    @GetMapping(value = "/topups/{paymentId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<TopupCreditResponse> getTopupCredit(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID paymentId) {
+        UUID userId = caller(jwt);
+        // The entry is read first: once it is there, so is its amount in the balance read after it.
+        Long amount = creditAccounts.toppedUp(userId, paymentId).orElse(null);
+        return ResponseEntity.ok(new TopupCreditResponse(amount != null, amount, creditAccounts.balance(userId)));
+    }
+
     private UUID caller(Jwt jwt) {
         requireEnabled(creditAccounts);
         UUID id = UUID.fromString(jwt.getSubject());
@@ -97,5 +107,9 @@ class CreditsController {
     record CreditLedgerPage(
             @Schema(requiredMode = RequiredMode.REQUIRED) List<CreditLedgerItem> items,
             @Schema(nullable = true) String nextCursor) {
+    }
+
+    /** {@code amount} is what the payment added, null while {@code credited} is false. */
+    record TopupCreditResponse(boolean credited, Long amount, long balance) {
     }
 }

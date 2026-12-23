@@ -25,6 +25,7 @@ const ALL_OFF = {
   telegramDelivery: false,
   emailDelivery: false,
   slackDelivery: false,
+  simulatedTopups: false,
 };
 
 function setup() {

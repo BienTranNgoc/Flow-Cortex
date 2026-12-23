@@ -6,7 +6,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
-/** A failed delivery stays in the publication registry and is retried; {@link PaidTopupReconcileJob} is the backstop. */
+/**
+ * Settles checkout orders. An event that states its credits is a VietQR top-up, which {@link TopupCreditListener}
+ * alone credits. A failed delivery stays in the publication registry and is retried; {@link PaidTopupReconcileJob}
+ * is the backstop.
+ */
 @Component
 class PaidTopupListener {
 
@@ -20,7 +24,7 @@ class PaidTopupListener {
 
     @ApplicationModuleListener
     void on(PaymentStatusChangedEvent event) {
-        if (!"topup".equals(event.kind())) {
+        if (!"topup".equals(event.kind()) || event.credits() != null) {
             return;
         }
         if (!purchases.settle(event.transactionId()) && "succeeded".equals(event.toStatus())) {

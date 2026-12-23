@@ -95,6 +95,20 @@ describe('PricingPage', () => {
     });
   });
 
+  it('leads a credit package to the top-up page while VietQR is on, even with checkout on', async () => {
+    stubApi({
+      ...ROUTES,
+      'GET /api/v1/features': ok({ credits: true, checkout: true, simulatedTopups: true }),
+    });
+    renderPricing();
+
+    expect(await screen.findByRole('link', { name: 'Buy Starter' })).toHaveAttribute(
+      'href',
+      '/billing/topup',
+    );
+    expect(screen.queryByRole('button', { name: /^Buy/ })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['checkout is off', ok({ credits: true, checkout: false })],
     ['the switches cannot be read', { status: 500, body: {} }],

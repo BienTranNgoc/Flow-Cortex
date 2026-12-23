@@ -22,6 +22,7 @@ const FEATURES = {
   telegramDelivery: false,
   emailDelivery: false,
   slackDelivery: false,
+  simulatedTopups: false,
 };
 
 const ANSWERED = {

@@ -31,6 +31,9 @@ const payment = (status: string, more: object = {}) => ({
   credits: 10000,
   creditStatus: null,
   timeline: [{ at: AT, kind: 'opened', code: null }],
+  simulated: false,
+  expiresAt: null,
+  late: false,
   ...more,
 });
 

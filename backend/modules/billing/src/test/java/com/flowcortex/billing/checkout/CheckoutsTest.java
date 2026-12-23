@@ -96,7 +96,7 @@ class CheckoutsTest {
         verify(ledger).open(payment.capture());
         assertThat(payment.getValue().amountVnd()).isEqualTo(150_000);
         assertThat(payment.getValue().kind()).isEqualTo("topup");
-        assertThat(payment.getValue().description()).isEqualTo("Nạp 35.000 credit (Tiết kiệm)");
+        assertThat(payment.getValue().description()).isEqualTo("Tiết kiệm");
         verify(orders).insert(TX, MEMBER, PACKAGE.toString(), KEY, 35_000, NOW.plus(Duration.ofMinutes(15)), NOW);
         verify(gateway).initiatePayment(new InitiatePayment(ORDER, REQUEST, 150_000, "Nạp", Optional.empty()));
         verify(orders).recordPayUrl(TX, "/pay");

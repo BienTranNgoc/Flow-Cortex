@@ -72,6 +72,10 @@
     "slackDelivery": {
       "label": "Gửi kết quả qua Slack",
       "help": "Quy trình có thể gửi kết quả tới webhook Slack của người chạy. Cần bật cả kết nối Slack."
+    },
+    "simulatedTopups": {
+      "label": "Nạp credit thử nghiệm",
+      "help": "Thành viên có thể mua credit bằng chuyển khoản VietQR thử nghiệm. Không có tiền thật."
     }
   }
 }

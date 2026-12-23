@@ -7,18 +7,21 @@ import { useFeaturesQuery } from '../../app/useFeatures';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
+import { Packages } from './CheckoutPage';
 import { NotOpenButton } from './NotOpenButton';
-import { Packages } from './TopupPage';
+import { useTopupsAvailable } from './useTopups';
 import './billing.css';
 import './checkout.css';
 
 /**
- * Every plan and credit package of the catalogue with its price. Packages lead to checkout; a plan says it is
- * not open yet, because nothing can sell a subscription.
+ * Every plan and credit package of the catalogue with its price. Packages lead to the top-up page while VietQR
+ * is on, else to checkout; a plan says it is not open yet, because nothing can sell a subscription.
  */
 export function PricingPage() {
   const { t } = useTranslation();
   const features = useFeaturesQuery();
+  const vietQr = useTopupsAvailable();
+  const withoutVietQr = features.data?.checkout === true ? 'checkout' : 'closed';
 
   return (
     <div className="billing-page">
@@ -31,7 +34,7 @@ export function PricingPage() {
           <Skeleton shape="card" count={3} />
         ) : (
           <Packages
-            onSale={features.data?.checkout === true}
+            sale={vietQr ? 'topupPage' : withoutVietQr}
             test={features.data?.testPayments === true}
           />
         )}

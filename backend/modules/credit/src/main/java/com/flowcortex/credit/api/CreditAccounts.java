@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -63,6 +64,9 @@ public interface CreditAccounts {
      * reversed purchases took away subtracted.
      */
     long granted(UUID userId);
+
+    /** The credits a payment added to this member's wallet; empty when it added none to it. */
+    Optional<Long> toppedUp(UUID userId, UUID paymentId);
 
     /**
      * Charges the step type's price for one attempt of the step, read in the caller's transaction, only

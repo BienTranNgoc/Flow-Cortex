@@ -3,46 +3,67 @@
 skinparam defaultFontName Arial
 |Thành viên|
 start
-:Chọn gói credit;
-|Hệ thống|
-if (Nạp credit đang bật?) then (Không)
-  :Trả 503;
+:Chọn một gói nạp;
+|Máy chủ|
+if (Khu vực bị chặn (chế độ enforce)?) then (Có)
+  :403, không mở đơn;
   stop
 endif
-if (Có đơn chờ của gói này,\ngiá không đổi?) then (Có)
-  :Dùng tiếp đơn đó;
-else (Không)
-  :Đóng đơn cũ nếu có,\nmở đơn với giá trong danh mục;
+if (Mô phỏng đang bật?) then (Tắt)
+  :503 feature.turnedOff;
+  stop
+endif
+if (Gói đang bán?) then (Không)
+  :404 topup_package_not_found;
+  stop
+endif
+:Đơn pending đã quá hạn thì ghi expired;
+if (Còn đơn mở?) then (Không)
+  :Mở đơn mới\n(giá và credit từ catalogue,\nmã chuyển khoản, hạn);
+else (Có)
+  if (Cùng gói?) then (Có)
+    :Trả lại đơn đang mở;
+  else (Khác gói)
+    if (replaceOrderId đúng đơn đang mở?) then (Không)
+      :409 open_order_exists;
+      |Thành viên|
+      :Chọn tiếp tục đơn cũ hoặc tạo đơn mới;
+      stop
+    else (Có)
+      |Máy chủ|
+      :Trong một giao dịch: đơn cũ expired,\nmở đơn mới;
+    endif
+  endif
 endif
 |Thành viên|
-:Thanh toán, báo lỗi hoặc hủy\ntại cổng thử;
-|Cổng thử|
-:Ký câu trả lời,\ngửi vào hộp nhận thông báo;
-|Hệ thống|
-if (Đúng chữ ký, mã đơn, số tiền?) then (Không)
-  :Từ chối, đơn không đổi;
+:Xem mã VietQR (màn hình hỏi lại đơn mỗi 3 giây);
+:Chọn một kiểu thông báo mô phỏng và gửi;
+|Máy chủ|
+if (resend_last mà đơn chưa có thông báo?) then (Có)
+  :409 no_notice_to_resend;
   stop
 endif
-:Ghi trạng thái thanh toán,\nlưu sự kiện;
-if (Đã thanh toán?) then (Không)
-  |Thành viên|
-  :Thấy đơn thất bại, đã hủy\nhoặc hết hạn;
+:Nhận thông báo và tìm mã chuyển khoản\ntrong nội dung;
+if (Khớp đúng một đơn?) then (Không)
+  :Lưu dòng rejected no_matching_order\noutcome not_matched, đơn không đổi;
   stop
 endif
-|Hệ thống|
-if (Đơn đã đóng trước khi tiền đến?) then (Rồi)
-  :Không cộng credit,\nghi vào danh sách cần kiểm tra;
-  |Quản trị viên|
-  :Xem và xử lý khoản này;
+if (Mã giao dịch ngân hàng đã nhận trước đó?) then (Có)
+  :outcome already_processed;
   stop
 endif
-|Hệ thống|
-if (Thanh toán này đã cộng credit?) then (Rồi)
-  :Không đổi gì;
-else (Chưa)
-  :Cộng ví và ghi sổ cái\ntrong một giao dịch;
+:Lưu dòng accepted vào hộp thư đến,\nsổ thanh toán áp dụng ngay;
+if (Số tiền đúng bằng số tiền của đơn?) then (Không)
+  :outcome amount_mismatch,\nđơn vẫn trả được;
+  stop
 endif
+if (Đơn đã thanh toán?) then (Có)
+  :outcome already_paid, không cộng thêm;
+  stop
+endif
+:Đơn succeeded (kể cả đơn đã hết hạn\nhoặc đã bị thay: đánh dấu trả muộn);
+:Sau khi commit, sự kiện cộng credit\nvào ví đúng một lần;
 |Thành viên|
-:Thấy credit trong ví,\nlịch sử và sổ credit;
+:Màn hình báo hoàn tất khi credit đã vào ví;
 stop
 @enduml

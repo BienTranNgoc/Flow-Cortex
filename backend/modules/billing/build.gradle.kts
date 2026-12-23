@@ -26,6 +26,8 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation(testFixtures(project(":shared:ratelimit")))
+    // Decodes the drawn VietQR code back to its payload.
+    testImplementation("com.google.zxing:core:${providers.gradleProperty("zxingVersion").get()}")
     // The JSON Schema validator proves the records match contracts/*.schema.json;
     // it stays off the runtime classpath, where Bean Validation enforces the same rules.
     testImplementation("com.networknt:json-schema-validator:${providers.gradleProperty("jsonSchemaValidatorVersion").get()}")

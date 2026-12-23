@@ -92,6 +92,17 @@ jobs:
           origin="$(docker compose exec -T backend sh -c 'printf %s "$S3_PUBLIC_ENDPOINT"')"
           ADMIN_URL=http://localhost:5174 EXPECTED_MEDIA_ORIGIN="$origin" scripts/check-admin-csp.sh
 
+      - name: Library page opens directly
+        # The /assets page shares its name with the build's assets/ directory in nginx's root.
+        run: |
+          for path in /assets /assets/; do
+            answer="$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:5173$path")"
+            if [[ "$answer" != "200 text/html"* ]]; then
+              echo "::error::$path answered '$answer', expected 200 text/html"
+              exit 1
+            fi
+          done
+
       - name: Readiness
         run: curl -fsS localhost:8080/readyz
 

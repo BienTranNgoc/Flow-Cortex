@@ -73,6 +73,8 @@ class CreditLedgerPagesTest {
     @Test
     void onlyAChargeIsShownNegatedAndEveryStoredKindHasAType() {
         assertThat(LedgerEntryType.ofKind("purchase").signed(7)).isEqualTo(7);
+        assertThat(LedgerEntryType.ofKind("topup")).isEqualTo(LedgerEntryType.PURCHASE);
+        assertThat(LedgerEntryType.PURCHASE.kinds()).containsExactly("purchase", "topup");
         assertThat(LedgerEntryType.ofKind("reversal").signed(-7)).isEqualTo(-7);
         assertThat(LedgerEntryType.ofKind("debit").signed(7)).isEqualTo(-7);
         assertThat(LedgerEntryType.ofKind("grant").signed(7)).isEqualTo(7);

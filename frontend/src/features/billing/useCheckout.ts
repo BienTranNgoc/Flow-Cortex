@@ -3,7 +3,6 @@ import {
   ApiError,
   authHeaders,
   getCheckoutOrder,
-  listTopupPackages,
   openTopupCheckout,
   unwrap,
   type CheckoutOrderResponse,
@@ -33,14 +32,6 @@ export function isMoving(order: CheckoutOrderResponse): boolean {
     order.state === 'WAITING' ||
     ((order.state === 'PAID' || order.state === 'REFUNDED') && !order.credited)
   );
-}
-
-export function useTopupPackages(enabled: boolean) {
-  return useQuery({
-    queryKey: ['billing', 'topup-packages'],
-    queryFn: () => unwrap(listTopupPackages()),
-    enabled,
-  });
 }
 
 /**

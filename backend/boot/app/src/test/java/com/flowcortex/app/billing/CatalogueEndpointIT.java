@@ -57,16 +57,17 @@ class CatalogueEndpointIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void anAnonymousCallerReadsTheSeededPackagesWithNullEnglishCopy() {
+    void anAnonymousCallerReadsTheThreeSeededPackagesInBothLanguages() {
         ResponseEntity<String> response = restTemplate.getForEntity("/api/v1/billing/topup-packages", String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode data = JSON.readTree(response.getBody()).get("data");
-        assertThat(data).hasSize(8);
-        assertThat(data.get(0).get("name").asString()).isEqualTo("Trải Nghiệm");
-        assertThat(data.get(0).get("groupKey").isNull()).isTrue();
-        assertThat(data.get(0).get("nameEn").isNull()).isTrue();
-        assertThat(data.get(7).get("groupKey").asString()).isEqualTo("flexible");
+        assertThat(data).extracting(p -> p.get("name").asString())
+                .containsExactly("Nạp 10.000 credit", "Nạp 50.000 credit", "Nạp 100.000 credit");
+        assertThat(data).allSatisfy(p -> assertThat(p.get("groupKey").isNull()).isTrue());
+        assertThat(data.get(0).get("nameEn").asString()).isEqualTo("Top up 10,000 credits");
+        assertThat(data.get(0).get("priceVnd").asLong()).isEqualTo(60_000);
+        assertThat(data.get(0).get("credits").asLong()).isEqualTo(10_000);
     }
 
     @Test

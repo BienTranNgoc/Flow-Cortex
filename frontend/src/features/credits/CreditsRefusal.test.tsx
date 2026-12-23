@@ -1,7 +1,8 @@
 import { ApiError } from '@flow-cortex/api-client';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../lib/i18n';
+import { renderRoute, stubApi } from '../../test/fakeApi';
 import { startProblem } from '../workflow/startProblem';
 import { CreditsRefusal } from './CreditsRefusal';
 
@@ -27,7 +28,12 @@ describe('CreditsRefusal in Vietnamese', () => {
     const problem = startProblem(REFUSAL);
     if (problem.kind !== 'credits') throw new Error(`expected a credits refusal, got ${problem.kind}`);
     const onRunAnyway = vi.fn();
-    render(<CreditsRefusal message={problem.message} busy={false} onRunAnyway={onRunAnyway} />);
+    stubApi({});
+    renderRoute(
+      '/',
+      '/',
+      <CreditsRefusal message={problem.message} busy={false} onRunAnyway={onRunAnyway} />,
+    );
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Không đủ Credit: bạn có 1.500, lượt chạy này cần 12.000 (còn thiếu 10.500).',

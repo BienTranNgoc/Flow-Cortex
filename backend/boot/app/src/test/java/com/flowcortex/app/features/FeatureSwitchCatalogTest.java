@@ -31,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -117,7 +118,17 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("trash", "flowcortex.trash.enabled", true),
                 Arguments.of("telegramDelivery", "flowcortex.workflow.delivery.telegram-enabled", true),
                 Arguments.of("emailDelivery", "flowcortex.workflow.delivery.email-enabled", true),
-                Arguments.of("slackDelivery", "flowcortex.workflow.delivery.slack-enabled", true));
+                Arguments.of("slackDelivery", "flowcortex.workflow.delivery.slack-enabled", true),
+                Arguments.of("simulatedTopups", "flowcortex.billing.vietqr-simulation.enabled", true));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, true", "TRUE, true", "yes, false", "on, false", "1, false", "false, false"})
+    void simulatedTopupsIsOnForExactlyTheValuesThatRegisterItsRoutes(String configured, boolean shown) {
+        Map<String, Boolean> actual = values(catalog(new MockEnvironment()
+                .withProperty("flowcortex.billing.vietqr-simulation.enabled", configured)));
+
+        assertThat(actual).containsEntry("simulatedTopups", shown);
     }
 
     @ParameterizedTest

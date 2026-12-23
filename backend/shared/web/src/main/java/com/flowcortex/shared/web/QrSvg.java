@@ -1,4 +1,4 @@
-package com.flowcortex.user.totp;
+package com.flowcortex.shared.web;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
@@ -10,23 +10,26 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 
-/** Renders an {@code otpauth://} URI as an SVG QR code, returned as a {@code data:} URL. */
-final class TotpQr {
+/** Renders a text as an SVG QR code, returned as a {@code data:} URL. */
+public final class QrSvg {
 
     private static final int QUIET_ZONE = 4;
 
-    private TotpQr() {
+    private QrSvg() {
     }
 
-    static String dataUrl(String otpauthUri) {
+    /**
+     * @throws IllegalStateException when the text does not fit a QR code
+     */
+    public static String dataUrl(String text) {
         BitMatrix matrix;
         try {
-            matrix = new QRCodeWriter().encode(otpauthUri, BarcodeFormat.QR_CODE, 0, 0, Map.of(
+            matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, Map.of(
                     EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M,
                     EncodeHintType.MARGIN, QUIET_ZONE,
                     EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name()));
         } catch (WriterException ex) {
-            throw new IllegalStateException("The authenticator URI does not fit a QR code", ex);
+            throw new IllegalStateException("The text does not fit a QR code", ex);
         }
         return "data:image/svg+xml;base64,"
                 + Base64.getEncoder().encodeToString(svg(matrix).getBytes(StandardCharsets.UTF_8));

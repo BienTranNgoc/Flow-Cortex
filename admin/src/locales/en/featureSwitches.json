@@ -72,6 +72,10 @@
     "slackDelivery": {
       "label": "Send results to Slack",
       "help": "Workflows can send a result to the runner's own Slack webhook. The Slack connector must be on too."
+    },
+    "simulatedTopups": {
+      "label": "Simulated top-ups",
+      "help": "Members can buy credits with a test VietQR transfer. No real money moves."
     }
   }
 }

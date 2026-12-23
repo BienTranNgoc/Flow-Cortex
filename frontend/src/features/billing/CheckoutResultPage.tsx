@@ -6,11 +6,11 @@ import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { OrderFacts } from './OrderFacts';
 import { TestPaymentNotice } from './TestPaymentNotice';
+import { TOPUP_ENTRY_PATH } from './topups';
 import { orderRefOf, useCheckoutOrder } from './useCheckout';
 import './billing.css';
 import './checkout.css';
 
-const TOPUP_PATH = '/billing/topup';
 const RETRYABLE: ReadonlySet<string> = new Set(['FAILED', 'CANCELLED', 'EXPIRED']);
 
 /**
@@ -31,14 +31,14 @@ export function CheckoutResultPage() {
         <StatusBlock
           kind="error"
           message={t('billing.checkout.loadError')}
-          action={{ label: t('billing.topup.retry'), onClick: () => void lookup.refetch() }}
+          action={{ label: t('billing.checkout.retry'), onClick: () => void lookup.refetch() }}
         />
       )}
       {(orderRef === '' || lookup.data?.kind === 'notFound') && (
         <StatusBlock
           kind="empty"
           message={t('billing.checkout.notFound')}
-          action={{ label: t('billing.checkout.back'), to: TOPUP_PATH }}
+          action={{ label: t('billing.checkout.back'), to: TOPUP_ENTRY_PATH }}
         />
       )}
       {lookup.data?.kind === 'found' && <Outcome order={lookup.data.order} />}
@@ -70,7 +70,7 @@ function Outcome({ order }: Readonly<{ order: CheckoutOrderResponse }>) {
             </a>
           )}
           {RETRYABLE.has(order.state) && (
-            <Link to={TOPUP_PATH} className="action-link">
+            <Link to={TOPUP_ENTRY_PATH} className="action-link">
               {t('billing.result.again')}
             </Link>
           )}

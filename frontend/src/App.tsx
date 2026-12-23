@@ -25,7 +25,8 @@ import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
 import { PricingPage } from './features/billing/PricingPage';
 import { TestGatewayPage } from './features/billing/TestGatewayPage';
-import { TopupPage } from './features/billing/TopupPage';
+import { TopupEntryPage } from './features/billing/TopupEntryPage';
+import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
 import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
@@ -235,10 +236,12 @@ export function App() {
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="billing/topup" element={<TopupEntryPage />} />
+              <Route path="billing/topups" element={<TopupEntryPage />} />
+              <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
               <Route path="billing/credits" element={<CreditLedgerPage />} />
-              <Route path="billing/topup" element={<TopupPage />} />
               <Route path="billing/test-gateway/:orderRef" element={<TestGatewayPage />} />
               <Route path="billing/return" element={<CheckoutResultPage />} />
               <Route

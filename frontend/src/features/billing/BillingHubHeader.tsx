@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
 import { useFeatures } from '../../app/useFeatures';
+import { TOPUP_ENTRY_PATH } from './topups';
+import { useTopupEntryOpen } from './useTopups';
 
 export function BillingHubHeader({
   actions,
@@ -12,7 +14,8 @@ export function BillingHubHeader({
   profiles?: boolean;
 }>) {
   const { t } = useTranslation();
-  const { credits, checkout } = useFeatures();
+  const { credits } = useFeatures();
+  const topupOpen = useTopupEntryOpen();
   return (
     <header className="billing-hub-header">
       <PageHeading
@@ -21,14 +24,14 @@ export function BillingHubHeader({
         actions={actions}
       />
       <nav className="page-tabs page-tabs--pills" aria-label={t('billing.hub.navigation')}>
+        {topupOpen && (
+          <NavLink className="page-tabs__item" to={TOPUP_ENTRY_PATH}>
+            {t('billing.topup.tab')}
+          </NavLink>
+        )}
         <NavLink className="page-tabs__item" to="/pricing">
           {t('billing.pricing.title')}
         </NavLink>
-        {checkout && (
-          <NavLink className="page-tabs__item" to="/billing/topup">
-            {t('billing.topup.title')}
-          </NavLink>
-        )}
         <NavLink className="page-tabs__item" to="/billing/transactions">
           {t('billing.history.title')}
         </NavLink>

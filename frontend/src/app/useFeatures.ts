@@ -22,6 +22,7 @@ const ALL_OFF: FeaturesResponse = {
   telegramDelivery: false,
   emailDelivery: false,
   slackDelivery: false,
+  simulatedTopups: false,
 };
 
 /**

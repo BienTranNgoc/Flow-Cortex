@@ -175,6 +175,7 @@ describe('UserMenu', () => {
       telegramDelivery: false,
       emailDelivery: false,
       slackDelivery: false,
+      simulatedTopups: false,
     };
 
     async function openMenu(entry: string | null) {

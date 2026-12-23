@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.when;
 import com.flowcortex.billing.api.PaidTopup;
 import com.flowcortex.billing.api.PaidTopups;
 import com.flowcortex.billing.api.PaymentStatusChangedEvent;
+import com.flowcortex.credit.infrastructure.CreditLedgerRepository;
 import com.flowcortex.credit.infrastructure.CreditPurchaseRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -42,8 +44,9 @@ class CreditPurchasesTest {
         when(topups.find(payment)).thenReturn(Optional.of(new PaidTopup(payment, member, 500, status, reversed)));
     }
 
-    private PaymentStatusChangedEvent event(String kind, String to) {
-        return new PaymentStatusChangedEvent(payment, member, kind, "item", 50_000, "pending", to, "evidence", NOW);
+    private PaymentStatusChangedEvent event(String kind, Long credits, String to) {
+        return new PaymentStatusChangedEvent(payment, member, kind, "item", 50_000, credits, "pending", to, "evidence",
+                NOW);
     }
 
     @Test
@@ -89,14 +92,26 @@ class CreditPurchasesTest {
     }
 
     @Test
-    void theListenerSettlesATopupAndLeavesAPlanPurchaseAlone() {
+    void theListenerSettlesACheckoutTopupAndLeavesAPlanPurchaseAndAVietqrTopupAlone() {
         PaidTopupListener listener = new PaidTopupListener(purchases);
         when(topups.find(payment)).thenReturn(Optional.empty());
 
-        listener.on(event("plan_purchase", "succeeded"));
+        listener.on(event("plan_purchase", null, "succeeded"));
+        listener.on(event("topup", 10_000L, "succeeded"));
         verifyNoInteractions(topups);
-        listener.on(event("topup", "succeeded"));
+        listener.on(event("topup", null, "succeeded"));
         verify(topups).find(payment);
+    }
+
+    @Test
+    void theVietqrListenerAddsNothingForACheckoutTopup() {
+        CreditLedgerRepository ledger = mock(CreditLedgerRepository.class);
+        TopupCreditListener listener = new TopupCreditListener(ledger, CLOCK);
+
+        listener.on(event("topup", null, "succeeded"));
+        verifyNoInteractions(ledger);
+        listener.on(event("topup", 10_000L, "succeeded"));
+        verify(ledger).topup(any(), eq(member), eq(payment), eq(10_000L), eq(NOW));
     }
 
     @Test

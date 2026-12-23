@@ -3,9 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute, settled, stubApi, type RecordedCall } from '../../test/fakeApi';
+import { CheckoutPage } from './CheckoutPage';
 import { CheckoutResultPage } from './CheckoutResultPage';
 import { TestGatewayPage } from './TestGatewayPage';
-import { TopupPage } from './TopupPage';
 
 const REF = 'fc_0123456789abcdef0123456789abcdef';
 const OPEN = 'POST /api/v1/billing/checkout/topups';
@@ -47,7 +47,7 @@ const renderTopup = () =>
   renderRoute(
     '/billing/topup',
     '/billing/topup',
-    <TopupPage />,
+    <CheckoutPage />,
     <>
       {RESULT}
       {GATEWAY}
@@ -185,7 +185,7 @@ describe('top-up checkout', () => {
 
     expect(await screen.findByText('Top-up is turned off.')).toBeInTheDocument();
     await settled(queryClient);
-    expect(screen.queryByRole('link', { name: 'Top up' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Top up credits' })).not.toBeInTheDocument();
     expect(calls.some((call) => call.path.endsWith('/topup-packages'))).toBe(false);
   });
 

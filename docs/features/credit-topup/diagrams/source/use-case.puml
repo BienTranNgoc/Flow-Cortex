@@ -3,25 +3,22 @@
 skinparam defaultFontName Arial
 left to right direction
 actor "Thành viên" as Member
-actor "Tác vụ đối soát" as Job
-actor "Quản trị viên" as Admin
-rectangle "Nạp credit" {
-  usecase "UC-TOPUP-03\nXem bảng giá" as Pricing
-  usecase "UC-TOPUP-04\nXem khoản thanh toán\nvà điều khoản" as History
-  usecase "UC-TOPUP-05\nXem khoản cần kiểm tra" as Review
-  usecase "UC-TOPUP-01\nNạp credit" as Topup
-  usecase "UC-TOPUP-02\nTrả lời tại cổng thử" as Answer
-  usecase "Xem kết quả" as Result
-  usecase "Cộng credit một lần" as Credit
+actor "Người vận hành\nmôi trường dev" as Operator
+rectangle "Nạp credit bằng VietQR mô phỏng" {
+  usecase "UC-TOPUP-01\nXem ba gói và mở đơn nạp" as Open
+  usecase "UC-TOPUP-02\nTiếp tục đơn đang mở\nhoặc thay bằng đơn mới" as Replace
+  usecase "UC-TOPUP-03\nXem mã VietQR và chờ thanh toán" as Pay
+  usecase "UC-TOPUP-04\nMô phỏng thông báo ngân hàng" as Simulate
+  usecase "UC-TOPUP-05\nXem credit đã vào ví" as Credited
+  usecase "UC-TOPUP-06\nXem đơn trong lịch sử thanh toán" as History
+  usecase "UC-TOPUP-07\nBật mô phỏng (dev)" as Switch
 }
-Member -- Topup
-Member -- Answer
-Member -- Pricing
+Member -- Open
+Member -- Replace
+Member -- Pay
+Member -- Simulate
+Member -- Credited
 Member -- History
-Admin -- Review
-Pricing ..> Topup : <<extend>>
-Job -- Credit
-Topup ..> Answer : <<include>>
-Topup ..> Result : <<include>>
-Answer ..> Credit : <<include>>
+Operator -- Switch
+Replace ..> Open : <<extend>>
 @enduml

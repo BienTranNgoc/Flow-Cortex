@@ -4,7 +4,7 @@
 
 ALTER TABLE credit_ledger DROP CONSTRAINT credit_ledger_kind_check;
 ALTER TABLE credit_ledger ADD CONSTRAINT credit_ledger_kind_check
-    CHECK (kind IN ('grant', 'debit', 'refund', 'adjustment'));
+    CHECK (kind IN ('grant', 'debit', 'refund', 'topup', 'adjustment'));
 ALTER TABLE credit_ledger DROP CONSTRAINT credit_ledger_amount_check;
 ALTER TABLE credit_ledger ADD CONSTRAINT credit_ledger_amount_check
     CHECK (amount > 0 OR (kind = 'adjustment' AND amount < 0));

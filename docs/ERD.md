@@ -799,7 +799,7 @@ erDiagram
     uuid run_id "NULL cho các debit không thuộc workflow run"
     uuid run_step_id "NULL cho các debit không thuộc workflow step"
     smallint attempt "DEFAULT 1, CHECK >= 1"
-    varchar kind "grant | debit | refund | adjustment | purchase | reversal"
+    varchar kind "grant | debit | refund | topup | adjustment | purchase | reversal"
     bigint amount "CHECK > 0; adjustment có dấu, âm là trừ; reversal luôn âm"
     varchar source_kind "NULL cho workflow cũ; vd teammate_turn — partial INDEX với created_at"
     uuid source_id "nguồn phát sinh ngoài workflow (vd turn_id), no FK"
@@ -845,7 +845,9 @@ erDiagram
 Bản ghi này, số dư của `credit_wallet` và dòng `adjustment` trong `credit_ledger` được ghi trong một giao dịch. Xem
 [Sổ credit và điều chỉnh credit](features/credits/README.md).
 
-## Nạp credit (`V2026.12.23.610` – `V2026.12.23.612`)
+## Nạp credit qua cổng thanh toán thử (`V2026.12.23.610` – `V2026.12.23.612`)
+
+Đơn VietQR ở mục sau không có dòng nào trong ba bảng này.
 
 ```mermaid
 erDiagram
@@ -889,7 +891,58 @@ erDiagram
 ```
 
 Mỗi thanh toán có tối đa một dòng `purchase` và một dòng `reversal` trong `credit_ledger` nhờ chỉ mục duy nhất trên
-`(source_id, kind)`. Dòng sổ cái và số dư ví được ghi trong một giao dịch. Xem [Nạp credit](features/credit-topup/README.md).
+`(source_id, kind)`. Dòng sổ cái và số dư ví được ghi trong một giao dịch. Xem [Nạp credit](features/credit-topup/README.md#nạp-credit-qua-cổng-thanh-toán-thử).
+
+## Nạp credit bằng VietQR mô phỏng (`V2026.12.23.050`)
+
+Sơ đồ chỉ liệt kê các cột liên quan đến đơn nạp; các bảng thanh toán còn nhiều cột khác. Ba bảng không có khóa ngoại
+tới module khác.
+
+```mermaid
+erDiagram
+  payment_transaction ||--o{ payment_webhook_event : "transaction_id (NULL khi không khớp đơn)"
+  payment_transaction ||--o| credit_ledger : "source_id khi kind = topup (no FK)"
+
+  payment_transaction {
+    uuid id PK
+    uuid user_id "no FK"
+    text kind "plan_purchase | topup"
+    text item_ref "topup:ID_goi cho đơn nạp"
+    bigint amount_vnd "CHECK > 0"
+    text provider "vietqr là mô phỏng"
+    text status
+    bigint credits "NULL; CHECK > 0; bắt buộc khi provider = vietqr"
+    text transfer_code UK "NULL; 8-19 chữ hoa và số; bắt buộc khi provider = vietqr"
+    timestamptz expires_at "NULL; bắt buộc khi provider = vietqr"
+    timestamptz provider_status_at
+    timestamptz succeeded_at
+  }
+  payment_webhook_event {
+    uuid id PK
+    text provider
+    text provider_request_id "mã giao dịch ngân hàng"
+    text disposition "accepted | rejected"
+    uuid transaction_id "index idx_payment_webhook_event_transaction khi NOT NULL"
+    bytea raw_payload
+  }
+  credit_ledger {
+    uuid id PK
+    uuid user_id
+    varchar kind "topup"
+    bigint amount
+    varchar source_kind "payment"
+    uuid source_id "payment_transaction.id"
+  }
+```
+
+- `uq_payment_transaction_vietqr_open` — chỉ mục duy nhất `(user_id) WHERE provider = 'vietqr' AND status = 'pending'`:
+  mỗi thành viên một đơn mở.
+- `uq_payment_transaction_transfer_code` — mã chuyển khoản không trùng.
+- `uq_credit_ledger_topup_source` — chỉ mục duy nhất `(source_id) WHERE kind = 'topup'`: một đơn chỉ được cộng credit
+  một lần.
+
+Migration cũng thêm ba gói vào `topup_package` và đặt `active = false` cho tám gói cũ. Phần đầu tệp migration ghi cách
+hoàn tác.
 
 ## Teammate core (`V2026.12.12.200`)
 

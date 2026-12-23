@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
 @AutoConfigureTestRestTemplate
 class TopupCheckoutSwitchedOffIT extends AbstractWorkflowHttpIT {
 
-    private static final String PACKAGE = "a1000000-0000-4000-8000-000000000001";
+    private static final String PACKAGE = "a1000000-0000-4000-8000-000000000009";
 
     @Autowired
     private JdbcTemplate jdbc;

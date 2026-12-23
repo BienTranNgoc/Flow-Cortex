@@ -12,10 +12,10 @@ Cả hai phần cần `FLOWCORTEX_CREDITS_ENABLED=true`. Khi cờ tắt (mặc �
 | `CHARGE` | `debit` | âm |
 | `REFUND` | `refund` | dương |
 | `ADJUSTMENT` | `adjustment` | có dấu: âm là trừ |
-| `PURCHASE` | `purchase` | dương |
+| `PURCHASE` | `purchase`, `topup` | dương |
 | `REVERSAL` | `reversal` | âm |
 
-"Credit đã cấp" bằng tổng `grant`, `adjustment`, `purchase` và `reversal`, nên số đã dùng (`granted − balance`) không đổi khi quản trị viên điều chỉnh hoặc khi thành viên [nạp credit](../credit-topup/README.md). Tổng chi tiêu và phí của lượt chạy chỉ đọc `debit` và `refund`.
+"Credit đã cấp" bằng tổng `grant`, `adjustment`, `purchase`, `topup` và `reversal`, nên số đã dùng (`granted − balance`) không đổi khi quản trị viên điều chỉnh hoặc khi thành viên [nạp credit](../credit-topup/README.md). Tổng chi tiêu và phí của lượt chạy chỉ đọc `debit` và `refund`.
 
 ## UC-CREDIT-01 — Xem sổ credit của mình
 
