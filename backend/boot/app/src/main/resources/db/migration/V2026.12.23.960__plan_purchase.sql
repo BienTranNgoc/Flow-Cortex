@@ -21,7 +21,7 @@
 --   ALTER TABLE payment_review DROP CONSTRAINT payment_review_reason_check;
 --   ALTER TABLE payment_review ADD CONSTRAINT payment_review_reason_check
 --       CHECK (reason IN ('paid_after_close', 'partial_refund', 'refund_before_payment'));
---   DELETE FROM flyway_schema_history WHERE version = '2026.12.23.730';
+--   DELETE FROM flyway_schema_history WHERE version = '2026.12.23.960';
 --   COMMIT;
 
 -- One row per paid period. The running one has started, has not ended and was not ended early.

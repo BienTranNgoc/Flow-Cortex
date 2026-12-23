@@ -980,7 +980,7 @@ Giá khuyến mãi không nhỏ hơn giá niêm yết thì bị bỏ qua khi đ�
 `slug`. Migration cũng cho ngừng bốn giá tháng cũ (không xóa), thêm bốn giá mới, đổi nội dung bốn gói, đánh dấu gói
 Nâng cao là phổ biến và nạp đợt «Holiday Sale» (`hs2026`) cho ba gói trả phí.
 
-## Mua và nâng cấp gói tháng (`V2026.12.23.730`)
+## Mua và nâng cấp gói tháng (`V2026.12.23.960`)
 
 ```mermaid
 erDiagram
