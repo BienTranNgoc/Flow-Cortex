@@ -15,6 +15,8 @@ public class CommunityConfig {
     public static final String VISITOR_READ = "community-visitor-read";
     static final String POST = "community-post";
     static final String REPLY = "community-reply";
+    static final String REPORT = "community-report";
+    private static final int REPORTS_PER_HOUR = 10;
 
     @Bean
     RateLimitDefinition communityFollowLimit(CommunityProperties properties) {
@@ -34,5 +36,10 @@ public class CommunityConfig {
     @Bean
     RateLimitDefinition communityReplyLimit(CommunityProperties properties) {
         return new RateLimitDefinition(REPLY, properties.repliesPerHour(), Duration.ofHours(1));
+    }
+
+    @Bean
+    RateLimitDefinition communityReportLimit() {
+        return new RateLimitDefinition(REPORT, REPORTS_PER_HOUR, Duration.ofHours(1));
     }
 }

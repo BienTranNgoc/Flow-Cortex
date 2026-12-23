@@ -15,6 +15,7 @@ import { AuditLogPage } from './features/audit/AuditLogPage';
 import { ChatLogPage } from './features/chat/ChatLogPage';
 import { ChatSettingsPage } from './features/chat/ChatSettingsPage';
 import { ChatUsagePage } from './features/chat/ChatUsagePage';
+import { CommunityReportsPage } from './features/communityReports/CommunityReportsPage';
 import { DocumentEditorPage } from './features/content/DocumentEditorPage';
 import { DocumentsPage } from './features/content/DocumentsPage';
 import { MediaLibraryPage } from './features/content/MediaLibraryPage';
@@ -55,6 +56,7 @@ const PAGES: Record<string, ReactElement> = {
   '/workflows': <WorkflowsPage />,
   '/runs': <RunsPage />,
   '/workflow-reports': <WorkflowReportsPage />,
+  '/community-reports': <CommunityReportsPage />,
   '/users': <UsersPage />,
   '/credits': <CreditsPage />,
   '/providers': <ProvidersPage />,

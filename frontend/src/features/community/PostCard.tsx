@@ -9,6 +9,7 @@ import { failureMessage } from '../auth/useAuth';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
 import { MemberAvatar } from './MemberAvatar';
 import { MAX_POST } from './PostComposer';
+import { ReportContentButton } from './ReportContentButton';
 import { refusalCode } from './useCommunity';
 import { useDeletePost, useEditPost, useSetLiked, useSetSaved } from './usePosts';
 
@@ -190,6 +191,7 @@ function PostActions({ post, standalone }: Readonly<{ post: CommunityPost; stand
           <LinkSimple size={20} aria-hidden="true" />
           {t('community.post.share')}
         </button>
+        {!post.own && <ReportContentButton postId={post.id} authorName={post.author.name} />}
       </div>
       {shared && (
         <p role="status" className="community-list__meta">

@@ -3308,6 +3308,30 @@ export interface NewCommunityPost {
   workflowId?: string;
 }
 
+/**
+ * @pattern spam|harmful|scam|inappropriate|other
+ */
+export type CommunityReportRequestReason =
+  (typeof CommunityReportRequestReason)[keyof typeof CommunityReportRequestReason];
+
+export const CommunityReportRequestReason = {
+  spam: 'spam',
+  harmful: 'harmful',
+  scam: 'scam',
+  inappropriate: 'inappropriate',
+  other: 'other',
+} as const;
+
+export interface CommunityReportRequest {
+  /** @pattern spam|harmful|scam|inappropriate|other */
+  reason: CommunityReportRequestReason;
+  /**
+   * @minLength 0
+   * @maxLength 1000
+   */
+  details?: string;
+}
+
 export interface CommunityReplyText {
   /**
    * @minLength 0
@@ -7832,6 +7856,40 @@ export interface ContentDocumentRevision {
   createdAt: string;
 }
 
+export interface CommunityReportReason {
+  reason: string;
+  count: number;
+}
+
+export type CommunityReportRowKind =
+  (typeof CommunityReportRowKind)[keyof typeof CommunityReportRowKind];
+
+export const CommunityReportRowKind = {
+  post: 'post',
+  reply: 'reply',
+} as const;
+
+export interface CommunityReportRow {
+  id: string;
+  kind: CommunityReportRowKind;
+  authorName: string;
+  authorUsername: string;
+  body: string;
+  images: CommunityPostImage[];
+  hidden: boolean;
+  openReports: number;
+  reasons: CommunityReportReason[];
+  notes: string[];
+  lastReportedAt: string;
+}
+
+export interface PageViewCommunityReportRow {
+  items: CommunityReportRow[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface ChatUsageTally {
   turns: number;
   partialTurns: number;
@@ -9623,6 +9681,23 @@ export type ListContentDocumentRevisionsParams = {
    * @maximum 100
    */
   size?: number;
+};
+
+export type ListCommunityReportsParams = {
+  /**
+   * @minimum 0
+   * @maximum 21474836
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  size?: number;
+  /**
+   * @pattern open|handled
+   */
+  status?: string;
 };
 
 export type GetAdminChatUsageParams = {
@@ -20093,6 +20168,74 @@ export const createCommunityPost = async (
   });
 };
 
+export type reportCommunityPostResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type reportCommunityPostResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type reportCommunityPostResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reportCommunityPostResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reportCommunityPostResponseSuccess = reportCommunityPostResponse204 & {
+  headers: Headers;
+};
+export type reportCommunityPostResponseError = (
+  reportCommunityPostResponse403 | reportCommunityPostResponse404 | reportCommunityPostResponse429
+) & {
+  headers: Headers;
+};
+
+export type reportCommunityPostResponse =
+  reportCommunityPostResponseSuccess | reportCommunityPostResponseError;
+
+export const getReportCommunityPostUrl = (postId: string) => {
+  return `/api/v1/community/posts/${postId}/report`;
+};
+
+export const reportCommunityPost = async (
+  postId: string,
+  communityReportRequest: CommunityReportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportCommunityPostResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reportCommunityPostResponse>(getReportCommunityPostUrl(postId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(communityReportRequest),
+  });
+};
+
 export type listCommunityRepliesResponse200 = {
   data: CommunityReplyPage;
   status: 200;
@@ -20190,6 +20333,77 @@ export const createCommunityReply = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(communityReplyText),
+  });
+};
+
+export type reportCommunityReplyResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type reportCommunityReplyResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type reportCommunityReplyResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type reportCommunityReplyResponse429 = {
+  data: ProblemDetail;
+  status: 429;
+};
+
+export type reportCommunityReplyResponseSuccess = reportCommunityReplyResponse204 & {
+  headers: Headers;
+};
+export type reportCommunityReplyResponseError = (
+  | reportCommunityReplyResponse403
+  | reportCommunityReplyResponse404
+  | reportCommunityReplyResponse429
+) & {
+  headers: Headers;
+};
+
+export type reportCommunityReplyResponse =
+  reportCommunityReplyResponseSuccess | reportCommunityReplyResponseError;
+
+export const getReportCommunityReplyUrl = (postId: string, replyId: string) => {
+  return `/api/v1/community/posts/${postId}/replies/${replyId}/report`;
+};
+
+export const reportCommunityReply = async (
+  postId: string,
+  replyId: string,
+  communityReportRequest: CommunityReportRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<reportCommunityReplyResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<reportCommunityReplyResponse>(getReportCommunityReplyUrl(postId, replyId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(communityReportRequest),
   });
 };
 
@@ -24425,6 +24639,81 @@ export const publishContentDocument = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(publishContentDocumentRequest),
+  });
+};
+
+export type restoreCommunityContentResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type restoreCommunityContentResponseSuccess = restoreCommunityContentResponse204 & {
+  headers: Headers;
+};
+export type restoreCommunityContentResponse = restoreCommunityContentResponseSuccess;
+
+export const getRestoreCommunityContentUrl = (kind: string, id: string) => {
+  return `/api/v1/admin/community-reports/${kind}/${id}/restore`;
+};
+
+export const restoreCommunityContent = async (
+  kind: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<restoreCommunityContentResponse> => {
+  return customFetch<restoreCommunityContentResponse>(getRestoreCommunityContentUrl(kind, id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type hideCommunityContentResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type hideCommunityContentResponseSuccess = hideCommunityContentResponse204 & {
+  headers: Headers;
+};
+export type hideCommunityContentResponse = hideCommunityContentResponseSuccess;
+
+export const getHideCommunityContentUrl = (kind: string, id: string) => {
+  return `/api/v1/admin/community-reports/${kind}/${id}/hide`;
+};
+
+export const hideCommunityContent = async (
+  kind: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<hideCommunityContentResponse> => {
+  return customFetch<hideCommunityContentResponse>(getHideCommunityContentUrl(kind, id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export type dismissCommunityReportsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type dismissCommunityReportsResponseSuccess = dismissCommunityReportsResponse204 & {
+  headers: Headers;
+};
+export type dismissCommunityReportsResponse = dismissCommunityReportsResponseSuccess;
+
+export const getDismissCommunityReportsUrl = (kind: string, id: string) => {
+  return `/api/v1/admin/community-reports/${kind}/${id}/dismiss`;
+};
+
+export const dismissCommunityReports = async (
+  kind: string,
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<dismissCommunityReportsResponse> => {
+  return customFetch<dismissCommunityReportsResponse>(getDismissCommunityReportsUrl(kind, id), {
+    ...options,
+    method: 'POST',
   });
 };
 
@@ -33850,6 +34139,42 @@ export const getContentDocumentRevision = async (
       method: 'GET',
     },
   );
+};
+
+export type listCommunityReportsResponse200 = {
+  data: PageViewCommunityReportRow;
+  status: 200;
+};
+
+export type listCommunityReportsResponseSuccess = listCommunityReportsResponse200 & {
+  headers: Headers;
+};
+export type listCommunityReportsResponse = listCommunityReportsResponseSuccess;
+
+export const getListCommunityReportsUrl = (params?: ListCommunityReportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/admin/community-reports?${stringifiedParams}`
+    : `/api/v1/admin/community-reports`;
+};
+
+export const listCommunityReports = async (
+  params?: ListCommunityReportsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listCommunityReportsResponse> => {
+  return customFetch<listCommunityReportsResponse>(getListCommunityReportsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type getAdminChatUsageResponse200 = {

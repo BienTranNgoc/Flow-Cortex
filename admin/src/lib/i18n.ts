@@ -4,6 +4,7 @@ import enAudit from '../locales/en/audit.json';
 import enAuth from '../locales/en/auth.json';
 import enChat from '../locales/en/chat.json';
 import enCommon from '../locales/en/common.json';
+import enCommunityReports from '../locales/en/communityReports.json';
 import enContent from '../locales/en/content.json';
 import enCredits from '../locales/en/credits.json';
 import enDashboard from '../locales/en/dashboard.json';
@@ -29,6 +30,7 @@ import viAudit from '../locales/vi/audit.json';
 import viAuth from '../locales/vi/auth.json';
 import viChat from '../locales/vi/chat.json';
 import viCommon from '../locales/vi/common.json';
+import viCommunityReports from '../locales/vi/communityReports.json';
 import viContent from '../locales/vi/content.json';
 import viCredits from '../locales/vi/credits.json';
 import viDashboard from '../locales/vi/dashboard.json';
@@ -65,6 +67,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     runs: viRuns,
     workflows: viWorkflows,
     workflowReports: viWorkflowReports,
+    communityReports: viCommunityReports,
     mediaJobs: viMediaJobs,
     credits: viCredits,
     dashboard: viDashboard,
@@ -92,6 +95,7 @@ const { i18n, activeLocale, setLocale } = createAppI18n({
     runs: enRuns,
     workflows: enWorkflows,
     workflowReports: enWorkflowReports,
+    communityReports: enCommunityReports,
     mediaJobs: enMediaJobs,
     credits: enCredits,
     dashboard: enDashboard,
