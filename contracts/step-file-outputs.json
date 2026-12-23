@@ -6,6 +6,7 @@
     "caption_burn": ["preview.png", "video.mp4"],
     "clean_overlay": ["clean.png"],
     "compose_dub": ["video.mp4"],
+    "compose_sales_dub": ["dubbed.mp4"],
     "concat_video": ["video.mp4"],
     "contact_sheet": ["sheet.jpg"],
     "derive": ["derive.mp4"],
@@ -35,6 +36,7 @@
     "render_video": ["manifest.json", "video.mp4"],
     "separate_audio": ["no_vocals.m4a", "vocals.m4a"],
     "still": ["still.mp4"],
+    "transcribe": [],
     "translate": [],
     "tts": ["voice-manifest.json", "voice.wav"]
   }

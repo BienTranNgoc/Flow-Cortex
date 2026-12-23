@@ -979,6 +979,8 @@ flowcortex:
       concat_video: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:15m}
       caption_burn: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:15m}
       clean_overlay: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:10m}
+      transcribe: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE:5m}
+      compose_sales_dub: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:10m}
     # The broker's per-delivery ack deadline; must outlast every max run time.
     consumer-timeout: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:20m}
     # The provider runtime runs on the same ack deadline, so its ceilings are checked against

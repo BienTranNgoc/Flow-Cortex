@@ -105,6 +105,47 @@
       "source" : true,
       "remoteSourcesOnly" : false
     },
+    "compose_sales_dub" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video" ],
+        "runUpload" : true
+      }, {
+        "key" : "music",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      }, {
+        "key" : "manifest",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "json" ],
+        "runUpload" : false
+      }, {
+        "key" : "voice",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ {
+        "name" : "dubbed.mp4",
+        "kind" : "video"
+      } ],
+      "source" : true,
+      "remoteSourcesOnly" : false
+    },
     "concat_video" : {
       "inputs" : [ {
         "key" : "clip",
@@ -548,6 +589,28 @@
       } ],
       "source" : true,
       "remoteSourcesOnly" : true
+    },
+    "transcribe" : {
+      "inputs" : [ {
+        "key" : "media",
+        "numbered" : false,
+        "min" : 0,
+        "max" : 1,
+        "required" : false,
+        "kinds" : [ "video" ],
+        "runUpload" : true
+      }, {
+        "key" : "audio",
+        "numbered" : false,
+        "min" : 1,
+        "max" : 1,
+        "required" : true,
+        "kinds" : [ "audio" ],
+        "runUpload" : false
+      } ],
+      "outputs" : [ ],
+      "source" : true,
+      "remoteSourcesOnly" : false
     },
     "translate" : {
       "inputs" : [ ],

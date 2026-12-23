@@ -32,7 +32,9 @@ public record MediaError(@NotNull Code code, @NotNull String message, @NotNull B
         COMPOSE_FAILED("compose_failed"),
         AUDIO_MIX_FAILED("audio_mix_failed"),
         VIDEO_CONCAT_FAILED("video_concat_failed"),
-        TOO_MANY_SEGMENTS_DROPPED("too_many_segments_dropped");
+        TOO_MANY_SEGMENTS_DROPPED("too_many_segments_dropped"),
+        NO_SPEECH_DETECTED("no_speech_detected"),
+        VOICE_ALIGNMENT_FAILED("voice_alignment_failed");
 
         private final String value;
 

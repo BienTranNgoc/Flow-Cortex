@@ -667,6 +667,84 @@
       } ],
       "pinRequired" : false
     },
+    "compose_sales_dub" : {
+      "declared" : true,
+      "closed" : false,
+      "fields" : [ {
+        "key" : "label",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 64,
+        "maxItems" : null,
+        "default" : "Lồng tiếng AI",
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "outputInputs",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : false,
+        "fields" : [ {
+          "key" : "stepOrder",
+          "kind" : "integer",
+          "required" : true,
+          "choices" : null,
+          "min" : 1,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "outputName",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "inputKey",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "optional",
+          "kind" : "boolean",
+          "required" : false,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      } ],
+      "pinRequired" : false
+    },
     "concat_video" : {
       "declared" : true,
       "closed" : false,
@@ -2912,6 +2990,84 @@
         "maxLength" : null,
         "maxItems" : null,
         "default" : "zoom_in",
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "outputInputs",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : false,
+        "fields" : [ {
+          "key" : "stepOrder",
+          "kind" : "integer",
+          "required" : true,
+          "choices" : null,
+          "min" : 1,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "outputName",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "inputKey",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "optional",
+          "kind" : "boolean",
+          "required" : false,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      } ],
+      "pinRequired" : false
+    },
+    "transcribe" : {
+      "declared" : true,
+      "closed" : false,
+      "fields" : [ {
+        "key" : "language",
+        "kind" : "choice",
+        "required" : false,
+        "choices" : [ "zh" ],
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : "zh",
         "closed" : null,
         "fields" : [ ]
       }, {
