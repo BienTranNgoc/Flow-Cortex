@@ -483,15 +483,15 @@
     "remove": "Gỡ bỏ"
   },
   "price": {
-    "step_one": "Khoảng {{count}} tín dụng mỗi lượt",
-    "step_other": "Khoảng {{count}} tín dụng mỗi lượt",
+    "step_one": "Khoảng {{count}} Điểm mỗi lượt",
+    "step_other": "Khoảng {{count}} Điểm mỗi lượt",
     "tokenNote": "Tính theo token thực tế nên chi phí thật có thể khác.",
     "none": "Chưa có giá ước tính",
     "failed": "–",
-    "total_one": "Ước tính mỗi lượt chạy: khoảng {{count}} tín dụng",
-    "total_other": "Ước tính mỗi lượt chạy: khoảng {{count}} tín dụng",
-    "partial_one": "Ước tính mỗi lượt chạy: ít nhất {{credits}} tín dụng + {{count}} bước chưa rõ giá",
-    "partial_other": "Ước tính mỗi lượt chạy: ít nhất {{credits}} tín dụng + {{count}} bước chưa rõ giá"
+    "total_one": "Ước tính mỗi lượt chạy: khoảng {{count}} Điểm",
+    "total_other": "Ước tính mỗi lượt chạy: khoảng {{count}} Điểm",
+    "partial_one": "Ước tính mỗi lượt chạy: ít nhất {{credits}} Điểm + {{count}} bước chưa rõ giá",
+    "partial_other": "Ước tính mỗi lượt chạy: ít nhất {{credits}} Điểm + {{count}} bước chưa rõ giá"
   },
   "publish": {
     "publish": "Xuất bản",
@@ -502,8 +502,8 @@
     "publishTitle": "Xuất bản quy trình này?",
     "publishConfirm": "Xuất bản",
     "visibility": "Chế độ hiển thị: {{visibility}}",
-    "cost_one": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
-    "cost_other": "Mỗi lần chạy tốn khoảng {{count}} tín dụng",
+    "cost_one": "Mỗi lần chạy tốn khoảng {{count}} Điểm",
+    "cost_other": "Mỗi lần chạy tốn khoảng {{count}} Điểm",
     "unpublishTitle": "Hủy xuất bản quy trình này?",
     "unpublishMessage": "Thành viên sẽ không chạy được nữa. Các bước vẫn được giữ.",
     "unpublishConfirm": "Hủy xuất bản",

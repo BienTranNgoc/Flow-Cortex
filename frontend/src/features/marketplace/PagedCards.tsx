@@ -20,6 +20,7 @@ interface PagedCardsProps<T> {
   readonly empty: ReactNode;
   readonly viewMode?: CardsViewMode;
   readonly onViewModeChange?: (mode: CardsViewMode) => void;
+  readonly filter?: (item: T) => boolean;
 }
 
 /**
@@ -34,10 +35,12 @@ export function PagedCards<T>({
   empty,
   viewMode = 'grid',
   onViewModeChange,
+  filter,
 }: Readonly<PagedCardsProps<T>>) {
   const { t } = useTranslation();
   const titleId = useId();
-  const items = query.data?.items ?? [];
+  const rawItems = query.data?.items ?? [];
+  const items = filter ? rawItems.filter(filter) : rawItems;
   const failed = query.isError;
   const retry = () => {
     if (query.isFetchNextPageError) void query.fetchNextPage();

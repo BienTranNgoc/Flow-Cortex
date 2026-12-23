@@ -872,6 +872,9 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        # Build-time flag: a change needs a rebuild of the image.
+        VITE_OAUTH_ENABLED: ${VITE_OAUTH_ENABLED:-false}
     image: flow-cortex-frontend:local
     networks: [default, internal]
     ports:

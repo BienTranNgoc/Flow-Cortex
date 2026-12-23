@@ -179,7 +179,7 @@
   letter-spacing: 0.01em;
   text-shadow:
     0 0.18cqw 0 color-mix(in srgb, var(--auth-ocean) 70%, var(--auth-glass-dark)),
-    0 0 1.2cqw var(--teal-bright),
+    0 0 1.2cqw var(--primary-hover),
     0 0 2.6cqw color-mix(in srgb, var(--primary) 70%, transparent);
   -webkit-text-stroke: 0.08cqw color-mix(in srgb, var(--primary) 70%, transparent);
 }

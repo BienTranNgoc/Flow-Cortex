@@ -207,10 +207,12 @@ export function ItemsTab({
             </button>
           ))}
         </div>
-        <button type="button" className="drive-button drive-button--primary" onClick={openAdd}>
-          <Plus aria-hidden="true" />
-          {addLabel}
-        </button>
+        {items.length > 0 && (
+          <button type="button" className="drive-button drive-button--primary" onClick={openAdd}>
+            <Plus aria-hidden="true" />
+            {addLabel}
+          </button>
+        )}
       </div>
 
       <div

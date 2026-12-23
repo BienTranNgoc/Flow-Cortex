@@ -240,7 +240,12 @@ describe('showcase on a card', () => {
 
   it('prefers the cover, then a sample image, and falls back when the link is dead', () => {
     const cover = (showcase: ShowcaseResponse | undefined) => (
-      <CardCover showcase={showcase} fallback="/art.jpg" className="c" imageClassName="i" />
+      <CardCover
+        showcase={showcase}
+        fallback={<img src="/art.jpg" alt="" />}
+        className="c"
+        imageClassName="i"
+      />
     );
     const { container, rerender } = render(cover(FULL));
     const src = () => container.querySelector('img')?.getAttribute('src');

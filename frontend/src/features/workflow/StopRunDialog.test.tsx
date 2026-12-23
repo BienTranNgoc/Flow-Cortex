@@ -139,7 +139,7 @@ describe('StopRunDialog', () => {
       expect(dialog).toHaveTextContent(
         'Bước đang chạy sẽ được yêu cầu dừng ngay khi có thể. Các bước còn lại sẽ không chạy và không bị tính phí. Kết quả của các bước đã xong vẫn được giữ lại.',
       );
-      expect(dialog).toHaveTextContent('Đã tính cho lượt chạy này: 1.500 Credit');
+      expect(dialog).toHaveTextContent('Đã tính cho lượt chạy này: 1.500 Điểm');
       expect(screen.getByRole('button', { name: 'Tiếp tục chạy' })).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
     });
