@@ -44,7 +44,7 @@ DEFAULT_VIENEU_FEMALE_VOICE = "Trúc Ly"
 DEFAULT_VIENEU_MALE_VOICE = "Hải Đăng"
 DEFAULT_VIENEU_TIMEOUT_SECONDS = 60.0
 _MODEL = "vieneu-v3-turbo"
-_SPEED = "1.0"
+_SPEED = "+0%"
 _SOURCE = "VieNeu TTS"
 # The service is internal; never route it through an egress proxy from the environment.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -85,10 +85,15 @@ class VieneuSpeechAdapter:
     def speech_identity(self) -> SpeechIdentity:
         return SpeechIdentity(PROVIDER_VIENEU, self.config.female_voice, _SPEED, 24_000)
 
+    def speech_identity_for(self, request: SpeechRequest, abort: Abort) -> SpeechIdentity:
+        """The identity `generate_speech` answers with for this request (may fetch the voices)."""
+        voice = resolve_vieneu_voice(request, self.config, self._known_voices(abort))
+        return SpeechIdentity(PROVIDER_VIENEU, voice, _SPEED, 24_000)
+
     def generate_speech(self, request: SpeechRequest, abort: Abort) -> SpeechArtifact:
         if not request.script.strip():
             raise PermanentError("provider_request_failed", "speech script is blank")
-        voice = resolve_vieneu_voice(request, self.config, self._known_voices(abort))
+        voice = self.speech_identity_for(request, abort).voice
         abort.check()
         if request.mc_hook_script and request.product_close_script:
             mc_wav = self._segment(request.mc_hook_script.strip(), voice, abort, "MC hook")
