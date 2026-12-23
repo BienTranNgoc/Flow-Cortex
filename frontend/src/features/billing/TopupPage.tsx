@@ -9,8 +9,10 @@ import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { TickIcon, TierIcon } from './ShopIcons';
 import { TopupOpenDialog } from './TopupOpenDialog';
-import { bestValueId, safeReturnPath } from './topups';
+import { bestValueId, safeReturnPath, withReturn } from './topups';
+import { PLANS_PATH } from './plans';
 import { useOpenTopup } from './useOpenTopup';
+import { useRunningPlan } from './useRunningPlan';
 import { useTopupPackages, useTopupsAvailable } from './useTopups';
 import './billing.css';
 import './shop.css';
@@ -26,6 +28,10 @@ export function TopupPage() {
   const packages = useTopupPackages();
   const opener = useOpenTopup(returnTo);
   const off = (!features.isPending && !available) || opener.failure?.kind === 'off';
+  const running = useRunningPlan();
+  const loading = features.isPending || (available && running.isPending);
+  // Only a member on a paid plan can top up; an unread plan counts as none.
+  const locked = !off && !running.data?.plan;
   const back = (
     <Link to={returnTo ?? '/workflows'} className="action-link">
       {t('billing.topup.toWorkflow')}
@@ -39,8 +45,12 @@ export function TopupPage() {
     <div className="billing-page">
       <BillingHubHeader />
 
-      {(packages.isPending || features.isPending) && (
-        <div className="shop-grid shop-grid--packs" role="status" aria-label={t('billing.topup.loading')}>
+      {(packages.isPending || loading) && (
+        <div
+          className="shop-grid shop-grid--packs"
+          role="status"
+          aria-label={t('billing.topup.loading')}
+        >
           <Skeleton shape="card" count={3} />
         </div>
       )}
@@ -51,14 +61,40 @@ export function TopupPage() {
           action={{ label: t('billing.history.retry'), onClick: () => void packages.refetch() }}
         />
       )}
-      {packages.isSuccess && !features.isPending && rows.length === 0 && (
+      {packages.isSuccess && !loading && rows.length === 0 && (
         <div className="status-block status-block--empty">
           <p className="status-block__message">{t('billing.topup.empty')}</p>
           {back}
         </div>
       )}
-      {packages.isSuccess && !features.isPending && rows.length > 0 && (
+      {packages.isSuccess && !loading && rows.length > 0 && (
         <>
+          {locked && running.data && (
+            <div className="status-block status-block--empty shop-need">
+              <p className="status-block__message">
+                <strong>{t('billing.topup.need.title')}</strong>
+                {t('billing.topup.need.body')}
+              </p>
+              <Link
+                to={withReturn(PLANS_PATH, returnTo)}
+                className="cortex-btn cortex-btn--primary"
+              >
+                {t('billing.plans.upgradePlan')}
+              </Link>
+            </div>
+          )}
+          {locked && !running.data && (
+            <div className="topup-block">
+              <StatusBlock
+                kind="error"
+                message={t('billing.plans.running.loadError')}
+                action={{
+                  label: t('billing.history.retry'),
+                  onClick: () => void running.refetch(),
+                }}
+              />
+            </div>
+          )}
           <div className="shop-head">
             <h2>{t('billing.topup.heading')}</h2>
             <p>{t('billing.topup.subheading')}</p>
@@ -84,7 +120,8 @@ export function TopupPage() {
                 step={index + 1}
                 steps={rows.length}
                 best={pack.id === best}
-                busy={opener.busyPackageId === pack.id}
+                busy={opener.busyId === pack.id}
+                locked={locked}
                 onChoose={off ? undefined : () => opener.open(pack.id)}
               />
             ))}
@@ -103,6 +140,7 @@ function PackageCard({
   steps,
   best,
   busy,
+  locked,
   onChoose,
 }: Readonly<{
   pack: TopupPackageItem;
@@ -110,6 +148,7 @@ function PackageCard({
   steps: number;
   best: boolean;
   busy: boolean;
+  locked: boolean;
   onChoose: (() => void) | undefined;
 }>) {
   const { t } = useTranslation();
@@ -145,6 +184,7 @@ function PackageCard({
           type="button"
           className={`cortex-btn cortex-btn--${best ? 'primary' : 'secondary'}`}
           aria-busy={busy}
+          disabled={locked}
           onClick={onChoose}
         >
           {busy ? t('billing.topup.creating') : t('billing.topup.choose', { name })}

@@ -43,8 +43,13 @@ public class CreditAdjustmentRepository {
         MapSqlParameterSource params = params(adjustment);
         jdbc.update("INSERT INTO credit_wallet (user_id, balance) VALUES (:userId, 0) "
                 + "ON CONFLICT (user_id) DO NOTHING", params);
-        return jdbc.update("WITH moved AS (UPDATE credit_wallet SET balance = balance + :amount "
-                + "WHERE user_id = :userId AND balance + :amount >= 0 RETURNING user_id) "
+        // A removal takes plan credit first, as a charge does; an addition is outside the plan part.
+        return jdbc.update("WITH held AS (SELECT user_id, CASE WHEN :amount < 0 THEN LEAST(plan_balance, -:amount) "
+                + "ELSE 0 END AS plan_part FROM credit_wallet "
+                + "WHERE user_id = :userId AND balance + :amount >= 0 FOR UPDATE), "
+                + "moved AS (UPDATE credit_wallet w SET balance = w.balance + :amount, "
+                + "plan_balance = w.plan_balance - h.plan_part FROM held h WHERE w.user_id = h.user_id "
+                + "RETURNING w.user_id) "
                 + "INSERT INTO credit_ledger (id, user_id, kind, amount, created_at) "
                 + "SELECT :id, user_id, 'adjustment', :amount, :now FROM moved", params) == 1;
     }

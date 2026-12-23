@@ -8,7 +8,7 @@ import i18n from '../../lib/i18n';
 import { renderRoute, settled, stubApi, type Handler } from '../../test/fakeApi';
 import { stubMatchMedia } from '../../test/matchMedia';
 import { stubModalDialog } from '../../test/modalDialog';
-import { PLANS, planList, plans } from '../../test/planFixtures';
+import { PLANS, planList, plans, RUNNING, runningPlan } from '../../test/planFixtures';
 import { FEATURES, features } from '../../test/topupFixtures';
 import { saleStripClosedKey } from './plans';
 import { SaleStrip } from './SaleStrip';
@@ -71,6 +71,18 @@ describe('Upgrade in the header', () => {
 
     await userEvent.setup().click(link);
     expect(screen.getByText('plans page')).toBeInTheDocument();
+  });
+
+  it('is absent for a member on the highest plan', async () => {
+    const calls = api({ [RUNNING]: runningPlan('professional') });
+    const rendered = topbar();
+    await waitFor(() => expect(plansCalls(calls)).toHaveLength(1));
+    await waitFor(() =>
+      expect(calls.some((call) => call.path === '/api/v1/billing/plan')).toBe(true),
+    );
+    await settled(rendered.queryClient);
+
+    expect(screen.queryByRole('link', { name: /^Upgrade/ })).not.toBeInTheDocument();
   });
 
   it('is named in Vietnamese', async () => {
@@ -193,7 +205,9 @@ describe('Sale strip', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     reloaded.unmount();
 
-    api({ [PLANS]: plans(planList(true, { slug: 'tet2027', name: 'Tết', nameEn: 'Lunar New Year' })) });
+    api({
+      [PLANS]: plans(planList(true, { slug: 'tet2027', name: 'Tết', nameEn: 'Lunar New Year' })),
+    });
     strip();
     expect(await screen.findByRole('region', { name: 'Lunar New Year' })).toBeInTheDocument();
   });

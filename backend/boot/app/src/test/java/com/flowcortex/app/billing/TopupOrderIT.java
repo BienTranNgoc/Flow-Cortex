@@ -39,6 +39,8 @@ class TopupOrderIT extends AbstractTopupIT {
 
         assertThat(order.get("status").asString()).isEqualTo("pending");
         assertThat(order.get("packageId").asString()).isEqualTo(MEDIUM);
+        assertThat(order.get("kind").asString()).isEqualTo("topup");
+        assertThat(order.get("plan").isNull()).isTrue();
         assertThat(order.get("description").asString()).isEqualTo("Nạp 50.000 credit");
         assertThat(order.get("amount").asLong()).isEqualTo(300_000);
         assertThat(order.get("credits").asLong()).isEqualTo(50_000);
