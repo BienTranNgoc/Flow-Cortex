@@ -1,6 +1,6 @@
 # Hướng dẫn Triển khai Kho Việc làm & Gợi ý Việc làm cho Chức năng Check CV
 
-Tài liệu này mô tả cách module `cvcheck` lấy tin tuyển dụng từ hai nguồn có API key (**SerpAPI** — Google Jobs Việt Nam và **JSearch** trên RapidAPI), lưu vào PostgreSQL theo từng vị trí (`role_key`), **làm mới mỗi 7 ngày** bằng `ClusterJob`, và **gợi ý việc làm theo CV** bằng Gemini.
+Tài liệu này mô tả cách module `cvcheck` lấy tin tuyển dụng từ hai nguồn có API key (**SerpAPI** — Google Jobs Việt Nam và **JSearch** trên RapidAPI), lưu vào PostgreSQL theo từng vị trí (`role_key`), **làm mới mỗi 7 ngày** bằng `ClusterJob`, và **gợi ý việc làm theo CV** bằng mô hình AI (mặc định là Ollama cục bộ, không cần khóa).
 
 ---
 
@@ -9,7 +9,7 @@ Tài liệu này mô tả cách module `cvcheck` lấy tin tuyển dụng từ h
 Hệ thống tách làm **2 luồng**:
 
 1. **Luồng đồng bộ (theo vị trí):** tin tuyển dụng được nạp vào bảng `cv_job_postings` theo `role_key` (tên vị trí đã chuẩn hóa). Có hai đường nạp: (a) theo yêu cầu, khi một vị trí chưa có tin còn mới trong 7 ngày thì request đầu tiên gọi nhà cung cấp rồi lưu lại; (b) `ClusterJob` mỗi 7 ngày làm mới tối đa 12 vị trí được dùng gần đây nhất rồi dọn tin cũ.
-2. **Luồng gợi ý (theo từng CV):** `POST /api/v1/cv-check/jobs` đọc danh sách tin của vị trí, chấm điểm sơ bộ trong Java chọn Top 15, gửi cho Gemini (slot `cv-rank`) chọn Top 5–6 kèm `% phù hợp` và tóm tắt. **Mọi phần cá nhân hóa (điểm, kỹ năng khớp, tóm tắt, link tìm nhanh) được tính lại cho từng request**; chỉ danh sách tin của vị trí là dữ liệu dùng chung.
+2. **Luồng gợi ý (theo từng CV):** `POST /api/v1/cv-check/jobs` đọc danh sách tin của vị trí, chấm điểm sơ bộ trong Java chọn Top 15, gửi cho mô hình AI (slot `cv-rank`) chọn Top 5–6 kèm `% phù hợp` và tóm tắt. **Mọi phần cá nhân hóa (điểm, kỹ năng khớp, tóm tắt, link tìm nhanh) được tính lại cho từng request**; chỉ danh sách tin của vị trí là dữ liệu dùng chung.
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
         FE["CvCheckPage\n(Tab Việc làm phù hợp)"] --> CTRL["POST /api/v1/cv-check/jobs"]
         CTRL --> SVC["CvJobRecommendationService"]
         SVC --> DB
-        SVC -- "Top 15 ứng viên\n(pre-ranking, mỗi request)" --> LLM["Gemini slot cv-rank\n(1 lần gọi, timeout 20s)"]
+        SVC -- "Top 15 ứng viên\n(pre-ranking, mỗi request)" --> LLM["LLM slot cv-rank\n(1 lần gọi, timeout 25s)"]
         LLM -- "Top 5-6 tin + % khớp + tóm tắt" --> FE
         SVC -- "Link tìm nhanh\nITviec / TopCV / LinkedIn / TopDev" --> FE
     end
@@ -84,7 +84,7 @@ flowcortex:
 | `infrastructure/JobFeedClient` | JDK `HttpClient` (đi qua proxy hệ thống), fetch từng nguồn độc lập, chia sẻ ngân sách thời gian. |
 | `infrastructure/CvJobPostingRepository` | `NamedParameterJdbcTemplate`: `upsertForRole`, `deleteStale`, `findFreshByRoleKey`, `lastSyncedAtForRole`, `findDistinctRoleKeys`. |
 | `application/CvJobFeedSyncJob` | `ClusterJob` `cvcheck.job-feed-sync`; khóa theo vị trí là một mảng 64 khóa cố định. |
-| `application/CvJobRecommendationService` | Pre-ranking, gọi Gemini, fallback. |
+| `application/CvJobRecommendationService` | Pre-ranking, gọi mô hình AI, fallback. |
 | `application/CvCheckMetering` | Công tắc, giới hạn theo phút/ngày, thu và hoàn credit. |
 
 ---
@@ -107,12 +107,12 @@ Khi không có API key nào, job chỉ dọn dẹp. Lịch chạy được lưu 
 
 1. **Danh sách tin của vị trí:** đọc từ cache bộ nhớ theo `role_key` (hết hạn lúc `lastSyncedAt + 7 ngày`) hoặc từ `cv_job_postings`; nếu vị trí chưa có tin còn mới, gọi `CvJobFeedSyncJob.fetchAndStoreForRole` một lần (có khóa theo vị trí nên các request cùng lúc chỉ gọi nhà cung cấp một lần trong một instance). **Cache chỉ giữ danh sách tin dùng chung, không giữ kết quả đã cá nhân hóa**, vì vậy hai thành viên cùng vị trí không bao giờ thấy dữ liệu suy ra từ CV của nhau.
 2. **Pre-ranking trong Java:** chấm điểm trùng khớp giữa `(primaryRole, seniority, topSkills, location)` với `(title, tags, description, location)` của tin, chọn **Top 15**.
-3. **Xếp hạng bằng Gemini:** gửi Top 15 cùng hồ sơ (đã che email, số điện thoại, link) vào slot `cv-rank` (`gemini-3.5-flash-lite`, **1 lần gọi, timeout 20 giây**). Gemini chọn Top 5–6 theo `index`, chấm `matchScore`, lọc `matchedSkills`, viết `summary`.
-4. **Fallback:** nếu Gemini lỗi, trả Top 6 theo pre-ranking kèm 4 link tìm nhanh (ITviec, TopCV, LinkedIn, TopDev).
+3. **Xếp hạng bằng AI:** gửi Top 15 cùng hồ sơ (đã che email, số điện thoại, link) vào slot `cv-rank` (model đặt ở `FLOWCORTEX_CV_RANK_MODEL`, mặc định là Ollama cục bộ, **1 lần gọi, timeout 25 giây**). Mô hình chọn Top 5–6 theo `index`, chấm `matchScore`, lọc `matchedSkills`, viết `summary`.
+4. **Fallback:** nếu mô hình lỗi hoặc quá giờ, trả Top 6 theo pre-ranking kèm 4 link tìm nhanh (ITviec, TopCV, LinkedIn, TopDev).
 
 Chờ khóa bị chặn trên: nếu khóa đang do một lần tìm tin khác giữ quá 30 giây, request bỏ chờ và trả các tin đã lưu (có thể rỗng) mà không gọi nhà cung cấp.
 
-**Ngân sách thời gian của `/jobs`:** chờ khóa tối đa 30 giây + tìm tin tối đa 30 giây + xếp hạng tối đa 20 giây, tức tối đa khoảng 80 giây, dưới `proxy_read_timeout 150s` của nginx.
+**Ngân sách thời gian của `/jobs`:** embedding hồ sơ tối đa 10 giây (`FLOWCORTEX_EMBEDDING_TIMEOUT`) + chờ khóa tối đa 30 giây + tìm tin tối đa 30 giây + embedding tin mới tối đa 10 giây (`FLOWCORTEX_CVCHECK_EMBED_BUDGET`) cộng một lô bắt đầu sát hạn 10 giây + xếp hạng tối đa 25 giây, tức tối đa khoảng 115 giây, dưới 2 phút của bước `recommend_jobs` và `proxy_read_timeout 150s` của nginx.
 
 ---
 

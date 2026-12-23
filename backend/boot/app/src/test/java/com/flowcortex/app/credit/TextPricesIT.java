@@ -211,6 +211,20 @@ class TextPricesIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void theDefaultOllamaModelIsFreeAndShipsEnabledAtTheStandardTier() {
+        OllamaTextSeed.reseed(jdbc);
+        TextModel shipped = new TextModel("ollama", OllamaTextSeed.DEFAULT_MODEL_KEY);
+
+        assertThat(creditAccounts.estimateLines(TextCall.lines(shipped, 1_000_000, 1_000_000))).isZero();
+        Map<String, Object> row = jdbc.queryForMap("SELECT provider_key, mode, enabled, not_implemented, tier"
+                + " FROM model_catalog WHERE capability = 'llm.text' AND model_key = ?",
+                OllamaTextSeed.DEFAULT_MODEL_KEY);
+        assertThat(row).containsEntry("provider_key", "ollama").containsEntry("mode", "text")
+                .containsEntry("enabled", true).containsEntry("not_implemented", false)
+                .containsEntry("tier", "standard");
+    }
+
+    @Test
     void aFirstPriceOpensARowFromNow() {
         TextPrice price = textPrices.change(FLASH, TextDirection.IN, new BigDecimal("2"), BigDecimal.ZERO);
 

@@ -6,6 +6,7 @@ import static com.flowcortex.app.chat.ChatTestConfig.StubChatClient.text;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.flowcortex.app.llm.OllamaTextSeed;
 import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.user.api.UserView;
@@ -141,7 +142,8 @@ class ChatChainIT extends ChatItSupport {
         assertThat(read.getBody()).containsEntry("models", List.of(FLASH, LITE))
                 .containsEntry("defaultModel", "gemini-3.5-flash");
         assertThat((List<Map<String, Object>>) read.getBody().get("candidates"))
-                .extracting(candidate -> candidate.get("modelKey")).containsExactly(LITE, FLASH);
+                .extracting(candidate -> candidate.get("modelKey")).containsExactly(LITE, FLASH,
+                        OllamaTextSeed.DEFAULT_MODEL_KEY);
         assertThat(cleared.getBody()).containsEntry("models", List.of());
         List<Map<String, Object>> audit = jdbcTemplate.queryForList("SELECT resource_id, status, "
                 + "change_summary::text AS summary FROM admin_audit_event WHERE actor_user_id = ? "

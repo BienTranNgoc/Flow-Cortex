@@ -197,8 +197,81 @@ class OllamaChatStreamTest {
                 .contains("Answer in Vietnamese.");
         assertThat(body.path("messages").path(1).path("role").asString()).isEqualTo("user");
         assertThat(body.path("messages").path(1).path("content").asString()).isEqualTo("Hello");
-        assertThat(requestBodies.get(0).toLowerCase()).doesNotContain("think").doesNotContain("reasoning");
+        assertThat(body.path("reasoning_effort").asString()).isEqualTo("none");
+        assertThat(requestBodies.get(0).toLowerCase()).doesNotContain("think");
         assertThat(body.has("tools")).isFalse();
+    }
+
+    @Test
+    void aHistoryThatDoesNotFitTheWindowGoesOutWithoutItsOldestTurns() throws Exception {
+        handler = (call, out) -> {
+            event(out, textChunk("ok"));
+            event(out, finishChunk("stop"));
+            done(out);
+        };
+
+        // Without the first turn the rest would fit, but it would start with an answer.
+        LlmChatOutcome outcome = client().stream(request("You are Nodi.", "vi",
+                List.of(new LlmTurn.User("1".repeat(9_000)), new LlmTurn.Model("2".repeat(9_000)),
+                        new LlmTurn.User("Second"), new LlmTurn.Model("Answer"), new LlmTurn.User("Last")),
+                List.of()), new Recorder());
+
+        assertThat(outcome).isInstanceOf(LlmChatOutcome.Finished.class);
+        assertThat(requestBodies).hasSize(1);
+        JsonNode messages = JSON.readTree(requestBodies.get(0)).path("messages");
+        assertThat(messages.valueStream().map(message -> message.path("role").asString()))
+                .containsExactly("system", "user", "assistant", "user");
+        assertThat(messages.path(0).path("content").asString()).contains("You are Nodi.");
+        assertThat(messages.path(1).path("content").asString()).isEqualTo("Second");
+        assertThat(messages.path(3).path("content").asString()).isEqualTo("Last");
+    }
+
+    @Test
+    void aShortenedHistoryKeepsTheCallAndResultOfTheRunningRound() throws Exception {
+        handler = (call, out) -> {
+            event(out, textChunk("ok"));
+            event(out, finishChunk("stop"));
+            done(out);
+        };
+
+        client().stream(toolRequest(List.of(new LlmTurn.User("1".repeat(9_000)),
+                new LlmTurn.FunctionCall("find_workflows", "{\"q\":\"old\"}", "call_old"),
+                new LlmTurn.FunctionResult("find_workflows", "{\"workflows\":[]}"),
+                new LlmTurn.Model("Nothing found."), new LlmTurn.User("Last"),
+                new LlmTurn.FunctionCall("find_workflows", "{\"q\":\"new\"}", "call_new"),
+                new LlmTurn.FunctionResult("find_workflows", "2".repeat(8_000)))), new Recorder());
+
+        assertThat(requestBodies).hasSize(1);
+        JsonNode messages = JSON.readTree(requestBodies.get(0)).path("messages");
+        assertThat(messages.valueStream().map(message -> message.path("role").asString()))
+                .containsExactly("system", "user", "assistant", "tool");
+        assertThat(messages.path(1).path("content").asString()).isEqualTo("Last");
+        assertThat(messages.path(2).path("tool_calls").path(0).path("id").asString()).isEqualTo("call_new");
+        assertThat(messages.path(3).path("tool_call_id").asString()).isEqualTo("call_new");
+    }
+
+    @Test
+    void aSingleMessageThatIsTooLongIsRejectedWithoutARequest() {
+        LlmChatOutcome outcome = client().stream(request("You are Nodi.", "vi",
+                List.of(new LlmTurn.User("Hi"), new LlmTurn.Model("Hey"), new LlmTurn.User("1".repeat(17_000))),
+                List.of()), new Recorder());
+
+        assertThat(outcome).isEqualTo(new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
+        assertThat(requestBodies).isEmpty();
+    }
+
+    @Test
+    void theAnswerCapLeavesRoomForTheHistory() throws Exception {
+        handler = (call, out) -> {
+            event(out, textChunk("ok"));
+            event(out, finishChunk("stop"));
+            done(out);
+        };
+
+        client().stream(new LlmChatRequest(MODEL, "s", List.of(new LlmTurn.User("Hello")), List.of(), 0.4, 8192, "vi",
+                512), new Recorder());
+
+        assertThat(JSON.readTree(requestBodies.get(0)).path("max_completion_tokens").asInt()).isEqualTo(4096);
     }
 
     @Test
