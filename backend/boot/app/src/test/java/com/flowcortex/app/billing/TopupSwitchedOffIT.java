@@ -64,6 +64,10 @@ class TopupSwitchedOffIT extends AbstractWorkflowHttpIT {
         ResponseEntity<String> simulated = post("/api/v1/billing/topups/" + UUID.randomUUID() + "/simulated-notices",
                 token, Map.of("kind", "exact"), String.class);
 
+        assertThat(post("/api/v1/billing/plan-orders", token, Map.of("planId", "basic"), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(get("/api/v1/billing/plan", token, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(simulated.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(read.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);

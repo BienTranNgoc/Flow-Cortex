@@ -1,6 +1,7 @@
 import { setToken } from '@flow-cortex/api-client';
 import { screen, within } from '@testing-library/react';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
+import { PLANS, plans } from '../../test/planFixtures';
 import { FEATURES, features } from '../../test/topupFixtures';
 import { PaymentHistoryPage } from './PaymentHistoryPage';
 import { TransactionDetailPage } from './TransactionDetailPage';
@@ -93,6 +94,35 @@ describe('top-ups in the payment history', () => {
     expect(screen.queryByRole('link', { name: 'Continue payment' })).not.toBeInTheDocument();
   });
 
+  it('names the plan of a held payment and states no credits', async () => {
+    stubApi({
+      [FEATURES]: features(),
+      [PLANS]: plans(),
+      'GET /api/v1/billing/transactions/o1': {
+        status: 200,
+        body: detail({
+          kind: 'plan_purchase',
+          planId: 'basic',
+          description: 'Gói Cơ bản (1 tháng)',
+          credits: null,
+          creditStatus: 'held',
+        }),
+      },
+    });
+    renderRoute(
+      '/billing/transactions/:transactionId',
+      '/billing/transactions/o1',
+      <TransactionDetailPage />,
+    );
+
+    expect(await screen.findByText('Starter plan (1 month)')).toBeInTheDocument();
+    expect(screen.getByText('Not added, waiting for a check')).toBeInTheDocument();
+    expect(
+      screen.getByText('The money arrived. It is waiting for review; no plan or credits changed.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
+  });
+
   it('leads an open test order back to its payment screen', async () => {
     showDetail({ status: 'pending', succeededAt: null });
 
@@ -115,7 +145,11 @@ describe('top-ups in the payment history', () => {
   });
 
   it('keeps the refund section for another provider and adds no test label', async () => {
-    const { calls, queryClient } = showDetail({ simulated: false, provider: 'momo', credits: null });
+    const { calls, queryClient } = showDetail({
+      simulated: false,
+      provider: 'momo',
+      credits: null,
+    });
 
     await screen.findByText('SIM-1');
     await settled(queryClient);

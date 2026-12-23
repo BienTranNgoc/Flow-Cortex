@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useModalDialog } from '../../lib/useModalDialog';
+import { localized } from './plans';
 import type { useOpenTopup } from './useOpenTopup';
+import { usePlans } from './usePlans';
 import { useTopupPackages } from './useTopups';
 import './billing.css';
 
-/** "Continue or create a new one", asked when an order for another package is still open. */
-export function TopupOpenDialog({
-  opener,
-}: Readonly<{ opener: ReturnType<typeof useOpenTopup> }>) {
+/** "Continue or create a new one", asked when an order for another item is still open. */
+export function TopupOpenDialog({ opener }: Readonly<{ opener: ReturnType<typeof useOpenTopup> }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
   const packages = useTopupPackages();
@@ -18,9 +18,13 @@ export function TopupOpenDialog({
   const { conflict } = opener;
   const dialogRef = useModalDialog(conflict !== null, continueRef);
 
-  // The server names the order in Vietnamese; the catalogue gives the English name.
+  // The server names the order in Vietnamese; the catalogues give the English name.
   const pack = packages.data?.find((item) => item.name === conflict?.description);
-  const name = (locale === 'en' && pack?.nameEn) || conflict?.description;
+  const plans = usePlans(undefined, conflict !== null);
+  const plan = plans.data?.find((item) => `Gói ${item.name} (1 tháng)` === conflict?.description);
+  const name = plan
+    ? t('billing.plans.orderName', { name: localized(locale, plan.name, plan.nameEn) })
+    : (locale === 'en' && pack?.nameEn) || conflict?.description;
 
   return (
     <dialog
