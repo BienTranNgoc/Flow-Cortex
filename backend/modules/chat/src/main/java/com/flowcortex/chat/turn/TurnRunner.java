@@ -16,6 +16,7 @@ import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmChatListener;
 import com.flowcortex.llm.api.LlmChatOutcome;
 import com.flowcortex.llm.api.LlmChatRequest;
+import com.flowcortex.llm.api.LlmChats;
 import io.micrometer.context.ContextSnapshotFactory;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
@@ -53,9 +54,10 @@ public class TurnRunner {
 
     private final TurnStore store;
     private final ChatEvents events;
-    private final LlmChatClient llm;
+    private final LlmChats chats;
     private final ChatQuota quota;
     private final ChatTelemetry telemetry;
+    private final TurnUsageLedger usageLedger;
     private final ChatProperties properties;
     private final Clock clock;
     private final ChatTools tools;
@@ -68,9 +70,10 @@ public class TurnRunner {
     private final ThreadPoolExecutor executor;
     private final ContextSnapshotFactory snapshots = ContextSnapshotFactory.builder().build();
 
-    TurnRunner(TurnStore store, ChatEvents events, LlmChatClient llm, ChatQuota quota, ChatTelemetry telemetry,
-            ChatProperties properties, Clock clock, ChatTools tools, SurfaceProfiles profiles, ToolDecider decider,
-            JsonMapper jsonMapper, MemberContext memberContext, MemoryDue memoryDue, MessageSource messages) {
+    TurnRunner(TurnStore store, ChatEvents events, LlmChats chats, ChatQuota quota, ChatTelemetry telemetry,
+            TurnUsageLedger usageLedger, ChatProperties properties, Clock clock, ChatTools tools,
+            SurfaceProfiles profiles, ToolDecider decider, JsonMapper jsonMapper, MemberContext memberContext,
+            MemoryDue memoryDue, MessageSource messages) {
         this.tools = tools;
         this.profiles = profiles;
         this.decider = decider;
@@ -80,9 +83,10 @@ public class TurnRunner {
         this.messages = messages;
         this.store = store;
         this.events = events;
-        this.llm = llm;
+        this.chats = chats;
         this.quota = quota;
         this.telemetry = telemetry;
+        this.usageLedger = usageLedger;
         this.properties = properties;
         this.clock = clock;
         AtomicInteger threadNumber = new AtomicInteger();
@@ -112,13 +116,14 @@ public class TurnRunner {
         } catch (RejectedExecutionException e) {
             LOG.warn("chat.turn outcome=rejected threads={} queue={}", properties.turnThreads(),
                     properties.turnQueue());
-            conclude(job, "failed", "", "busy", System.nanoTime(), 0, 0);
+            conclude(job, "failed", "", "busy", System.nanoTime(), new TurnUsage(chats.open()));
         }
     }
 
     private void run(TurnJob job) {
         long started = System.nanoTime();
         TurnListener listener = new TurnListener(job);
+        TurnUsage usage = new TurnUsage(chats.open());
         try {
             if (store.stopRequested(job.assistantId()).isEmpty()) {
                 telemetry.turn("gone", "before_start", 0, 0, started);
@@ -132,7 +137,7 @@ public class TurnRunner {
             ToolContext context = new ToolContext(job.ownerId(), job.conversationId(), Attachments.fromPayload(
                     jsonMapper, store.payloadAt(job.conversationId(), job.userSeq())));
             int maxRounds = Math.min(profiles.profile(SURFACE).maxRounds(), properties.maxToolRounds());
-            LlmChatClient turnClient = models.size() > 1 ? new FallbackChatClient(llm, models) : llm;
+            LlmChatClient turnClient = models.size() > 1 ? new FallbackChatClient(usage, models) : usage;
             ToolRounds.Result result = ToolRounds.run(turnClient, request, tools, decider, SURFACE, context, listener,
                     maxRounds, listener::startNewRound);
             if (result.limitReached()) {
@@ -143,10 +148,10 @@ public class TurnRunner {
                             || result.outcome() instanceof LlmChatOutcome.Truncated)) {
                 cardFallback(job).ifPresent(listener::onText);
             }
-            end(job, listener, result.outcome(), result.cardProposed(), started);
+            end(job, listener, result.outcome(), result.cardProposed(), started, usage);
         } catch (RuntimeException e) {
             LOG.error("chat.turn outcome=error", e);
-            conclude(job, "failed", listener.sanitized(), "internal", started, 0, 0);
+            conclude(job, "failed", listener.sanitized(), "internal", started, usage);
         }
     }
 
@@ -158,52 +163,63 @@ public class TurnRunner {
     }
 
     private void end(TurnJob job, TurnListener listener, LlmChatOutcome outcome, boolean cardProposed,
-            long started) {
+            long started, TurnUsage usage) {
         String body = listener.sanitized();
         switch (outcome) {
-            case LlmChatOutcome.Finished finished -> {
+            case LlmChatOutcome.Finished _ -> {
                 if (body.isBlank() && !cardProposed) {
-                    conclude(job, "failed", body, "empty", started, finished.inputTokens(), finished.outputTokens());
+                    conclude(job, "failed", body, "empty", started, usage);
                 } else {
-                    conclude(job, "done", body, null, started, finished.inputTokens(), finished.outputTokens());
+                    conclude(job, "done", body, null, started, usage);
                 }
             }
             case LlmChatOutcome.Truncated truncated -> {
                 if (body.isBlank() && !cardProposed) {
-                    conclude(job, "failed", body, "empty", started, truncated.inputTokens(),
-                            truncated.outputTokens());
+                    conclude(job, "failed", body, "empty", started, usage);
                 } else {
                     LOG.info("chat.turn outcome=truncated output_tokens={}", truncated.outputTokens());
-                    conclude(job, "done", body, null, started, truncated.inputTokens(), truncated.outputTokens());
+                    conclude(job, "done", body, null, started, usage);
                 }
             }
             case LlmChatOutcome.Cancelled _ -> {
                 switch (listener.endedBy()) {
-                    case GONE -> telemetry.turn("gone", "row_ended", 0, 0, started);
-                    case TIMEOUT -> conclude(job, "failed", body, "timeout", started, 0, 0);
-                    default -> conclude(job, "stopped", body, null, started, 0, 0);
+                    case GONE -> {
+                        telemetry.turn("gone", "row_ended", 0, 0, started);
+                        usageLedger.record(job, TurnUsageLedger.DISCARDED, null, usage);
+                    }
+                    case TIMEOUT -> conclude(job, "failed", body, "timeout", started, usage);
+                    default -> conclude(job, "stopped", body, null, started, usage);
                 }
             }
-            case LlmChatOutcome.Blocked _ -> conclude(job, "failed", body, "blocked", started, 0, 0);
+            case LlmChatOutcome.Blocked _ -> conclude(job, "failed", body, "blocked", started, usage);
             case LlmChatOutcome.Failed failed ->
-                    conclude(job, "failed", body, failed.kind().name().toLowerCase(Locale.ROOT), started, 0, 0);
+                    conclude(job, "failed", body, failed.kind().name().toLowerCase(Locale.ROOT), started, usage);
         }
     }
 
-    /** The conditional terminal write, then (for the winner only) the refund of a failure and the event. */
-    private void conclude(TurnJob job, String status, String body, String errorCode, long started, int inputTokens,
-            int outputTokens) {
+    /**
+     * The conditional terminal write, then (for the winner only) the refund of a failure and the event. The usage
+     * is recorded last and whoever won, since the tokens were spent either way.
+     */
+    private void conclude(TurnJob job, String status, String body, String errorCode, long started,
+            TurnUsage usage) {
         String payload = errorCode == null ? null : "{\"error\":\"" + errorCode + "\"}";
         if (store.finish(job.assistantId(), status, body, payload) != 1) {
             telemetry.turn("superseded", status, 0, 0, started);
+            usageLedger.record(job, TurnUsageLedger.DISCARDED, null, usage);
             return;
         }
-        if ("failed".equals(status)) {
-            refund(job);
+        try {
+            if ("failed".equals(status)) {
+                refund(job);
+            }
+            events.updated(job.conversationId(), job.assistantId());
+            telemetry.turn(status, errorCode == null ? "none" : errorCode, usage.inputTokens(),
+                    usage.outputTokens(), started);
+            turnEnded(job, status);
+        } finally {
+            usageLedger.record(job, status, errorCode, usage);
         }
-        events.updated(job.conversationId(), job.assistantId());
-        telemetry.turn(status, errorCode == null ? "none" : errorCode, inputTokens, outputTokens, started);
-        turnEnded(job, status);
     }
 
     /** Only the winner of the terminal write gets here; the schedule of what the chat learns never fails the turn. */

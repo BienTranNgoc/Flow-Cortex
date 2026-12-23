@@ -45,6 +45,34 @@
       "label": "Lịch chạy",
       "help": "Thành viên có thể đặt quy trình dạng văn bản chạy theo lịch hằng ngày, hằng tuần hoặc hằng tháng."
     },
+    "community": {
+      "label": "Cộng đồng",
+      "help": "Thành viên có thể bật trang hồ sơ, theo dõi và chặn nhau."
+    },
+    "checkout": {
+      "label": "Nạp credit",
+      "help": "Thành viên có thể mua gói credit tại trang Nạp credit."
+    },
+    "testPayments": {
+      "label": "Cổng thanh toán thử",
+      "help": "Đơn hàng được thanh toán thử, không có tiền thật. Không thể bật ở môi trường production."
+    },
+    "trash": {
+      "label": "Thùng rác",
+      "help": "Thành viên có thể khôi phục quy trình và tài sản đã xóa trong một thời gian giới hạn."
+    },
+    "telegramDelivery": {
+      "label": "Gửi kết quả qua Telegram",
+      "help": "Quy trình có thể gửi kết quả tới bot Telegram của người chạy. Cần bật cả kết nối Telegram."
+    },
+    "emailDelivery": {
+      "label": "Gửi kết quả qua email",
+      "help": "Quy trình có thể gửi kết quả tới email đã xác nhận của người chạy."
+    },
+    "slackDelivery": {
+      "label": "Gửi kết quả qua Slack",
+      "help": "Quy trình có thể gửi kết quả tới webhook Slack của người chạy. Cần bật cả kết nối Slack."
+    },
     "simulatedTopups": {
       "label": "Nạp credit thử nghiệm",
       "help": "Thành viên có thể mua credit bằng chuyển khoản VietQR thử nghiệm. Không có tiền thật."

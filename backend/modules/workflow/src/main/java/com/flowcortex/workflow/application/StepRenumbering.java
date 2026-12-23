@@ -198,6 +198,7 @@ final class StepRenumbering {
         return switch (reference.get().head()) {
             case StepReferences.Order order -> order.value() >= 1 && order.value() <= n ? order.value() : null;
             case StepReferences.Name name -> names.get(name.value());
+            case StepReferences.Input input -> null;
         };
     }
 

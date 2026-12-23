@@ -135,6 +135,7 @@
     "loadError": "Không tải được người dùng này.",
     "retry": "Thử lại",
     "allUsers": "Tất cả người dùng",
+    "openCredits": "Ví credit",
     "eyebrow": "Tài khoản người dùng",
     "userFallback": "Người dùng",
     "accountInfo": "Thông tin tài khoản",
@@ -206,7 +207,8 @@
         "update": "Cập nhật tài khoản",
         "delete": "Xóa tài khoản",
         "reveal_identity": "Hiện thông tin liên hệ",
-        "export": "Xuất danh sách người dùng"
+        "export": "Xuất danh sách người dùng",
+        "adjust_credit": "Điều chỉnh credit"
       },
       "admin_account": {
         "change_role": "Đổi vai trò quản trị",

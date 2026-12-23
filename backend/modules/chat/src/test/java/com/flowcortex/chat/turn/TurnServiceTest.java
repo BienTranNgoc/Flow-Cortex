@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -30,6 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -269,6 +271,70 @@ class TurnServiceTest {
         when(store.answerRow(conversation, answerId)).thenReturn(Optional.empty());
         assertThat(refusal(() -> service.retry(owner, conversation, answerId, "k", "en")).code())
                 .isEqualTo("chat-message-not-found");
+    }
+
+    @Test
+    void anEditReplacesTheMessageAndEverythingAfterItThenStartsAChargedTurn() {
+        sendable();
+        UUID edited = UUID.randomUUID();
+        when(store.allocateSeq(owner, conversation, 2)).thenReturn(Optional.of(7));
+        when(store.editableSeq(conversation, edited)).thenReturn(Optional.of(3));
+
+        TurnService.Started started = service.edit(owner, conversation, edited, "k", "new text", null, "vi");
+
+        InOrder order = inOrder(store, quota, runner);
+        order.verify(store).supersedeFrom(conversation, 3);
+        order.verify(store).insertUserMessage(any(), eq(conversation), eq(7), eq("new text"), any(), any());
+        order.verify(store).insertAssistant(eq(started.assistantMessageId()), eq(conversation), eq(8), any(), any());
+        order.verify(quota).charge(owner);
+        order.verify(runner).start(any());
+        verify(store, never()).retitleDefault(any(), any(), any(), any());
+        verify(store, never()).retitle(any(), any(), any());
+    }
+
+    @Test
+    void anEditOfTheOpeningMessageMovesTheAutomaticTitleToTheNewText() {
+        sendable();
+        UUID edited = UUID.randomUUID();
+        when(store.editableSeq(conversation, edited)).thenReturn(Optional.of(1));
+        when(store.openingText(conversation, edited)).thenReturn(Optional.of("old\nwords"));
+
+        service.edit(owner, conversation, edited, "k", "new\nwords", null, "vi");
+
+        verify(store).retitle(conversation, "old words", "new words");
+    }
+
+    @Test
+    void anEditWhileAnAnswerStreamsIsRefusedAndReplacesNothing() {
+        sendable();
+        UUID edited = UUID.randomUUID();
+        when(store.editableSeq(conversation, edited)).thenReturn(Optional.of(1));
+        when(store.hasStreaming(conversation)).thenReturn(true);
+
+        assertThat(refusal(() -> service.edit(owner, conversation, edited, "k", "x", null, "en")).code())
+                .isEqualTo("chat-turn-in-progress");
+        verify(store, never()).supersedeFrom(any(), anyInt());
+        verify(quota, never()).charge(any());
+        verify(runner, never()).start(any());
+    }
+
+    @Test
+    void anEditOfAnAnswerAMissingMessageOrAForeignConversationIsRefused() {
+        sendable();
+        UUID target = UUID.randomUUID();
+        when(store.editableSeq(conversation, target)).thenReturn(Optional.empty());
+        when(store.answerRow(conversation, target)).thenReturn(Optional.of(new AnswerRow(2, "assistant", "text", "done")));
+        assertThat(refusal(() -> service.edit(owner, conversation, target, "k", "x", null, "en")).code())
+                .isEqualTo("chat-message-not-editable");
+
+        when(store.answerRow(conversation, target)).thenReturn(Optional.empty());
+        assertThat(refusal(() -> service.edit(owner, conversation, target, "k", "x", null, "en")).code())
+                .isEqualTo("chat-message-not-found");
+
+        when(store.allocateSeq(eq(owner), any(), anyInt())).thenReturn(Optional.empty());
+        assertThat(refusal(() -> service.edit(owner, conversation, target, "k", "x", null, "en")).code())
+                .isEqualTo("chat-conversation-not-found");
+        verify(store, never()).supersedeFrom(any(), anyInt());
     }
 
     @Test

@@ -66,7 +66,7 @@ class CreditAccountsImplTest {
     }
 
     private CreditAccountsImpl accounts(boolean enabled) {
-        return new CreditAccountsImpl(new CreditProperties(enabled), rates, wallets, ledger, clock);
+        return new CreditAccountsImpl(new CreditProperties(enabled, 10_000), rates, wallets, ledger, clock);
     }
 
     private static void seed(Map<String, CapabilityPricing> mappings, Map<String, List<RateCard>> cards, String ref,

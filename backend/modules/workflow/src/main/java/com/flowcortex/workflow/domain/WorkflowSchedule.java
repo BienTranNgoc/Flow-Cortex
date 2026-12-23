@@ -64,6 +64,10 @@ public class WorkflowSchedule {
     @Column(name = "input", insertable = false, updatable = false)
     private String input;
 
+    /** Whether {@code input} is a JSON object of answers to the workflow's input form, not a plain text. */
+    @Column(name = "form_input", nullable = false, insertable = false, updatable = false)
+    private boolean formInput;
+
     @Column(name = "acknowledge_cost", nullable = false, insertable = false, updatable = false)
     private boolean acknowledgeCost;
 
@@ -131,6 +135,10 @@ public class WorkflowSchedule {
 
     public String getInput() {
         return input;
+    }
+
+    public boolean isFormInput() {
+        return formInput;
     }
 
     public boolean isAcknowledgeCost() {

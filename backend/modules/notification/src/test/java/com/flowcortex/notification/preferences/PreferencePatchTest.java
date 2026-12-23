@@ -33,11 +33,12 @@ class PreferencePatchTest {
     void anyValidSubsetIsAccepted() {
         PreferencePatch.Parsed one = PreferencePatch.parse(Map.of("marketingEmail", false));
         PreferencePatch.Parsed all = PreferencePatch.parse(
-                Map.of("inApp", false, "careEmail", true, "marketingEmail", false));
+                Map.of("inApp", false, "careEmail", true, "marketingEmail", false, "newFollower", true,
+                        "postReply", false, "postLike", true));
 
         assertThat(one.errorField()).isNull();
-        assertThat(one.patch()).isEqualTo(new PreferencePatch(null, null, false));
-        assertThat(all.patch()).isEqualTo(new PreferencePatch(false, true, false));
+        assertThat(one.patch()).isEqualTo(new PreferencePatch(null, null, false, null, null, null));
+        assertThat(all.patch()).isEqualTo(new PreferencePatch(false, true, false, true, false, true));
     }
 
     @Test

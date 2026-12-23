@@ -88,13 +88,14 @@ class TimelineTest {
     }
 
     @Test
-    void aRefundIsNotListed() {
+    void aRefundIsListedAndIsNoFailure() {
         Composed composed = Timeline.compose(List.of(
                 opened(T_0),
                 moved(MoneyStatus.PENDING, MoneyStatus.SUCCEEDED, "0", T_5),
                 new HistoryEntry(MoneyStatus.SUCCEEDED, MoneyStatus.REFUNDED, "refund", T_9)));
 
-        assertThat(composed.events()).extracting(TimelineEvent::kind).containsExactly("opened", "paid");
+        assertThat(composed.events()).extracting(TimelineEvent::kind)
+                .containsExactly("opened", "paid", "refunded");
         assertThat(composed.outcomeCode()).isNull();
     }
 

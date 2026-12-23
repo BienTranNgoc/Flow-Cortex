@@ -3,6 +3,7 @@ package com.flowcortex.workflow.web;
 import com.flowcortex.shared.web.PageView;
 import com.flowcortex.workflow.api.batch.BatchRunService;
 import com.flowcortex.workflow.web.BatchRunRequests.CreateBatchRequest;
+import com.flowcortex.workflow.web.BatchRunRequests.RetryBatchRequest;
 import com.flowcortex.workflow.web.BatchRunResponses.BatchResponse;
 import com.flowcortex.workflow.web.BatchRunResponses.BatchRowResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -160,7 +161,10 @@ class BatchRunsController {
         return ResponseEntity.ok(BatchResponse.from(batches.cancel(currentUserId, id)));
     }
 
-    /** A new batch of the finished batch's failed rows; the batch can be retried once. */
+    /**
+     * A new batch of the finished batch's failed rows; the batch can be retried once. 422 with the code
+     * {@code DELIVERY_REPEAT_UNCONFIRMED} when a failed row sent, or may have sent, a message the retry would repeat.
+     */
     @ApiResponse(responseCode = "401", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
             schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "402", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -176,8 +180,11 @@ class BatchRunsController {
     @Operation(operationId = "retryBatch")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(value = "/batches/{id}/retry", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<BatchResponse> retry(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    ResponseEntity<BatchResponse> retry(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            @RequestBody(required = false) RetryBatchRequest request) {
         UUID currentUserId = currentUserResolver.require(jwt);
-        return ResponseEntity.status(HttpStatus.CREATED).body(BatchResponse.from(batches.retry(currentUserId, id)));
+        boolean repeat = request != null && Boolean.TRUE.equals(request.acknowledgeRepeat());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(BatchResponse.from(batches.retry(currentUserId, id, repeat)));
     }
 }

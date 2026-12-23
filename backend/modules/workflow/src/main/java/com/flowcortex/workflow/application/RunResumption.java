@@ -89,14 +89,17 @@ public class RunResumption {
     private final RunStartGuards runStartGuards;
     private final ApplicationEventPublisher events;
     private final RunViewFactsFactory viewFacts;
+    private final DeliveryRepeats deliveryRepeats;
     private final boolean workflowEnabled;
 
     RunResumption(WorkflowRepository workflowRepository, WorkflowRunRepository workflowRunRepository,
             RunStepRepository runStepRepository, RunStepOutputVersionRepository versionRepository,
             StepExecutorRegistry registry, MediaJobs mediaJobs, TransactionTemplate transactionTemplate,
             RunUpdates runUpdates, RunStartGuards runStartGuards, ApplicationEventPublisher events,
-            RunViewFactsFactory viewFacts, @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled) {
+            RunViewFactsFactory viewFacts, DeliveryRepeats deliveryRepeats,
+            @Value("${flowcortex.workflow.enabled:true}") boolean workflowEnabled) {
         this.viewFacts = viewFacts;
+        this.deliveryRepeats = deliveryRepeats;
         this.workflowRepository = workflowRepository;
         this.runStartGuards = runStartGuards;
         this.workflowRunRepository = workflowRunRepository;
@@ -281,10 +284,13 @@ public class RunResumption {
      * original run is left as it was.
      * @throws NotFoundException if the run is not the caller's, or its workflow is no longer visible to them
      * @throws ConflictException if the run is not finished, or a stored object it needs is gone
-     * @throws UnprocessableEntityException if {@code fromStepOrder} is not a valid start
+     * @param acknowledgeRepeat the member agreed to send again the messages an earlier run sent or may have sent
+     * @throws UnprocessableEntityException if {@code fromStepOrder} is not a valid start, or with
+     *     {@link DeliveryRepeats#CODE} when a step that runs again would repeat a message nobody agreed to repeat
      * @throws LocalizedStatusException 400 for a Ad Video run, 503 when workflows or the media engine are off
      */
-    public RunView retryRun(UUID callerId, UUID runId, Integer fromStepOrder, boolean acknowledgeCost) {
+    public RunView retryRun(UUID callerId, UUID runId, Integer fromStepOrder, boolean acknowledgeCost,
+            boolean acknowledgeRepeat) {
         if (!workflowEnabled) {
             throw new LocalizedStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     new LocalizedMessage("workflow.disabled"));
@@ -314,6 +320,11 @@ public class RunResumption {
         List<RunStep> reusedSteps = steps.stream().filter(step -> step.getStepOrder() < from).toList();
         List<RunStep> tail = steps.stream().filter(step -> step.getStepOrder() >= from).toList();
         requireAvailableToRun(tail);
+        Instant now = Instant.now();
+        if (!acknowledgeRepeat) {
+            // Before the guards: the clip guard takes a place of the day, which a refusal here would waste.
+            deliveryRepeats.requireNothingSentBy(tail);
+        }
         runStartGuards.checkNewRunDefs(callerId, original.getWorkflowId(), tail.stream()
                 .map(step -> new StepDef(step.getStepOrder(), step.getType(), step.getType(), step.getConfig(),
                         step.getInputRef()))
@@ -338,7 +349,9 @@ public class RunResumption {
         String options = original.getOptions();
         RunView view = transactionTemplate.execute(status -> {
             WorkflowRun created = workflowRunRepository.save(new WorkflowRun(newRunId, original.getWorkflowId(),
-                    callerId, original.getInput(), options, Instant.now()));
+                    callerId, original.getInput(), options, Instant.now())
+                    .withRepeatConfirmedAt(acknowledgeRepeat ? now : null)
+                    .withInputValues(original.getInputValues()));
             if (!copies.isEmpty()) {
                 mediaJobs.bindRunInputs(newRunId, copies);
             }
@@ -350,11 +363,13 @@ public class RunResumption {
                 carried.add(RunStep.reused(newStepId, newRunId, step.getStepOrder(), step.getType(), step.getInput(),
                         step.getConfig(), step.getInputRef(), step.getOutput(), reusedOutputs.get(step.getId()),
                         step.getStartedAt(), step.getFinishedAt(), step.getEditedOutput(), step.getEditedAt(),
-                        step.getEditDiffPct(), step.getEditedOutput() == null ? 0 : 1));
+                        step.getEditDiffPct(), step.getEditedOutput() == null ? 0 : 1).repeating(step)
+                        .reusedFrom(step.getId()));
             }
             for (RunStep step : tail) {
                 carried.add(new RunStep(UUID.randomUUID(), newRunId, step.getStepOrder(), step.getType(),
-                        snapshotsUpload(steps, step) ? tailInput : null, step.getConfig(), step.getInputRef()));
+                        snapshotsUpload(steps, step) ? tailInput : null, step.getConfig(), step.getInputRef())
+                        .repeating(step));
             }
             List<RunStep> saved = runStepRepository.saveAll(carried);
             carryEditHistory(reusedSteps, newIds);

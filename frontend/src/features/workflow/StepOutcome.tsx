@@ -3,9 +3,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { parseChart } from './chartModel';
+import { parseDelivery } from './deliveryModel';
+import { DeliveryResult } from './DeliveryResult';
 import { IterateResult } from './IterateResult';
+import { ResultChart } from './ResultChart';
 import { ResultTable } from './ResultTable';
-import { codePointLength, fileCounts, stepOutcome, type FileCounts } from './runResultModel';
+import {
+  codePointLength,
+  fileCounts,
+  readText,
+  stepOutcome,
+  type FileCounts,
+  type StepText,
+} from './runResultModel';
 import './StepResult.css';
 import { StepOutput } from './StepOutput';
 import { StoryboardOutputView } from './ad-video/StoryboardOutputView';
@@ -104,14 +115,20 @@ function FilesSummary({ counts }: Readonly<{ counts: FileCounts }>) {
 interface StepOutcomeProps {
   step: RunStepResponse;
   /** The result text: the step's output, or what replaced it. */
-  text: string | undefined;
+  text: StepText;
 }
 
 /** A completed step's result, drawn by what it holds; the files' own viewers are listed by the caller. */
-export function StepOutcome({ step, text }: Readonly<StepOutcomeProps>) {
+export function StepOutcome({ step, text: stored }: Readonly<StepOutcomeProps>) {
   const { t } = useTranslation();
+  const text = readText(stored);
   const outcome = useMemo(() => stepOutcome(step, text), [step, text]);
   const counts = useMemo(() => fileCounts(step.outputs ?? []), [step.outputs]);
+  const chart = useMemo(() => (step.type === 'table.chart' ? parseChart(text) : null), [step.type, text]);
+  const delivery = step.type?.endsWith('.deliver') ? parseDelivery(text) : null;
+
+  if (chart) return <ResultChart chart={chart} />;
+  if (delivery) return <DeliveryResult delivery={delivery} />;
 
   let body = null;
   switch (outcome.kind) {

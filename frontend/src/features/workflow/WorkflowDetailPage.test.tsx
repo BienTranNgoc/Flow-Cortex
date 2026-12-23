@@ -1,5 +1,5 @@
 import { setToken, type WorkflowResponse } from '@flow-cortex/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route } from 'react-router-dom';
 import {
@@ -13,6 +13,9 @@ import {
 import { FakeXhr } from '../../test/fakeXhr';
 import { WorkflowDetailPage } from './WorkflowDetailPage';
 
+// These tests look for the start form's own alert and Retry; the reviews below it are tested on their own.
+vi.mock('./reviews/WorkflowReviews', () => ({ WorkflowReviews: () => null }));
+
 const CHECK: WorkflowResponse = {
   id: 'w1',
   name: 'Check a video file',
@@ -24,6 +27,7 @@ const CHECK: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'upload',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' }],
 };
 
@@ -38,6 +42,7 @@ const ECHO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
 
@@ -61,6 +66,7 @@ const INCOMPLETE: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [
     { id: 'ws1', stepOrder: 1, name: 'Echo step 1', type: 'echo', mode: 'inline' },
     { id: 'ws2', stepOrder: 2, name: 'Echo step 2', type: 'echo', mode: 'inline' },
@@ -160,6 +166,7 @@ describe('WorkflowDetailPage', () => {
       bookmarked: false,
       owned: false,
       startInput: 'upload',
+      inputFields: [],
       steps: [
         { id: 'ws1', stepOrder: 1, name: 'Check the file', type: 'probe', mode: 'remote' },
         { id: 'ws2', stepOrder: 2, name: 'Pull the audio', type: 'extract_audio', mode: 'remote' },
@@ -187,6 +194,21 @@ describe('WorkflowDetailPage', () => {
       await screen.findByRole('heading', { name: 'Echo Demo' });
       expect(screen.queryByRole('region', { name: 'Steps' })).not.toBeInTheDocument();
     });
+  });
+
+  it('asks for a document when the first step reads one, and refuses another file type before uploading', async () => {
+    renderForm({
+      ...CHECK,
+      startInput: 'document',
+      steps: [{ id: 'ws1', stepOrder: 1, name: 'Read', type: 'document.read', mode: 'inline' }],
+    });
+
+    const picker = await screen.findByLabelText('Document (PDF, DOCX or XLSX)');
+    expect(picker).toHaveAttribute('accept', '.pdf,.docx,.xlsx');
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'clip.mp4')] } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Use a .pdf, .docx or .xlsx file.');
+    fireEvent.change(picker, { target: { files: [new File(['x'], 'a.pdf')] } });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('does not show the Ad Video form while another workflow is loading', () => {

@@ -143,7 +143,7 @@ class WorkflowsAndVersionsControllerTest {
         WorkflowArtifactDocument doc = new WorkflowArtifactDocument(1, now,
                 new WorkflowArtifactDocument.Workflow("Demo"),
                 List.of(new WorkflowArtifactDocument.Step(1, "s", "llm", null, Map.of("k", "v"))),
-                List.of(new WorkflowArtifactDocument.DataEntry("k", "json", Map.of())));
+                List.of(new WorkflowArtifactDocument.DataEntry("k", "json", Map.of())), null);
         assertThat(doc.formatVersion()).isEqualTo(1);
     }
 

@@ -10,6 +10,12 @@ import { setLocaleProvider } from './locale';
 const PERSISTENT_KEY = 'flowcortex.auth.token';
 const SESSION_KEY = 'flowcortex.auth.sessionToken';
 
+/** An unsigned JWT carrying `sub`; the client only reads the payload. */
+const jwt = (sub: string, issuedAt = 1) => `h.${btoa(JSON.stringify({ sub, iat: issuedAt }))}.sig`;
+const OLD = jwt('member-a', 1);
+const NEW = jwt('member-a', 2);
+const OTHER = jwt('member-b');
+
 interface Call {
   path: string;
   method: string;
@@ -50,10 +56,10 @@ describe('customFetch', () => {
   });
 
   it('refreshes once for parallel 401s and replays every failed request with the new token', async () => {
-    setToken('old', true);
+    setToken(OLD, true);
     const calls = stubFetch((call) => {
-      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: 'new', expiresIn: 900 });
-      return call.authorization === 'Bearer new' ? json(200, { id: 'u1' }) : json(401, { status: 401 });
+      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: NEW, expiresIn: 900 });
+      return call.authorization === `Bearer ${NEW}` ? json(200, { id: 'u1' }) : json(401, { status: 401 });
     });
 
     const results = await Promise.all([
@@ -63,28 +69,28 @@ describe('customFetch', () => {
 
     expect(results).toEqual([{ id: 'u1' }, { id: 'u1' }]);
     expect(refreshCalls(calls)).toHaveLength(1);
-    expect(calls.filter((c) => c.authorization === 'Bearer new')).toHaveLength(2);
-    expect(getToken()).toBe('new');
+    expect(calls.filter((c) => c.authorization === `Bearer ${NEW}`)).toHaveLength(2);
+    expect(getToken()).toBe(NEW);
   });
 
   it('keeps the persistence the user chose when it stores the refreshed token', async () => {
-    setToken('old', false);
+    setToken(OLD, false);
     stubFetch((call) =>
       call.path === '/api/v1/auth/refresh'
-        ? json(200, { accessToken: 'new', expiresIn: 900 })
-        : call.authorization === 'Bearer new'
+        ? json(200, { accessToken: NEW, expiresIn: 900 })
+        : call.authorization === `Bearer ${NEW}`
           ? json(200, {})
           : json(401, {}),
     );
 
     await unwrap(me(authHeaders()));
 
-    expect(window.sessionStorage.getItem(SESSION_KEY)).toBe('new');
+    expect(window.sessionStorage.getItem(SESSION_KEY)).toBe(NEW);
     expect(window.localStorage.getItem(PERSISTENT_KEY)).toBeNull();
   });
 
   it('clears the token and surfaces the 401 when the refresh fails, without refreshing again', async () => {
-    setToken('old', true);
+    setToken(OLD, true);
     const calls = stubFetch(() => json(401, { status: 401 }));
 
     await expect(unwrap(me(authHeaders()))).rejects.toMatchObject({ status: 401 });
@@ -95,10 +101,10 @@ describe('customFetch', () => {
   });
 
   it('does not refresh a second time when the replayed request is rejected again', async () => {
-    setToken('old', true);
+    setToken(OLD, true);
     const calls = stubFetch((call) =>
       call.path === '/api/v1/auth/refresh'
-        ? json(200, { accessToken: 'new', expiresIn: 900 })
+        ? json(200, { accessToken: NEW, expiresIn: 900 })
         : json(401, { status: 401 }),
     );
 
@@ -109,19 +115,73 @@ describe('customFetch', () => {
   });
 
   it('replays with the current token instead of refreshing when another request already renewed it', async () => {
-    setToken('new', true);
+    setToken(NEW, true);
     const calls = stubFetch((call) =>
-      call.authorization === 'Bearer new' ? json(200, {}) : json(401, {}),
+      call.authorization === `Bearer ${NEW}` ? json(200, {}) : json(401, {}),
     );
 
-    const late = await me({ headers: { Authorization: 'Bearer old' } });
+    const late = await me({ headers: { Authorization: `Bearer ${OLD}` } });
 
     expect(late.status).toBe(200);
     expect(refreshCalls(calls)).toHaveLength(0);
   });
 
+  describe('when the token to replay with is not known to be of the same account', () => {
+    const sentAs = (calls: Call[]) =>
+      calls.filter((c) => c.path === '/api/v1/auth/me').map((c) => c.authorization);
+
+    it.each([
+      [
+        'another tab stored the token of another account',
+        () => {
+          setToken(OLD, true);
+          window.localStorage.setItem(PERSISTENT_KEY, OTHER);
+        },
+      ],
+      ['this tab already holds the token of another account', () => setToken(OTHER, true)],
+      ['the refresh cookie belongs to another account', () => setToken(OLD, true)],
+    ])('sends the request once and signs out: %s', async (_name, takeOver) => {
+      takeOver();
+      const calls = stubFetch((call) => {
+        if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: OTHER, expiresIn: 900 });
+        return call.authorization === `Bearer ${OLD}` ? json(401, { status: 401 }) : json(200, {});
+      });
+
+      await expect(
+        unwrap(me({ headers: { Authorization: `Bearer ${OLD}` } })),
+      ).rejects.toMatchObject({ status: 401 });
+
+      expect(sentAs(calls)).toEqual([`Bearer ${OLD}`]);
+      expect(getToken()).toBeNull();
+    });
+
+    it('does not replay when the account of the tokens cannot be read', async () => {
+      setToken('opaque-1', true);
+      const calls = stubFetch((call) =>
+        call.path === '/api/v1/auth/refresh'
+          ? json(200, { accessToken: 'opaque-2', expiresIn: 900 })
+          : json(401, { status: 401 }),
+      );
+
+      expect((await me(authHeaders())).status).toBe(401);
+
+      expect(sentAs(calls)).toEqual(['Bearer opaque-1']);
+    });
+
+    it('still replays a request that was first sent without a token', async () => {
+      setToken(OTHER, true);
+      const calls = stubFetch((call) =>
+        call.authorization === null ? json(401, { status: 401 }) : json(200, {}),
+      );
+
+      expect((await me()).status).toBe(200);
+
+      expect(sentAs(calls)).toEqual([null, `Bearer ${OTHER}`]);
+    });
+  });
+
   it.each([
-    ['login', () => login({ email: 'a@b.c', password: 'x' })],
+    ['login',() => login({ email: 'a@b.c', password: 'x' })],
     ['logout', () => logout()],
   ])('never refreshes after a 401 from %s', async (_name, call) => {
     const calls = stubFetch(() => json(401, { status: 401 }));
@@ -136,14 +196,14 @@ describe('customFetch', () => {
     afterEach(() => setClientId(null));
 
     const refreshingOnExpiry = (call: Call) => {
-      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: 'new', expiresIn: 900 });
-      if (call.path === '/api/v1/auth/me') return call.authorization === 'Bearer new' ? json(200, {}) : json(401, {});
+      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: NEW, expiresIn: 900 });
+      if (call.path === '/api/v1/auth/me') return call.authorization === `Bearer ${NEW}` ? json(200, {}) : json(401, {});
       return json(200, { accessToken: 'a', expiresIn: 900 });
     };
 
     it('marks login, refresh and logout with the configured client id and nothing else', async () => {
       setClientId('admin');
-      setToken('old', true);
+      setToken(OLD, true);
       const calls = stubFetch(refreshingOnExpiry);
 
       await login({ email: 'a@b.c', password: 'x' });
@@ -187,7 +247,7 @@ describe('customFetch', () => {
     });
 
     it('sends no client header from an app that never configured one', async () => {
-      setToken('old', true);
+      setToken(OLD, true);
       const calls = stubFetch(refreshingOnExpiry);
 
       await login({ email: 'a@b.c', password: 'x' });
@@ -213,18 +273,18 @@ describe('customFetch', () => {
 
     it('sends the provider language on the first request, the refresh and the replay', async () => {
       setLocaleProvider(() => 'en');
-      setToken('old', true);
+      setToken(OLD, true);
       const calls = stubFetch((call) => {
-        if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: 'new', expiresIn: 900 });
-        return call.authorization === 'Bearer new' ? json(200, {}) : json(401, {});
+        if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: NEW, expiresIn: 900 });
+        return call.authorization === `Bearer ${NEW}` ? json(200, {}) : json(401, {});
       });
 
       await unwrap(me(authHeaders()));
 
       expect(calls.map((c) => [c.path, c.authorization, c.language])).toEqual([
-        ['/api/v1/auth/me', 'Bearer old', 'en'],
+        ['/api/v1/auth/me', `Bearer ${OLD}`, 'en'],
         ['/api/v1/auth/refresh', null, 'en'],
-        ['/api/v1/auth/me', 'Bearer new', 'en'],
+        ['/api/v1/auth/me', `Bearer ${NEW}`, 'en'],
       ]);
     });
 
@@ -239,7 +299,7 @@ describe('customFetch', () => {
   });
 
   it('returns a 401 on the code step of sign-in without refreshing or replaying', async () => {
-    setToken('old', true);
+    setToken(OLD, true);
     const calls = stubFetch(() => json(401, { code: 'TOTP_CHALLENGE_INVALID' }));
 
     const result = await completeTotpSignIn({ code: '123456' });
@@ -315,10 +375,10 @@ describe('downloadFile', () => {
   });
 
   it('refreshes the token once and replays the download', async () => {
-    setToken('old', true);
+    setToken(OLD, true);
     const calls = stubFetch((call) => {
-      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: 'new', expiresIn: 900 });
-      return call.authorization === 'Bearer new' ? new Response('ok', { status: 200 }) : json(401, {});
+      if (call.path === '/api/v1/auth/refresh') return json(200, { accessToken: NEW, expiresIn: 900 });
+      return call.authorization === `Bearer ${NEW}` ? new Response('ok', { status: 200 }) : json(401, {});
     });
 
     const result = await downloadFile('/api/v1/users/export', authHeaders());

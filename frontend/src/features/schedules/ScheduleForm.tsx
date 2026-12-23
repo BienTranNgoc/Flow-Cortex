@@ -1,6 +1,16 @@
-import type { ScheduleResponse } from '@flow-cortex/api-client';
+import type { ScheduleResponse, WorkflowInputField } from '@flow-cortex/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  answerErrors,
+  initialAnswers,
+  isFormStale,
+  missingFields,
+  valuesOf,
+  type Answers,
+} from '../workflow/inputForm/inputForm';
+import { InputFormFields } from '../workflow/inputForm/InputFormFields';
 import { scheduleProblem, type ScheduleField, type ScheduleProblem } from './errorMap';
 import {
   DAYS_OF_MONTH,
@@ -23,6 +33,8 @@ interface ScheduleFormProps extends ScheduleReports {
   readonly workflowId: string;
   /** The saved schedule the fields start from, or `null` for the empty form. */
   readonly schedule: ScheduleResponse | null;
+  /** The workflow's input form; empty for a workflow whose runs take one text. */
+  readonly fields?: readonly WorkflowInputField[];
 }
 
 /** Shown under its field while the server names it; other fields keep what the member typed. */
@@ -38,11 +50,17 @@ function FieldError({ id, message }: Readonly<{ id: string; message: string | un
 export function ScheduleForm({
   workflowId,
   schedule,
+  fields = [],
   onProblem,
   onClear,
 }: Readonly<ScheduleFormProps>) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const save = useSetSchedule(workflowId);
+  const [typed, setTyped] = useState<Answers>({});
+  const answers = { ...initialAnswers(fields, schedule?.values ?? undefined), ...typed };
+  const [refused, setRefused] = useState<Record<string, string>>({});
+  const answersId = useId();
   const [values, setValues] = useState<ScheduleFormValues>(() => formFromSchedule(schedule));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ScheduleField, string>>>({});
   const ids = {
@@ -65,11 +83,19 @@ export function ScheduleForm({
     if (tooLong || save.isPending) return;
     setFieldErrors({});
     onClear();
+    const missing = missingFields(fields, answers);
+    setRefused(Object.fromEntries(missing.map((key) => [key, t('workflow.form.required')])));
+    if (missing.length > 0) return;
+    const body = buildPayload(values, fields.length > 0 ? valuesOf(fields, answers) : null);
     const attempt = () =>
-      save.mutate(buildPayload(values), {
+      save.mutate(body, {
         onError: (error) => {
           const problem: ScheduleProblem = scheduleProblem(error, 'save', t);
           setFieldErrors(problem.fields);
+          setRefused(answerErrors(error));
+          if (isFormStale(error, fields)) {
+            void queryClient.invalidateQueries({ queryKey: ['workflows', workflowId] });
+          }
           onProblem(problem, attempt);
         },
       });
@@ -169,25 +195,41 @@ export function ScheduleForm({
           <FieldError id={`${ids.timezone}-error`} message={fieldErrors.timezone} />
         </div>
       </div>
-      <div className="sched-field">
-        <label htmlFor={ids.input}>{t('schedules.form.input')}</label>
-        <textarea
-          id={ids.input}
-          className="sched-textarea"
-          rows={4}
-          value={values.input}
-          aria-invalid={tooLong || Boolean(fieldErrors.input)}
-          aria-describedby={`${ids.input}-count`}
-          onChange={(event) => change({ input: event.target.value })}
+      {fields.length > 0 ? (
+        <InputFormFields
+          fields={fields}
+          idPrefix={answersId}
+          answers={answers}
+          errors={refused}
+          readOnly={save.isPending}
+          onChange={(key, answer) => {
+            setTyped((current) => ({ ...current, [key]: answer }));
+            setRefused((shown) =>
+              Object.fromEntries(Object.entries(shown).filter(([name]) => name !== key)),
+            );
+          }}
         />
-        <p id={`${ids.input}-count`} className="sched-counter" aria-live="polite">
-          {t('schedules.form.counter', { count: values.input.length })}
-        </p>
-        <FieldError
-          id={`${ids.input}-error`}
-          message={tooLong ? t('schedules.form.tooLong') : fieldErrors.input}
-        />
-      </div>
+      ) : (
+        <div className="sched-field">
+          <label htmlFor={ids.input}>{t('schedules.form.input')}</label>
+          <textarea
+            id={ids.input}
+            className="sched-textarea"
+            rows={4}
+            value={values.input}
+            aria-invalid={tooLong || Boolean(fieldErrors.input)}
+            aria-describedby={`${ids.input}-count`}
+            onChange={(event) => change({ input: event.target.value })}
+          />
+          <p id={`${ids.input}-count`} className="sched-counter" aria-live="polite">
+            {t('schedules.form.counter', { count: values.input.length })}
+          </p>
+          <FieldError
+            id={`${ids.input}-error`}
+            message={tooLong ? t('schedules.form.tooLong') : fieldErrors.input}
+          />
+        </div>
+      )}
       <label className="sched-check">
         <input
           type="checkbox"

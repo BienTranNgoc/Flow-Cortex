@@ -38,10 +38,12 @@
     "workflows": "Quy trình",
     "cvCheck": "Kiểm tra CV",
     "chat": "Trò chuyện",
+    "community": "Cộng đồng",
     "runs": "Lượt chạy",
     "assets": "Thư viện",
     "entities": "Thực thể",
     "drive": "Drive",
+    "trash": "Thùng rác",
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
     "docsGroup": "Các mục tài liệu",
@@ -78,9 +80,14 @@
   },
   "state": {
     "retry": "Thử lại",
+    "loading": "Đang tải…",
     "empty": "Chưa có quy trình nào.",
     "noMatch": "Không có quy trình nào khớp với tìm kiếm của bạn.",
     "clearFilters": "Xóa bộ lọc"
+  },
+  "dialog": {
+    "loadFailed": "Không tải được hộp thoại này.",
+    "close": "Đóng"
   },
   "networkStatus": {
     "offline": "Bạn đang ngoại tuyến. Nội dung sẽ không tải được cho đến khi kết nối lại.",

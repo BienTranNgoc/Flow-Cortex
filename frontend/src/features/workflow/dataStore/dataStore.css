@@ -1,0 +1,115 @@
+/* Data store of a workflow: the owner's list and the entry form. Theme tokens only. */
+
+.data-store {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  min-width: 0;
+}
+
+.data-store h2 {
+  margin: 0;
+}
+
+.data-store__hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.data-store__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.data-store__search,
+.data-entry__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.data-store__search {
+  flex: 0 1 20rem;
+}
+
+.data-store button,
+.data-store__search input,
+.data-entry button,
+.data-entry__field > input,
+.data-entry__field > select {
+  min-height: var(--target-min);
+}
+
+.data-store__search input,
+.data-entry__field > input,
+.data-entry__field > select,
+.data-entry__field > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.data-entry__field > textarea {
+  resize: vertical;
+}
+
+.data-store__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-store__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.data-store__entry {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.data-store__key {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.data-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  outline: none;
+}
+
+.data-entry__field > label {
+  font-weight: 600;
+}
+
+.data-entry__switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--target-min);
+}
+
+.data-entry__error,
+.data-entry__error p {
+  margin: 0;
+  color: var(--red);
+}

@@ -31,4 +31,11 @@ class OllamaPropertiesTest {
                 .run(context -> assertThat(context.getBean(OllamaProperties.class).textTimeout())
                         .isEqualTo(Duration.ofSeconds(5)));
     }
+
+    @Test
+    void theContextLengthDefaultsToTheComposeValueAndBindsFromTheProperty() {
+        runner.run(context -> assertThat(context.getBean(OllamaProperties.class).contextLength()).isEqualTo(16_384));
+        runner.withPropertyValues("flowcortex.llm.ollama.context-length=32768")
+                .run(context -> assertThat(context.getBean(OllamaProperties.class).contextLength()).isEqualTo(32_768));
+    }
 }

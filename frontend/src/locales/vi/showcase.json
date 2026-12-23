@@ -1,0 +1,44 @@
+{
+  "title": "Ví dụ về kết quả",
+  "ownerTitle": "Ảnh bìa và kết quả mẫu",
+  "loading": "Đang tải ảnh bìa và kết quả mẫu",
+  "loadError": "Không tải được ảnh bìa và kết quả mẫu.",
+  "coverAlt": "Ảnh bìa",
+  "sampleTitle": "Kết quả mẫu",
+  "fileNamed": "Tệp mẫu {{name}}",
+  "ownerHint": "Mọi người mở được quy trình này đều thấy các mục này. Kết quả mẫu chỉ hiện đúng nội dung bạn đã xem trước và xác nhận.",
+  "sampleHint": "Để thêm kết quả mẫu, hãy mở một lần chạy đã hoàn thành của quy trình này và chọn \"Dùng làm kết quả mẫu\".",
+  "chooseCover": "Chọn ảnh bìa",
+  "changeCover": "Đổi ảnh bìa",
+  "removeCover": "Gỡ ảnh bìa",
+  "unpin": "Gỡ kết quả mẫu",
+  "coverSaved": "Đã lưu ảnh bìa.",
+  "coverRemoved": "Đã gỡ ảnh bìa.",
+  "unpinned": "Đã gỡ kết quả mẫu.",
+  "saveFailed": "Không lưu được thay đổi. Hãy thử lại.",
+  "card": {
+    "text": "Kết quả mẫu: {{text}}",
+    "available": "Có kết quả mẫu"
+  },
+  "picker": {
+    "title": "Chọn ảnh bìa",
+    "search": "Tìm trong ảnh của bạn",
+    "loading": "Đang tải ảnh của bạn",
+    "failed": "Không tải được ảnh của bạn.",
+    "empty": "Thư viện của bạn chưa có ảnh nào.",
+    "noMatch": "Không có ảnh nào khớp.",
+    "openLibrary": "Mở thư viện",
+    "more": "Xem thêm",
+    "cancel": "Hủy"
+  },
+  "run": {
+    "pin": "Dùng làm kết quả mẫu",
+    "pinning": "Đang lưu",
+    "pinned": "Kết quả này đang là mẫu của quy trình.",
+    "confirmTitle": "Hiển thị kết quả này làm mẫu?",
+    "previewLoading": "Đang tải bản xem trước",
+    "previewFailed": "Không tải được bản xem trước.",
+    "confirm": "Bất kỳ ai mở được quy trình này sẽ thấy đúng nội dung bên dưới, vì vậy hãy kiểm tra xem có thông tin riêng tư không.",
+    "confirmReplace": "Kết quả này thay cho mẫu hiện tại. Bất kỳ ai mở được quy trình này sẽ thấy đúng nội dung bên dưới, vì vậy hãy kiểm tra xem có thông tin riêng tư không."
+  }
+}

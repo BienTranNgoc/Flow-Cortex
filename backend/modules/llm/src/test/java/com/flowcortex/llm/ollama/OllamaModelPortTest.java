@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
+import com.flowcortex.llm.api.LlmImage;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmJsonResult.Kind;
 import com.flowcortex.llm.api.LlmSlotRequest;
@@ -124,9 +125,39 @@ class OllamaModelPortTest {
         assertThat(format.path("type").asString()).isEqualTo("json_schema");
         assertThat(format.path("json_schema").path("schema")).isEqualTo(JSON.readTree("""
                 {"type":"object","properties":{"a":{"type":["integer","null"]}}}"""));
-        assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(16384);
+        assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(4096);
+        assertThat(body.path("reasoning_effort").asString()).isEqualTo("none");
         assertThat(body.has("thinking")).isFalse();
         server.verify();
+    }
+
+    @Test
+    void aPromptThatMayNotFitTheWindowIsRefusedWithoutARequest() {
+        AttemptResult<LlmJsonResult> result =
+                port(BASE).sendJson(attempt("I", "1".repeat(16_384 - 4_096), null, "off"));
+
+        assertThat(result.failure()).isEqualTo(Kind.REJECTED);
+        assertThat(result.status()).isZero();
+        assertThat(result.outcome()).isEqualTo("prompt_too_long");
+        server.verify();
+    }
+
+    @Test
+    void imagesAreSentAsPartsAfterTheQuestionEachBehindItsLabel() {
+        ollamaAnswers(HttpStatus.OK, ANSWER);
+        LlmSlotRequest request = new LlmSlotRequest("s", "I", "T", null, null, null, null,
+                List.of(new LlmImage("product_1", "image/jpeg", new byte[]{1, 2, 3}),
+                        new LlmImage("mc", "image/png", new byte[]{4, 5, 6})));
+
+        port(BASE).sendJson(new JsonAttempt("s", MODEL, request, null, slot("off")));
+
+        assertThat(sentBody().path("messages").get(1)).isEqualTo(JSON.readTree("""
+                {"role":"user","content":[
+                  {"type":"text","text":"T"},
+                  {"type":"text","text":"product_1"},
+                  {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,AQID"}},
+                  {"type":"text","text":"mc"},
+                  {"type":"image_url","image_url":{"url":"data:image/png;base64,BAUG"}}]}"""));
     }
 
     @Test

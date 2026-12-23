@@ -3,6 +3,7 @@ import {
   FacebookLogo,
   GoogleLogo,
   Plugs,
+  SlackLogo,
   TelegramLogo,
   TiktokLogo,
   YoutubeLogo,
@@ -12,6 +13,7 @@ import {
 const ICONS: Readonly<Record<string, Icon>> = {
   google: GoogleLogo,
   telegram: TelegramLogo,
+  slack: SlackLogo,
   http: Plugs,
   gmail: EnvelopeSimple,
   facebook: FacebookLogo,

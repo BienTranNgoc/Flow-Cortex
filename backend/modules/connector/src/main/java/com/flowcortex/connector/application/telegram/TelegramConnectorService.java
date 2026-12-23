@@ -119,6 +119,18 @@ public class TelegramConnectorService implements TelegramConnector {
     }
 
     @Override
+    public boolean available() {
+        return properties.enabled();
+    }
+
+    @Override
+    public void requireReady(UUID memberId) {
+        Granted granted = access.use(memberId, PROVIDER, properties.enabled());
+        TelegramRules.resolveChat(null,
+                TelegramRules.defaultChatFromMetadata(granted.connection().metadata().get("defaultChatId")));
+    }
+
+    @Override
     public TelegramDelivery send(UUID memberId, TelegramMessage message) {
         Granted granted = access.use(memberId, PROVIDER, properties.enabled());
         List<Chat> chats = TelegramRules.chatsFromMetadata(granted.connection().metadata().get("chats"));
@@ -126,10 +138,14 @@ public class TelegramConnectorService implements TelegramConnector {
                 TelegramRules.defaultChatFromMetadata(granted.connection().metadata().get("defaultChatId")));
         TelegramMedia media = message.media();
         TelegramRules.checkText(message.text(), media != null);
-        if (media != null) {
+        boolean uploads = media != null && media.kind() != null && media.upload() != null;
+        if (media != null && !uploads) {
             TelegramRules.checkMediaUrl(media.kind() == null ? null : media.url());
         }
-        Reply reply = api.send(granted.tokens().accessToken(), TelegramRules.method(media), body(chatId, message));
+        String token = granted.tokens().accessToken();
+        Reply reply = uploads
+                ? api.upload(token, TelegramRules.method(media), body(chatId, message), field(media), media.upload())
+                : api.send(token, TelegramRules.method(media), body(chatId, message));
         if (!reply.ok()) {
             throw TelegramRules.classifyRefusal(reply.errorCode(), reply.description(), reply.retryAfter())
                     .exception();
@@ -149,11 +165,9 @@ public class TelegramConnectorService implements TelegramConnector {
         if (media == null) {
             body.put("text", message.text());
         } else {
-            body.put(switch (media.kind()) {
-                case PHOTO -> "photo";
-                case VIDEO -> "video";
-                case DOCUMENT -> "document";
-            }, media.url().trim());
+            if (media.upload() == null) {
+                body.put(field(media), media.url().trim());
+            }
             String caption = TelegramRules.caption(message.text());
             if (!caption.isBlank()) {
                 body.put("caption", caption);
@@ -161,6 +175,15 @@ public class TelegramConnectorService implements TelegramConnector {
         }
         body.put("parse_mode", TelegramRules.parseMode(message.parseMode()));
         return body;
+    }
+
+    /** The parameter of the send method that carries the file. */
+    private static String field(TelegramMedia media) {
+        return switch (media.kind()) {
+            case PHOTO -> "photo";
+            case VIDEO -> "video";
+            case DOCUMENT -> "document";
+        };
     }
 
     /** Discovery for a refresh: a rejected token is the member's to fix; any other refusal finds no chats. */

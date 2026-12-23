@@ -937,6 +937,54 @@
       } ],
       "pinRequired" : false
     },
+    "csv.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "data_store.set" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "key",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "text",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 32000,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "derive" : {
       "declared" : true,
       "closed" : false,
@@ -1225,6 +1273,54 @@
       } ],
       "pinRequired" : false
     },
+    "document.read" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "sheet",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 31,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "docx.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "title",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "drive.read" : {
       "declared" : true,
       "closed" : true,
@@ -1271,6 +1367,36 @@
       "declared" : true,
       "closed" : false,
       "fields" : [ ],
+      "pinRequired" : false
+    },
+    "email.deliver" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "subject",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 150,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "message",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 4000,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
       "pinRequired" : false
     },
     "evaluate_cv" : {
@@ -1388,6 +1514,24 @@
         "maxLength" : null,
         "maxItems" : null,
         "default" : true,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "fixed.text" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "text",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 32000,
+        "maxItems" : null,
+        "default" : null,
         "closed" : null,
         "fields" : [ ]
       } ],
@@ -2479,6 +2623,36 @@
       "fields" : [ ],
       "pinRequired" : false
     },
+    "pdf.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "title",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "probe" : {
       "declared" : true,
       "closed" : false,
@@ -2797,6 +2971,24 @@
       } ],
       "pinRequired" : false
     },
+    "save_template" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "key",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "separate_audio" : {
       "declared" : true,
       "closed" : false,
@@ -2872,6 +3064,24 @@
           "closed" : null,
           "fields" : [ ]
         } ]
+      } ],
+      "pinRequired" : false
+    },
+    "slack.deliver" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "message",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 4000,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
       } ],
       "pinRequired" : false
     },
@@ -2977,6 +3187,354 @@
       } ],
       "pinRequired" : false
     },
+    "table.chart" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "type",
+        "kind" : "choice",
+        "required" : true,
+        "choices" : [ "bar", "line", "pie" ],
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : "bar",
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "title",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "label",
+        "kind" : "text",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 200,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "values",
+        "kind" : "list",
+        "required" : true,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 4,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "table.compute" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "filters",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 10,
+        "default" : null,
+        "closed" : true,
+        "fields" : [ {
+          "key" : "column",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 200,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "op",
+          "kind" : "choice",
+          "required" : true,
+          "choices" : [ "eq", "neq", "gt", "gte", "lt", "lte", "contains", "empty", "not_empty" ],
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "value",
+          "kind" : "text",
+          "required" : false,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 500,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      }, {
+        "key" : "computed",
+        "kind" : "object",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : true,
+        "fields" : [ {
+          "key" : "name",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 100,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "expression",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 500,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      }, {
+        "key" : "groupBy",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 10,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "aggregates",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 10,
+        "default" : null,
+        "closed" : true,
+        "fields" : [ {
+          "key" : "fn",
+          "kind" : "choice",
+          "required" : true,
+          "choices" : [ "sum", "average", "count", "min", "max" ],
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "column",
+          "kind" : "text",
+          "required" : false,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 200,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "as",
+          "kind" : "text",
+          "required" : false,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 100,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      }, {
+        "key" : "sort",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 10,
+        "default" : null,
+        "closed" : true,
+        "fields" : [ {
+          "key" : "column",
+          "kind" : "text",
+          "required" : true,
+          "choices" : null,
+          "min" : null,
+          "max" : null,
+          "maxLength" : 200,
+          "maxItems" : null,
+          "default" : null,
+          "closed" : null,
+          "fields" : [ ]
+        }, {
+          "key" : "direction",
+          "kind" : "choice",
+          "required" : false,
+          "choices" : [ "asc", "desc" ],
+          "min" : null,
+          "max" : null,
+          "maxLength" : null,
+          "maxItems" : null,
+          "default" : "asc",
+          "closed" : null,
+          "fields" : [ ]
+        } ]
+      }, {
+        "key" : "limit",
+        "kind" : "integer",
+        "required" : false,
+        "choices" : null,
+        "min" : 1,
+        "max" : 5000,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "telegram.deliver" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "message",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 4000,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "attachFile",
+        "kind" : "boolean",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : false,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "text.validate" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "minLength",
+        "kind" : "integer",
+        "required" : false,
+        "choices" : null,
+        "min" : 0,
+        "max" : 200000,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "maxLength",
+        "kind" : "integer",
+        "required" : false,
+        "choices" : null,
+        "min" : 1,
+        "max" : 200000,
+        "maxLength" : null,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "required",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 50,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "forbidden",
+        "kind" : "list",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : null,
+        "maxItems" : 50,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "pattern",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 500,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
     "translate" : {
       "declared" : true,
       "closed" : false,
@@ -3000,6 +3558,36 @@
         "min" : null,
         "max" : null,
         "maxLength" : 36,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      } ],
+      "pinRequired" : false
+    },
+    "xlsx.export" : {
+      "declared" : true,
+      "closed" : true,
+      "fields" : [ {
+        "key" : "fileName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 100,
+        "maxItems" : null,
+        "default" : null,
+        "closed" : null,
+        "fields" : [ ]
+      }, {
+        "key" : "sheetName",
+        "kind" : "text",
+        "required" : false,
+        "choices" : null,
+        "min" : null,
+        "max" : null,
+        "maxLength" : 31,
         "maxItems" : null,
         "default" : null,
         "closed" : null,

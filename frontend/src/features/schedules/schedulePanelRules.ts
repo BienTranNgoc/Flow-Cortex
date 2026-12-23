@@ -79,8 +79,15 @@ export function formFromSchedule(
   };
 }
 
-/** The PUT body: `dayOfWeek` only for weekly, `dayOfMonth` only for monthly, `input` only when typed. */
-export function buildPayload(values: ScheduleFormValues): SetScheduleRequest {
+/**
+ * The PUT body: `dayOfWeek` only for weekly, `dayOfMonth` only for monthly, `input` only when typed. `answers` are
+ * those of the workflow's input form and take the place of `input`.
+ */
+export function buildPayload(
+  values: ScheduleFormValues,
+  answers?: SetScheduleRequest['values'] | null,
+): SetScheduleRequest {
+  const input = values.input === '' ? {} : { input: values.input };
   return {
     frequency: values.frequency,
     ...(values.frequency === 'weekly' ? { dayOfWeek: values.dayOfWeek } : {}),
@@ -88,7 +95,7 @@ export function buildPayload(values: ScheduleFormValues): SetScheduleRequest {
     time: values.time,
     timezone: values.timezone,
     active: values.active,
-    ...(values.input === '' ? {} : { input: values.input }),
+    ...(answers ? { values: answers } : input),
     acknowledgeCost: values.acknowledgeCost,
   };
 }

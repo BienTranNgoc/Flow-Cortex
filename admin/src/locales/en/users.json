@@ -135,6 +135,7 @@
     "loadError": "Could not load this user.",
     "retry": "Retry",
     "allUsers": "All users",
+    "openCredits": "Credit wallet",
     "eyebrow": "User account",
     "userFallback": "User",
     "accountInfo": "Account information",
@@ -206,7 +207,8 @@
         "update": "Account updated",
         "delete": "Account deleted",
         "reveal_identity": "Contact details revealed",
-        "export": "Users exported"
+        "export": "Users exported",
+        "adjust_credit": "Credit adjusted"
       },
       "admin_account": {
         "change_role": "Admin role changed",

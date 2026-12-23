@@ -1,0 +1,90 @@
+/* Sharing dialog of a workflow. Theme tokens only. */
+
+.share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  outline: none;
+}
+
+.share-hint {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.share-status {
+  display: block;
+  color: var(--ink-2);
+}
+
+.share-link,
+.share-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.share-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+details.share-section {
+  display: block;
+}
+
+details.share-section > summary {
+  min-height: var(--target-min);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-link label {
+  font-weight: 600;
+}
+
+.share-link__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.share-link__row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--target-min);
+  box-sizing: border-box;
+  padding: 0.5rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font: inherit;
+}
+
+.share-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: var(--target-min);
+  border-bottom: 1px solid var(--line);
+}
+
+.share-list__name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

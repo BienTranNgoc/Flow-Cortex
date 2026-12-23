@@ -1,6 +1,7 @@
 package com.flowcortex.chat.web;
 
 import com.flowcortex.chat.conversation.ConversationStore.StoredMessage;
+import com.flowcortex.chat.web.ConversationController.FeedbackView;
 import com.flowcortex.chat.web.ConversationController.MessageView;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -19,7 +20,9 @@ class MessageViews {
 
     MessageView view(StoredMessage message) {
         return new MessageView(message.id(), message.seq(), message.role(), message.kind(), message.body(),
-                payload(message.payload()), message.status(), message.createdAt());
+                payload(message.payload()), message.status(), message.createdAt(),
+                message.feedback() == null ? null
+                        : new FeedbackView(message.feedback().verdict(), message.feedback().reason()));
     }
 
     private JsonNode payload(String json) {

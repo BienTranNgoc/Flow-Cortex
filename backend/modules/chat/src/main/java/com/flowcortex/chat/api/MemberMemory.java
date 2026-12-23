@@ -18,7 +18,8 @@ public interface MemberMemory {
 
     /**
      * Returns the owner's newest remembered facts capped by {@code flowcortex.chat.memory.facts-per-turn}
-     * when chat memory is enabled; returns {@link List#of()} when disabled or on read failure.
+     * when chat memory is enabled; returns {@link List#of()} when it is disabled, when the member switched
+     * remembering off for themselves, or on read failure. {@link #promptBlock} leaves facts out in the same cases.
      */
     List<RememberedFact> facts(UUID ownerId);
 }

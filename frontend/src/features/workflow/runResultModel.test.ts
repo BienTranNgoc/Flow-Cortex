@@ -50,7 +50,16 @@ function run(overrides: Partial<RunResponse> = {}): RunResponse {
 const outcome = (text: string | undefined, overrides: Partial<RunStepResponse> = {}) =>
   stepOutcome(step({ ...(text === undefined ? {} : { output: text }), ...overrides }), text);
 
+/** What the API sends for an absent text, which the generated type does not say. */
+const NO_TEXT = null as unknown as string;
+
 describe('stepOutcome', () => {
+  it.each([NO_TEXT, undefined, '', ' \n'])('reads %j as no text', (text) => {
+    expect(outcome(text)).toEqual({ kind: 'empty' });
+    expect(outcome(text, { type: 'table.compute' })).toEqual({ kind: 'empty' });
+    expect(outcome(text, { type: 'generate_storyboard' })).toEqual({ kind: 'empty' });
+  });
+
   it('draws a readable storyboard of a generate_storyboard step', () => {
     const text = '{"scene1Prompt":"a","scene2Prompt":"b"}';
     expect(outcome(text, { type: 'generate_storyboard' }).kind).toBe('storyboard');
@@ -257,6 +266,11 @@ describe('iterateSummary', () => {
     const [item] = iterateSummary(step({ children: [child({ output: full })] })).items;
     expect(item?.text).toBe(`${'x'.repeat(ITEM_TEXT_LIMIT)}…`);
     expect(item?.full).toBe(full);
+  });
+
+  it.each([NO_TEXT, ' '])('reads an item whose output is %j as one without text', (output) => {
+    const [item] = iterateSummary(step({ children: [child({ output })] })).items;
+    expect(item).toMatchObject({ text: null, full: null });
   });
 
   it('maps item statuses onto the node state words', () => {

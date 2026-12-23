@@ -52,6 +52,19 @@ class WorkflowMapperTest {
     }
 
     @Test
+    void aFirstStepThatReadsItsLinkFromTheDataStoreAsksTheRunForNone() {
+        UUID workflowId = UUID.randomUUID();
+
+        assertThat(WorkflowMapper.takesLink(fetchVideo(workflowId, null))).isTrue();
+        assertThat(WorkflowMapper.takesLink(fetchVideo(workflowId, "{input:clip}"))).isTrue();
+        assertThat(WorkflowMapper.takesLink(fetchVideo(workflowId, "{data:clip}"))).isFalse();
+    }
+
+    private static WorkflowStep fetchVideo(UUID workflowId, String inputRef) {
+        return new WorkflowStep(UUID.randomUUID(), workflowId, (short) 1, "Get", FetchVideoConfig.TYPE, inputRef);
+    }
+
+    @Test
     void bookmarkedIsFalseUnlessTheBuilderKnowsTheViewerSavedIt() {
         Workflow workflow = new Workflow(UUID.randomUUID(), UUID.randomUUID(), "Demo", true);
 

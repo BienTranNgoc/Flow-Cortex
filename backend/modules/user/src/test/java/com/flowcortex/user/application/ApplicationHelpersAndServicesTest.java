@@ -17,6 +17,7 @@ import com.flowcortex.shared.security.authz.Permission;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
+import com.flowcortex.shared.web.RequestLocale;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.user.api.AdminPermissions;
 import com.flowcortex.user.api.CurrentUser;
@@ -50,6 +51,7 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -176,7 +178,8 @@ class ApplicationHelpersAndServicesTest {
         when(users.findActiveWithoutDeletionRequest(List.of(id))).thenReturn(List.of(id));
         assertThat(gate.allowed(List.of(id))).containsExactly(id);
 
-        UserDirectoryImpl directory = new UserDirectoryImpl(users);
+        UserDirectoryImpl directory = new UserDirectoryImpl(users, mock(MessageSource.class),
+                mock(RequestLocale.class));
         AppUser user = new AppUser(id, id, "a@e.com", "h", "Alice", Role.MEMBER, UserStatus.ACTIVE);
         when(users.findById(id)).thenReturn(Optional.of(user));
         Optional<CurrentUser> current = directory.findById(id);
@@ -188,7 +191,7 @@ class ApplicationHelpersAndServicesTest {
         when(users.findEmailsByIdIn(List.of(id))).thenReturn(List.of(new UserEmail(id, "a@e.com")));
         when(users.findNamesByIdIn(List.of(id))).thenReturn(List.of(new UserName(id, "Alice")));
         assertThat(directory.findEmailsByIds(List.of(id))).containsEntry(id, "a@e.com");
-        assertThat(directory.findNamesByIds(List.of(id))).containsEntry(id, "Alice");
+        assertThat(directory.findStoredNamesByIds(List.of(id))).containsEntry(id, "Alice");
 
         UserView view = AppUserMapper.toUserView(user, Map.of(), NOW, false, false);
         assertThat(view.roleName()).isEqualTo("MEMBER");

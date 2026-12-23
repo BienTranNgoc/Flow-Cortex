@@ -41,8 +41,9 @@ class WorkflowStepInsertTest {
     private final WorkflowWriteAccess writeAccess = new WorkflowWriteAccess(workflowRepository, registry,
             Validation.buildDefaultValidatorFactory().getValidator(), CatalogFixtures.UNPRIMED,
             CatalogFixtures.messages());
-    private final WorkflowServiceImpl service = new WorkflowServiceImpl(workflowRepository, stepRepository, registry,
-            writeAccess, new VersionWriter(versionRepository, workflowRepository, stepRepository),
+    private final WorkflowServiceImpl service = new WorkflowServiceImpl(mock(WorkflowTrash.class),
+            workflowRepository, stepRepository, registry, writeAccess,
+            new VersionWriter(versionRepository, workflowRepository, stepRepository),
             new ServedDefinitions(stepRepository, versionRepository),
             mock(com.flowcortex.workflow.api.WorkflowCostEstimator.class),
             mock(com.flowcortex.workflow.infrastructure.WorkflowBookmarkRepository.class));

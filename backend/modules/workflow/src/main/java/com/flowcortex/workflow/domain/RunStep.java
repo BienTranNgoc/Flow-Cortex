@@ -118,6 +118,14 @@ public class RunStep {
     @Column(name = "item_index", updatable = false)
     private Short itemIndex;
 
+    /** The first step this one does over again, the same for every later copy; {@code null} when it repeats nothing. */
+    @Column(name = "origin_step_id", updatable = false)
+    private UUID originStepId;
+
+    /** The step of an earlier run this one was carried over from; {@code null} when it ran itself. */
+    @Column(name = "reused_from_step_id", updatable = false)
+    private UUID reusedFromStepId;
+
     /** Written only by {@code RunStepRepository#applyEdit}, so no entity flush can put a stale copy back. */
     @Column(name = "edited_output", updatable = false)
     private String editedOutput;
@@ -181,6 +189,12 @@ public class RunStep {
         return step;
     }
 
+    /** Names the step a {@link #reused} one copies; without it, what that step read elsewhere cannot be found. */
+    public RunStep reusedFrom(UUID stepId) {
+        this.reusedFromStepId = stepId;
+        return this;
+    }
+
     /**
      * A pending item of the iterate step {@code parentStepId}, in that step's {@code parentAttempt}:
      * it takes the parent's order, carries the item as its input and has no config of its own.
@@ -208,6 +222,17 @@ public class RunStep {
         step.startedAt = earlier.startedAt;
         step.finishedAt = earlier.finishedAt;
         return step;
+    }
+
+    /** Marks this step, not stored yet, as {@code earlier} done over again in a new run. */
+    public RunStep repeating(RunStep earlier) {
+        this.originStepId = earlier.origin();
+        return this;
+    }
+
+    /** The first step of the chain of copies this one belongs to; the step itself when it repeats nothing. */
+    public UUID origin() {
+        return originStepId == null ? id : originStepId;
     }
 
     public UUID getId() {

@@ -78,7 +78,9 @@ final class UploadPurposePolicy {
     /** The size cap of {@code kind} under {@code purpose}, or 0 for a kind the purpose never accepts. */
     long maxBytes(UploadPurpose purpose, String kind) {
         return switch (purpose) {
-            case RUN_INPUT, DRIVE_ITEM -> upload.maxBytesOf(kind);
+            case RUN_INPUT -> MediaProperties.Upload.DOCUMENT.equals(kind)
+                    ? MediaProperties.Upload.DOCUMENT_MAX_BYTES : upload.maxBytesOf(kind);
+            case DRIVE_ITEM -> upload.maxBytesOf(kind);
             case SUPPORT_ATTACHMENT -> "image".equals(kind) ? UploadPurpose.SUPPORT_ATTACHMENT_MAX_BYTES : 0L;
             case PROFILE_IMAGE -> "image".equals(kind) ? upload.maxBytesOf(kind) : 0L;
             case REVIEW_IMAGE -> "image".equals(kind) ? UploadPurpose.REVIEW_IMAGE_MAX_BYTES : 0L;
@@ -98,10 +100,17 @@ final class UploadPurposePolicy {
     /** Extension to canonical content type, in the order formats are listed to the member. */
     Map<String, String> mimeTypes(UploadPurpose purpose) {
         return switch (purpose) {
-            case RUN_INPUT, DRIVE_ITEM -> upload.mimeTypes();
+            case RUN_INPUT -> runInputMimeTypes();
+            case DRIVE_ITEM -> upload.mimeTypes();
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> SUPPORT_MIME_TYPES;
             case CONTENT_MEDIA -> contentMediaMimeTypes();
         };
+    }
+
+    private Map<String, String> runInputMimeTypes() {
+        Map<String, String> types = new LinkedHashMap<>(upload.mimeTypes());
+        types.putAll(MediaProperties.Upload.DOCUMENT_MIME_TYPES);
+        return Collections.unmodifiableMap(types);
     }
 
     /** The configured product-image types, then MP4 and WebM, the only videos every browser plays. */
@@ -124,6 +133,9 @@ final class UploadPurposePolicy {
         if (purpose == UploadPurpose.RUN_INPUT || purpose == UploadPurpose.DRIVE_ITEM) {
             extensions.addAll(upload.mediaExtensions());
             extensions.addAll(upload.productImageExtensions());
+            if (purpose == UploadPurpose.RUN_INPUT) {
+                extensions.addAll(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet());
+            }
         } else {
             extensions.addAll(mimeTypes(purpose).keySet());
         }
@@ -137,7 +149,8 @@ final class UploadPurposePolicy {
     /** The extensions {@code purpose} accepts for {@code kind}, as the member is told them: {@code .mp4, .webm}. */
     String formats(UploadPurpose purpose, String kind) {
         List<String> extensions = switch (purpose) {
-            case RUN_INPUT, DRIVE_ITEM -> upload.extensionsOf(kind);
+            case RUN_INPUT, DRIVE_ITEM -> MediaProperties.Upload.DOCUMENT.equals(kind)
+                    ? List.copyOf(MediaProperties.Upload.DOCUMENT_MIME_TYPES.keySet()) : upload.extensionsOf(kind);
             case SUPPORT_ATTACHMENT, PROFILE_IMAGE, REVIEW_IMAGE -> List.copyOf(SUPPORT_MIME_TYPES.keySet());
             case CONTENT_MEDIA -> contentMediaMimeTypes().entrySet().stream()
                     .filter(entry -> MediaProperties.Upload.kindOf(entry.getValue()).equals(kind))
