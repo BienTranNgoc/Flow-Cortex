@@ -1,15 +1,15 @@
 {
   "page": {
-    "title": "Drive",
+    "title": "Kho tài nguyên",
     "lede": "Lưu giữ văn bản, tệp tái sử dụng cho quy trình và bộ nhớ từ các lượt chạy trước."
   },
   "tabs": {
-    "label": "Các mục của Drive",
+    "label": "Các mục của Kho tài nguyên",
     "items": "Mục đã lưu",
     "memory": "Bộ nhớ"
   },
   "gate": {
-    "loading": "Đang tải Drive…"
+    "loading": "Đang tải Kho tài nguyên…"
   },
   "roles": {
     "brand_voice_text": "Giọng thương hiệu",

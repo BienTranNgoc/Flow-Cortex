@@ -48,14 +48,14 @@
 }
 
 .pipeline-thumb__chip--checkpoint {
-  color: var(--pill-warning-fg);
-  background: var(--pill-warning-bg);
+  color: var(--status-warning-fg);
+  background: var(--status-warning-bg);
   border-color: color-mix(in srgb, var(--warning) 45%, transparent);
 }
 
 .pipeline-thumb__chip--failure {
-  color: var(--pill-error-fg);
-  background: var(--pill-error-bg);
+  color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
   border-color: color-mix(in srgb, var(--red) 45%, transparent);
 }
 

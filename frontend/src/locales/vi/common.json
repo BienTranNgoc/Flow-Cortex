@@ -32,6 +32,7 @@
   },
   "nav": {
     "homeLink": "Trang chủ FlowCortex",
+    "breadcrumbs": "Đường dẫn",
     "label": "Điều hướng chính",
     "home": "Trang chủ",
     "explore": "Khám phá",
@@ -42,7 +43,7 @@
     "runs": "Lượt chạy",
     "assets": "Thư viện",
     "entities": "Thực thể",
-    "drive": "Drive",
+    "drive": "Kho tài nguyên",
     "trash": "Thùng rác",
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
@@ -53,13 +54,13 @@
       "data": "Dữ liệu",
       "system": "Hệ thống"
     },
-    "brand": "Nodi",
+    "brand": "Flow Cortex",
     "menu": "Menu",
     "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",
     "collapse": "Thu gọn thanh bên",
     "expand": "Mở rộng thanh bên",
-    "credits": "{{amount}} Credit",
+    "credits": "{{amount}} Điểm",
     "signOut": "Đăng xuất"
   },
   "userMenu": {
@@ -113,7 +114,7 @@
   "home": {
     "loading": "Đang tải…",
     "loadProfileError": "Không tải được hồ sơ của bạn.",
-    "lede": "Một cú nhấp khởi chạy quy trình sẵn sàng cho sản xuất: lấy nguồn, xử lý, duyệt, xuất.",
+    "lede": "Chạy nhanh các quy trình tự động từ bước nạp dữ liệu, xử lý đến duyệt và xuất kết quả.",
     "promptLabel": "Bạn muốn tạo gì?",
     "promptPlaceholder": "Mô tả video hoặc nội dung bạn muốn…",
     "promptSend": "Bắt đầu trò chuyện",
@@ -147,7 +148,7 @@
     "attentionTitle": "Cần bạn chú ý",
     "attentionEmpty": "Không có lượt chạy nào đang chờ duyệt hoặc xử lý.",
     "attentionDesc": "Theo dõi lượt chạy đang xử lý và các bước chờ bạn duyệt.",
-    "openRuns": "Mở Lượt chạy",
+    "openRuns": "Xem lượt chạy",
     "exploreTemplates": "Khám phá mẫu",
     "popularTitle": "Quy trình nổi bật",
     "tabs": {
@@ -163,6 +164,7 @@
     "recentRunsTitle": "Tiếp tục làm việc gần đây",
     "viewAllHistory": "Xem toàn bộ lịch sử",
     "emptyRecentRuns": "Chưa có lượt chạy nào gần đây. Hãy chọn một quy trình phía trên để bắt đầu.",
+    "recentCredits": "{{amount}} Điểm",
     "recentAction": {
       "review": "Duyệt phân cảnh ngay",
       "completed": "Xem & tải kết quả",

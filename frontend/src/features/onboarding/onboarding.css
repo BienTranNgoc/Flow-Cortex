@@ -156,7 +156,7 @@ label.onboarding-chip input {
 .onboarding-chip[data-checked='true'] {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--teal-deep);
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -217,7 +217,7 @@ label.onboarding-chip input {
   border: 1px solid var(--primary);
   border-radius: var(--radius-full);
   background: var(--btn-bg);
-  color: var(--teal-deep);
+  color: var(--primary);
   font-weight: 600;
   cursor: pointer;
 }
