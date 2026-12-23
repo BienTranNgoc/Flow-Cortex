@@ -48,6 +48,76 @@ function useAnnouncer() {
   return { message, say };
 }
 
+type Say = (next: string) => void;
+type ShownStatus = TopupOrderResponse['status'] | undefined;
+
+/** Says when the order can no longer be read, and when it can again. */
+function useConnectionAnnouncement(lost: boolean, say: Say) {
+  const { t } = useTranslation();
+  const wasLost = useRef(false);
+  useEffect(() => {
+    if (lost !== wasLost.current)
+      say(t(lost ? 'billing.topup.pay.lost' : 'billing.topup.pay.back'));
+    wasLost.current = lost;
+  }, [lost, say, t]);
+}
+
+/** Says the last minutes and the expiry, and reads the order again once it expires. */
+function useCountdownAnnouncements(
+  status: ShownStatus,
+  left: number,
+  refetch: () => unknown,
+  say: Say,
+) {
+  const { t } = useTranslation();
+  const told = useRef(Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    if (status !== 'pending') return;
+    const minutes = Math.ceil(left / 60_000);
+    const threshold = [1, 5].find((mark) => minutes <= mark);
+    if (threshold === undefined || told.current <= threshold) return;
+    told.current = threshold;
+    say(
+      minutes === 1
+        ? t('billing.topup.pay.lastMinute')
+        : t('billing.topup.pay.minutesLeft', { minutes }),
+    );
+  }, [status, left, say, t]);
+
+  const previous = useRef(status);
+  useEffect(() => {
+    if (status === 'expired' && previous.current === 'pending') {
+      say(`${t('billing.topup.pay.expired')} ${t('billing.topup.pay.expiredMore')}`);
+      void refetch();
+    }
+    previous.current = status;
+  }, [status, refetch, say, t]);
+}
+
+function usePaidAnnouncement(
+  status: ShownStatus,
+  order: TopupOrderResponse | undefined,
+  credit: CreditArrival | undefined,
+  say: Say,
+) {
+  const { t } = useTranslation();
+  const locale = activeLocale();
+  const paid = status === 'succeeded' && order ? paidOutcome(order, credit, t, locale) : undefined;
+  let paidMessage = '';
+  if (order && paid) {
+    paidMessage = paid.done
+      ? [
+          t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) }),
+          ...paid.lines,
+          ...(paid.balance ? [paid.balance] : []),
+        ].join(' ')
+      : paid.lines.join(' ');
+  }
+  useEffect(() => {
+    if (paidMessage) say(paidMessage);
+  }, [paidMessage, say]);
+}
+
 function Payment({ orderId }: Readonly<{ orderId: string }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
@@ -62,7 +132,6 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
   const now = useTick();
   const { message, say } = useAnnouncer();
   const grid = useRef<HTMLDivElement>(null);
-  const told = useRef(Number.POSITIVE_INFINITY);
 
   const found = lookup.data?.kind === 'found' ? lookup.data : undefined;
   const order = found?.order;
@@ -81,50 +150,10 @@ function Payment({ orderId }: Readonly<{ orderId: string }>) {
     lookup.data?.kind === 'off' ||
     opener.failure?.kind === 'off';
 
-  const wasLost = useRef(false);
-  useEffect(() => {
-    if (lost !== wasLost.current)
-      say(t(lost ? 'billing.topup.pay.lost' : 'billing.topup.pay.back'));
-    wasLost.current = lost;
-  }, [lost, say, t]);
-
-  useEffect(() => {
-    if (status !== 'pending') return;
-    const minutes = Math.ceil(left / 60_000);
-    const threshold = [1, 5].find((mark) => minutes <= mark);
-    if (threshold === undefined || told.current <= threshold) return;
-    told.current = threshold;
-    say(
-      minutes === 1
-        ? t('billing.topup.pay.lastMinute')
-        : t('billing.topup.pay.minutesLeft', { minutes }),
-    );
-  }, [status, left, say, t]);
-
-  const previous = useRef(status);
   const refetch = lookup.refetch;
-  useEffect(() => {
-    if (status === 'expired' && previous.current === 'pending') {
-      say(`${t('billing.topup.pay.expired')} ${t('billing.topup.pay.expiredMore')}`);
-      void refetch();
-    }
-    previous.current = status;
-  }, [status, refetch, say, t]);
-
-  const paid = status === 'succeeded' && order ? paidOutcome(order, credit, t, locale) : undefined;
-  let paidMessage = '';
-  if (order && paid) {
-    paidMessage = paid.done
-      ? [
-          t('billing.topup.paid.title', { amount: formatNumber(order.amount, locale) }),
-          ...paid.lines,
-          ...(paid.balance ? [paid.balance] : []),
-        ].join(' ')
-      : paid.lines.join(' ');
-  }
-  useEffect(() => {
-    if (paidMessage) say(paidMessage);
-  }, [paidMessage, say]);
+  useConnectionAnnouncement(lost, say);
+  useCountdownAnnouncements(status, left, refetch, say);
+  usePaidAnnouncement(status, order, credit, say);
 
   const heading = order && (
     <PageHeading
