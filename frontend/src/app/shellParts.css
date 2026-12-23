@@ -14,6 +14,56 @@
   min-width: 0;
 }
 
+.page-breadcrumbs {
+  margin-bottom: var(--sp-2);
+}
+
+.page-breadcrumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--ink-4);
+}
+
+.page-breadcrumbs__item {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.page-breadcrumbs__sep {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-5);
+}
+
+.page-breadcrumbs__link {
+  color: var(--ink-3);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.page-breadcrumbs__link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.page-breadcrumbs__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.page-breadcrumbs__current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .page-heading__title {
   margin: 0;
   color: var(--ink);

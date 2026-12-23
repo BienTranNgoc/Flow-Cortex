@@ -18,5 +18,8 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "gen:api": "npm run gen:api --workspaces --if-present"
+  },
+  "overrides": {
+    "nwsapi": "2.2.24"
   }
 }

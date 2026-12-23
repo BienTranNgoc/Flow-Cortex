@@ -31,24 +31,26 @@
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
-    'order type name duration'
-    'pill pill pill pill'
+    'order type name name'
+    'pill pill duration duration'
     'meta meta meta meta';
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem 0.5rem;
   width: 100%;
   min-height: var(--target-min);
   margin: 0;
-  padding: 0.625rem 0.85rem;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--bar);
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--bar);
   border-radius: var(--radius-lg);
-  background: var(--paper-3);
+  background: var(--card-surface);
+  box-shadow: var(--shadow-sm);
   color: var(--ink);
   font: inherit;
   text-align: left;
   transition: transform var(--dur-quick) var(--ease-standard),
-              border-color var(--dur-quick) var(--ease-standard);
+              border-color var(--dur-quick) var(--ease-standard),
+              box-shadow var(--dur-quick) var(--ease-standard);
 }
 
 button.pipeline-node {
@@ -56,7 +58,7 @@ button.pipeline-node {
 }
 
 button.pipeline-node:hover {
-  border-color: var(--line-2);
+  border-color: var(--primary);
   transform: translateY(-1px);
   box-shadow: var(--shadow);
 }
@@ -92,6 +94,26 @@ button.pipeline-node:hover {
 .pipeline-clock-icon {
   flex: none;
   opacity: 0.85;
+}
+
+.pipeline-media-preview {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.pipeline-media-preview__img,
+.pipeline-media-preview__video {
+  display: block;
+  width: 100%;
+  max-height: 8.5rem;
+  object-fit: cover;
+  background: var(--paper-2);
 }
 
 .pipeline-node[data-state='waiting'],
@@ -143,6 +165,14 @@ button.pipeline-node:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
+}
+
+.run-canvas__node .pipeline-name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.25;
 }
 
 .pipeline-glyph {
@@ -211,6 +241,10 @@ button.pipeline-node:hover {
   white-space: nowrap;
   color: var(--ink-3);
   font-size: 0.85rem;
+}
+
+.pipeline-meta:empty {
+  display: none;
 }
 
 /* The row exists only on a step that shows its credits, so other nodes keep their height. */
