@@ -10,21 +10,26 @@ import {
   authHeaders,
   createChatConversation,
   deleteChatConversation,
+  editChatMessage,
   getChatConversation,
   listChatConversations,
   listChatMessages,
+  rateChatMessage,
   renameChatConversation,
   retryChatMessage,
   sendChatMessage,
+  unrateChatMessage,
   unwrap,
   type Attachment,
   type ChatFirstMessage,
+  type ChatMessageRating,
   type CountChatConversationsParams,
   type ListChatConversationsParams,
 } from '@flow-cortex/api-client';
 import { z } from 'zod';
 import { newUuidV4 } from '../support/uuid';
 import { chatProblemCode } from './chatProblem';
+import { forgetThread } from './chatStorage';
 
 /** The list query parameters that pick a view; the cursor and page size belong to the paging. */
 export type ConversationFilters = Omit<ListChatConversationsParams, 'cursor' | 'limit'>;
@@ -164,6 +169,7 @@ export function useDeleteConversation() {
       return id;
     },
     onSuccess: (id) => {
+      forgetThread(id);
       queryClient.removeQueries({ queryKey: chatKeys.messages(id) });
       queryClient.removeQueries({ queryKey: chatKeys.detail(id) });
       return invalidateConversationViews(queryClient, { folders: true });
@@ -188,6 +194,40 @@ export function useRetryMessage(conversationId: string, messageId: string) {
       void queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) });
       void invalidateConversationViews(queryClient);
     },
+  });
+}
+
+/** Replaces a sent message and asks again; done once the thread was read back without the replaced turns. */
+export function useEditMessage(conversationId: string, messageId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ text, key, attachments }: SendMessageInput) =>
+      unwrapChat(
+        editChatMessage(
+          conversationId,
+          messageId,
+          attachments && attachments.length > 0 ? { text, attachments } : { text },
+          requestInit(key),
+        ),
+      ),
+    onSuccess: () => {
+      void invalidateConversationViews(queryClient);
+      // Editing the first message can rename the conversation.
+      void queryClient.invalidateQueries({ queryKey: chatKeys.detail(conversationId) });
+      return queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) });
+    },
+  });
+}
+
+/** Stores the member's rating of an answer, or removes it when given null; done once the thread shows it. */
+export function useRateMessage(conversationId: string, messageId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rating: ChatMessageRating | null) => {
+      if (rating === null) await unwrapChat(unrateChatMessage(conversationId, messageId, requestInit()));
+      else await unwrapChat(rateChatMessage(conversationId, messageId, rating, requestInit()));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: chatKeys.messages(conversationId) }),
   });
 }
 

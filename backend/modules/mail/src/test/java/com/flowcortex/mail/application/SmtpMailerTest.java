@@ -115,8 +115,11 @@ class SmtpMailerTest {
     }
 
     @Test
-    void noTransportBeanIsFailed() {
+    void noTransportBeanIsFailedAndNotAvailable() {
+        assertThat(mailer.available()).isTrue();
         when(transportProvider.getIfAvailable()).thenReturn(null);
+
+        assertThat(mailer.available()).isFalse();
 
         assertThat(mailer.send(resetMail(Locale.ENGLISH))).isEqualTo(MailOutcome.FAILED);
         assertThat(count("reset-password", "failed")).isEqualTo(1);

@@ -63,7 +63,7 @@ public final class WorkflowMapper {
                 steps.stream().map(WorkflowStep::getType).allMatch(isAvailableType),
                 wire(workflow.getStatus().name()), publishedVersionId, servedVersion, workflow.isAllowFork(),
                 workflow.getForkCount(), workflow.getForkedFromId(), startInput(steps, snapshotsRunInputs),
-                workflow.isGenerateInsight(), bookmarked);
+                workflow.isGenerateInsight(), bookmarked, null, InputForm.read(workflow.getInputForm()));
     }
 
     private static String startInput(List<WorkflowStep> steps, Predicate<String> snapshotsRunInputs) {
@@ -77,12 +77,19 @@ public final class WorkflowMapper {
         if ("ingest_image".equals(first.getType())) {
             return "image";
         }
+        if (DocumentReadStepExecutor.TYPE.equals(first.getType())) {
+            return "document";
+        }
         return snapshotsRunInputs.test(first.getType()) ? "upload" : "text";
     }
 
-    /** Whether the run's own input is the link: step 1 downloads one and its config carries none. */
+    /**
+     * Whether the run's own input is the link: step 1 downloads one, its config carries none and it does not read
+     * one from the data store.
+     */
     static boolean takesLink(WorkflowStep step) {
-        return FetchVideoConfig.TYPE.equals(step.getType()) && FetchVideoConfig.configUrl(step.getConfig()).isEmpty();
+        return FetchVideoConfig.TYPE.equals(step.getType()) && FetchVideoConfig.configUrl(step.getConfig()).isEmpty()
+                && DataStoreReferences.keyOf(step.getInputRef()).isEmpty();
     }
 
     /** The same view with every step reduced to what a reader who does not own the workflow may see. */
@@ -100,7 +107,7 @@ public final class WorkflowMapper {
                         .toList(),
                 view.available(), view.status(), view.publishedVersionId(), view.servedVersion(), view.allowFork(),
                 view.forkCount(), view.forkedFromId(), view.startInput(), view.generateInsight(), view.bookmarked(),
-                pricedBeforeStripping);
+                pricedBeforeStripping, view.inputFields());
     }
 
     static WorkflowStepView toStepView(WorkflowStep step, Predicate<String> isRemoteType) {

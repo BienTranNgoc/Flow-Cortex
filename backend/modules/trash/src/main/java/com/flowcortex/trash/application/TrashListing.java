@@ -43,9 +43,12 @@ public class TrashListing {
     public record Query(String type, String nameKey, Sort sort, int page, int size) {
     }
 
-    /** @param name the stored name, null for an untitled item */
+    /**
+     * @param name the stored name, null for an untitled item
+     * @param deletedByOwner false when someone else, which is staff, deleted it; who that was stays on the server
+     */
     public record Entry(String type, String itemId, String name, String locationCode, Instant deletedAt,
-            Instant expiresAt, int remainingDays) {
+            boolean deletedByOwner, Instant expiresAt, int remainingDays) {
     }
 
     /** @param counts one key per provided type, in purge order, then {@link #ALL}; whatever the query filters */
@@ -84,13 +87,14 @@ public class TrashListing {
         }
         params.addValue("limit", query.size()).addValue("offset", (long) query.page() * query.size());
         Instant now = clock.instant();
-        List<Entry> items = jdbc.query("SELECT item_type, item_id, name, location_code, deleted_at FROM trash_entry "
-                + "WHERE " + where + " ORDER BY " + query.sort().orderBy + " LIMIT :limit OFFSET :offset", params,
+        List<Entry> items = jdbc.query("SELECT item_type, item_id, name, location_code, deleted_at, "
+                + "deleted_by = owner_id AS deleted_by_owner FROM trash_entry WHERE " + where + " ORDER BY "
+                + query.sort().orderBy + " LIMIT :limit OFFSET :offset", params,
                 (rs, row) -> {
                     Instant deletedAt = rs.getTimestamp("deleted_at").toInstant();
                     Instant expiresAt = TrashClock.expiresAt(deletedAt, properties.retention());
                     return new Entry(rs.getString("item_type"), rs.getString("item_id"), rs.getString("name"),
-                            rs.getString("location_code"), deletedAt, expiresAt,
+                            rs.getString("location_code"), deletedAt, rs.getBoolean("deleted_by_owner"), expiresAt,
                             TrashClock.remainingDays(expiresAt, now));
                 });
         return new Result(items, total, counts);

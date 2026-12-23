@@ -38,13 +38,12 @@ final class TemplateLoad {
     /** The lookup only ever receives the key named by the input. */
     static Result load(String input, Function<String, Optional<String>> templateByKey) {
         JsonNode parsedInput = parse(input);
-        if (parsedInput == null || !parsedInput.isObject()
-                || !parsedInput.path("template").isTextual()
-                || parsedInput.get("template").asText().isEmpty()) {
+        Optional<String> key = keyOf(parsedInput);
+        if (key.isEmpty()) {
             return new Failed(INVALID_INPUT,
                     "The step input must be a JSON object with a non-empty \"template\" key.");
         }
-        Optional<String> stored = templateByKey.apply(parsedInput.get("template").asText());
+        Optional<String> stored = templateByKey.apply(key.get());
         if (stored.isEmpty()) {
             return new Failed(NOT_FOUND, "No template was found under the requested key.");
         }
@@ -53,6 +52,16 @@ final class TemplateLoad {
             return new Failed(INVALID_TEMPLATE, "The stored entry is not a valid template.");
         }
         return merge(template, parsedInput);
+    }
+
+    /** The key {@link #load} looks up for this step input; empty when it looks up none. */
+    static Optional<String> keyOf(String input) {
+        return keyOf(parse(input));
+    }
+
+    private static Optional<String> keyOf(JsonNode input) {
+        return input != null && input.isObject() && input.path("template").isTextual()
+                ? Optional.of(input.get("template").asText()).filter(key -> !key.isEmpty()) : Optional.empty();
     }
 
     /** Null when {@code value} is a template; otherwise a fixed sentence saying what is wrong. */

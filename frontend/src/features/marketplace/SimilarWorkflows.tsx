@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useShowcases } from '../workflow/showcase/useShowcase';
 import { MarketplaceCard } from './MarketplaceCard';
 import { useSimilar } from './useMarketplace';
 import './MarketplaceGrid.css';
@@ -8,6 +9,7 @@ export function SimilarWorkflows({ workflowId }: Readonly<{ workflowId: string }
   const { t } = useTranslation();
   const similar = useSimilar(workflowId);
   const items = similar.data ?? [];
+  const showcases = useShowcases(items.map((item) => item.workflow.id));
   if (items.length === 0) return null;
 
   return (
@@ -18,7 +20,7 @@ export function SimilarWorkflows({ workflowId }: Readonly<{ workflowId: string }
       <ul className="mp-grid">
         {items.map((item) => (
           <li key={item.workflow.id ?? item.workflow.name}>
-            <MarketplaceCard item={item} />
+            <MarketplaceCard item={item} showcase={showcases.get(item.workflow.id ?? '')} />
           </li>
         ))}
       </ul>

@@ -1,3 +1,4 @@
+import type { RunResponse } from '@flow-cortex/api-client';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,13 +7,16 @@ import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
 import { isLiveRunStatus } from '../workflow/useRunEvents';
 import { threadRunIds } from './cards/cardModel';
+import { loadsUnasked, useFinishedRuns } from './cards/finishedRuns';
 import { runQueryOptions } from './cards/runQuery';
 import { chatProblem } from './chatProblem';
 import { chatTopics } from './stream/topicSet';
 import { useChatStream } from './stream/useChatStream';
+import { useSendQueue } from './stream/useSendQueue';
 import { useStopTurn } from './stream/useStopTurn';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
+import { QueuedMessages } from './QueuedMessages';
 import { invalidateConversationViews, useMessages, useSendMessage } from './useConversations';
 
 interface ThreadPaneProps {
@@ -39,13 +43,19 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
   const send = useSendMessage(conversationId);
   const stop = useStopTurn(conversationId);
   const endRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => messages.data ?? [], [messages.data]);
   const lastIndex = items.length - 1;
   const lastStatus = items[lastIndex]?.status;
 
   const runIds = useMemo(() => threadRunIds(items), [items]);
+  const listedStatus = useFinishedRuns(items);
   const runs = useQueries({
-    queries: runIds.map(runQueryOptions),
+    queries: runIds.map((runId) => ({
+      ...runQueryOptions(runId),
+      enabled: ({ state }: { state: { data: RunResponse | undefined } }) =>
+        loadsUnasked(listedStatus(runId), state.data),
+    })),
     combine: (results) =>
       results.map((result, index) => ({
         runId: runIds[index] ?? '',
@@ -100,12 +110,24 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
     }
   }, [answerId, answerStatus, queryClient]);
 
+  // A card proposed mid-turn sits after the answer still being written, so the last row is not enough.
+  const streamingId = items.find((message) => message.status === 'streaming')?.id;
+  const answering = streamingId !== undefined;
+  const lastAnswer = items.filter((message) => message.role === 'assistant' && message.kind === 'text').at(-1);
+  const current = messages.isSuccess && !messages.isFetching && !answering && !send.isPending;
+  const queue = useSendQueue({
+    conversationId,
+    ready: chatEnabled && current,
+    failed: lastAnswer?.status === 'failed',
+    reload: refetchMessages,
+  });
+  const queueing = answering || queue.items.length > 0;
+
   const loadProblem = messages.error ? chatProblem(messages.error, t) : null;
   const sendProblem = send.error ? chatProblem(send.error, t) : null;
   if (loadProblem?.kind === 'not-found' || sendProblem?.kind === 'not-found') return <NotFound />;
 
   const chatOff = !chatEnabled || sendProblem?.kind === 'disabled';
-  const answering = items[lastIndex]?.role === 'assistant' && items[lastIndex]?.status === 'streaming';
 
   return (
     <>
@@ -126,14 +148,17 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
         {messages.isSuccess && items.length === 0 && (
           <p className="chat-thread__empty">{t('chat.thread.empty')}</p>
         )}
-        <div role="log" aria-live="polite" aria-label={t('chat.thread.log')}>
+        <div ref={logRef} role="log" aria-live="polite" aria-label={t('chat.thread.log')} tabIndex={-1}>
           <ol className="chat-log">
             {items.map((message, index) => (
               <MessageItem
                 key={message.id ?? message.seq}
                 isLast={index === lastIndex}
+                canEdit={!chatOff && !answering && !send.isPending && queue.sendingKey === null}
+                onEdited={() => logRef.current?.focus()}
                 conversationId={conversationId}
                 message={message}
+                listedStatus={listedStatus}
                 liveText={message.id === undefined ? undefined : live[message.id]}
               />
             ))}
@@ -144,17 +169,25 @@ export function ThreadPane({ conversationId, chatEnabled }: Readonly<ThreadPaneP
       {chatOff ? (
         <output className="chat-off">{t('chat.problems.off')}</output>
       ) : (
-        <Composer
-          busy={answering}
-          sending={send.isPending}
-          problem={sendProblem}
-          onSend={(text, key, attachments) => send.mutateAsync({ text, key, attachments })}
-          onStop={() => {
-            const answering = items[lastIndex]?.id;
-            if (answering) stop.mutate(answering);
-          }}
-          stopping={stop.isPending}
-        />
+        <>
+          <QueuedMessages queue={queue} blocked={!current} />
+          <Composer
+            draftId={conversationId}
+            busy={answering}
+            queueing={queueing}
+            queueFull={queue.full}
+            sending={send.isPending}
+            problem={sendProblem}
+            onSend={async (text, key, attachments) => {
+              if (queueing) queue.add({ text, key, attachments });
+              else await send.mutateAsync({ text, key, attachments });
+            }}
+            onStop={() => {
+              if (streamingId) stop.mutate(streamingId);
+            }}
+            stopping={stop.isPending}
+          />
+        </>
       )}
     </>
   );

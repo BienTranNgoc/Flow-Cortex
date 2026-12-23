@@ -169,7 +169,7 @@ class WorkflowModerationServiceTest {
 
         when(queries.page(null, "test", 20, 20L)).thenReturn(List.of(r1, r2));
         when(queries.count(null, "test")).thenReturn(2L);
-        when(userDirectory.findNamesByIds(Set.of(reporter, owner, reviewer)))
+        when(userDirectory.findStoredNamesByIds(Set.of(reporter, owner, reviewer)))
                 .thenReturn(Map.of(reporter, "Rep", owner, "Own", reviewer, "Rev"));
         when(userDirectory.findEmailsByIds(Set.of(reporter, owner)))
                 .thenReturn(Map.of(reporter, "rep@x.test", owner, "own@x.test"));
@@ -194,7 +194,7 @@ class WorkflowModerationServiceTest {
         UUID owner = UUID.randomUUID();
         ReportRow row = sampleRow(reportId, workflowId, reporter, owner, null);
         when(queries.find(reportId)).thenReturn(Optional.of(row));
-        when(userDirectory.findNamesByIds(any())).thenReturn(Map.of(staffId, "Mod", reporter, "Rep", owner, "Own"));
+        when(userDirectory.findStoredNamesByIds(any())).thenReturn(Map.of(staffId, "Mod", reporter, "Rep", owner, "Own"));
         when(userDirectory.findEmailsByIds(any())).thenReturn(Map.of(reporter, "r@t", owner, "o@t"));
 
         WorkflowModerationAction action = new WorkflowModerationAction(UUID.randomUUID(), workflowId, reportId,

@@ -27,6 +27,33 @@ describe('NotificationPreferencesPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('offers the community choices only while the community is on', async () => {
+    const calls = stubApi({
+      'GET /api/v1/features': { status: 200, body: { community: true } },
+      'GET /api/v1/notifications/preferences': {
+        status: 200,
+        body: { ...ALL_ON, newFollower: true },
+      },
+      'PATCH /api/v1/notifications/preferences': {
+        status: 200,
+        body: { ...ALL_ON, newFollower: false },
+      },
+    });
+    const on = renderPage();
+    await userEvent.click(await screen.findByRole('switch', { name: 'New followers' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ newFollower: false }),
+    );
+    expect(screen.getByRole('switch', { name: 'Replies to my posts' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Likes on my posts' })).toBeInTheDocument();
+    on.unmount();
+
+    stubApi({ 'GET /api/v1/notifications/preferences': { status: 200, body: ALL_ON } });
+    renderPage();
+    expect(await screen.findAllByRole('switch')).toHaveLength(3);
+    expect(screen.queryByRole('switch', { name: 'New followers' })).not.toBeInTheDocument();
+  });
+
   it('puts the switch back and announces an error when the save fails', async () => {
     stubApi({
       'GET /api/v1/notifications/preferences': { status: 200, body: ALL_ON },
@@ -76,7 +103,11 @@ describe('NotificationPreferencesPage', () => {
     await waitFor(() =>
       expect(patches().map((call) => call.body)).toEqual([{ marketingEmail: false }, { marketingEmail: true }]),
     );
-    await waitFor(() => expect(calls.filter((call) => call.method === 'GET')).toHaveLength(2));
+    const reads = () =>
+      calls.filter(
+        (call) => call.method === 'GET' && call.path === '/api/v1/notifications/preferences',
+      );
+    await waitFor(() => expect(reads()).toHaveLength(2));
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(saved.marketingEmail).toBe(true);
   });

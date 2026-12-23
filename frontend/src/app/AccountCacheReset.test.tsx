@@ -3,16 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { writeDraft, writeQueue } from '../features/chat/chatStorage';
 import { SupportWidget } from '../features/support/SupportWidget';
 import { stubApi } from '../test/fakeApi';
+import { jwt } from '../test/jwt';
 import { AccountCacheReset } from './AccountCacheReset';
 
-/** An unsigned JWT carrying `sub`; the client only reads the payload. */
-function jwt(sub: string, issuedAt = 1): string {
-  const part = (value: object) =>
-    btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${part({ alg: 'none' })}.${part({ sub, iat: issuedAt })}.sig`;
-}
+const chatEntries = () => Object.keys(window.sessionStorage).filter((key) => key.startsWith('chat:'));
 
 const KEY = ['support', 'assistant', 'latest', 'member'];
 
@@ -42,6 +39,18 @@ describe('AccountCacheReset', () => {
     act(() => setToken(null));
 
     expect(queryClient.getQueryData(KEY)).toBeUndefined();
+  });
+
+  it('empties the kept chat draft and the queue when the member signs out', () => {
+    setToken(jwt('a'), true);
+    renderReset();
+    writeDraft('c1', 'half written');
+    writeQueue('c1', [{ key: 'k1', text: 'waiting', attachments: [] }]);
+    expect(chatEntries()).toHaveLength(2);
+
+    act(() => setToken(null));
+
+    expect(chatEntries()).toEqual([]);
   });
 
   it('drops the cache when another account replaces the token', () => {

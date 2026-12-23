@@ -39,6 +39,19 @@ class VerdictParserTest {
     }
 
     @Test
+    void aKnownTopicIsKeptAndAnUnknownOneIsLeftOut() {
+        Parsed parsed = VerdictParser.parse("""
+                {"ops":[{"op":"add","factKey":"a","label":"A","value":"x","topic":" Style "},
+                {"op":"add","factKey":"b","label":"B","value":"y","topic":"politics"}]}""");
+
+        assertThat(parsed.verdicts()).containsExactly(new Verdict(Op.ADD, "a", "A", "x", MemoryTopic.STYLE),
+                new Verdict(Op.ADD, "b", "B", "y", null));
+        for (MemoryTopic topic : MemoryTopic.values()) {
+            assertThat(LearningPrompt.SCHEMA).contains('"' + topic.wire() + '"');
+        }
+    }
+
+    @Test
     void aMissingLabelFallsBackToTheKeyAndTheKeyIsNormalized() {
         Parsed parsed = VerdictParser.parse("{\"ops\":[{\"op\":\"update\",\"factKey\":\" Brand_Name \","
                 + "\"value\":\"Lan Coffee\"}]}");

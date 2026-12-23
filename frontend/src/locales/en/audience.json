@@ -2,7 +2,7 @@
   "title": "Virtual viewers",
   "disclaimer": "AI simulation, not a forecast of views.",
   "intro": "See where five kinds of viewers might stop watching, and why.",
-  "basis": "Based on the words and timing only. Sends your current lines to the AI service (Google Gemini by default).",
+  "basis": "Based on the words and timing only. Sends your current lines to the AI service FlowCortex uses.",
   "reading": "Five virtual viewers are reading your lines… You can keep editing or approve.",
   "readingAgain": "Running again… Showing the previous result.",
   "ready": "Simulation ready. {{summary}}",

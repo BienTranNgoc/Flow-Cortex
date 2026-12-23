@@ -1,5 +1,6 @@
 package com.flowcortex.connector.application.google;
 
+import com.flowcortex.connector.api.DocumentTexts;
 import com.flowcortex.connector.api.DriveFileText;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
@@ -37,11 +38,11 @@ import org.springframework.stereotype.Component;
 /**
  * Turns the bytes of an untrusted Drive file into text within fixed bounds: 50,000 characters, PDF pages 1-200, a
  * 64 MB PDF memory budget, 20 MB of expanded DOCX XML, and 20 seconds of extraction checked between PDF pages, every
- * 1,000 operators inside a page, and between DOCX paragraphs. A bound or an unreadable file is a warning on the result,
- * never an exception, and nothing of the file's content reaches a log line.
+ * 1,000 operators inside a page, between DOCX paragraphs and every 1,000 XML events. A bound or an unreadable file is a
+ * warning on the result, never an exception, and nothing of the file's content reaches a log line.
  */
 @Component
-public class DocumentText {
+public class DocumentText implements DocumentTexts {
 
     /** What a MIME type is read as. */
     public enum Kind { GDOC, PDF, DOCX, TEXT, IMAGE, MEDIA, GSUITE, UNSUPPORTED }
@@ -59,6 +60,7 @@ public class DocumentText {
     static final long DOCX_EXPANSION_CAP = 20L * 1024 * 1024;
     static final Duration EXTRACTION_DEADLINE = Duration.ofSeconds(20);
     static final int MAX_PAGE_GLYPHS = 2 * MAX_CHARS;
+    /** Content-stream operators of a PDF page, and XML events of a DOCX. */
     static final int OPERATORS_PER_CLOCK_READ = 1_000;
 
     private static final String DOCX_MAIN_PART = "word/document.xml";
@@ -110,6 +112,7 @@ public class DocumentText {
     }
 
     /** The text of {@code bytes} read as {@code mimeType}; {@code bytes} may be {@code null} for a type that is not read. */
+    @Override
     public DriveFileText fromBytes(byte[] bytes, String mimeType) {
         Kind kind = classify(mimeType);
         return switch (kind) {
@@ -206,7 +209,12 @@ public class DocumentText {
             throws XMLStreamException, DeadlineReached {
         StringBuilder text = new StringBuilder();
         boolean inText = false;
+        int events = 0;
         while (reader.hasNext() && text.length() <= MAX_CHARS) {
+            // A document without paragraphs must not run past the deadline either.
+            if (++events % OPERATORS_PER_CLOCK_READ == 0 && clock.instant().isAfter(deadline)) {
+                throw new DeadlineReached();
+            }
             switch (reader.next()) {
                 case XMLStreamConstants.DTD, XMLStreamConstants.ENTITY_REFERENCE ->
                         throw new XMLStreamException("a document type declaration is not accepted");

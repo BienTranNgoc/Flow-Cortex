@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
-import { TOPUPS_PATH } from '../billing/topups';
-import { useTopupsAvailable } from '../billing/useTopups';
+import { TOPUP_ENTRY_PATH } from '../billing/topups';
+import { useTopupEntryOpen } from '../billing/useTopups';
 import { formatCompactCredits } from './formatCredits';
 import { creditsUsed, walletTier } from './walletTier';
 import type { Wallet } from './useBalance';
@@ -15,13 +15,13 @@ export function WalletBadge({ wallet }: Readonly<{ wallet: Wallet }>) {
   const tier = walletTier(wallet.balance, wallet.granted);
   const amount = formatNumber(wallet.balance, locale);
   const compactAmount = formatCompactCredits(wallet.balance, locale);
-  const topups = useTopupsAvailable();
+  const topupOpen = useTopupEntryOpen();
   return (
     <Link
-      to={topups ? TOPUPS_PATH : '/profile'}
+      to={topupOpen ? TOPUP_ENTRY_PATH : '/profile'}
       className="wallet-badge"
       data-tier={tier}
-      aria-label={t(topups ? 'credits.wallet.ariaTopup' : 'credits.wallet.aria', {
+      aria-label={t(topupOpen ? 'credits.wallet.ariaTopup' : 'credits.wallet.aria', {
         amount,
         tier: t(`credits.wallet.tier.${tier}`),
       })}

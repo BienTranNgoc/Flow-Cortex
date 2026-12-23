@@ -112,6 +112,13 @@ class FeatureSwitchCatalogTest {
                 Arguments.of("chat", "flowcortex.chat.enabled", true),
                 Arguments.of("drive", "flowcortex.spaces.enabled", true),
                 Arguments.of("schedules", "flowcortex.workflow.schedules.enabled", true),
+                Arguments.of("community", "flowcortex.community.enabled", true),
+                Arguments.of("checkout", "flowcortex.billing.checkout.enabled", true),
+                Arguments.of("testPayments", "flowcortex.billing.test-gateway.enabled", true),
+                Arguments.of("trash", "flowcortex.trash.enabled", true),
+                Arguments.of("telegramDelivery", "flowcortex.workflow.delivery.telegram-enabled", true),
+                Arguments.of("emailDelivery", "flowcortex.workflow.delivery.email-enabled", true),
+                Arguments.of("slackDelivery", "flowcortex.workflow.delivery.slack-enabled", true),
                 Arguments.of("simulatedTopups", "flowcortex.billing.vietqr-simulation.enabled", true));
     }
 

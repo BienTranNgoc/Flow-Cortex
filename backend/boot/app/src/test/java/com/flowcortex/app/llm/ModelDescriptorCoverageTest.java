@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.llm.descriptor.DescriptorCoverage;
 import com.flowcortex.llm.descriptor.SeededModelDescriptors;
+import com.flowcortex.llm.gateway.ModelVendor;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,18 +31,13 @@ import org.springframework.core.io.ClassPathResource;
  */
 class ModelDescriptorCoverageTest {
 
-    private static final String PROVIDER = "gemini";
     private static final String CHAT_MODEL = "flowcortex.chat.model";
+    private static final String TEXT_MODEL = "flowcortex.llm.text.default-model";
     private static final String ASSISTANT_MODEL = "flowcortex.support.assistant.model";
     private static final String SLOTS = "flowcortex.llm.gemini.slots";
     private static final String ASSISTANT_SLOT_MODELS = SLOTS + ".support-assistant.models";
     private static final Pattern SLOT_MODELS = Pattern.compile("^" + Pattern.quote(SLOTS) + "\\.([^.]+)\\.models$");
     private static final Set<String> SPEECH_SLOTS = Set.of("dub-speech");
-
-    // gemini-3.5-flash has no value sheet that states its thinking values and temperature, and the chat
-    // default is not this change's to move; the exemption is checked below so it cannot outlive that default.
-    private static final String EXEMPT_PROPERTY = CHAT_MODEL;
-    private static final String EXEMPT_ID = "gemini-3.5-flash";
 
     private static Map<String, String> shipped;
 
@@ -104,29 +100,43 @@ class ModelDescriptorCoverageTest {
         if (!config.containsKey(CHAT_MODEL)) {
             problems.add(CHAT_MODEL + ": the property is absent");
         } else {
-            String chat = environment.getProperty(CHAT_MODEL, "");
-            if (!EXEMPT_ID.equals(chat.trim())) {
-                problems.add("exemption (" + EXEMPT_PROPERTY + ", " + EXEMPT_ID + ") no longer matches the configured "
-                        + chat.trim() + ": remove the exemption");
-                idsByProperty.put(CHAT_MODEL, List.of(chat));
-            }
+            idsByProperty.put(CHAT_MODEL, List.of(environment.getProperty(CHAT_MODEL, "")));
         }
+        idsByProperty.put(TEXT_MODEL, List.of(environment.getProperty(TEXT_MODEL, "")));
 
-        problems.addAll(DescriptorCoverage.missing(idsByProperty, new SeededModelDescriptors(), PROVIDER));
+        idsByProperty.forEach((property, values) -> problems.addAll(uncovered(property, values.get(0))));
+        return problems;
+    }
+
+    /** The problems of one property's comma list, each id checked against the provider its prefix names. */
+    private static List<String> uncovered(String property, String models) {
+        Map<String, List<String>> idsByProvider = new TreeMap<>();
+        for (String id : models.split(",")) {
+            idsByProvider.computeIfAbsent(ModelVendor.of(id.trim()).tag(), provider -> new ArrayList<>()).add(id);
+        }
+        List<String> problems = new ArrayList<>();
+        idsByProvider.forEach((provider, ids) -> problems.addAll(
+                DescriptorCoverage.missing(Map.of(property, ids), new SeededModelDescriptors(), provider)));
         return problems;
     }
 
     @Test
-    void theShippedDefaultsAreCoveredWithTheChatModelAsTheOneExemption() {
+    void theShippedDefaultsAreCovered() {
         assertThat(problems(shipped)).isEmpty();
     }
 
     @Test
-    void aStaleExemptionFailsNamingIt() {
-        List<String> problems = problems(shippedWith(CHAT_MODEL, "gemini-3.8-flash"));
+    void aListOfALocalAndAHostedModelIsCovered() {
+        assertThat(problems(shippedWith(CHAT_MODEL, "ollama/qwen2.5:3b,gemini-3.8-flash"))).isEmpty();
+    }
+
+    @Test
+    void aLocalModelWithoutADescriptorNamesThePropertyAndTheId() {
+        List<String> problems = problems(shippedWith(TEXT_MODEL, "ollama/not-described:1b"));
 
         assertThat(problems).hasSize(1);
-        assertThat(problems.get(0)).contains(EXEMPT_PROPERTY).contains(EXEMPT_ID).contains("remove the exemption");
+        assertThat(problems.get(0)).contains(TEXT_MODEL).contains("ollama/not-described:1b")
+                .contains("has no descriptor");
     }
 
     @Test

@@ -99,8 +99,14 @@ class ConnectorListingTest {
     }
 
     @Test
+    void aSlackRowShowsTheNameTheMemberGaveIt() {
+        assertThat(ConnectorListing.item(row("slack", true, true, Map.of("label", "#ops"))).orElseThrow().account())
+                .isEqualTo("#ops");
+    }
+
+    @Test
     void aRowOfAnUnknownProviderWithoutAKindIsLeftOut() {
-        assertThat(ConnectorListing.item(row("slack", true, true, Map.of("team", "T1")))).isEmpty();
+        assertThat(ConnectorListing.item(row("discord", true, true, Map.of("team", "T1")))).isEmpty();
     }
 
     @Test

@@ -253,6 +253,11 @@ export function ConfirmCard({ conversationId, messageId, card }: Readonly<Confir
           </p>
         )
       )}
+      {card.answers?.map((answer) => (
+        <p key={answer.label} className="chat-card__input-text">
+          <span className="chat-card__caption">{answer.label}</span> {answer.value}
+        </p>
+      ))}
       {hasImages && (
         <div className="chat-card__images">
           <span className="chat-card__caption">{t('chat.card.images')}</span>

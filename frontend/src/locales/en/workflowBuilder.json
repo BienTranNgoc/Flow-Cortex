@@ -2,7 +2,42 @@
   "stepTypes": {
     "echo": "Echo",
     "fail": "Fail on purpose",
+    "fixed": {
+      "text": "Fixed text"
+    },
+    "text": {
+      "validate": "Check a text"
+    },
     "load_template": "Load template",
+    "save_template": "Save as template",
+    "document": {
+      "read": "Read an uploaded document"
+    },
+    "xlsx": {
+      "export": "Export to Excel (XLSX)"
+    },
+    "docx": {
+      "export": "Export to Word (DOCX)"
+    },
+    "pdf": {
+      "export": "Export to PDF"
+    },
+    "csv": {
+      "export": "Export to CSV"
+    },
+    "telegram": {
+      "deliver": "Send to my Telegram"
+    },
+    "email": {
+      "deliver": "Send to my email"
+    },
+    "slack": {
+      "deliver": "Send to my Slack"
+    },
+    "table": {
+      "compute": "Sort, filter and total a table",
+      "chart": "Draw a chart"
+    },
     "iterate": "Repeat for each item",
     "workflow": {
       "call": "Run another workflow"
@@ -54,6 +89,9 @@
     "APPROVAL_CHECKPOINT": "Approval checkpoint",
     "qa": {
       "review": "Questions for a reviewer"
+    },
+    "data_store": {
+      "set": "Save to the data store"
     }
   },
   "page": {
@@ -88,6 +126,7 @@
     "delete": "Delete workflow",
     "deleteTitle": "Delete this workflow?",
     "deleteMessage": "\"{{name}}\" will be deleted. Its past runs stay readable.",
+    "deleteToTrashMessage": "\"{{name}}\" will move to the Trash. Its schedules pause and its share link stops working. Its past runs stay readable.",
     "deleteConfirm": "Delete",
     "deleting": "Deleting"
   },
@@ -254,7 +293,7 @@
     "fit": "Fit",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME}, {data:KEY} or {input:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -266,7 +305,52 @@
       "readsPrevious": "reads the previous step",
       "readsRunInput": "reads the run input",
       "problems_one": "{{count}} problem: {{kinds}}",
-      "problems_other": "{{count}} problems: {{kinds}}"
+      "problems_other": "{{count}} problems: {{kinds}}",
+      "readsData": "reads the data store"
+    }
+  },
+  "inputForm": {
+    "open": "Input form",
+    "openCount_one": "Input form ({{count}} field)",
+    "openCount_other": "Input form ({{count}} fields)",
+    "title": "Input form",
+    "intro": "What a member fills in to run this workflow. The first step receives every answer; a later step can read one field.",
+    "empty": "No fields yet, so the workflow starts from one text box or one file.",
+    "add": "Add field",
+    "save": "Save form",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "fieldLegend": "Field {{position}}",
+    "label": "Name",
+    "key": "Key",
+    "keyHint": "A step reads it as {{reference}}",
+    "type": "Kind of answer",
+    "help": "Guidance (optional)",
+    "defaultValue": "Default (optional)",
+    "noDefault": "No default",
+    "maxLength": "Longest answer, in characters (optional)",
+    "min": "Smallest number (optional)",
+    "max": "Largest number (optional)",
+    "options": "Options, one per line",
+    "required": "An answer is required",
+    "remove": "Remove",
+    "removeField": "Remove field {{position}}",
+    "moveUp": "Move field {{position}} up",
+    "moveDown": "Move field {{position}} down",
+    "moved": "Moved to position {{position}} of {{total}}",
+    "removed": "Field removed",
+    "notANumber": "Enter a number.",
+    "readField": "Read one answer of the input form",
+    "readNoField": "None",
+    "types": {
+      "short_text": "Short text",
+      "long_text": "Long text",
+      "number": "Number",
+      "yes_no": "Yes or no",
+      "choice": "Choice",
+      "date": "Date",
+      "link": "Link",
+      "file": "File"
     }
   },
   "readsFrom": {
@@ -290,13 +374,19 @@
       "UNKNOWN_STEP": "reads a missing step",
       "AMBIGUOUS_NAME": "name is not unique",
       "NOT_EARLIER": "reads a later step"
-    }
+    },
+    "labelWithData": "Earlier steps and data store entries",
+    "noMatchWithData": "No step or data store entry matches",
+    "dataOption": "Data store: {{key}}",
+    "labelWithAll": "Earlier steps, data store entries and form answers",
+    "noMatchWithAll": "No step, data store entry or form answer matches",
+    "fieldOption": "Input form: {{label}}"
   },
   "problems": {
     "region": "Problems with this step",
     "stored": " (stored: {{reference}})",
     "kinds": {
-      "MALFORMED": "The reference is not written as {step:ORDER} or {step:NAME}",
+      "MALFORMED": "The reference is not written as {step:ORDER}, {step:NAME}, {data:KEY} or {input:KEY}",
       "UNKNOWN_STEP": "No such step",
       "AMBIGUOUS_NAME": "More than one step has this name",
       "NOT_EARLIER": "Reads a step that is not before it"
@@ -370,7 +460,9 @@
     "addStep": "Add step",
     "loading": "Checking if the workflow can run",
     "failed": "Could not check if the workflow can run",
-    "retry": "Retry"
+    "retry": "Retry",
+    "warnings_one": "{{count}} thing to check before you run",
+    "warnings_other": "{{count}} things to check before you run"
   },
   "pin": {
     "group": "Model selection",
@@ -458,6 +550,17 @@
     "connector": "Connector",
     "durationPolicy": "Duration policy",
     "extractAudio": "Extract audio",
+    "fileName": "File name",
+    "forbidden": "Forbidden words",
+    "key": "Template key",
+    "maxLength": "Longest length (characters)",
+    "minLength": "Shortest length (characters)",
+    "pattern": "Pattern (regular expression)",
+    "required": "Required words",
+    "sheet": "Sheet to read (empty = all)",
+    "sheetName": "Sheet name",
+    "text": "Text",
+    "title": "Document title",
     "folderFromInput": "Folder from input",
     "folderId": "Folder ID",
     "headers": "Headers",
@@ -500,6 +603,80 @@
     "byType": {
       "fetch_video": {
         "url": "Video link"
+      },
+      "telegram": {
+        "deliver": {
+          "message": "Message (empty = the input of this step)",
+          "attachFile": "Attach the file of the nearest earlier step"
+        }
+      },
+      "email": {
+        "deliver": {
+          "subject": "Subject",
+          "message": "Message (empty = the input of this step)"
+        }
+      },
+      "slack": {
+        "deliver": {
+          "message": "Message (empty = the input of this step)"
+        }
+      },
+      "table": {
+        "compute": {
+          "filters": "Keep only rows where (all must hold)",
+          "column": "Column",
+          "op": "Condition",
+          "value": "Value",
+          "computed": "Computed column",
+          "name": "Name of the new column",
+          "expression": "Formula, for example [Price] * [Quantity]",
+          "groupBy": "Group by columns",
+          "aggregates": "Totals per group",
+          "fn": "Total",
+          "as": "Name of the total",
+          "sort": "Sort by",
+          "direction": "Direction",
+          "limit": "Keep at most this many rows"
+        },
+        "chart": {
+          "type": "Chart type",
+          "title": "Chart title",
+          "label": "Column with the labels",
+          "values": "Columns with the numbers"
+        }
+      },
+      "data_store": {
+        "set": {
+          "key": "Data store key",
+          "text": "Text to save (empty = the step's input)"
+        }
+      }
+    }
+  },
+  "paramChoices": {
+    "table": {
+      "compute": {
+        "eq": "equals",
+        "neq": "is not",
+        "gt": "is greater than",
+        "gte": "is at least",
+        "lt": "is less than",
+        "lte": "is at most",
+        "contains": "contains the text",
+        "empty": "is empty",
+        "not_empty": "is not empty",
+        "sum": "Sum",
+        "average": "Average",
+        "count": "Count",
+        "min": "Smallest",
+        "max": "Largest",
+        "asc": "Smallest first",
+        "desc": "Largest first"
+      },
+      "chart": {
+        "bar": "Bars",
+        "line": "Line",
+        "pie": "Pie"
       }
     }
   },
@@ -528,6 +705,7 @@
   "form": {
     "settings": "Settings",
     "noSettings": "This step has no settings.",
+    "deliveryOwnRuns": "This step sends to you and works only in runs you start yourself. Nobody else can run a workflow that has it.",
     "required": "Required",
     "remove": "Remove",
     "removeSetting": "Remove {{key}}",
@@ -547,7 +725,8 @@
     "advancedHint": "The settings as JSON. A valid edit here replaces the values in the form.",
     "loading": "Loading the settings form",
     "catalogFailed": "The settings form could not be loaded, so the JSON editor is shown.",
-    "catalogRetry": "Retry"
+    "catalogRetry": "Retry",
+    "dataStoreTextCopied": "Text written here is part of the step: it is copied along when the workflow is copied or exported, even if the entry is private."
   },
   "addDialog": {
     "title": "Add step: {{type}}",

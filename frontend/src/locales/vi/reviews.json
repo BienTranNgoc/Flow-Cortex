@@ -1,0 +1,92 @@
+{
+  "heading": "Đánh giá",
+  "close": "Đóng",
+  "cancel": "Hủy",
+  "you": "Bạn",
+  "deletedAuthor": "Tài khoản đã xóa",
+  "imageAlt": "Ảnh đánh giá {{n}}",
+  "stars_one": "{{count}} sao",
+  "stars_other": "{{count}} sao",
+  "summary_one": "{{average}} trên 5 từ {{n}} đánh giá",
+  "summary_other": "{{average}} trên 5 từ {{n}} đánh giá",
+  "mine": {
+    "heading": "Đánh giá của bạn",
+    "hint": "Bạn đánh giá được sau khi chạy xong quy trình này một lần.",
+    "write": "Viết đánh giá",
+    "edit": "Sửa đánh giá",
+    "delete": "Xóa đánh giá",
+    "deleting": "Đang xóa",
+    "deleteTitle": "Xóa đánh giá của bạn?",
+    "deleteMessage": "Số sao, nhận xét và ảnh của bạn sẽ bị xóa vĩnh viễn.",
+    "deleteFailed": "Không xóa được đánh giá. Hãy thử lại.",
+    "loading": "Đang tải đánh giá của bạn",
+    "loadError": "Không tải được đánh giá của bạn.",
+    "saved": "Đã lưu đánh giá.",
+    "deleted": "Đã xóa đánh giá."
+  },
+  "form": {
+    "label": "Viết đánh giá",
+    "rating": "Số sao",
+    "ratingMissing": "Hãy chọn số sao.",
+    "body": "Nhận xét (không bắt buộc)",
+    "images": "Ảnh (không bắt buộc)",
+    "imagesHint": "Tối đa {{count}} ảnh JPG, PNG hoặc WebP, mỗi ảnh không quá {{max}} MB.",
+    "removeImage": "Bỏ ảnh {{n}}",
+    "uploading": "Đang tải ảnh lên",
+    "save": "Lưu đánh giá",
+    "saving": "Đang lưu",
+    "failed": "Không lưu được đánh giá. Hãy thử lại.",
+    "image": {
+      "type": "{{name}} không phải ảnh JPG, PNG hoặc WebP.",
+      "size": "{{name}} trống hoặc lớn hơn {{max}} MB.",
+      "tooMany": "Mỗi đánh giá có tối đa {{max}} ảnh.",
+      "failed": "Không tải được {{name}} lên. Hãy thử lại."
+    }
+  },
+  "list": {
+    "sort": "Sắp xếp",
+    "newest": "Mới nhất",
+    "helpful": "Hữu ích nhất",
+    "rating": "Số sao",
+    "allRatings": "Mọi số sao",
+    "loading": "Đang tải đánh giá",
+    "loadError": "Không tải được đánh giá.",
+    "empty": "Chưa có đánh giá nào.",
+    "noMatch": "Không có đánh giá nào với số sao này.",
+    "more": "Xem thêm đánh giá"
+  },
+  "helpful": {
+    "button": "Hữu ích ({{n}})",
+    "named_one": "Đánh giá của {{name}} hữu ích, {{count}} lượt",
+    "named_other": "Đánh giá của {{name}} hữu ích, {{count}} lượt",
+    "count_one": "{{n}} người thấy hữu ích",
+    "count_other": "{{n}} người thấy hữu ích",
+    "failed": "Không lưu được lựa chọn. Hãy thử lại."
+  },
+  "report": {
+    "open": "Báo cáo",
+    "workflow": "Báo cáo {{name}}",
+    "review": "Báo cáo đánh giá của {{name}}",
+    "checking": "Đang kiểm tra báo cáo trước đó",
+    "reasonLabel": "Có vấn đề gì?",
+    "reasonMissing": "Hãy chọn lý do.",
+    "details": "Chi tiết (không bắt buộc)",
+    "send": "Gửi báo cáo",
+    "sending": "Đang gửi",
+    "failed": "Không gửi được báo cáo. Hãy thử lại.",
+    "done": "Bạn đã báo cáo mục này. Đội ngũ của chúng tôi sẽ xem xét.",
+    "reason": {
+      "spam": "Spam",
+      "harmful": "Nội dung gây hại",
+      "scam": "Lừa đảo",
+      "inappropriate": "Nội dung không phù hợp",
+      "copyright": "Vi phạm bản quyền",
+      "pii_data_leak": "Lộ dữ liệu cá nhân",
+      "misleading": "Gây hiểu nhầm",
+      "harassment": "Quấy rối",
+      "misinformation": "Thông tin sai",
+      "nsfw": "Nội dung người lớn",
+      "other": "Lý do khác"
+    }
+  }
+}
