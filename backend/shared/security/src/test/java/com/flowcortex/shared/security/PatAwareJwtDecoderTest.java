@@ -113,4 +113,9 @@ class PatAwareJwtDecoderTest {
 
         assertThat(PersonalAccessTokenAuthenticator.isPat(decoder.decode(signedToken()))).isFalse();
     }
+
+    @Test
+    void aNullJwtIsNotAPat() {
+        assertThat(PersonalAccessTokenAuthenticator.isPat(null)).isFalse();
+    }
 }
