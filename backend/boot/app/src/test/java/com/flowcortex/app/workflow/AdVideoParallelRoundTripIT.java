@@ -249,12 +249,6 @@ class AdVideoParallelRoundTripIT extends AbstractWorkflowHttpIT {
                 + "\",\"providerTaskId\":\"pred-kf-5\",\"format\":\"jpg\"},"
                 + "\"finishedAt\":\"" + Instant.now() + "\",\"workerId\":\"it-provider\"}", runId);
 
-        pollUntil(owner.id(), runId, r -> "waiting_approval".equals(r.status()), WAIT);
-        ReviewTaskResponseView keyframeTask = findPendingReviewTask(runId, token);
-        ResponseEntity<String> keyframeApproved = post("/api/v1/review-tasks/" + keyframeTask.id() + "/approve", token,
-                null, String.class);
-        assertThat(keyframeApproved.getStatusCode()).isEqualTo(HttpStatus.OK);
-
         Message firstVideo = receiveQueueJobFor(runId, "provider.video.jobs", "generate_video", WAIT);
         Message secondVideo = receiveQueueJobFor(runId, "provider.video.jobs", "generate_video", WAIT);
         assertThat(firstVideo).isNotNull();
