@@ -11,6 +11,8 @@ dependencies {
     // @Schema marks PageView's fields required in the OpenAPI snapshot; :boot:app brings springdoc
     // at runtime, so compile-only here.
     compileOnly("org.springdoc:springdoc-openapi-starter-common:${providers.gradleProperty("springdocVersion").get()}")
+    // QrSvg draws from a ZXing BitMatrix; no AWT or image IO is involved.
+    implementation("com.google.zxing:core:${providers.gradleProperty("zxingVersion").get()}")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 }

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { PageHeading } from '../../app/PageHeading';
+import { TOPUPS_PATH } from './topups';
+import { useTopupsAvailable } from './useTopups';
 
 export function BillingHubHeader({
   actions,
@@ -11,6 +13,7 @@ export function BillingHubHeader({
   profiles?: boolean;
 }>) {
   const { t } = useTranslation();
+  const topups = useTopupsAvailable();
   return (
     <header className="billing-hub-header">
       <PageHeading
@@ -19,6 +22,11 @@ export function BillingHubHeader({
         actions={actions}
       />
       <nav className="page-tabs page-tabs--pills" aria-label={t('billing.hub.navigation')}>
+        {topups && (
+          <NavLink className="page-tabs__item" to={TOPUPS_PATH}>
+            {t('billing.topup.tab')}
+          </NavLink>
+        )}
         <NavLink className="page-tabs__item" to="/billing/transactions">
           {t('billing.history.title')}
         </NavLink>

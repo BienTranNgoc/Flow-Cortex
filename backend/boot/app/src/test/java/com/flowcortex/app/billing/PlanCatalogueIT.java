@@ -55,13 +55,15 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededCatalogueHasFourTiersFourMonthlyVersionsAndEightPackages() {
+    void theSeededCatalogueHasFourTiersFourMonthlyVersionsAndThreePackagesOnSale() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pricing_tier", Long.class)).isEqualTo(4);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM pricing_tier_version WHERE billing_cycle = 'monthly' AND retired_at IS NULL",
                 Long.class)).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pricing_tier_version", Long.class)).isEqualTo(4);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM topup_package", Long.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM topup_package WHERE active", Long.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM topup_package WHERE NOT active", Long.class))
+                .isEqualTo(8);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pricing_tier WHERE popular", Long.class)).isZero();
         assertThat(TierOrder.violations(reader.readOrderableTiers())).isEmpty();
     }
@@ -88,22 +90,24 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
     }
 
     @Test
-    void theSeededPackagesAreInOrderWithNoEnglishCopy() {
+    void theSeededPackagesAreInOrderWithBothLanguages() {
         List<TopupRow> packages = reader.readTopupPackages();
 
-        assertThat(packages).extracting(TopupRow::name).containsExactly("Trải Nghiệm", "Tiết kiệm",
-                "Linh hoạt 50.000", "Linh hoạt 60.000", "Linh hoạt 70.000", "Linh hoạt 80.000", "Linh hoạt 90.000",
-                "Linh hoạt 100.000");
-        assertThat(packages).extracting(TopupRow::priceVnd, TopupRow::credits, TopupRow::groupKey)
-                .startsWith(tuple(50_000L, 10_000L, null), tuple(150_000L, 35_000L, null),
-                        tuple(300_000L, 50_000L, "flexible"))
-                .endsWith(tuple(550_000L, 100_000L, "flexible"));
-        assertThat(packages).allSatisfy(p -> {
-            assertThat(p.nameEn()).isNull();
-            assertThat(p.descriptionEn()).isNull();
-            assertThat(p.eyebrowEn()).isNull();
-            assertThat(p.description()).isNotBlank();
-        });
+        assertThat(packages).extracting(TopupRow::name, TopupRow::nameEn, TopupRow::priceVnd, TopupRow::credits,
+                TopupRow::groupKey, TopupRow::sortOrder).containsExactly(
+                        tuple("Nạp 10.000 credit", "Top up 10,000 credits", 60_000L, 10_000L, null, 1),
+                        tuple("Nạp 50.000 credit", "Top up 50,000 credits", 300_000L, 50_000L, null, 2),
+                        tuple("Nạp 100.000 credit", "Top up 100,000 credits", 600_000L, 100_000L, null, 3));
+        assertThat(packages).extracting(TopupRow::description, TopupRow::descriptionEn).containsExactly(
+                tuple("Đang chạy dở mà hết credit. Nạp xong dùng được ngay.",
+                        "Ran out of credits mid-run? Top up and keep going."),
+                tuple("Tháng này việc nhiều hơn dự tính, nạp thêm cho đủ dùng.",
+                        "Busier month than planned? Add what you need."),
+                tuple("Dành cho đợt chạy lớn hoặc nhiều khách cùng lúc.", "For big runs or many clients at once."));
+        assertThat(packages).extracting(TopupRow::eyebrow, TopupRow::eyebrowEn).containsExactly(
+                tuple("KHI CẦN GẤP", "WHEN YOU NEED IT FAST"),
+                tuple("KHI VƯỢT HẠN MỨC", "WHEN YOU GO OVER YOUR LIMIT"),
+                tuple("KHI CẦN KHỐI LƯỢNG LỚN", "WHEN YOU NEED HIGH VOLUME"));
     }
 
     static Stream<Consumer<JdbcTemplate>> refusedWrites() {
@@ -196,8 +200,8 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
             jdbc.update("INSERT INTO topup_package (id, name, price_vnd, credits, sort_order) VALUES "
                     + "('00000000-0000-0000-0000-00000000000a', 'Tie A', 40000, 5000, 1)");
 
-            assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(10)
-                    .startsWith("Tie A", "Tie B", "Trải Nghiệm");
+            assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(5)
+                    .startsWith("Tie A", "Tie B", "Nạp 10.000 credit");
         });
     }
 
@@ -215,11 +219,11 @@ class PlanCatalogueIT extends AbstractPostgresBootTest {
     @Test
     void anOffSalePackageIsAbsentAndTiesBreakByPriceThenId() {
         rolledBack(() -> {
-            jdbc.update("UPDATE topup_package SET active = false WHERE name = 'Tiết kiệm'");
+            jdbc.update("UPDATE topup_package SET active = false WHERE name = 'Nạp 50.000 credit'");
             jdbc.update("INSERT INTO topup_package (name, price_vnd, credits, sort_order) VALUES ('Cheaper', 40000, 5000, 1)");
 
-            assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(8)
-                    .startsWith("Cheaper", "Trải Nghiệm").doesNotContain("Tiết kiệm");
+            assertThat(reader.readTopupPackages()).extracting(TopupRow::name).hasSize(3)
+                    .startsWith("Cheaper", "Nạp 10.000 credit").doesNotContain("Nạp 50.000 credit");
         });
     }
 }

@@ -16,6 +16,7 @@ const FEATURE_LIST: AdminFeature[] = [
   { name: 'passwordReset', settingKey: RESET_KEY, value: true },
   { name: 'chat', settingKey: null, value: false },
   { name: 'schedules', settingKey: null, value: false },
+  { name: 'simulatedTopups', settingKey: null, value: true },
 ];
 
 function switchSetting(key: string, group: string, overrides: Partial<AdminSetting> = {}): AdminSetting {
@@ -82,6 +83,7 @@ describe('FeatureSwitchesPage', () => {
     expect(within(schedules).getByText('Off')).toBeInTheDocument();
     expect(within(schedules).getByText('Changes need a server restart')).toBeInTheDocument();
     expect(within(schedules).queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByText('Simulated top-ups')).toBeInTheDocument();
   });
 
   it('turns a runtime switch off through the settings API', async () => {

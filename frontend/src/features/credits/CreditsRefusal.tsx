@@ -1,4 +1,7 @@
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
+import { TOPUPS_PATH, withReturn } from '../billing/topups';
+import { useTopupsAvailable } from '../billing/useTopups';
 
 /**
  * A start refused for credits. "Run anyway" appears only when `onRunAnyway` is given; while
@@ -10,9 +13,18 @@ export function CreditsRefusal({
   onRunAnyway,
 }: Readonly<{ message: string; busy: boolean; onRunAnyway?: (() => void) | undefined }>) {
   const { t } = useTranslation();
+  const { pathname, search } = useLocation();
+  const topups = useTopupsAvailable();
   return (
     <div role="alert" className="form-error">
       <p>{message}</p>
+      {topups && (
+        <p>
+          <Link to={withReturn(TOPUPS_PATH, pathname + search)} className="action-link">
+            {t('billing.topup.tab')}
+          </Link>
+        </p>
+      )}
       {onRunAnyway && (
         <button type="button" aria-busy={busy} onClick={() => !busy && onRunAnyway()}>
           {t('credits.runAnyway')}

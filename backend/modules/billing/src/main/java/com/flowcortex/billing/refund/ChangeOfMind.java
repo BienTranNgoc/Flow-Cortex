@@ -17,6 +17,7 @@ final class ChangeOfMind {
     static final int TOPUP_WINDOW_DAYS = 3;
 
     private static final String PLAN_PURCHASE = "plan_purchase";
+    private static final String SIMULATED_PROVIDER = "vietqr";
     private static final String YEARLY_SUFFIX = ":yearly";
     private static final long SECONDS_PER_DAY = 86_400;
 
@@ -33,7 +34,7 @@ final class ChangeOfMind {
 
     /** The refusals in the order they are checked; the wire names are {@link #value()}. */
     enum Refusal {
-        ALREADY_REFUNDED, NOT_SETTLED, PREVIOUSLY_REJECTED, WINDOW_ELAPSED, TURN_LIMIT_REACHED;
+        SIMULATED_PAYMENT, ALREADY_REFUNDED, NOT_SETTLED, PREVIOUSLY_REJECTED, WINDOW_ELAPSED, TURN_LIMIT_REACHED;
 
         String value() {
             return name().toLowerCase(Locale.ROOT);
@@ -49,7 +50,7 @@ final class ChangeOfMind {
      */
     record Facts(UUID transactionId, long amountVnd, String currency, String kind, String status, Instant paidAt,
             String itemRef, boolean hasRejectedRequest, boolean hasApprovedRequest, TurnStanding turns,
-            Instant now) {
+            Instant now, String provider) {
     }
 
     record Right(UUID transactionId, long amountVnd, String currency, String kind, String cycle, int windowDays,
@@ -69,6 +70,10 @@ final class ChangeOfMind {
 
     private static Refusal refusal(Facts facts, Instant deadline) {
         String status = facts.status();
+        // No money was ever collected, so no other reason may invite the member to try again.
+        if (SIMULATED_PROVIDER.equals(facts.provider())) {
+            return Refusal.SIMULATED_PAYMENT;
+        }
         if ("partially_refunded".equals(status) || "refunded".equals(status) || facts.hasApprovedRequest()) {
             return Refusal.ALREADY_REFUNDED;
         }

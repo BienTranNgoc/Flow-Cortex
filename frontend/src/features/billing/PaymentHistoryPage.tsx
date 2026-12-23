@@ -7,6 +7,8 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { StatusChip } from './StatusChip';
+import { TOPUPS_PATH } from './topups';
+import { useTopupsAvailable } from './useTopups';
 import { useTransactionList } from './useTransactions';
 import './billing.css';
 
@@ -20,6 +22,7 @@ export function PaymentHistoryPage() {
   const [page, setPage] = useState(0);
   const [settled, setSettled] = useState(false);
   const list = useTransactionList(page, settled);
+  const topups = useTopupsAvailable();
 
   const rows = list.data?.data ?? [];
   const total = list.data?.meta.total ?? 0;
@@ -69,6 +72,9 @@ export function PaymentHistoryPage() {
           <StatusBlock
             kind="empty"
             message={t(settled ? 'billing.history.emptySettled' : 'billing.history.empty')}
+            action={
+              topups && !settled ? { label: t('billing.topup.tab'), to: TOPUPS_PATH } : undefined
+            }
           />
         )}
         {list.isSuccess && total > 0 && (
@@ -98,7 +104,11 @@ export function PaymentHistoryPage() {
                     </td>
                     <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="description">
                       <Link to={`/billing/transactions/${row.id}`} className="billing-row__link">
-                        {row.description}
+                        {locale === 'en' && row.credits != null
+                          ? t('billing.topup.orderName', {
+                              credits: formatNumber(row.credits, locale),
+                            })
+                          : row.description}
                       </Link>
                     </td>
                     <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="kind">
@@ -106,9 +116,22 @@ export function PaymentHistoryPage() {
                     </td>
                     <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="amount">
                       {t('billing.amount', { amount: formatNumber(row.amountVnd, locale) })}
+                      {row.credits != null && row.status === 'succeeded' && (
+                        <span className="billing-row__credits">
+                          {t('billing.topup.plus', { credits: formatNumber(row.credits, locale) })}
+                        </span>
+                      )}
                     </td>
                     <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="status">
-                      <StatusChip status={row.status} />
+                      <StatusChip status={row.status} late={row.late} />
+                      {row.simulated && (
+                        <>
+                          {' '}
+                          <span className="status-pill status-pill--draft">
+                            {t('billing.topup.test')}
+                          </span>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}

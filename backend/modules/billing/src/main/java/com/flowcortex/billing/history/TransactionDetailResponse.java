@@ -27,7 +27,11 @@ record TransactionDetailResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String providerPayType,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String providerTransactionId,
         @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) String outcomeCode,
-        @Schema(requiredMode = RequiredMode.REQUIRED) List<TransactionTimelineEvent> timeline) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<TransactionTimelineEvent> timeline,
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Long credits,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean simulated,
+        @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant expiresAt,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean late) {
 
     /** One line of the timeline; {@code code} is the provider's code for a failure or an expiry. */
     record TransactionTimelineEvent(
@@ -43,6 +47,7 @@ record TransactionDetailResponse(
                 detail.instrument(), detail.providerPayType(), detail.providerTransactionId(), detail.outcomeCode(),
                 detail.timeline().stream()
                         .map(event -> new TransactionTimelineEvent(event.at(), event.kind(), event.code()))
-                        .toList());
+                        .toList(),
+                detail.credits(), detail.simulated(), detail.expiresAt(), detail.late());
     }
 }

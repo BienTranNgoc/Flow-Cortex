@@ -49,7 +49,10 @@ class FeatureSwitchCatalog implements SmartInitializingSingleton {
                 environmentOnly("onboarding", environment, "flowcortex.onboarding.enabled", false),
                 environmentOnly("chat", environment, "flowcortex.chat.enabled", false),
                 environmentOnly("drive", environment, "flowcortex.spaces.enabled", false),
-                environmentOnly("schedules", environment, "flowcortex.workflow.schedules.enabled", false));
+                environmentOnly("schedules", environment, "flowcortex.workflow.schedules.enabled", false),
+                // The top-up routes exist only for the value `true`, which a boolean read would widen.
+                new Entry("simulatedTopups", null, "true".equalsIgnoreCase(
+                        environment.getProperty("flowcortex.billing.vietqr-simulation.enabled"))));
     }
 
     @Override

@@ -770,6 +770,26 @@ Tổ chức thanh toán qua cổng thanh toán và hợp đồng theo nhà cung 
   - **A two-way door for now:** the two schemas have no consumer yet. Once an
     adapter, the checkout pages and the transaction ledger use them, an edit
     goes through the changes that consume them.
+- **Amendment (2026-12-23) — credits after commit, and a simulated provider
+  for dev:**
+  - **Credits are added after commit, not in the payment's transaction.** The
+    Decision said money state and the credit ledger change in one database
+    transaction. A paid top-up instead commits its payment with a
+    `PaymentStatusChangedEvent` carrying the credits, and the `credit` module's
+    listener adds them afterwards, with retries. A unique index on
+    `credit_ledger (source_id) WHERE kind = 'topup'` holds it to once per
+    payment. `billing` still does not depend on `credit`.
+  - **A simulated provider exists only in dev.** `vietqr` has no bank and no
+    money: the order's own member asks for a bank notice, which goes through
+    the callback inbox and the ledger. It carries no signature and has no
+    public callback route, so "only a verified provider callback or a
+    server-initiated status query changes a payment's state" does not hold for
+    it: the signed-in member is the source. Expiry is applied from our own
+    clock and states no provider time. It is off by default
+    (`flowcortex.billing.vietqr-simulation.enabled`), and with it on the
+    backend refuses to start without the `dev` profile. A real bank notice
+    service would get its own provider key and replace only the source of the
+    notice, with its own verification.
 
 ---
 

@@ -37,7 +37,7 @@ class PaymentStatusChangedRetryPolicyTest {
         UUID transactionId = UUID.randomUUID();
         UUID member = UUID.randomUUID();
         PaymentStatusChangedEvent event = new PaymentStatusChangedEvent(transactionId, member, "topup", "pkg-50k",
-                50_000L, "pending", "succeeded", "query:abc", Instant.parse("2026-11-24T10:00:00Z"));
+                50_000L, 50_000L, "pending", "succeeded", "query:abc", Instant.parse("2026-11-24T10:00:00Z"));
 
         assertThat(policy.describe(event))
                 .isEqualTo("transaction=" + transactionId + " to=succeeded evidence=query:abc")
