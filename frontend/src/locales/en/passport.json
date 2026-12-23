@@ -1,0 +1,54 @@
+{
+  "title": "Video passport",
+  "loading": "Loading the passport…",
+  "loadFailed": "Could not load the passport. Your video is not affected.",
+  "tryAgain": "Try again",
+  "intro": "Give viewers a link that shows which lines kept the AI draft and which you changed. It costs no credits.",
+  "create": "Create passport",
+  "createFailed": "The passport could not be created. Your video is not affected.",
+  "changeFailed": "Could not change the passport. Try again. Your video is not affected.",
+  "ready": "The passport is ready.",
+  "existsOff": "This video already has a passport, and it is off.",
+  "existsShown": "This video already has a passport. Its lines are shown to viewers.",
+  "existsHidden": "This video already has a passport. Its lines are hidden from viewers.",
+  "share": {
+    "noLink": "There is no link yet, because this server has no public address set.",
+    "copied": "Link copied.",
+    "copyFailed": "Couldn't copy the link. Select it above and copy it.",
+    "qr": "QR code that opens this video's passport",
+    "localLink": "This link opens only on this computer or this network. Other people can't open it.",
+    "copy": "Copy link",
+    "open": "Open passport",
+    "newTab": "in a new tab"
+  },
+  "on": {
+    "shown": "<strong>On</strong> · Lines: shown to viewers",
+    "hidden": "<strong>On</strong> · Lines: hidden",
+    "hideLines": "Hide lines",
+    "showLines": "Show lines",
+    "saidHidden": "The lines are hidden from viewers.",
+    "saidShown": "Viewers can read every line now.",
+    "switchOff": "Switch off"
+  },
+  "off": {
+    "text": "<strong>Off.</strong> Nobody can open the passport. Switching it on brings back the same link and QR code.",
+    "switchOn": "Switch on",
+    "saidOn": "The passport is on again."
+  },
+  "createDialog": {
+    "title": "Create a passport?",
+    "text": "Anyone with the link can see how many lines kept the AI draft and how many were changed, the voice, the length and the export time.",
+    "showLines": "Also show every line: the Chinese, the AI draft and the text you approved",
+    "cancel": "Cancel",
+    "confirm": "Create",
+    "busy": "Creating…"
+  },
+  "offDialog": {
+    "title": "Switch off this passport?",
+    "text": "The link and the QR code will stop opening. People who already opened the page or took a screenshot keep what they saw.",
+    "cancel": "Keep it on",
+    "confirm": "Switch off",
+    "busy": "Switching off…",
+    "said": "The passport is off."
+  }
+}

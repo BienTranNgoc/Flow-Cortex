@@ -67,6 +67,19 @@ const TYPE_PATHS: Record<string, ReactNode> = {
     </>
   ),
   extract_audio: <path d="M2 8h1.5M5 5v6M8 3v10M11 6v4M14 7.5v1" />,
+  transcribe: (
+    <>
+      <path d="M2 6v4M4.5 4v8M7 6v4" />
+      <path d="M9.5 5h4.5M9.5 8h4.5M9.5 11h3" />
+    </>
+  ),
+  compose_sales_dub: (
+    <>
+      <rect x="2" y="2.5" width="12" height="7.5" rx="1.5" />
+      <path d="M7 4.5l3 1.7-3 1.7V4.5z" fill="currentColor" stroke="none" />
+      <path d="M3 13h1.5M6.5 12v2M9 11.5v3M11.5 12.5v1M13.5 13h.5" />
+    </>
+  ),
   APPROVAL_CHECKPOINT: <path d="M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4l5-2z" />,
   generate_script: (
     <>

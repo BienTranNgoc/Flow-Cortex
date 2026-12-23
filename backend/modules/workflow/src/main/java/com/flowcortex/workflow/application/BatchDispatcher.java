@@ -4,6 +4,7 @@ import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.user.api.UserDirectory;
+import com.flowcortex.workflow.api.RerunOf;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowRunService;
 import com.flowcortex.workflow.application.BatchDispatchConfig.BatchDispatchExecutor;
@@ -278,8 +279,9 @@ class BatchDispatcher {
                 BatchRunRow row = claimedRows.get(index);
                 RunView run;
                 try {
-                    run = runService.startRun(batch.getOwnerId(), batch.getWorkflowId(), row.getInput(), null,
-                            null, null, batch.isAcknowledgeCost(), requestKey(batchId, row));
+                    run = StoredInputStart.start(runService, batch.getOwnerId(), batch.getWorkflowId(),
+                            row.getInput(), batch.isFormInput(), batch.isAcknowledgeCost(),
+                            requestKey(batchId, row), rerunOf(batch, row));
                 } catch (RuntimeException refusal) {
                     if (!handleRefusal(batch, row, refusal, claimedRows.subList(index + 1, claimedRows.size()))) {
                         return;
@@ -291,6 +293,12 @@ class BatchDispatcher {
                 rows.markRunning(row.getId(), run.id(), clock.instant());
                 started++;
             }
+        }
+
+        /** Null for a row whose input never had a run. */
+        private static RerunOf rerunOf(BatchRun batch, BatchRunRow row) {
+            return row.getRetryOfRunId() == null ? null
+                    : new RerunOf(row.getRetryOfRunId(), batch.getRepeatConfirmedAt());
         }
 
         /** Applies the refusal's outcome; false when the rest of the claimed rows must not be started. */

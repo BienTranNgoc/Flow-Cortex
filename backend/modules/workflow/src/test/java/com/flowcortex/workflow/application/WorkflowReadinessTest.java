@@ -9,12 +9,14 @@ import com.flowcortex.workflow.api.WorkflowReadiness.Fault;
 import com.flowcortex.workflow.api.WorkflowReadiness.Kind;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
+import com.flowcortex.workflow.infrastructure.WorkflowDataEntryRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
 import com.flowcortex.workflow.infrastructure.WorkflowStepRepository;
 import jakarta.validation.Validation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +27,7 @@ class WorkflowReadinessTest {
 
     private final WorkflowRepository workflowRepository = mock(WorkflowRepository.class);
     private final WorkflowStepRepository stepRepository = mock(WorkflowStepRepository.class);
+    private final WorkflowDataEntryRepository dataEntries = mock(WorkflowDataEntryRepository.class);
     private final Workflow workflow = Workflow.draft(UUID.randomUUID(), ANA, "W");
 
     private WorkflowReadiness read(List<StepExecutor> executors, WorkflowStep... steps) {
@@ -34,7 +37,8 @@ class WorkflowReadinessTest {
                 CatalogFixtures.messages());
         when(workflowRepository.findVisibleTo(workflow.getId(), ANA)).thenReturn(Optional.of(workflow));
         when(stepRepository.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(List.of(steps));
-        return new WorkflowReadinessReaderImpl(writeAccess, stepRepository, registry, new WorkflowReadinessGuard())
+        return new WorkflowReadinessReaderImpl(writeAccess, stepRepository, registry, new WorkflowReadinessGuard(),
+                dataEntries)
                 .readinessOf(ANA, workflow.getId());
     }
 
@@ -75,6 +79,21 @@ class WorkflowReadinessTest {
         assertThat(readiness.ready()).isTrue();
         assertThat(readiness.faults()).isEmpty();
         assertThat(readiness.unavailableTypes()).isEmpty();
+    }
+
+    @Test
+    void aStepReadingAnUnknownDataKeyIsWarnedAboutAndTheWorkflowStaysReady() {
+        when(dataEntries.findKeys(workflow.getId())).thenReturn(Set.of("brand"));
+        WorkflowStep unknown = step(2, "echo", "{data:tone}");
+
+        WorkflowReadiness readiness = read(echoAnd(), step(1, "echo", "{data:brand}"), unknown);
+
+        assertThat(readiness.ready()).isTrue();
+        assertThat(readiness.warnings()).singleElement().satisfies(warning -> {
+            assertThat(warning.stepId()).isEqualTo(unknown.getId());
+            assertThat(warning.message().code()).isEqualTo("workflow.readiness.dataKeyUnknown");
+            assertThat(warning.message().args()).containsExactly("tone");
+        });
     }
 
     @Test

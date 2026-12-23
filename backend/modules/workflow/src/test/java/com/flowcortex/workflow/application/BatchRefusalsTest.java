@@ -42,10 +42,12 @@ class BatchRefusalsTest {
     }
 
     @Test
-    void workflowNotFoundOrIncompleteCancelsAsWorkflowUnavailable() {
+    void aWorkflowNotFoundIncompleteOrWithoutADestinationCancelsAsWorkflowUnavailable() {
         Throwable[] refusals = {
                 new NotFoundException(new LocalizedMessage("workflow.notFound", UUID.randomUUID())),
-                new UnprocessableEntityException(new LocalizedMessage("workflow.incomplete", 1), "WORKFLOW_INCOMPLETE")};
+                new UnprocessableEntityException(new LocalizedMessage("workflow.incomplete", 1), "WORKFLOW_INCOMPLETE"),
+                new UnprocessableEntityException(new LocalizedMessage("workflow.deliveryNotReady.slack", 1),
+                        DeliveryReadinessGuard.CODE)};
 
         for (Throwable refusal : refusals) {
             Outcome outcome = BatchRefusals.classify(refusal, 0);

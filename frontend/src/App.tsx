@@ -2,7 +2,15 @@ import { ErrorBoundary } from '@flow-cortex/ui-kit';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useOutletContext } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useOutletContext,
+} from 'react-router-dom';
 import './styles/tokens.css';
 import './app/base.css';
 import { AccountCacheReset } from './app/AccountCacheReset';
@@ -11,16 +19,30 @@ import { Layout } from './app/Layout';
 import { queryClient } from './app/queryClient';
 import { useFeatures } from './app/useFeatures';
 import { AuthLayout } from './features/auth/AuthLayout';
+import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
+import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
+import { PlansPage } from './features/billing/PlansPage';
+import { PricingPage } from './features/billing/PricingPage';
+import { TestGatewayPage } from './features/billing/TestGatewayPage';
+import { TopupEntryPage } from './features/billing/TopupEntryPage';
+import { TopupPaymentPage } from './features/billing/TopupPaymentPage';
 import { TransactionDetailPage } from './features/billing/TransactionDetailPage';
 import { BuilderDashboardPage } from './features/builderDashboard/BuilderDashboardPage';
+import { CommunityFeatureGate } from './features/community/CommunityFeatureGate';
+import { FeedPage } from './features/community/FeedPage';
+import { MemberPage } from './features/community/MemberPage';
+import { PostPage } from './features/community/PostPage';
+import { VisitorFrame } from './features/community/VisitorFrame';
 import { ConfirmEmailPage } from './features/auth/ConfirmEmailPage';
 import { EmailUnsubscribePage } from './features/auth/EmailUnsubscribePage';
 import { ChatFeatureGate } from './features/chat/ChatFeatureGate';
 import { ChatPage } from './features/chat/ChatPage';
 import { HistoryPage } from './features/chat/history/HistoryPage';
 import { MemoryPage } from './features/chat/memory/MemoryPage';
+import { CreditLedgerPage } from './features/credits/CreditLedgerPage';
+import { MemberProfilePage } from './features/chat/profile/MemberProfilePage';
 import { DocsPage } from './features/docs/DocsPage';
 import { DriveFeatureGate } from './features/drive/DriveFeatureGate';
 import { DrivePage } from './features/drive/DrivePage';
@@ -59,11 +81,16 @@ import { SchedulesPage } from './features/schedules/SchedulesPage';
 import { NotificationPreferencesLayout } from './features/notifications/NotificationPreferencesLayout';
 import { NotificationPreferencesPage } from './features/notifications/NotificationPreferencesPage';
 import { NotificationsPage } from './features/notifications/NotificationsPage';
+import { TrashFeatureGate } from './features/trash/TrashFeatureGate';
+import { TrashPage } from './features/trash/TrashPage';
 import { CvCheckPage } from './features/cvCheck/CvCheckPage';
 import { CvCheckRunPage } from './features/cvCheck/CvCheckRunPage';
+import { PassportPage } from './features/passport/PassportPage';
+import { WordingMemoryPage } from './features/wording/WordingMemoryPage';
 import { RunProgressPage } from './features/workflow/RunProgressPage';
 import { WorkflowDetailPage } from './features/workflow/WorkflowDetailPage';
 import { WorkflowsListPage } from './features/workflow/WorkflowsListPage';
+import { SharedWorkflowPage } from './features/workflow/sharing/SharedWorkflowPage';
 import { WorkflowBuilderPage } from './features/workflowBuilder/WorkflowBuilderPage';
 
 /** A route's page area; keyed by path so navigating away from a failed page clears it. */
@@ -105,6 +132,12 @@ function SupportWidgetWhenOn() {
   ) : null;
 }
 
+// The public passport page asks for nothing but the passport, so the widget and its requests stay out.
+function SupportWidgetOutsidePassport() {
+  const { pathname } = useLocation();
+  return pathname.startsWith('/p/') ? null : <SupportWidgetWhenOn />;
+}
+
 // A failed chunk renders nothing: the route element sits outside ContainedOutlet's ErrorBoundary.
 const OnboardingFlow = lazy(() =>
   import('./features/onboarding/OnboardingFlow.tsx')
@@ -139,6 +172,12 @@ const memoryPage = (
   </ChatFeatureGate>
 );
 
+const memberProfilePage = (
+  <ChatFeatureGate>
+    <MemberProfilePage />
+  </ChatFeatureGate>
+);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -156,6 +195,8 @@ export function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/email/unsubscribe/:token" element={<EmailUnsubscribePage />} />
+            {/* Not behind RequireAuth: a share link shows its preview signed out. */}
+            <Route path="/w/:key" element={<SharedWorkflowPage />} />
             {/* Signs in through RequireAuth, yet stays outside PasswordSetupGate and the app Layout. */}
             <Route path="/oauth/authorize" element={<OAuthConsentRoute />} />
             <Route
@@ -185,29 +226,45 @@ export function App() {
             <Route path=":doc/history" element={<LegalHistoryPage />} />
             <Route path=":doc/history/:id" element={<LegalVersionPage />} />
           </Route>
+          {/* Public: a passport's QR code opens it for anyone. */}
+          <Route path="/p/:code" element={<PassportPage />} />
           <Route
             element={
-              <RequireAuth>
-                <PasswordSetupGate>
-                  <PendingDeletionGate>
-                    <PhoneGate>
-                      <Layout />
-                      <OnboardingFlowWhenOn />
-                    </PhoneGate>
-                  </PendingDeletionGate>
-                </PasswordSetupGate>
-              </RequireAuth>
+              <VisitorFrame>
+                <RequireAuth>
+                  <PasswordSetupGate>
+                    <PendingDeletionGate>
+                      <PhoneGate>
+                        <Layout />
+                        <OnboardingFlowWhenOn />
+                      </PhoneGate>
+                    </PendingDeletionGate>
+                  </PasswordSetupGate>
+                </RequireAuth>
+              </VisitorFrame>
             }
           >
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="billing/plans" element={<PlansPage />} />
+              <Route path="billing/topup" element={<TopupEntryPage />} />
+              <Route path="billing/topups" element={<TopupEntryPage />} />
+              <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />
               <Route path="billing/profiles" element={<BillingProfilesPage />} />
               <Route path="billing/transactions" element={<PaymentHistoryPage />} />
+              <Route path="billing/credits" element={<CreditLedgerPage />} />
+              <Route path="billing/test-gateway/:orderRef" element={<TestGatewayPage />} />
+              <Route path="billing/return" element={<CheckoutResultPage />} />
               <Route
                 path="billing/transactions/:transactionId"
                 element={<TransactionDetailPage />}
               />
+              <Route
+                path="billing/transactions/:transactionId/terms"
+                element={<AcceptedTermsPage />}
+              />
+              <Route path="pricing" element={<PricingPage />} />
               <Route path="builder/dashboard" element={<BuilderDashboardPage />} />
               <Route path="check-cv" element={<CvCheckPage />} />
               <Route path="check-cv/run" element={<CvCheckRunPage />} />
@@ -237,10 +294,20 @@ export function App() {
                 path="entities/:entityId/edit"
                 element={<EntityFormPage key="edit" mode="edit" />}
               />
+              <Route path="wording-memory" element={<WordingMemoryPage />} />
+              <Route
+                path="trash"
+                element={
+                  <TrashFeatureGate>
+                    <TrashPage />
+                  </TrashFeatureGate>
+                }
+              />
               <Route path="integrations" element={<IntegrationsPage />} />
               <Route path="chat" element={chatPage} />
               <Route path="chat/history" element={historyPage} />
               <Route path="chat/memory" element={memoryPage} />
+              <Route path="chat/profile" element={memberProfilePage} />
               <Route path="chat/:conversationId" element={chatPage} />
               <Route
                 path="drive"
@@ -248,6 +315,30 @@ export function App() {
                   <DriveFeatureGate>
                     <DrivePage />
                   </DriveFeatureGate>
+                }
+              />
+              <Route
+                path="community"
+                element={
+                  <CommunityFeatureGate>
+                    <FeedPage />
+                  </CommunityFeatureGate>
+                }
+              />
+              <Route
+                path="community/posts/:postId"
+                element={
+                  <CommunityFeatureGate>
+                    <PostPage />
+                  </CommunityFeatureGate>
+                }
+              />
+              <Route
+                path="u/:username"
+                element={
+                  <CommunityFeatureGate>
+                    <MemberPage />
+                  </CommunityFeatureGate>
                 }
               />
               <Route path="docs" element={<DocsPage />} />
@@ -263,7 +354,7 @@ export function App() {
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <SupportWidgetWhenOn />
+        <SupportWidgetOutsidePassport />
       </BrowserRouter>
     </QueryClientProvider>
   );

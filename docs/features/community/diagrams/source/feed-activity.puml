@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở /community;
+|Hệ thống|
+if (Công tắc community bật?) then (Không)
+  :503, giao diện về trang chủ;
+  stop
+endif
+:Trả một trang bài viết theo thứ tự đã chọn\ncủa các tác giả mà người đọc được xem hồ sơ;
+|Thành viên|
+if (Thao tác?) then (Đăng bài)
+  :Viết chữ, chọn tối đa 4 ảnh\nvà một quy trình đã xuất bản;
+  |Hệ thống|
+  if (Trang hồ sơ đang bật, quy trình còn xuất bản,\ncòn lượt trong giờ?) then (Có)
+    :Chép ảnh đã kiểm tra, ghi bài;
+  else (Không)
+    :422 hoặc 429, kèm lý do;
+  endif
+else (Trả lời hoặc thích)
+  |Hệ thống|
+  if (Được xem bài và trang của mình đang bật?) then (Có)
+    :Khóa cặp, kiểm tra chặn lần nữa;
+    :Ghi trả lời hoặc lượt thích;
+    if (Tác giả được xem hồ sơ người thao tác?) then (Có)
+      :Trả lời: báo từng lần;
+      :Thích: gộp theo bài và ngày;
+    else (Không)
+      :Không gửi thông báo;
+    endif
+  else (Không)
+    :404 hoặc 422;
+  endif
+endif
+|Thành viên|
+stop
+@enduml

@@ -25,6 +25,9 @@
     "telegram": {
       "description": "Send messages to your Telegram chats through your own bot."
     },
+    "slack": {
+      "description": "Send run results to one Slack channel through your own webhook."
+    },
     "http": {
       "description": "Call any HTTPS API with a bearer token, header or query key."
     },
@@ -126,6 +129,19 @@
     "defaultChatNone": "Choose a chat",
     "defaultChatHint": "Choose a default chat so messages know where to go.",
     "defaultFailed": "The default chat could not be set. Try again."
+  },
+  "slack": {
+    "title": "Slack",
+    "account": "Connection",
+    "webhookLabel": "Webhook address",
+    "webhookHint": "In your Slack app, open Incoming Webhooks, add one for the channel you want and paste its address here. It is stored encrypted and never shown again.",
+    "nameLabel": "Name (optional)",
+    "nameHint": "For example the channel, #reports. Only you see it.",
+    "connect": "Connect Slack",
+    "connecting": "Connecting…",
+    "connectFailed": "Slack could not be connected. Check the address and try again.",
+    "untested": "Slack has no way to check a webhook without posting, so the first message a workflow sends shows whether it works.",
+    "replaceHint": "To use another channel, disconnect and connect its webhook."
   },
   "http": {
     "title": "Custom API",

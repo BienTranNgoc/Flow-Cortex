@@ -1,0 +1,237 @@
+/* Top-up and payment screens: layout only, tokens only. */
+
+.topup-test {
+  margin: 0 0 var(--sp-4);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.topup-block {
+  margin-bottom: var(--sp-4);
+}
+
+/* ===== Payment screen ==================================================== */
+
+/* The sticky topbar must not cover the result the page scrolls to. */
+.billing-detail__grid {
+  scroll-margin-top: 5rem;
+}
+
+.topup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+.topup-actions .cortex-btn {
+  margin: 0;
+}
+
+.topup-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.topup-note--after {
+  margin-top: var(--sp-4);
+}
+
+.topup-clock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 var(--sp-4);
+  margin: 0 0 var(--sp-4);
+}
+
+.topup-clock strong {
+  font-size: var(--fs-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.topup-pay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-5);
+}
+
+.topup-qr {
+  width: 270px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* The image draws its own white ground and quiet zone, so it reads in both themes. */
+.topup-qr__code {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--card-edge);
+}
+
+.topup-qr figcaption {
+  margin-top: var(--sp-2);
+  text-align: center;
+}
+
+.topup-qr__mark {
+  display: block;
+  padding: 0.375rem 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.topup-qr__failed {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-3);
+  min-height: 270px;
+  padding: var(--sp-4);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.topup-qr__failed p {
+  margin: 0;
+}
+
+.topup-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-3);
+  padding: 0.375rem 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.topup-copy dt {
+  grid-column: 1;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.topup-copy dd {
+  grid-column: 1;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.topup-copy dd.topup-copy__action {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.topup-copy button {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .topup-pay {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+}
+
+.topup-diff {
+  margin-bottom: var(--sp-4);
+}
+
+.topup-diff p {
+  margin: 0 0 var(--sp-1);
+}
+
+.topup-diff dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0 var(--sp-4);
+  margin: 0 0 var(--sp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.topup-diff dd {
+  margin: 0;
+  text-align: right;
+}
+
+.topup-panel fieldset {
+  min-width: 0;
+  margin: var(--sp-3) 0;
+  padding: 0;
+  border: 0;
+}
+
+.topup-panel legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.topup-panel .billing-check {
+  display: flex;
+  overflow-wrap: anywhere;
+}
+
+.topup-panel .billing-check small {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+
+.topup-panel .billing-check:has(input:disabled) {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.topup-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.topup-panel__result {
+  margin: var(--sp-3) 0 0;
+  font-size: 0.875rem;
+}
+
+.topup-panel__result--error {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.topup-paid h2 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+}
+
+.topup-paid p {
+  margin: 0 0 var(--sp-1);
+}
+
+.topup-paid__balance {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

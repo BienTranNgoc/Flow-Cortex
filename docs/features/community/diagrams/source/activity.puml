@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Người xem|
+start
+:Mở /u/tên-người-dùng;
+|Hệ thống|
+if (Công tắc community bật?) then (Không)
+  :503, giao diện về trang chủ;
+  stop
+endif
+if (Trang bật, tài khoản hoạt động,\nkhông chặn nhau, quyền xem cho phép?) then (Không)
+  :Trả cùng một lỗi 404;
+  stop
+endif
+:Trả hồ sơ, ẩn số liệu theo quyền riêng tư;
+|Người xem|
+if (Thao tác?) then (Theo dõi)
+  |Hệ thống|
+  if (Trang của người xem đang bật\nvà còn lượt trong giờ?) then (Có)
+    :Khóa cặp, kiểm tra chặn lần nữa;
+    :Ghi lượt theo dõi;
+    if (Đã báo cặp này hôm nay?) then (Chưa)
+      :Gộp vào thông báo của ngày;
+    endif
+  else (Không)
+    :422 hoặc 429, kèm lý do;
+  endif
+else (Chặn)
+  |Người xem|
+  :Xác nhận trong hộp thoại;
+  |Hệ thống|
+  :Khóa cặp, xóa theo dõi hai chiều;
+  :Ghi lượt chặn, không báo cho bên kia;
+endif
+|Người xem|
+stop
+@enduml

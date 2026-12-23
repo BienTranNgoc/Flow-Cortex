@@ -70,6 +70,8 @@ NON_INTERNAL_OK = {
     "frontend", "admin", "api-publish", "caddy", "minio-init", "rabbitmq-init",
     "otel-collector", "tempo", "loki", "prometheus", "grafana",
     "postgres-exporter", "pg-monitor-init",
+    # Downloads the models it serves.
+    "ollama",
 }
 PROXIES = {"egress-proxy", "egress-fetch"}
 FETCH_MEMBERS = {"egress-fetch", "fetch-worker"}

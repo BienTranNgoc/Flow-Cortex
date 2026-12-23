@@ -23,8 +23,9 @@ public final class RefundResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant deadlineAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) int daysRemaining,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"permitted", "refused"}) String verdict,
-            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, allowableValues = {"already_refunded",
-                "not_settled", "previously_rejected", "window_elapsed", "turn_limit_reached"}) String refusal) {
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, allowableValues = {"simulated_payment",
+                "already_refunded", "not_settled", "previously_rejected", "window_elapsed",
+                "turn_limit_reached"}) String refusal) {
 
         static RightView of(Right right) {
             return new RightView(right.transactionId(), right.amountVnd(), right.currency(), right.kind(),
@@ -86,8 +87,9 @@ public final class RefundResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) Instant deadlineAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) int daysRemaining,
             @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"permitted", "refused"}) String verdict,
-            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, allowableValues = {"already_refunded",
-                "not_settled", "previously_rejected", "window_elapsed", "turn_limit_reached"}) String refusal,
+            @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true, allowableValues = {"simulated_payment",
+                "already_refunded", "not_settled", "previously_rejected", "window_elapsed",
+                "turn_limit_reached"}) String refusal,
             @Schema(requiredMode = RequiredMode.REQUIRED, nullable = true) RefundRequestView request) {
 
         static ChangeOfMindRightView of(RightView right, RefundRequestView request) {

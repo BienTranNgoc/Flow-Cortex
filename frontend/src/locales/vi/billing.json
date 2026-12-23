@@ -80,11 +80,143 @@
       }
     }
   },
+  "topup": {
+    "tab": "Nạp credit",
+    "test": "Thử nghiệm",
+    "testBanner": "Chế độ thử nghiệm – không chuyển tiền thật.",
+    "loading": "Đang tải…",
+    "heading": "Chọn gói credit bổ sung phù hợp với bạn",
+    "subheading": "Nạp thêm bất cứ lúc nào",
+    "loadError": "Không tải được danh sách gói credit.",
+    "empty": "Chưa có gói credit nào đang mở bán.",
+    "off": "Chưa mở thanh toán. Bạn xem được các gói nhưng chưa thể nạp lúc này.",
+    "toWorkflow": "Quay lại quy trình",
+    "best": "★ Tiết kiệm nhất",
+    "vat": "(bao gồm VAT)",
+    "creditLine": "{{credits}} credit",
+    "choose": "Chọn gói {{name}}",
+    "creating": "Đang tạo đơn…",
+    "openError": "Không tạo được đơn. Hãy thử lại.",
+    "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn.",
+    "orderName": "Nạp {{credits}} credit",
+    "plus": "+{{credits}} Credit",
+    "payType": "VietQR (thử nghiệm)",
+    "continuePayment": "Tiếp tục thanh toán",
+    "newOrder": "Tạo đơn mới",
+    "open": {
+      "title": "Bạn đang có một lần thanh toán chưa hoàn tất.",
+      "body": "{{name}}, {{amount}} ₫, giữ đến {{time}}. Mỗi lúc chỉ mở được một đơn. Nếu tạo đơn mới, đơn này hết hạn ngay.",
+      "close": "Đóng",
+      "continue": "Tiếp tục đơn đang chờ"
+    },
+    "pay": {
+      "title": "Thanh toán đơn hàng",
+      "backToPackages": "Quay lại chọn gói",
+      "loadError": "Không thể tải khoản thanh toán này.",
+      "waiting": "Đang chờ thanh toán",
+      "timeLeft": "Còn lại",
+      "details": "Thông tin chuyển khoản",
+      "field": {
+        "bank": "Ngân hàng",
+        "accountName": "Tên tài khoản",
+        "accountNumber": "Số tài khoản",
+        "amount": "Số tiền",
+        "content": "Nội dung chuyển khoản"
+      },
+      "copy": "Sao chép",
+      "copied": "Đã sao chép",
+      "copyWhat": "Sao chép {{what}}",
+      "copiedWhat": "Đã sao chép {{what}}.",
+      "copyFailed": "Không sao chép được. Hãy chọn và sao chép bằng tay.",
+      "qrAlt": "Mã VietQR thử nghiệm. Thông tin của đơn {{code}} nằm ở phần Thông tin chuyển khoản.",
+      "qrMark": "THỬ NGHIỆM – KHÔNG CHUYỂN TIỀN",
+      "qrFailed": "Không vẽ được mã QR. Thông tin chuyển khoản vẫn dùng được.",
+      "qrReload": "Tải lại mã",
+      "qrReloaded": "Đã tải lại mã QR.",
+      "leave": "Đơn được giữ khi bạn rời trang và tự hết hạn khi hết thời gian.",
+      "minutesLeft": "Đơn còn {{minutes}} phút.",
+      "lastMinute": "Đơn còn 1 phút.",
+      "lost": "Mất kết nối, đang thử lại. Trạng thái bên dưới là lần cập nhật cuối.",
+      "back": "Đã kết nối lại.",
+      "expired": "Đơn đã hết hạn.",
+      "expiredMore": "Nếu khoản tiền đúng số được báo về trễ, Credit vẫn được cộng vào đơn này."
+    },
+    "diff": {
+      "short": "Số tiền nhận được chưa đủ. Chưa cộng Credit.",
+      "over": "Số tiền nhận được bị thừa. Chưa cộng Credit.",
+      "received": "Đã nhận",
+      "expected": "Cần nhận",
+      "shortBy": "Còn thiếu",
+      "overBy": "Thừa",
+      "next": "Đơn vẫn chưa thanh toán. Cần một khoản mới đúng {{amount}} ₫; các khoản không cộng dồn."
+    },
+    "panel": {
+      "title": "Bảng thử nghiệm",
+      "text": "Thay cho thông báo của ngân hàng. Chỉ có khi bật thanh toán thử nghiệm.",
+      "legend": "Ngân hàng báo về",
+      "option": {
+        "exact": "Đúng số tiền",
+        "short": "Thiếu tiền",
+        "over": "Thừa tiền",
+        "wrongContent": "Sai nội dung",
+        "resend": "Gửi lại thông báo vừa rồi"
+      },
+      "line": "{{amount}}, nội dung «{{content}}»",
+      "wrongContentHint": "{{amount}}, nội dung không khớp đơn nào",
+      "send": "Giả lập đã nhận tiền",
+      "sending": "Đang gửi…",
+      "paid": "Đã gửi. Đơn đã được thanh toán.",
+      "mismatch": "Đã gửi {{amount}}. Đơn chưa được thanh toán.",
+      "notMatched": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn đang chờ và chưa cộng Credit.",
+      "notMatchedExpired": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn hết hạn và chưa cộng Credit.",
+      "alreadyProcessed": "Thông báo này đã được ghi nhận trước đó. Không có gì thay đổi.",
+      "alreadyPaid": "Đơn đã được thanh toán trước đó. Không cộng thêm Credit.",
+      "pending": "Đã gửi. Thông báo đang được xử lý.",
+      "nothingToResend": "Chưa có thông báo nào để gửi lại",
+      "failed": "Chưa gửi được thông báo giả lập. Đơn không thay đổi. Hãy thử lại."
+    },
+    "paid": {
+      "title": "Đã nhận {{amount}} ₫ (thử nghiệm)",
+      "adding": "Đã nhận tiền. Đang cộng Credit vào ví…",
+      "added": "Đã cộng {{credits}} Credit.",
+      "late": "Thanh toán trễ: tiền được báo về sau khi đơn hết hạn.",
+      "balance": "Số dư mới: {{balance}} Credit",
+      "view": "Xem giao dịch",
+      "more": "Nạp thêm"
+    }
+  },
+  "plans": {
+    "tab": "Gói tháng",
+    "loading": "Đang tải…",
+    "loadError": "Không tải được danh sách gói.",
+    "empty": "Chưa có gói nào đang mở bán.",
+    "paymentOff": "Chưa mở thanh toán nên chưa xem được các gói tháng.",
+    "heading": "Chọn gói dịch vụ phù hợp với nhu cầu của bạn",
+    "subheading": "Trải nghiệm thư viện workflow tự động hóa đa dạng. Nâng cấp gói bất cứ lúc nào",
+    "soonNote": "Các gói trả phí sắp mở bán. Hiện bạn có thể nạp thêm credit.",
+    "popular": "Nổi bật nhất",
+    "planName": "Gói {{name}}",
+    "was": "Giá gốc {{amount}}",
+    "percentOff": "Giảm {{percent}}% dịp {{campaign}}",
+    "unit": "/tháng\n(bao gồm VAT)",
+    "perMonth": "{{credits}} credit/tháng",
+    "cheaper": "Rẻ hơn mỗi credit so với gói {{name}}",
+    "current": "Đang sử dụng",
+    "soon": "Sắp mở bán",
+    "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn. Credit của gói cước được cấp theo từng chu kỳ đăng ký. Nodi áp dụng hình thức thanh toán một lần cho mỗi gói dịch vụ và không tự động trừ tiền gia hạn.",
+    "upgrade": "Nâng cấp",
+    "upgradeSale": "Nâng cấp, {{campaign}} giảm đến {{percent}}%",
+    "upgradePlan": "Nâng cấp gói",
+    "strip": "{{campaign}}: giảm đến {{percent}}% các gói tháng, đến hết {{date}}",
+    "seePrices": "Xem bảng giá",
+    "closeStrip": "Đóng thông báo ưu đãi"
+  },
   "amount": "{{amount}} ₫",
   "none": "Không có",
   "status": {
     "pending": "Đang chờ",
     "succeeded": "Đã thanh toán",
+    "paidLate": "Đã thanh toán (trễ)",
     "failed": "Thất bại",
     "expired": "Đã hết hạn",
     "partially_refunded": "Hoàn tiền một phần",
@@ -99,6 +231,109 @@
     "title": "Thanh toán",
     "lede": "Theo dõi lịch sử nạp Credit, trạng thái giao dịch và hồ sơ xuất hóa đơn.",
     "navigation": "Các mục thanh toán"
+  },
+  "checkout": {
+    "listLabel": "Các gói Credit",
+    "buy": "Mua gói này",
+    "buyNamed": "Mua gói {{name}}",
+    "opening": "Đang mở đơn hàng…",
+    "empty": "Hiện chưa có gói Credit nào được bán.",
+    "turnedOff": "Tính năng nạp Credit đang tắt.",
+    "packagesError": "Không thể tải các gói Credit.",
+    "openError": "Không thể mở đơn hàng. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "credits": "{{amount}} Credit",
+    "testNotice": "Thanh toán thử, không có tiền thật.",
+    "loadError": "Không thể tải đơn hàng này.",
+    "notFound": "Không tìm thấy đơn hàng này.",
+    "back": "Về trang Nạp Credit",
+    "fact": {
+      "credits": "Số Credit",
+      "amount": "Số tiền",
+      "orderRef": "Mã đơn hàng"
+    }
+  },
+  "testGateway": {
+    "title": "Cổng thanh toán thử",
+    "orderLabel": "Đơn hàng cần thanh toán",
+    "pay": "Thanh toán",
+    "fail": "Thanh toán lỗi",
+    "cancel": "Hủy thanh toán",
+    "sending": "Đang gửi…",
+    "error": "Không gửi được lựa chọn của bạn. Vui lòng thử lại."
+  },
+  "result": {
+    "title": "Kết quả nạp Credit",
+    "next": "Bước tiếp theo",
+    "pay": "Mở trang thanh toán",
+    "again": "Nạp lại",
+    "payment": "Xem khoản thanh toán",
+    "ledger": "Xem sổ Credit",
+    "WAITING": {
+      "title": "Đang chờ thanh toán",
+      "text": "Trang này tự cập nhật khi cổng thanh toán xác nhận."
+    },
+    "CREDITING": {
+      "title": "Đã thanh toán, đang cộng Credit",
+      "text": "Chúng tôi đã nhận thanh toán. Credit sẽ có trong ví sau ít phút."
+    },
+    "PAID": {
+      "title": "Nạp Credit thành công",
+      "text": "Credit đã được cộng vào ví của bạn."
+    },
+    "FAILED": {
+      "title": "Thanh toán thất bại",
+      "text": "Không có Credit nào được cộng. Bạn có thể nạp lại."
+    },
+    "CANCELLED": {
+      "title": "Đã hủy thanh toán",
+      "text": "Bạn đã hủy đơn hàng này nên không có Credit nào được cộng."
+    },
+    "EXPIRED": {
+      "title": "Đơn hàng đã hết hạn",
+      "text": "Đơn hàng không được thanh toán đúng hạn. Hãy mở đơn hàng mới."
+    },
+    "REFUNDED": {
+      "title": "Đã hoàn tiền",
+      "text": "Khoản thanh toán này đã được hoàn lại và Credit của đơn hàng được thu hồi."
+    },
+    "HELD": {
+      "title": "Khoản thanh toán này đang được kiểm tra",
+      "text": "Khoản thanh toán này cần được kiểm tra nên Credit chưa được cộng vào ví. Nhân viên của chúng tôi sẽ xem xét khoản này."
+    },
+    "HELD_REFUNDED": {
+      "title": "Đã hoàn tiền",
+      "text": "Khoản thanh toán này đã được hoàn lại. Credit của đơn hàng chưa từng được cộng nên ví của bạn không thay đổi."
+    }
+  },
+  "pricing": {
+    "title": "Bảng giá",
+    "plans": "Gói đăng ký",
+    "plansNote": "Đăng ký gói chưa mở. Giá dưới đây để tham khảo.",
+    "packages": "Gói Credit",
+    "popular": "Phổ biến",
+    "free": "Miễn phí",
+    "perMonth": "{{price}} / tháng",
+    "perYear": "{{price}} / năm",
+    "creditsPerMonth": "{{amount}} Credit mỗi tháng",
+    "noPrice": "Chưa có giá.",
+    "notOpen": "Chưa mở",
+    "notOpenNamed": "{{name}}: chưa mở",
+    "plansEmpty": "Hiện chưa có gói đăng ký nào.",
+    "plansError": "Không thể tải các gói đăng ký.",
+    "retry": "Thử lại"
+  },
+  "terms": {
+    "link": "Xem điều khoản đã đồng ý",
+    "title": "Điều khoản đã đồng ý",
+    "back": "Quay lại khoản thanh toán",
+    "recorded": "Đây là bản điều khoản được ghi lại khi bạn tạo khoản thanh toán này vào {{date}}.",
+    "reconstructed": "Đây là bản điều khoản có hiệu lực khi bạn tạo khoản thanh toán này vào {{date}}.",
+    "no_record": "Khoản thanh toán này không ghi lại bản điều khoản nào. Đây là bản đang được công bố.",
+    "notFound": "Không tìm thấy khoản thanh toán này.",
+    "unavailable": "Hiện không có bản điều khoản nào để hiển thị cho khoản thanh toán này.",
+    "loadError": "Không thể tải điều khoản.",
+    "retry": "Thử lại"
   },
   "history": {
     "visibleCount": "Hiển thị {{shown}} / {{total}} giao dịch",
@@ -135,6 +370,7 @@
       "kind": "Loại",
       "amount": "Số tiền",
       "status": "Trạng thái",
+      "credits": "Credit đã cộng",
       "openedAt": "Thời điểm tạo",
       "paidAt": "Thời điểm thanh toán",
       "payType": "Hình thức thanh toán",
@@ -148,7 +384,17 @@
       "paid": "Đã nhận thanh toán",
       "payment_failed": "Thanh toán thất bại",
       "payment_expired": "Thanh toán đã hết hạn",
+      "partially_refunded": "Đã hoàn tiền một phần",
+      "refunded": "Đã hoàn tiền",
+      "disputed": "Có khiếu nại về khoản thanh toán",
       "code": "Mã nhà cung cấp {{code}}"
+    },
+    "openOrder": "Mở đơn hàng",
+    "creditStatus": {
+      "waiting": "Đang được cộng vào ví",
+      "added": "Đã cộng vào ví",
+      "taken_back": "Đã thu hồi",
+      "held": "Chưa cộng, đang chờ kiểm tra"
     }
   },
   "refund": {
@@ -174,6 +420,7 @@
       "window_elapsed": "Thời hạn {{days}} ngày để yêu cầu hoàn tiền cho khoản thanh toán này đã kết thúc.",
       "turn_limit_reached": "Bạn đã đạt giới hạn số yêu cầu hoàn tiền ({{limit}} yêu cầu trong mỗi kỳ {{months}} tháng). Bạn có thể gửi yêu cầu tiếp theo từ {{date}}.",
       "turn_limit_reached_no_date": "Bạn đã đạt giới hạn số yêu cầu hoàn tiền ({{limit}} yêu cầu trong mỗi kỳ {{months}} tháng).",
+      "simulated_payment": "Đây là khoản thanh toán thử nghiệm, không có tiền thật nên không có gì để hoàn lại.",
       "not_settled": "Khoản thanh toán này chưa hoàn tất nên chưa có gì để hoàn lại.",
       "already_refunded": "Khoản thanh toán này đã được hoàn tiền hoặc đang trong quá trình hoàn tiền.",
       "previously_rejected": "Yêu cầu hoàn tiền cho khoản thanh toán này đã bị từ chối nên không thể yêu cầu lại.",

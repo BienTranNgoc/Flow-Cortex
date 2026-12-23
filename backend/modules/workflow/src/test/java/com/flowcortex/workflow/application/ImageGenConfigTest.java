@@ -157,7 +157,7 @@ class ImageGenConfigTest {
     void thePromptIsCappedAt2000ForTheCappedModelsAnd8000ForTheOthers() {
         String long2001 = "x".repeat(2001);
         for (String capped : new String[] {"nano-banana", "imagen-4", "ideogram-v3-turbo", "ideogram-v3-default",
-                "ideogram-v3-quality"}) {
+                "ideogram-v3-quality", "flux-schnell"}) {
             assertThat(ImageGenConfig.fault("{\"model\":\"" + capped + "\",\"prompt\":\"" + "x".repeat(2000) + "\"}"))
                     .as(capped).isNull();
             assertThat(ImageGenConfig.fault("{\"model\":\"" + capped + "\",\"prompt\":\"" + long2001 + "\"}"))

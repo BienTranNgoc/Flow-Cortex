@@ -9,12 +9,13 @@ import { StatusPill } from '../../app/StatusPill';
 import { TableRegion } from '../../app/TableRegion';
 import { usePageTitle } from '../../app/usePageTitle';
 import { CapabilityStatePill, ResolutionPill } from './CatalogPills';
+import { ChatChainView } from './ChatChainView';
 import { DescriptorsView } from './DescriptorsView';
 import { useCapabilities } from './useModelCatalog';
 import './modelCatalog.css';
 
-type TabId = 'capabilities' | 'descriptors';
-const TABS: readonly TabId[] = ['capabilities', 'descriptors'];
+type TabId = 'capabilities' | 'descriptors' | 'chatChain';
+const TABS: readonly TabId[] = ['capabilities', 'descriptors', 'chatChain'];
 const PAGE_SIZE = 10;
 
 /** The server's `uncatalogued` list: registered engine types that have no catalog row yet. */
@@ -217,16 +218,16 @@ export function ModelCatalogPage() {
         aria-labelledby={`${baseId}-tab-${active}`}
         className="model-catalog-panel"
       >
-        {active === 'capabilities' ? (
+        {active === 'capabilities' && (
           <CapabilitiesTab
             list={capabilities.data}
             isPending={capabilities.isPending}
             isError={capabilities.isError}
             onRetry={() => capabilities.refetch()}
           />
-        ) : (
-          <DescriptorsView />
         )}
+        {active === 'descriptors' && <DescriptorsView />}
+        {active === 'chatChain' && <ChatChainView />}
       </div>
     </div>
   );

@@ -24,11 +24,13 @@ public class TurnSweeper {
     private final ChatEvents events;
     private final ChatQuota quota;
     private final ChatTelemetry telemetry;
+    private final TurnUsageLedger usageLedger;
     private final ChatProperties properties;
     private final Clock clock;
 
     TurnSweeper(TurnStore store, ChatEvents events, ChatQuota quota, ChatTelemetry telemetry,
-            ChatProperties properties, Clock clock) {
+            TurnUsageLedger usageLedger, ChatProperties properties, Clock clock) {
+        this.usageLedger = usageLedger;
         this.store = store;
         this.events = events;
         this.quota = quota;
@@ -67,6 +69,7 @@ public class TurnSweeper {
             }
             events.updated(stuck.conversationId(), stuck.messageId());
             telemetry.turn("failed", "swept", 0, 0, started);
+            usageLedger.recordSwept(stuck);
             return 1;
         } catch (RuntimeException e) {
             LOG.error("chat.sweep outcome=turn_failed", e);

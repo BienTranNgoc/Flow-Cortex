@@ -2,7 +2,42 @@
   "stepTypes": {
     "echo": "Phản hồi lại",
     "fail": "Cố tình báo lỗi",
+    "fixed": {
+      "text": "Văn bản cố định"
+    },
+    "text": {
+      "validate": "Kiểm tra văn bản"
+    },
     "load_template": "Nạp mẫu",
+    "save_template": "Lưu thành mẫu",
+    "document": {
+      "read": "Đọc tài liệu tải lên"
+    },
+    "xlsx": {
+      "export": "Xuất ra Excel (XLSX)"
+    },
+    "docx": {
+      "export": "Xuất ra Word (DOCX)"
+    },
+    "pdf": {
+      "export": "Xuất ra PDF"
+    },
+    "csv": {
+      "export": "Xuất ra CSV"
+    },
+    "telegram": {
+      "deliver": "Gửi tới Telegram của tôi"
+    },
+    "email": {
+      "deliver": "Gửi tới email của tôi"
+    },
+    "slack": {
+      "deliver": "Gửi tới Slack của tôi"
+    },
+    "table": {
+      "compute": "Sắp xếp, lọc và tính tổng bảng",
+      "chart": "Vẽ biểu đồ"
+    },
     "iterate": "Lặp cho từng mục",
     "workflow": {
       "call": "Chạy quy trình khác"
@@ -22,6 +57,8 @@
     "separate_audio": "Tách các kênh âm thanh",
     "render_video": "Dựng video",
     "compose_dub": "Ghép video lồng tiếng",
+    "transcribe": "Chép lời thoại",
+    "compose_sales_dub": "Ghép video lồng tiếng bán hàng",
     "translate": "Dịch",
     "tts": "Chuyển văn bản thành giọng nói",
     "generate_script": "Tạo kịch bản",
@@ -52,6 +89,9 @@
     "APPROVAL_CHECKPOINT": "Điểm duyệt",
     "qa": {
       "review": "Câu hỏi cho người duyệt"
+    },
+    "data_store": {
+      "set": "Lưu vào kho dữ liệu"
     }
   },
   "page": {
@@ -86,6 +126,7 @@
     "delete": "Xóa quy trình",
     "deleteTitle": "Xóa quy trình này?",
     "deleteMessage": "\"{{name}}\" sẽ bị xóa. Các lần chạy trước vẫn xem được.",
+    "deleteToTrashMessage": "\"{{name}}\" sẽ được chuyển vào Thùng rác. Lịch chạy tạm dừng và liên kết chia sẻ ngừng hoạt động. Các lần chạy trước vẫn xem được.",
     "deleteConfirm": "Xóa",
     "deleting": "Đang xóa"
   },
@@ -252,7 +293,7 @@
     "fit": "Vừa khung",
     "zoomLevel": "{{percent}}%",
     "problemKinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN}, {data:KHÓA} hoặc {input:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -264,7 +305,52 @@
       "readsPrevious": "đọc kết quả của bước trước",
       "readsRunInput": "đọc đầu vào của lượt chạy",
       "problems_one": "{{count}} vấn đề: {{kinds}}",
-      "problems_other": "{{count}} vấn đề: {{kinds}}"
+      "problems_other": "{{count}} vấn đề: {{kinds}}",
+      "readsData": "đọc kho dữ liệu"
+    }
+  },
+  "inputForm": {
+    "open": "Biểu mẫu đầu vào",
+    "openCount_one": "Biểu mẫu đầu vào ({{count}} ô)",
+    "openCount_other": "Biểu mẫu đầu vào ({{count}} ô)",
+    "title": "Biểu mẫu đầu vào",
+    "intro": "Những gì thành viên điền để chạy quy trình này. Bước đầu nhận mọi câu trả lời; bước sau có thể đọc riêng một ô.",
+    "empty": "Chưa có ô nào, nên quy trình bắt đầu từ một ô chữ hoặc một tệp.",
+    "add": "Thêm ô",
+    "save": "Lưu biểu mẫu",
+    "saving": "Đang lưu…",
+    "cancel": "Hủy",
+    "fieldLegend": "Ô {{position}}",
+    "label": "Tên",
+    "key": "Khóa",
+    "keyHint": "Bước đọc ô này bằng {{reference}}",
+    "type": "Loại câu trả lời",
+    "help": "Hướng dẫn (không bắt buộc)",
+    "defaultValue": "Mặc định (không bắt buộc)",
+    "noDefault": "Không có mặc định",
+    "maxLength": "Độ dài tối đa, tính bằng ký tự (không bắt buộc)",
+    "min": "Số nhỏ nhất (không bắt buộc)",
+    "max": "Số lớn nhất (không bắt buộc)",
+    "options": "Các lựa chọn, mỗi dòng một lựa chọn",
+    "required": "Bắt buộc trả lời",
+    "remove": "Xóa",
+    "removeField": "Xóa ô {{position}}",
+    "moveUp": "Chuyển ô {{position}} lên",
+    "moveDown": "Chuyển ô {{position}} xuống",
+    "moved": "Đã chuyển đến vị trí {{position}} trên {{total}}",
+    "removed": "Đã xóa ô",
+    "notANumber": "Hãy nhập một số.",
+    "readField": "Đọc một câu trả lời của biểu mẫu đầu vào",
+    "readNoField": "Không đọc",
+    "types": {
+      "short_text": "Chữ ngắn",
+      "long_text": "Chữ dài",
+      "number": "Số",
+      "yes_no": "Có hoặc không",
+      "choice": "Lựa chọn",
+      "date": "Ngày",
+      "link": "Đường dẫn",
+      "file": "Tệp"
     }
   },
   "readsFrom": {
@@ -288,13 +374,19 @@
       "UNKNOWN_STEP": "đọc một bước không tồn tại",
       "AMBIGUOUS_NAME": "tên không duy nhất",
       "NOT_EARLIER": "đọc một bước đứng sau"
-    }
+    },
+    "labelWithData": "Các bước đứng trước và mục của kho dữ liệu",
+    "noMatchWithData": "Không có bước hay mục nào khớp",
+    "dataOption": "Kho dữ liệu: {{key}}",
+    "labelWithAll": "Các bước đứng trước, mục của kho dữ liệu và câu trả lời của biểu mẫu",
+    "noMatchWithAll": "Không có bước, mục hay câu trả lời nào khớp",
+    "fieldOption": "Biểu mẫu đầu vào: {{label}}"
   },
   "problems": {
     "region": "Vấn đề của bước này",
     "stored": " (đang lưu: {{reference}})",
     "kinds": {
-      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ} hoặc {step:TÊN}",
+      "MALFORMED": "Tham chiếu không viết theo dạng {step:THỨ_TỰ}, {step:TÊN}, {data:KHÓA} hoặc {input:KHÓA}",
       "UNKNOWN_STEP": "Không có bước như vậy",
       "AMBIGUOUS_NAME": "Có nhiều hơn một bước mang tên này",
       "NOT_EARLIER": "Đọc kết quả của một bước không đứng trước nó"
@@ -368,7 +460,9 @@
     "addStep": "Thêm bước",
     "loading": "Đang kiểm tra quy trình có chạy được không",
     "failed": "Không kiểm tra được quy trình có chạy được không",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "warnings_one": "{{count}} việc nên kiểm tra trước khi chạy",
+    "warnings_other": "{{count}} việc nên kiểm tra trước khi chạy"
   },
   "pin": {
     "group": "Chọn model",
@@ -456,11 +550,24 @@
     "connector": "Kết nối",
     "durationPolicy": "Cách xử lý độ dài",
     "extractAudio": "Tách âm thanh",
+    "fileName": "Tên tệp",
+    "forbidden": "Từ không được có",
+    "key": "Khóa của mẫu",
+    "maxLength": "Độ dài tối đa (ký tự)",
+    "minLength": "Độ dài tối thiểu (ký tự)",
+    "pattern": "Mẫu so khớp (biểu thức chính quy)",
+    "required": "Từ bắt buộc có",
+    "sheet": "Trang tính cần đọc (để trống = tất cả)",
+    "sheetName": "Tên trang tính",
+    "text": "Văn bản",
+    "title": "Tiêu đề tài liệu",
     "folderFromInput": "Lấy thư mục từ đầu vào",
     "folderId": "Mã thư mục",
     "headers": "Tiêu đề (headers)",
     "imageWeight": "Độ ảnh hưởng của ảnh",
     "instruction": "Hướng dẫn",
+    "label": "Nhãn AI trên video",
+    "language": "Ngôn ngữ",
     "magicPrompt": "Prompt tự cải thiện",
     "maxDurationMs": "Thời lượng tối đa (ms)",
     "maxFiles": "Số tệp tối đa",
@@ -496,6 +603,80 @@
     "byType": {
       "fetch_video": {
         "url": "Liên kết video"
+      },
+      "telegram": {
+        "deliver": {
+          "message": "Tin nhắn (để trống = đầu vào của bước này)",
+          "attachFile": "Đính kèm tệp của bước gần nhất phía trước"
+        }
+      },
+      "email": {
+        "deliver": {
+          "subject": "Tiêu đề thư",
+          "message": "Nội dung (để trống = đầu vào của bước này)"
+        }
+      },
+      "slack": {
+        "deliver": {
+          "message": "Tin nhắn (để trống = đầu vào của bước này)"
+        }
+      },
+      "table": {
+        "compute": {
+          "filters": "Chỉ giữ hàng thỏa mãn (mọi điều kiện)",
+          "column": "Cột",
+          "op": "Điều kiện",
+          "value": "Giá trị",
+          "computed": "Cột tính toán",
+          "name": "Tên cột mới",
+          "expression": "Công thức, ví dụ [Giá] * [Số lượng]",
+          "groupBy": "Nhóm theo các cột",
+          "aggregates": "Số tổng hợp của mỗi nhóm",
+          "fn": "Phép tổng hợp",
+          "as": "Tên cột tổng hợp",
+          "sort": "Sắp xếp theo",
+          "direction": "Chiều sắp xếp",
+          "limit": "Giữ tối đa số hàng này"
+        },
+        "chart": {
+          "type": "Loại biểu đồ",
+          "title": "Tiêu đề biểu đồ",
+          "label": "Cột chứa nhãn",
+          "values": "Các cột chứa số liệu"
+        }
+      },
+      "data_store": {
+        "set": {
+          "key": "Khóa trong kho dữ liệu",
+          "text": "Văn bản cần lưu (để trống = đầu vào của bước)"
+        }
+      }
+    }
+  },
+  "paramChoices": {
+    "table": {
+      "compute": {
+        "eq": "bằng",
+        "neq": "khác",
+        "gt": "lớn hơn",
+        "gte": "từ mức này trở lên",
+        "lt": "nhỏ hơn",
+        "lte": "từ mức này trở xuống",
+        "contains": "có chứa chữ",
+        "empty": "đang trống",
+        "not_empty": "không trống",
+        "sum": "Tổng",
+        "average": "Trung bình",
+        "count": "Số lượng",
+        "min": "Nhỏ nhất",
+        "max": "Lớn nhất",
+        "asc": "Nhỏ đến lớn",
+        "desc": "Lớn đến nhỏ"
+      },
+      "chart": {
+        "bar": "Cột",
+        "line": "Đường",
+        "pie": "Tròn"
       }
     }
   },
@@ -524,6 +705,7 @@
   "form": {
     "settings": "Cài đặt",
     "noSettings": "Bước này không có cài đặt.",
+    "deliveryOwnRuns": "Bước này gửi cho bạn và chỉ hoạt động trong lượt chạy do chính bạn bắt đầu. Người khác không chạy được quy trình có bước này.",
     "required": "Bắt buộc",
     "remove": "Xóa",
     "removeSetting": "Xóa {{key}}",
@@ -543,7 +725,8 @@
     "advancedHint": "Cài đặt dưới dạng JSON. Một chỉnh sửa hợp lệ ở đây sẽ thay các giá trị trong biểu mẫu.",
     "loading": "Đang tải biểu mẫu cài đặt",
     "catalogFailed": "Không tải được biểu mẫu cài đặt nên đang hiện trình sửa JSON.",
-    "catalogRetry": "Thử lại"
+    "catalogRetry": "Thử lại",
+    "dataStoreTextCopied": "Văn bản viết ở đây là một phần của bước: nó được chép theo khi quy trình được sao chép hoặc xuất ra tệp, kể cả khi mục trong kho là riêng tư."
   },
   "addDialog": {
     "title": "Thêm bước: {{type}}",
@@ -559,8 +742,10 @@
       "effects": "Hiệu ứng âm thanh",
       "generated_video": "Video đã tạo",
       "image": "Ảnh",
+      "manifest": "Bảng kê giọng đọc",
       "mc": "Ảnh dẫn chương trình",
       "media": "Tệp đa phương tiện",
+      "music": "Nhạc nền",
       "narration": "Lời dẫn",
       "shot": "Cảnh quay",
       "speech": "Giọng nói",
@@ -574,6 +759,7 @@
       "clean.png": "Ảnh đã xóa chữ (PNG)",
       "clip.mp4": "Đoạn video (MP4)",
       "derive.mp4": "Video đã xử lý (MP4)",
+      "dubbed.mp4": "Video đã lồng tiếng (MP4)",
       "flip.mp4": "Video đã lật (MP4)",
       "graded.mp4": "Video đã chỉnh màu (MP4)",
       "image": "Ảnh",

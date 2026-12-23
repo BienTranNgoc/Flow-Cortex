@@ -175,6 +175,35 @@ describe('BatchDetailPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Retry of leads' })).toBeInTheDocument();
   });
 
+  it('asks before a retry sends messages again', async () => {
+    let posts = 0;
+    const { calls } = renderPage({
+      [`GET ${ONE_URL}`]: { status: 200, body: finishedWithFailures('completed_with_errors') },
+      'POST /api/v1/batches/b1/retry': () => {
+        posts += 1;
+        return posts === 1
+          ? {
+              status: 422,
+              body: { status: 422, code: 'DELIVERY_REPEAT_UNCONFIRMED', detail: 'Step 1 may have sent its message.' },
+            }
+          : { status: 201, body: batch({ id: 'b2', name: 'Retry of leads', parentBatchId: 'b1' }) };
+      },
+      'GET /api/v1/batches/b2': { status: 200, body: batch({ id: 'b2', name: 'Retry of leads' }) },
+      'GET /api/v1/batches/b2/rows': pageOf([], 0, 0, 50),
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Retry failed rows' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Step 1 may have sent its message.');
+    await user.click(screen.getByRole('button', { name: 'Send them again' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Retry of leads' })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+      undefined,
+      { acknowledgeRepeat: true },
+    ]);
+  });
+
   it('refetches a stale batch after Pause answers 409 and says its current status', async () => {
     let reads = 0;
     renderPage({

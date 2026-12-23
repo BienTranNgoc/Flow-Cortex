@@ -1,194 +1,70 @@
-/* Member SPA design tokens — ported to admin with a leading `--admin-` on
-   variables most likely to collide (surfaces, ink, brand, status, shadows).
-   Pure-shape variables (radii, motion, borders, target size) keep the original
-   names so the same `tokens.css` source remains the single source of truth.
-   Light is the default; dark opt-in via [data-theme="dark"] on root.
+@import '@flow-cortex/ui-kit/styles/tokens.css';
 
-   The admin app keeps dark as the first paint to match the existing console
-   look — see [data-theme="dark"] override below. */
-
+/* Admin aliases map --admin-* references to shared SSOT tokens with zero raw hex values. */
 :root {
-  color-scheme: light;
+  --admin-paper: var(--paper);
+  --admin-paper-2: var(--paper-2);
+  --admin-paper-3: var(--paper-3);
+  --admin-btn-bg: var(--btn-bg);
+  --admin-btn-bg-hover: var(--btn-bg-hover);
+  --admin-input-bg: var(--input-bg);
 
-  /* Surface — light: flat paper, soft edges. */
-  --admin-paper: #f7f8fa;
-  --admin-paper-2: #ffffff;
-  --admin-paper-3: #eef1f5;
-  --admin-btn-bg: #ffffff;
-  --admin-btn-bg-hover: #f1f4f9;
-  --admin-input-bg: #ffffff;
+  --admin-chrome-hover: var(--chrome-hover);
+  --admin-chrome-active: var(--chrome-active);
+  --admin-chrome-border: var(--chrome-border);
+  --admin-border-subtle: var(--border-subtle);
 
-  /* Chrome — sidebar, topbar and nav states. */
-  --admin-chrome-hover: #f1f4f8;
-  --admin-chrome-active: var(--admin-primary-soft);
-  --admin-chrome-border: #e6e9ed;
-  --admin-border-subtle: #e6e9ed;
+  --admin-ink: var(--ink);
+  --admin-ink-2: var(--ink-2);
+  --admin-ink-3: var(--ink-3);
+  --admin-ink-4: var(--ink-4);
+  --admin-ink-5: var(--ink-5);
+  --admin-nav-ink: var(--nav-ink);
 
-  /* Text — light: dark ink, softer grays for secondary copy. */
-  --admin-ink: #0c1620;
-  --admin-ink-2: #1c2530;
-  --admin-ink-3: #2b3641;
-  --admin-ink-4: #4a5762;
-  --admin-ink-5: #76838f;
-  --admin-nav-ink: #2b3641;
+  --admin-primary: var(--primary);
+  --admin-primary-hover: var(--primary-hover);
+  --admin-primary-foreground: var(--primary-foreground);
+  --admin-primary-soft: var(--primary-soft);
+  --admin-accent: var(--accent);
+  --admin-teal: var(--teal);
 
-  /* Brand — one accent family; `--admin-accent` is an alias of it. */
-  --admin-primary: #066058;
-  --admin-primary-hover: #054842;
-  --admin-primary-foreground: #ffffff;
-  --admin-primary-soft: #cfeae6;
-  --admin-accent: var(--admin-primary);
-  --admin-teal: #066058;
+  --admin-red: var(--red);
+  --admin-red-soft: var(--red-soft);
+  --admin-warning: var(--warning);
+  --admin-warning-soft: var(--warning-soft);
+  --admin-green: var(--green);
+  --admin-green-soft: var(--green-soft);
+  --admin-blue: var(--blue);
+  --admin-blue-soft: var(--blue-soft);
 
-  /* Brand mark (FlowCortex logo) — light */
+  --admin-input-text: var(--input-text);
+  --admin-input-placeholder: var(--input-placeholder);
 
-  /* Nodi mascot art. The one unprefixed group: the shared `NodiMark` in
-     packages/ui-kit reads one set of names in both apps — keep in step with
-     frontend/src/styles/tokens.css. */
-  --nodi-body: #35e5e0;
-  --nodi-ink: #061016;
-  --nodi-eye: #ffffff;
-  --nodi-port: #0b6a80;
+  --admin-shadow-color: var(--shadow-color);
+  --admin-shadow-sm: var(--shadow-sm);
+  --admin-shadow: var(--shadow);
+  --admin-shadow-lg: var(--shadow-lg);
+  --admin-focus-ring: var(--focus-ring);
 
-  /* Status */
-  --admin-red: #b8264b;
-  --admin-red-soft: #fde0e6;
-  --admin-warning: #92580a;
-  --admin-warning-soft: #fff3dd;
-  --admin-green: #0a6b3e;
-  --admin-green-soft: #cdebd6;
-  --admin-blue: #1d4ed8;
-  --admin-blue-soft: #dbeafe;
+  --admin-font-sans: var(--font-sans);
 
-  /* Form controls */
-  --admin-input-text: var(--admin-ink);
-  --admin-input-placeholder: var(--admin-ink-3);
+  --admin-control-h: var(--control-h);
+  --admin-hit-min: var(--hit-min);
 
-  /* Shadows */
-  --admin-shadow-color: #0c1620;
-  --admin-shadow-sm: 0 1px 2px color-mix(in srgb, var(--admin-shadow-color) 6%, transparent);
-  --admin-shadow: 0 10px 24px color-mix(in srgb, var(--admin-shadow-color) 9%, transparent);
-  --admin-shadow-lg: 0 20px 40px color-mix(in srgb, var(--admin-shadow-color) 12%, transparent);
-  --admin-focus-ring: 0 0 0 2px var(--admin-primary);
-
-  /* Typography */
-  --admin-font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
-
-  /* Spacing and type scale */
-  --sp-1: 0.25rem;
-  --sp-2: 0.5rem;
-  --sp-3: 0.75rem;
-  --sp-4: 1rem;
-  --sp-5: 1.5rem;
-  --sp-6: 2rem;
-  --sp-7: 3rem;
-  --fs-xs: 0.75rem;
-  --fs-sm: 0.875rem;
-  --fs-base: 1rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.25rem;
-  --fs-2xl: 1.75rem;
-
-  /* Shape and size (no prefix — shape semantics are universal) */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-full: 9999px;
-  --radius-pill: 9999px;
-  --target-min: 44px;
-  --admin-control-h: 2.25rem;
-  --admin-hit-min: 2.75rem;
-
-  /* Motion */
-  --dur-quick: 120ms;
-  --dur-standard: 220ms;
-  --dur-slow: 360ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-
-  /* Header (read by the topbar rules until the shell slice rewrites them) */
-  --admin-topbar-h: 57px; /* the sticky bar's whole height, bottom border included */
+  --admin-topbar-h: 57px;
   --admin-content-pad: clamp(1rem, 2.4vw, 2rem);
 
-  /* Card surface (admin panels) */
-  --admin-card-surface: #ffffff;
-  --admin-card-surface-2: #f7f8fa;
-  --admin-card-edge: var(--admin-chrome-border);
-  --admin-card-edge-strong: color-mix(in srgb, var(--admin-primary) 55%, transparent);
+  --admin-card-surface: var(--card-surface);
+  --admin-card-surface-2: var(--card-surface-2);
+  --admin-card-edge: var(--card-edge);
+  --admin-card-edge-strong: var(--card-edge-strong);
 
-  --admin-pill-info-fg: var(--admin-ink-2);
-  --admin-pill-info-bg: color-mix(in srgb, var(--admin-ink-5) 22%, transparent);
-  --admin-pill-muted-bg: color-mix(in srgb, var(--admin-ink-5) 10%, transparent);
-
-
-  /* Shared borders / lines (no prefix — identical semantics to user). */
-  --line-2: #76838f;
-  --line-3: #b6c0cb;
-  --input-border: #5a6b78;
+  --admin-pill-info-fg: var(--ink-2);
+  --admin-pill-info-bg: color-mix(in srgb, var(--ink-5) 22%, transparent);
+  --admin-pill-muted-bg: color-mix(in srgb, var(--ink-5) 10%, transparent);
 }
 
 :root[data-theme='dark'] {
-  color-scheme: dark;
-
-  --admin-paper: #0e1419;
-  --admin-paper-2: #161d24;
-  --admin-paper-3: #1d2630;
-  --admin-btn-bg: #1d2630;
-  --admin-btn-bg-hover: #25303c;
-  --admin-input-bg: #0e1419;
-
-  --admin-chrome-hover: #1d2630;
-  --admin-chrome-active: #0b2a2c;
-  --admin-chrome-border: #25303c;
-  --admin-border-subtle: #25303c;
-
-  --admin-ink: #e8f1f2;
-  --admin-ink-2: #c8d4dc;
-  --admin-ink-3: #b6c4ce;
-  --admin-ink-4: #9aaab6;
-  --admin-ink-5: #7b8d9c;
-  --admin-nav-ink: var(--admin-ink-3);
-
-  --admin-primary: #35e5e0;
-  --admin-primary-hover: #5ef0e0;
-  --admin-primary-foreground: #061016;
-  --admin-primary-soft: #0b2a2c;
-  --admin-teal: #00e5db;
-
-  /* Brand mark (FlowCortex logo) — dark */
-
-  --admin-red: #ff9a9a;
-  --admin-red-soft: #3b1518;
-  --admin-warning: #ffd766;
-  --admin-warning-soft: #3a2f0b;
-  --admin-green: #7ee2a8;
-  --admin-green-soft: #0f3320;
-  --admin-blue: #93c5fd;
-  --admin-blue-soft: #172c49;
-
-  --admin-input-text: var(--admin-ink);
-  --admin-input-placeholder: var(--admin-ink-3);
-
-  --admin-shadow-color: #000000;
-  --admin-shadow-sm: 0 1px 2px color-mix(in srgb, var(--admin-shadow-color) 40%, transparent);
-  --admin-shadow: 0 10px 24px color-mix(in srgb, var(--admin-shadow-color) 48%, transparent);
-  --admin-shadow-lg: 0 20px 40px color-mix(in srgb, var(--admin-shadow-color) 55%, transparent);
-
-
-  --admin-card-surface: #161d24;
-  --admin-card-surface-2: #1d2630;
-  --admin-card-edge-strong: color-mix(in srgb, var(--admin-primary) 45%, transparent);
-
-  --admin-pill-info-bg: color-mix(in srgb, var(--admin-ink-5) 18%, transparent);
-
-
-  --line-2: #334352;
-  --line-3: #2e3b49;
-  --input-border: #687886;
-}
-
-@media (any-pointer: coarse), (max-width: 1023px) {
-  :root {
-    --admin-control-h: var(--admin-hit-min);
-  }
+  --admin-nav-ink: var(--ink-3);
+  --admin-pill-info-bg: color-mix(in srgb, var(--ink-5) 18%, transparent);
 }

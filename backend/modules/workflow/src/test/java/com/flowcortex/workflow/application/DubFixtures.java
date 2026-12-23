@@ -36,6 +36,7 @@ final class DubFixtures {
     static LlmSlots slots(boolean translateServed, boolean speechServed) {
         LlmSlots slots = mock(LlmSlots.class);
         when(slots.canServe(DubSlots.TRANSLATE)).thenReturn(translateServed);
+        when(slots.canServe(DubSlots.AUDIENCE)).thenReturn(translateServed);
         when(slots.canSpeak(DubSlots.SPEECH)).thenReturn(speechServed);
         when(slots.jsonWorstCase(DubSlots.TRANSLATE)).thenReturn(Duration.ofSeconds(440));
         when(slots.speechWorstCase(DubSlots.SPEECH)).thenReturn(Duration.ofSeconds(280));
@@ -47,7 +48,11 @@ final class DubFixtures {
     }
 
     static StepContext context(String type, int order, String input, String voice) {
+        return contextWith(type, order, input, new RunOptions(voice, null));
+    }
+
+    static StepContext contextWith(String type, int order, String input, RunOptions options) {
         return new StepContext(UUID.randomUUID(), UUID.randomUUID(), order, type, (short) 1, input, null, null,
-                new RunOptions(voice), new ArrayList<>());
+                options, new ArrayList<>());
     }
 }

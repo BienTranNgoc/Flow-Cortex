@@ -52,6 +52,17 @@ class MemoryDueTest {
     }
 
     @Test
+    void aTurnOfAMemberWhoSwitchedRememberingOffIsSkippedPast() {
+        when(memorySwitch.enabled()).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(conversationId))).thenReturn(true);
+
+        due.turnEnded(conversationId, "done", NOW);
+
+        verify(jdbc).update(anyString(), eq(conversationId));
+        verify(jdbc, never()).update(anyString(), any(Timestamp.class), eq(conversationId));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void claimAndRowsAfterMapRows() throws Exception {
         ResultSet claimRs = mock(ResultSet.class);
@@ -74,6 +85,7 @@ class MemoryDueTest {
         when(rowRs.getString("kind")).thenReturn("text");
         when(rowRs.getString("status")).thenReturn("done");
         when(rowRs.getString("body")).thenReturn("hello");
+        when(rowRs.getTimestamp("created_at")).thenReturn(Timestamp.from(NOW));
 
         when(jdbc.query(anyString(), any(RowMapper.class), eq(conversationId), eq(4))).thenAnswer(inv -> {
             RowMapper<Row> mapper = inv.getArgument(1);
@@ -81,7 +93,7 @@ class MemoryDueTest {
         });
 
         assertThat(due.rowsAfter(conversationId, 4))
-                .containsExactly(new Row(5, "user", "text", "done", "hello"));
+                .containsExactly(new Row(5, "user", "text", "done", "hello", false, NOW));
     }
 
     @Test

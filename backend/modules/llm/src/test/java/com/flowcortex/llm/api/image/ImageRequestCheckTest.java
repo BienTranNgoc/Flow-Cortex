@@ -36,7 +36,7 @@ class ImageRequestCheckTest {
 
     @Test
     void aPromptAloneIsAcceptedByEveryModel() {
-        assertThat(ImageModelFacts.all()).hasSize(6);
+        assertThat(ImageModelFacts.all()).hasSize(7);
         for (String key : ImageModelFacts.all().keySet()) {
             assertThat(check(key, withAspect(null, 0))).as(key).isEmpty();
         }

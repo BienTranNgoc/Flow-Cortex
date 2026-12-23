@@ -1,0 +1,17 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+left to right direction
+actor "Thành viên" as Member
+actor "Quản trị viên" as Admin
+rectangle "Credit" {
+  usecase "UC-CREDIT-01\nXem sổ credit của mình" as Own
+  usecase "UC-CREDIT-02\nXem ví và sổ credit\ncủa một thành viên" as View
+  usecase "UC-CREDIT-03\nCộng hoặc trừ credit" as Adjust
+  usecase "Xác nhận bằng mật khẩu" as Proof
+}
+Member -- Own
+Admin -- View
+Admin -- Adjust
+Adjust ..> Proof : <<include>>
+@enduml

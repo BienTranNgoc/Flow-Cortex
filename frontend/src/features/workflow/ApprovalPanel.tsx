@@ -21,7 +21,9 @@ import { isLostRace } from './lostRace';
 import { KeyframeReviewPanel } from './ad-video/KeyframeReviewPanel';
 import { PickList, type PickChoice } from './PickList';
 import { QaReviewForm } from './QaReviewForm';
+import { parseSegmentPayload } from './dubSegments';
 import { decisionRefusal, fieldMessage, ownSentence } from './reviewRefusal';
+import { SegmentReview } from './SegmentReview';
 import { ScriptEditor, type SaveBeforeApproveFn } from './ad-video/ScriptEditor';
 
 interface ReviewFormProps {
@@ -353,11 +355,17 @@ export function ApprovalPanel({
   }
   // With options the pick list stands in for the questions, so a QA task with them is a plain form.
   const asking = task.reviewType === 'QA_REVIEW' && !task.pickOptions?.length;
+  // A review with its own revisions, options or images keeps its form, whatever its payload holds.
+  const plain =
+    !asking && !task.currentRevisionId && !task.pickOptions?.length && keyframeStep === undefined;
+  const dubLines = plain ? parseSegmentPayload(task.originalPayload) : null;
   return (
     <div key={task.id} className="approval-review">
       <DecideBy expiresAt={task.expiresAt} />
       {asking ? (
         <QaReviewForm runId={runId} task={task} />
+      ) : dubLines ? (
+        <SegmentReview runId={runId} task={task} payload={dubLines} />
       ) : (
         <ReviewForm
           runId={runId}

@@ -4,25 +4,32 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.flowcortex.shared.web.ConflictException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.AdVideoWorkflow;
+import com.flowcortex.workflow.application.WorkflowDataStore.Change;
 import com.flowcortex.workflow.application.WorkflowDataStore.Entry;
 import com.flowcortex.workflow.application.WorkflowDataStore.Listing;
 import com.flowcortex.workflow.application.WorkflowDataStore.Seed;
+import com.flowcortex.workflow.application.WorkflowDataStore.Seen;
 import com.flowcortex.workflow.domain.WorkflowDataEntry;
 import com.flowcortex.workflow.infrastructure.WorkflowDataEntryRepository;
+import com.flowcortex.workflow.infrastructure.WorkflowDataEntryRepository.EntrySummary;
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -48,13 +55,19 @@ class WorkflowDataStoreTest {
     @Test
     void listAndGetReturnEntriesAndRejectMissingOrCorruptJson() throws Exception {
         WorkflowDataEntry e1 = new WorkflowDataEntry(UUID.randomUUID(), workflowId, "k1", "json", "{\"a\":1}", 7, NOW);
-        when(entries.findByWorkflowIdOrderByUpdatedAtDesc(workflowId)).thenReturn(List.of(e1));
+        EntrySummary row = mock(EntrySummary.class);
+        when(row.getKey()).thenReturn("k1");
+        when(row.getReadableByRunners()).thenReturn(true);
+        when(entries.findSummaries(workflowId)).thenReturn(List.of(row));
 
         Listing listing = store.list(caller, workflowId);
         verify(writeAccess).requireOwned(caller, workflowId);
         assertThat(listing.maxKeys()).isEqualTo(DataStoreRules.MAX_KEYS);
         assertThat(listing.maxValueBytes()).isEqualTo(DataStoreRules.MAX_VALUE_BYTES);
-        assertThat(listing.entries()).singleElement().satisfies(s -> assertThat(s.key()).isEqualTo("k1"));
+        assertThat(listing.entries()).singleElement().satisfies(s -> {
+            assertThat(s.key()).isEqualTo("k1");
+            assertThat(s.readableByRunners()).isTrue();
+        });
 
         when(entries.findByWorkflowIdAndKey(workflowId, "k1")).thenReturn(Optional.of(e1));
         Entry fetched = store.get(caller, workflowId, "k1");
@@ -91,6 +104,66 @@ class WorkflowDataStoreTest {
 
         assertThatThrownBy(() -> store.put(caller, workflowId, null, value, null))
                 .isInstanceOf(UnprocessableEntityException.class);
+    }
+
+    private WorkflowDataEntry stored(String key, Instant updatedAt) {
+        WorkflowDataEntry entry = new WorkflowDataEntry(UUID.randomUUID(), workflowId, key, "text", "\"old\"", 5,
+                updatedAt);
+        when(entries.findByWorkflowIdAndKey(workflowId, key)).thenReturn(Optional.of(entry));
+        return entry;
+    }
+
+    private static Change change(Boolean readable) {
+        return new Change(TextNode.valueOf("new"), null, readable);
+    }
+
+    @Test
+    void aWriteOverWhatTheCallerHasNotSeenIsRefusedAndChangesNothing() {
+        when(entries.findByWorkflowIdAndKey(workflowId, "gone")).thenReturn(Optional.empty());
+        WorkflowDataEntry entry = stored("k1", NOW);
+
+        assertConflict(() -> store.put(caller, workflowId, "k1", change(null), Seen.at(NOW.minusSeconds(1))),
+                "workflow.dataStore.changed");
+        assertConflict(() -> store.put(caller, workflowId, "gone", change(null), Seen.at(NOW)),
+                "workflow.dataStore.changed");
+        assertConflict(() -> store.put(caller, workflowId, "k1", change(null), Seen.at(null)),
+                "workflow.dataStore.keyTaken");
+        assertConflict(() -> store.delete(caller, workflowId, "k1", Seen.at(NOW.minusSeconds(1))),
+                "workflow.dataStore.changed");
+
+        assertThat(entry.getValue()).isEqualTo("\"old\"");
+        verify(entries, never()).save(any());
+        verify(entries, never()).deleteByWorkflowIdAndKey(any(), any());
+    }
+
+    private static void assertConflict(ThrowingCallable call, String message) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(ConflictException.class, e -> {
+            assertThat(e.getCode()).isEqualTo("DATA_STORE_CONFLICT");
+            assertThat(e.getDetail().code()).isEqualTo(message);
+        });
+    }
+
+    @Test
+    void aWriteOverWhatTheCallerSawSetsTheMarkAndMovesTheStampEvenWithinOneInstant() {
+        Instant future = Instant.now().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+        WorkflowDataEntry entry = stored("k1", future);
+
+        Entry marked = store.put(caller, workflowId, "k1", change(true), Seen.at(future));
+        Entry kept = store.put(caller, workflowId, "k1", change(null), Seen.at(marked.updatedAt()));
+
+        assertThat(marked.updatedAt()).isEqualTo(future.plus(1, ChronoUnit.MICROS));
+        assertThat(kept.updatedAt()).isAfter(marked.updatedAt());
+        assertThat(kept.readableByRunners()).isTrue();
+        assertThat(entry.getValue()).isEqualTo("\"new\"");
+    }
+
+    @Test
+    void deletingWhatIsAlreadyGoneIsNoConflict() {
+        when(entries.findByWorkflowIdAndKey(workflowId, "gone")).thenReturn(Optional.empty());
+
+        store.delete(caller, workflowId, "gone", Seen.at(NOW));
+
+        verify(entries).deleteByWorkflowIdAndKey(workflowId, "gone");
     }
 
     @Test

@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Chọn một gói nạp;
+|Máy chủ|
+if (Khu vực bị chặn (chế độ enforce)?) then (Có)
+  :403, không mở đơn;
+  stop
+endif
+if (Mô phỏng đang bật?) then (Tắt)
+  :503 feature.turnedOff;
+  stop
+endif
+if (Gói đang bán?) then (Không)
+  :404 topup_package_not_found;
+  stop
+endif
+:Đơn pending đã quá hạn thì ghi expired;
+if (Còn đơn mở?) then (Không)
+  :Mở đơn mới\n(giá và credit từ catalogue,\nmã chuyển khoản, hạn);
+else (Có)
+  if (Cùng gói?) then (Có)
+    :Trả lại đơn đang mở;
+  else (Khác gói)
+    if (replaceOrderId đúng đơn đang mở?) then (Không)
+      :409 open_order_exists;
+      |Thành viên|
+      :Chọn tiếp tục đơn cũ hoặc tạo đơn mới;
+      stop
+    else (Có)
+      |Máy chủ|
+      :Trong một giao dịch: đơn cũ expired,\nmở đơn mới;
+    endif
+  endif
+endif
+|Thành viên|
+:Xem mã VietQR (màn hình hỏi lại đơn mỗi 3 giây);
+:Chọn một kiểu thông báo mô phỏng và gửi;
+|Máy chủ|
+if (resend_last mà đơn chưa có thông báo?) then (Có)
+  :409 no_notice_to_resend;
+  stop
+endif
+:Nhận thông báo và tìm mã chuyển khoản\ntrong nội dung;
+if (Khớp đúng một đơn?) then (Không)
+  :Lưu dòng rejected no_matching_order\noutcome not_matched, đơn không đổi;
+  stop
+endif
+if (Mã giao dịch ngân hàng đã nhận trước đó?) then (Có)
+  :outcome already_processed;
+  stop
+endif
+:Lưu dòng accepted vào hộp thư đến,\nsổ thanh toán áp dụng ngay;
+if (Số tiền đúng bằng số tiền của đơn?) then (Không)
+  :outcome amount_mismatch,\nđơn vẫn trả được;
+  stop
+endif
+if (Đơn đã thanh toán?) then (Có)
+  :outcome already_paid, không cộng thêm;
+  stop
+endif
+:Đơn succeeded (kể cả đơn đã hết hạn\nhoặc đã bị thay: đánh dấu trả muộn);
+:Sau khi commit, sự kiện cộng credit\nvào ví đúng một lần;
+|Thành viên|
+:Màn hình báo hoàn tất khi credit đã vào ví;
+stop
+@enduml

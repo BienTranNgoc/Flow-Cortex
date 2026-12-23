@@ -3,6 +3,7 @@ import { List } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import { useSaveLocale } from '../features/auth/useAccountPreferences';
 import { useMeQuery } from '../features/auth/useAuth';
+import { UpgradeLink } from '../features/billing/UpgradeLink';
 import { useBalance } from '../features/credits/useBalance';
 import { WalletBadge } from '../features/credits/WalletBadge';
 import { NotificationBell } from '../features/notifications/NotificationBell';
@@ -48,6 +49,8 @@ export function Topbar({
         </button>
       )}
       <div className="topbar__actions">
+        {/* Below 1024px the header has no room; the drawer holds this link instead. */}
+        {!showMenuButton && <UpgradeLink />}
         {credits !== undefined && <WalletBadge wallet={credits} />}
         <RunTray />
         <NotificationBell />

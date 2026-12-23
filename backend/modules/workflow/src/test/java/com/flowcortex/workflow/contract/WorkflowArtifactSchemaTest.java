@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.application.DataStoreJson;
 import com.flowcortex.workflow.application.StepDefinition;
 import com.flowcortex.workflow.application.WorkflowArtifacts;
@@ -13,6 +14,8 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -94,6 +97,25 @@ class WorkflowArtifactSchemaTest {
         assertThat(artifact.has("dataStore")).isTrue();
         assertThat(schema.validate(artifact)).isEmpty();
         assertThat(schema.validate(written())).isEmpty();
+    }
+
+    @Test
+    void theInputFormIsWrittenAsTheSchemaSaysAndReadBackOrRefusedByField() {
+        List<InputField> fields = List.of(
+                new InputField("topic", "Topic", "What it is about", "short_text", true, "Tea", 40, null, null, null),
+                new InputField("size", "Size", null, "number", false, null, null, new BigDecimal("0.5"),
+                        BigDecimal.TEN, null),
+                new InputField("tone", "Tone", null, "choice", false, null, null, null, null, List.of("Warm", "Dry")));
+        String text = WorkflowArtifacts.write("Form", List.of(new StepDefinition(1, null, "echo", null, null)),
+                List.of(), fields, Instant.parse("2026-11-09T10:00:00Z")).toString();
+
+        assertThat(schema.validate(MAPPER.readTree(text))).isEmpty();
+        assertThat(WorkflowArtifacts.read(text.getBytes(StandardCharsets.UTF_8))).isInstanceOfSatisfying(WorkflowArtifacts.Parsed.class,
+                parsed -> assertThat(parsed.artifact().inputForm()).isEqualTo(fields));
+        assertThat(WorkflowArtifacts.read(text.replace("\"key\":\"size\"", "\"key\":\"topic\"")
+                .getBytes(StandardCharsets.UTF_8))).isInstanceOfSatisfying(WorkflowArtifacts.Invalid.class,
+                        invalid -> assertThat(invalid.faults()).containsOnlyKeys("inputForm[1].key"));
+        assertThat(written().has("inputForm")).isFalse();
     }
 
     @Test

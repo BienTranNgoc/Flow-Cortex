@@ -12,6 +12,7 @@
     "workflowIncomplete": "Paused: the workflow is incomplete. Finish it, then resume.",
     "textInputOnly": "Paused: the workflow now starts from an uploaded file, which a schedule cannot give.",
     "connectorNotOwned": "Paused: the workflow uses a connector that belongs to another member.",
+    "deliveryNotReady": "Paused: a step sends over a channel that is switched off or not set up. Check it, then resume.",
     "ruleInvalid": "Paused: the time rule could not be read. Save the schedule again.",
     "unknown": "This schedule was paused by the system."
   },

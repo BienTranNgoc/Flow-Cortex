@@ -6,6 +6,7 @@
   "chargedSoFarOther": "Charged for this run so far: {{amount}} credits",
   "wallet": {
     "aria": "{{amount}} credits, {{tier}}. Open your profile",
+    "ariaTopup": "{{amount}} credits, {{tier}}. Open top-up",
     "used": "{{used}} of {{granted}} credits used",
     "tier": {
       "ok": "balance healthy",
@@ -23,5 +24,42 @@
       "critical": "Your balance is critically low. Runs may be refused soon.",
       "exhausted": "You have no credits left. Runs are refused until you get more."
     }
+  },
+  "ledger": {
+    "title": "Credit ledger",
+    "tableLabel": "Credit entries",
+    "column": {
+      "date": "Date",
+      "description": "Type",
+      "kind": "Workflow run",
+      "amount": "Credits"
+    },
+    "type": {
+      "GIFT": "Gift",
+      "CHARGE": "Charge",
+      "REFUND": "Refund",
+      "ADJUSTMENT": "Adjustment",
+      "PURCHASE": "Top-up",
+      "REVERSAL": "Taken back after a refund"
+    },
+    "openRun": "Open the run",
+    "noRun": "Not part of a run",
+    "filters": {
+      "label": "Filter credit entries",
+      "type": "Type",
+      "allTypes": "All types",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "reversed": "The first day must not be after the last day."
+    },
+    "empty": "No credit has been added or used yet.",
+    "noMatch": "No entry matches these filters.",
+    "loadError": "Could not load your credit ledger.",
+    "retry": "Try again",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "loadMoreError": "Could not load more entries. Try again.",
+    "turnedOff": "Credits are turned off."
   }
 }

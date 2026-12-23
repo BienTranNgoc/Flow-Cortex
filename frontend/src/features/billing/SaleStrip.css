@@ -1,0 +1,65 @@
+/* Sits above the sticky header and scrolls away with the page. */
+.sale-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--tone-rose-bg);
+  color: var(--tone-rose-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.sale-strip__text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Inside a sentence: padding widens the touch target without stretching the line. */
+.sale-strip .sale-strip__link {
+  display: inline;
+  padding-block: 0.375rem;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.sale-strip__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+}
+
+.sale-strip__close:not(:disabled):hover {
+  background: var(--chrome-hover);
+  transform: none;
+}
+
+.sale-strip__link:focus-visible,
+.sale-strip__close:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: -2px;
+}
+
+@media (max-width: 1023px) {
+  .sale-strip__close {
+    width: var(--hit-min);
+    height: var(--hit-min);
+    min-width: var(--hit-min);
+    min-height: var(--hit-min);
+  }
+}

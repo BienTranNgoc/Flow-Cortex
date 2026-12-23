@@ -6,8 +6,10 @@ import { getToken } from './tokenStore';
 const STREAM_PATH = '/api/v1/realtime/stream';
 const BACKOFF_BASE_MS = 1000;
 const BACKOFF_CAP_MS = 30_000;
-/** Three missed server heartbeats (the hub pings every 15 s). */
-const IDLE_TIMEOUT_MS = 45_000;
+/** How often the hub pings every stream. */
+const HEARTBEAT_MS = 15_000;
+/** Three missed server heartbeats. */
+const IDLE_TIMEOUT_MS = 3 * HEARTBEAT_MS;
 let nextStreamId = 0;
 
 type Outcome = 'retry' | 'reauth' | 'stop';
@@ -217,13 +219,20 @@ export function openEventStream(options: EventStreamOptions): EventStream {
         return 'stop';
       }
       if (response.status === 429) {
+        // The member's other tabs hold the streams, or a closed one still counts: nothing to tell them.
         markUp();
-        emitNetworkSignal({ type: 'rate-limited', waitSeconds: null });
       } else if (response.ok && response.body) {
         state.refreshedOn401 = false;
         markUp();
         onOpen?.();
-        if (await pump(response.body, () => (state.failures = 0))) {
+        const openedAt = Date.now();
+        // Not on the first bytes: every accepted stream gets a comment at once, also one dropped right after.
+        const onActivity = () => {
+          if (Date.now() - openedAt >= HEARTBEAT_MS) {
+            state.failures = 0;
+          }
+        };
+        if (await pump(response.body, onActivity)) {
           return 'stop';
         }
       } else {

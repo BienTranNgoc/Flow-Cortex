@@ -1,5 +1,7 @@
 package com.flowcortex.app.chat;
 
+import com.flowcortex.chat.config.ChatLogProperties;
+import com.flowcortex.chat.config.ChatLogSwitch;
 import com.flowcortex.chat.config.ChatMemoryProperties;
 import com.flowcortex.chat.config.ChatMemorySwitch;
 import com.flowcortex.chat.config.ChatProperties;
@@ -101,6 +103,31 @@ class ChatTestConfig {
         @Override
         public boolean enabled() {
             return enabled;
+        }
+    }
+
+    @Bean
+    @Primary
+    SwitchableLogSwitch switchableLogSwitch(ChatLogProperties properties) {
+        return new SwitchableLogSwitch(properties);
+    }
+
+    /** Whether admins may read member conversations: as configured, so off, until a test turns it on. */
+    static final class SwitchableLogSwitch extends ChatLogSwitch {
+
+        private volatile boolean on;
+
+        SwitchableLogSwitch(ChatLogProperties properties) {
+            super(properties);
+        }
+
+        void on(boolean value) {
+            on = value;
+        }
+
+        @Override
+        public boolean enabled() {
+            return on || super.enabled();
         }
     }
 

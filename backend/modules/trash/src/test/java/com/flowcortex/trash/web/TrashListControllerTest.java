@@ -14,11 +14,13 @@ import com.flowcortex.trash.application.TrashListing.Result;
 import com.flowcortex.trash.application.TrashListing.Sort;
 import com.flowcortex.trash.web.dto.TrashItemView;
 import com.flowcortex.trash.web.dto.TrashListView;
+import com.flowcortex.user.api.CurrentUser;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.MessageSource;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,9 +36,14 @@ class TrashListControllerTest {
     private final TrashListController controller = new TrashListController(caller, listing, messages);
     private final Jwt jwt = mock(Jwt.class);
 
+    @BeforeEach
+    void theCaller() {
+        when(caller.account(jwt)).thenReturn(
+                new CurrentUser(OWNER, OWNER, "an@example.com", "An", "member", "active", true, false));
+    }
+
     @Test
     void listValidatesQueryParameters() {
-        when(caller.require(jwt)).thenReturn(OWNER);
 
         assertThatThrownBy(() -> controller.list(jwt, "BadType", null, null, 0, 20, Locale.ENGLISH))
                 .isInstanceOf(TrashInvalidRequestException.class)
@@ -66,9 +73,8 @@ class TrashListControllerTest {
 
     @Test
     void listMapsNamedAndUntitledEntriesAndSupportsBothSorts() {
-        when(caller.require(jwt)).thenReturn(OWNER);
-        Entry named = new Entry("doc", "1", "Report", "loc.root", NOW, NOW.plusSeconds(86400), 1);
-        Entry untitled = new Entry("doc", "2", null, "loc.missing", NOW, NOW.plusSeconds(86400), 1);
+        Entry named = new Entry("doc", "1", "Report", "loc.root", NOW, true, NOW.plusSeconds(86400), 1);
+        Entry untitled = new Entry("doc", "2", null, "loc.missing", NOW, false, NOW.plusSeconds(86400), 1);
         when(listing.list(eq(OWNER), any(Query.class)))
                 .thenReturn(new Result(List.of(named, untitled), 2L, Map.of("doc", 2L, "all", 2L)));
         when(messages.getMessage("trash.name.untitled", null, "trash.name.untitled", Locale.ENGLISH))
@@ -82,8 +88,9 @@ class TrashListControllerTest {
         assertThat(view.size()).isEqualTo(20);
         assertThat(view.total()).isEqualTo(2L);
         assertThat(view.items()).containsExactly(
-                new TrashItemView("doc", "1", "Report", "Root", NOW, NOW.plusSeconds(86400), 1),
-                new TrashItemView("doc", "2", "Untitled", "loc.missing", NOW, NOW.plusSeconds(86400), 1));
+                new TrashItemView("doc", "1", "Report", "Root", NOW, "member", "An", NOW.plusSeconds(86400), 1),
+                new TrashItemView("doc", "2", "Untitled", "loc.missing", NOW, "staff", null,
+                        NOW.plusSeconds(86400), 1));
 
         TrashListView defaultSort = controller.list(jwt, null, null, null, 1, 50, Locale.ENGLISH);
         assertThat(defaultSort.page()).isEqualTo(1);
