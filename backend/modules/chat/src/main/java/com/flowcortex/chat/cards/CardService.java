@@ -7,6 +7,7 @@ import com.flowcortex.media.api.UploadRejectedException;
 import com.flowcortex.shared.web.LocalizedMessage;
 import com.flowcortex.workflow.api.AdVideoDraft;
 import com.flowcortex.workflow.api.AdVideoRuns;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
 import com.flowcortex.workflow.api.WorkflowEstimates;
@@ -82,7 +83,7 @@ public class CardService {
     /**
      * @throws ChatProblemException 404 for a conversation or card that is not the member's, 400
      *         {@code chat-card-invalid} for refused edits, 409 {@code chat-card-images-expired} when an upload is
-     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry, 409
+     *         gone or is not the member's, 409 {@code chat-card-expired} past the card's expiry or for an MC video, 409
      *         {@code chat-card-estimate-changed} when the workflow's price is not the card's any more
      */
     public Confirmation confirm(UUID ownerId, UUID conversationId, UUID messageId, Edits edits) {
@@ -160,6 +161,11 @@ public class CardService {
      * start of the run still guards the balance.
      */
     private void refuseExpiredOrRepriced(UUID ownerId, UUID conversationId, UUID messageId, JsonNode card) {
+        // An MC card would start a showroom run. Expired swaps Run for "Ask again", and the chat then names the
+        // workflow's own page.
+        if (AdVideoWorkflow.MC_ID.toString().equals(card.path("workflowId").asString(""))) {
+            throw ChatProblemException.cardExpired();
+        }
         Optional<Instant> expiresAt = CardEstimate.expiresAt(card);
         if (expiresAt.isPresent() && !clock.instant().isBefore(expiresAt.get())) {
             throw ChatProblemException.cardExpired();
