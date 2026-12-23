@@ -1,5 +1,6 @@
 package com.flowcortex.cvcheck.web;
 
+import com.flowcortex.cvcheck.api.CvCheckRunRecorder;
 import com.flowcortex.cvcheck.application.CvCheckMetering;
 import com.flowcortex.cvcheck.application.CvCheckMetering.Capability;
 import com.flowcortex.cvcheck.application.CvCheckService;
@@ -10,10 +11,15 @@ import com.flowcortex.cvcheck.application.PdfTextExtractor;
 import io.swagger.v3.oas.annotations.Operation;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,14 +41,36 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/v1/cv-check")
 class CvCheckController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CvCheckController.class);
+    private static final String DEFAULT_RUN_TITLE = "CV Checker";
+
     private final CvCheckService service;
     private final CvJobRecommendationService jobService;
     private final CvCheckMetering metering;
+    private final CvCheckRunRecorder runRecorder;
 
     CvCheckController(CvCheckService service, CvJobRecommendationService jobService, CvCheckMetering metering) {
+        this(service, jobService, metering, (CvCheckRunRecorder) null);
+    }
+
+    CvCheckController(
+            CvCheckService service,
+            CvJobRecommendationService jobService,
+            CvCheckMetering metering,
+            CvCheckRunRecorder runRecorder) {
         this.service = service;
         this.jobService = jobService;
         this.metering = metering;
+        this.runRecorder = runRecorder;
+    }
+
+    @Autowired
+    CvCheckController(
+            CvCheckService service,
+            CvJobRecommendationService jobService,
+            CvCheckMetering metering,
+            ObjectProvider<CvCheckRunRecorder> runRecorderProvider) {
+        this(service, jobService, metering, runRecorderProvider.getIfAvailable());
     }
 
     record CheckRequest(String cvText, String jobDescription, String lang) {
@@ -62,7 +90,7 @@ class CvCheckController {
         String jd = clean(request.jobDescription(), CvCheckService.MAX_JD_CHARS, "jobDescription", false, "jd-too-long");
         requireCv(cv, 0);
         requireJdIfPresent(jd);
-        return evaluate(userId, cv, jd, 0, request.lang());
+        return evaluate(userId, cv, jd, 0, request.lang(), DEFAULT_RUN_TITLE);
     }
 
     @Operation(operationId = "checkCvMultipart")
@@ -98,7 +126,11 @@ class CvCheckController {
 
         String cleanedJd = clean(jobDescription, CvCheckService.MAX_JD_CHARS, "jobDescription", false, "jd-too-long");
         requireJdIfPresent(cleanedJd);
-        return evaluate(userId, cv, cleanedJd, pageCount, lang);
+        String runTitle = cvFile != null && cvFile.getOriginalFilename() != null
+                && !cvFile.getOriginalFilename().isBlank()
+                ? cvFile.getOriginalFilename().strip()
+                : DEFAULT_RUN_TITLE;
+        return evaluate(userId, cv, cleanedJd, pageCount, lang, runTitle);
     }
 
     @Operation(operationId = "recommendJobsForCv")
@@ -200,27 +232,71 @@ class CvCheckController {
         }
     }
 
-    private JsonNode evaluate(UUID userId, String cv, String jd, int pageCount, String lang) {
+    private JsonNode evaluate(UUID userId, String cv, String jd, int pageCount, String lang, String runTitle) {
         CvCheckMetering.Charge charge = metering.charge(userId, Capability.CHECK);
+        Instant startedAt = Instant.now();
         Outcome outcome;
         try {
             outcome = service.check(cv, jd, pageCount, lang);
         } catch (RuntimeException e) {
             metering.refund(charge);
+            recordFailedSafely(charge.chargeId(), userId, runTitle, "unexpected_error", e.getMessage(),
+                    startedAt, Instant.now());
             throw e;
         }
         return switch (outcome) {
-            case Outcome.Report ok -> ok.report();
+            case Outcome.Report ok -> {
+                recordCompletedSafely(charge.chargeId(), userId, runTitle, ok.report().toString(),
+                        startedAt, Instant.now());
+                yield ok.report();
+            }
             case Outcome.Refused refused -> {
                 if (refused.reason() == CvCheckService.Refusal.BUSY
                         || refused.reason() == CvCheckService.Refusal.UNAVAILABLE) {
                     metering.refund(charge);
+                    recordFailedSafely(charge.chargeId(), userId, runTitle,
+                            refused.reason().name().toLowerCase(Locale.ROOT), refused.detail(),
+                            startedAt, Instant.now());
                 } else {
                     metering.refundCredits(charge);
+                    if (refused.reason() == CvCheckService.Refusal.BLOCKED) {
+                        recordFailedSafely(charge.chargeId(), userId, runTitle, "blocked", refused.detail(),
+                                startedAt, Instant.now());
+                    }
                 }
                 throw mapRefusal(refused.reason(), refused.detail());
             }
         };
+    }
+
+    private void recordCompletedSafely(
+            UUID runId, UUID ownerId, String title, String reportJson, Instant startedAt, Instant finishedAt) {
+        if (runRecorder == null) {
+            return;
+        }
+        try {
+            runRecorder.recordCompleted(runId, ownerId, title, title, reportJson, startedAt, finishedAt);
+        } catch (RuntimeException e) {
+            LOG.warn("Failed to record completed CV check run {}: {}", runId, e.getMessage());
+        }
+    }
+
+    private void recordFailedSafely(
+            UUID runId,
+            UUID ownerId,
+            String title,
+            String errorCode,
+            String errorMessage,
+            Instant startedAt,
+            Instant finishedAt) {
+        if (runRecorder == null) {
+            return;
+        }
+        try {
+            runRecorder.recordFailed(runId, ownerId, title, title, errorCode, errorMessage, startedAt, finishedAt);
+        } catch (RuntimeException e) {
+            LOG.warn("Failed to record failed CV check run {}: {}", runId, e.getMessage());
+        }
     }
 
     private static ResponseStatusException mapRefusal(CvCheckService.Refusal reason) {
