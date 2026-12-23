@@ -9,22 +9,23 @@ const TINY_PNG_BUFFER = Buffer.from(
 
 async function openAdVideoPage(page: Page): Promise<boolean> {
   await page.goto(`${MEMBER_BASE_URL}/`, { waitUntil: 'domcontentloaded' });
-  await page.locator('.workflow-grid').waitFor({ state: 'visible', timeout: 12000 });
+  await page.getByText(/Ad Video/i).first().waitFor({ state: 'visible', timeout: 12000 }).catch(() => {});
 
-  const adVideoCard = page.locator('.workflow-grid > *').filter({ hasText: 'Ad Video' }).first();
-  const hasCard = await adVideoCard
-    .waitFor({ state: 'visible', timeout: 8000 })
-    .then(() => true)
-    .catch(() => false);
-  if (hasCard) {
-    await adVideoCard.locator('a[href^="/workflows/"]').first().click();
+  const adVideoLink = page.locator('a[href^="/workflows/"]').filter({ hasText: /Ad Video/i }).first();
+  if (await adVideoLink.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await adVideoLink.click();
   } else {
-    await page.goto(`${MEMBER_BASE_URL}/workflows`, { waitUntil: 'domcontentloaded' });
-    const wfLink = page.locator('a.wf-list__name-link', { hasText: /Ad Video/i }).first();
-    if (!(await wfLink.isVisible({ timeout: 5000 }).catch(() => false))) {
-      return false;
+    const adVideoCard = page.locator('article, section, div').filter({ hasText: /^Ad Video|Ad Video\s+Tạo video/i }).locator('a[href^="/workflows/"], button:has-text("Bắt đầu")').first();
+    if (await adVideoCard.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await adVideoCard.click();
+    } else {
+      await page.goto(`${MEMBER_BASE_URL}/workflows`, { waitUntil: 'domcontentloaded' });
+      const wfLink = page.locator('a[href^="/workflows/"]', { hasText: /Ad Video/i }).first();
+      if (!(await wfLink.isVisible({ timeout: 6000 }).catch(() => false))) {
+        return false;
+      }
+      await wfLink.click();
     }
-    await wfLink.click();
   }
 
   await page.waitForURL(/\/workflows\/[^/]+/, { timeout: 10000 });

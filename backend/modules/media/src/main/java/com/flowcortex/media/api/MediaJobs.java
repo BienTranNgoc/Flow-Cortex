@@ -210,6 +210,20 @@ public interface MediaJobs {
     StoredDriveFile keepDriveFile(UUID ownerId, UUID uploadId, String contentType, UUID spaceId, UUID itemId);
 
     /**
+     * Keeps the owner's {@link UploadPurpose#LIBRARY_ASSET} upload {@code uploadId} at
+     * {@code drive/<spaceId>/<assetId>} of the media bucket, tagged pending, like {@link #keepDriveFile}. The
+     * copy is always checked against the type its upload was granted for, whatever the content-check switch
+     * says. Confirm and release it with {@link #confirmDriveFile} and {@link #releaseDriveFile}. Call it outside
+     * any transaction.
+     * @return the kept copy; its kind is {@code video}, {@code audio}, {@code image} or {@code document}
+     * @throws UploadRejectedException on field {@code uploadId} if the upload is missing, of another purpose or
+     *         owner, too large, over the pixel cap or not the type it was declared as
+     * @throws MediaStoreUnavailableException if media is switched off or the object store does not answer
+     * @throws org.springframework.transaction.IllegalTransactionStateException if a transaction is active
+     */
+    StoredDriveFile keepLibraryFile(UUID ownerId, UUID uploadId, UUID spaceId, UUID assetId);
+
+    /**
      * Keeps a pending Drive file for good, so the media bucket's lifecycle rule no longer expires it.
      * @throws IllegalArgumentException if {@code file} is not under {@code drive/} of the media bucket
      */

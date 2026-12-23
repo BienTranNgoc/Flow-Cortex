@@ -172,9 +172,9 @@ erDiagram
     uuid id PK
     uuid space_id "owning space, no FK"
     uuid owner_id "no FK"
-    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, no FK"
-    varchar source "run | upload"
-    varchar kind "video | image | audio"
+    uuid media_asset_id UK "the stored file; an upload asset points at the run's copy, a library asset is its upload id, no FK"
+    varchar source "run | upload | library (index on space_id where library serves the storage sum)"
+    varchar kind "video | image | audio | document"
     text title "1-200 code points"
     text title_base "run titles: the name before the (N) and index suffixes"
     integer title_version "N of the (N) suffix, 1 = none"
@@ -182,7 +182,7 @@ erDiagram
     varchar object_key
     varchar mime_type
     bigint bytes
-    uuid run_id "producing run, or the run that bound the upload"
+    uuid run_id "producing run, or the run that bound the upload; NULL exactly when source = library"
     uuid run_step_id "NOT NULL exactly when source = run"
     uuid workflow_id
     text workflow_name "copied at registration"
@@ -873,7 +873,7 @@ erDiagram
   payment_review {
     uuid id PK
     uuid transaction_id "FK payment_transaction; UNIQUE cùng reason, event_key"
-    text reason "paid_after_close, partial_refund, refund_before_payment"
+    text reason "paid_after_close, partial_refund, refund_before_payment, plan_not_applicable"
     text event_key "nhận diện một lần hoàn tiền; cố định với tiền đến muộn"
     text provider_result_code
     bigint stated_amount_vnd "số tiền nhà cung cấp báo"
@@ -979,6 +979,46 @@ erDiagram
 Giá khuyến mãi không nhỏ hơn giá niêm yết thì bị bỏ qua khi đọc; hai đợt cùng chạy thì lấy giá thấp nhất, rồi theo
 `slug`. Migration cũng cho ngừng bốn giá tháng cũ (không xóa), thêm bốn giá mới, đổi nội dung bốn gói, đánh dấu gói
 Nâng cao là phổ biến và nạp đợt «Holiday Sale» (`hs2026`) cho ba gói trả phí.
+
+## Mua và nâng cấp gói tháng (`V2026.12.23.960`)
+
+```mermaid
+erDiagram
+  pricing_tier ||--o{ member_plan_period : "tier_id"
+  payment_transaction ||--o| member_plan_period : "payment_id (no FK)"
+  payment_transaction ||--o| plan_credit_grant : "payment_id (no FK)"
+
+  member_plan_period {
+    uuid id PK
+    uuid user_id "no FK"
+    text tier_id FK
+    uuid payment_id "UNIQUE"
+    uuid previous_payment_id "NULL; kỳ bị nâng cấp này kết thúc"
+    timestamptz started_at
+    timestamptz ends_at "sau started_at"
+    timestamptz ended_early_at "NULL; đặt khi nâng cấp"
+    timestamptz credited_at "NULL đến khi credit vào ví"
+    timestamptz created_at
+  }
+  plan_credit_grant {
+    uuid payment_id PK
+    uuid user_id "no FK"
+    bigint credits "CHECK > 0"
+    bigint carried "chuyển tiếp từ gói cũ, >= 0"
+    bigint expired "bị xóa, >= 0"
+    timestamptz created_at
+  }
+```
+
+- Kỳ đang chạy là dòng đã bắt đầu, chưa hết hạn và `ended_early_at` còn trống.
+- Chỉ mục một phần `idx_member_plan_period_uncredited (started_at, id) WHERE credited_at IS NULL` phục vụ tác vụ cấp bù credit.
+- `credit_wallet.plan_balance` (mặc định 0, `0 <= plan_balance <= balance`) là phần số dư đến từ gói.
+- `credit_ledger.plan_amount` và `credit_reservation.plan_amount` (mặc định 0) ghi bao nhiêu của khoản phí hoặc tạm giữ lấy từ phần đó.
+- `credit_ledger.kind` thêm `plan` (dương) và `expiry` (âm), cả hai cần `source_id`; chỉ mục duy nhất
+  `uq_credit_ledger_plan (source_id, kind)`.
+- `payment_review.reason` thêm `plan_not_applicable`.
+
+Phần đầu tệp migration ghi cách hoàn tác (chỉ khi chưa có khoản mua gói nào).
 
 ## Teammate core (`V2026.12.12.200`)
 

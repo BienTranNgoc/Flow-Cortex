@@ -3,6 +3,7 @@ package com.flowcortex.asset.web;
 import com.flowcortex.asset.application.AssetInUse;
 import com.flowcortex.asset.domain.AssetRequestRejected;
 import com.flowcortex.asset.web.AssetResponses.AssetUsageEntitiesResponse;
+import com.flowcortex.media.api.UploadRejectedException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Locale;
@@ -17,8 +18,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.LocaleResolver;
 
-/** A refused library parameter renders like any field validation failure: a 400 whose {@code errors} names it. */
-@RestControllerAdvice(assignableTypes = AssetsController.class)
+/** A refused library parameter or file renders like any field validation failure: a 400 whose {@code errors} names it. */
+@RestControllerAdvice(assignableTypes = {AssetsController.class, AssetUploadsController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class AssetRejectionHandler {
 
@@ -55,13 +56,24 @@ class AssetRejectionHandler {
         return detail;
     }
 
+    /** A type, size or content the library does not take, on the field that names it. */
+    @ExceptionHandler(UploadRejectedException.class)
+    ProblemDetail refused(UploadRejectedException e, HttpServletRequest request) {
+        Locale locale = localeResolver.resolveLocale(request);
+        return validationFailed(e.field(), messages.getMessage(e.detail(), locale), locale);
+    }
+
     private ProblemDetail invalid(String parameter, HttpServletRequest request) {
         Locale locale = localeResolver.resolveLocale(request);
+        return validationFailed(parameter,
+                messages.getMessage("asset.query.invalid", new Object[] {parameter}, locale), locale);
+    }
+
+    private ProblemDetail validationFailed(String field, String message, Locale locale) {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 messages.getMessage("problem.validationFailed", null, locale));
         detail.setType(VALIDATION_FAILED);
-        detail.setProperty("errors",
-                Map.of(parameter, messages.getMessage("asset.query.invalid", new Object[] {parameter}, locale)));
+        detail.setProperty("errors", Map.of(field, message));
         return detail;
     }
 }

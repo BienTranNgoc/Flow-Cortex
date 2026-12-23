@@ -65,10 +65,11 @@ class TransactionsAndAgreementsWebTest {
 
     @Test
     void transactionsRoutesAndProblemHandlerWork() throws Exception {
-        Row row = new Row(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW, null, false, null, false);
+        Row row = new Row(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW, null, false, null, false,
+                "professional");
         Detail detail = new Detail(TX, "plan_purchase", "Pro", 199_000L, "succeeded", NOW, NOW, ORDER_REF, "momo",
                 "qr", "qr", "123", "paid", 500L, "added", List.of(new TimelineEvent(NOW, "paid", null)), false, null,
-                false);
+                false, "professional");
         when(txReader.page(eq(USER), any())).thenReturn(new Page(List.of(row), 1));
         when(txReader.findOwn(USER, TX)).thenReturn(Optional.of(detail), Optional.empty());
         when(txReader.findOwnByOrder(USER, ORDER_REF)).thenReturn(Optional.of(detail), Optional.empty());
@@ -77,7 +78,8 @@ class TransactionsAndAgreementsWebTest {
         mvc.perform(get("/api/v1/billing/transactions").principal(USER::toString))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(TX.toString()))
-                .andExpect(jsonPath("$.meta.total").value(1));
+                .andExpect(jsonPath("$.meta.total").value(1))
+                .andExpect(jsonPath("$.data[0].planId").value("professional"));
 
         mvc.perform(get("/api/v1/billing/transactions").param("page", "-1").principal(USER::toString))
                 .andExpect(status().isBadRequest())

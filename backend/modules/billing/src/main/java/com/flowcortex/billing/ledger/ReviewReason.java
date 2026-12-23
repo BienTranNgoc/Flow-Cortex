@@ -9,7 +9,9 @@ import java.util.Optional;
 enum ReviewReason {
     PAID_AFTER_CLOSE("paid_after_close"),
     PARTIAL_REFUND("partial_refund"),
-    REFUND_BEFORE_PAYMENT("refund_before_payment");
+    REFUND_BEFORE_PAYMENT("refund_before_payment"),
+    /** Never read from a provider's answer: the plan settlement holds the payment itself. */
+    PLAN_NOT_APPLICABLE("plan_not_applicable");
 
     private final String wire;
 

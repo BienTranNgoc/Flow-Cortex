@@ -717,7 +717,9 @@
         "sceneNote": "Mô tả bối cảnh"
       },
       "issues": {
-        "invalid_image": "{{target}} không hợp lệ hoặc đã hết hạn. Hãy chọn lại ảnh.",
+        "invalid_image": "{{target}} không phải ảnh JPG, PNG hoặc WebP hợp lệ. Hãy chọn ảnh khác.",
+        "expired_image": "{{target}} đã hết hạn. Hãy chọn lại ảnh.",
+        "image_too_large": "{{target}} vượt quá 25 megapixel. Hãy chọn ảnh nhỏ hơn.",
         "duplicate_image": "{{target}} trùng với {{related}}.",
         "product_mismatch": "Ảnh có vẻ không khớp với loại sản phẩm đã mô tả.",
         "product_unclear": "Sản phẩm khó nhận ra trong ảnh. Cân nhắc dùng ảnh rõ hơn.",

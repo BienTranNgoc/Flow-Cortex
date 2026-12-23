@@ -23,18 +23,20 @@ final class AssetResponses {
     }
 
     /**
-     * One asset. {@code workflowId} and {@code workflowName} are null for an upload; {@code thumbnailUrl} is a
-     * signed link and is null unless the asset is an image that is not missing.
+     * One asset. {@code workflowId} and {@code workflowName} are null for an upload, {@code runId} too for a file
+     * uploaded straight into the library; {@code thumbnailUrl} is a signed link and is null unless the asset is an
+     * image that is not missing.
      */
     record AssetItemResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
-            @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"video", "image", "audio"}) String kind,
+            @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"video", "image", "audio", "document"})
+            String kind,
             @Schema(requiredMode = RequiredMode.REQUIRED) String title,
-            @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"run", "upload"}) String source,
+            @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"run", "upload", "library"}) String source,
             @Schema(requiredMode = RequiredMode.REQUIRED) String mimeType,
             @Schema(requiredMode = RequiredMode.REQUIRED) long bytes,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED) UUID runId,
+            UUID runId,
             UUID workflowId,
             String workflowName,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean favorite,
@@ -55,6 +57,7 @@ final class AssetResponses {
             @Schema(requiredMode = RequiredMode.REQUIRED) long video,
             @Schema(requiredMode = RequiredMode.REQUIRED) long image,
             @Schema(requiredMode = RequiredMode.REQUIRED) long audio,
+            @Schema(requiredMode = RequiredMode.REQUIRED) long document,
             @Schema(requiredMode = RequiredMode.REQUIRED) long favorite) {
     }
 
@@ -74,7 +77,8 @@ final class AssetResponses {
             return new AssetPageResponse(page.items().stream().map(AssetItemResponse::from).toList(),
                     new AssetPageMetaResponse(page.total(),
                             new AssetCountsResponse(page.counts().all(), page.counts().video(),
-                                    page.counts().image(), page.counts().audio(), page.counts().favorite()),
+                                    page.counts().image(), page.counts().audio(), page.counts().document(),
+                                    page.counts().favorite()),
                             page.nextCursor(), page.mark()));
         }
     }
@@ -121,18 +125,28 @@ final class AssetResponses {
     record AssetUsageByKindResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse video,
             @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse image,
-            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse audio) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse audio,
+            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse document) {
+    }
+
+    /** What files uploaded straight into the library hold, the Trash included, and the most they may hold. */
+    record AssetUploadUsageResponse(
+            @Schema(requiredMode = RequiredMode.REQUIRED) long usedBytes,
+            @Schema(requiredMode = RequiredMode.REQUIRED) long maxBytes) {
     }
 
     /** Every row of the space counts, missing assets included. */
     record AssetUsageResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageEntryResponse total,
-            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageByKindResponse byKind) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUsageByKindResponse byKind,
+            @Schema(requiredMode = RequiredMode.REQUIRED) AssetUploadUsageResponse uploads) {
 
         static AssetUsageResponse from(SpaceUsage usage) {
             return new AssetUsageResponse(AssetUsageEntryResponse.from(usage.total()),
                     new AssetUsageByKindResponse(AssetUsageEntryResponse.from(usage.video()),
-                            AssetUsageEntryResponse.from(usage.image()), AssetUsageEntryResponse.from(usage.audio())));
+                            AssetUsageEntryResponse.from(usage.image()), AssetUsageEntryResponse.from(usage.audio()),
+                            AssetUsageEntryResponse.from(usage.document())),
+                    new AssetUploadUsageResponse(usage.uploads().usedBytes(), usage.uploads().maxBytes()));
         }
     }
 
