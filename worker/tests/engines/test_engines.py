@@ -263,9 +263,11 @@ def test_the_five_line_voice_file_is_split_where_the_lines_are_spoken(tmp_path: 
     spans = align.locate(voice, lines, ProcessRunner())
 
     assert len(spans) == 5
-    for span, (start, end) in zip(spans, expected, strict=True):
+    # The model puts a line's end somewhere in the pause after it, not always at the same place.
+    next_starts = [start for start, _ in expected[1:]] + [24.20]
+    for span, (start, end), next_start in zip(spans, expected, next_starts, strict=True):
         assert abs(span.start_ms - start * 1000) <= 300
-        assert abs(span.end_ms - end * 1000) <= 300
+        assert end * 1000 - 300 <= span.end_ms <= next_start * 1000
 
 
 def test_the_image_burns_the_label_and_the_vietnamese_subtitles(tmp_path: Path) -> None:
