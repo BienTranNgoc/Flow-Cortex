@@ -1,6 +1,6 @@
 @import '@flow-cortex/ui-kit/styles/tokens.css';
 
-/* Public auth palette stays fixed light regardless of [data-theme='dark']. */
+/* Public auth palette stays fixed light across themes. */
 :root {
   --auth-ocean: #0b57a6;
   --auth-card: #f1f6f8;

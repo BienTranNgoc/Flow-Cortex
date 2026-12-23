@@ -1,49 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import {
+  SCHEMES,
+  contrastRatio,
+  createTokenResolver,
+  loadTokenBlocks,
+  relativeLuminance,
+} from './contrastTestUtils';
 
 const tokensPath = './tokens.css';
-const css = readFileSync(new URL(tokensPath, import.meta.url), 'utf8');
-
-function block(openerPattern: RegExp, label: string): string {
-  const opener = openerPattern.exec(css);
-  if (!opener) throw new Error(`${label} block not found in tokens.css`);
-  return css.slice(opener.index + opener[0].length, css.indexOf('\n}', opener.index));
-}
-
-const root = block(/(?:^|\n):root\s*\{/, ':root');
-const darkRoot = block(/(?:^|\n):root\[data-theme='dark'\]\s*\{/, 'dark');
-
-const schemes = ['light', 'dark'] as const;
-type Scheme = (typeof schemes)[number];
-
-function raw(name: string, scheme: Scheme): string {
-  const pattern = new RegExp(`(?:^|\\s)--${name}:\\s*([^;]+);`);
-  const value =
-    (scheme === 'dark' ? pattern.exec(darkRoot)?.[1] : undefined) ?? pattern.exec(root)?.[1];
-  if (!value) throw new Error(`token --${name} not declared`);
-  return value.trim();
-}
-
-function token(name: string, scheme: Scheme): string {
-  const value = raw(name, scheme);
-  const alias = /^var\(--([\w-]+)\)$/.exec(value)?.[1];
-  return alias ? token(alias, scheme) : value;
-}
-
-function relativeLuminance(hex: string): number {
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) throw new Error(`not a six-digit hex colour: ${hex}`);
-  const linear = (start: number) => {
-    const c = parseInt(hex.slice(start, start + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
-}
-
-function contrastRatio(a: string, b: string): number {
-  const la = relativeLuminance(a);
-  const lb = relativeLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
+const { token } = createTokenResolver(
+  loadTokenBlocks(readFileSync(new URL(tokensPath, import.meta.url), 'utf8')),
+);
 
 const surfaces = [
   'paper',
@@ -78,6 +46,7 @@ const textPairs: [string, string][] = [
   ['red', 'paper'],
   ['red', 'paper-2'],
   ['red', 'paper-3'],
+  ['red', 'btn-bg'],
   ['red', 'red-soft'],
   ['warning', 'warning-soft'],
   ['green', 'green-soft'],
@@ -99,7 +68,7 @@ const borderPairs: [string, string][] = [
   ['red-strong', 'input-bg'],
 ];
 
-describe.each(schemes)('shared token contrast, %s scheme', (scheme) => {
+describe.each(SCHEMES)('shared token contrast, %s scheme', (scheme) => {
   it.each(textPairs)('text --%s on --%s is at least 4.5:1', (text, background) => {
     expect(contrastRatio(token(text, scheme), token(background, scheme))).toBeGreaterThanOrEqual(
       4.5,

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles/tokens.css": "./src/styles/tokens.css",
-    "./styles/tailwind.css": "./src/styles/tailwind.css"
+    "./styles/tailwind.css": "./src/styles/tailwind.css",
+    "./styles/contrast-test-utils": "./src/styles/contrastTestUtils.ts"
   },
   "scripts": {
     "lint": "eslint .",

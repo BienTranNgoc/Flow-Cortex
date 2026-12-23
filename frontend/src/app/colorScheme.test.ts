@@ -46,7 +46,7 @@ describe('colour scheme', () => {
     const sharedTokens = read(sharedTokensPath);
     expect(sharedTokens).not.toMatch(/:root\s*\{[^}]*color-scheme:\s*dark/);
     expect(sharedTokens).toMatch(/:root\[data-theme=['"]dark['"]\][\s\S]*color-scheme:\s*dark;/);
-    expect(localTokens).not.toMatch(/\[data-theme=['"]dark['"]\]/);
+    expect(localTokens.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\[data-theme=['"]dark['"]\]/);
   });
 
   it('paints the page and button text from tokens', () => {
