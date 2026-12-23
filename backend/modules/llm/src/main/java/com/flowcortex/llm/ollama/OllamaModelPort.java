@@ -111,7 +111,8 @@ public final class OllamaModelPort implements ModelPort {
         if (attempt.request().temperature() != null) {
             body.put("temperature", attempt.request().temperature());
         }
-        body.put("max_completion_tokens", OutputTokenPolicy.jsonCap(model));
+        // Ollama reads max_tokens and ignores max_completion_tokens.
+        body.put("max_tokens", OutputTokenPolicy.jsonCap(model));
         return body;
     }
 

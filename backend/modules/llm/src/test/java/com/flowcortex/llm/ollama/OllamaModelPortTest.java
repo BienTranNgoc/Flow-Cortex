@@ -124,7 +124,7 @@ class OllamaModelPortTest {
         assertThat(format.path("type").asString()).isEqualTo("json_schema");
         assertThat(format.path("json_schema").path("schema")).isEqualTo(JSON.readTree("""
                 {"type":"object","properties":{"a":{"type":["integer","null"]}}}"""));
-        assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(16384);
+        assertThat(body.path("max_tokens").asInt()).isEqualTo(16384);
         assertThat(body.has("thinking")).isFalse();
         server.verify();
     }

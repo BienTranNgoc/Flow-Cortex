@@ -23,6 +23,7 @@ class EvaluateCvStepExecutorTest {
 
         EvaluateCvStepExecutor executor = new EvaluateCvStepExecutor(caps);
         assertThat(executor.type()).isEqualTo("evaluate_cv");
+        assertThat(executor.maxRuntime()).isGreaterThan(java.time.Duration.ofSeconds(140));
         assertThat(executor.mode()).isEqualTo(StepExecutor.Mode.INLINE);
         assertThat(executor.pool()).isEqualTo(StepExecutor.Pool.PROVIDER);
         assertThat(executor.available()).isTrue();
