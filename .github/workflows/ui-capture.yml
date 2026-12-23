@@ -111,8 +111,8 @@ jobs:
       - name: Install Playwright
         working-directory: local-e2e
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Start the stack
         # Compose adds what these depend on: Postgres, RabbitMQ, the store with its init and the

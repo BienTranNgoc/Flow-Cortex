@@ -320,6 +320,10 @@ async function withPage(work) {
     reducedMotion: 'reduce',
     viewport: VIEWPORTS[0],
   });
+  if (extra.now) await context.clock.setFixedTime(extra.now);
+  // Left unanswered: every page load opens a stream, the server allows five per person and frees a
+  // closed one late, so a fast walk through the pages would show its "too many requests" notice.
+  await context.route('**/api/v1/realtime/stream?*', () => {});
   try {
     return await work(await context.newPage());
   } finally {

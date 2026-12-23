@@ -62,13 +62,13 @@ async function many(label, count, create) {
   return created;
 }
 
-async function waitForRun(id, expected) {
+async function waitFor(route, expected) {
   const deadline = Date.now() + RUN_TIMEOUT_MS;
   for (;;) {
-    const { status } = await call('GET', `/runs/${id}`);
+    const { status } = await call('GET', route);
     if (status === expected) return;
-    if (status !== 'running') throw new Error(`run ${id} is ${status}, expected ${expected}`);
-    if (Date.now() > deadline) throw new Error(`run ${id} is still running, expected ${expected}`);
+    if (status !== 'running') throw new Error(`${route} is ${status}, expected ${expected}`);
+    if (Date.now() > deadline) throw new Error(`${route} is still running, expected ${expected}`);
     await sleep(500);
   }
 }
@@ -154,9 +154,11 @@ const support = await call('POST', '/support/requests', {
 });
 
 for (const [i, run] of runs.entries()) {
-  await waitForRun(run.id, isFailing(i) ? 'error' : 'completed');
+  await waitFor(`/runs/${run.id}`, isFailing(i) ? 'error' : 'completed');
 }
-await waitForRun(reviewRun.id, 'waiting_approval');
+await waitFor(`/runs/${reviewRun.id}`, 'waiting_approval');
+// A batch starts its rows one after another; captured halfway, the run lists would keep growing.
+await waitFor(`/batches/${batch.id}`, 'completed');
 console.log('every run reached its state');
 
 const member = [
@@ -190,5 +192,7 @@ try {
 
 fs.mkdirSync(outDir, { recursive: true });
 const file = path.join(outDir, 'extra-routes.json');
-fs.writeFileSync(file, `${JSON.stringify({ member, admin }, null, 2)}\n`);
+// Both captures show the pages as of this moment, so relative times read the same.
+const now = new Date().toISOString();
+fs.writeFileSync(file, `${JSON.stringify({ now, member, admin }, null, 2)}\n`);
 console.log(`wrote ${member.length + admin.length} detail routes to ${file}`);
