@@ -20,6 +20,8 @@ RUN npm ci --ignore-scripts
 
 COPY packages ./packages
 COPY frontend ./frontend
+# Build-time flag: `true` shows the "Continue with Google" button.
+ARG VITE_OAUTH_ENABLED=false
 RUN npm run build -w frontend
 
 # --- runtime stage: serve the bundle behind an unprivileged nginx (port 8080) --
