@@ -205,6 +205,10 @@ async function switchTheme(page, theme, canReload) {
 }
 
 async function shootViews(page, record, canReload) {
+  // A select laid out before the web font arrived can keep that width: resize once with the font in.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.setViewportSize(VIEWPORTS.at(-1));
+  await sleep(250);
   for (const theme of THEMES) {
     await page.setViewportSize(VIEWPORTS[0]);
     await switchTheme(page, theme, canReload);
@@ -374,6 +378,10 @@ const stopped = jobs.filter((job) => job.status === 'rejected');
 const failed = results.filter((record) => record.fail);
 for (const job of stopped) console.log(`STOPPED ${job.reason.message}`);
 for (const record of failed) console.log(`FAILED ${record.slug}: ${record.fail}`);
+// Told apart from a failure: some routes only forward, but a page switched off also ends up here.
+for (const record of results.filter((entry) => entry.redirectedTo)) {
+  console.log(`REDIRECTED ${record.slug}: ${record.route} -> ${record.redirectedTo}`);
+}
 const seconds = Math.round((Date.now() - started) / 1000);
 console.log(`${results.length - failed.length} of ${results.length} routes captured in ${seconds} s`);
 process.exit(stopped.length || failed.length ? 1 : 0);
