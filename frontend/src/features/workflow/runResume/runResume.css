@@ -9,8 +9,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--control-h);
-  min-width: var(--control-h);
+  min-height: var(--target-min);
+  min-width: var(--target-min);
   padding: 0 1rem;
 }
 
@@ -38,7 +38,7 @@
 }
 
 .run-retry-select {
-  min-height: var(--control-h);
+  min-height: var(--target-min);
   padding: 0 0.75rem;
   border: 1px solid var(--input-border);
   border-radius: var(--radius-md);

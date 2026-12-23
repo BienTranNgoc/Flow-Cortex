@@ -90,8 +90,8 @@
 
 .wf-list__saved-btn {
   padding: 0.3rem 0.85rem;
-  min-height: var(--control-h);
-  min-width: var(--control-h);
+  min-height: var(--target-min);
+  min-width: var(--target-min);
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-subtle);
   background: transparent;

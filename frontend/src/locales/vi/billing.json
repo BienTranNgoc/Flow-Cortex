@@ -81,25 +81,25 @@
     }
   },
   "topup": {
-    "tab": "Nạp credit",
+    "tab": "Nạp điểm",
     "test": "Thử nghiệm",
     "testBanner": "Chế độ thử nghiệm – không chuyển tiền thật.",
     "loading": "Đang tải…",
-    "heading": "Chọn gói credit bổ sung phù hợp với bạn",
+    "heading": "Chọn gói điểm bổ sung phù hợp với bạn",
     "subheading": "Nạp thêm bất cứ lúc nào",
-    "loadError": "Không tải được danh sách gói credit.",
-    "empty": "Chưa có gói credit nào đang mở bán.",
+    "loadError": "Không tải được danh sách gói điểm.",
+    "empty": "Chưa có gói điểm nào đang mở bán.",
     "off": "Chưa mở thanh toán. Bạn xem được các gói nhưng chưa thể nạp lúc này.",
     "toWorkflow": "Quay lại quy trình",
     "best": "★ Tiết kiệm nhất",
     "vat": "(bao gồm VAT)",
-    "creditLine": "{{credits}} credit",
+    "creditLine": "{{credits}} Điểm",
     "choose": "Chọn gói {{name}}",
     "creating": "Đang tạo đơn…",
     "openError": "Không tạo được đơn. Hãy thử lại.",
     "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn.",
-    "orderName": "Nạp {{credits}} credit",
-    "plus": "+{{credits}} Credit",
+    "orderName": "Nạp {{credits}} Điểm",
+    "plus": "+{{credits}} Điểm",
     "payType": "VietQR (thử nghiệm)",
     "continuePayment": "Tiếp tục thanh toán",
     "newOrder": "Tạo đơn mới",
@@ -139,11 +139,11 @@
       "lost": "Mất kết nối, đang thử lại. Trạng thái bên dưới là lần cập nhật cuối.",
       "back": "Đã kết nối lại.",
       "expired": "Đơn đã hết hạn.",
-      "expiredMore": "Nếu khoản tiền đúng số được báo về trễ, Credit vẫn được cộng vào đơn này."
+      "expiredMore": "Nếu khoản tiền đúng số được báo về trễ, Điểm vẫn được cộng vào đơn này."
     },
     "diff": {
-      "short": "Số tiền nhận được chưa đủ. Chưa cộng Credit.",
-      "over": "Số tiền nhận được bị thừa. Chưa cộng Credit.",
+      "short": "Số tiền nhận được chưa đủ. Chưa cộng Điểm.",
+      "over": "Số tiền nhận được bị thừa. Chưa cộng Điểm.",
       "received": "Đã nhận",
       "expected": "Cần nhận",
       "shortBy": "Còn thiếu",
@@ -167,20 +167,20 @@
       "sending": "Đang gửi…",
       "paid": "Đã gửi. Đơn đã được thanh toán.",
       "mismatch": "Đã gửi {{amount}}. Đơn chưa được thanh toán.",
-      "notMatched": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn đang chờ và chưa cộng Credit.",
-      "notMatchedExpired": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn hết hạn và chưa cộng Credit.",
+      "notMatched": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn đang chờ và chưa cộng Điểm.",
+      "notMatchedExpired": "Đã gửi. Nội dung không khớp đơn nào, nên đơn vẫn hết hạn và chưa cộng Điểm.",
       "alreadyProcessed": "Thông báo này đã được ghi nhận trước đó. Không có gì thay đổi.",
-      "alreadyPaid": "Đơn đã được thanh toán trước đó. Không cộng thêm Credit.",
+      "alreadyPaid": "Đơn đã được thanh toán trước đó. Không cộng thêm Điểm.",
       "pending": "Đã gửi. Thông báo đang được xử lý.",
       "nothingToResend": "Chưa có thông báo nào để gửi lại",
       "failed": "Chưa gửi được thông báo giả lập. Đơn không thay đổi. Hãy thử lại."
     },
     "paid": {
       "title": "Đã nhận {{amount}} ₫ (thử nghiệm)",
-      "adding": "Đã nhận tiền. Đang cộng Credit vào ví…",
-      "added": "Đã cộng {{credits}} Credit.",
+      "adding": "Đã nhận tiền. Đang cộng Điểm vào ví…",
+      "added": "Đã cộng {{credits}} Điểm.",
       "late": "Thanh toán trễ: tiền được báo về sau khi đơn hết hạn.",
-      "balance": "Số dư mới: {{balance}} Credit",
+      "balance": "Số dư mới: {{balance}} Điểm",
       "view": "Xem giao dịch",
       "more": "Nạp thêm"
     }
@@ -193,17 +193,17 @@
     "paymentOff": "Chưa mở thanh toán nên chưa xem được các gói tháng.",
     "heading": "Chọn gói dịch vụ phù hợp với nhu cầu của bạn",
     "subheading": "Trải nghiệm thư viện workflow tự động hóa đa dạng. Nâng cấp gói bất cứ lúc nào",
-    "soonNote": "Các gói trả phí sắp mở bán. Hiện bạn có thể nạp thêm credit.",
+    "soonNote": "Các gói trả phí sắp mở bán. Hiện bạn có thể nạp thêm điểm.",
     "popular": "Nổi bật nhất",
     "planName": "Gói {{name}}",
     "was": "Giá gốc {{amount}}",
     "percentOff": "Giảm {{percent}}% dịp {{campaign}}",
     "unit": "/tháng\n(bao gồm VAT)",
-    "perMonth": "{{credits}} credit/tháng",
-    "cheaper": "Rẻ hơn mỗi credit so với gói {{name}}",
+    "perMonth": "{{credits}} Điểm/tháng",
+    "cheaper": "Rẻ hơn mỗi điểm so với gói {{name}}",
     "current": "Đang sử dụng",
     "soon": "Sắp mở bán",
-    "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn. Credit của gói cước được cấp theo từng chu kỳ đăng ký. Nodi áp dụng hình thức thanh toán một lần cho mỗi gói dịch vụ và không tự động trừ tiền gia hạn.",
+    "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn. Điểm của gói cước được cấp theo từng chu kỳ đăng ký. Nodi áp dụng hình thức thanh toán một lần cho mỗi gói dịch vụ và không tự động trừ tiền gia hạn.",
     "upgrade": "Nâng cấp",
     "upgradeSale": "Nâng cấp, {{campaign}} giảm đến {{percent}}%",
     "upgradePlan": "Nâng cấp gói",
@@ -233,22 +233,22 @@
     "navigation": "Các mục thanh toán"
   },
   "checkout": {
-    "listLabel": "Các gói Credit",
+    "listLabel": "Các gói Điểm",
     "buy": "Mua gói này",
     "buyNamed": "Mua gói {{name}}",
     "opening": "Đang mở đơn hàng…",
-    "empty": "Hiện chưa có gói Credit nào được bán.",
-    "turnedOff": "Tính năng nạp Credit đang tắt.",
-    "packagesError": "Không thể tải các gói Credit.",
+    "empty": "Hiện chưa có gói Điểm nào được bán.",
+    "turnedOff": "Tính năng nạp Điểm đang tắt.",
+    "packagesError": "Không thể tải các gói Điểm.",
     "openError": "Không thể mở đơn hàng. Vui lòng thử lại.",
     "retry": "Thử lại",
-    "credits": "{{amount}} Credit",
+    "credits": "{{amount}} Điểm",
     "testNotice": "Thanh toán thử, không có tiền thật.",
     "loadError": "Không thể tải đơn hàng này.",
     "notFound": "Không tìm thấy đơn hàng này.",
-    "back": "Về trang Nạp Credit",
+    "back": "Về trang Nạp Điểm",
     "fact": {
-      "credits": "Số Credit",
+      "credits": "Số Điểm",
       "amount": "Số tiền",
       "orderRef": "Mã đơn hàng"
     }
@@ -263,31 +263,31 @@
     "error": "Không gửi được lựa chọn của bạn. Vui lòng thử lại."
   },
   "result": {
-    "title": "Kết quả nạp Credit",
+    "title": "Kết quả nạp Điểm",
     "next": "Bước tiếp theo",
     "pay": "Mở trang thanh toán",
     "again": "Nạp lại",
     "payment": "Xem khoản thanh toán",
-    "ledger": "Xem sổ Credit",
+    "ledger": "Xem sổ Điểm",
     "WAITING": {
       "title": "Đang chờ thanh toán",
       "text": "Trang này tự cập nhật khi cổng thanh toán xác nhận."
     },
     "CREDITING": {
-      "title": "Đã thanh toán, đang cộng Credit",
-      "text": "Chúng tôi đã nhận thanh toán. Credit sẽ có trong ví sau ít phút."
+      "title": "Đã thanh toán, đang cộng Điểm",
+      "text": "Chúng tôi đã nhận thanh toán. Điểm sẽ có trong ví sau ít phút."
     },
     "PAID": {
-      "title": "Nạp Credit thành công",
-      "text": "Credit đã được cộng vào ví của bạn."
+      "title": "Nạp Điểm thành công",
+      "text": "Điểm đã được cộng vào ví của bạn."
     },
     "FAILED": {
       "title": "Thanh toán thất bại",
-      "text": "Không có Credit nào được cộng. Bạn có thể nạp lại."
+      "text": "Không có Điểm nào được cộng. Bạn có thể nạp lại."
     },
     "CANCELLED": {
       "title": "Đã hủy thanh toán",
-      "text": "Bạn đã hủy đơn hàng này nên không có Credit nào được cộng."
+      "text": "Bạn đã hủy đơn hàng này nên không có Điểm nào được cộng."
     },
     "EXPIRED": {
       "title": "Đơn hàng đã hết hạn",
@@ -295,27 +295,27 @@
     },
     "REFUNDED": {
       "title": "Đã hoàn tiền",
-      "text": "Khoản thanh toán này đã được hoàn lại và Credit của đơn hàng được thu hồi."
+      "text": "Khoản thanh toán này đã được hoàn lại và Điểm của đơn hàng được thu hồi."
     },
     "HELD": {
       "title": "Khoản thanh toán này đang được kiểm tra",
-      "text": "Khoản thanh toán này cần được kiểm tra nên Credit chưa được cộng vào ví. Nhân viên của chúng tôi sẽ xem xét khoản này."
+      "text": "Khoản thanh toán này cần được kiểm tra nên Điểm chưa được cộng vào ví. Nhân viên của chúng tôi sẽ xem xét khoản này."
     },
     "HELD_REFUNDED": {
       "title": "Đã hoàn tiền",
-      "text": "Khoản thanh toán này đã được hoàn lại. Credit của đơn hàng chưa từng được cộng nên ví của bạn không thay đổi."
+      "text": "Khoản thanh toán này đã được hoàn lại. Điểm của đơn hàng chưa từng được cộng nên ví của bạn không thay đổi."
     }
   },
   "pricing": {
     "title": "Bảng giá",
     "plans": "Gói đăng ký",
     "plansNote": "Đăng ký gói chưa mở. Giá dưới đây để tham khảo.",
-    "packages": "Gói Credit",
+    "packages": "Gói Điểm",
     "popular": "Phổ biến",
     "free": "Miễn phí",
     "perMonth": "{{price}} / tháng",
     "perYear": "{{price}} / năm",
-    "creditsPerMonth": "{{amount}} Credit mỗi tháng",
+    "creditsPerMonth": "{{amount}} Điểm mỗi tháng",
     "noPrice": "Chưa có giá.",
     "notOpen": "Chưa mở",
     "notOpenNamed": "{{name}}: chưa mở",
@@ -370,7 +370,7 @@
       "kind": "Loại",
       "amount": "Số tiền",
       "status": "Trạng thái",
-      "credits": "Credit đã cộng",
+      "credits": "Điểm đã cộng",
       "openedAt": "Thời điểm tạo",
       "paidAt": "Thời điểm thanh toán",
       "payType": "Hình thức thanh toán",

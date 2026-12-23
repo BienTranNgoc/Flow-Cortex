@@ -100,7 +100,7 @@ describe('Pipeline step credits', () => {
     try {
       renderRun([credited({ chargedCredits: 1200, estimatedCredits: 25 })]);
 
-      expect(screen.getByText('Đã tính 1.200 / ước tính 25 Credit')).toBeInTheDocument();
+      expect(screen.getByText('Đã tính 1.200 / ước tính 25 Điểm')).toBeInTheDocument();
     } finally {
       await i18n.changeLanguage('en');
     }

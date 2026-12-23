@@ -26,26 +26,26 @@
     }
   },
   "ledger": {
-    "title": "Sổ Credit",
-    "tableLabel": "Các bút toán Credit",
+    "title": "Sổ Điểm",
+    "tableLabel": "Các bút toán Điểm",
     "column": {
       "date": "Ngày",
       "description": "Loại",
       "kind": "Lượt chạy",
-      "amount": "Credit"
+      "amount": "Điểm"
     },
     "type": {
       "GIFT": "Quà tặng",
       "CHARGE": "Trừ phí",
       "REFUND": "Hoàn lại",
       "ADJUSTMENT": "Điều chỉnh",
-      "PURCHASE": "Nạp Credit",
+      "PURCHASE": "Nạp Điểm",
       "REVERSAL": "Thu hồi do hoàn tiền"
     },
     "openRun": "Mở lượt chạy",
     "noRun": "Không thuộc lượt chạy nào",
     "filters": {
-      "label": "Lọc bút toán Credit",
+      "label": "Lọc bút toán Điểm",
       "type": "Loại",
       "allTypes": "Tất cả các loại",
       "from": "Từ ngày",
@@ -53,13 +53,13 @@
       "clear": "Xóa bộ lọc",
       "reversed": "Ngày bắt đầu không được sau ngày kết thúc."
     },
-    "empty": "Chưa có khoản Credit nào được cộng hoặc sử dụng.",
+    "empty": "Chưa có khoản Điểm nào được cộng hoặc sử dụng.",
     "noMatch": "Không có bút toán nào khớp bộ lọc.",
-    "loadError": "Không thể tải sổ Credit của bạn.",
+    "loadError": "Không thể tải sổ Điểm của bạn.",
     "retry": "Thử lại",
     "loadMore": "Tải thêm",
     "loadingMore": "Đang tải…",
     "loadMoreError": "Không thể tải thêm bút toán. Hãy thử lại.",
-    "turnedOff": "Tính năng Credit đang tắt."
+    "turnedOff": "Tính năng Điểm đang tắt."
   }
 }

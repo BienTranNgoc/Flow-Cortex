@@ -25,7 +25,7 @@
 }
 
 .pipeline-node {
-  --bar: var(--border-strong);
+  --bar: var(--line-2);
   position: relative;
   box-sizing: border-box;
   display: grid;
@@ -241,6 +241,10 @@ button.pipeline-node:hover {
   white-space: nowrap;
   color: var(--ink-3);
   font-size: 0.85rem;
+}
+
+.pipeline-meta:empty {
+  display: none;
 }
 
 /* The row exists only on a step that shows its credits, so other nodes keep their height. */

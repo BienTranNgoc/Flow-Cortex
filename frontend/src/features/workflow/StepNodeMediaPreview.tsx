@@ -37,24 +37,27 @@ interface StepNodeMediaPreviewProps {
  */
 export function StepNodeMediaPreview({ runId, step }: Readonly<StepNodeMediaPreviewProps>) {
   const media = step.status === 'completed' ? pickPreviewOutput(step.outputs) : undefined;
-  const stepOrder = step.stepOrder;
-  const enabled = Boolean(
-    media &&
-      runId &&
-      typeof stepOrder === 'number' &&
-      runId !== 'cv-check-live-run' &&
-      import.meta.env.MODE !== 'test',
-  );
+  if (!runId || !media || typeof step.stepOrder !== 'number') {
+    return null;
+  }
+  return <StoredMediaPreview runId={runId} stepOrder={step.stepOrder} media={media} />;
+}
 
+interface StoredMediaPreviewProps {
+  readonly runId: string;
+  readonly stepOrder: number;
+  readonly media: RunStepOutputResponse;
+}
+
+function StoredMediaPreview({ runId, stepOrder, media }: Readonly<StoredMediaPreviewProps>) {
   const query = useQuery({
-    queryKey: ['run-step-node-preview', runId, stepOrder, media?.name],
-    queryFn: () => unwrap(getOutputUrl(runId as string, stepOrder as number, media!.name, authHeaders())),
-    enabled,
+    queryKey: ['run-step-node-preview', runId, stepOrder, media.name],
+    queryFn: () => unwrap(getOutputUrl(runId, stepOrder, media.name, authHeaders())),
     staleTime: 60_000,
     retry: false,
   });
 
-  if (!media || !query.data?.url) {
+  if (!query.data?.url) {
     return null;
   }
 

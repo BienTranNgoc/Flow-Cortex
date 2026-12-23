@@ -164,9 +164,7 @@ export function PipelineNode({
           {duration}
         </span>
       )}
-      {step.run && (metaLine(step.run, t) || step.summary) && (
-        <span className="pipeline-meta">{metaLine(step.run, t) || step.summary}</span>
-      )}
+      {step.run && <span className="pipeline-meta">{metaLine(step.run, t) || step.summary}</span>}
       {step.run && <StepNodeMediaPreview runId={runId} step={step.run} />}
       {credits && <span className="pipeline-credits">{credits}</span>}
     </>
