@@ -69,11 +69,13 @@ const NEUTRAL_KEYWORDS = new Set([
   'none',
 ]);
 const ZERO = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:[a-z]+)?$/;
-const PERCENTAGE = /^[+-]?(?:\d+\.?\d*|\.\d+)%$/;
-const PLAIN_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
-const LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+))(px|rem|em)$/;
+const PERCENTAGE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)%$/;
+const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const LENGTH = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|rem|em)$/;
 const FUNCTION = /^([a-z-]*)\(([\s\S]*)\)$/;
 const MATH_FUNCTIONS = new Set(['', 'calc', 'min', 'max', 'clamp']);
+
+const byName = (a: string, b: string) => a.localeCompare(b, 'en');
 
 /** Splits on spaces, commas, `/` and `*` outside parentheses. */
 function parts(value: string): string[] {
@@ -183,7 +185,7 @@ export function countKinds(sources: readonly Source[]): GuardCounts {
     if (!isCounted(file)) continue;
     if (file.endsWith('.tsx')) {
       const code = withoutComments(text);
-      for (const [kind, tag] of RAW_ELEMENTS) add(kind, file, code.match(tag)?.length ?? 0);
+      for (const [kind, tag] of RAW_ELEMENTS) add(kind, file, [...code.matchAll(tag)].length);
     }
     if (file.endsWith('.css')) {
       const root = postcss.parse(text);
@@ -217,7 +219,8 @@ export function compareWithRecord(
 ): string[] {
   return kinds.flatMap((kind) => {
     const recorded = record[kind] ?? {};
-    const files = [...new Set([...Object.keys(recorded), ...Object.keys(counts[kind])])].sort();
+    const names = new Set([...Object.keys(recorded), ...Object.keys(counts[kind])]);
+    const files = [...names].sort(byName);
     return files.flatMap((file) => {
       const before = recorded[file] ?? 0;
       const now = counts[kind][file] ?? 0;
@@ -241,10 +244,10 @@ export function updatedRecord(
 ): GuardRecord {
   const raised: string[] = [];
   const next: GuardRecord = {};
-  for (const kind of [...kinds].sort()) {
+  for (const kind of [...kinds].sort(byName)) {
     const recorded = record[kind];
     const files: FileCounts = {};
-    for (const file of Object.keys(counts[kind]).sort()) {
+    for (const file of Object.keys(counts[kind]).sort(byName)) {
       const now = counts[kind][file] ?? 0;
       const before = recorded?.[file] ?? 0;
       if (recorded && now > before) {
@@ -266,34 +269,35 @@ export function formatRecord(record: GuardRecord): string {
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
+/** Index of the parenthesis that closes the one opened just before `start`. */
+function closingParenthesis(value: string, start: number): number {
+  let depth = 1;
+  for (let index = start; index < value.length; index += 1) {
+    if (value[index] === '(') depth += 1;
+    if (value[index] === ')') depth -= 1;
+    if (depth === 0) return index;
+  }
+  return value.length;
+}
+
 /** Names read by `var()` with nothing to fall back on. A fallback is only read for a missing name. */
 function missingTokens(value: string, declared: ReadonlySet<string>): string[] {
-  const missing: string[] = [];
-  const opener = /(?<![\w-])var\(/gi;
-  for (let match = opener.exec(value); match; match = opener.exec(value)) {
-    const start = match.index + match[0].length;
-    let depth = 1;
-    let end = start;
-    for (; end < value.length; end += 1) {
-      if (value[end] === '(') depth += 1;
-      if (value[end] === ')') depth -= 1;
-      if (depth === 0) break;
-    }
-    const inner = value.slice(start, end);
-    const comma = inner.indexOf(',');
-    const name = (comma === -1 ? inner : inner.slice(0, comma)).trim();
-    if (!declared.has(name)) {
-      if (comma === -1) missing.push(name);
-      else missing.push(...missingTokens(inner.slice(comma + 1), declared));
-    }
-    opener.lastIndex = end;
-  }
-  return missing;
+  const opener = /(?<![\w-])var\(/i.exec(value);
+  if (opener === null) return [];
+  const start = opener.index + opener[0].length;
+  const end = closingParenthesis(value, start);
+  const [name = '', ...fallback] = value.slice(start, end).split(',');
+  const rest = missingTokens(value.slice(end), declared);
+  if (declared.has(name.trim())) return rest;
+  if (fallback.length === 0) return [name.trim(), ...rest];
+  return [...missingTokens(fallback.join(','), declared), ...rest];
 }
 
 /** A token set from a component: an object key, or a `setProperty` call. */
-const WRITTEN_TOKEN =
-  /['"`](--[\w-]+)['"`](?:\s+as\s+\w+)?\s*\]?\s*:|setProperty\(\s*['"`](--[\w-]+)['"`]/g;
+const WRITTEN_TOKENS = [
+  /['"`](--[\w-]+)['"`](?:\s+as\s+\w+)?\s*(?:\]\s*)?:/g,
+  /setProperty\(\s*['"`](--[\w-]+)['"`]/g,
+];
 
 /** `file:line --token` for every token a stylesheet reads but no stylesheet or component declares. */
 export function undeclaredTokens(sources: readonly Source[]): string[] {
@@ -311,8 +315,8 @@ export function undeclaredTokens(sources: readonly Source[]): string[] {
   }
   for (const { file, text } of sources) {
     if (file.endsWith('.css')) continue;
-    for (const [, key, property] of withoutComments(text).matchAll(WRITTEN_TOKEN)) {
-      const name = key ?? property;
+    const code = withoutComments(text);
+    for (const [, name] of WRITTEN_TOKENS.flatMap((written) => [...code.matchAll(written)])) {
       if (name !== undefined) declared.add(name);
     }
   }
@@ -331,9 +335,9 @@ export function undeclaredTokens(sources: readonly Source[]): string[] {
 /** Stylesheets and scripts under the app's `src`, without tests, sorted by path. */
 export function readAppSources(appRoot: string): Source[] {
   return readdirSync(join(appRoot, 'src'), { recursive: true, encoding: 'utf8' })
-    .map((file) => `src/${file.replace(/\\/g, '/')}`)
+    .map((file) => `src/${file.replaceAll('\\', '/')}`)
     .filter((file) => /\.(?:css|tsx?)$/.test(file) && !/\.(?:test|spec)\.[a-z]+$/.test(file))
-    .sort()
+    .sort(byName)
     .map((file) => ({ file, text: readFileSync(join(appRoot, file), 'utf8') }));
 }
 

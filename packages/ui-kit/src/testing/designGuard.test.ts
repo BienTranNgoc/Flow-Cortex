@@ -158,7 +158,7 @@ describe('design guard record', () => {
   it('writes sorted keys, one file per line', () => {
     const counts = countKinds([css(onePadding, 'src/b.css'), css(onePadding, 'src/B.css')]);
     expect(formatRecord(updatedRecord(counts, {}, ['spacing']))).toBe(
-      '{\n  "spacing": {\n    "src/B.css": 1,\n    "src/b.css": 1\n  }\n}\n',
+      '{\n  "spacing": {\n    "src/b.css": 1,\n    "src/B.css": 1\n  }\n}\n',
     );
   });
 

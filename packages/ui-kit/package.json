@@ -6,7 +6,7 @@
   "description": "React building blocks shared by the member and admin SPAs.",
   "exports": {
     ".": "./src/index.ts",
-    "./testing/design-guard": "./src/testing/designGuard.ts"
+    "./testing/design-guard": "./src/testing/describeDesignGuard.ts"
   },
   "scripts": {
     "lint": "eslint .",
