@@ -3,9 +3,12 @@ version: alpha
 name: Flow-Cortex member
 description: >-
   Light and dark design system for the Flow-Cortex member SPA, with a fixed light
-  palette for the public auth screens. The colours below are the default light
-  scheme; the dark scheme overrides them in `src/styles/tokens.css`, which wins
-  on any conflict.
+  palette for the public auth screens. Shared tokens live in
+  `packages/ui-kit/src/styles/tokens.css` (SSOT) and Tailwind v4 mappings in
+  `packages/ui-kit/src/styles/tailwind.css`; `src/styles/tokens.css` imports the
+  SSOT and adds Member-only `--auth-*` tokens. The colours below are the default
+  light scheme; `:root[data-theme='dark']` overrides shared tokens in the SSOT,
+  which wins on any conflict.
 colors:
   paper: '#f7f8fa'
   paper-2: '#ffffff'
@@ -22,7 +25,7 @@ colors:
   ink-2: '#1c2530'
   ink-3: '#2b3641'
   ink-4: '#4a5762'
-  ink-5: '#76838f'
+  ink-5: '#596672'
   nav-ink: '#2b3641'
   line: '#98a3ad'
   line-2: '#76838f'
@@ -35,6 +38,7 @@ colors:
   primary: '#066058'
   primary-foreground: '#ffffff'
   primary-hover: '#054842'
+  primary-ink: '#066058'
   accent: '#066058'
   primary-soft: '#cfeae6'
   teal: '#066058'
@@ -102,11 +106,13 @@ rounded:
 
 ## Overview
 
-The member app has two themes. Light is the default (`:root` in `tokens.css`); dark applies when the root element carries `data-theme="dark"`, and its block in `tokens.css` overrides every colour token above under the same name. The user picks a theme with the header toggle, which is stored on the device; with no stored choice the system preference decides. `public/theme-init.js` applies that choice before the app bundle loads, so the first paint is already in the right theme. The document advertises `color-scheme: light dark` and the active theme narrows it, so browser-drawn controls (file picker, progress bars) match. One accent family, teal (`primary`), carries links, eyebrows and the call to action; `accent` is an alias of `primary`, never a second accent. Chrome is flat: no gradient, glow, blur or glass outside the auth shell. The public auth screens are the exception: they use the fixed light auth palette (see Colors) whatever theme is chosen.
+The member app consumes shared design tokens from `packages/ui-kit/src/styles/tokens.css` (SSOT) via `src/styles/tokens.css`, which retains only Member-specific fixed-light `--auth-*` tokens. Light is the default (`:root`); dark applies when the root element carries `data-theme="dark"`, overriding shared colour tokens under the same name. The user picks a theme with the header toggle, which is stored on the device; with no stored choice the system preference decides. `public/theme-init.js` applies that choice before the app bundle loads, so the first paint is already in the right theme. The document advertises `color-scheme: light dark` and the active theme narrows it, so browser-drawn controls (file picker, progress bars) match. One accent family, teal (`primary`), carries links, eyebrows and the call to action; `accent` is an alias of `primary`, never a second accent. Chrome is flat: no gradient, glow, blur or glass outside the auth shell. The public auth screens are the exception: they use the fixed light auth palette (see Colors) whatever theme is chosen.
+
+Styling and UI primitives share the `@flow-cortex/ui-kit` foundation: Tailwind CSS v4 (`tailwindcss` + `@tailwindcss/vite`) bridged via `packages/ui-kit/src/styles/tailwind.css` (`tailwindcss/theme.css` + `tailwindcss/utilities.css` without Preflight, `@theme inline` token mappings, and bare-element resets wrapped in `@layer base` so utility classes override element defaults without disturbing legacy feature CSS), `@base-ui/react` headless primitives, `class-variance-authority` (`cva`) + `clsx` + `tailwind-merge` (exposed as `cn()`), and `sonner` for toasts.
 
 ## Colors
 
-- Text: `ink` for body, `ink-3` for muted and secondary text. Both hold 4.5:1 on every surface.
+- Text: `ink` for body, `ink-3` for secondary text, `ink-5` (`#596672` light / `#8a9cab` dark) for muted labels and pagination controls, and `primary-ink` (`#066058` light / `#5ef0e0` dark) for brand-tinted text. All hold at least 4.5:1 on their target surfaces (`paper`, `paper-2`, `paper-3`).
 - Surface: `paper` (aliased as `bg`) is the page canvas (`#f7f8fa` light / `#0e1419` dark slate), `paper-2` and `card-surface` carry the sidebar, topbar, cards and popovers (`#ffffff` light / `#161d24` dark slate), `paper-3` is a sunken well, nested surface, pipeline node or disabled fill (`#eef1f5` light / `#1d2630` dark slate), and `input-bg` holds fields and raw output. Sidebar entries use `chrome-hover` on hover and `chrome-active` (with `primary` text) for the current entry; `ink` and `ink-3` hold 4.5:1 on both.
 - Chrome and card edges: `chrome-border`, `card-edge` and `border-subtle` (`#e6e9ed` light / `#25303c` dark, decorative, no 3:1 floor); `line` keeps its value for dividers that carry meaning.
 - Border: `line` for cards and dividers, `line-2` for button outlines, `input-border` for fields (3:1 on every surface a field sits on), `edge` (the same colour) for pipeline connectors and their port dots (3:1 on `paper-2` and `paper-3`).
@@ -145,7 +151,7 @@ The verify-phone page, which a signed-in member the server holds for an unverifi
 | `nodi-eye`          | `#ffffff` | mascot eye white                                                   |
 | `nodi-port`         | `#0b6a80` | mascot port dots                                                   |
 
-The call to action keeps the `auth-gradient-cta` gradient (`#2a4acc` to `#6f5cff`, a dark-scheme override in `tokens.css`) with `primary-foreground` text; the shell's glow is `auth-glow`, and the promo pill and progress bar keep `auth-progress-from` to `auth-progress-to` with `auth-progress-on`. These are the only gradients in the member app. The promo card is light frosted glass, `auth-on-ocean` from 50% to 34% over the banner, with `auth-ink` text (5.73:1 at the 34% end over `auth-ocean`). Auth cards round to `auth-card` (20px), auth controls to `auth-control` (6px).
+The call to action keeps the `auth-gradient-cta` gradient (`#2a4acc` to `#6f5cff`, fixed light in `src/styles/tokens.css`) with `auth-on-ocean` text; the shell's glow is `auth-glow`, and the promo pill and progress bar keep `auth-progress-from` to `auth-progress-to` with `auth-progress-on`. These are the only gradients in the member app. The promo card is light frosted glass, `auth-on-ocean` from 50% to 34% over the banner, with `auth-ink` text (5.73:1 at the 34% end over `auth-ocean`). Auth cards round to `auth-card` (20px), auth controls to `auth-control` (6px), and `.auth-card` sets an opaque `background-color: var(--auth-card)` fallback behind its gradient.
 
 The auth card is frosted, but its gradient never drops below 90% `auth-card` anywhere from the brand row to the footnote: at 90% over `auth-ink`, taken as the worst-case backdrop, `auth-accent` holds 4.61:1 and `auth-ink-3` 4.94:1. The invalid field edge is `red-strong` at 55% over `auth-ink`, 5.60:1 on `auth-field` and 5.92:1 on `auth-card`.
 
@@ -153,7 +159,7 @@ The auth card is frosted, but its gradient never drops below 90% `auth-card` any
 
 One family, `--font-sans`: Google Sans Flex Variable, self-hosted from `@fontsource-variable/google-sans-flex` (latin, latin-ext and vietnamese subsets) and imported once in `main.tsx`, falling back to Inter, then the system sans-serif. Every screen, signed-in and auth, uses it; controls inherit it.
 
-The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (13px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
+The signed-in scale is driven by `--fs-xs` (12px), `--fs-sm` (14px), `--fs-md` / `--text-body` (15px, the `body` size), `--text-card-title` (16px, weight 600), `--fs-lg` / `--text-section` (18px, weight 600), `--fs-xl` (24px) and `--fs-2xl` (28px). Page titles are 24–28px/700 with `-0.02em` tracking; section heads take `-0.01em` tracking. Counts, credits, durations and step numbers use `font-variant-numeric: tabular-nums`.
 
 ## States
 
@@ -162,6 +168,22 @@ Every signed-in page shows the same three states for its primary data, built fro
 ## Layout
 
 Pages stay free of horizontal scroll at 375, 768 and 1280px. Vertical and horizontal rhythm follows the `--sp-1..7` scale (4, 8, 12, 16, 24, 32, 48px). Controls (inputs, the search field, buttons, icon buttons and topbar pills) are `control-h` tall: 36px on desktop, and `hit-min` (44px) on `(any-pointer: coarse)` or below 1024px. Sidebar entries stay `hit-min` everywhere, collapsing cleanly into centered 44×44px buttons in the 72px rail without vertical shift. Adjacent controls keep at least 8px apart.
+
+## Z-Index Scale
+
+Overlay and shell layers consume the 9-level `--z-*` scale declared in `packages/ui-kit/src/styles/tokens.css` rather than numeric literals. `.network-status` offsets below `--topbar-h` (`top: calc(var(--topbar-h) + 0.75rem)`) so mobile topbar actions remain reachable.
+
+| token           | value | layer                                                                      |
+| --------------- | ----- | -------------------------------------------------------------------------- |
+| `--z-sticky`    | `100` | sticky table headers and section bars                                      |
+| `--z-header`    | `300` | `.topbar`, sticky app header                                               |
+| `--z-launcher`  | `400` | `.support-launcher-wrap` floating Help Center button                       |
+| `--z-sidebar`   | `450` | `.sidebar` pinned/rail navigation                                          |
+| `--z-drawer`    | `550` | `.run-tray__panel`, `.support-panel`, slide-over drawers                   |
+| `--z-modal`     | `600` | modal dialogs and onboarding overlays                                      |
+| `--z-popover`   | `700` | `.cortex-user-menu__panel`, `.notification-bell__panel`, `.sidebar-nav__tip` |
+| `--z-toast`     | `800` | `.app-toast`, Sonner toaster, `.network-status`                            |
+| `--z-skip-link` | `900` | `.skip-link` keyboard skip navigation                                      |
 
 ## Shapes
 
@@ -305,9 +327,10 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 ## Do's and Don'ts
 
-- Do take every colour from a token; no literal colour outside `tokens.css`.
-- Do edit `tokens.css` first; it wins over this file on any conflict.
+- Do take every colour from a token; no literal colour outside `packages/ui-kit/src/styles/tokens.css` (and `src/styles/tokens.css` for auth-only tokens).
+- Do edit `packages/ui-kit/src/styles/tokens.css` first; it wins over this file on any conflict.
 - Do give every new colour token a value in both the light and the dark block.
-- Do add a row to `src/styles/contrast.test.ts` for every new text or border pair.
+- Do add a row to `packages/ui-kit/src/styles/contrast.test.ts` or `src/styles/contrast.test.ts` for every new text or border pair.
+- Do use `--z-*` tokens for shell and overlay stacking; never introduce raw numeric `z-index` values on overlays.
 - Don't use opacity to dim text; disabled controls are the only exception.
 - Don't write `gradient(`, `backdrop-filter`, a blur or a glow shadow outside the auth shell; there is one accent, `primary`.
