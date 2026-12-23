@@ -374,7 +374,7 @@ export function AdVideoStartForm({
     }
   };
 
-  const checkAndStart = async (body: AdVideoRunRequest, seq: number) => {
+  const checkAndStart = async (body: AdVideoRunRequest, seq: number, mayReupload = false) => {
     const controller = new AbortController();
     activeCheck.current = controller;
     setChecking(true);
@@ -392,14 +392,26 @@ export function AdVideoStartForm({
     if (controller.signal.aborted || submissionSeq.current !== seq || !mounted.current) return;
     if (result.status === 'blocked') {
       setInspection(null);
+      const issueFile = (target: string) =>
+        target === 'mc' ? mcFile : target === 'background' ? bgFile
+          : files[Number(target.slice(-1)) - 1];
+      for (const issue of result.issues) {
+        const file = issueFile(issue.target);
+        if ((issue.code === 'invalid_image' || issue.code === 'expired_image') && file) {
+          uploaded.current.delete(file);
+        }
+      }
+      if (mayReupload && result.issues.length > 0
+          && result.issues.every((issue) => issue.code === 'expired_image' && issueFile(issue.target))) {
+        await prepareRun(false);
+        return;
+      }
       const removeDuplicates = new Set<File>();
       const productNames = files.map((file) => file.name);
       const label = (target: string) =>
         imageIssueTarget(target, productNames) || t(`workflow.adVideo.inspection.targets.${target}`);
       const messages = result.issues.map((issue) => {
-        const file = issue.target === 'mc' ? mcFile : issue.target === 'background' ? bgFile
-          : files[Number(issue.target.slice(-1)) - 1];
-        if (issue.code === 'invalid_image' && file) uploaded.current.delete(file);
+        const file = issueFile(issue.target);
         if (issue.code === 'duplicate_image' && issue.target.startsWith('product_')
             && issue.relatedTarget?.startsWith('product_') && file) removeDuplicates.add(file);
         return t(`workflow.adVideo.inspection.issues.${issue.code}`, {
@@ -420,7 +432,7 @@ export function AdVideoStartForm({
     await submitRun(body);
   };
 
-  const prepareRun = async () => {
+  const prepareRun = async (mayReupload = true): Promise<void> => {
     clearProblems();
     const seq = ++submissionSeq.current;
     const isStale = () => submissionSeq.current !== seq || !mounted.current;
@@ -487,7 +499,7 @@ export function AdVideoStartForm({
       payload.sceneNote = sceneNote.trim();
     }
     setPhase(null);
-    await checkAndStart(payload, seq);
+    await checkAndStart(payload, seq, mayReupload);
   };
 
   const runExclusive = async (action: () => Promise<void>) => {

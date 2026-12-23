@@ -912,6 +912,104 @@ class MediaJobsImplTest {
         });
     }
 
+    /** Stores {@code bytes} as {@code image/png}, resolves the upload and serves the asset it registered. */
+    private static List<MediaAssetInput> resolvedAsStoredPng(org.springframework.context.ApplicationContext context,
+            UploadPurpose purpose, String keyPrefix, UUID uploadId, byte[] bytes) {
+        S3MediaStore store = context.getBean(S3MediaStore.class);
+        MediaAssetRepository assets = context.getBean(MediaAssetRepository.class);
+        String key = keyPrefix + OWNER_ID + "/" + uploadId;
+        when(store.head("flowcortex-uploads", key))
+                .thenReturn(Optional.of(new S3MediaStore.StoredObject(bytes.length, "image/png")));
+        when(store.readPrefix("flowcortex-uploads", key, 16)).thenReturn(Optional.of(Arrays.copyOf(bytes, 16)));
+        givenUploadBytes(context, key, bytes);
+
+        List<MediaAssetInput> inputs = context.getBean(MediaJobs.class)
+                .resolveImageUploads(purpose, OWNER_ID, List.of(uploadId));
+
+        org.mockito.ArgumentCaptor<MediaAsset> saved = org.mockito.ArgumentCaptor.forClass(MediaAsset.class);
+        verify(assets).save(saved.capture());
+        when(assets.findById(uploadId)).thenReturn(Optional.of(saved.getValue()));
+        return inputs;
+    }
+
+    @Test
+    void webpBytesStoredAsPngAreRegisteredAndCopiedIntoTheRunAsWebp() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID uploadId = UUID.randomUUID();
+            UUID runId = UUID.randomUUID();
+            String copyKey = "runs/" + runId + "/inputs/image_1";
+            when(store.readPrefix("flowcortex-media", copyKey, 16)).thenReturn(Optional.of(WEBP_PREFIX));
+
+            List<MediaAssetInput> inputs = resolvedAsStoredPng(context, UploadPurpose.RUN_INPUT, "", uploadId,
+                    webp(40, 30));
+            context.getBean(MediaJobs.class).copyRunInputs(runId, inputs);
+
+            assertThat(context.getBean(MediaAssetRepository.class).findById(uploadId).orElseThrow().getMimeType())
+                    .isEqualTo("image/webp");
+            verify(store).put("flowcortex-media", copyKey, "image/webp", webp(40, 30), "run-input");
+        });
+    }
+
+    @Test
+    void aTextFileStoredAsPngIsStillRefusedAtRunStart() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            List<MediaAssetInput> inputs = resolvedAsStoredPng(context, UploadPurpose.RUN_INPUT, "",
+                    UUID.randomUUID(), "my meeting notes, not a picture".getBytes());
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class).copyRunInputs(UUID.randomUUID(), inputs))
+                    .isInstanceOfSatisfying(UploadRejectedException.class,
+                            e -> assertThat(e.detail().code()).isEqualTo("upload.invalidImage"));
+            verify(store, never()).put(anyString(), anyString(), anyString(), any(byte[].class), anyString());
+        });
+    }
+
+    @Test
+    void inspectingWebpBytesStoredAsPngReportsWebp() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            UUID uploadId = UUID.randomUUID();
+            String key = OWNER_ID + "/" + uploadId;
+            when(store.head("flowcortex-uploads", key))
+                    .thenReturn(Optional.of(new S3MediaStore.StoredObject(webp(40, 30).length, "image/png")));
+            when(store.readPrefix("flowcortex-uploads", key, 16)).thenReturn(Optional.of(WEBP_PREFIX));
+            givenUploadBytes(context, key, webp(40, 30));
+
+            assertThat(context.getBean(MediaJobs.class).inspectRunImage(OWNER_ID, uploadId).mimeType())
+                    .isEqualTo("image/webp");
+        });
+    }
+
+    @Test
+    void anEmptyImageUploadIsRefusedWithoutReadingItsFirstBytes() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            when(store.head(anyString(), anyString()))
+                    .thenReturn(Optional.of(new S3MediaStore.StoredObject(0L, "image/png")));
+
+            assertThatThrownBy(() -> context.getBean(MediaJobs.class)
+                    .resolveImageUploads(UploadPurpose.RUN_INPUT, OWNER_ID, List.of(UUID.randomUUID())))
+                    .isInstanceOf(UploadRejectedException.class);
+            verify(store, never()).readPrefix(anyString(), anyString(), anyInt());
+        });
+    }
+
+    @Test
+    void aKeptAttachmentOfWebpBytesStoredAsPngReportsWebp() {
+        runner.run(context -> {
+            S3MediaStore store = context.getBean(S3MediaStore.class);
+            when(store.readPrefix("flowcortex-media", "support/r/m/1", 16)).thenReturn(Optional.of(WEBP_PREFIX));
+
+            List<MediaAssetInput> inputs = resolvedAsStoredPng(context, UploadPurpose.SUPPORT_ATTACHMENT,
+                    "support-attachment/", UUID.randomUUID(), webp(40, 30));
+
+            assertThat(context.getBean(MediaJobs.class).keepAttachments("support/r/m", inputs, 5L * 1024 * 1024))
+                    .containsExactly(new StoredAttachment("flowcortex-media", "support/r/m/1", "image/webp",
+                            webp(40, 30).length));
+        });
+    }
+
     @Test
     void aFailedKeepRetagPutsTheCopiesAlreadyKeptBackToPending() {
         runner.run(context -> {
