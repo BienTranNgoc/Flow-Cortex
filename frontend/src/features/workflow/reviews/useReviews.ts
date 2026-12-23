@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   useInfiniteQuery,
   useMutation,
@@ -94,6 +95,20 @@ export function useReviewSummary(workflowId: string, enabled = true) {
     queryFn: () => unwrap(getWorkflowReviewSummary(workflowId, authHeaders())),
     enabled,
   });
+}
+
+/** Refreshes cached review summary (including canReview) once a run finishes. */
+export function useRefreshReviewsOnCompletion(
+  workflowId: string | undefined,
+  status: string | undefined,
+) {
+  const queryClient = useQueryClient();
+  const refreshed = useRef(false);
+  useEffect(() => {
+    if (!workflowId || status !== 'completed' || refreshed.current) return;
+    refreshed.current = true;
+    void queryClient.invalidateQueries({ queryKey: reviewsKey(workflowId) });
+  }, [workflowId, status, queryClient]);
 }
 
 /** The member's own review, or null when they have not written one. */

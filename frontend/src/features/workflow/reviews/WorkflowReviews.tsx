@@ -13,6 +13,7 @@ import type { WorkflowSlotProps } from '../detailSlots/slotProps';
 import { ReviewForm } from './ReviewForm';
 import { ReviewImages, ReviewItem, Stars } from './ReviewItem';
 import { useDeleteReview, useMyReview, useReviewList, useReviewSummary } from './useReviews';
+import { useWorkflowQuery } from '../useWorkflows';
 import './reviews.css';
 
 const loadConfirmDialog = () =>
@@ -24,7 +25,10 @@ const STARS = [5, 4, 3, 2, 1] as const;
 type ModalMode = 'closed' | 'view' | 'write';
 
 /** Compact 1-row summary bar on the workflow page; opens the full 2-column reviews modal. */
-export function WorkflowReviews({ workflow }: Readonly<Pick<WorkflowSlotProps, 'workflow'>>) {
+export function WorkflowReviews({
+  workflow,
+  emphasizeWrite = false,
+}: Readonly<Pick<WorkflowSlotProps, 'workflow'> & { emphasizeWrite?: boolean }>) {
   const { t } = useTranslation();
   const headingId = useId();
   const [modalMode, setModalMode] = useState<ModalMode>('closed');
@@ -89,10 +93,13 @@ export function WorkflowReviews({ workflow }: Readonly<Pick<WorkflowSlotProps, '
           {!workflow.owned && summary?.canReview && (
             <button
               type="button"
-              className="review-ghost-btn"
+              className={
+                emphasizeWrite ? 'cortex-btn cortex-btn--primary reviews-bar__write' : 'review-ghost-btn'
+              }
               onClick={() => setModalMode('write')}
             >
-              {t('reviews.mine.write')}
+              {emphasizeWrite && <PencilSimple size={14} aria-hidden="true" />}
+              <span>{t('reviews.mine.write')}</span>
             </button>
           )}
           <button
@@ -118,6 +125,13 @@ export function WorkflowReviews({ workflow }: Readonly<Pick<WorkflowSlotProps, '
       )}
     </section>
   );
+}
+
+/** Shows the compact reviews bar after a run finishes, emphasizing the review CTA. */
+export function CompletedRunReviews({ workflowId }: Readonly<{ workflowId: string }>) {
+  const workflowQuery = useWorkflowQuery(workflowId);
+  if (!workflowQuery.data) return null;
+  return <WorkflowReviews workflow={workflowQuery.data} emphasizeWrite />;
 }
 
 interface ReviewsModalProps {

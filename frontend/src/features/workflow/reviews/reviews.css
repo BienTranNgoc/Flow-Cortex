@@ -37,6 +37,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.reviews-bar__write {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--target-min);
+}
+
 .reviews-bar__open {
   display: inline-flex;
   align-items: center;

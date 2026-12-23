@@ -339,6 +339,31 @@ describe('workflow reviews', () => {
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
+
+  it('emphasizes the write button when emphasizeWrite is set and opens directly into the form', async () => {
+    stubApi({
+      ...BASE,
+      [`GET ${REVIEWS}/summary`]: {
+        status: 200,
+        body: { average: 4.5, total: 2, distribution: { '5': 1, '4': 1 }, canReview: true },
+      },
+    });
+    renderRoute(
+      '/',
+      '/',
+      <WorkflowReviews
+        workflow={{ id: 'w1', visibility: 'public', owned: false } as WorkflowResponse}
+        emphasizeWrite
+      />,
+    );
+
+    const writeBtn = await screen.findByRole('button', { name: 'Write a review' });
+    expect(writeBtn).toHaveClass('cortex-btn--primary');
+
+    await userEvent.click(writeBtn);
+    const modal = await screen.findByRole('dialog', { name: 'Reviews' });
+    expect(await within(modal).findByRole('form', { name: 'Write a review' })).toBeInTheDocument();
+  });
 });
 
 describe('report a workflow', () => {
