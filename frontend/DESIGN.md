@@ -303,6 +303,7 @@ Personality: corporate, calm and exact. One curve, `ease-standard`, and three du
 
 - The chat page fills the window under the topbar: the list and the thread scroll on their own, the page does not, and no footer follows. The app menu starts as the rail on every chat page; opening it there does not change the stored choice.
 - The composer is one box: its border and `focus-ring` belong to the box, never to the text area inside it. An icon in a button keeps a gap from its label.
+
 ### Sections
 
 - Menu: the sidebar holds at most seven entries: Home, Explore, Chat, My space, Community, Settings and Docs. A new member page joins a section instead of adding an entry; every page keeps its own address, and the entry stays current on all addresses below its pages.
