@@ -191,7 +191,8 @@ class AssetLibrarySchemaIT extends AbstractPostgresBootTest {
     private static NewSpaceAsset row(UUID space, String source, String kind, long bytes, UUID runId) {
         UUID media = UUID.randomUUID();
         return new NewSpaceAsset(UUID.randomUUID(), space, UUID.randomUUID(), media, source, kind, "t", "t", 1,
-                "media", "k/" + media, "video/mp4", bytes, runId, null, null, null);
+                "media", "k/" + media, "video/mp4", bytes, runId, "run".equals(source) ? UUID.randomUUID() : null, null,
+                null);
     }
 
     private UUID insertAsset(String title) {

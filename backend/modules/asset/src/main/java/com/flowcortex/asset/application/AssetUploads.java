@@ -36,7 +36,6 @@ public class AssetUploads {
 
     private static final Logger LOG = LoggerFactory.getLogger(AssetUploads.class);
     private static final String SOURCE_LIBRARY = "library";
-    private static final String QUOTA_EXCEEDED = "asset.uploadQuotaExceeded";
     private static final long MEGABYTE = 1024L * 1024;
 
     /** The asset an upload is; {@code existed} when an earlier save made it. */
@@ -173,8 +172,8 @@ public class AssetUploads {
 
     private ConflictException quotaExceeded(long used) {
         long max = properties.uploadMaxBytesPerSpace();
-        return new ConflictException(new LocalizedMessage(QUOTA_EXCEEDED, Math.max(0, max - used) / MEGABYTE,
-                max / MEGABYTE), QUOTA_EXCEEDED);
+        return new ConflictException(new LocalizedMessage("asset.uploadQuotaExceeded",
+                Math.max(0, max - used) / MEGABYTE, max / MEGABYTE), "asset.uploadQuotaExceeded");
     }
 
     private static LocalizedStatusException storeUnavailable() {

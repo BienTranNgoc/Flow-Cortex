@@ -757,10 +757,11 @@ class MediaJobsImpl implements MediaJobs {
         }
         DocumentInspection.Verdict verdict = DocumentInspection.inspect(extension, content);
         if (verdict != DocumentInspection.Verdict.OK) {
-            String code = verdict == DocumentInspection.Verdict.PROTECTED_OR_OLD
-                    ? "upload.documentProtected" : "upload.documentMismatch";
+            String type = extension.toUpperCase(Locale.ROOT);
             throw refused(bucket, key, "not a " + extension + " (" + verdict + ")",
-                    new LocalizedMessage(code, extension.toUpperCase(Locale.ROOT)));
+                    verdict == DocumentInspection.Verdict.PROTECTED_OR_OLD
+                            ? new LocalizedMessage("upload.documentProtected", type)
+                            : new LocalizedMessage("upload.documentMismatch", type));
         }
     }
 
