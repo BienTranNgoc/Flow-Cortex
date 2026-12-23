@@ -1,0 +1,53 @@
+.fc-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-4);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  text-align: center;
+}
+
+.fc-state__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ink-3);
+}
+
+.fc-state__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fc-state__title {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fc-state__body {
+  margin-top: var(--sp-1);
+  color: var(--ink-2);
+}
+
+/* A failure is one line in the place of the content it replaces. */
+.fc-state--error {
+  flex-flow: row wrap;
+  padding: var(--sp-3) var(--sp-4);
+  border-color: var(--red);
+  background: var(--red-soft);
+  text-align: start;
+}
+
+.fc-state--error > .fc-state__text {
+  flex: 1 1 12rem;
+}
+
+.fc-state--error .fc-state__icon,
+.fc-state--error .fc-state__title {
+  color: var(--red);
+}

@@ -1,0 +1,68 @@
+/* In a layer so that a utility or a screen's own class can place the chip; see Button.css. */
+@layer components {
+  .fc-chip {
+    margin: 0;
+  }
+}
+
+.fc-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-h);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-full);
+  background: var(--btn-bg);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  line-height: var(--lh-md);
+  text-decoration: none;
+  opacity: 1;
+  cursor: pointer;
+  transform: none;
+  transition: none;
+}
+
+.fc-chip:hover {
+  background: var(--btn-bg-hover);
+  color: var(--ink);
+}
+
+.fc-chip[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.fc-chip:active {
+  background: var(--line-3);
+  color: var(--ink);
+}
+
+.fc-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.fc-chip:disabled {
+  border-color: var(--border-subtle);
+  background: var(--paper-3);
+  color: var(--ink-5);
+  cursor: not-allowed;
+}
+
+.fc-chip__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.fc-chip__count {
+  font-variant-numeric: tabular-nums;
+}

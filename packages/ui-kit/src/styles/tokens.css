@@ -164,6 +164,23 @@
   --text-body: var(--fs-md);
   --text-section: var(--fs-lg);
   --text-card-title: 1rem;
+
+  /* Shared components */
+  --red-foreground: #ffffff;
+  --red-hover: #8f1c3b;
+  --scrim: color-mix(in srgb, var(--shadow-color) 50%, transparent);
+  --control-h-sm: 2rem;
+  --fs-input: var(--fs-md);
+  --lh-xs: 1rem;
+  --lh-sm: 1.25rem;
+  --lh-md: 1.375rem;
+  --lh-base: 1.5rem;
+  --lh-lg: 1.625rem;
+  --lh-xl: 2rem;
+  --lh-2xl: 2.25rem;
+  --w-prose: 720px;
+  --w-form: 1040px;
+  --w-page: 1280px;
 }
 
 :root[data-theme='dark'] {
@@ -254,10 +271,17 @@
   --pill-error-bg: var(--red-soft);
 
   --connector: color-mix(in srgb, var(--ink-5) 35%, transparent);
+
+  /* Shared components */
+  --red-foreground: #2a0a10;
+  --red-hover: #ffbcbc;
 }
 
 @media (any-pointer: coarse), (max-width: 1023px) {
   :root {
     --control-h: var(--hit-min);
+    --control-h-sm: var(--hit-min);
+    /* Below 16px, iOS zooms in on a focused field. */
+    --fs-input: var(--fs-base);
   }
 }

@@ -57,10 +57,26 @@ const textPairs: [string, string][] = [
   ['tone-amber-text', 'tone-amber-bg'],
   ['green-bright', 'tone-green-bg'],
   ['tone-rose-text', 'tone-rose-bg'],
+  ...['paper', 'paper-2', 'paper-3', 'card-surface', 'btn-bg', 'btn-bg-hover', 'red-soft'].map(
+    (s): [string, string] => ['ink-2', s],
+  ),
+  ...['btn-bg-hover', 'line-3', 'red-soft'].map((s): [string, string] => ['ink', s]),
+  ['ink-3', 'card-surface'],
+  ['ink-5', 'input-bg'],
+  ['paper-2', 'ink'],
+  ['red-foreground', 'red'],
+  ['red-foreground', 'red-hover'],
 ];
 
 const borderPairs: [string, string][] = [
-  ...['input-bg', 'paper', 'paper-2', 'paper-3'].map((s): [string, string] => ['input-border', s]),
+  ...['input-bg', 'paper', 'paper-2', 'paper-3', 'card-surface', 'red-soft'].map(
+    (s): [string, string] => ['input-border', s],
+  ),
+  ...['paper', 'paper-3', 'card-surface', 'primary-soft', 'red-soft'].map(
+    (s): [string, string] => ['primary', s],
+  ),
+  ['input-border-hover', 'input-bg'],
+  ['red', 'input-bg'],
   ['edge', 'paper-2'],
   ['edge', 'paper-3'],
   ['green', 'paper-2'],

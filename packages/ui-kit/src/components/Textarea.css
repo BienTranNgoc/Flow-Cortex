@@ -1,0 +1,91 @@
+.fc-textarea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.fc-textarea__label {
+  color: var(--ink-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-md);
+}
+
+.fc-textarea__label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Doubled class: the member `.approval-panel textarea` is unlayered and would repaint it. */
+.fc-textarea__field.fc-textarea__field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--input-text);
+  font-family: inherit;
+  font-size: var(--fs-input);
+  line-height: var(--lh-base);
+  resize: vertical;
+}
+
+.fc-textarea__field.fc-textarea__field--grow {
+  field-sizing: content;
+  resize: none;
+}
+
+.fc-textarea__field::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.fc-textarea__field.fc-textarea__field:hover {
+  border-color: var(--input-border-hover);
+}
+
+.fc-textarea__field.fc-textarea__field:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.fc-textarea__field.fc-textarea__field[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.fc-textarea__field.fc-textarea__field:read-only {
+  background: var(--paper-3);
+}
+
+.fc-textarea__field.fc-textarea__field:disabled {
+  border-color: var(--border-subtle);
+  background: var(--paper-3);
+  color: var(--ink-5);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.fc-textarea__hint,
+.fc-textarea__error {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+.fc-textarea__hint {
+  color: var(--ink-3);
+}
+
+.fc-textarea__error {
+  color: var(--red);
+}

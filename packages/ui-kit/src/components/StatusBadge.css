@@ -1,0 +1,58 @@
+.fc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: var(--lh-xs);
+  white-space: nowrap;
+}
+
+.fc-badge--info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.fc-badge--warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.fc-badge--success {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.fc-badge--danger {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.fc-badge__mark {
+  display: inline-flex;
+  flex: none;
+}
+
+.fc-badge__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: currentcolor;
+  animation: fc-badge-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes fc-badge-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-badge__dot {
+    animation: none;
+  }
+}

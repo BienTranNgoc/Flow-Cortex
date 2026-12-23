@@ -1,0 +1,47 @@
+.fc-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.fc-skeleton--row {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.fc-skeleton--card {
+  gap: var(--sp-3);
+}
+
+.fc-skeleton__part {
+  border-radius: var(--radius-sm);
+  background: var(--paper-3);
+  animation: fc-skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+.fc-skeleton__part--media {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+}
+
+.fc-skeleton__part--title {
+  width: 60%;
+  height: 1.25rem;
+}
+
+.fc-skeleton__part--line {
+  width: 90%;
+  height: 0.875rem;
+}
+
+@keyframes fc-skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-skeleton__part {
+    animation: none;
+  }
+}

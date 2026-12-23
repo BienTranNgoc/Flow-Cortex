@@ -1,0 +1,224 @@
+/* In a layer, above the apps' reset, so that a utility or a screen's own class can place the
+   button. The rest is unlayered and beats both. */
+@layer components {
+  .fc-button {
+    margin: 0;
+  }
+}
+
+/* Doubled class: unlayered rules such as the admin `.auth-page button` and the member
+   `.error-view button` would otherwise repaint a button placed inside them. */
+.fc-button.fc-button {
+  --fc-button-bg: var(--btn-bg);
+  --fc-button-bg-hover: var(--btn-bg-hover);
+  --fc-button-bg-pressed: var(--line-3);
+  --fc-button-edge: var(--input-border);
+  --fc-button-ink: var(--ink);
+  --fc-control: var(--control-h);
+
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--fc-control);
+  padding: var(--sp-1) var(--sp-4);
+  border: 1px solid var(--fc-button-edge);
+  border-radius: var(--radius-md);
+  background: var(--fc-button-bg);
+  box-shadow: none;
+  color: var(--fc-button-ink);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: var(--lh-md);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 1;
+  cursor: pointer;
+  transform: none;
+  transition: transform var(--dur-standard) var(--ease-standard);
+}
+
+.fc-button.fc-button--sm {
+  --fc-control: var(--control-h-sm);
+
+  padding-inline: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+
+.fc-button.fc-button--lg {
+  --fc-control: var(--hit-min);
+}
+
+.fc-button.fc-button--block {
+  display: grid;
+  width: 100%;
+  white-space: normal;
+}
+
+.fc-button.fc-button--primary {
+  --fc-button-bg: var(--primary);
+  --fc-button-bg-hover: var(--primary-hover);
+  --fc-button-bg-pressed: color-mix(in srgb, var(--primary-hover) 85%, var(--ink));
+  --fc-button-edge: transparent;
+  --fc-button-ink: var(--primary-foreground);
+}
+
+.fc-button.fc-button--ghost {
+  --fc-button-bg: transparent;
+  --fc-button-edge: transparent;
+}
+
+.fc-button.fc-button--danger {
+  --fc-button-bg: var(--red);
+  --fc-button-bg-hover: var(--red-hover);
+  --fc-button-bg-pressed: color-mix(in srgb, var(--red-hover) 85%, var(--ink));
+  --fc-button-edge: transparent;
+  --fc-button-ink: var(--red-foreground);
+}
+
+.fc-button.fc-button:hover {
+  background: var(--fc-button-bg-hover);
+}
+
+.fc-button.fc-button:active {
+  background: var(--fc-button-bg-pressed);
+  transform: scale(0.98);
+  transition-duration: var(--dur-quick);
+}
+
+.fc-button.fc-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.fc-button.fc-button:disabled,
+.fc-button.fc-button[aria-disabled='true']:not([aria-busy='true']) {
+  border-color: var(--border-subtle);
+  background: var(--paper-3);
+  color: var(--ink-5);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.fc-button.fc-button[aria-busy='true'] {
+  background: var(--fc-button-bg);
+  cursor: progress;
+  transform: none;
+}
+
+/* The resting and the busy label share one cell, so the wider of the two sets the width. */
+.fc-button__layer {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.fc-button__layer--hidden {
+  visibility: hidden;
+}
+
+/* Transparent rather than hidden: the label stays the button's accessible name. */
+.fc-button__layer--faded {
+  opacity: 0;
+}
+
+.fc-button__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.fc-button__spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: var(--radius-full);
+  animation: fc-button-spin 0.8s linear infinite;
+}
+
+@keyframes fc-button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.fc-button.fc-icon-button {
+  position: relative;
+  flex: none;
+  width: var(--fc-control);
+  padding: 0;
+}
+
+.fc-button.fc-icon-button[aria-pressed='true'] {
+  --fc-button-bg: var(--primary-soft);
+  --fc-button-bg-hover: var(--primary-soft);
+  --fc-button-edge: var(--primary);
+  --fc-button-ink: var(--primary-ink);
+}
+
+.fc-icon-button::after {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  z-index: var(--z-popover);
+  display: none;
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper-2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: var(--lh-xs);
+  white-space: normal;
+  pointer-events: none;
+  content: attr(data-tooltip);
+}
+
+.fc-icon-button--tip-start::after {
+  left: 0;
+}
+
+.fc-icon-button--tip-center::after {
+  left: 50%;
+  translate: -50%;
+}
+
+.fc-icon-button--tip-end::after {
+  right: 0;
+}
+
+.fc-icon-button:focus-visible::after {
+  display: block;
+}
+
+@media (hover: hover) {
+  .fc-icon-button:hover::after {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-button.fc-button,
+  .fc-button.fc-button:active,
+  .fc-button__spinner {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+
+  .fc-button__spinner {
+    border-right-color: currentcolor;
+    opacity: 0.6;
+  }
+}

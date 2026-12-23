@@ -11,6 +11,7 @@
     "./styles/contrast-test-utils": "./src/styles/contrastTestUtils.ts"
   },
   "scripts": {
+    "gallery": "vite gallery --config vite.config.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

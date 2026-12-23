@@ -1,0 +1,98 @@
+.fc-tabs {
+  min-width: 0;
+}
+
+.fc-tabs__list {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.fc-tabs--line > .fc-tabs__list {
+  gap: var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fc-tabs--segment > .fc-tabs__list {
+  gap: 2px;
+  width: fit-content;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+}
+
+.fc-tabs__panel {
+  padding-top: var(--sp-4);
+}
+
+.fc-tabs__tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--control-h-sm);
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  line-height: var(--lh-md);
+  white-space: nowrap;
+  opacity: 1;
+  cursor: pointer;
+  transform: none;
+  transition: none;
+}
+
+.fc-tabs--line .fc-tabs__tab {
+  padding-inline: var(--sp-1);
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+
+.fc-tabs__tab:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.fc-tabs__tab:active {
+  background: var(--line-3);
+  color: var(--ink);
+}
+
+/* Inside the edge: the scrolling list clips what lies beyond it. */
+.fc-tabs__tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.fc-tabs__tab:disabled {
+  background: transparent;
+  color: var(--ink-5);
+  text-decoration: none;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fc-tabs--segment .fc-tabs__tab[aria-selected='true'] {
+  border-color: var(--input-border);
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.fc-tabs--line .fc-tabs__tab[aria-selected='true'] {
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.fc-tabs__count {
+  font-variant-numeric: tabular-nums;
+}

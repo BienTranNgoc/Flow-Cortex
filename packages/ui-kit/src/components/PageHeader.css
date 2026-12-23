@@ -1,0 +1,101 @@
+.fc-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-5);
+}
+
+.fc-page-header__text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.fc-page-header__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.fc-page-header__title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  line-height: var(--lh-xl);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Focus arrives here from code, only to move the reading position. */
+.fc-page-header__title:focus {
+  outline: none;
+}
+
+.fc-page-header__lede {
+  max-width: 60ch;
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-3);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+
+.fc-page-header__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-3);
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+}
+
+.fc-page-header--compact {
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.fc-page-header--compact .fc-page-header__title {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+}
+
+.fc-page-header--hero {
+  justify-content: center;
+  text-align: center;
+}
+
+.fc-page-header--hero .fc-page-header__heading {
+  justify-content: center;
+}
+
+.fc-page-header--hero .fc-page-header__title {
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-2xl);
+  text-wrap: balance;
+}
+
+.fc-page-header--hero .fc-page-header__lede {
+  margin-inline: auto;
+}
+
+@media (width >= 1024px) {
+  .fc-page-header--compact .fc-page-header__heading {
+    flex-wrap: nowrap;
+  }
+
+  .fc-page-header--compact .fc-page-header__title {
+    overflow: hidden;
+    font-size: var(--fs-xl);
+    line-height: var(--lh-xl);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fc-page-header--compact .fc-page-header__heading > .fc-page-header__group {
+    flex: none;
+  }
+}
