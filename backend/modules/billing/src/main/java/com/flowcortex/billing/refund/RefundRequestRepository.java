@@ -27,7 +27,7 @@ class RefundRequestRepository {
 
     private static final RowMapper<PaymentRow> PAYMENT = (rs, row) -> new PaymentRow(rs.getObject("id", UUID.class),
             rs.getString("kind"), rs.getString("item_ref"), rs.getLong("amount_vnd"), rs.getString("currency"),
-            rs.getString("status"), instant(rs, "succeeded_at"));
+            rs.getString("status"), instant(rs, "succeeded_at"), rs.getString("provider"));
 
     private static final RowMapper<RequestRow> REQUEST = (rs, row) -> new RequestRow(rs.getObject("id", UUID.class),
             rs.getString("code"), rs.getString("status"), rs.getString("reason"), instant(rs, "created_at"),
@@ -41,7 +41,7 @@ class RefundRequestRepository {
 
     /** The payment facts the verdict reads; {@code paidAt} is null until the money was collected. */
     record PaymentRow(UUID id, String kind, String itemRef, long amountVnd, String currency, String status,
-            Instant paidAt) {
+            Instant paidAt, String provider) {
     }
 
     record RequestRow(UUID id, String code, String status, String reason, Instant createdAt, Instant decidedAt,
@@ -54,7 +54,7 @@ class RefundRequestRepository {
 
     Optional<PaymentRow> findPayment(UUID member, UUID transactionId) {
         return jdbc.query("""
-                SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at FROM payment_transaction
+                SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at, provider FROM payment_transaction
                 WHERE id = :id AND user_id = :member
                 """, params(member, transactionId), PAYMENT).stream().findFirst();
     }
@@ -62,14 +62,14 @@ class RefundRequestRepository {
     /** The payment row locked until the surrounding transaction ends. */
     Optional<PaymentRow> lockPayment(UUID member, UUID transactionId) {
         return jdbc.query("""
-                SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at FROM payment_transaction
+                SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at, provider FROM payment_transaction
                 WHERE id = :id AND user_id = :member FOR UPDATE
                 """, params(member, transactionId), PAYMENT).stream().findFirst();
     }
 
     /** The member's newest plan purchase whose money was collected, newest paid time first. */
     Optional<PaymentRow> latestPlanPurchase(UUID member) {
-        return jdbc.query("SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at"
+        return jdbc.query("SELECT id, kind, item_ref, amount_vnd, currency, status, succeeded_at, provider"
                 + " FROM payment_transaction WHERE user_id = :member AND kind = 'plan_purchase' AND status IN "
                 + COLLECTED + " ORDER BY succeeded_at DESC NULLS LAST, created_at DESC, id DESC LIMIT 1",
                 new MapSqlParameterSource("member", member), PAYMENT).stream().findFirst();

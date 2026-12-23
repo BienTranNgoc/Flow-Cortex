@@ -89,22 +89,22 @@ public class WorkflowSharingService {
 
     /**
      * Moves the workflow to {@code target}: {@code unlisted} mints a key unless an unexpired one exists,
-     * {@code private} and {@code public} clear the key and every grant. {@code expiresAt} is valid only with
-     * {@code unlisted} and must be an ISO-8601 instant in the future.
+     * {@code private} and {@code public} clear the key and every grant. An expiry instant is valid only with
+     * {@code unlisted} and must be in the future; a live key keeps its expiry when the request does not mention one.
      */
     @Transactional
     public ShareSettingsView setVisibility(Caller caller, UUID workflowId, WorkflowVisibility target,
-            String expiresAtText, ShareOrigin origin) {
+            ShareExpiry expiry, ShareOrigin origin) {
         Objects.requireNonNull(target, "target");
         Workflow workflow = arbiter.lockForWrite(caller, workflowId);
         Instant now = clock.instant();
-        Instant expiresAt = parseExpiry(expiresAtText);
+        Instant expiresAt = parseExpiry(expiry.text());
         requireValidExpiry(target, expiresAt, now);
         WorkflowVisibility from = workflow.getVisibility();
 
         if (target == WorkflowVisibility.UNLISTED) {
             if (from == WorkflowVisibility.UNLISTED && keyIsLive(workflow, now)) {
-                workflow.keepKey(expiresAt != null ? expiresAt : workflow.getUnlistedKeyExpiresAt());
+                workflow.keepKey(expiry.mentioned() ? expiresAt : workflow.getUnlistedKeyExpiresAt());
             } else {
                 workflow.makeUnlisted(ShareKeys.mint(), now, expiresAt);
             }

@@ -146,7 +146,8 @@
       "system": "System",
       "ai": "AI",
       "payment": "Payments",
-      "moderation": "Moderation"
+      "moderation": "Moderation",
+      "chat": "Chat"
     },
     "features": {
       "user": {
@@ -180,11 +181,15 @@
         "model": "AI models"
       },
       "payment": {
-        "setting": "Payment settings"
+        "setting": "Payment settings",
+        "review": "Payments to check"
       },
       "moderation": {
         "report": "Workflow reports",
         "content": "Workflow content"
+      },
+      "chat": {
+        "conversation": "Member conversations"
       }
     },
     "actions": {
@@ -197,7 +202,8 @@
           "suspend": "Suspend accounts",
           "delete": "Delete accounts",
           "export": "Export accounts",
-          "view_pii": "Reveal member contact details"
+          "view_pii": "Reveal member contact details",
+          "adjust_credit": "Add or remove credit"
         }
       },
       "workflow": {
@@ -279,6 +285,9 @@
         "setting": {
           "view": "View payment settings",
           "update": "Change payment settings"
+        },
+        "review": {
+          "view": "View payments to check"
         }
       },
       "moderation": {
@@ -288,6 +297,11 @@
         },
         "content": {
           "hide": "Hide or remove workflows"
+        }
+      },
+      "chat": {
+        "conversation": {
+          "view": "Read member conversations"
         }
       }
     }

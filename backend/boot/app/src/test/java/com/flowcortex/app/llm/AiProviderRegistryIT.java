@@ -297,10 +297,12 @@ class AiProviderRegistryIT extends AbstractPostgresBootTest {
                 .orElseThrow();
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
         ((List<Map<String, Object>>) image.get("providers")).forEach(view -> byKey.put((String) view.get("key"), view));
-        assertThat(byKey).containsOnlyKeys("fal", "gemini-image", "ideogram");
+        assertThat(byKey).containsOnlyKeys("fal", "gemini-image", "ideogram", "selfhost-image");
         assertThat(byKey.get("fal")).containsEntry("configured", false).containsEntry("missingSettings", List.of("FAL_KEY"));
         assertThat(byKey.get("ideogram")).containsEntry("configured", false)
                 .containsEntry("missingSettings", List.of("IDEOGRAM_API_KEY"));
+        assertThat(byKey.get("selfhost-image")).containsEntry("configured", false)
+                .containsEntry("missingSettings", List.of("SELFHOST_IMAGE_BASE_URL"));
         assertThat(byKey.get("gemini-image")).containsEntry("configured", true);
         assertThat(byKey.values()).allSatisfy(view -> assertThat(view).containsEntry("liveCheckable", false));
     }

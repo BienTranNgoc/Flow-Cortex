@@ -25,7 +25,7 @@ interface Pair {
 function DiffResult({ diff }: Readonly<{ diff: WorkflowVersionDiffResponse }>) {
   const { t } = useTranslation();
   const labelId = useId();
-  const nothing = !diff.name.changed && diff.steps.length === 0;
+  const nothing = !diff.name.changed && !diff.inputFormChanged && diff.steps.length === 0;
   return (
     <div className="wf-versions__diff">
       {diff.skeleton && (
@@ -41,7 +41,8 @@ function DiffResult({ diff }: Readonly<{ diff: WorkflowVersionDiffResponse }>) {
           })}
         </p>
       )}
-      {nothing && <p>{t('versions.diff.noChanges')}</p>}
+      {diff.inputFormChanged && <p>{t('versions.diff.inputFormChanged')}</p>}
+      {nothing &&<p>{t('versions.diff.noChanges')}</p>}
       {diff.steps.length > 0 && (
         // A table wider than the dialog scrolls inside this region, so it takes focus for the keyboard.
         <div className="wf-versions__scroll" tabIndex={0} role="region" aria-labelledby={labelId}>

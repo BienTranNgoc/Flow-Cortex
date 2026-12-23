@@ -11,6 +11,7 @@ import {
   getWorkflowGraph,
   getWorkflowReadiness,
   reorderWorkflowSteps,
+  setWorkflowInputForm,
   unwrap,
   updateStep,
   updateWorkflow,
@@ -21,6 +22,7 @@ import type {
   UpdateStepRequest,
   UpdateWorkflowRequest,
   WorkflowEstimate,
+  WorkflowInputField,
   WorkflowVersionDiffResponse,
 } from '@flow-cortex/api-client';
 
@@ -128,6 +130,11 @@ export function builderCreateWorkflow(body: CreateWorkflowRequest) {
 
 export function builderUpdateWorkflow(id: string, body: UpdateWorkflowRequest) {
   return unwrap(updateWorkflow(id, body, authHeaders()));
+}
+
+/** Replaces the workflow's input form; an empty list removes it. */
+export function builderSetInputForm(id: string, fields: WorkflowInputField[]) {
+  return unwrap(setWorkflowInputForm(id, { fields }, authHeaders()));
 }
 
 export function builderDeleteWorkflow(id: string) {

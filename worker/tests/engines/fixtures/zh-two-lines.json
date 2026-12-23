@@ -1,0 +1,8 @@
+{
+  "source": "One gemini-3.8-flash-tts request (voice Kore) voicing both lines joined by <long pause>; each line cut out and placed on a 12 s silent track. Spans measured with ffmpeg silencedetect=noise=-40dB:d=0.3.",
+  "durationMs": 12000,
+  "lines": [
+    {"startMs": 500, "endMs": 3503, "zh": "这个雪糕真好吃，你也尝一口吧。"},
+    {"startMs": 5000, "endMs": 7556, "zh": "不行，我们今天已经吃了太多了。"}
+  ]
+}

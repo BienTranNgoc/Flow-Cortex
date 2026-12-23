@@ -22,6 +22,8 @@ import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
 import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { isHiddenAdVideoWorkflow } from './ad-video/adVideoSchemas';
+import { CardCover, CardSample } from './showcase/CardShowcase';
+import { useShowcases } from './showcase/useShowcase';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
@@ -120,6 +122,7 @@ export function WorkflowsListPage() {
     previousSavedCount.current = savedCount;
   }, [savedOnly, savedCount]);
 
+  const showcases = useShowcases((visible ?? []).map((workflow) => workflow.id));
   const total = visible?.length ?? 0;
   const showLoading =
     workflowsQuery.isLoading || (capabilitiesQuery.isPending && !workflowsQuery.isError);
@@ -339,19 +342,15 @@ export function WorkflowsListPage() {
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
                 const href = workflowHref(workflow);
-                const cover = coverForWorkflow(workflow);
+                const showcase = showcases.get(workflow.id ?? '');
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
-                    {cover && (
-                      <div className="wf-list__grid-cover" aria-hidden="true">
-                        <img
-                          src={cover.src}
-                          alt=""
-                          className="wf-list__grid-cover-img"
-                          loading="lazy"
-                        />
-                      </div>
-                    )}
+                    <CardCover
+                      showcase={showcase}
+                      fallback={coverForWorkflow(workflow)?.src}
+                      className="wf-list__grid-cover"
+                      imageClassName="wf-list__grid-cover-img"
+                    />
                     <div className="wf-list__name">
                       <span className="wf-list__icon" aria-hidden="true">
                         <WorkflowIcon icon={iconForWorkflow(label)} size={18} />
@@ -374,6 +373,7 @@ export function WorkflowsListPage() {
                         />
                       )}
                     </div>
+                    <CardSample showcase={showcase} />
                     <dl className="wf-list__grid-meta">
                       <div>
                         <dt>{t('workflow.list.column.steps')}</dt>

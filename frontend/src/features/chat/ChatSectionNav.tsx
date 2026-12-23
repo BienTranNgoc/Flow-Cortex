@@ -15,6 +15,9 @@ export function ChatSectionNav() {
       <NavLink to="/chat/memory" end>
         {t('chat.list.memory')}
       </NavLink>
+      <NavLink to="/chat/profile" end>
+        {t('chat.list.profile')}
+      </NavLink>
     </nav>
   );
 }

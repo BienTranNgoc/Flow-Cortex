@@ -48,6 +48,43 @@ function renderRun(steps: RunStepResponse[], extra: Partial<Parameters<typeof Pi
   return onSelect;
 }
 
+describe('Pipeline step result line', () => {
+  const meta = (type: string, output: string) => {
+    renderRun([step({ type, status: 'completed', output })]);
+    return document.querySelector('.pipeline-meta')?.textContent;
+  };
+
+  it.each([
+    ['{"channel":"email","sent":true,"file":"a.pdf"}', 'Sent to your confirmed email address.'],
+    [
+      '{"channel":"email","sent":false,"alreadySent":true}',
+      'An earlier try of this step already sent the message, so nothing was sent again.',
+    ],
+    ['{"channel":"pager","sent":true}', ''],
+  ])('says what the delivery %s did, never its raw fields', (output, expected) => {
+    expect(meta('email.deliver', output)).toBe(expected);
+  });
+
+  it('says it in Vietnamese', async () => {
+    await i18n.changeLanguage('vi');
+    try {
+      expect(meta('email.deliver', '{"channel":"email","sent":true}')).toBe(
+        viWorkflow.delivery.sent.email,
+      );
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('shows no raw field of a chart', () => {
+    expect(meta('table.chart', '{"chart":{"type":"bar"},"rows":[],"total":3}')).toBe('');
+  });
+
+  it('still shows the first field of any other report', () => {
+    expect(meta('render_video', '{"resolution":"720p"}')).toBe('Resolution: 720p');
+  });
+});
+
 describe('Pipeline step credits', () => {
   const credited = (overrides: Partial<RunStepResponse>) =>
     step({ type: 'llm.text', status: 'completed', ...overrides });

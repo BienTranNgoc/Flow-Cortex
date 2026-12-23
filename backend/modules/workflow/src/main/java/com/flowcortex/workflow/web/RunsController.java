@@ -192,8 +192,9 @@ class RunsController {
         UUID currentUserId = currentUserResolver.require(jwt);
         Integer from = request == null ? null : request.fromStepOrder();
         boolean acknowledged = request != null && Boolean.TRUE.equals(request.acknowledgeCost());
+        boolean repeat = request != null && Boolean.TRUE.equals(request.acknowledgeRepeat());
         return ResponseEntity.ok(RunResponse.from(
-                runResumption.retryRun(currentUserId, id, from, acknowledged), creditAccounts, stepCredits));
+                runResumption.retryRun(currentUserId, id, from, acknowledged, repeat), creditAccounts, stepCredits));
     }
 
     /** The run's inputs in start order, each with a time-limited URL; 404 if the run is not the caller's. */

@@ -87,8 +87,23 @@ public record MediaProperties(
             @NotNull Duration urlTtl,
             @NotNull @Valid ContentCheck contentCheck) {
 
+        /** The kind of a file in {@link #DOCUMENT_MIME_TYPES}. */
+        static final String DOCUMENT = "document";
+        /** A document is held in memory while it is read, so its cap is fixed rather than configured. */
+        static final long DOCUMENT_MAX_BYTES = 20L * 1024 * 1024;
+        /** The documents a run may start with; no other purpose and no media capability takes them. */
+        static final Map<String, String> DOCUMENT_MIME_TYPES = documentMimeTypes();
+
         /** Insertion order is the order formats are listed to the member. */
         private static final Map<String, String> CANONICAL_MIME_TYPES = canonicalMimeTypes();
+
+        private static Map<String, String> documentMimeTypes() {
+            Map<String, String> types = new LinkedHashMap<>();
+            types.put("pdf", "application/pdf");
+            types.put("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+            types.put("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            return Collections.unmodifiableMap(types);
+        }
 
         private static Map<String, String> canonicalMimeTypes() {
             Map<String, String> types = new LinkedHashMap<>();
@@ -145,8 +160,11 @@ public record MediaProperties(
             return List.copyOf(productImageExtensions);
         }
 
-        /** The kind of a canonical MIME type: its prefix before {@code /}, or {@code binary}. */
+        /** The kind of a canonical MIME type: {@code document}, its prefix before {@code /}, or {@code binary}. */
         public static String kindOf(String mimeType) {
+            if (DOCUMENT_MIME_TYPES.containsValue(mimeType)) {
+                return DOCUMENT;
+            }
             int separator = mimeType == null ? -1 : mimeType.indexOf('/');
             return separator > 0 ? mimeType.substring(0, separator) : "binary";
         }

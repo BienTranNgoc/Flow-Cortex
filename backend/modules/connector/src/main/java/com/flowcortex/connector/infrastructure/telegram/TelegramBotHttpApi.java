@@ -2,11 +2,15 @@ package com.flowcortex.connector.infrastructure.telegram;
 
 import com.flowcortex.connector.api.ConnectorException;
 import com.flowcortex.connector.api.ConnectorException.Reason;
+import com.flowcortex.connector.api.TelegramMedia;
 import com.flowcortex.connector.application.telegram.TelegramBotApi;
 import com.flowcortex.connector.application.telegram.TelegramProperties;
 import com.flowcortex.connector.infrastructure.OutboundHttp;
+import java.io.ByteArrayOutputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -21,6 +25,8 @@ class TelegramBotHttpApi implements TelegramBotApi {
 
     private static final String CONNECTOR = "telegram";
     private static final String UPDATES_QUERY = "?limit=100&timeout=0";
+    /** The timeout covers sending the body too, and a file takes longer than a text. */
+    private static final int UPLOAD_TIMEOUT_FACTOR = 4;
 
     private final OutboundHttp http;
     private final TelegramProperties properties;
@@ -47,6 +53,32 @@ class TelegramBotHttpApi implements TelegramBotApi {
                 Map.of("Content-Type", "application/json", "Accept", "application/json"),
                 json.writeValueAsBytes(body), properties.sendTimeout());
         return reply(http.execute(CONNECTOR, request));
+    }
+
+    @Override
+    public Reply upload(String token, String method, Map<String, Object> fields, String fileField,
+            TelegramMedia.Upload file) {
+        String boundary = "nodi-" + UUID.randomUUID();
+        OutboundHttp.Request request = new OutboundHttp.Request(HttpMethod.POST, uri(token, method, ""),
+                Map.of("Content-Type", "multipart/form-data; boundary=" + boundary, "Accept", "application/json"),
+                multipart(boundary, fields, fileField, file),
+                properties.sendTimeout().multipliedBy(UPLOAD_TIMEOUT_FACTOR));
+        return reply(http.execute(CONNECTOR, request));
+    }
+
+    private static byte[] multipart(String boundary, Map<String, Object> fields, String fileField,
+            TelegramMedia.Upload file) {
+        ByteArrayOutputStream body = new ByteArrayOutputStream(file.bytes().length + 4096);
+        fields.forEach((name, value) -> body.writeBytes(("--" + boundary
+                + "\r\nContent-Disposition: form-data; name=\"" + name
+                + "\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + value + "\r\n")
+                .getBytes(StandardCharsets.UTF_8)));
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + fileField
+                + "\"; filename=\"" + file.fileName().replaceAll("[\"\\\\\\p{Cntrl}]", "_") + "\"\r\nContent-Type: "
+                + file.mime().replaceAll("\\p{Cntrl}", "") + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(file.bytes());
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return body.toByteArray();
     }
 
     private Reply lookup(String token, String method, String query) {

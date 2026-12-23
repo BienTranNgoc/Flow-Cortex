@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useSaveUi } from '../features/auth/useAccountPreferences';
+import { SaleStrip } from '../features/billing/SaleStrip';
 import { AccountPreferencesSync } from './AccountPreferencesSync';
 import { Footer } from './Footer';
 import { NetworkStatus } from './NetworkStatus.tsx';
@@ -77,6 +78,7 @@ export function Layout() {
         onDrawerOpenChange={setDrawerOpen}
       />
       <div className="app-column">
+        <SaleStrip />
         <Topbar
           showMenuButton={!isDesktop}
           drawerOpen={drawerOpen}

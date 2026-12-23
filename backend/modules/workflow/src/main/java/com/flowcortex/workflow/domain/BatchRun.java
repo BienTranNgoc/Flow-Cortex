@@ -48,6 +48,10 @@ public class BatchRun {
     @Column(name = "acknowledge_cost", nullable = false, updatable = false)
     private boolean acknowledgeCost;
 
+    /** Whether each row's input is a JSON object of answers to the workflow's input form, not a plain text. */
+    @Column(name = "form_input", nullable = false, updatable = false)
+    private boolean formInput;
+
     @Column(name = "status", nullable = false, updatable = false)
     private String status;
 
@@ -62,6 +66,10 @@ public class BatchRun {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    /** When the member agreed that a retry batch sends again what its parent's runs sent; {@code null} for never. */
+    @Column(name = "repeat_confirmed_at", updatable = false)
+    private Instant repeatConfirmedAt;
 
     @Column(name = "finished_at", updatable = false)
     private Instant finishedAt;
@@ -88,6 +96,16 @@ public class BatchRun {
         this.createdAt = createdAt;
     }
 
+    /** Stores the member's agreement on a batch that is not stored yet; {@code null} records none. */
+    public BatchRun withRepeatConfirmedAt(Instant confirmedAt) {
+        this.repeatConfirmedAt = confirmedAt;
+        return this;
+    }
+
+    public Instant getRepeatConfirmedAt() {
+        return repeatConfirmedAt;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -110,6 +128,15 @@ public class BatchRun {
 
     public short getConcurrency() {
         return concurrency;
+    }
+
+    public BatchRun withFormInput(boolean formInput) {
+        this.formInput = formInput;
+        return this;
+    }
+
+    public boolean isFormInput() {
+        return formInput;
     }
 
     public boolean isAcknowledgeCost() {

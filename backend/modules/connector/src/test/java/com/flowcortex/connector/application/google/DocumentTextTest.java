@@ -357,6 +357,23 @@ class DocumentTextTest {
     }
 
     @Test
+    void aDocxWithoutParagraphsStillReadsTheClock() throws IOException {
+        SteppingClock clock = new SteppingClock(Duration.ofSeconds(3));
+
+        DriveFileText result = new DocumentText(clock).fromBytes(docx(document("<w:r/>".repeat(10_000))), DOCX);
+
+        assertThat(result.warning()).isEqualTo("unreadable");
+        assertThat(clock.calls()).isEqualTo(8);
+    }
+
+    @Test
+    void aDocxNestedWithoutEndIsUnreadable() throws IOException {
+        String nested = "<w:r>".repeat(2_000) + "</w:r>".repeat(2_000);
+
+        assertThat(plain.fromBytes(docx(document(nested + paragraph("x"))), DOCX).warning()).isEqualTo("unreadable");
+    }
+
+    @Test
     void aTextFileIsDecodedAsUtf8() {
         DriveFileText result = plain.fromBytes("Kinh nghiệm 5 năm".getBytes(StandardCharsets.UTF_8),
                 "text/plain; charset=utf-8");

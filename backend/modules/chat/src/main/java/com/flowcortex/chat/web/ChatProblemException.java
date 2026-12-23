@@ -38,6 +38,12 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.memory.factNotFound"));
     }
 
+    /** 404 {@code chat-memory-version-not-found}: the fact or its version is missing, or is another member's. */
+    public static ChatProblemException memoryVersionNotFound() {
+        return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-memory-version-not-found",
+                new LocalizedMessage("chat.memory.versionNotFound"));
+    }
+
     public static ChatProblemException folderNotFound() {
         return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-folder-not-found",
                 new LocalizedMessage("chat.folder.notFound"));
@@ -60,9 +66,33 @@ public class ChatProblemException extends RuntimeException {
                 new LocalizedMessage("chat.message.notFound"));
     }
 
+    /** 409 {@code chat-message-not-rateable}: not an assistant answer, not finished, or replaced by an edit. */
+    public static ChatProblemException messageNotRateable() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-message-not-rateable",
+                new LocalizedMessage("chat.message.notRateable"));
+    }
+
+    /** 409 {@code chat-message-not-editable}: not a member message, or already replaced by an edit. */
+    public static ChatProblemException messageNotEditable() {
+        return new ChatProblemException(HttpStatus.CONFLICT, "chat-message-not-editable",
+                new LocalizedMessage("chat.message.notEditable"));
+    }
+
     public static ChatProblemException disabled() {
         return new ChatProblemException(HttpStatus.SERVICE_UNAVAILABLE, "chat-disabled",
                 new LocalizedMessage("chat.disabled"));
+    }
+
+    /** 503 {@code chat-log-disabled}: the server does not let admins read member conversations. */
+    public static ChatProblemException logDisabled() {
+        return new ChatProblemException(HttpStatus.SERVICE_UNAVAILABLE, "chat-log-disabled",
+                new LocalizedMessage("chat.log.disabled"));
+    }
+
+    /** 404 {@code chat-log-read-ended}: no open read by this admin; reading on needs a new reason. */
+    public static ChatProblemException logReadEnded() {
+        return new ChatProblemException(HttpStatus.NOT_FOUND, "chat-log-read-ended",
+                new LocalizedMessage("chat.log.readEnded"));
     }
 
     public static ChatProblemException turnInProgress() {

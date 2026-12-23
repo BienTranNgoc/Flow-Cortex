@@ -18,6 +18,7 @@ const CHECK: WorkflowResponse = {
   forkCount: 0,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 
@@ -32,6 +33,7 @@ const AD_VIDEO: WorkflowResponse = {
   forkCount: 0,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 
@@ -46,6 +48,7 @@ const DOUYIN: WorkflowResponse = {
   forkCount: 0,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [
     { id: 's1', stepOrder: 1, name: 'echo_input', type: 'echo', mode: 'inline' },
     { id: 's2', stepOrder: 2, name: 'approval_checkpoint', type: 'APPROVAL_CHECKPOINT', mode: 'inline' },
@@ -63,6 +66,7 @@ const ECHO: WorkflowResponse = {
   forkCount: 0,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 's3', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
 
@@ -77,6 +81,7 @@ const FAIL: WorkflowResponse = {
   forkCount: 0,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 's4', stepOrder: 1, name: 'throw', type: 'fail', mode: 'inline' }],
 };
 
@@ -92,6 +97,7 @@ const PUBLISHED_BY_ME: WorkflowResponse = {
   forkCount: 2,
   bookmarked: false,
   startInput: 'text',
+  inputFields: [],
   steps: [],
 };
 

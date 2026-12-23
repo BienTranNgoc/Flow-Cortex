@@ -41,4 +41,10 @@ public record LlmChatRequest(String model, String systemInstruction, List<LlmTur
             double temperature, int maxOutputTokens, String language) {
         this(model, systemInstruction, turns, tools, temperature, maxOutputTokens, language, null);
     }
+
+    /** The same round asked of another model. */
+    public LlmChatRequest withModel(String other) {
+        return new LlmChatRequest(other, systemInstruction, turns, tools, temperature, maxOutputTokens, language,
+                thinkingBudget);
+    }
 }

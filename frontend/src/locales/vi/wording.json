@@ -1,0 +1,67 @@
+{
+  "problem": {
+    "length": "Cụm tiếng Trung cần từ 2 đến 12 ký tự, cách nói tiếng Việt tối đa 40 ký tự.",
+    "notAllowed": "Đây có vẻ là giá, con số hoặc tên riêng. Những thứ này thay đổi theo từng video nên không lưu được.",
+    "full": "Bộ nhớ đã đầy (200). Hãy xoá bớt một mục để thêm mục khác.",
+    "conflict": "Cụm này đã có một cách nói khác được ghi nhớ.",
+    "failed": "Chưa lưu được. Chưa có gì được ghi nhớ.",
+    "undoFailed": "Chưa hoàn tác được. Lựa chọn của bạn vẫn giữ nguyên."
+  },
+  "said": {
+    "remembered": "Đã ghi nhớ. Sẽ dùng cho các video bạn bắt đầu từ bây giờ.",
+    "replaced": "Đã thay. Sẽ dùng cho các video bạn bắt đầu từ bây giờ.",
+    "declined": "Được rồi, chúng tôi sẽ không gợi ý cụm này nữa.",
+    "undone": "Đã hoàn tác. Bộ nhớ của bạn không thay đổi.",
+    "deleted": "Đã xoá."
+  },
+  "action": {
+    "remember": "Ghi nhớ",
+    "replace": "Thay",
+    "decline": "Không ghi nhớ",
+    "keep": "Giữ cách cũ",
+    "undo": "Hoàn tác",
+    "saving": "Đang lưu…",
+    "tryAgain": "Thử lại",
+    "openMemory": "Mở Bộ nhớ cách nói",
+    "addYourself": "Tự thêm"
+  },
+  "card": {
+    "region": "Cách nói từ phần bạn đã sửa",
+    "title": "Ghi nhớ cho các video sau?",
+    "current": "Đang ghi nhớ:",
+    "looking": "Đang tìm cách nói đáng ghi nhớ…",
+    "failed": "Lần này chưa gợi ý được cách nói nào. Video của bạn không bị ảnh hưởng.",
+    "none": "Không tìm thấy cách nói dùng lại được trong phần bạn đã sửa.",
+    "note": "Chỉ lưu cụm ngắn này. Chỉ mình bạn thấy."
+  },
+  "review": {
+    "used": "Từ bộ nhớ của bạn:",
+    "unused": "Chưa dùng ở câu này:",
+    "countOne": "1 câu dùng cách nói của bạn.",
+    "countOther": "{{count}} câu dùng cách nói của bạn.",
+    "newTab": "trong tab mới"
+  },
+  "page": {
+    "title": "Bộ nhớ cách nói",
+    "lede": "Được dùng khi cụm tiếng Trung đó xuất hiện trong các video sau. Chỉ mình bạn thấy danh sách này.",
+    "loading": "Đang tải các cách nói…",
+    "loadFailed": "Không tải được các cách nói.",
+    "add": "Thêm cách nói",
+    "zh": "Cụm tiếng Trung",
+    "vi": "Cách nói của bạn",
+    "hint": "Đừng lưu giá, tên sản phẩm hoặc ưu đãi.",
+    "save": "Lưu",
+    "cancel": "Huỷ",
+    "saved": "Ngày lưu",
+    "delete": "Xoá",
+    "deleteFailed": "Chưa xoá được cách nói này. Hãy thử lại.",
+    "remembered": "Cách nói đã ghi nhớ",
+    "empty": "Chưa ghi nhớ gì. Hãy sửa một câu, duyệt video rồi chọn Ghi nhớ.",
+    "declined": "Không gợi ý nữa"
+  },
+  "deleteDialog": {
+    "title": "Xoá cách nói này?",
+    "text": "Các video bạn đã làm sẽ không thay đổi.",
+    "busy": "Đang xoá…"
+  }
+}

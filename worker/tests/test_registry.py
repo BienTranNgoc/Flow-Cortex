@@ -84,7 +84,12 @@ def test_no_accepted_list_loads_every_row_that_is_not_opt_in() -> None:
 
 
 def test_the_capabilities_that_need_a_dedicated_image_are_opt_in() -> None:
-    assert set(registry.OPT_IN_CAPABILITIES) == {"preview_video", "clean_overlay"}
+    assert set(registry.OPT_IN_CAPABILITIES) == {
+        "preview_video",
+        "clean_overlay",
+        "transcribe",
+        "compose_sales_dub",
+    }
     assert set(registry.HANDLER_MODULES) >= registry.OPT_IN_CAPABILITIES
 
 
@@ -157,6 +162,22 @@ def test_an_audio_only_worker_loads_just_its_handler() -> None:
     handlers = registry.load_handlers(frozenset({"separate_audio"}))
 
     assert set(handlers) == {"separate_audio"}
+
+
+def test_the_audio_worker_loads_its_three_capabilities_without_the_speech_libraries() -> None:
+    check = (
+        "import sys\n"
+        "from flowcortex_worker.handlers import registry\n"
+        "wanted = frozenset({'separate_audio', 'transcribe', 'compose_sales_dub'})\n"
+        "assert set(registry.load_handlers(wanted)) == wanted\n"
+        "heavy = [m for m in ('numpy', 'torch', 'faster_whisper', 'ctranslate2')"
+        " if m in sys.modules]\n"
+        "sys.exit(f'imported {heavy}' if heavy else 0)\n"
+    )
+
+    completed = subprocess.run([sys.executable, "-c", check], capture_output=True, text=True)
+
+    assert completed.returncode == 0, completed.stderr
 
 
 ASSEMBLY = ("concat_audio", "timeline_audio", "segment_dub", "compose_dub", "concat_video")

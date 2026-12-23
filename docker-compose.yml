@@ -288,7 +288,7 @@ services:
       JAVA_TOOL_OPTIONS: >-
         -Dhttp.proxyHost=egress-proxy -Dhttp.proxyPort=4750
         -Dhttps.proxyHost=egress-proxy -Dhttps.proxyPort=4750
-        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts
+        -Dhttp.nonProxyHosts=localhost|127.*|[::1]|postgres|rabbitmq|minio|mailpit|otel-collector|egress-proxy|backend|frontend|admin|ollama|tts|image-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowcortex
       SPRING_DATASOURCE_USERNAME: flowcortex
@@ -297,6 +297,11 @@ services:
       FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT: ${FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT:?Set FLOWCORTEX_CONNECTORS_ENCRYPTION_CURRENT (see .env.example)}
       FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1: ${FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1:?Set FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1 (see .env.example)}
       FLOWCORTEX_CONNECTORS_TELEGRAM_ENABLED: ${FLOWCORTEX_CONNECTORS_TELEGRAM_ENABLED:-false}
+      FLOWCORTEX_CONNECTORS_SLACK_ENABLED: ${FLOWCORTEX_CONNECTORS_SLACK_ENABLED:-false}
+      FLOWCORTEX_WORKFLOW_DELIVERY_TELEGRAM_ENABLED: ${FLOWCORTEX_WORKFLOW_DELIVERY_TELEGRAM_ENABLED:-false}
+      FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_ENABLED: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_ENABLED:-false}
+      FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_DAILY_LIMIT: ${FLOWCORTEX_WORKFLOW_DELIVERY_EMAIL_DAILY_LIMIT:-20}
+      FLOWCORTEX_WORKFLOW_DELIVERY_SLACK_ENABLED: ${FLOWCORTEX_WORKFLOW_DELIVERY_SLACK_ENABLED:-false}
       FLOWCORTEX_CONNECTORS_GOOGLE_ENABLED: ${FLOWCORTEX_CONNECTORS_GOOGLE_ENABLED:-false}
       GOOGLE_CONNECTOR_CLIENT_ID: ${GOOGLE_CONNECTOR_CLIENT_ID:-}
       GOOGLE_CONNECTOR_CLIENT_SECRET: ${GOOGLE_CONNECTOR_CLIENT_SECRET:-}
@@ -336,9 +341,9 @@ services:
       # Media-engine kill switch and limits, like the workflow switch above:
       #   FLOWCORTEX_MEDIA_ENABLED=false docker compose up -d backend
       FLOWCORTEX_MEDIA_ENABLED: ${FLOWCORTEX_MEDIA_ENABLED:-true}
-      # Vietnamese dubbing: off by default, and available only with a Gemini key as well.
+      # Vietnamese dubbing: off by default; its voice needs a Gemini key or the local TTS service as well.
       FLOWCORTEX_DUB_ENABLED: ${FLOWCORTEX_DUB_ENABLED:-false}
-      # One Gemini client and key serve dubbing and the Help Center assistant; empty fails both.
+      # Used only by the calls that name a Gemini model; no text call does by default.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
       JSEARCH_API_KEY: ${JSEARCH_API_KEY:-}
@@ -355,10 +360,14 @@ services:
       ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.ap-southeast.bytepluses.com/api/v3}
       ARK_STRICT_SCHEMA_MODELS: ${ARK_STRICT_SCHEMA_MODELS:-}
       LLM_COOLDOWN_ENABLED: ${LLM_COOLDOWN_ENABLED:-true}
-      # Ollama for slot calls (a model id starting ollama/): off while the base URL is empty. The slot variables
-      # below have no value here: one set in .env reaches the backend, one left unset leaves the yml default.
+      # The Ollama server every text call runs on by default; off while empty, so a host opts in by setting it with
+      # the local-llm profile, as .env.example does. CONTEXT_LENGTH is the server's own window (the ollama service
+      # reads the same variable). The model variables below have no value here: one set in .env reaches the
+      # backend, one left unset leaves the application.yml default, the local model.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
       OLLAMA_TEXT_TIMEOUT:
+      FLOWCORTEX_LLM_TEXT_DEFAULT_MODEL:
       # The embedding model for CV job recommendations (ollama/<tag> embeds on Ollama), its call timeout, and the
       # job-feed sync's embed budget and strong-match threshold; unset leaves the yml defaults.
       FLOWCORTEX_EMBEDDING_MODEL:
@@ -367,6 +376,10 @@ services:
       FLOWCORTEX_CVCHECK_SEMANTIC_THRESHOLD:
       # The local TTS service (profile local-tts) for the dub-speech slot (a model id starting tts/): off while
       # the base URL is empty. The dub voice and speech-slot variables have no value here either.
+      # The self-hosted image server (profile local-image, or a Colab tunnel) for the image.gen step: off while
+      # the base URL is empty.
+      SELFHOST_IMAGE_BASE_URL: ${SELFHOST_IMAGE_BASE_URL:-}
+      SELFHOST_IMAGE_TIMEOUT:
       TTS_BASE_URL: ${TTS_BASE_URL:-}
       TTS_TIMEOUT:
       TTS_MAX_CHARS_PER_REQUEST:
@@ -376,8 +389,12 @@ services:
       FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:
       FLOWCORTEX_DUB_TRANSLATE_MODELS:
       FLOWCORTEX_DUB_TRANSLATE_CALL_TIMEOUT:
+      FLOWCORTEX_DUB_AUDIENCE_MODELS:
+      FLOWCORTEX_DUB_AUDIENCE_CALL_TIMEOUT:
+      FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:
       FLOWCORTEX_SUPPORT_ASSISTANT_CALL_TIMEOUT:
       GEMINI_ANSWER_TIMEOUT:
+      FLOWCORTEX_IMAGE_INSPECTION_MODELS:
       FLOWCORTEX_CV_CHECK_MODELS:
       FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:
       FLOWCORTEX_CV_RANK_MODEL:
@@ -429,7 +446,6 @@ services:
       FLOWCORTEX_SUPPORT_ENABLED: ${FLOWCORTEX_SUPPORT_ENABLED:-false}
       FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED: ${FLOWCORTEX_SUPPORT_ASSISTANT_ENABLED:-false}
       FLOWCORTEX_SUPPORT_CONTACT_EMAIL: ${FLOWCORTEX_SUPPORT_CONTACT_EMAIL:-}
-      FLOWCORTEX_SUPPORT_ASSISTANT_MODEL: ${FLOWCORTEX_SUPPORT_ASSISTANT_MODEL:-gemini-3.5-flash-lite,gemini-3.8-flash}
       FLOWCORTEX_SUPPORT_HASH_SECRET: ${FLOWCORTEX_SUPPORT_HASH_SECRET:-dev-only-support-hash-secret-change-me-0123456789}
       FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET: ${FLOWCORTEX_WORKFLOW_SHARE_HASH_SECRET:-dev-only-workflow-share-hash-secret-change-me-0123456789}
       FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_CAPACITY: ${FLOWCORTEX_WORKFLOW_SHARE_RATE_LIMIT_CAPACITY:-30}
@@ -444,13 +460,13 @@ services:
       FLOWCORTEX_SUPPORT_SLA_NEW_WARN_HOURS: ${FLOWCORTEX_SUPPORT_SLA_NEW_WARN_HOURS:-20}
       FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_DAYS: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_DAYS:-3}
       FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_WARN_DAYS: ${FLOWCORTEX_SUPPORT_SLA_IN_PROGRESS_WARN_DAYS:-2}
-      # Main chat switch and limits (see .env.example); the language model key is GEMINI_API_KEY above.
+      # Main chat switch and limits (see .env.example); the model has no value here, like the ones above.
       FLOWCORTEX_CHAT_ENABLED: ${FLOWCORTEX_CHAT_ENABLED:-false}
-      FLOWCORTEX_CHAT_MODEL: ${FLOWCORTEX_CHAT_MODEL:-gemini-3.5-flash}
+      FLOWCORTEX_CHAT_MODEL:
       FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA: ${FLOWCORTEX_CHAT_MEMBER_DAILY_QUOTA:-100}
       FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA: ${FLOWCORTEX_CHAT_GLOBAL_DAILY_QUOTA:-5000}
       FLOWCORTEX_CHAT_PER_MINUTE: ${FLOWCORTEX_CHAT_PER_MINUTE:-10}
-      FLOWCORTEX_CHAT_TURN_TIMEOUT: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:-90s}
+      FLOWCORTEX_CHAT_TURN_TIMEOUT: ${FLOWCORTEX_CHAT_TURN_TIMEOUT:-300s}
       FLOWCORTEX_CHAT_SWEEP_GRACE: ${FLOWCORTEX_CHAT_SWEEP_GRACE:-30s}
       FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS: ${FLOWCORTEX_CHAT_MAX_TOOL_ROUNDS:-4}
       FLOWCORTEX_CHAT_TURN_THREADS: ${FLOWCORTEX_CHAT_TURN_THREADS:-8}
@@ -460,11 +476,12 @@ services:
       FLOWCORTEX_CHAT_MAX_FOLDERS: ${FLOWCORTEX_CHAT_MAX_FOLDERS:-100}
       FLOWCORTEX_CHAT_MEMORY_ENABLED: ${FLOWCORTEX_CHAT_MEMORY_ENABLED:-false}
       FLOWCORTEX_CHAT_MEMORY_DEBOUNCE: ${FLOWCORTEX_CHAT_MEMORY_DEBOUNCE:-5m}
-      FLOWCORTEX_CHAT_MEMORY_LEASE: ${FLOWCORTEX_CHAT_MEMORY_LEASE:-5m}
+      FLOWCORTEX_CHAT_MEMORY_LEASE: ${FLOWCORTEX_CHAT_MEMORY_LEASE:-10m}
       FLOWCORTEX_CHAT_MEMORY_POLL: ${FLOWCORTEX_CHAT_MEMORY_POLL:-30s}
       FLOWCORTEX_CHAT_MEMORY_WORKERS: ${FLOWCORTEX_CHAT_MEMORY_WORKERS:-2}
       FLOWCORTEX_CHAT_MEMORY_MAX_FACTS: ${FLOWCORTEX_CHAT_MEMORY_MAX_FACTS:-100}
       FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN: ${FLOWCORTEX_CHAT_MEMORY_FACTS_PER_TURN:-50}
+      FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED: ${FLOWCORTEX_CHAT_ADMIN_LOG_ENABLED:-false}
       FLOWCORTEX_MAIL_FROM: ${FLOWCORTEX_MAIL_FROM:-no-reply@flow-cortex.dev}
       FLOWCORTEX_MAIL_FROM_NAME: ${FLOWCORTEX_MAIL_FROM_NAME:-Nodi}
       FLOWCORTEX_MAIL_LINK_SECRET: ${FLOWCORTEX_MAIL_LINK_SECRET:-}
@@ -489,6 +506,8 @@ services:
       FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CONCAT_VIDEO:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CAPTION_BURN:-15m}
       FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_CLEAN_OVERLAY:-10m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_TRANSCRIBE:-5m}
+      FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB: ${FLOWCORTEX_MEDIA_MAX_RUNTIME_COMPOSE_SALES_DUB:-10m}
       FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT: ${FLOWCORTEX_MEDIA_CONSUMER_TIMEOUT:-20m}
       FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME: ${FLOWCORTEX_MEDIA_PROVIDER_MAX_RUNTIME:-2m}
       FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT: ${FLOWCORTEX_MEDIA_PROVIDER_QUEUE_TIMEOUT:-5m}
@@ -544,6 +563,7 @@ services:
       FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED: ${FLOWCORTEX_WORKFLOW_SCHEDULES_ENABLED:-false}
       FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED: ${FLOWCORTEX_WORKFLOW_RUN_INSIGHT_ENABLED:-false}
       FLOWCORTEX_CREDITS_ENABLED: ${FLOWCORTEX_CREDITS_ENABLED:-true}
+      FLOWCORTEX_CREDITS_ADJUSTMENT_LIMIT: ${FLOWCORTEX_CREDITS_ADJUSTMENT_LIMIT:-10000}
       FLOWCORTEX_BILLING_REGION_GATE_MODE: ${FLOWCORTEX_BILLING_REGION_GATE_MODE:-shadow}
       FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INTERVAL:-PT24H}
       FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY: ${FLOWCORTEX_BILLING_REGION_GATE_REFRESH_INITIAL_DELAY:-PT10M}
@@ -560,6 +580,12 @@ services:
       FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_ENABLED:-true}
       FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_FAILURE_THRESHOLD:-5}
       FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION: ${FLOWCORTEX_BILLING_MOMO_CIRCUIT_OPEN_DURATION:-PT30S}
+      # Top-up, and the gateway that pays with no real money (dev, test or staging profile only).
+      FLOWCORTEX_BILLING_CHECKOUT_ENABLED: ${FLOWCORTEX_BILLING_CHECKOUT_ENABLED:-false}
+      FLOWCORTEX_BILLING_CHECKOUT_ORDER_TTL: ${FLOWCORTEX_BILLING_CHECKOUT_ORDER_TTL:-PT15M}
+      FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED: ${FLOWCORTEX_BILLING_TEST_GATEWAY_ENABLED:-false}
+      FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED: ${FLOWCORTEX_BILLING_VIETQR_SIMULATION_ENABLED:-false}
+      FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME: ${FLOWCORTEX_BILLING_VIETQR_ORDER_LIFETIME:-PT15M}
       # Phone codes land in the sms_outbox table (admin console); phone verification refuses to
       # start without a sender. Quotas and retention as in .env.example.
       FLOWCORTEX_SMS_SENDER: ${FLOWCORTEX_SMS_SENDER:-outbox}
@@ -587,6 +613,12 @@ services:
       FLOWCORTEX_SMS_OUTBOX_RETENTION: ${FLOWCORTEX_SMS_OUTBOX_RETENTION:-7d}
       # Personal spaces: off makes the session space answer 503; spaces are still provisioned.
       FLOWCORTEX_SPACES_ENABLED: ${FLOWCORTEX_SPACES_ENABLED:-true}
+      # Community: off makes the member page, follow, block and feed routes answer 503.
+      FLOWCORTEX_COMMUNITY_ENABLED: ${FLOWCORTEX_COMMUNITY_ENABLED:-false}
+      FLOWCORTEX_COMMUNITY_FOLLOWS_PER_HOUR: ${FLOWCORTEX_COMMUNITY_FOLLOWS_PER_HOUR:-30}
+      FLOWCORTEX_COMMUNITY_VISITOR_READS_PER_MINUTE: ${FLOWCORTEX_COMMUNITY_VISITOR_READS_PER_MINUTE:-120}
+      FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR: ${FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR:-10}
+      FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR: ${FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR:-60}
       # Member Trash: off makes its routes answer 503 and the sweep and reminder jobs do nothing; recording still works.
       FLOWCORTEX_TRASH_ENABLED: ${FLOWCORTEX_TRASH_ENABLED:-false}
       # Member onboarding journey: off hides it and makes progress writes answer 409.
@@ -708,11 +740,11 @@ services:
       FETCH_UPSTREAM_ROTATES: ${FETCH_UPSTREAM_ROTATES:-false}
       OTEL_SERVICE_NAME: fetch-worker
 
-  # Audio pool: consumes media.audio.jobs (separate_audio) on the audio-runtime image
-  # (torch, demucs, models baked in), so a separation never waits behind a probe and
-  # the heavy image is not pulled by the other media services. One job per container;
-  # the pool size is the replica count. No WORKER_ID: each replica reports its own
-  # container hostname.
+  # Audio pool: consumes media.audio.jobs (separate_audio, transcribe, compose_sales_dub) on
+  # the audio-runtime image (torch, demucs, faster-whisper, models baked in), so a separation
+  # never waits behind a probe and the heavy image is not pulled by the other media services.
+  # One job per container; the pool size is the replica count. No WORKER_ID: each replica
+  # reports its own container hostname.
   audio-worker:
     <<: *media-worker
     build:
@@ -722,7 +754,7 @@ services:
     environment:
       <<: *media-worker-env
       MEDIA_QUEUE: media.audio.jobs
-      WORKER_CAPABILITIES: separate_audio
+      WORKER_CAPABILITIES: separate_audio,transcribe,compose_sales_dub
       OTEL_SERVICE_NAME: audio-worker
     deploy:
       replicas: ${MEDIA_AUDIO_WORKERS:-1}
@@ -876,20 +908,48 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # Optional local LLM for script and storyboard copy; see .env.example. Off unless the
-  # local-llm profile is named. No host port: workers reach it on the internal network.
+  # The local model server behind every text call, and optionally script and storyboard copy. Runs only with
+  # the local-llm profile, which .env.example turns on. No host port: the backend and the workers reach it on
+  # the internal network; the default network is its way out to download models. On an NVIDIA GPU add
+  # compose.gpu.yaml. Keep the image at 0.40.25 or later: older servers refuse the default model, or ignore
+  # the JSON schema or the token cap of a call made without thinking.
   ollama:
-    image: ollama/ollama:0.23.0
+    image: ollama/ollama:0.40.25
     profiles: [local-llm]
     networks: [default, internal]
+    environment:
+      # The default text and embedding models, downloaded at the first start (about 5 GB). A model already on
+      # the volume is left as it is, so a later start works offline.
+      LOCAL_MODELS: qwen3.5:4b bge-m3
+      # The window of every request, prompt and answer together; the backend refuses a prompt that may not fit
+      # it. Unset, Ollama picks 4096 on a small GPU. Memory grows with it.
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
+      # The text model and the embedding model stay loaded side by side, for good: a reload can take 50 s.
+      OLLAMA_MAX_LOADED_MODELS: '2'
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
+    # Serves, and beside it pulls what is missing. The shell passes a stop on to the server, and ends with it.
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        ollama serve &
+        server=$$!
+        trap 'kill -TERM "$$server"; wait "$$server"; exit' TERM INT
+        (
+          until ollama list >/dev/null 2>&1; do sleep 1; done
+          for model in $$LOCAL_MODELS; do
+            until ollama show "$$model" >/dev/null 2>&1 || ollama pull "$$model"; do sleep 30; done
+          done
+        ) &
+        wait "$$server"
     volumes:
       - ollama_data:/root/.ollama
+    # Healthy once the server answers and holds every default model, so `up --wait` waits for the download.
     healthcheck:
-      test: ['CMD', 'ollama', 'list']
+      test: ['CMD-SHELL', 'for model in $$LOCAL_MODELS; do ollama show "$$model" >/dev/null || exit 1; done']
       interval: 15s
       timeout: 10s
       retries: 5
-      start_period: 20s
+      start_period: 60m
     restart: unless-stopped
 
   # Optional local Vietnamese TTS (VieNeu-TTS v3 Turbo, Apache-2.0); see .env.example. Off unless the
@@ -910,6 +970,25 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    restart: unless-stopped
+
+  # Optional self-hosted image server in fixture mode (deterministic stripes, CPU, no model); see .env.example.
+  # Off unless the local-image profile is named. Real FLUX.1-schnell runs on a GPU host through
+  # infra/image-server/colab.ipynb, not here. No host port: the backend reaches it on the internal network.
+  image-server:
+    build:
+      context: ./infra/image-server
+    image: flow-cortex-image-server:local
+    profiles: [local-image]
+    networks: [internal]
+    environment:
+      IMAGE_SERVER_MODE: fixture
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
 networks:

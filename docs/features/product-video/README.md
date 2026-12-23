@@ -26,7 +26,7 @@ Khung xem trước 9:16 hiển thị toàn bộ ảnh sản phẩm đầu tiên.
 
 - Khi bấm **Tạo video**, giao diện gọi `POST /api/v1/ad-videos/input-checks` sau khi tải ảnh lên. Backend xác minh quyền truy cập ảnh và phát hiện các tệp cùng dữ liệu, kể cả khi chúng thuộc hai vai trò khác nhau. API tạo lượt chạy kiểm tra lại dữ liệu dùng cho bản sao của lượt chạy.
 - Khi Admin bật `image.inspect`, AI xem ảnh theo vai trò và đối chiếu thông tin sản phẩm hoặc bối cảnh. Cảnh báo mở dialog Nodi, cho phép quay về ảnh hoặc **Vẫn tiếp tục**. Nếu AI chưa kiểm tra được, thành viên có thể **Thử lại**. Lỗi tệp phải được sửa trước khi tạo. Bước kiểm tra không tạo lượt chạy hoặc trừ tín dụng tạo video. [Ca kiểm thử](testing.md#pv-input-01)
-- Migration `V2026.12.21.201` bật `image.inspect` trên cả cơ sở dữ liệu mới và cơ sở dữ liệu đã áp dụng `V2026.12.21.200`. Sau đó, quản trị viên có thể tắt trong AI Catalog và kiểm tra tệp vẫn hoạt động. LLM slot `image-inspection` dùng model Gemini và cần `GEMINI_API_KEY` để kiểm tra bằng AI.
+- Migration `V2026.12.21.201` bật `image.inspect` trên cả cơ sở dữ liệu mới và cơ sở dữ liệu đã áp dụng `V2026.12.21.200`. Sau đó, quản trị viên có thể tắt trong AI Catalog và kiểm tra tệp vẫn hoạt động. LLM slot `image-inspection` mặc định dùng model Ollama cục bộ, không cần khóa; đổi model bằng `FLOWCORTEX_IMAGE_INSPECTION_MODELS`. Mỗi yêu cầu có 16 giây cho AI, nên máy chạy model chỉ bằng CPU có thể trả "chưa kiểm tra được".
 
 ## Chặn khu vực và giới hạn lượt chạy clip
 

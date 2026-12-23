@@ -4,7 +4,7 @@
   position: fixed;
   right: max(16px, env(safe-area-inset-right, 0px));
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
-  z-index: 900;
+  z-index: var(--z-launcher);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +101,7 @@
   position: fixed;
   right: max(20px, env(safe-area-inset-right, 0px));
   bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 68px);
-  z-index: 1000;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   width: 400px;

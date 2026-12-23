@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.connector.api.ConnectorException;
 import com.flowcortex.connector.api.ConnectorException.Reason;
+import com.flowcortex.connector.api.TelegramMedia;
 import com.flowcortex.connector.application.telegram.TelegramBotApi.Reply;
 import com.flowcortex.connector.application.telegram.TelegramProperties;
 import com.flowcortex.connector.infrastructure.OutboundHttp;
@@ -109,6 +110,27 @@ class TelegramBotHttpApiTest {
         Reply serverErr = api.send("1:tok", "sendMessage", Map.of());
         assertThat(serverErr.ok()).isFalse();
         assertThat(serverErr.errorCode()).isEqualTo(503);
+    }
+
+    @Test
+    void uploadSendsTheFieldsAndTheFileAsOneMultipartBody() {
+        when(http.execute(eq("telegram"), any())).thenReturn(new OutboundHttp.Response(200, "application/json",
+                "{\"ok\":true,\"result\":{\"message_id\":5}}", false, null));
+
+        Reply reply = api.upload("1:tok", "sendDocument", Map.of("caption", "Báo cáo"), "document",
+                new TelegramMedia.Upload("a\"\r\nX: y.csv", "text/csv", "1,2".getBytes(StandardCharsets.UTF_8)));
+
+        ArgumentCaptor<OutboundHttp.Request> captor = ArgumentCaptor.forClass(OutboundHttp.Request.class);
+        verify(http).execute(eq("telegram"), captor.capture());
+        String type = captor.getValue().headers().get("Content-Type");
+        String boundary = type.substring(type.indexOf('=') + 1);
+        assertThat(new String(captor.getValue().body(), StandardCharsets.UTF_8)).isEqualTo("--" + boundary
+                + "\r\nContent-Disposition: form-data; name=\"caption\"\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"
+                + "Báo cáo\r\n--" + boundary
+                + "\r\nContent-Disposition: form-data; name=\"document\"; filename=\"a___X: y.csv\"\r\n"
+                + "Content-Type: text/csv\r\n\r\n1,2\r\n--" + boundary + "--\r\n");
+        assertThat(captor.getValue().readTimeout()).isEqualTo(Duration.ofSeconds(60));
+        assertThat(reply.ok()).isTrue();
     }
 
     @Test

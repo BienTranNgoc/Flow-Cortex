@@ -39,6 +39,7 @@ export function BatchSlot({ workflow, adVideo }: Readonly<BatchSlotProps>) {
       <BatchStartDialog
         open={open}
         workflowId={workflowId}
+        fields={workflow.inputFields}
         onClose={() => setOpen(false)}
         onUnavailable={() => setUnavailable(true)}
       />

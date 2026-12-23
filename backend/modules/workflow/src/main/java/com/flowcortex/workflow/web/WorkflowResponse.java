@@ -18,7 +18,8 @@ import java.util.UUID;
  * times it was forked and {@code forkedFromId} the workflow it was forked from. {@code startInput} names the start
  * form the workflow needs. {@code generateInsight} is the owner's switch for a model-written reading of a table result.
  * {@code bookmarked} is whether the viewer saved it; it is filled on the member list, the detail read and the saved
- * list, and false on every other answer.
+ * list, and false on every other answer. {@code inputFields} is the form a run is started with, sent as the start's
+ * {@code values}; when it is empty the workflow takes what {@code startInput} names.
  */
 record WorkflowResponse(
         UUID id, String name, WorkflowVisibility visibility, Instant createdAt, Instant updatedAt,
@@ -28,11 +29,12 @@ record WorkflowResponse(
         @Schema(nullable = true) UUID publishedVersionId, @Schema(nullable = true) Integer servedVersion,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean allowFork,
         @Schema(requiredMode = RequiredMode.REQUIRED) int forkCount, @Schema(nullable = true) UUID forkedFromId,
-        @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "upload", "text"})
+        @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"link", "image", "document", "upload", "text"})
         String startInput,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean generateInsight,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean owned,
-        @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean bookmarked,
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<InputFieldBody> inputFields) {
 
     /** {@code owned} is true only when {@code viewerId} is the workflow owner; an admin is no exception. */
     static WorkflowResponse from(WorkflowView view, WorkflowCostEstimator costs, UUID viewerId) {
@@ -40,6 +42,7 @@ record WorkflowResponse(
                 view.steps().stream().map(WorkflowStepResponse::from).toList(),
                 view.estimatedCredits(costs), view.available(), view.status(), view.publishedVersionId(),
                 view.servedVersion(), view.allowFork(), view.forkCount(), view.forkedFromId(), view.startInput(),
-                view.generateInsight(), view.ownerId().equals(viewerId), view.bookmarked());
+                view.generateInsight(), view.ownerId().equals(viewerId), view.bookmarked(),
+                view.inputFields().stream().map(InputFieldBody::from).toList());
     }
 }

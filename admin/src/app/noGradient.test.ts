@@ -8,6 +8,7 @@ const roots = ['src/'];
 
 const SHADOW_TOKEN = /^var\(--admin-(?:shadow(?:-[a-z0-9-]+)?|focus-ring)\)$/;
 const FORBIDDEN_TOKEN = /gradient|glow|aurora|glass|^cta-|violet|indigo/;
+const TONE_TOKEN = /^tone-/;
 const INLINE_STYLE_VALUE = /gradient\(|blur\(|backdrop/;
 
 type Source = { file: string; text: string };
@@ -126,8 +127,12 @@ describe('no-gradient guard', () => {
   });
 
   it('names no gradient, glow, aurora, glass, cta, violet or indigo token', () => {
-    const tokens = readFileSync(join(appRoot, 'src/styles/tokens.css'), 'utf8');
-    const offenders = tokenNames(tokens).filter((name) => FORBIDDEN_TOKEN.test(name));
+    const tokens =
+      readFileSync(join(appRoot, 'src/styles/tokens.css'), 'utf8') +
+      readFileSync(resolve(appRoot, '../packages/ui-kit/src/styles/tokens.css'), 'utf8');
+    const offenders = tokenNames(tokens).filter(
+      (name) => !TONE_TOKEN.test(name) && FORBIDDEN_TOKEN.test(name),
+    );
     expect(offenders).toEqual([]);
   });
 });

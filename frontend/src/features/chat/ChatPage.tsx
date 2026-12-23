@@ -1,6 +1,8 @@
+import { useAuthToken } from '@flow-cortex/api-client';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
+import { accountIdOf } from '../../lib/tokenAccount';
 import './chat.css';
 import { ChatSidebar } from './ChatSidebar';
 import { useFolders } from './history/useChatHistory';
@@ -11,6 +13,8 @@ import { useConversation, useConversationList } from './useConversations';
 export function ChatPage() {
   const { t } = useTranslation();
   const { conversationId } = useParams();
+  // Another account on this tab starts with fresh panes, not with the text and queue they hold in memory.
+  const account = accountIdOf(useAuthToken());
   // The same cache entry as the sidebar's Recent list, so reading the switch costs no request.
   const recent = useConversationList();
   const { data: conversation } = useConversation(conversationId);
@@ -68,13 +72,13 @@ export function ChatPage() {
               )}
             </header>
             <ThreadPane
-              key={conversationId}
+              key={`${account}:${conversationId}`}
               conversationId={conversationId}
               chatEnabled={chatEnabled}
             />
           </>
         ) : (
-          <NewThreadPane chatEnabled={chatEnabled} />
+          <NewThreadPane key={account} chatEnabled={chatEnabled} />
         )}
       </section>
     </div>

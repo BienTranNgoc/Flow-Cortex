@@ -6,48 +6,50 @@
    `cortex-header__*` from the member SPA). No class here relies on a hard-coded
    color — every value is a token reference. */
 
-html {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-3) var(--admin-paper);
-}
+@layer base {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-3) var(--admin-paper);
+  }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-html,
-body,
-#root {
-  margin: 0;
-  min-height: 100%;
-  width: 100%;
-}
+  html,
+  body,
+  #root {
+    margin: 0;
+    min-height: 100%;
+    width: 100%;
+  }
 
-body {
-  font-family: var(--admin-font-sans);
-  color: var(--admin-ink);
-  background: var(--admin-paper);
-  overflow-x: hidden;
-  transition:
-    color var(--dur-standard) var(--ease-standard),
-    background-color var(--dur-standard) var(--ease-standard);
-}
+  body {
+    font-family: var(--admin-font-sans);
+    color: var(--admin-ink);
+    background: var(--admin-paper);
+    overflow-x: hidden;
+    transition:
+      color var(--dur-standard) var(--ease-standard),
+      background-color var(--dur-standard) var(--ease-standard);
+  }
 
-a {
-  color: var(--admin-primary);
-}
+  a {
+    color: var(--admin-primary);
+  }
 
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--admin-primary);
-  outline-offset: 2px;
-}
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--admin-primary);
+    outline-offset: 2px;
+  }
 
-::placeholder {
-  color: var(--admin-input-placeholder);
-  opacity: 1;
+  ::placeholder {
+    color: var(--admin-input-placeholder);
+    opacity: 1;
+  }
 }
 
 /* ===== SHELL ============================================================= */
@@ -73,7 +75,7 @@ a:focus-visible {
   grid-area: header;
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: var(--z-header);
   height: var(--admin-topbar-h);
   border-bottom: 1px solid var(--admin-border-subtle);
   background: var(--admin-paper-2);
@@ -210,7 +212,7 @@ a:focus-visible {
 
 .cortex-admin-user-menu__panel {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-popover);
   top: calc(100% + 0.55rem);
   right: 0;
   width: min(20rem, calc(100vw - 1.5rem));
@@ -744,7 +746,7 @@ a:focus-visible {
 /* ===== SIDEBAR COLLAPSED (icon-only) ==================================== */
 
 .cortex-admin-nav--collapsed {
-  z-index: 110;
+  z-index: var(--z-sidebar);
 }
 
 .cortex-admin-nav--collapsed .cortex-admin-nav__groups {
@@ -819,7 +821,7 @@ a:focus-visible {
   position: fixed;
   left: calc(var(--admin-sidebar-w) + 0.5rem);
   top: 0;
-  z-index: 30;
+  z-index: var(--z-popover);
   display: block;
   padding: 0.4rem 0.7rem;
   border-radius: var(--radius-sm);

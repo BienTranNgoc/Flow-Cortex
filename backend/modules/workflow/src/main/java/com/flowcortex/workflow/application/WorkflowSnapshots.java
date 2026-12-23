@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import java.util.ArrayList;
@@ -17,8 +18,12 @@ import java.util.UUID;
  * Builds, compares and reads the JSON snapshot a workflow version stores:
  * {@code {name, steps:[{id, stepOrder, name, type, config, inputRef}]}}, every key always written (null, never
  * omitted), steps in order, {@code config} embedded as parsed JSON. The database backfill writes the same shape.
+ * {@code inputForm} is the one optional key, written only for a workflow with an input form, so the snapshots taken
+ * before forms existed still equal the definitions they were taken from.
  */
 public final class WorkflowSnapshots {
+
+    private static final String INPUT_FORM = "inputForm";
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
@@ -49,7 +54,20 @@ public final class WorkflowSnapshots {
                     node.set("config", parseConfig(step.getConfig()));
                     node.put("inputRef", step.getInputRef());
                 });
+        if (workflow.getInputForm() != null) {
+            snapshot.set(INPUT_FORM, parse(workflow.getInputForm()));
+        }
         return snapshot;
+    }
+
+    /** The fields of the input form the snapshot holds; empty when it has none. */
+    static List<InputField> inputFieldsOf(JsonNode snapshot) {
+        return InputForm.read(snapshot.get(INPUT_FORM));
+    }
+
+    /** Whether two snapshots hold the same input form. */
+    static boolean sameInputForm(JsonNode a, JsonNode b) {
+        return sameDefinition(a.get(INPUT_FORM), b.get(INPUT_FORM));
     }
 
     /** Reads a stored snapshot; a row that is not JSON is corrupt data, never a caller mistake. */

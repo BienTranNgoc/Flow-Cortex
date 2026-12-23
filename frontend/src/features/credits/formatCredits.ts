@@ -9,6 +9,11 @@ export function formatCredits(amount: number, locale: Locale): string {
   return formatNumber(amount, locale);
 }
 
+/** What an entry did to the balance: "+1,000" or "-30". */
+export function formatSignedCredits(amount: number, locale: Locale): string {
+  return formatNumber(amount, locale, { signDisplay: 'exceptZero' });
+}
+
 function formatTruncated(abs: number, scale: number, locale: Locale): string {
   const truncated = Math.floor(abs / (scale / 100)) / 100;
   return new Intl.NumberFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {

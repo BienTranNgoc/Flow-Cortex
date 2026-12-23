@@ -2,12 +2,13 @@ package com.flowcortex.shared.web;
 
 import java.util.List;
 
-/** Hides bearer-style path segments (share keys, email-link tokens) from log lines and telemetry. */
+/** Hides bearer-style path segments (share keys, email-link tokens, passport codes) from log lines and telemetry. */
 public final class LoggedPaths {
 
     static final String REDACTED = "[redacted]";
 
-    private static final List<String> SECRET_PREFIXES = List.of("/api/v1/workflows/by-key/", "/api/v1/email-links/");
+    private static final List<String> SECRET_PREFIXES = List.of("/api/v1/workflows/by-key/", "/api/v1/email-links/",
+            "/api/v1/passports/");
     private static final List<String> SCHEMES = List.of("http://", "https://");
 
     private LoggedPaths() {

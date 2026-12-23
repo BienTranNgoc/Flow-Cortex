@@ -17,7 +17,7 @@ export interface ConnectorCard {
   readonly key: string;
   readonly label: string;
   readonly state: CardState;
-  /** Google email, Telegram bot username; null for Custom API, coming soon and an unconnected card. */
+  /** Google email, Telegram bot username, the member's name for a Slack webhook; null for Custom API, coming soon and an unconnected card. */
   readonly account: string | null;
   /** How many of the member's connections belong to this card. */
   readonly count: number;

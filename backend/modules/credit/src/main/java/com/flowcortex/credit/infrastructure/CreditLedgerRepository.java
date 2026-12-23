@@ -57,6 +57,26 @@ public interface CreditLedgerRepository extends JpaRepository<CreditLedgerEntry,
     int grant(@Param("id") UUID id, @Param("userId") UUID userId, @Param("amount") long amount,
             @Param("now") Instant now);
 
+    /**
+     * The one top-up of a payment, creating the wallet if needed; {@code 1} when added, {@code 0} when that
+     * payment was already credited.
+     */
+    @Modifying
+    @Query(value = "WITH bought AS (INSERT INTO credit_ledger "
+            + "(id, user_id, kind, amount, source_kind, source_id, created_at) "
+            + "VALUES (:id, :userId, 'topup', :amount, 'payment', :paymentId, :now) "
+            + "ON CONFLICT (source_id) WHERE kind = 'topup' DO NOTHING RETURNING user_id, amount) "
+            + "INSERT INTO credit_wallet (user_id, balance) SELECT user_id, amount FROM bought "
+            + "ON CONFLICT (user_id) DO UPDATE SET balance = credit_wallet.balance + EXCLUDED.balance",
+            nativeQuery = true)
+    int topup(@Param("id") UUID id, @Param("userId") UUID userId, @Param("paymentId") UUID paymentId,
+            @Param("amount") long amount, @Param("now") Instant now);
+
+    /** The credits the payment added to this member's wallet; empty when it added none to it. */
+    @Query(value = "SELECT amount FROM credit_ledger "
+            + "WHERE kind = 'topup' AND source_id = :paymentId AND user_id = :userId", nativeQuery = true)
+    Optional<Long> findTopupAmount(@Param("userId") UUID userId, @Param("paymentId") UUID paymentId);
+
     Optional<CreditLedgerEntry> findByRunStepIdAndAttemptAndKind(UUID runStepId, short attempt, String kind);
 
     @Query("SELECT COALESCE(SUM(CASE WHEN e.kind = 'debit' THEN e.amount ELSE -e.amount END), 0) "

@@ -54,7 +54,10 @@ public interface BatchRunService {
      * Starts a new batch of the finished batch's failed rows. A row whose run was re-opened and has since
      * completed or been cancelled is counted as such and left out.
      * @throws com.flowcortex.shared.web.ConflictException 409 when the batch is not finished or was retried already
-     * @throws com.flowcortex.shared.web.UnprocessableEntityException when no failed row is left to retry
+     * @param acknowledgeRepeat the member agreed to send again the messages the failed rows sent or may have sent
+     * @throws com.flowcortex.shared.web.UnprocessableEntityException when no failed row is left to retry, or with
+     *         the code {@code DELIVERY_REPEAT_UNCONFIRMED} when the retry would repeat a message nobody agreed to
+     *         repeat
      */
-    BatchView retry(UUID callerId, UUID batchId);
+    BatchView retry(UUID callerId, UUID batchId, boolean acknowledgeRepeat);
 }

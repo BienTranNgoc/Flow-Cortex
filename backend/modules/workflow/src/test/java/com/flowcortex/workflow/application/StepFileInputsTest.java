@@ -78,6 +78,18 @@ class StepFileInputsTest {
     }
 
     @Test
+    void theSalesDubStepsTakeTheRunsOwnVideoAndTheFilesOfEarlierSteps() {
+        assertThat(slots("transcribe")).containsExactly(
+                new FileSlot("media", false, 0, 1, false, List.of("video"), true),
+                new FileSlot("audio", false, 1, 1, true, List.of("audio"), false));
+        assertThat(slots("compose_sales_dub")).containsExactly(
+                new FileSlot("media", false, 0, 1, false, List.of("video"), true),
+                new FileSlot("music", false, 1, 1, true, List.of("audio"), false),
+                new FileSlot("manifest", false, 1, 1, true, List.of("json"), false),
+                new FileSlot("voice", false, 0, 1, false, List.of("audio"), false));
+    }
+
+    @Test
     void renderVideoDeclaresEveryPortItsHandlerChecks() {
         assertThat(slots("render_video")).containsExactly(
                 new FileSlot("image", true, 0, 10, false, List.of("image"), true),
