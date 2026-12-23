@@ -10,7 +10,7 @@ describe('Input', () => {
     const input = screen.getByLabelText('Email');
     const hint = screen.getByText('Work address only');
 
-    expect(input).toHaveClass('text-[var(--fs-input)]');
+    expect(input).toHaveClass('text-[length:var(--fs-input)]');
     expect(input).toHaveAttribute('aria-describedby', hint.id);
     expect(input).not.toHaveAttribute('aria-invalid', 'true');
   });
@@ -101,7 +101,7 @@ describe('Textarea', () => {
     const alert = screen.getByRole('alert');
 
     expect(ref.current).toBe(textarea);
-    expect(textarea).toHaveClass('text-[var(--fs-input)]', 'border-red-strong');
+    expect(textarea).toHaveClass('text-[length:var(--fs-input)]', 'border-red-strong');
     expect(textarea).toHaveAttribute('aria-invalid', 'true');
     expect(textarea.getAttribute('aria-describedby')).toContain(alert.id);
   });

@@ -21,9 +21,9 @@ export const buttonVariants = cva(
         danger: 'bg-red text-red-foreground border-transparent hover:bg-red-hover',
       },
       size: {
-        sm: 'h-[var(--control-h-sm)] px-3 text-[var(--fs-sm)] gap-1.5',
-        md: 'h-[var(--control-h)] px-4 text-[var(--fs-md)] gap-2',
-        lg: 'h-[var(--hit-min)] px-5 text-[var(--fs-base)] gap-2',
+        sm: 'h-[var(--control-h-sm)] px-3 text-[length:var(--fs-sm)] gap-1.5',
+        md: 'h-[var(--control-h)] px-4 text-[length:var(--fs-md)] gap-2',
+        lg: 'h-[var(--hit-min)] px-5 text-[length:var(--fs-base)] gap-2',
         icon: 'h-[var(--control-h)] w-[var(--control-h)] p-0 shrink-0',
       },
     },

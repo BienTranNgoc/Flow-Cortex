@@ -41,6 +41,8 @@ describe('Select', () => {
     expect(popup?.className).not.toMatch(/backdrop-blur|bg-gradient/);
 
     const option = screen.getByRole('option', { name: 'Gemini Flash' });
+    // A mouse click counts only when the press started on the option.
+    fireEvent.pointerDown(option);
     fireEvent.click(option);
 
     expect(onValueChange).toHaveBeenCalledWith('gemini');
@@ -101,12 +103,13 @@ describe('Combobox', () => {
 
     const input = screen.getByRole('combobox', { name: 'Search provider' });
     fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: 'zzzzz' } });
+    // Without an input type the change is taken for autofill, which does not open the list.
+    fireEvent.input(input, { target: { value: 'zzzzz' }, inputType: 'insertText' });
 
     expect(screen.getByText('No providers matched')).toBeInTheDocument();
     expect(screen.queryByRole('option')).toBeNull();
 
-    fireEvent.change(input, { target: { value: 'OpenAI' } });
+    fireEvent.input(input, { target: { value: 'OpenAI' }, inputType: 'insertText' });
     const match = screen.getByRole('option', { name: 'OpenAI Compatible' });
     expect(match).toBeInTheDocument();
 

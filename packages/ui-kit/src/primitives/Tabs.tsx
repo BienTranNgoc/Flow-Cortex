@@ -65,7 +65,7 @@ const tabsListVariants = cva('flex flex-wrap items-center', {
 
 const tabsTabVariants = cva(
   [
-    'inline-flex min-h-[var(--control-h-sm)] cursor-pointer select-none items-center justify-center gap-1.5 text-[var(--fs-sm)] font-medium transition-colors duration-[var(--dur-quick)]',
+    'inline-flex min-h-[var(--control-h-sm)] cursor-pointer select-none items-center justify-center gap-1.5 text-[length:var(--fs-sm)] font-medium transition-colors duration-[var(--dur-quick)]',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
     'data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-4',
   ],

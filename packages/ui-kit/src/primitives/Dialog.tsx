@@ -132,11 +132,11 @@ function OverlaySurface({
           >
             <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle bg-paper-2 px-6 py-4">
               <div className="min-w-0 flex-1 space-y-1">
-                <BaseDialog.Title className="text-[var(--fs-lg)] font-semibold tracking-tight text-ink">
+                <BaseDialog.Title className="text-[length:var(--fs-lg)] font-semibold tracking-tight text-ink">
                   {title}
                 </BaseDialog.Title>
                 {hasContent(description) ? (
-                  <BaseDialog.Description className="text-[var(--fs-sm)] text-ink-4">
+                  <BaseDialog.Description className="text-[length:var(--fs-sm)] text-ink-4">
                     {description}
                   </BaseDialog.Description>
                 ) : null}

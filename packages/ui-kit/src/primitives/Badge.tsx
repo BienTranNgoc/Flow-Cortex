@@ -5,7 +5,7 @@ import { cn } from '../lib/cn';
 export type BadgeTone = 'neutral' | 'primary' | 'ok' | 'warn' | 'err' | 'info';
 
 export const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[var(--fs-xs)] font-medium leading-tight whitespace-nowrap',
+  'inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[length:var(--fs-xs)] font-medium leading-tight whitespace-nowrap',
   {
     variants: {
       tone: {

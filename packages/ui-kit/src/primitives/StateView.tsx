@@ -39,9 +39,9 @@ export function EmptyState({
           {illustration}
         </div>
       ) : null}
-      <h3 className="text-[var(--fs-base)] font-semibold text-ink">{title}</h3>
+      <h3 className="text-[length:var(--fs-base)] font-semibold text-ink">{title}</h3>
       {description !== undefined && description !== null && description !== false ? (
-        <p className="max-w-[48ch] text-[var(--fs-sm)] text-ink-4">{description}</p>
+        <p className="max-w-[48ch] text-[length:var(--fs-sm)] text-ink-4">{description}</p>
       ) : null}
       {action !== undefined && action !== null && action !== false ? (
         <div className="mt-1">{action}</div>
@@ -74,9 +74,9 @@ export function ErrorState({
           {icon}
         </div>
       ) : null}
-      <h3 className="text-[var(--fs-base)] font-semibold text-red">{title}</h3>
+      <h3 className="text-[length:var(--fs-base)] font-semibold text-red">{title}</h3>
       {message !== undefined && message !== null && message !== false ? (
-        <p className="max-w-[54ch] text-[var(--fs-sm)] text-red">{message}</p>
+        <p className="max-w-[54ch] text-[length:var(--fs-sm)] text-red">{message}</p>
       ) : null}
       {action !== undefined && action !== null && action !== false ? (
         <div className="mt-1">{action}</div>

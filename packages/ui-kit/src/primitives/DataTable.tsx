@@ -86,11 +86,11 @@ export function DataTable<T>({
           className,
         )}
       >
-        <table className="w-full border-collapse text-left text-[var(--fs-sm)] text-ink">
+        <table className="w-full border-collapse text-left text-[length:var(--fs-sm)] text-ink">
           {caption !== undefined && caption !== null ? (
             <caption className="sr-only">{caption}</caption>
           ) : null}
-          <thead className="sticky top-0 z-[var(--z-sticky)] border-b border-border-subtle bg-paper-3 text-[var(--fs-xs)] font-semibold text-ink-3">
+          <thead className="sticky top-0 z-[var(--z-sticky)] border-b border-border-subtle bg-paper-3 text-[length:var(--fs-xs)] font-semibold text-ink-3">
             <tr>
               {columns.map((column) => (
                 <th
@@ -158,11 +158,11 @@ export function DataTable<T>({
           mobileMode === 'cards' && 'hidden md:block',
         )}
       >
-        <table className="w-full border-collapse text-left text-[var(--fs-sm)] text-ink">
+        <table className="w-full border-collapse text-left text-[length:var(--fs-sm)] text-ink">
           {caption !== undefined && caption !== null ? (
             <caption className="sr-only">{caption}</caption>
           ) : null}
-          <thead className="sticky top-0 z-[var(--z-sticky)] border-b border-border-subtle bg-paper-3 text-[var(--fs-xs)] font-semibold text-ink-3">
+          <thead className="sticky top-0 z-[var(--z-sticky)] border-b border-border-subtle bg-paper-3 text-[length:var(--fs-xs)] font-semibold text-ink-3">
             <tr>
               {columns.map((column) => (
                 <th
@@ -228,14 +228,14 @@ export function DataTable<T>({
               role="listitem"
               {...(onRowClick !== undefined ? { onClick: () => onRowClick(row, rowIndex) } : {})}
               className={cn(
-                'rounded-[var(--radius-lg)] border border-card-edge bg-paper-2 p-4 text-[var(--fs-sm)] text-ink',
+                'rounded-[var(--radius-lg)] border border-card-edge bg-paper-2 p-4 text-[length:var(--fs-sm)] text-ink',
                 onRowClick !== undefined && 'cursor-pointer hover:bg-chrome-hover',
               )}
             >
               <dl className="flex flex-col gap-2">
                 {cardColumns.map((column) => (
                   <div key={column.id} className="flex items-start justify-between gap-3">
-                    <dt className="shrink-0 text-[var(--fs-xs)] font-medium text-ink-4">
+                    <dt className="shrink-0 text-[length:var(--fs-xs)] font-medium text-ink-4">
                       {column.mobileLabel ?? column.header}
                     </dt>
                     <dd

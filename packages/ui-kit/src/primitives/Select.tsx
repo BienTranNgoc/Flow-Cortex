@@ -139,7 +139,7 @@ const POPUP_CLASS =
   'min-w-[var(--anchor-width)] max-h-64 overflow-y-auto rounded-[var(--radius-md)] border border-card-edge bg-paper-2 p-1 text-ink shadow-lg outline-none';
 
 const ITEM_CLASS =
-  'flex cursor-pointer select-none items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-[var(--fs-sm)] text-ink outline-none transition-colors duration-[var(--dur-quick)] data-[highlighted]:bg-chrome-hover data-[selected]:font-medium data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-4';
+  'flex cursor-pointer select-none items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-[length:var(--fs-sm)] text-ink outline-none transition-colors duration-[var(--dur-quick)] data-[highlighted]:bg-chrome-hover data-[selected]:font-medium data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-4';
 
 function FieldMessages({
   error,
@@ -157,7 +157,7 @@ function FieldMessages({
   if (!showError && !showHint) return null;
 
   return (
-    <div className="space-y-0.5 text-[var(--fs-xs)] leading-normal">
+    <div className="space-y-0.5 text-[length:var(--fs-xs)] leading-normal">
       {showError ? (
         <p id={errorId} role="alert" className="text-red">
           {error}
@@ -228,7 +228,7 @@ export function Select({
           : {})}
       >
         {hasContent(label) ? (
-          <BaseSelect.Label className="text-[var(--fs-sm)] font-medium text-ink">
+          <BaseSelect.Label className="text-[length:var(--fs-sm)] font-medium text-ink">
             {label}
           </BaseSelect.Label>
         ) : null}
@@ -237,7 +237,7 @@ export function Select({
           {...(hasError ? { 'aria-invalid': true as const } : {})}
           {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
           className={cn(
-            'flex h-[var(--control-h)] w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-md)] border px-3 text-left text-[var(--fs-input)] transition-colors duration-[var(--dur-quick)]',
+            'flex h-[var(--control-h)] w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-md)] border px-3 text-left text-[length:var(--fs-input)] transition-colors duration-[var(--dur-quick)]',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
             disabled
               ? 'cursor-not-allowed border-border-subtle bg-paper-3 text-ink-4'
@@ -265,7 +265,7 @@ export function Select({
               <BaseSelect.List className="flex flex-col gap-0.5 outline-none">
                 {options.length === 0 ? (
                   hasContent(emptyLabel) ? (
-                    <div className="px-2.5 py-2 text-[var(--fs-sm)] text-ink-4">{emptyLabel}</div>
+                    <div className="px-2.5 py-2 text-[length:var(--fs-sm)] text-ink-4">{emptyLabel}</div>
                   ) : null
                 ) : (
                   options.map((option) => (
@@ -281,7 +281,7 @@ export function Select({
                           {option.label}
                         </BaseSelect.ItemText>
                         {option.description ? (
-                          <span className="block truncate text-[var(--fs-xs)] text-ink-4">
+                          <span className="block truncate text-[length:var(--fs-xs)] text-ink-4">
                             {option.description}
                           </span>
                         ) : null}
@@ -348,7 +348,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
     <BaseCombobox.Portal>
       <BaseCombobox.Positioner sideOffset={4} className="z-[var(--z-popover)] outline-none">
         <BaseCombobox.Popup className={cn(POPUP_CLASS, popupClassName)}>
-          <BaseCombobox.Empty className="px-2.5 py-2 text-[var(--fs-sm)] text-ink-4 empty:hidden">
+          <BaseCombobox.Empty className="px-2.5 py-2 text-[length:var(--fs-sm)] text-ink-4 empty:hidden">
             {emptyLabel}
           </BaseCombobox.Empty>
           <BaseCombobox.List className="flex flex-col gap-0.5 outline-none">
@@ -362,7 +362,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{item.label}</span>
                   {item.description ? (
-                    <span className="block truncate text-[var(--fs-xs)] text-ink-4">
+                    <span className="block truncate text-[length:var(--fs-xs)] text-ink-4">
                       {item.description}
                     </span>
                   ) : null}
@@ -405,7 +405,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
     return (
       <div className={cn('flex flex-col gap-1.5', className)}>
         {hasContent(label) ? (
-          <label htmlFor={inputId} className="text-[var(--fs-sm)] font-medium text-ink">
+          <label htmlFor={inputId} className="text-[length:var(--fs-sm)] font-medium text-ink">
             {label}
           </label>
         ) : null}
@@ -445,7 +445,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
                   selected.map((option) => (
                     <BaseCombobox.Chip
                       key={option.value}
-                      className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border-subtle bg-paper-3 px-2 py-0.5 text-[var(--fs-xs)] font-medium text-ink"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border-subtle bg-paper-3 px-2 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink"
                     >
                       <span>{option.label}</span>
                       <BaseCombobox.ChipRemove
@@ -465,7 +465,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
                 {...(ariaLabel !== undefined ? { 'aria-label': ariaLabel } : {})}
                 {...(hasError ? { 'aria-invalid': true as const } : {})}
                 {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
-                className="min-w-[6rem] flex-1 bg-transparent text-[var(--fs-input)] text-ink placeholder:text-ink-3 outline-none disabled:cursor-not-allowed disabled:text-ink-4"
+                className="min-w-[6rem] flex-1 bg-transparent text-[length:var(--fs-input)] text-ink placeholder:text-ink-3 outline-none disabled:cursor-not-allowed disabled:text-ink-4"
               />
             </BaseCombobox.Chips>
             <BaseCombobox.Trigger
@@ -499,7 +499,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {hasContent(label) ? (
-        <label htmlFor={inputId} className="text-[var(--fs-sm)] font-medium text-ink">
+        <label htmlFor={inputId} className="text-[length:var(--fs-sm)] font-medium text-ink">
           {label}
         </label>
       ) : null}
@@ -536,7 +536,7 @@ export function Combobox(props: ComboboxProps): React.ReactElement {
             {...(ariaLabel !== undefined ? { 'aria-label': ariaLabel } : {})}
             {...(hasError ? { 'aria-invalid': true as const } : {})}
             {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
-            className="min-w-0 flex-1 bg-transparent text-[var(--fs-input)] text-ink placeholder:text-ink-3 outline-none disabled:cursor-not-allowed disabled:text-ink-4"
+            className="min-w-0 flex-1 bg-transparent text-[length:var(--fs-input)] text-ink placeholder:text-ink-3 outline-none disabled:cursor-not-allowed disabled:text-ink-4"
           />
           <BaseCombobox.Trigger
             disabled={disabled}

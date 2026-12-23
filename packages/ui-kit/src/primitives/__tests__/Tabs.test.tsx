@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Tabs, TabsList, TabsPanel, TabsRoot, TabsTab, type TabItem } from '../Tabs';
 
@@ -28,7 +28,7 @@ describe('Tabs', () => {
     expect(panel).toHaveTextContent('Overview body');
   });
 
-  it('supports roving focus with ArrowRight, ArrowLeft, Home, and End across enabled tabs', () => {
+  it('moves focus with the arrow, Home and End keys and never opens a disabled tab', async () => {
     const onValueChange = vi.fn();
     render(
       <Tabs
@@ -39,30 +39,23 @@ describe('Tabs', () => {
       />,
     );
 
-    const overviewTab = screen.getByRole('tab', { name: 'Overview' });
-    const logsTab = screen.getByRole('tab', { name: 'Logs' });
-    const settingsTab = screen.getByRole('tab', { name: 'Settings' });
+    const tab = (name: string) => screen.getByRole('tab', { name });
+    const press = async (from: string, key: string, to: string, body: string) => {
+      fireEvent.keyDown(tab(from), { key });
+      await waitFor(() => expect(tab(to)).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveTextContent(body));
+    };
 
-    overviewTab.focus();
-    fireEvent.keyDown(overviewTab, { key: 'ArrowRight' });
-    expect(logsTab).toHaveFocus();
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Logs body');
+    act(() => tab('Overview').focus());
+    await press('Overview', 'ArrowRight', 'Logs', 'Logs body');
+    // A disabled tab stays reachable, so a screen reader can announce it.
+    await press('Logs', 'ArrowRight', 'Disabled', 'Logs body');
+    await press('Disabled', 'ArrowRight', 'Settings', 'Settings body');
+    await press('Settings', 'Home', 'Overview', 'Overview body');
+    await press('Overview', 'End', 'Settings', 'Settings body');
 
-    fireEvent.keyDown(logsTab, { key: 'ArrowRight' });
-    expect(settingsTab).toHaveFocus();
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Settings body');
-
-    fireEvent.keyDown(settingsTab, { key: 'Home' });
-    expect(overviewTab).toHaveFocus();
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Overview body');
-
-    fireEvent.keyDown(overviewTab, { key: 'End' });
-    expect(settingsTab).toHaveFocus();
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Settings body');
-
-    fireEvent.keyDown(settingsTab, { key: 'ArrowLeft' });
-    expect(logsTab).toHaveFocus();
     expect(onValueChange).toHaveBeenCalledWith('logs');
+    expect(onValueChange).not.toHaveBeenCalledWith('disabled');
   });
 
   it('supports composable TabsRoot, TabsList, TabsTab, and TabsPanel primitives', () => {

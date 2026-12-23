@@ -9,10 +9,10 @@ describe('Button', () => {
     ['secondary', 'bg-btn-bg', 'text-ink'],
     ['ghost', 'bg-transparent', 'text-ink-2'],
     ['danger', 'bg-red', 'text-red-foreground'],
-  ] as const)('applies %s variant token classes', (variant, bgClass, textClass) => {
+  ] as const)('applies %s variant colours and font size', (variant, bgClass, textClass) => {
     render(<Button variant={variant}>Action</Button>);
     const btn = screen.getByRole('button', { name: 'Action' });
-    expect(btn).toHaveClass(bgClass, textClass, 'active:scale-[0.98]');
+    expect(btn).toHaveClass(bgClass, textClass, 'text-[length:var(--fs-md)]', 'active:scale-[0.98]');
   });
 
   it('applies danger hover token class', () => {

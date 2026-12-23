@@ -36,7 +36,7 @@ export function PageHeader({
     <header className={cn('flex flex-col gap-3', className)} {...rest}>
       {showBreadcrumbs ? (
         <nav {...(breadcrumbsLabel !== undefined ? { 'aria-label': breadcrumbsLabel } : {})}>
-          <ol className="flex flex-wrap items-center gap-1.5 text-[var(--fs-sm)] text-ink-4">
+          <ol className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-sm)] text-ink-4">
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;
               return (
@@ -74,11 +74,11 @@ export function PageHeader({
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <h1 className="text-[var(--fs-2xl)] font-semibold leading-tight tracking-tight text-ink">
+          <h1 className="text-[length:var(--fs-2xl)] font-semibold leading-tight tracking-tight text-ink">
             {title}
           </h1>
           {hasContent(description) ? (
-            <p className="max-w-[60ch] text-[var(--fs-sm)] leading-relaxed text-ink-4">
+            <p className="max-w-[60ch] text-[length:var(--fs-sm)] leading-relaxed text-ink-4">
               {description}
             </p>
           ) : null}

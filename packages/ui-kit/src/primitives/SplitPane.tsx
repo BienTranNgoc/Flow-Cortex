@@ -289,7 +289,7 @@ export function SplitPane({
                     )}
                   >
                     {!isCollapsed ? (
-                      <span className="truncate text-[var(--fs-xs)] font-semibold text-ink-3">
+                      <span className="truncate text-[length:var(--fs-xs)] font-semibold text-ink-3">
                         {panel.label}
                       </span>
                     ) : null}
@@ -381,7 +381,7 @@ export function SplitPane({
                 panel.className,
               )}
             >
-              <h2 className="text-[var(--fs-sm)] font-semibold text-ink-2">{panel.label}</h2>
+              <h2 className="text-[length:var(--fs-sm)] font-semibold text-ink-2">{panel.label}</h2>
               <div className="min-h-0 min-w-0 overflow-y-auto">{panel.content}</div>
             </section>
           ))

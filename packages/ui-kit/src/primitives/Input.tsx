@@ -46,7 +46,7 @@ function FieldFooter({ error, errorId, hint, hintId, counter }: FieldFooterProps
   const isOverLimit = counter !== undefined && counter.current > counter.max;
 
   return (
-    <div className="flex items-start justify-between gap-2 text-[var(--fs-xs)] leading-normal">
+    <div className="flex items-start justify-between gap-2 text-[length:var(--fs-xs)] leading-normal">
       <div className="min-w-0 flex-1 space-y-0.5">
         {showError ? (
           <p id={errorId} role="alert" className="text-red">
@@ -120,7 +120,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   return (
     <div className={cn('flex flex-col gap-1.5', wrapperClassName)}>
       {hasContent(label) ? (
-        <label htmlFor={inputId} className="text-[var(--fs-sm)] font-medium text-ink">
+        <label htmlFor={inputId} className="text-[length:var(--fs-sm)] font-medium text-ink">
           {label}
         </label>
       ) : null}
@@ -151,7 +151,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
           {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
           onChange={handleChange}
           className={cn(
-            'min-w-0 flex-1 bg-transparent text-[var(--fs-input)] text-input-text placeholder:text-input-placeholder outline-none',
+            'min-w-0 flex-1 bg-transparent text-[length:var(--fs-input)] text-input-text placeholder:text-input-placeholder outline-none',
             'disabled:cursor-not-allowed disabled:text-ink-4',
             className,
           )}
@@ -217,7 +217,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
   return (
     <div className={cn('flex flex-col gap-1.5', wrapperClassName)}>
       {hasContent(label) ? (
-        <label htmlFor={textareaId} className="text-[var(--fs-sm)] font-medium text-ink">
+        <label htmlFor={textareaId} className="text-[length:var(--fs-sm)] font-medium text-ink">
           {label}
         </label>
       ) : null}
@@ -232,7 +232,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
         {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
         onChange={handleChange}
         className={cn(
-          'min-h-[5.5rem] w-full rounded-[var(--radius-md)] border px-3 py-2 text-[var(--fs-input)] text-input-text placeholder:text-input-placeholder transition-colors duration-[var(--dur-quick)]',
+          'min-h-[5.5rem] w-full rounded-[var(--radius-md)] border px-3 py-2 text-[length:var(--fs-input)] text-input-text placeholder:text-input-placeholder transition-colors duration-[var(--dur-quick)]',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           'disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-paper-3 disabled:text-ink-4',
           hasError
