@@ -53,13 +53,13 @@
       "data": "Dữ liệu",
       "system": "Hệ thống"
     },
-    "brand": "Nodi",
+    "brand": "Flow Cortex",
     "menu": "Menu",
     "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",
     "collapse": "Thu gọn thanh bên",
     "expand": "Mở rộng thanh bên",
-    "credits": "{{amount}} Credit",
+    "credits": "{{amount}} Điểm",
     "signOut": "Đăng xuất"
   },
   "userMenu": {
@@ -157,7 +157,7 @@
     "recentRunsTitle": "Tiếp tục làm việc gần đây",
     "viewAllHistory": "Xem toàn bộ lịch sử",
     "emptyRecentRuns": "Chưa có lượt chạy nào gần đây. Hãy chọn một quy trình phía trên để bắt đầu.",
-    "recentCredits": "{{amount}} Credit",
+    "recentCredits": "{{amount}} Điểm",
     "recentAction": {
       "review": "Duyệt phân cảnh ngay",
       "completed": "Xem & tải kết quả",

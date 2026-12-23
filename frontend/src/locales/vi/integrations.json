@@ -26,7 +26,7 @@
       "description": "Gửi tin nhắn tới các cuộc trò chuyện Telegram qua bot của riêng bạn."
     },
     "http": {
-      "description": "Gọi mọi API HTTPS bằng bearer token, header hoặc khóa trên query."
+      "description": "Kết nối dịch vụ bên ngoài qua khóa API hoặc đường dẫn HTTPS riêng."
     },
     "gmail": {
       "description": "Đọc và gửi email từ quy trình của bạn."

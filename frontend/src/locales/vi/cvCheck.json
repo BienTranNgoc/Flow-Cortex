@@ -183,7 +183,7 @@
     "jdTooLong": "Mô tả công việc vượt quá 10.000 ký tự. Vui lòng rút gọn rồi thử lại.",
     "rateLimited": "Bạn thao tác quá nhanh. Vui lòng đợi khoảng một phút rồi thử lại.",
     "quota": "Bạn đã dùng hết lượt hôm nay. Hạn mức được làm mới vào 00:00 (giờ Việt Nam).",
-    "insufficientCredits": "Số dư credit không đủ để thực hiện. Vui lòng nạp thêm credit rồi thử lại.",
+    "insufficientCredits": "Số dư điểm không đủ để thực hiện. Vui lòng nạp thêm điểm rồi thử lại.",
     "disabled": "Tính năng kiểm tra CV đang tạm tắt. Vui lòng quay lại sau.",
     "busy": "Hệ thống phân tích đang quá tải. Vui lòng thử lại sau ít phút.",
     "translateFailed": "Không thể dịch báo cáo lúc này. Đang giữ nguyên ngôn ngữ ban đầu.",

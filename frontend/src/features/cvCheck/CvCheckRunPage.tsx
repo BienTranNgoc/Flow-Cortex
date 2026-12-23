@@ -132,14 +132,26 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
   const jobsMutation = useRecommendJobsMutation();
   const translateMutation = useTranslateCvReportMutation();
 
+  const pendingResolversRef = useRef<Array<() => void>>([]);
+
   const clearProgressTimers = () => {
     for (const id of timersRef.current) {
       window.clearTimeout(id);
     }
     timersRef.current = [];
+    for (const resolve of pendingResolversRef.current.splice(0)) {
+      resolve();
+    }
   };
 
-  useEffect(() => () => clearProgressTimers(), []);
+  useEffect(
+    () => () => {
+      runTokenRef.current += 1;
+      startedRunIdRef.current = null;
+      clearProgressTimers();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (runTimeline.runStatus !== 'running') return;
@@ -155,15 +167,37 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
     setRunTimeline((prev) => completeTimeline(prev));
   };
 
+  const STAGE_DWELL_MS = import.meta.env.MODE === 'test' ? 0 : 1600;
+  const runTokenRef = useRef(0);
+
+  const waitStep = (ms: number, token: number) =>
+    ms <= 0
+      ? Promise.resolve(runTokenRef.current === token)
+      : new Promise<boolean>((resolve) => {
+          const done = () => resolve(runTokenRef.current === token);
+          pendingResolversRef.current.push(done);
+          const id = window.setTimeout(() => {
+            pendingResolversRef.current = pendingResolversRef.current.filter((fn) => fn !== done);
+            done();
+          }, ms);
+          timersRef.current.push(id);
+        });
+
   const triggerJobSearch = async (
     profile: NonNullable<CvCheckReport['jobProfile']>,
     lang: 'en' | 'vi' = activeLang,
+    token: number = runTokenRef.current,
   ) => {
     try {
-      const recs = await jobsMutation.mutateAsync({ ...profile, lang });
+      const [recs, active] = await Promise.all([
+        jobsMutation.mutateAsync({ ...profile, lang }),
+        waitStep(STAGE_DWELL_MS, token),
+      ]);
+      if (!active) return;
       setJobRecs(recs);
       finishProgress();
     } catch {
+      if (runTokenRef.current !== token) return;
       clearProgressTimers();
       setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtMsRef.current) / 1000)));
       setRunTimeline((prev) => failTimeline(prev, 'findJobs'));
@@ -172,25 +206,32 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
 
   const runAnalysis = async (lang: 'en' | 'vi') => {
     clearProgressTimers();
+    const token = ++runTokenRef.current;
     startedAtMsRef.current = Date.now();
     setElapsedSec(0);
     setJobRecs(null);
     jobsMutation.reset();
     setRunTimeline(startTimeline());
 
-    timersRef.current.push(
-      window.setTimeout(() => setRunTimeline((prev) => advanceTimeline(prev, 'checkAts')), 700),
-      window.setTimeout(() => setRunTimeline((prev) => advanceTimeline(prev, 'scoreCv')), 1600),
-    );
+    const trimmedJd = session.jobDescription.trim();
+    const checkPromise = checkMutation.mutateAsync({
+      cvFile: session.cvFile,
+      cvText: session.cvText.trim(),
+      ...(trimmedJd ? { jobDescription: trimmedJd } : {}),
+      lang,
+    });
+
+    const stageSequencePromise = (async () => {
+      if (!(await waitStep(STAGE_DWELL_MS, token))) return false;
+      setRunTimeline((prev) => advanceTimeline(prev, 'checkAts'));
+      if (!(await waitStep(STAGE_DWELL_MS, token))) return false;
+      setRunTimeline((prev) => advanceTimeline(prev, 'scoreCv'));
+      return waitStep(STAGE_DWELL_MS, token);
+    })();
 
     try {
-      const trimmedJd = session.jobDescription.trim();
-      const result = await checkMutation.mutateAsync({
-        cvFile: session.cvFile,
-        cvText: session.cvText.trim(),
-        ...(trimmedJd ? { jobDescription: trimmedJd } : {}),
-        lang,
-      });
+      const [result, stagesReady] = await Promise.all([checkPromise, stageSequencePromise]);
+      if (!stagesReady || runTokenRef.current !== token) return;
       reportsByLangRef.current[lang] = result;
       if (activeLangRef.current !== lang) {
         const latestLang = activeLangRef.current;
@@ -210,11 +251,12 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       if (result.jobProfile?.primaryRole) {
         clearProgressTimers();
         setRunTimeline((prev) => advanceTimeline(prev, 'findJobs'));
-        void triggerJobSearch(result.jobProfile, lang);
+        void triggerJobSearch(result.jobProfile, lang, token);
       } else {
         finishProgress();
       }
     } catch {
+      if (runTokenRef.current !== token) return;
       clearProgressTimers();
       setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAtMsRef.current) / 1000)));
       setRunTimeline((prev) => failTimeline(prev, 'scoreCv'));
@@ -408,7 +450,12 @@ function CvRunPageContent({ session }: Readonly<{ session: CvCheckSession }>) {
       <CvRunCanvasSection
         timeline={runTimeline}
         inputName={inputName}
+        inputSize={session.cvFile?.size}
         hasJd={hasJd}
+        elapsedSec={elapsedSec}
+        startedAtMs={startedAtMsRef.current}
+        report={report}
+        jobRecs={jobRecs}
         onSelectStage={handleSelectStage}
         t={t}
       />

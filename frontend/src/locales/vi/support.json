@@ -29,7 +29,7 @@
     "startHeading": "Bắt đầu",
     "suggestedHeading": "Câu hỏi gợi ý",
     "suggestedQuestions": {
-      "credit": "Vì sao tôi bị báo thiếu credit?",
+      "credit": "Vì sao tôi bị báo thiếu điểm?",
       "firstRun": "Làm sao chạy workflow đầu tiên?",
       "runFailed": "Vì sao lượt chạy của tôi bị lỗi?"
     },
@@ -42,7 +42,7 @@
   },
   "guides": {
     "searchLabel": "Tìm bài hướng dẫn",
-    "searchPlaceholder": "Ví dụ: thiếu credit",
+    "searchPlaceholder": "Ví dụ: thiếu điểm",
     "resultsHeading": "Kết quả tìm kiếm",
     "empty": "Chưa có bài hướng dẫn nào",
     "noMatch": "Không tìm thấy bài phù hợp",
@@ -94,7 +94,7 @@
     "typeRequired": "Hãy chọn loại yêu cầu",
     "types": {
       "account": "Tài khoản",
-      "credit": "Credit",
+      "credit": "Điểm",
       "workflow": "Workflow/Run",
       "technical": "Lỗi kỹ thuật",
       "other": "Khác"

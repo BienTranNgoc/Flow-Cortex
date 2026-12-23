@@ -285,6 +285,12 @@ function IntegrationCard({
         <p className="integrations-card__account">{t('integrations.count', { count: card.count })}</p>
       )}
 
+      {card.state === 'turned_off' && !card.hasConnection && (
+        <p className="integrations-card__note">
+          {t('integrations.turnedOffHint', 'Liên hệ quản trị viên để kích hoạt kết nối này.')}
+        </p>
+      )}
+
       {card.state === 'turned_off' && card.hasConnection && (
         <div className="integrations-actions">
           <DisconnectConfirm

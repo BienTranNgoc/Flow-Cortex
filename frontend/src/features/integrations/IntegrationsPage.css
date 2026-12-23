@@ -217,6 +217,14 @@
   overflow-wrap: anywhere;
 }
 
+.integrations-card__note {
+  margin: 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
 .integrations-logo {
   display: inline-flex;
   align-items: center;

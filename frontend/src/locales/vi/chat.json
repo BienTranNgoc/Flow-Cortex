@@ -161,7 +161,7 @@
     "validUntil": "Có hiệu lực đến {{time}}",
     "askAgain": "Hỏi lại",
     "askAgainText": "Vui lòng chuẩn bị lại “{{name}}”.",
-    "repriced": "Giá đã đổi thành {{amount}} Credit. Hãy xem lại rồi chạy lại.",
+    "repriced": "Giá đã đổi thành {{amount}} Điểm. Hãy xem lại rồi chạy lại.",
     "repricedGeneric": "Giá đã thay đổi. Hãy xem lại rồi chạy lại."
   },
   "run": {

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMeQuery } from '../../features/auth/useAuth';
 import { formatCredits } from '../../features/credits/formatCredits';
-import { metaFor } from '../../features/dashboard/workflowMeta';
+import { isDemoWorkflow, isLegacyCvCheckerWorkflow, metaFor } from '../../features/dashboard/workflowMeta';
 import { formatStart, runName } from '../../features/runHistory/runDisplay';
 import { useRunTrayQuery } from '../../features/runHistory/useRunHistory';
 import { isHiddenAdVideoWorkflow } from '../../features/workflow/ad-video/adVideoSchemas';
@@ -107,7 +107,9 @@ function toCardItem(
   const steps = workflow.steps?.length ?? 0;
   const metaLabel =
     typeof workflow.estimatedCredits === 'number' && workflow.estimatedCredits > 0
-      ? `~${formatCredits(workflow.estimatedCredits, locale)}`
+      ? t('common.home.recentCredits', {
+          amount: `~${formatCredits(workflow.estimatedCredits, locale)}`,
+        })
       : t('dashboard.card.steps', { count: steps, n: formatNumber(steps, locale) });
 
   return {
@@ -136,7 +138,9 @@ export function HomePage() {
   const workflows = useMemo(
     () =>
       (workflowsQuery.data ?? []).filter(
-        (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data),
+        (workflow) =>
+          !isHiddenAdVideoWorkflow(workflow.id, capabilitiesQuery.data) &&
+          !isDemoWorkflow(workflow.name),
       ),
     [workflowsQuery.data, capabilitiesQuery.data],
   );
@@ -193,7 +197,9 @@ export function HomePage() {
         .map((w) => toCardItem(w, t, locale));
     }
 
-    const mapped = workflows.map((w) => toCardItem(w, t, locale));
+    const mapped = workflows
+      .filter((w) => !isLegacyCvCheckerWorkflow(w.name))
+      .map((w) => toCardItem(w, t, locale));
     const prioritized = [...mapped].sort((a, b) => Number(b.featured) - Number(a.featured));
     return [cvCheckCard, ...prioritized].slice(0, MAX_HOME_CARDS);
   }, [activeTab, workflows, activeRuns, recentTrayRuns, cvCheckCard, t, locale]);

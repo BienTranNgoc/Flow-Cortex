@@ -17,7 +17,7 @@ import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
 import { useMeQuery } from '../auth/useAuth';
 import { iconForWorkflow } from '../dashboard/workflowIconKey';
-import { metaFor, type StatusTone } from '../dashboard/workflowMeta';
+import { isDemoWorkflow, metaFor, type StatusTone } from '../dashboard/workflowMeta';
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
 import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { isHiddenAdVideoWorkflow } from './ad-video/adVideoSchemas';
@@ -82,7 +82,9 @@ export function WorkflowsListPage() {
   const visible = useMemo(() => {
     if (capabilitiesQuery.isPending) return undefined;
     return (workflowsQuery.data ?? []).filter(
-      (workflow) => !isHiddenAdVideoWorkflow(workflow.id, capabilities),
+      (workflow) =>
+        !isHiddenAdVideoWorkflow(workflow.id, capabilities) &&
+        !isDemoWorkflow(workflow.name),
     );
   }, [capabilitiesQuery.isPending, workflowsQuery.data, capabilities]);
 

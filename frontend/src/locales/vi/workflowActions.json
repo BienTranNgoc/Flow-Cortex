@@ -4,7 +4,7 @@
     "unsave": "Bỏ {{name}} khỏi mục đã lưu",
     "shortSave": "Lưu",
     "shortSaved": "Đã lưu",
-    "filterSaved": "Chỉ mục đã lưu",
+    "filterSaved": "Đã lưu",
     "filterEmpty": "Bạn chưa lưu quy trình nào.",
     "gone": "Quy trình này không còn khả dụng.",
     "saveFailed": "Không lưu được quy trình này. Hãy thử lại."

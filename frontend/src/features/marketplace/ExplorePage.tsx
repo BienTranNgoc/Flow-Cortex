@@ -14,6 +14,7 @@ import type { Item, MarketplaceItem } from '@flow-cortex/api-client';
 import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { StatusBlock } from '../../app/StatusBlock';
+import { isDemoWorkflow } from '../dashboard/workflowMeta';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import {
@@ -107,13 +108,22 @@ function SearchField({
   );
 }
 
+const HIDDEN_EXPLORE_STEP_TYPES: ReadonlySet<string> = new Set(['echo', 'fail']);
+
 function StepTypeChips({ state, update }: Readonly<{ state: ExploreState; update: Update }>) {
   const { t } = useTranslation();
   const facets = useMarketplaceFacets();
   const chips = useMemo(() => {
-    const listed = facets.data?.stepTypes ?? [];
+    const listed = (facets.data?.stepTypes ?? []).filter(
+      ({ type }) => Boolean(stepTypeLabelKey(type)) && !HIDDEN_EXPLORE_STEP_TYPES.has(type),
+    );
     const missing = state.types
-      .filter((type) => !listed.some((facet) => facet.type === type))
+      .filter(
+        (type) =>
+          Boolean(stepTypeLabelKey(type)) &&
+          !HIDDEN_EXPLORE_STEP_TYPES.has(type) &&
+          !listed.some((facet) => facet.type === type),
+      )
       .map((type) => ({ type, count: undefined as number | undefined }));
     return [...listed.map(({ type, count }) => ({ type, count })), ...missing];
   }, [facets.data, state.types]);
@@ -161,7 +171,8 @@ function Row({
   onSeeAll,
 }: Readonly<{ id: string; title: string; items: MarketplaceItem[]; onSeeAll?: () => void }>) {
   const { t } = useTranslation();
-  if (items.length === 0) return null;
+  const visible = items.filter((item) => !isDemoWorkflow(item.workflow.name));
+  if (visible.length === 0) return null;
   return (
     <section className="mp-section" aria-labelledby={id}>
       <div className="mp-section__head">
@@ -180,7 +191,7 @@ function Row({
         )}
       </div>
       <ul className="mp-grid">
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={itemKey(item)}>
             <MarketplaceCard item={item} />
           </li>
@@ -242,6 +253,7 @@ function DiscoverPanel({
         heading={t('workflow.marketplace.results.heading')}
         card={catalogueCard}
         itemKey={itemKey}
+        filter={(item) => !isDemoWorkflow(item.workflow.name)}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
         empty={
@@ -275,6 +287,7 @@ function SavedPanel({
       heading={t('workflow.marketplace.results.savedHeading')}
       card={savedCard}
       itemKey={savedKey}
+      filter={(item) => !isDemoWorkflow(item.workflow.name)}
       viewMode={viewMode}
       onViewModeChange={onViewModeChange}
       empty={

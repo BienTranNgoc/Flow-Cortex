@@ -27,13 +27,14 @@
 
 .run-history__filters .page-toolbar__actions {
   flex-wrap: wrap;
+  align-self: flex-end;
 }
 
 .run-history__field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  flex: 0 1 9rem;
+  flex: 0 1 9.5rem;
   min-width: 0;
   font-size: 0.8rem;
   color: var(--ink-3);
@@ -43,12 +44,16 @@
 .run-history__field input {
   min-height: var(--control-h);
   min-width: 0;
-  padding: 0 0.6rem;
+  padding: 0 0.65rem;
   border: 1px solid var(--input-border);
   border-radius: var(--radius-md);
   background: var(--input-bg);
   color: var(--input-text);
   font-size: 0.9rem;
+}
+
+.run-history__field select {
+  padding-inline-end: 1.75rem;
 }
 
 .run-history__field select:hover,
@@ -307,17 +312,6 @@
 }
 
 /* ===== Pager ============================================================ */
-
-.run-history__pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem 0.75rem;
-  color: var(--ink-3);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
 
 .run-history__total {
   margin-inline-end: auto;
