@@ -1,17 +1,26 @@
 package com.flowcortex.billing.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.billing.catalog.CatalogueReader.CycleRow;
 import com.flowcortex.billing.catalog.CatalogueReader.PlanRow;
+import com.flowcortex.billing.catalog.CatalogueReader.SaleRow;
 import com.flowcortex.billing.catalog.CatalogueReader.TopupRow;
 import com.flowcortex.billing.catalog.TierOrder.OrderableTier;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -21,7 +30,9 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 class CatalogueReaderTest {
 
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
-    private final CatalogueReader reader = new CatalogueReader(jdbc);
+    private static final Instant NOW = Instant.parse("2026-12-22T00:00:00Z");
+
+    private final CatalogueReader reader = new CatalogueReader(jdbc, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @SuppressWarnings("unchecked")
     @Test
@@ -46,17 +57,34 @@ class CatalogueReaderTest {
         when(cycleRs.getLong("price_vnd")).thenReturn(199_000L);
         when(cycleRs.getLong("included_credits_per_month")).thenReturn(500L);
 
+        ResultSet onSaleRs = mock(ResultSet.class);
+        when(onSaleRs.getString("tier_id")).thenReturn("pro");
+        when(onSaleRs.getString("billing_cycle")).thenReturn("yearly");
+        when(onSaleRs.getLong("price_vnd")).thenReturn(1_990_000L);
+        when(onSaleRs.getLong("sale_price_vnd")).thenReturn(990_000L);
+        when(onSaleRs.getString("slug")).thenReturn("sale");
+        when(onSaleRs.getString("name")).thenReturn("Sale VI");
+        when(onSaleRs.getString("name_en")).thenReturn("Sale EN");
+        Instant starts = Instant.parse("2026-12-04T17:00:00Z");
+        Instant ends = Instant.parse("2027-01-05T16:59:00Z");
+        when(onSaleRs.getTimestamp("starts_at")).thenReturn(Timestamp.from(starts));
+        when(onSaleRs.getTimestamp("ends_at")).thenReturn(Timestamp.from(ends));
+
         doAnswer(inv -> {
-            RowCallbackHandler handler = inv.getArgument(1);
+            assertThat(inv.<Map<String, Object>>getArgument(1)).containsExactly(entry("now", Timestamp.from(NOW)));
+            RowCallbackHandler handler = inv.getArgument(2);
             handler.processRow(cycleRs);
+            handler.processRow(onSaleRs);
             return null;
-        }).when(jdbc).query(anyString(), any(RowCallbackHandler.class));
+        }).when(jdbc).query(anyString(), anyMap(), any(RowCallbackHandler.class));
 
         List<PlanRow> plans = reader.readPlans();
         assertThat(plans).hasSize(1);
         assertThat(plans.getFirst().id()).isEqualTo("pro");
-        assertThat(plans.getFirst().cycles()).hasSize(1);
-        assertThat(plans.getFirst().cycles().getFirst().priceVnd()).isEqualTo(199_000L);
+        assertThat(plans.getFirst().cycles()).containsExactly(
+                new CycleRow("monthly", 199_000L, 500L, null),
+                new CycleRow("yearly", 1_990_000L, 0L,
+                        new SaleRow(990_000L, "sale", "Sale VI", "Sale EN", starts, ends)));
     }
 
     @SuppressWarnings("unchecked")

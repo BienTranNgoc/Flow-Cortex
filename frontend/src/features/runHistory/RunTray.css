@@ -1,5 +1,6 @@
+/* Below 1024px the wrapper is not positioned, so the panel hangs from the sticky header. */
 .run-tray {
-  position: relative;
+  position: static;
 }
 
 .run-tray__button {
@@ -83,14 +84,16 @@
 }
 
 .run-tray__panel {
-  position: fixed;
-  inset-block-start: 56px;
+  position: absolute;
+  /* The extra pixel clears the header's bottom border. */
+  inset-block-start: calc(100% + 1px);
   inset-inline: 0;
   z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  max-height: calc(100svh - 56px);
+  /* Leaves room for a strip above the header. */
+  max-height: calc(100svh - 10rem);
   overflow-y: auto;
   padding: 0.75rem 1rem;
   border-block-end: 1px solid var(--chrome-border);
@@ -164,6 +167,10 @@
 }
 
 @media (min-width: 1024px) {
+  .run-tray {
+    position: relative;
+  }
+
   .run-tray__panel {
     position: absolute;
     inset-block-start: calc(100% + 0.5rem);

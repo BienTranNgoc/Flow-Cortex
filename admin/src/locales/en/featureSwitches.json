@@ -44,6 +44,10 @@
     "schedules": {
       "label": "Schedules",
       "help": "Members can run a text workflow on a daily, weekly or monthly schedule."
+    },
+    "simulatedTopups": {
+      "label": "Simulated top-ups",
+      "help": "Members can buy credits with a test VietQR transfer. No real money moves."
     }
   }
 }

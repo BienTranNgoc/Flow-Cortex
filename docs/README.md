@@ -18,6 +18,8 @@ Xem [Phân tích hệ thống](SYSTEM-ANALYSIS.md) để hiểu tác nhân và p
 - [Thử lại và chạy tiếp lượt chạy](features/run-resume/README.md) — bước lỗi có Thử lại, Đặt lại và Thực thi; lượt chạy đã kết thúc có Thử lại lượt chạy từ một bước. Backend kiểm tra số dư tín dụng trước khi thử lại hoặc thực thi một bước, và mỗi từ chối 404 hoặc 409 mang một `code` máy đọc được.
 - [Lược đồ tham số của bước workflow](features/workflow-step-params/README.md) — `GET /api/v1/step-types` công bố tham số, model, tier và bảng giá của từng loại bước (39 loại, 7 lược đồ khai báo); backend kiểm tra tham số và ghim model hoặc tier khi lưu bước, khóa loại của bước đã lưu, và admin đặt tier cho dòng model. `llm.text` đã định tuyến theo ghim; các loại bước cũ vẫn giữ nguyên.
 - [Bước sinh văn bản `llm.text` và định tuyến ghim](features/llm-text/README.md) — bước `llm.text` chạy inline trên `Pool.PROVIDER` ở chế độ `text` hoặc `json`, định tuyến xác định qua `ModelCatalog` (`model` > `tier` > mặc định) và tính phí kết hợp (kiểm tra số dư theo `TextPrices` trước khi chạy, trừ credit theo token thực tế trong giao dịch hoàn tất bước).
+- [Nạp credit bằng VietQR mô phỏng](features/credit-topup/README.md) — không có ngân hàng và không có tiền: ba gói nạp, đơn có mã VietQR, thông báo ngân hàng giả lập và cộng credit đúng một lần. Chỉ bật được với profile `dev`, mặc định tắt.
+- [Bảng giá gói tháng](features/plan-catalogue/README.md) — bốn gói tháng với giá niêm yết và giá khuyến mãi, trang `/billing/plans`, nút «Nâng cấp» và dải khuyến mãi. Chưa mua được gói nào; chỉ hiện ở nơi có màn hình nạp credit.
 
 ## Danh mục mở rộng
 
