@@ -61,7 +61,7 @@ class TopupOrdersController {
     @ApiResponse(responseCode = "404", description = "No such package on sale (code topup_package_not_found)",
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Another order is open (code open_order_exists, with orderId,"
-            + " description, amount and expiresAt)",
+            + " description, amount and expiresAt), or no paid plan is running (code topup_requires_active_plan)",
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", description = "Switched off",
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))

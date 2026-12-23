@@ -10,7 +10,9 @@ public enum LedgerEntryType {
     REFUND(CreditLedgerEntry.REFUND),
     ADJUSTMENT(CreditLedgerEntry.ADJUSTMENT),
     PURCHASE(CreditLedgerEntry.PURCHASE, CreditLedgerEntry.TOPUP),
-    REVERSAL(CreditLedgerEntry.REVERSAL);
+    REVERSAL(CreditLedgerEntry.REVERSAL),
+    PLAN(CreditLedgerEntry.PLAN),
+    EXPIRY(CreditLedgerEntry.EXPIRY);
 
     private final List<String> kinds;
 

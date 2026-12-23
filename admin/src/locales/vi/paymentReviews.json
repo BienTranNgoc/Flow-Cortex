@@ -20,7 +20,8 @@
   "reason": {
     "paid_after_close": "Tiền đến sau khi đơn hàng đã đóng",
     "partial_refund": "Hoàn tiền một phần",
-    "refund_before_payment": "Hoàn tiền đến trước thanh toán"
+    "refund_before_payment": "Hoàn tiền đến trước thanh toán",
+    "plan_not_applicable": "Không áp dụng được gói đã mua"
   },
   "status": {
     "pending": "Đang chờ",

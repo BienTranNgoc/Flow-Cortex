@@ -20,7 +20,8 @@
   "reason": {
     "paid_after_close": "Paid after the order closed",
     "partial_refund": "Partly refunded",
-    "refund_before_payment": "Refund arrived before the payment"
+    "refund_before_payment": "Refund arrived before the payment",
+    "plan_not_applicable": "The plan could not be applied"
   },
   "status": {
     "pending": "Pending",
