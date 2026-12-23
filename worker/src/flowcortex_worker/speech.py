@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .engines.paths import confine
 from .runtime import ProcessRunner
 
 SAMPLE_RATE = 16000
@@ -38,14 +39,16 @@ def decode(source: Path, target: Path, processes: ProcessRunner) -> bool:
 def segments_command(samples: Path, output: Path, *, language: str, prompt: str) -> list[str]:
     return [
         sys.executable, "-m", "flowcortex_worker.speech", "segments",
-        "--language", language, "--prompt", prompt, str(samples), str(output),
+        "--language", language, "--prompt", prompt,
+        "--work-dir", str(output.parent), str(samples), str(output),
     ]  # fmt: skip
 
 
 def words_command(samples: Path, output: Path, *, language: str) -> list[str]:
     return [
         sys.executable, "-m", "flowcortex_worker.speech", "words",
-        "--language", language, str(samples), str(output),
+        "--language", language,
+        "--work-dir", str(output.parent), str(samples), str(output),
     ]  # fmt: skip
 
 
@@ -66,15 +69,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mode", choices=["segments", "words"])
     parser.add_argument("--language", required=True)
     parser.add_argument("--prompt")
+    parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("samples", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args(argv)
+    try:
+        work_dir = args.work_dir.resolve()
+        samples = confine(args.samples, work_dir)
+        output = confine(args.output, work_dir)
+    except ValueError as refused:
+        parser.error(str(refused))
 
     import numpy as np
     from faster_whisper import WhisperModel
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
-    audio = np.fromfile(args.samples, dtype=np.float32)
+    audio = np.fromfile(samples, dtype=np.float32)
     model = WhisperModel(
         os.environ.get(MODEL_DIR_ENV, DEFAULT_MODEL_DIR),
         device="cpu",
@@ -120,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
                 for w in (s.words or [])
             ]
         }
-    args.output.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    output.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
     return 0
 
 
