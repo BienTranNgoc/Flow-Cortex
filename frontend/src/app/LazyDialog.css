@@ -1,0 +1,30 @@
+.lazy-dialog-error {
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.lazy-dialog-error::backdrop {
+  background: color-mix(in srgb, var(--shadow-color) 60%, transparent);
+}
+
+.lazy-dialog-error p {
+  margin: 0;
+}
+
+.lazy-dialog-error__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.lazy-dialog-error__actions button {
+  min-height: var(--target-min);
+}

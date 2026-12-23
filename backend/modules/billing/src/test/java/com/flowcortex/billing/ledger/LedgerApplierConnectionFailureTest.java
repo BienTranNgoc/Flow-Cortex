@@ -32,7 +32,8 @@ class LedgerApplierConnectionFailureTest {
     private final PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
     private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final LedgerApplier applier = new LedgerApplier(inbox,
-            new ProviderAnswerApplier(payments, mock(ApplicationEventPublisher.class)),
+            new ProviderAnswerApplier(payments, mock(PaymentReviewRepository.class),
+                    mock(ApplicationEventPublisher.class)),
             new LedgerTelemetry(meters), new LedgerApplyProperties(true, null, 100),
             Clock.fixed(NOW, ZoneOffset.UTC), transactionManager);
 

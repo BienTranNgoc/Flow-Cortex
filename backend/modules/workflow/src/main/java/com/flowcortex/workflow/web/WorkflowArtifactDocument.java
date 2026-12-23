@@ -18,7 +18,10 @@ record WorkflowArtifactDocument(
         @Schema(requiredMode = RequiredMode.REQUIRED) Workflow workflow,
         @Schema(requiredMode = RequiredMode.REQUIRED) List<Step> steps,
         @Schema(requiredMode = RequiredMode.NOT_REQUIRED,
-                description = "The workflow's data-store entries; absent when it has none") List<DataEntry> dataStore) {
+                description = "The workflow's data-store entries; absent when it has none") List<DataEntry> dataStore,
+        @Schema(requiredMode = RequiredMode.NOT_REQUIRED,
+                description = "The fields of the workflow's input form; absent when it has none")
+        List<InputFieldBody> inputForm) {
 
     @Schema(name = "WorkflowArtifactWorkflow")
     record Workflow(@Schema(requiredMode = RequiredMode.REQUIRED, minLength = 1, maxLength = 255) String name) {

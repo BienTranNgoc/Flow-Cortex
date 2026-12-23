@@ -25,6 +25,7 @@ const diff = (
   skeleton: false,
   name: { changed: nameChanged },
   steps,
+  inputFormChanged: false,
 });
 
 const change = (status: 'added' | 'modified' | 'moved', stepId = 's1') => ({

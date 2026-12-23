@@ -7,6 +7,7 @@ import {
   type PatchBody,
 } from '@flow-cortex/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFeatures } from '../../app/useFeatures';
 
 export const PREFERENCES_KEY = ['notifications', 'preferences'] as const;
 
@@ -14,7 +15,20 @@ const PREFERENCES_MUTATION_KEY = ['notification-preferences', 'update'] as const
 
 export type PreferenceField = keyof Required<PreferencesView>;
 
-export const PREFERENCE_FIELDS: readonly PreferenceField[] = ['inApp', 'careEmail', 'marketingEmail'];
+const PREFERENCE_FIELDS: readonly PreferenceField[] = ['inApp', 'careEmail', 'marketingEmail'];
+const FIELDS_WITH_COMMUNITY: readonly PreferenceField[] = [
+  'inApp',
+  'newFollower',
+  'postReply',
+  'postLike',
+  'careEmail',
+  'marketingEmail',
+];
+
+/** The choices worth showing: nobody can follow, reply or like while the community switch is off. */
+export function usePreferenceFields(): readonly PreferenceField[] {
+  return useFeatures().community ? FIELDS_WITH_COMMUNITY : PREFERENCE_FIELDS;
+}
 
 export function usePreferencesQuery() {
   const queryClient = useQueryClient();

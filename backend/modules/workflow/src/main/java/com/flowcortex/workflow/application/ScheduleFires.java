@@ -90,7 +90,7 @@ class ScheduleFires {
         Recorded fire = record(ownerId, schedule.getId(), ScheduleFire.MANUAL, clock.instant());
         RunView run;
         try {
-            run = runs.startRun(ownerId, workflowId, schedule.getInput(), null, null, null,
+            run = StoredInputStart.start(runs, ownerId, workflowId, schedule.getInput(), schedule.isFormInput(),
                     schedule.isAcknowledgeCost(), fire.requestKey());
         } catch (RuntimeException refusal) {
             try {

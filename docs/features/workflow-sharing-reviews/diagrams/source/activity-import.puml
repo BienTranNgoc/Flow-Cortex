@@ -1,0 +1,28 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Quản trị viên|
+start
+:Chọn tệp JSON;
+|Giao diện|
+if (Tệp tối đa 2 MB và là JSON?) then (Không)
+  :Báo lỗi, không gửi tệp;
+  stop
+endif
+|Hệ thống|
+:Kiểm tra tệp và cấp mã dùng một lần;
+|Giao diện|
+:Hiện tên, số bước, vấn đề và địa chỉ ngoài;
+if (Có lỗi chặn?) then (Có)
+  :Khóa nút nhập;
+  stop
+endif
+|Quản trị viên|
+if (Có địa chỉ ngoài?) then (Có)
+  :Đánh dấu đã kiểm tra địa chỉ;
+endif
+:Nhấn Nhập thành bản nháp;
+|Hệ thống|
+:Tạo bản nháp của quản trị viên;
+stop
+@enduml

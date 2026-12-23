@@ -32,6 +32,7 @@ export function workflow(
     bookmarked: false,
     owned,
     startInput: 'text',
+    inputFields: [],
     steps: [],
     ...overrides,
   };

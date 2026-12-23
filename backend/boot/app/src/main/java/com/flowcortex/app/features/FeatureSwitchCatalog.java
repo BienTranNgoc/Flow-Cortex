@@ -50,6 +50,14 @@ class FeatureSwitchCatalog implements SmartInitializingSingleton {
                 environmentOnly("chat", environment, "flowcortex.chat.enabled", false),
                 environmentOnly("drive", environment, "flowcortex.spaces.enabled", false),
                 environmentOnly("schedules", environment, "flowcortex.workflow.schedules.enabled", false),
+                environmentOnly("community", environment, "flowcortex.community.enabled", false),
+                environmentOnly("checkout", environment, "flowcortex.billing.checkout.enabled", false),
+                environmentOnly("testPayments", environment, "flowcortex.billing.test-gateway.enabled", false),
+                environmentOnly("trash", environment, "flowcortex.trash.enabled", false),
+                environmentOnly("telegramDelivery", environment, "flowcortex.workflow.delivery.telegram-enabled",
+                        false),
+                environmentOnly("emailDelivery", environment, "flowcortex.workflow.delivery.email-enabled", false),
+                environmentOnly("slackDelivery", environment, "flowcortex.workflow.delivery.slack-enabled", false),
                 // The top-up routes exist only for the value `true`, which a boolean read would widen.
                 new Entry("simulatedTopups", null, "true".equalsIgnoreCase(
                         environment.getProperty("flowcortex.billing.vietqr-simulation.enabled"))));

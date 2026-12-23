@@ -3,6 +3,9 @@ package com.flowcortex.app.workflow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.app.llm.OllamaTextSeed;
+import com.flowcortex.llm.api.ModelCatalog;
+import com.flowcortex.llm.api.ModelResolution.Resolved;
+import com.flowcortex.llm.api.ModelResolveRequest;
 import com.flowcortex.llm.catalog.ModelCatalogService;
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
@@ -22,6 +25,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,7 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * An {@code llm.text} step pinned to the shipped {@code ollama/qwen2.5:3b} with {@code GEMINI_API_KEY} empty and
  * credits on: the real router sends the call to an Ollama stand-in over HTTP, nothing reaches Gemini, and the run
- * is free. The row ships disabled, so it is first absent from the builder's model choices and then enabled.
+ * is free. The row ships disabled, so it is first absent from the builder's model choices and then enabled. The
+ * default model's row ships enabled and serves an unpinned step, a standard pin and a cheap pin without a key.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
         "flowcortex.credits.enabled=true",
@@ -73,6 +80,9 @@ class OllamaLlmTextIT extends AbstractWorkflowHttpIT {
 
     @Autowired
     private ModelCatalogService catalog;
+
+    @Autowired
+    private ModelCatalog resolver;
 
     record StartRequest(String input) {
     }
@@ -118,6 +128,16 @@ class OllamaLlmTextIT extends AbstractWorkflowHttpIT {
             }
         }
         throw new AssertionError("llm.text is not a step type");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"standard", "cheap"})
+    void withoutAnyKeyTheDefaultModelServesEveryTierAStepMayAskFor(String tier) {
+        String model = OllamaTextSeed.DEFAULT_MODEL_KEY;
+
+        assertThat(resolver.resolve(new ModelResolveRequest("llm.text", null, tier, model, true)))
+                .isEqualTo(new Resolved("llm.text", model, "ollama", "text"));
     }
 
     @Test

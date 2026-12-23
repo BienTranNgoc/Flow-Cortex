@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.flowcortex.llm.api.LlmJsonResult;
@@ -32,7 +33,7 @@ class DubTelemetryTest {
         when(llm.generateJson(eq("dub-translate"), anyString(), anyString()))
                 .thenReturn(new LlmJsonResult.Failed(LlmJsonResult.Kind.REJECTED));
 
-        assertThatThrownBy(() -> new TranslateStepExecutor(llm, dub())
+        assertThatThrownBy(() -> new TranslateStepExecutor(llm, dub(), mock(DubRules.class))
                 .execute(context("translate", 4, TRANSCRIPT, "female")))
                 .isInstanceOfSatisfying(StepFailedException.class, e -> {
                     assertThat(e.code()).isEqualTo("provider_unavailable");

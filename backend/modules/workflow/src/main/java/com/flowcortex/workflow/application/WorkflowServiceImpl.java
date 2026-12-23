@@ -10,6 +10,8 @@ import com.flowcortex.shared.web.LocalizedStatusException;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.shared.web.UnprocessableEntityException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
+import com.flowcortex.workflow.api.CheckedAnswers;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.InvalidStepPositionException;
 import com.flowcortex.workflow.api.NewStep;
 import com.flowcortex.workflow.api.NewWorkflowStep;
@@ -48,10 +50,13 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     static final int MAX_CONFIG_CHARS = 50_000;
 
     private static final String ORDER_INVALID = "WORKFLOW_STEP_ORDER_INVALID";
+    private static final String REFERENCE_INVALID = "WORKFLOW_STEP_REFERENCE_INVALID";
+    private static final String INPUT_FORM_DEFINITION_INVALID = "INPUT_FORM_DEFINITION_INVALID";
 
     private static final ObjectMapper CONFIG_READER =
             new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
+    private final WorkflowTrash trash;
     private final WorkflowRepository workflowRepository;
     private final WorkflowStepRepository workflowStepRepository;
     private final StepExecutorRegistry registry;
@@ -61,10 +66,11 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     private final WorkflowCostEstimator costs;
     private final WorkflowBookmarkRepository bookmarks;
 
-    WorkflowServiceImpl(WorkflowRepository workflowRepository, WorkflowStepRepository workflowStepRepository,
-            StepExecutorRegistry registry, WorkflowWriteAccess writeAccess, VersionWriter versionWriter,
-            ServedDefinitions servedDefinitions, WorkflowCostEstimator costs,
-            WorkflowBookmarkRepository bookmarks) {
+    WorkflowServiceImpl(WorkflowTrash trash, WorkflowRepository workflowRepository,
+            WorkflowStepRepository workflowStepRepository, StepExecutorRegistry registry,
+            WorkflowWriteAccess writeAccess, VersionWriter versionWriter, ServedDefinitions servedDefinitions,
+            WorkflowCostEstimator costs, WorkflowBookmarkRepository bookmarks) {
+        this.trash = trash;
         this.costs = costs;
         this.bookmarks = bookmarks;
         this.workflowRepository = workflowRepository;
@@ -101,13 +107,19 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         return listVisibleWorkflows(userId).stream()
                 .map(view -> new ChatWorkflowView(view.id(), view.name(),
                         view.steps().stream().map(WorkflowStepView::type).toList(), inputKind(view),
-                        view.estimatedCredits(costs)))
+                        view.estimatedCredits(costs), view.inputFields()))
                 .toList();
     }
 
     private static String inputKind(WorkflowView view) {
+        if (!view.inputFields().isEmpty()) {
+            return "form";
+        }
         if (AdVideoWorkflow.isAdVideo(view.id())) {
             return "ad_video";
+        }
+        if ("document".equals(view.startInput())) {
+            return "document";
         }
         boolean imageFirst = !view.steps().isEmpty() && "remote".equals(view.steps().getFirst().mode());
         return imageFirst ? "image" : "text";
@@ -131,7 +143,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
             boolean bookmarked) {
         WorkflowView view = WorkflowMapper.toWorkflowView(workflow, served.steps(), registry::isRemote,
                 registry::isAvailable, registry::snapshotsRunInputs, workflow.getPublishedVersionId(),
-                served.version(), bookmarked);
+                served.version(), bookmarked).withInputFields(served.inputFields());
         boolean ownerOrBuiltIn = workflow.isSystemOwned() || workflow.getOwnerId().equals(viewerId);
         // Priced from the full served steps (equals the estimate endpoint's total) before they are stripped.
         return ownerOrBuiltIn ? view : WorkflowMapper.withoutStepContent(view, view.estimatedCredits(costs));
@@ -141,6 +153,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     @Transactional
     public WorkflowView createWorkflow(UUID ownerId, String name, boolean shared, List<NewWorkflowStep> steps) {
         writeAccess.validateDefinition(steps);
+        requireNoFieldReferences(steps);
         writeAccess.requirePins(newPins(steps));
         return saveWithSteps(new Workflow(UUID.randomUUID(), ownerId, name, shared), steps);
     }
@@ -149,6 +162,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     @Transactional
     public WorkflowView createDraft(UUID ownerId, String name, List<NewWorkflowStep> steps) {
         writeAccess.validateDefinition(steps);
+        requireNoFieldReferences(steps);
         writeAccess.requirePins(newPins(steps));
         return saveWithSteps(Workflow.draft(UUID.randomUUID(), ownerId, name), steps);
     }
@@ -183,6 +197,71 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     @Transactional
     public WorkflowView updateWorkflow(UUID callerId, UUID workflowId, UpdateWorkflow update) {
         return updateWorkflow(Caller.member(callerId), workflowId, update);
+    }
+
+    @Override
+    @Transactional
+    public WorkflowView setInputForm(UUID callerId, UUID workflowId, List<InputField> fields) {
+        Workflow workflow = writeAccess.lockForWrite(Caller.member(callerId), workflowId);
+        List<InputField> form = InputForm.normalized(fields);
+        Map<String, LocalizedMessage> faults = InputForm.faults(form);
+        if (!faults.isEmpty()) {
+            throw new UnprocessableEntityException(new LocalizedMessage("workflow.form.definition.invalid"),
+                    INPUT_FORM_DEFINITION_INVALID, faults);
+        }
+        List<WorkflowStep> steps = stepsOf(workflow);
+        List<InputField> before = InputForm.read(workflow.getInputForm());
+        for (WorkflowStep step : steps) {
+            // A reference that was already broken never blocks the change that may repair it.
+            if (InputFormSteps.referenceFault(form, step.getInputRef()).isPresent()
+                    && InputFormSteps.referenceFault(before, step.getInputRef()).isEmpty()) {
+                LocalizedMessage reason = new LocalizedMessage("workflow.form.fieldInUse",
+                        StepReferences.inputKey(step.getInputRef()).orElseThrow(), (int) step.getStepOrder());
+                throw new UnprocessableEntityException(reason, INPUT_FORM_DEFINITION_INVALID,
+                        Map.of("fields", reason));
+            }
+        }
+        workflow.setInputForm(InputForm.write(form));
+        workflowRepository.save(workflow);
+        return WorkflowMapper.toWorkflowView(workflow, steps, registry::isRemote, registry::isAvailable,
+                registry::snapshotsRunInputs, workflow.getPublishedVersionId(), null);
+    }
+
+    @Override
+    public CheckedAnswers checkAnswers(List<InputField> fields, Map<String, Object> values) {
+        Map<String, LocalizedMessage> errors = InputAnswers.errors(fields, values);
+        Map<String, String> shown = new LinkedHashMap<>();
+        Map<String, String> read = new LinkedHashMap<>();
+        if (errors.isEmpty()) {
+            Map<String, String> answers = InputAnswers.check(fields, values).values();
+            fields.stream().filter(field -> answers.containsKey(field.key()))
+                    .forEach(field -> shown.merge(field.label(), answers.get(field.key()),
+                            (first, second) -> first + ", " + second));
+            fields.forEach(field -> read.put(field.key(), answers.getOrDefault(field.key(), "")));
+        }
+        return new CheckedAnswers(shown, read, errors);
+    }
+
+    /** Refuses a step that reads an input field the workflow's form does not have or that holds a file. */
+    private static void requireFieldReference(Workflow workflow, String inputRef) {
+        InputFormSteps.referenceFault(InputForm.read(workflow.getInputForm()), inputRef).ifPresent(reason -> {
+            throw new UnprocessableEntityException(new LocalizedMessage("workflow.definitionStep.referenceInvalid"),
+                    REFERENCE_INVALID, Map.of("inputRef", reason));
+        });
+    }
+
+    /** A workflow is created without an input form, so none of its first steps can read a field of one. */
+    private static void requireNoFieldReferences(List<NewWorkflowStep> steps) {
+        Map<String, LocalizedMessage> errors = new LinkedHashMap<>();
+        for (int i = 0; i < steps.size(); i++) {
+            String path = "steps[" + i + "].inputRef";
+            InputFormSteps.referenceFault(List.of(), steps.get(i).inputRef())
+                    .ifPresent(reason -> errors.put(path, reason));
+        }
+        if (!errors.isEmpty()) {
+            throw new UnprocessableEntityException(new LocalizedMessage("workflow.definitionStep.referenceInvalid"),
+                    REFERENCE_INVALID, errors);
+        }
     }
 
     @Override
@@ -234,6 +313,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         Workflow workflow = writeAccess.lockForWrite(caller, workflowId);
         workflow.markDeleted();
         workflowRepository.save(workflow);
+        trash.deleted(workflow, caller.userId());
     }
 
     @Override
@@ -247,6 +327,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
                     Map.of("steps", new LocalizedMessage("workflow.definitionStep.tooMany")));
         }
         requireObjectConfig(step.config());
+        requireFieldReference(workflow, step.inputRef());
         if (step.position() != null) {
             if (step.position() < 1 || step.position() > last + 1) {
                 throw new InvalidStepPositionException(new LocalizedMessage("workflow.definitionStep.positionInvalid"));
@@ -316,6 +397,9 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         String name = edit.name() == null ? step.getName() : emptyToNull(edit.name());
         String inputRef = edit.inputRef() == null ? step.getInputRef() : emptyToNull(edit.inputRef());
         String config = edit.config() == null ? step.getConfig() : edit.config();
+        if (!Objects.equals(inputRef, step.getInputRef())) {
+            requireFieldReference(workflow, inputRef);
+        }
 
         List<WorkflowStep> stored = stepsOf(workflow);
         List<NewWorkflowStep> definition = stored.stream()
@@ -474,7 +558,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
         Map<UUID, StepReferences.Problem> problemsAfter = StepReferences.analyze(after);
         if (touchedId != null && problemsAfter.containsKey(touchedId)) {
             throw new UnprocessableEntityException(new LocalizedMessage("workflow.definitionStep.referenceInvalid"),
-                    "WORKFLOW_STEP_REFERENCE_INVALID", Map.of("inputRef", referenceReason(problemsAfter.get(touchedId))));
+                    REFERENCE_INVALID, Map.of("inputRef", referenceReason(problemsAfter.get(touchedId))));
         }
         List<StepReferences.Step> broken = after.stream()
                 .filter(reader -> problemsAfter.containsKey(reader.id()) && !problemsBefore.containsKey(reader.id())
@@ -490,7 +574,7 @@ class WorkflowServiceImpl implements WorkflowService, WorkflowAuthoring {
     }
 
     /**
-     * A step that reads a member connector (a connector call, a drive read) runs with the workflow owner's
+     * A step that reads a member connector (a connector call, a drive read, a delivery) runs with the owner's
      * credential, so only the owner may add or edit one; an admin passes {@link WorkflowWriteAccess#lockForWrite} on
      * any workflow but is refused here.
      */

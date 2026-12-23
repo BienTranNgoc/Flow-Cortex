@@ -1,0 +1,14 @@
+# Optional overlay: runs the local model server (profile local-llm) on the host's NVIDIA GPUs. Needs the
+# NVIDIA Container Toolkit on the host; without it the ollama service does not start.
+#
+#   docker compose -f docker-compose.yml -f compose.gpu.yaml up -d --build
+
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

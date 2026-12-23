@@ -58,6 +58,7 @@
     "close": "Close",
     "loading": "Loading differences",
     "skeleton": "Step contents are hidden because you do not own this workflow.",
+    "inputFormChanged": "The input form changed.",
     "nameChanged": "Name: {{before}} to {{after}}",
     "noChanges": "No differences.",
     "tableLabel": "Step differences between the two versions",

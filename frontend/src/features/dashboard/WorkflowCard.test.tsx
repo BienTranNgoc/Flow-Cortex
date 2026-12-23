@@ -27,6 +27,7 @@ const AD_VIDEO: WorkflowResponse = {
   bookmarked: false,
   owned: false,
   startInput: 'text',
+  inputFields: [],
   steps: [
     { id: 's1', stepOrder: 1, name: 'script', type: 'script', mode: 'inline' },
     { id: 's2', stepOrder: 2, name: 'approval', type: 'APPROVAL_CHECKPOINT', mode: 'inline' },

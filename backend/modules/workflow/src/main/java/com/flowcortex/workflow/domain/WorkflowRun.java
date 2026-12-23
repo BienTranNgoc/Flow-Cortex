@@ -55,6 +55,11 @@ public class WorkflowRun {
     @Column(name = "options", updatable = false)
     private String options;
 
+    /** The run's answers to the workflow's input form, field key to text; {@code null} for a run without a form. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "input_values", updatable = false)
+    private String inputValues;
+
     /** The member's own name for the run; {@code null} shows the workflow's name. */
     @Column(name = "title")
     private String title;
@@ -84,6 +89,10 @@ public class WorkflowRun {
 
     @Column(name = "call_depth", nullable = false, updatable = false)
     private short callDepth;
+
+    /** When the member agreed that this run sends again what earlier runs sent before then; {@code null} for never. */
+    @Column(name = "repeat_confirmed_at", updatable = false)
+    private Instant repeatConfirmedAt;
 
     @Column(name = "feedback_verdict")
     private String feedbackVerdict;
@@ -142,6 +151,22 @@ public class WorkflowRun {
         }
         this.traceId = traceId;
         return this;
+    }
+
+    /** Stores the member's agreement on a run that is not stored yet; {@code null} records none. */
+    public WorkflowRun withRepeatConfirmedAt(Instant confirmedAt) {
+        this.repeatConfirmedAt = confirmedAt;
+        return this;
+    }
+
+    /** Gives a run that is not stored yet its form answers; the column is never updated afterwards. */
+    public WorkflowRun withInputValues(String inputValues) {
+        this.inputValues = inputValues;
+        return this;
+    }
+
+    public String getInputValues() {
+        return inputValues;
     }
 
     /** A run started by a step of another run, at {@code callDepth} one more than its parent's. */

@@ -41,7 +41,10 @@ class ChangeOfMindTest {
                 FREE, PAID.plus(Duration.ofHours(1)), "vietqr");
         Facts everythingElseToo = new Facts(UUID.randomUUID(), 60_000, "VND", "topup", "refunded", PAID, "pkg-10k",
                 true, true, used, late, "vietqr");
+        Facts paidAtTheTestGateway = new Facts(UUID.randomUUID(), 60_000, "VND", "topup", "succeeded", PAID, "pkg-10k",
+                false, false, FREE, PAID.plus(Duration.ofHours(1)), "test");
 
+        assertThat(ChangeOfMind.judge(paidAtTheTestGateway).refusal()).isEqualTo(Refusal.SIMULATED_PAYMENT);
         assertThat(ChangeOfMind.judge(paid).refusal()).isEqualTo(Refusal.SIMULATED_PAYMENT);
         assertThat(ChangeOfMind.judge(everythingElseToo).refusal()).isEqualTo(Refusal.SIMULATED_PAYMENT);
     }

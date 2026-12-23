@@ -306,6 +306,25 @@ class ModelResolverTest {
     }
 
     @Test
+    void aCheapPinWithNoRunnableCheapRowRunsOnTheFreeLocalDefaultOnly() {
+        ModelRow local = row("llm.text", "ollama/local", "ollama", true, false, "standard");
+        ModelRow paid = on("llm.text", "gemini-2.5-flash", "standard");
+        ModelRow liteWithoutKey = row("llm.text", "gemini-2.5-flash-lite", "byteplus", true, false, "cheap");
+        CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true), local, paid, liteWithoutKey);
+
+        assertThat(resolve(new ModelResolveRequest("llm.text", null, "cheap", "ollama/local", true), snapshot,
+                BYTEPLUS_MISSING)).isEqualTo(new Resolved("llm.text", "ollama/local", "ollama", "text"));
+        assertThat(resolve(new ModelResolveRequest("llm.text", null, "cheap", "ollama/local", true), snapshot,
+                ALL_READY)).isEqualTo(new Resolved("llm.text", "gemini-2.5-flash-lite", "byteplus", "text"));
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, "cheap", "gemini-2.5-flash", true),
+                snapshot, BYTEPLUS_MISSING)).code()).isEqualTo(Code.NO_MODEL_IN_TIER);
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, "premium", "ollama/local", true),
+                snapshot, BYTEPLUS_MISSING)).code()).isEqualTo(Code.NO_MODEL_IN_TIER);
+        assertThat(refused(resolve(new ModelResolveRequest("llm.text", null, "cheap", "ollama/local", false),
+                snapshot, BYTEPLUS_MISSING)).code()).isEqualTo(Code.NO_MODEL_IN_TIER);
+    }
+
+    @Test
     void blankAndWhitespacePinsNormalizeToUnpinned() {
         CatalogSnapshot snapshot = snapshot(Map.of("llm.text", true),
                 on("llm.text", "gemini-2.5-flash-lite", "cheap"),

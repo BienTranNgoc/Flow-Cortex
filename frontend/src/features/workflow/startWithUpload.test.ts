@@ -65,6 +65,26 @@ describe('startWithUpload', () => {
     ]);
   });
 
+  it('sends the options with the run start and again on a resend', async () => {
+    const { deps } = fakeDeps({
+      startRun: vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(402, { status: 402 }))
+        .mockResolvedValue({ id: 'run-1', insightPending: false }),
+    });
+    const start = createStartWithUpload(deps);
+    const options = { voice: 'male', sales: { price: 199000 } } as const;
+
+    const refused: unknown = await start(clip(), () => {}, options).catch((error) => error);
+    const body = { uploadId: 'up-1', originalName: 'holiday clip.mp4', options };
+    expect(refused).toMatchObject({ stage: 'start', request: body });
+    await start.resend({ ...body, acknowledgeCost: true }, () => {});
+
+    expect(deps.startRun).toHaveBeenNthCalledWith(1, body);
+    expect(deps.startRun).toHaveBeenNthCalledWith(2, { ...body, acknowledgeCost: true });
+    expect(deps.requestUpload).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the run only after the PUT resolved', async () => {
     const put = deferred<void>();
     const { deps, calls } = fakeDeps({ uploadFile: vi.fn(() => put.promise) });

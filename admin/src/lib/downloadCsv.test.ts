@@ -53,16 +53,19 @@ describe('downloadCsv', () => {
   });
 
   it('refreshes an expired token on a 401 and downloads the file with the new one', async () => {
+    const jwt = (issuedAt: number) => `h.${btoa(JSON.stringify({ sub: 'admin-1', iat: issuedAt }))}.sig`;
+    const [expired, fresh] = [jwt(1), jwt(2)];
+    setToken(expired, true);
     const authorizations: (string | null)[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
         if (input === '/api/v1/auth/refresh') {
-          return new Response(JSON.stringify({ accessToken: 'fresh' }), { status: 200 });
+          return new Response(JSON.stringify({ accessToken: fresh }), { status: 200 });
         }
         const bearer = new Headers(init?.headers).get('Authorization');
         authorizations.push(bearer);
-        return bearer === 'Bearer fresh'
+        return bearer === `Bearer ${fresh}`
           ? new Response('a\r\n', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="r.csv"' } })
           : new Response('', { status: 401 });
       }),
@@ -70,8 +73,8 @@ describe('downloadCsv', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     expect(await downloadCsv('/api/v1/admin/runs/export')).toEqual({ fileName: 'r.csv', total: undefined });
-    expect(authorizations).toEqual(['Bearer csv-token', 'Bearer fresh']);
-    expect(getToken()).toBe('fresh');
+    expect(authorizations).toEqual([`Bearer ${expired}`, `Bearer ${fresh}`]);
+    expect(getToken()).toBe(fresh);
   });
 
   it('surfaces ApiError(401) when the refresh is refused', async () => {

@@ -87,7 +87,8 @@ class RunResumptionUploadRuleTest {
         resumption = new RunResumption(workflows, runs, runSteps, mock(RunStepOutputVersionRepository.class),
                 new StepExecutorRegistry(mediaJobs, Clock.systemUTC()), mediaJobs,
                 new TransactionTemplate(transactionManager), mock(RunUpdates.class), mock(RunStartGuards.class),
-                mock(ApplicationEventPublisher.class), RunViewFactsFactories.insightOff(), true);
+                mock(ApplicationEventPublisher.class), RunViewFactsFactories.insightOff(),
+                mock(DeliveryRepeats.class), true);
         return steps;
     }
 
@@ -119,7 +120,7 @@ class RunResumptionUploadRuleTest {
     void aRunRetryGivesTheUploadToTheIngestStepOnly() {
         givenFailedRun("ingest_video", "probe");
 
-        resumption.retryRun(owner, runId, 1, false);
+        resumption.retryRun(owner, runId, 1, false, false);
 
         ArgumentCaptor<List<RunStep>> saved = ArgumentCaptor.forClass(List.class);
         verify(runSteps).saveAll(saved.capture());
@@ -133,7 +134,7 @@ class RunResumptionUploadRuleTest {
         givenFailedRun("fetch_video", "probe");
         when(mediaJobs.boundRunInputs(runId)).thenReturn(List.of());
 
-        resumption.retryRun(owner, runId, 1, false);
+        resumption.retryRun(owner, runId, 1, false, false);
 
         ArgumentCaptor<List<RunStep>> saved = ArgumentCaptor.forClass(List.class);
         verify(runSteps).saveAll(saved.capture());

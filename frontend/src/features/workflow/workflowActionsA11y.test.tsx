@@ -57,6 +57,7 @@ describe('workflow actions accessibility and layout', () => {
       bookmarked: false,
       owned: false,
       startInput: 'text',
+      inputFields: [],
       steps: [],
     };
     render(withProviders(<ForkButton workflow={workflow} adVideo={false} />));

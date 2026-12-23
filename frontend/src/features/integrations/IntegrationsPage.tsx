@@ -22,6 +22,7 @@ import {
   type CardState,
   type ConnectorCard,
 } from './integrationsView';
+import { SlackConnectionDialog } from './SlackConnectionDialog';
 import { TelegramConnectionDialog } from './TelegramConnectionDialog';
 import { useConnectorDirectory, useConnectorList } from './useConnectorReads';
 import { useConnectorUsage } from './useConnectorUsage';
@@ -42,7 +43,7 @@ const STATE_KEYS: Readonly<Record<CardState, string>> = {
   coming_soon: 'integrations.state.comingSoon',
 };
 
-/** Connectors the member can connect and manage: Google, Telegram and Custom API, with the rest as coming soon. */
+/** Connectors the member can connect and manage: Google, Telegram, Slack and Custom API, with the rest as coming soon. */
 export function IntegrationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -231,6 +232,13 @@ export function IntegrationsPage() {
         card={cardOf('telegram')}
         usagePending={usage.isPending('telegram')}
         onUsage={(next) => usage.setUsage('telegram', next)}
+        onClose={closeDialog}
+      />
+      <SlackConnectionDialog
+        open={openKey === 'slack'}
+        card={cardOf('slack')}
+        usagePending={usage.isPending('slack')}
+        onUsage={(next) => usage.setUsage('slack', next)}
         onClose={closeDialog}
       />
       <HttpConnectionsDialog open={openKey === 'http'} onClose={closeDialog} />

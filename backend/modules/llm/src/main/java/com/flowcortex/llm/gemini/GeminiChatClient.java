@@ -7,6 +7,8 @@ import com.flowcortex.llm.api.LlmChatRequest;
 import com.flowcortex.llm.api.LlmJsonResult;
 import com.flowcortex.llm.api.LlmTool;
 import com.flowcortex.llm.api.LlmTurn;
+import com.flowcortex.llm.api.ModelDescriptor;
+import com.flowcortex.llm.api.ModelDescriptors;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.io.BufferedReader;
@@ -77,9 +79,13 @@ final class GeminiChatClient implements LlmChatClient {
 
     private final MeterRegistry meters;
 
+    private final ModelDescriptors descriptors;
+
     private final String endpointTemplate;
 
-    GeminiChatClient(GeminiProperties properties, HttpClient http, MeterRegistry meters) {
+    GeminiChatClient(GeminiProperties properties, HttpClient http, MeterRegistry meters,
+            ModelDescriptors descriptors) {
+        this.descriptors = descriptors;
         this.properties = properties;
         this.http = http;
         this.meters = meters;
@@ -97,7 +103,7 @@ final class GeminiChatClient implements LlmChatClient {
         }
         if (!properties.hasApiKey()) {
             LOG.error("llm.request mode=stream outcome=config_error reason=missing_api_key model={}", model);
-            return finish(model, "config_error", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+            return finish(model, "config_error", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED));
         }
         HttpRequest httpRequest = HttpRequest.newBuilder(endpoint(model))
                 .timeout(properties.readTimeout())
@@ -138,15 +144,16 @@ final class GeminiChatClient implements LlmChatClient {
             }
             watch.body = in;
             watch.touch();
-            return read(model, in, listener, watch, started);
+            Round round = new Round();
+            return read(model, in, round, listener, watch, started)
+                    .withUsage(LlmChatOutcome.Usage.counted(round.inputTokens, round.outputTokens()));
         } catch (IOException ex) {
             return ioFailure(model, ex, watch, started);
         }
     }
 
-    private LlmChatOutcome read(String model, InputStream in, LlmChatListener listener, Watch watch, long started)
-            throws IOException {
-        Round round = new Round();
+    private LlmChatOutcome read(String model, InputStream in, Round round, LlmChatListener listener, Watch watch,
+            long started) throws IOException {
         BufferedReader lines = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
         try {
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
@@ -173,7 +180,7 @@ final class GeminiChatClient implements LlmChatClient {
         if (round.blockReason != null) {
             LOG.info("llm.request mode=stream outcome=blocked reason={} model={} latency_ms={} input_tokens={} "
                     + "output_tokens={}", round.blockReason, model, millisSince(started), round.inputTokens,
-                    round.outputTokens);
+                    round.outputTokens());
             return finish(model, "blocked", started, new LlmChatOutcome.Blocked(round.blockReason));
         }
         if (watch.cancelledByWatch || listener.cancelled()) {
@@ -185,9 +192,9 @@ final class GeminiChatClient implements LlmChatClient {
         String answered = round.version == null ? model : round.version;
         if ("MAX_TOKENS".equals(round.finishReason)) {
             LOG.warn("llm.request mode=stream outcome=truncated model={} latency_ms={} input_tokens={} "
-                    + "output_tokens={}", answered, millisSince(started), round.inputTokens, round.outputTokens);
+                    + "output_tokens={}", answered, millisSince(started), round.inputTokens, round.outputTokens());
             return finish(model, "truncated", started,
-                    new LlmChatOutcome.Truncated(answered, round.inputTokens, round.outputTokens));
+                    new LlmChatOutcome.Truncated(answered, round.inputTokens, round.outputTokens()));
         }
         if (!"STOP".equals(round.finishReason)) {
             LOG.warn("llm.request mode=stream outcome=upstream model={} latency_ms={} finish_reason={} "
@@ -195,10 +202,10 @@ final class GeminiChatClient implements LlmChatClient {
             return finish(model, "upstream", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
         }
         LOG.info("llm.request mode=stream outcome=answered model={} latency_ms={} input_tokens={} output_tokens={} "
-                + "tool_calls={}", answered, millisSince(started), round.inputTokens, round.outputTokens,
+                + "tool_calls={}", answered, millisSince(started), round.inputTokens, round.outputTokens(),
                 round.toolCalls.size());
         return finish(model, "answered", started, new LlmChatOutcome.Finished(answered, round.inputTokens,
-                round.outputTokens, round.toolCalls));
+                round.outputTokens(), round.toolCalls));
     }
 
     /** Applies one event; false when the payload is not JSON. */
@@ -215,7 +222,8 @@ final class GeminiChatClient implements LlmChatClient {
         JsonNode usage = event.path("usageMetadata");
         if (usage.isObject()) {
             round.inputTokens = usage.path("promptTokenCount").asInt(round.inputTokens);
-            round.outputTokens = usage.path("candidatesTokenCount").asInt(round.outputTokens);
+            round.answerTokens = usage.path("candidatesTokenCount").asInt(round.answerTokens);
+            round.thinkingTokens = usage.path("thoughtsTokenCount").asInt(round.thinkingTokens);
         }
         String version = textOrNull(event.path("modelVersion"));
         if (version != null) {
@@ -257,7 +265,21 @@ final class GeminiChatClient implements LlmChatClient {
         return UriComponentsBuilder.fromUriString(endpointTemplate).buildAndExpand(model).encode().toUri();
     }
 
-    private static ObjectNode body(LlmChatRequest request) {
+    /**
+     * A budget caps the thinking, so a model with levels gets its weakest one, as {@link GeminiThinkingFloor} does
+     * for the slots. A model without a descriptor gets the budget as configured.
+     */
+    private void putThinking(ObjectNode config, String model, int budget) {
+        ModelDescriptor.Thinking thinking = descriptors.describe(model).map(ModelDescriptor::thinking).orElse(null);
+        if (thinking == null || thinking.knob() == ModelDescriptor.Knob.BUDGET) {
+            config.putObject("thinkingConfig").put("thinkingBudget", budget);
+        } else if (thinking.knob() == ModelDescriptor.Knob.LEVEL) {
+            config.putObject("thinkingConfig")
+                    .put("thinkingLevel", thinking.values().getFirst().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    private ObjectNode body(LlmChatRequest request) {
         ObjectNode body = JSON.createObjectNode();
         ArrayNode instruction = body.putObject("systemInstruction").putArray("parts");
         if (request.systemInstruction() != null) {
@@ -298,7 +320,7 @@ final class GeminiChatClient implements LlmChatClient {
         config.put("temperature", request.temperature());
         config.put("maxOutputTokens", request.maxOutputTokens());
         if (request.thinkingBudget() != null) {
-            config.putObject("thinkingConfig").put("thinkingBudget", request.thinkingBudget());
+            putThinking(config, request.model(), request.thinkingBudget());
         }
         return body;
     }
@@ -333,15 +355,22 @@ final class GeminiChatClient implements LlmChatClient {
     }
 
     private LlmChatOutcome httpError(String model, int status, long started) {
-        if (status >= CLIENT_ERROR && status < SERVER_ERROR && status != TOO_MANY_REQUESTS) {
+        if (status == TOO_MANY_REQUESTS) {
+            LOG.warn("llm.request mode=stream outcome=quota_exceeded status={} model={} latency_ms={}", status, model,
+                    millisSince(started));
+            return finish(model, "quota_exceeded", started,
+                    new LlmChatOutcome.Failed(LlmJsonResult.Kind.QUOTA_EXCEEDED, status));
+        }
+        if (status >= CLIENT_ERROR && status < SERVER_ERROR) {
             // A rejected key or an unknown model is a deployment mistake, not an outage.
             LOG.error("llm.request mode=stream outcome=config_error status={} model={} latency_ms={}", status, model,
                     millisSince(started));
-            return finish(model, "config_error", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+            return finish(model, "config_error", started,
+                    new LlmChatOutcome.Failed(LlmJsonResult.Kind.REJECTED, status));
         }
         LOG.warn("llm.request mode=stream outcome=upstream status={} model={} latency_ms={}", status, model,
                 millisSince(started));
-        return finish(model, "upstream", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+        return finish(model, "upstream", started, new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM, status));
     }
 
     /** A failure raised by an abort the watcher made is the cancel or idle timeout, not an upstream fault. */
@@ -390,11 +419,17 @@ final class GeminiChatClient implements LlmChatClient {
     /** What one round has produced so far. */
     private static final class Round {
         private int inputTokens;
-        private int outputTokens;
+        private int answerTokens;
+        private int thinkingTokens;
         private String version;
         private String finishReason;
         private String blockReason;
         private final List<LlmChatOutcome.ToolCall> toolCalls = new ArrayList<>();
+
+        /** The provider bills thinking as output but counts it apart from the answer. */
+        int outputTokens() {
+            return answerTokens + thinkingTokens;
+        }
     }
 
     /**

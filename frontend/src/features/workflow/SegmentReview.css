@@ -1,0 +1,63 @@
+.dub-segments {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.dub-segment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-3);
+}
+
+.dub-segment p {
+  margin: 0;
+}
+
+.dub-wording {
+  color: var(--primary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.dub-wording-unused {
+  color: var(--ink-3);
+}
+
+.dub-segment-time {
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dub-segment-label {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.dub-segment-zh {
+  overflow-wrap: anywhere;
+}
+
+/* Colours and borders come from `.approval-panel textarea`. */
+.dub-segment textarea {
+  /* A jump to the line must not end under the sticky header. */
+  scroll-margin-block: 7rem;
+  min-height: var(--target-min);
+}
+
+.dub-segment textarea:hover {
+  border-color: var(--input-border-hover);
+}
+
+.dub-segment textarea[aria-invalid='true'] {
+  border-color: var(--red);
+}

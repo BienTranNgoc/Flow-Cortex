@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useFeatures } from '../../app/useFeatures';
 import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
 import { workflowEditBody } from './builderApi';
 import { mapRefusal, type Refusal } from './builderErrors';
@@ -26,6 +27,7 @@ export function WorkflowSettings({
   enqueue,
 }: Readonly<WorkflowSettingsProps>) {
   const { t } = useTranslation();
+  const { trash } = useFeatures();
   const navigate = useNavigate();
   const rename = useRenameWorkflow(workflowId, enqueue);
   const remove = useDeleteWorkflow(workflowId);
@@ -151,7 +153,12 @@ export function WorkflowSettings({
       <ConfirmDialog
         open={confirming}
         title={t('workflowBuilder.settings.deleteTitle')}
-        message={t('workflowBuilder.settings.deleteMessage', { name })}
+        message={t(
+          trash
+            ? 'workflowBuilder.settings.deleteToTrashMessage'
+            : 'workflowBuilder.settings.deleteMessage',
+          { name },
+        )}
         confirmLabel={t('workflowBuilder.settings.deleteConfirm')}
         busyLabel={t('workflowBuilder.settings.deleting')}
         error={

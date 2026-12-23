@@ -125,6 +125,24 @@ describe('App', () => {
     vi.unstubAllGlobals();
   });
 
+  it('opens a passport link for a visitor who is not signed in, and asks for nothing else', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const calls = stubApi({ 'GET /api/v1/passports/abc': { status: 410, body: { status: 410 } } });
+    window.history.pushState({}, '', '/p/abc');
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Hộ chiếu này hiện không mở.' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/p/abc');
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(calls.map((call) => call.path)).toEqual(['/api/v1/passports/abc']);
+
+    vi.unstubAllGlobals();
+    consoleError.mockRestore();
+  });
+
   describe('in Vietnamese', () => {
     beforeEach(async () => {
       await i18n.changeLanguage('vi');

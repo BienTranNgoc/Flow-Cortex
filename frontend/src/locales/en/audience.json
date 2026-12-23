@@ -1,0 +1,57 @@
+{
+  "title": "Virtual viewers",
+  "disclaimer": "AI simulation, not a forecast of views.",
+  "intro": "See where five kinds of viewers might stop watching, and why.",
+  "basis": "Based on the words and timing only. Sends your current lines to the AI service FlowCortex uses.",
+  "reading": "Five virtual viewers are reading your lines… You can keep editing or approve.",
+  "readingAgain": "Running again… Showing the previous result.",
+  "ready": "Simulation ready. {{summary}}",
+  "outdated": "You edited lines after this simulation, so it may no longer fit.",
+  "ask": "Ask 5 virtual viewers",
+  "askAgain": "Run again",
+  "tryAgain": "Try again",
+  "reload": "Reload",
+  "mayLeave": "Real viewers may still leave.",
+  "keepTrue": "Keep your price, offer and claims true.",
+  "counts": "Viewers still watching",
+  "ofFive": "of 5",
+  "each": "What each viewer does",
+  "watchesToEnd": "Watches to the end",
+  "leavesAt": "Leaves at",
+  "lineAt": "Line {{number}} · {{time}}",
+  "goToLine": "Go to line {{number}}, {{time}}. {{name}} leaves here.",
+  "reasonHidden": "Reason hidden: it didn't pass our check.",
+  "leavesHere": "{{name}} leaves here",
+  "beforeEdits": "(before your edits)",
+  "back": "Back to viewers",
+  "point": {
+    "start": "Start",
+    "afterLine": "After line {{number}}",
+    "end": "End"
+  },
+  "summary": {
+    "allStay": "All five watch to the end.",
+    "allLeave": "All five leave at line {{number}}.",
+    "some": "{{staying}} of 5 watch to the end."
+  },
+  "viewer": {
+    "fast_scroller": { "name": "Fast scroller", "habit": "Decides in the first few lines." },
+    "story_follower": {
+      "name": "Story follower",
+      "habit": "Stays while each line leads to the next."
+    },
+    "detail_seeker": { "name": "Detail seeker", "habit": "Wants specific, useful information." },
+    "ad_skipper": { "name": "Ad skipper", "habit": "Leaves when it starts to feel like an ad." },
+    "half_listener": { "name": "Half listener", "habit": "Watches while doing something else." }
+  },
+  "problem": {
+    "empty": "Add text to at least one line first.",
+    "tooLong": "This script is too long to simulate. You can still approve it.",
+    "unusable": "The AI's answer couldn't be used, so nothing is shown. You can still approve.",
+    "unusableAgain": "The AI's answer couldn't be used, so the previous result stays. You can still approve.",
+    "quota": "The free AI limit is used up for now. You can still edit and approve.",
+    "decided": "This video is no longer waiting for review.",
+    "tooOften": "You have asked many times just now. Wait a few minutes and try again; you can still approve.",
+    "failed": "The simulation didn't work this time. Your lines are unchanged and you can still approve."
+  }
+}

@@ -1,0 +1,46 @@
+.dub-result-video {
+  min-width: 0;
+  margin: 0 0 1.25rem;
+}
+
+.dub-result-video h2 {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-section);
+}
+
+.dub-result-video .video-artifact-card {
+  margin-top: 0;
+}
+
+.dub-result-video .video-download-btn {
+  justify-content: center;
+}
+
+.dub-result-video .video-download-btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.dub-result-loading {
+  display: block;
+  margin: 0.5rem 0;
+  color: var(--ink-3);
+}
+
+@media (min-width: 900px) {
+  .dub-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  /* Level with the video card, which starts under the "Your video" heading. */
+  .dub-result .dub-result-video + .passport-card {
+    margin-top: 2rem;
+  }
+}
+
+.run-dub-again {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+}

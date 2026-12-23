@@ -212,12 +212,33 @@ RUN curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 --retry-all
       https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt \
  && printf '%s  %s\n' 8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331 final0.ckpt \
     | sha256sum -c -
+ARG WHISPER_REVISION=536b0662742c02347bc0e980a01041f333bce120
+WORKDIR /models/faster-whisper-small
+RUN set -eux; \
+    for file in config.json model.bin tokenizer.json vocabulary.txt; do \
+      curl -fsSL --proto '=https' --tlsv1.2 --retry 5 --retry-delay 10 --retry-all-errors \
+        -o "$file" \
+        "https://huggingface.co/Systran/faster-whisper-small/resolve/$WHISPER_REVISION/$file"; \
+    done; \
+    printf '%s  %s\n' \
+      b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828 config.json \
+      3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671 model.bin \
+      fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab tokenizer.json \
+      34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913 vocabulary.txt \
+    | sha256sum -c -
 
 # --- audio-runtime stage: ffmpeg, the venv with the engines, the models, the licences -----------
+# compose_sales_dub burns subtitles and a label in DejaVu Sans (Vietnamese diacritics): the build
+# fails here when the font does not resolve to itself or ffmpeg lacks the two filters.
 FROM python:3.12-slim AS audio-runtime
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg libgomp1 libsndfile1 \
+ && apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core libgomp1 \
+      libsndfile1 \
  && rm -rf /var/lib/apt/lists/* \
+ && fc-cache -f \
+ && test "$(fc-match -f '%{family[0]}' 'DejaVu Sans')" = 'DejaVu Sans' \
+ && ffmpeg -hide_banner -h filter=subtitles | grep -q '^Filter subtitles' \
+ && ffmpeg -hide_banner -h filter=drawtext | grep -q '^Filter drawtext' \
  && useradd --system --uid 10001 --no-create-home worker \
  && install -d -m 0700 -o worker -g worker /run/flowcortex
 
@@ -229,7 +250,9 @@ COPY docker/AUDIO-LICENSES.md docker/speakers-NOTICE.txt /app/licenses/
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     TORCH_HOME=/app/models/torch \
-    NUMBA_CACHE_DIR=/tmp/numba-cache
+    NUMBA_CACHE_DIR=/tmp/numba-cache \
+    HF_HUB_OFFLINE=1 \
+    FLOWCORTEX_WHISPER_MODEL_DIR=/app/models/faster-whisper-small
 USER 10001
 WORKDIR /tmp
 

@@ -1,0 +1,40 @@
+{
+  "eyebrow": "Credit và thanh toán",
+  "title": "Thanh toán cần kiểm tra",
+  "description": "Các khoản thanh toán hệ thống không tự xử lý. Credit chưa thay đổi vì các khoản này.",
+  "loading": "Đang tải các khoản thanh toán…",
+  "loadFailed": "Không thể tải các khoản thanh toán.",
+  "forbidden": "Bạn không có quyền xem các khoản thanh toán này.",
+  "retry": "Thử lại",
+  "emptyTitle": "Không có khoản nào cần kiểm tra",
+  "emptyDescription": "Khoản thanh toán đến muộn và khoản hoàn tiền bất thường sẽ hiện ở đây.",
+  "tableLabel": "Thanh toán cần kiểm tra, mới nhất trước",
+  "columns": {
+    "time": "Thời gian",
+    "reason": "Lý do",
+    "payment": "Khoản thanh toán",
+    "amount": "Số tiền",
+    "status": "Trạng thái hiện tại",
+    "member": "Thành viên"
+  },
+  "reason": {
+    "paid_after_close": "Tiền đến sau khi đơn hàng đã đóng",
+    "partial_refund": "Hoàn tiền một phần",
+    "refund_before_payment": "Hoàn tiền đến trước thanh toán"
+  },
+  "status": {
+    "pending": "Đang chờ",
+    "succeeded": "Đã thanh toán",
+    "failed": "Thất bại",
+    "expired": "Đã hết hạn",
+    "partially_refunded": "Hoàn tiền một phần",
+    "refunded": "Đã hoàn tiền",
+    "disputed": "Đang khiếu nại"
+  },
+  "amount": "{{amount}} ₫",
+  "stated": "Nhà cung cấp báo {{amount}}",
+  "wallet": "Mở ví",
+  "walletNamed": "Mở ví của người trả đơn {{order}}",
+  "noun_one": "khoản thanh toán",
+  "noun_other": "khoản thanh toán"
+}

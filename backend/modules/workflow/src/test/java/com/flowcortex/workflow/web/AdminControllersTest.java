@@ -31,6 +31,7 @@ import com.flowcortex.workflow.application.Caller;
 import com.flowcortex.workflow.application.ModerationRules.Action;
 import com.flowcortex.workflow.application.ModerationViews;
 import com.flowcortex.workflow.application.RunCancellation;
+import com.flowcortex.workflow.application.ShareExpiry;
 import com.flowcortex.workflow.application.WorkflowAuthoring;
 import com.flowcortex.workflow.application.WorkflowModerationService;
 import com.flowcortex.workflow.application.WorkflowSharingService;
@@ -145,7 +146,8 @@ class AdminControllersTest {
         MockHttpServletRequest http = new MockHttpServletRequest();
         http.setRemoteAddr("127.0.0.1");
 
-        when(sharing.setVisibility(eq(Caller.admin(adminId)), eq(wfId), eq(WorkflowVisibility.PUBLIC), eq(null), any()))
+        when(sharing.setVisibility(eq(Caller.admin(adminId)), eq(wfId), eq(WorkflowVisibility.PUBLIC), eq(ShareExpiry.KEEP),
+                any()))
                 .thenReturn(new ShareSettingsView(WorkflowVisibility.PUBLIC, null, null, null));
         assertThat(controller.setVisibility(jwt, wfId, new SetVisibilityRequest("public", null), http)
                 .getBody().visibility()).isEqualTo(WorkflowVisibility.PUBLIC);
@@ -214,13 +216,15 @@ class AdminControllersTest {
         WorkflowTransferService.ReviewView reviewView = new WorkflowTransferService.ReviewView(
                 token, now, "Demo", 1, false, true,
                 List.of(new WorkflowTransferService.IssueView("C1", "advisory", 1, "url", new LocalizedMessage("i"))),
-                List.of(new WorkflowTransferService.TargetView(1, "http", "url", "https://example.com")));
+                List.of(new WorkflowTransferService.TargetView(1, "http", "url", "https://example.com")),
+                List.of("promo"));
         when(transfer.review(eq(adminId), any(byte[].class))).thenReturn(reviewView);
         MockHttpServletRequest reviewHttp = new MockHttpServletRequest();
         reviewHttp.setContent("{}".getBytes(StandardCharsets.UTF_8));
         ResponseEntity<ImportReviewResponse> revResp = transferController.reviewImport(jwt, reviewHttp);
         assertThat(revResp.getBody().issues()).hasSize(1);
         assertThat(revResp.getBody().outboundTargets()).hasSize(1);
+        assertThat(revResp.getBody().dataStoreKeys()).containsExactly("promo");
 
         HttpServletRequest failingReq = mock(HttpServletRequest.class);
         when(failingReq.getInputStream()).thenThrow(new IOException("boom"));
