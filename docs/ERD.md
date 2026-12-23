@@ -944,6 +944,42 @@ erDiagram
 Migration cũng thêm ba gói vào `topup_package` và đặt `active = false` cho tám gói cũ. Phần đầu tệp migration ghi cách
 hoàn tác.
 
+## Giá khuyến mãi của gói tháng (`V2026.12.23.060`)
+
+Giá khuyến mãi gắn với một phiên bản giá, thuộc một đợt có thời điểm bắt đầu và kết thúc (tính cả hai đầu).
+
+```mermaid
+erDiagram
+  pricing_tier ||--o{ pricing_tier_version : "tier_id"
+  pricing_tier_version ||--o{ pricing_sale_price : "version_id"
+  price_campaign ||--o{ pricing_sale_price : "campaign_slug"
+
+  pricing_tier_version {
+    uuid id PK
+    text tier_id FK
+    text billing_cycle "monthly | yearly"
+    bigint price_vnd "giá niêm yết"
+    bigint included_credits_per_month
+    timestamptz retired_at "NULL = đang bán"
+  }
+  price_campaign {
+    text slug PK
+    text name
+    text name_en
+    timestamptz starts_at
+    timestamptz ends_at "sau starts_at"
+  }
+  pricing_sale_price {
+    uuid version_id PK, FK
+    text campaign_slug PK, FK
+    bigint price_vnd "lớn hơn 0"
+  }
+```
+
+Giá khuyến mãi không nhỏ hơn giá niêm yết thì bị bỏ qua khi đọc; hai đợt cùng chạy thì lấy giá thấp nhất, rồi theo
+`slug`. Migration cũng cho ngừng bốn giá tháng cũ (không xóa), thêm bốn giá mới, đổi nội dung bốn gói, đánh dấu gói
+Nâng cao là phổ biến và nạp đợt «Holiday Sale» (`hs2026`) cho ba gói trả phí.
+
 ## Teammate core (`V2026.12.12.200`)
 
 ```mermaid

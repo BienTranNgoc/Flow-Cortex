@@ -23,6 +23,7 @@ import { AcceptedTermsPage } from './features/billing/AcceptedTermsPage';
 import { BillingProfilesPage } from './features/billing/BillingProfilesPage';
 import { CheckoutResultPage } from './features/billing/CheckoutResultPage';
 import { PaymentHistoryPage } from './features/billing/PaymentHistoryPage';
+import { PlansPage } from './features/billing/PlansPage';
 import { PricingPage } from './features/billing/PricingPage';
 import { TestGatewayPage } from './features/billing/TestGatewayPage';
 import { TopupEntryPage } from './features/billing/TopupEntryPage';
@@ -236,6 +237,7 @@ export function App() {
             <Route element={<ContainedOutlet />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="billing/plans" element={<PlansPage />} />
               <Route path="billing/topup" element={<TopupEntryPage />} />
               <Route path="billing/topups" element={<TopupEntryPage />} />
               <Route path="billing/topups/:orderId" element={<TopupPaymentPage />} />

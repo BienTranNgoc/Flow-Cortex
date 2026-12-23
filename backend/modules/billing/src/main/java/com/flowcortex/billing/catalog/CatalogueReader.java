@@ -3,6 +3,9 @@ package com.flowcortex.billing.catalog;
 import com.flowcortex.billing.catalog.TierOrder.OrderableTier;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,9 +26,11 @@ public class CatalogueReader {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final Clock clock;
 
-    CatalogueReader(NamedParameterJdbcTemplate jdbc) {
+    public CatalogueReader(NamedParameterJdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /** A tier on sale with its unretired versions, monthly before yearly; an empty list when it has none. */
@@ -33,8 +38,12 @@ public class CatalogueReader {
             MarketingCopy marketing, boolean popular, List<CycleRow> cycles) {
     }
 
-    /** One cycle a tier is sold on. */
-    public record CycleRow(String billingCycle, long priceVnd, long includedCreditsPerMonth) {
+    /** One cycle a tier is sold on, at its list price; {@code sale} is null while no campaign runs on it. */
+    public record CycleRow(String billingCycle, long priceVnd, long includedCreditsPerMonth, SaleRow sale) {
+    }
+
+    /** The sale price of a cycle and the running campaign it belongs to. */
+    public record SaleRow(long priceVnd, String slug, String name, String nameEn, Instant startsAt, Instant endsAt) {
     }
 
     /** One top-up package on sale; the English copy is null when none is stored. */
@@ -49,15 +58,24 @@ public class CatalogueReader {
                 FROM pricing_tier WHERE is_active ORDER BY sort_order, id
                 """, (rs, i) -> tier(rs));
         Map<String, List<CycleRow>> cycles = new LinkedHashMap<>();
+        // Both ends of a campaign count. A sale at or above its list price is ignored; the lowest one wins.
         jdbc.query("""
-                SELECT v.tier_id, v.billing_cycle, v.price_vnd, v.included_credits_per_month
+                SELECT v.tier_id, v.billing_cycle, v.price_vnd, v.included_credits_per_month,
+                    sale.price_vnd AS sale_price_vnd, sale.slug, sale.name, sale.name_en, sale.starts_at,
+                    sale.ends_at
                 FROM pricing_tier_version v JOIN pricing_tier t ON t.id = v.tier_id
+                LEFT JOIN LATERAL (
+                    SELECT s.price_vnd, c.slug, c.name, c.name_en, c.starts_at, c.ends_at
+                    FROM pricing_sale_price s JOIN price_campaign c ON c.slug = s.campaign_slug
+                    WHERE s.version_id = v.id AND s.price_vnd < v.price_vnd
+                        AND c.starts_at <= :now AND c.ends_at >= :now
+                    ORDER BY s.price_vnd, c.slug LIMIT 1) sale ON true
                 WHERE t.is_active AND v.retired_at IS NULL
                 ORDER BY v.tier_id, CASE v.billing_cycle WHEN 'monthly' THEN 0 ELSE 1 END
-                """, rs -> {
+                """, Map.of("now", Timestamp.from(clock.instant())), rs -> {
             cycles.computeIfAbsent(rs.getString("tier_id"), id -> new ArrayList<>())
                     .add(new CycleRow(rs.getString("billing_cycle"), rs.getLong("price_vnd"),
-                            rs.getLong("included_credits_per_month")));
+                            rs.getLong("included_credits_per_month"), sale(rs)));
         });
         return tiers.stream()
                 .map(t -> new PlanRow(t.id(), t.name(), t.nameEn(), t.taglineVi(), t.taglineEn(), t.marketing(),
@@ -94,6 +112,15 @@ public class CatalogueReader {
 
     private record TierRow(String id, String name, String nameEn, String taglineVi, String taglineEn,
             MarketingCopy marketing, boolean popular) {
+    }
+
+    private static SaleRow sale(ResultSet rs) throws SQLException {
+        String slug = rs.getString("slug");
+        if (slug == null) {
+            return null;
+        }
+        return new SaleRow(rs.getLong("sale_price_vnd"), slug, rs.getString("name"), rs.getString("name_en"),
+                rs.getTimestamp("starts_at").toInstant(), rs.getTimestamp("ends_at").toInstant());
     }
 
     private static TierRow tier(ResultSet rs) throws SQLException {

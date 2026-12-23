@@ -1,6 +1,6 @@
 import type { CheckoutOrderResponse, TopupPackageItem } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
@@ -11,14 +11,10 @@ import { BillingBanner } from '../credits/BillingBanner';
 import { BillingHubHeader } from './BillingHubHeader';
 import { NotOpenButton } from './NotOpenButton';
 import { TestPaymentNotice } from './TestPaymentNotice';
-import { TOPUP_ENTRY_PATH } from './topups';
 import { resultPath, useOpenTopup } from './useCheckout';
 import { useTopupPackages } from './useTopups';
 import './billing.css';
 import './checkout.css';
-
-/** How a package is bought: here at checkout, on the top-up page, or not at all yet. */
-type PackageSale = 'checkout' | 'topupPage' | 'closed';
 
 /** The credit packages on sale; choosing one opens its order and sends the member to pay. */
 export function CheckoutPage() {
@@ -32,7 +28,7 @@ export function CheckoutPage() {
       {on && (
         <>
           <BillingBanner />
-          <Packages sale="checkout" test={features.data?.testPayments === true} />
+          <Packages onSale test={features.data?.testPayments === true} />
         </>
       )}
       {features.isPending && <Skeleton shape="card" count={3} />}
@@ -50,8 +46,8 @@ export function CheckoutPage() {
   );
 }
 
-/** The credit packages, each with its way to be bought, or "not open yet" while there is none. */
-export function Packages({ sale, test }: Readonly<{ sale: PackageSale; test: boolean }>) {
+/** The credit packages, each with its way to checkout, or "not open yet" while checkout is off. */
+export function Packages({ onSale, test }: Readonly<{ onSale: boolean; test: boolean }>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const packages = useTopupPackages();
@@ -70,7 +66,7 @@ export function Packages({ sale, test }: Readonly<{ sale: PackageSale; test: boo
 
   return (
     <>
-      {sale === 'checkout' && test && <TestPaymentNotice />}
+      {onSale && test && <TestPaymentNotice />}
       {open.isError && (
         <p className="billing-field__error" role="alert">
           {problemDetailOf(open.error) ?? t('billing.checkout.openError')}
@@ -94,7 +90,7 @@ export function Packages({ sale, test }: Readonly<{ sale: PackageSale; test: boo
               <PackageCard
                 key={item.id}
                 item={item}
-                sale={sale}
+                onSale={onSale}
                 opening={open.isPending && open.variables === item.id}
                 disabled={open.isPending}
                 onBuy={() => open.mutate(item.id, { onSuccess: pay })}
@@ -109,13 +105,13 @@ export function Packages({ sale, test }: Readonly<{ sale: PackageSale; test: boo
 
 function PackageCard({
   item,
-  sale,
+  onSale,
   opening,
   disabled,
   onBuy,
 }: Readonly<{
   item: TopupPackageItem;
-  sale: PackageSale;
+  onSale: boolean;
   opening: boolean;
   disabled: boolean;
   onBuy: () => void;
@@ -137,7 +133,7 @@ function PackageCard({
         {t('billing.amount', { amount: formatNumber(item.priceVnd, locale) })}
       </p>
       {description && <p className="topup-package__description">{description}</p>}
-      {sale === 'checkout' && (
+      {onSale ? (
         <button
           type="button"
           className="primary-button topup-package__buy"
@@ -147,17 +143,9 @@ function PackageCard({
         >
           {t(opening ? 'billing.checkout.opening' : 'billing.checkout.buy')}
         </button>
+      ) : (
+        <NotOpenButton name={name} />
       )}
-      {sale === 'topupPage' && (
-        <Link
-          to={TOPUP_ENTRY_PATH}
-          className="cortex-btn cortex-btn--primary topup-package__buy"
-          aria-label={t('billing.checkout.buyNamed', { name })}
-        >
-          {t('billing.checkout.buy')}
-        </Link>
-      )}
-      {sale === 'closed' && <NotOpenButton name={name} />}
     </li>
   );
 }

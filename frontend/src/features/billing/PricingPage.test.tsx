@@ -3,10 +3,10 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import { renderRoute, settled, stubApi } from '../../test/fakeApi';
+import { PLANS, sale } from '../../test/planFixtures';
 import { PricingPage } from './PricingPage';
 
 const REF = 'fc_0123456789abcdef0123456789abcdef';
-const PLANS = 'GET /api/v1/billing/plans';
 const ok = (body: unknown) => ({ status: 200, body });
 
 const plan = (id: string, more: object = {}) => ({
@@ -24,6 +24,7 @@ const cycle = (billingCycle: string, priceVnd: number, includedCreditsPerMonth: 
   billingCycle,
   priceVnd,
   includedCreditsPerMonth,
+  sale: null,
 });
 
 const ROUTES = {
@@ -48,7 +49,10 @@ const renderPricing = () =>
     '/pricing',
     '/pricing',
     <PricingPage />,
-    <Route path="/billing/test-gateway/:orderRef" element={<p>payment page</p>} />,
+    <>
+      <Route path="/billing/test-gateway/:orderRef" element={<p>payment page</p>} />
+      <Route path="/billing/plans" element={<p>plans page</p>} />
+    </>,
   );
 const card = async (name: string) =>
   within((await screen.findByRole('heading', { name })).closest('li') as HTMLElement);
@@ -95,18 +99,24 @@ describe('PricingPage', () => {
     });
   });
 
-  it('leads a credit package to the top-up page while VietQR is on, even with checkout on', async () => {
+  it('gives way to the plans page while VietQR is on, even with checkout on', async () => {
     stubApi({
       ...ROUTES,
       'GET /api/v1/features': ok({ credits: true, checkout: true, simulatedTopups: true }),
     });
     renderPricing();
 
-    expect(await screen.findByRole('link', { name: 'Buy Starter' })).toHaveAttribute(
-      'href',
-      '/billing/topup',
-    );
-    expect(screen.queryByRole('button', { name: /^Buy/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('plans page')).toBeInTheDocument();
+  });
+
+  it('shows the running sale price with the regular one', async () => {
+    const onSale = { ...cycle('monthly', 849000, 45000), sale: sale(449000, 47) };
+    stubApi({ ...ROUTES, [PLANS]: ok({ data: [plan('Pro', { cycles: [onSale] })] }) });
+    renderPricing();
+
+    const pro = await card('Pro');
+    expect(pro.getByText('449,000 ₫ / month')).toBeInTheDocument();
+    expect(pro.getByText('Regular price 849,000 ₫')).toBeInTheDocument();
   });
 
   it.each([

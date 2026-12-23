@@ -1,6 +1,6 @@
-import { listBillingPlans, unwrap, type PlanCycle, type PlanItem } from '@flow-cortex/api-client';
-import { useQuery } from '@tanstack/react-query';
+import type { PlanCycle, PlanItem } from '@flow-cortex/api-client';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router-dom';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
 import { useFeaturesQuery } from '../../app/useFeatures';
@@ -9,20 +9,22 @@ import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { Packages } from './CheckoutPage';
 import { NotOpenButton } from './NotOpenButton';
+import { PLANS_PATH } from './plans';
+import { usePlans } from './usePlans';
 import { useTopupsAvailable } from './useTopups';
 import './billing.css';
 import './checkout.css';
 
 /**
- * Every plan and credit package of the catalogue with its price. Packages lead to the top-up page while VietQR
- * is on, else to checkout; a plan says it is not open yet, because nothing can sell a subscription.
+ * Every plan and credit package of the catalogue with its price. Packages lead to checkout; a plan says it is
+ * not open yet, because nothing can sell a subscription. While VietQR is on, the plans page takes its place.
  */
 export function PricingPage() {
   const { t } = useTranslation();
   const features = useFeaturesQuery();
   const vietQr = useTopupsAvailable();
-  const withoutVietQr = features.data?.checkout === true ? 'checkout' : 'closed';
 
+  if (vietQr) return <Navigate to={PLANS_PATH} replace />;
   return (
     <div className="billing-page">
       <BillingHubHeader />
@@ -34,7 +36,7 @@ export function PricingPage() {
           <Skeleton shape="card" count={3} />
         ) : (
           <Packages
-            sale={vietQr ? 'topupPage' : withoutVietQr}
+            onSale={features.data?.checkout === true}
             test={features.data?.testPayments === true}
           />
         )}
@@ -46,11 +48,8 @@ export function PricingPage() {
 
 function Plans() {
   const { t } = useTranslation();
-  const plans = useQuery({
-    queryKey: ['billing', 'plans'],
-    queryFn: () => unwrap(listBillingPlans()),
-  });
-  const items = plans.data?.data ?? [];
+  const plans = usePlans();
+  const items = plans.data ?? [];
 
   return (
     <section
@@ -120,10 +119,16 @@ function PlanCard({ plan }: Readonly<{ plan: PlanItem }>) {
 function CyclePrice({ cycle }: Readonly<{ cycle: PlanCycle }>) {
   const { t } = useTranslation();
   const locale = activeLocale();
-  const price = t('billing.amount', { amount: formatNumber(cycle.priceVnd, locale) });
+  const amount = (value: number) => t('billing.amount', { amount: formatNumber(value, locale) });
+  const price = amount(cycle.sale?.priceVnd ?? cycle.priceVnd);
   const per = cycle.billingCycle === 'yearly' ? 'perYear' : 'perMonth';
   return (
     <>
+      {cycle.sale && (
+        <p className="topup-package__description">
+          {t('billing.plans.was', { amount: amount(cycle.priceVnd) })}
+        </p>
+      )}
       <p className="topup-package__credits">
         {t(cycle.priceVnd === 0 ? 'billing.pricing.free' : `billing.pricing.${per}`, { price })}
       </p>

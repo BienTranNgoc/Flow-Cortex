@@ -185,6 +185,32 @@
       "more": "Nạp thêm"
     }
   },
+  "plans": {
+    "tab": "Gói tháng",
+    "loading": "Đang tải…",
+    "loadError": "Không tải được danh sách gói.",
+    "empty": "Chưa có gói nào đang mở bán.",
+    "paymentOff": "Chưa mở thanh toán nên chưa xem được các gói tháng.",
+    "heading": "Chọn gói dịch vụ phù hợp với nhu cầu của bạn",
+    "subheading": "Trải nghiệm thư viện workflow tự động hóa đa dạng. Nâng cấp gói bất cứ lúc nào",
+    "soonNote": "Các gói trả phí sắp mở bán. Hiện bạn có thể nạp thêm credit.",
+    "popular": "Nổi bật nhất",
+    "planName": "Gói {{name}}",
+    "was": "Giá gốc {{amount}}",
+    "percentOff": "Giảm {{percent}}% dịp {{campaign}}",
+    "unit": "/tháng\n(bao gồm VAT)",
+    "perMonth": "{{credits}} credit/tháng",
+    "cheaper": "Rẻ hơn mỗi credit so với gói {{name}}",
+    "current": "Đang sử dụng",
+    "soon": "Sắp mở bán",
+    "trust": "Giá niêm yết đã bao gồm thuế VAT (10%), không phát sinh chi phí ẩn. Credit của gói cước được cấp theo từng chu kỳ đăng ký. Nodi áp dụng hình thức thanh toán một lần cho mỗi gói dịch vụ và không tự động trừ tiền gia hạn.",
+    "upgrade": "Nâng cấp",
+    "upgradeSale": "Nâng cấp, {{campaign}} giảm đến {{percent}}%",
+    "upgradePlan": "Nâng cấp gói",
+    "strip": "{{campaign}}: giảm đến {{percent}}% các gói tháng, đến hết {{date}}",
+    "seePrices": "Xem bảng giá",
+    "closeStrip": "Đóng thông báo ưu đãi"
+  },
   "amount": "{{amount}} ₫",
   "none": "Không có",
   "status": {
