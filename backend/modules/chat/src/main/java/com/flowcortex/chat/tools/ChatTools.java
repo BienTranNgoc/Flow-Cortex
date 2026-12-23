@@ -9,6 +9,7 @@ import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.api.AdVideoWorkflow;
 import com.flowcortex.workflow.api.CheckedAnswers;
 import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunHistoryService;
@@ -136,6 +137,10 @@ public class ChatTools {
             return refused("workflow_not_visible", "No such workflow is available to this member.", List.of());
         }
         ChatWorkflowView workflow = chosen.get();
+        if (AdVideoWorkflow.MC_ID.equals(workflow.id())) {
+            return refused("own_page", "MC videos cannot be started from chat yet. Say so plainly and tell the member "
+                    + "to start it from the workflow's own page.", List.of());
+        }
         List<Attachment> uploads = List.of();
         ObjectNode adVideo = null;
         String input = null;
@@ -160,13 +165,15 @@ public class ChatTools {
         if ("image".equals(workflow.inputKind())) {
             if (context.attachments().isEmpty() || context.attachments().size() > MAX_IMAGES) {
                 return refused("attachments", "This workflow needs 1 to " + MAX_IMAGES
-                        + " attached images; ask the member to attach them to their message.", List.of());
+                        + " images, taken from the latest message with attached images; ask the member to attach that "
+                        + "many.", List.of());
             }
             uploads = context.attachments();
         } else if ("ad_video".equals(workflow.inputKind())) {
             if (context.attachments().isEmpty() || context.attachments().size() > MAX_AD_VIDEO_IMAGES) {
                 return refused("attachments", "Ad Video needs 1 to " + MAX_AD_VIDEO_IMAGES
-                        + " attached product images; ask the member to attach them to their message.", List.of());
+                        + " product images, taken from the latest message with attached images; ask the member to "
+                        + "attach that many.", List.of());
             }
             uploads = context.attachments();
             JsonNode raw = args.path("adVideo");

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.flowcortex.chat.cards.Attachment;
 import com.flowcortex.chat.config.ChatProperties;
 import com.flowcortex.chat.memory.MemoryDue;
 import com.flowcortex.chat.personal.MemberContext;
@@ -20,6 +21,7 @@ import com.flowcortex.chat.tools.ChatSurface;
 import com.flowcortex.chat.tools.ChatTools;
 import com.flowcortex.chat.tools.SurfaceProfile;
 import com.flowcortex.chat.tools.SurfaceProfiles;
+import com.flowcortex.chat.tools.ToolContext;
 import com.flowcortex.chat.tools.ToolDescriptor;
 import com.flowcortex.chat.tools.ToolDecider;
 import com.flowcortex.chat.tools.ToolPermission;
@@ -37,6 +39,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -321,6 +324,25 @@ class TurnRunnerTest {
 
         verify(store, timeout(WAIT_MS)).finish(job.assistantId(), "done", "One\n\nTwo", null);
         verify(events, timeout(WAIT_MS)).delta(job.conversationId(), job.assistantId(), 3, "\n\nTwo");
+    }
+
+    @Test
+    void theToolsGetTheLatestImagesOfTheWindowTheModelSees() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", false));
+        when(llm.stream(any(), any())).thenReturn(new LlmChatOutcome.Finished("m", 1, 1,
+                List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null))), finished());
+        when(store.finish(any(), any(), any(), any())).thenReturn(1);
+        TurnJob job = job(NOW.plusSeconds(60));
+        List<Attachment> photos = List.of(new Attachment(UUID.randomUUID(), "a.png"),
+                new Attachment(UUID.randomUUID(), "b.png"), new Attachment(UUID.randomUUID(), "c.png"));
+        when(store.latestAttachments(job.conversationId(), job.userSeq(), ChatPromptBuilder.WINDOW)).thenReturn(
+                JsonMapper.builder().build().writeValueAsString(Map.of("attachments", photos)));
+
+        runner(1, 1).start(job);
+
+        verify(tools, timeout(WAIT_MS)).call(eq(new ToolContext(job.ownerId(), job.conversationId(), photos)),
+                eq("find_workflows"), any());
     }
 
     private void cardOnlyTurn() {
