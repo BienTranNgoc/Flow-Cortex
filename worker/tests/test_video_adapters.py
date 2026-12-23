@@ -763,7 +763,7 @@ def test_video_reference_url_lives_as_long_as_the_job_may_run() -> None:
         {"key": "reference", "bucket": "flowcortex-uploads", "objectKey": "refs/cap.png"}
     ]
     parsed = cast(GenerateVideoJob, ProviderJob.model_validate(job).root)
-    storage = _make_storage_with_png()
+    storage = _make_storage_with_png(_png_header(b"reference-bytes"))
     context = MagicMock()
     context.storage = storage
 
