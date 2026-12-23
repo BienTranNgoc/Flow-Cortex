@@ -41,9 +41,10 @@
 /* Above the player's own controls. */
 .dub-source-caption {
   position: absolute;
-  inset-inline: 1rem;
+  inset-inline: 0.5rem;
   bottom: 3.5rem;
   margin: 0;
+  font-size: var(--fs-sm);
   text-align: center;
   pointer-events: none;
 }
@@ -117,17 +118,6 @@
   margin-inline-end: auto;
   color: var(--ink-3);
   font-size: var(--fs-sm);
-}
-
-@container (min-width: 44rem) {
-  .dub-review-body {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-
-  .dub-source-frame video {
-    max-height: 60dvh;
-  }
 }
 
 .dub-segments {
@@ -241,4 +231,20 @@ button.dub-segment-time:hover {
 
 .dub-segment textarea[aria-invalid='true'] {
   border-color: var(--red);
+}
+
+/* Wide enough also in the step panel of a 1440px window, where the canvas takes the other half. */
+@container (min-width: 34rem) {
+  .dub-review-body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+
+  .dub-source-frame video {
+    max-height: 60dvh;
+  }
+
+  .dub-segment textarea {
+    scroll-margin-block-start: calc(var(--topbar-h) + 6rem);
+  }
 }

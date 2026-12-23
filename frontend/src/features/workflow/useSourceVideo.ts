@@ -12,7 +12,7 @@ export function useSourceVideo(runId: string) {
   const [source, setSource] = useState<RunInputResponse | null>(null);
   const [gone, setGone] = useState(false);
   const renewalAsked = useRef(false);
-  const resumeAt = useRef<number | null>(null);
+  const resume = useRef<{ at: number; playing: boolean } | null>(null);
 
   // The query renews its links by itself; a playing video keeps the one it started with.
   const found = inputs.data?.find(isVideo);
@@ -24,7 +24,8 @@ export function useSourceVideo(runId: string) {
       return;
     }
     renewalAsked.current = true;
-    resumeAt.current = videoRef.current?.currentTime ?? null;
+    const failed = videoRef.current;
+    resume.current = failed && { at: failed.currentTime, playing: !failed.paused };
     const next = (await inputs.refetch()).data?.find(isVideo);
     if (next && next.url !== source.url) setSource(next);
     else setGone(true);
@@ -32,10 +33,13 @@ export function useSourceVideo(runId: string) {
 
   const onLoadedMetadata = () => {
     renewalAsked.current = false;
-    if (resumeAt.current !== null && videoRef.current) {
-      videoRef.current.currentTime = resumeAt.current;
+    const video = videoRef.current;
+    if (resume.current && video) {
+      video.currentTime = resume.current.at;
+      // A new source starts paused. The browser may refuse to play without a press.
+      if (resume.current.playing) video.play().catch(() => {});
     }
-    resumeAt.current = null;
+    resume.current = null;
   };
 
   return {

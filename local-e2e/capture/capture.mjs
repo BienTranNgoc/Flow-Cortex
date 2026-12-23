@@ -364,9 +364,21 @@ async function shootDubReview(page) {
     url: clipUrl,
     expiresAt: '2999-01-01T00:00:00Z',
   };
-  await page.route(clipUrl, (route) =>
-    route.fulfill({ status: 200, contentType: 'video/webm', body: clip }),
-  );
+  // A player can move in a video only when the server answers byte ranges.
+  await page.route(clipUrl, (route) => {
+    const asked = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '');
+    const from = asked ? Number(asked[1]) : 0;
+    const to = asked?.[2] ? Math.min(Number(asked[2]), clip.length - 1) : clip.length - 1;
+    return route.fulfill({
+      status: asked ? 206 : 200,
+      contentType: 'video/webm',
+      headers: {
+        'accept-ranges': 'bytes',
+        ...(asked && { 'content-range': `bytes ${from}-${to}/${clip.length}` }),
+      },
+      body: clip.subarray(from, to + 1),
+    });
+  });
   await page.route('**/api/v1/runs/*/inputs', (route) => route.fulfill(json(200, [input])));
   const open = async () => {
     await page.goto(MEMBER_URL + review.path, { waitUntil: 'domcontentloaded', timeout: 20_000 });

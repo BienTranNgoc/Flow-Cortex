@@ -54,14 +54,20 @@ describe('AccountCacheReset', () => {
     expect(chatEntries()).toEqual([]);
   });
 
-  it('forgets the unsent lines of a dub review when the member signs out', () => {
+  it('keeps the unsent lines of a dub review when the session is lost, for the same member only', () => {
     setToken(jwt('a'), true);
     renderReset();
     keepDubDraft('t1', ['Xin chào']);
+
+    act(() => setToken(null));
+    expect(readDubDraft('t1', 1)).toBeNull();
+    act(() => setToken(jwt('a', 2), true));
     expect(readDubDraft('t1', 1)).toEqual(['Xin chào']);
 
     act(() => setToken(null));
-
+    act(() => setToken(jwt('b'), true));
+    expect(readDubDraft('t1', 1)).toBeNull();
+    act(() => setToken(jwt('a', 3), true));
     expect(readDubDraft('t1', 1)).toBeNull();
   });
 

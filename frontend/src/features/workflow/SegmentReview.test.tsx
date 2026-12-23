@@ -321,7 +321,7 @@ describe('ApprovalPanel — a dub review', () => {
 
     it('ignores a draft that no longer fits the lines, and one that cannot be read', async () => {
       for (const draft of ['["one line"]', '{broken']) {
-        window.sessionStorage.setItem('flow-cortex:dub-draft:t1', draft);
+        window.sessionStorage.setItem('flow-cortex:dub-draft::t1', draft);
         const { view } = renderDub();
         expect(await screen.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào');
         view.unmount();
@@ -340,12 +340,12 @@ describe('ApprovalPanel — a dub review', () => {
       await user.click(screen.getByRole('button', { name: 'Approve' }));
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(screen.getByLabelText('Vietnamese line 1')).toHaveValue('Xin chào!');
-      expect(window.sessionStorage.getItem('flow-cortex:dub-draft:t1')).not.toBeNull();
+      expect(window.sessionStorage.getItem('flow-cortex:dub-draft::t1')).not.toBeNull();
 
       await user.click(screen.getByRole('button', { name: 'Approve' }));
       await waitFor(() => expect(approvals(calls)).toHaveLength(2));
       await waitFor(() =>
-        expect(window.sessionStorage.getItem('flow-cortex:dub-draft:t1')).toBeNull(),
+        expect(window.sessionStorage.getItem('flow-cortex:dub-draft::t1')).toBeNull(),
       );
     });
 
@@ -405,6 +405,26 @@ describe('ApprovalPanel — a dub review', () => {
     act(() => screen.getByRole('button', { name: 'Approve' }).focus());
     expect(screen.queryByLabelText('Vietnamese line 1')).not.toBeInTheDocument();
     expect(screen.getByText('No lines here.')).toBeInTheDocument();
+  });
+
+  it('keeps the list still under a pressed button until its click has landed', async () => {
+    const user = userEvent.setup();
+    const long = { ...SEGMENTS[0], vi: 'x'.repeat(34) };
+    renderDub({}, { ...DUB_TASK, originalPayload: JSON.stringify([long, SEGMENTS[1]]) });
+    await user.click(await screen.findByRole('button', { name: 'Too long 1' }));
+    await user.type(screen.getByLabelText('Vietnamese line 1'), '{Backspace}');
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: screen.getByRole('button', { name: 'Cancel this video' }),
+    });
+    expect(screen.getByLabelText('Vietnamese line 1')).toBeInTheDocument();
+    expect(screen.getByLabelText('Vietnamese line 1')).not.toHaveFocus();
+
+    await user.pointer({ keys: '[/MouseLeft]' });
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Vietnamese line 1')).not.toBeInTheDocument(),
+    );
   });
 
   it('lists a refused line the filter hides, and focuses it', async () => {
@@ -483,13 +503,18 @@ describe('ApprovalPanel — a dub review', () => {
       renderDub({ [INPUTS]: () => links.shift() ?? input('http://media/c.mp4', LATER) });
       const video = await player();
       const first = video.src;
+      const play = vi.spyOn(video, 'play').mockResolvedValue();
+      const paused = vi.spyOn(video, 'paused', 'get').mockReturnValue(false);
       video.currentTime = 7;
       fireEvent.error(video);
       await waitFor(() => expect(video.src).not.toBe(first));
 
+      // The browser starts a new source at zero, paused.
       video.currentTime = 0;
+      paused.mockReturnValue(true);
       fireEvent.loadedMetadata(video);
       expect(video.currentTime).toBe(7);
+      expect(play).toHaveBeenCalledTimes(1);
     });
 
     it('says so when the video cannot be opened, and leaves the lines editable', async () => {

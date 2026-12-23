@@ -55,6 +55,8 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
   const [filter, setFilter] = useState<Filter>('all');
   /** The row being worked on stays listed when an edit takes it out of the filter. */
   const [openRow, setOpenRow] = useState<number | null>(null);
+  const wantedRow = useRef<number | null>(null);
+  const pressing = useRef(false);
   const [current, setCurrent] = useState<number | null>(null);
   const video = useSourceVideo(runId);
   const [confirming, setConfirming] = useState(false);
@@ -115,6 +117,22 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
     }
   };
 
+  // A mouse press moves the focus before its click: a row that left the list in between would move
+  // the pressed button away, so the list changes only once the click has landed.
+  const openTheRow = (position: number | null) => {
+    wantedRow.current = position;
+    if (!pressing.current) setOpenRow(position);
+  };
+  const onMouseDown = () => {
+    pressing.current = true;
+    const release = () =>
+      setTimeout(() => {
+        pressing.current = false;
+        setOpenRow(wantedRow.current);
+      });
+    window.addEventListener('mouseup', release, { once: true });
+  };
+
   const onTime = (ms: number) => {
     const at = ms + SEEK_SLACK_MS;
     const position = payload.segments.findIndex(
@@ -158,7 +176,11 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
   };
 
   return (
-    <section className="approval-panel" aria-label={t('workflow.approval.region')}>
+    <section
+      className="approval-panel"
+      aria-label={t('workflow.approval.region')}
+      onMouseDownCapture={onMouseDown}
+    >
       {sales && (
         <p>
           {t('dub.review.entered')}{' '}
@@ -205,7 +227,7 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
                   className="dub-filter"
                   aria-pressed={filter === value}
                   onClick={() => {
-                    setOpenRow(null);
+                    openTheRow(null);
                     setFilter(value);
                   }}
                 >
@@ -239,8 +261,8 @@ export function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewPr
                       inputs.current[position]?.focus();
                     }}
                     onJump={video.url ? () => jumpTo(position) : undefined}
-                    onEnter={() => setOpenRow(position)}
-                    onLeave={() => setOpenRow(null)}
+                    onEnter={() => openTheRow(position)}
+                    onLeave={() => openTheRow(null)}
                     onNext={() => {
                       const next = shown[at + 1];
                       if (next !== undefined) inputs.current[next]?.focus();

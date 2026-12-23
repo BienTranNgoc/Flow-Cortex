@@ -26,15 +26,19 @@ export function useAccountLeft(onLeave: () => void) {
 }
 
 /**
- * Empties the query cache, and the chat drafts, chat queues and unsent dub lines kept in the tab,
- * when the account is left, so no screen shows the previous account's data.
+ * Empties the query cache, and the chat drafts and chat queues kept in the tab, when the account is
+ * left, so no screen shows the previous account's data. Unsent dub lines outlive a lost session, for
+ * the same member to go on with; they leave at sign-out and when another account signs in.
  */
 export function AccountCacheReset() {
   const queryClient = useQueryClient();
   useAccountLeft(() => {
     queryClient.clear();
     clearChatStorage();
-    clearDubDrafts();
   });
+  const account = accountIdOf(useAuthToken());
+  useEffect(() => {
+    if (account !== null) clearDubDrafts(account);
+  }, [account]);
   return null;
 }
