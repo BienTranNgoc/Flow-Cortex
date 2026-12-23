@@ -886,8 +886,9 @@ flowcortex:
           attempts: 3
           retry-waits: 10s,30s
           call-timeout: ${FLOWCORTEX_DUB_SPEECH_CALL_TIMEOUT:60s}
-        # A CV evaluation; its worst case (112 s) stays under the evaluate_cv step's 2 min and the 150 s proxy
-        # read timeout. Two models need a call-timeout of at most 27 s to stay under it.
+        # A CV evaluation: a short document-type question for the CV (and one for the job description), then the
+        # report. CvCheckService gives one request 140 s over all of them, under the evaluate_cv step's 3 min and
+        # the 150 s proxy read timeout, whatever call-timeout, attempts and models add up to.
         cv-check:
           models: ${FLOWCORTEX_CV_CHECK_MODELS:${flowcortex.llm.local-model}}
           attempts: 2
@@ -933,6 +934,8 @@ flowcortex:
     check-per-day: ${FLOWCORTEX_CV_CHECK_DAILY_QUOTA:20}
     jobs-per-day: ${FLOWCORTEX_CV_CHECK_JOBS_DAILY_QUOTA:40}
     translate-per-day: ${FLOWCORTEX_CV_CHECK_TRANSLATE_DAILY_QUOTA:30}
+    # Fewer and shorter report items, for a self-hosted model too slow to write the full report within 140 s.
+    short-report: ${FLOWCORTEX_CV_CHECK_SHORT_REPORT:false}
     job-sync-interval: ${FLOWCORTEX_CV_CHECK_JOB_SYNC_INTERVAL:P7D}
     # The semantic score (cosine) a posting needs to count as a strong match; at least three strong matches
     # serve the semantic pool, else the role's postings are used. 0.65 was tuned for gemini-embedding-001
