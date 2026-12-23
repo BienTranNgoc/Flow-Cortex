@@ -180,5 +180,6 @@
     "deleting": "Deleting…",
     "deleteFailed": "The connection could not be deleted. Try again.",
     "deleted": "{{key}} deleted."
-  }
+  },
+  "turnedOffHint": "Ask an administrator to turn this connection on."
 }

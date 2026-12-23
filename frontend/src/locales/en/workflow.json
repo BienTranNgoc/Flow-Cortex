@@ -903,6 +903,7 @@
     "stepCount_other": "{{n}} steps",
     "rowActions": "Row actions",
     "runTitle": "Run workflow",
+    "runShort": "Run",
     "runNamed": "Run {{name}}",
     "showing_one": "Showing {{shown}} of {{total}} workflow",
     "showing_other": "Showing {{shown}} of {{total}} workflows"

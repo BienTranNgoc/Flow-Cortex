@@ -29,7 +29,7 @@
       "description": "Gửi kết quả lượt chạy tới một kênh Slack qua webhook của riêng bạn."
     },
     "http": {
-      "description": "Gọi mọi API HTTPS bằng bearer token, header hoặc khóa trên query."
+      "description": "Kết nối dịch vụ bên ngoài qua khóa API hoặc đường dẫn HTTPS riêng."
     },
     "gmail": {
       "description": "Đọc và gửi email từ quy trình của bạn."
@@ -180,5 +180,6 @@
     "deleting": "Đang xóa…",
     "deleteFailed": "Chưa xóa được kết nối. Hãy thử lại.",
     "deleted": "Đã xóa {{key}}."
-  }
+  },
+  "turnedOffHint": "Liên hệ quản trị viên để kích hoạt kết nối này."
 }

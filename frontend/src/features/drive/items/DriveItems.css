@@ -5,10 +5,6 @@
   justify-content: space-between;
   gap: 0.75rem 1rem;
   margin-bottom: 1rem;
-  padding: 0.65rem 0.875rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-md);
-  background: var(--card-surface);
 }
 
 .drive-subtabs {
@@ -60,6 +56,18 @@
   outline: none;
 }
 
+.drive-items__panel .status-block--empty button {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.drive-items__panel .status-block--empty button:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
 .drive-items__notice {
   display: block;
   margin-bottom: 0.75rem;
@@ -109,10 +117,20 @@
   cursor: progress;
 }
 
-.drive-items__list,
-.drive-suggestions .drive-grid {
+.drive-items__list {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
+}
+
+.drive-suggestions .drive-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 767px) {
+  .drive-suggestions .drive-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .drive-card {
@@ -215,16 +233,39 @@
 }
 
 .drive-suggestions {
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-md);
-  background: var(--card-surface);
+  margin-top: 1.5rem;
 }
 
-.drive-suggestions .drive-card {
-  background: var(--paper-3);
-  box-shadow: none;
+.drive-suggestions .drive-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--card-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.drive-suggestions .drive-item-row__content {
+  display: contents;
+}
+
+.drive-suggestions .drive-card__head,
+.drive-suggestions .drive-card__media,
+.drive-suggestions .drive-card__text,
+.drive-suggestions .drive-media--unavailable {
+  grid-column: 1 / -1;
+}
+
+.drive-suggestions .drive-card__meta {
+  grid-column: 1;
+}
+
+.drive-suggestions .drive-card__actions {
+  grid-column: 2;
+  justify-content: flex-end;
 }
 
 .drive-suggestions__header {
@@ -239,8 +280,13 @@
 .drive-suggestions__header :is(h2, p) {
   margin: 0;
 }
+
 .drive-suggestions .drive-card__media {
-  width: min(100%, 16rem);
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 14rem;
+  border-radius: var(--radius-md);
+  object-fit: cover;
 }
 
 .drive-section__title {

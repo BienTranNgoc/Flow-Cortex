@@ -1,53 +1,53 @@
 {
-  "notEnough": "Không đủ Credit: bạn có {{balance}}, lượt chạy này cần {{required}} (còn thiếu {{shortfall}}).",
+  "notEnough": "Không đủ Điểm: bạn có {{balance}}, lượt chạy này cần {{required}} (còn thiếu {{shortfall}}).",
   "runAnyway": "Vẫn chạy",
-  "estimatedCost": "Chi phí ước tính: {{amount}} Credit",
-  "chargedSoFarOne": "Đã tính cho lượt chạy này: {{amount}} Credit",
-  "chargedSoFarOther": "Đã tính cho lượt chạy này: {{amount}} Credit",
+  "estimatedCost": "Chi phí ước tính: {{amount}} Điểm",
+  "chargedSoFarOne": "Đã tính cho lượt chạy này: {{amount}} Điểm",
+  "chargedSoFarOther": "Đã tính cho lượt chạy này: {{amount}} Điểm",
   "wallet": {
-    "aria": "{{amount}} Credit, {{tier}}. Mở trang cá nhân",
-    "ariaTopup": "{{amount}} Credit, {{tier}}. Mở trang nạp credit",
-    "used": "Đã dùng {{used}} / {{granted}} Credit",
+    "aria": "{{amount}} Điểm, {{tier}}. Mở trang cá nhân",
+    "ariaTopup": "{{amount}} Điểm, {{tier}}. Mở trang nạp điểm",
+    "used": "Đã dùng {{used}} / {{granted}} Điểm",
     "tier": {
       "ok": "số dư ổn",
       "low": "số dư thấp",
       "critical": "số dư rất thấp",
-      "exhausted": "đã hết Credit"
+      "exhausted": "đã hết Điểm"
     }
   },
   "banner": {
-    "title": "Credit",
-    "balance": "{{amount}} Credit",
-    "used": "Đã dùng {{used}} / {{granted}} Credit",
+    "title": "Điểm",
+    "balance": "{{amount}} Điểm",
+    "used": "Đã dùng {{used}} / {{granted}} Điểm",
     "warning": {
       "low": "Số dư đang thấp. Hãy nạp thêm trước lần chạy tiếp theo.",
       "critical": "Số dư rất thấp. Các lượt chạy có thể sớm bị từ chối.",
-      "exhausted": "Bạn đã hết Credit. Các lượt chạy bị từ chối cho đến khi có thêm."
+      "exhausted": "Bạn đã hết Điểm. Các lượt chạy bị từ chối cho đến khi có thêm."
     }
   },
   "ledger": {
-    "title": "Sổ Credit",
-    "tableLabel": "Các bút toán Credit",
+    "title": "Sổ Điểm",
+    "tableLabel": "Các bút toán Điểm",
     "column": {
       "date": "Ngày",
       "description": "Loại",
       "kind": "Lượt chạy",
-      "amount": "Credit"
+      "amount": "Điểm"
     },
     "type": {
       "GIFT": "Quà tặng",
       "CHARGE": "Trừ phí",
       "REFUND": "Hoàn lại",
       "ADJUSTMENT": "Điều chỉnh",
-      "PURCHASE": "Nạp Credit",
+      "PURCHASE": "Nạp Điểm",
       "REVERSAL": "Thu hồi do hoàn tiền",
-      "PLAN": "Credit của gói",
-      "EXPIRY": "Credit của gói hết hạn"
+      "PLAN": "Điểm của gói",
+      "EXPIRY": "Điểm của gói hết hạn"
     },
     "openRun": "Mở lượt chạy",
     "noRun": "Không thuộc lượt chạy nào",
     "filters": {
-      "label": "Lọc bút toán Credit",
+      "label": "Lọc bút toán Điểm",
       "type": "Loại",
       "allTypes": "Tất cả các loại",
       "from": "Từ ngày",
@@ -55,13 +55,13 @@
       "clear": "Xóa bộ lọc",
       "reversed": "Ngày bắt đầu không được sau ngày kết thúc."
     },
-    "empty": "Chưa có khoản Credit nào được cộng hoặc sử dụng.",
+    "empty": "Chưa có khoản Điểm nào được cộng hoặc sử dụng.",
     "noMatch": "Không có bút toán nào khớp bộ lọc.",
-    "loadError": "Không thể tải sổ Credit của bạn.",
+    "loadError": "Không thể tải sổ Điểm của bạn.",
     "retry": "Thử lại",
     "loadMore": "Tải thêm",
     "loadingMore": "Đang tải…",
     "loadMoreError": "Không thể tải thêm bút toán. Hãy thử lại.",
-    "turnedOff": "Tính năng Credit đang tắt."
+    "turnedOff": "Tính năng Điểm đang tắt."
   }
 }
