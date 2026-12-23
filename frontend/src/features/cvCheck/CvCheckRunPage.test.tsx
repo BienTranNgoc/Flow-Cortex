@@ -23,6 +23,29 @@ vi.mock('./CvRunCanvasSection', () => ({
   CvRunCanvasSection: () => <div data-testid="cv-run-canvas" />,
 }));
 
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 595 * scale,
+          height: 842 * scale,
+        }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+    destroy: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class MockPdfWorker {
+    terminate = vi.fn();
+  },
+}));
+
 function renderRunRoute() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },

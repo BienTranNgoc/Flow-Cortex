@@ -9,6 +9,29 @@ import { CvCheckRunPage } from './CvCheckRunPage';
 import { clearCvCheckSession } from './cvCheckSession';
 import type { CvCheckReport } from './cvCheckTypes';
 
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 1,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 595 * scale,
+          height: 842 * scale,
+        }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+    destroy: vi.fn().mockResolvedValue(undefined),
+  }),
+}));
+
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class MockPdfWorker {
+    terminate = vi.fn();
+  },
+}));
+
 function renderCvFlow() {
   return renderRoute(
     '/check-cv',
