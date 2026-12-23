@@ -316,7 +316,7 @@ describe('ApprovalPanel — a dub review', () => {
 
       reload();
       expect(await screen.findByLabelText('Vietnamese line 1')).toHaveValue('Xin chào draft');
-      expect(screen.getByText('Lines edited, not sent: 1')).toBeInTheDocument();
+      expect(screen.getByText('Lines edited, not sent: 1.')).toBeInTheDocument();
     });
 
     it('ignores a draft that no longer fits the lines, and one that cannot be read', async () => {
