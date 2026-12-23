@@ -6,9 +6,13 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
+import { paymentName } from './paymentName';
+import { PLANS_PATH } from './plans';
 import { StatusChip } from './StatusChip';
 import { TOPUP_ENTRY_PATH } from './topups';
-import { useTopupEntryOpen } from './useTopups';
+import { usePlans } from './usePlans';
+import { useRunningPlan } from './useRunningPlan';
+import { useTopupEntryOpen, useTopupsAvailable } from './useTopups';
 import { useTransactionList } from './useTransactions';
 import './billing.css';
 
@@ -29,6 +33,17 @@ export function PaymentHistoryPage() {
   const size = list.data?.meta.size ?? 1;
   const pages = Math.max(1, Math.ceil(total / size));
   const refreshing = list.isPlaceholderData || list.isFetching;
+  const plans = usePlans(
+    undefined,
+    rows.some((row) => row.planId),
+  );
+  // Without a paid plan there is nothing to top up yet, so an empty list leads to the plans.
+  const vietQr = useTopupsAvailable();
+  const running = useRunningPlan();
+  const start =
+    vietQr && !running.data?.plan
+      ? { label: t('billing.plans.tab'), to: PLANS_PATH }
+      : { label: t('billing.topup.tab'), to: TOPUP_ENTRY_PATH };
 
   const onSettledChange = (next: boolean) => {
     setSettled(next);
@@ -72,11 +87,7 @@ export function PaymentHistoryPage() {
           <StatusBlock
             kind="empty"
             message={t(settled ? 'billing.history.emptySettled' : 'billing.history.empty')}
-            action={
-              topupOpen && !settled
-                ? { label: t('billing.topup.tab'), to: TOPUP_ENTRY_PATH }
-                : undefined
-            }
+            action={topupOpen && !settled ? start : undefined}
           />
         )}
         {list.isSuccess && total > 0 && (
@@ -87,7 +98,9 @@ export function PaymentHistoryPage() {
               role="table"
               aria-label={t('billing.history.tableLabel')}
             >
-              <thead /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup">
+              <thead
+                /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup"
+              >
                 <tr role="row">
                   {COLUMNS.map((column) => (
                     <th key={column} role="columnheader" scope="col" data-column={column}>
@@ -96,27 +109,37 @@ export function PaymentHistoryPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup">
+              <tbody
+                /* NOSONAR: explicit table roles kept because billing.css sets the table and rows to display:block/grid below 768px, which drops native table semantics in WebKit */ role="rowgroup"
+              >
                 {rows.map((row) => (
                   <tr key={row.id} role="row" className="billing-row">
-                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="date">
+                    <td
+                      /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell"
+                      data-column="date"
+                    >
                       <time dateTime={row.openedAt}>
                         {formatDateTime(row.openedAt, locale, OPENED_AT_FORMAT)}
                       </time>
                     </td>
-                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="description">
+                    <td
+                      /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell"
+                      data-column="description"
+                    >
                       <Link to={`/billing/transactions/${row.id}`} className="billing-row__link">
-                        {locale === 'en' && row.simulated && row.credits != null
-                          ? t('billing.topup.orderName', {
-                              credits: formatNumber(row.credits, locale),
-                            })
-                          : row.description}
+                        {paymentName(row, plans.data, t, locale)}
                       </Link>
                     </td>
-                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="kind">
+                    <td
+                      /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell"
+                      data-column="kind"
+                    >
                       {t(`billing.kind.${row.kind}`)}
                     </td>
-                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="amount">
+                    <td
+                      /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell"
+                      data-column="amount"
+                    >
                       {t('billing.amount', { amount: formatNumber(row.amountVnd, locale) })}
                       {row.simulated && row.credits != null && row.status === 'succeeded' && (
                         <span className="billing-row__credits">
@@ -124,7 +147,10 @@ export function PaymentHistoryPage() {
                         </span>
                       )}
                     </td>
-                    <td /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell" data-column="status">
+                    <td
+                      /* NOSONAR: explicit table roles kept (see the comment above the table) */ role="cell"
+                      data-column="status"
+                    >
                       <StatusChip status={row.status} late={row.late} />
                       {row.simulated && (
                         <>

@@ -100,6 +100,17 @@ class AssetTrashProviderTest {
     }
 
     @Test
+    void purgeOfADirectUploadReleasesItsFileAndAsksNothingOfTheRegistry() {
+        TrashedAsset asset = new TrashedAsset(id, space, "library", null, "bucket", "key");
+        when(store.lockTrashed(id, owner)).thenReturn(Optional.of(asset));
+        when(usage.usersOf(space, List.of(id))).thenReturn(Map.of());
+        assertThat(provider.purge(ref(id.toString()))).isInstanceOf(PurgeOutcome.Purged.class);
+        verify(store).delete(id);
+        verify(events).publishEvent(new AssetFileReleaseRequested(id, "bucket", "key"));
+        verify(store, never()).registrationPending(any(), any());
+    }
+
+    @Test
     void purgeOfARunAssetDeletesTheRowAndKeepsTheFile() {
         TrashedAsset asset = trashed("run");
         when(store.lockTrashed(id, owner)).thenReturn(Optional.of(asset));

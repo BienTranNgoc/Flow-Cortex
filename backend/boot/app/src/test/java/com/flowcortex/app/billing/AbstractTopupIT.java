@@ -54,10 +54,40 @@ abstract class AbstractTopupIT extends AbstractWorkflowHttpIT {
     protected record Member(UUID id, String token) {
     }
 
+    /** A member on a running Starter period, which a top-up needs. */
     protected Member member() {
+        Member member = freeMember();
+        givePlan(member, "basic");
+        return member;
+    }
+
+    protected Member freeMember() {
         UserView user = newUser("topup");
         members.add(user.id());
         return new Member(user.id(), loginAs(user));
+    }
+
+    /** A period stored directly: no payment and no credits stand behind it. */
+    protected void givePlan(Member member, String tier) {
+        Instant now = Instant.now();
+        jdbc.update("INSERT INTO member_plan_period (id, user_id, tier_id, payment_id, started_at, ends_at, "
+                + "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), member.id(), tier, UUID.randomUUID(),
+                Timestamp.from(now.minusSeconds(60)), Timestamp.from(now.plus(30, ChronoUnit.DAYS)),
+                Timestamp.from(now));
+    }
+
+    protected ResponseEntity<String> openPlanRaw(Member member, Map<String, Object> body) {
+        return post("/api/v1/billing/plan-orders", member.token(), body, String.class);
+    }
+
+    protected JsonNode openPlan(Member member, String planId) {
+        return opened(member, openPlanRaw(member, Map.of("planId", planId)));
+    }
+
+    protected JsonNode opened(Member member, ResponseEntity<String> response) {
+        JsonNode order = ok(response);
+        owners.put(order.get("id").asString(), member);
+        return order;
     }
 
     protected ResponseEntity<String> openRaw(Member member, Map<String, Object> body) {
@@ -131,6 +161,10 @@ abstract class AbstractTopupIT extends AbstractWorkflowHttpIT {
             jdbc.update("DELETE FROM payment_reconciliation_schedule WHERE transaction_id IN " + mine, member);
             jdbc.update("DELETE FROM payment_webhook_event WHERE transaction_id IN " + mine, member);
             jdbc.update("DELETE FROM payment_transaction_event WHERE transaction_id IN " + mine, member);
+            jdbc.update("DELETE FROM payment_review WHERE transaction_id IN " + mine, member);
+            jdbc.update("DELETE FROM member_plan_period WHERE user_id = ?", member);
+            jdbc.update("DELETE FROM plan_credit_grant WHERE user_id = ?", member);
+            jdbc.update("DELETE FROM credit_ledger WHERE user_id = ? AND kind IN ('plan', 'expiry')", member);
             jdbc.update("DELETE FROM payment_transaction WHERE user_id = ?", member);
         }
         // A notice that matched no order, and one stored but never applied, belong to no payment.

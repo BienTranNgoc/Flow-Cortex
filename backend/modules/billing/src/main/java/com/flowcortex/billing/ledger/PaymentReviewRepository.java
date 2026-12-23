@@ -5,13 +5,17 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** The payments that wait for a person. */
 @Repository
-class PaymentReviewRepository {
+public class PaymentReviewRepository {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentReviewRepository.class);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -38,6 +42,23 @@ class PaymentReviewRepository {
                         .addValue("reason", reason.wire()).addValue("eventKey", reason.eventKey(stated, evidenceRef))
                         .addValue("resultCode", stated.resultCode()).addValue("amount", stated.amount())
                         .addValue("evidenceRef", evidenceRef).addValue("now", Timestamp.from(now))) == 1;
+    }
+
+    /** Money for a plan that no longer fits: received, and nothing changed for it. Kept once per payment. */
+    public void holdPlanPayment(UUID transactionId, long amountVnd, String evidenceRef, Instant now) {
+        int kept = jdbc.update("""
+                INSERT INTO payment_review (id, transaction_id, reason, event_key, stated_amount_vnd, evidence_ref,
+                    created_at)
+                VALUES (:id, :transactionId, :reason, 'payment', :amount, :evidenceRef, :now)
+                ON CONFLICT (transaction_id, reason, event_key) DO NOTHING
+                """,
+                new MapSqlParameterSource("id", UUID.randomUUID()).addValue("transactionId", transactionId)
+                        .addValue("reason", ReviewReason.PLAN_NOT_APPLICABLE.wire()).addValue("amount", amountVnd)
+                        .addValue("evidenceRef", evidenceRef).addValue("now", Timestamp.from(now)));
+        if (kept == 1) {
+            LOG.error("Payment needs a person: event=billing.payment.review reason={} transaction={} evidence={}",
+                    ReviewReason.PLAN_NOT_APPLICABLE.wire(), transactionId, evidenceRef);
+        }
     }
 
     /** From here on the payment's order, if it has one, is never credited. */

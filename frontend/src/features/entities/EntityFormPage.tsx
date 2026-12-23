@@ -366,7 +366,13 @@ export function EntityFormPage({ mode }: Readonly<EntityFormPageProps>) {
   return (
     <div className="entities-page">
       {backLink}
-      <PageHeading title={headingTitle} />
+      <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.entities'), to: '/entities' },
+          { label: headingTitle },
+        ]}
+        title={headingTitle}
+      />
 
       {submitAlert && (
         <div

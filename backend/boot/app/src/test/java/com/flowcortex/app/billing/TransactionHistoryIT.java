@@ -256,6 +256,20 @@ class TransactionHistoryIT extends AbstractPostgresBootTest {
     }
 
     @Test
+    void onlyAPlanPurchaseNamesItsPlan() {
+        OpenedPayment topup = open(memberA, 50_000L);
+        openedAt(topup, BASE);
+        OpenedPayment plan = ledger.open(new OpenPayment(memberA, "plan_purchase", "basic:monthly",
+                "Gói Cơ bản (1 tháng)", 449_000L, PROVIDER, MERCHANT, Optional.empty()));
+        openedAt(plan, BASE.plusSeconds(60));
+
+        assertThat(reader.page(memberA, new HistoryQuery(0, 20, false)).rows()).extracting(Row::id, Row::planId)
+                .containsExactly(tuple(plan.transactionId(), "basic"), tuple(topup.transactionId(), null));
+        assertThat(reader.findOwn(memberA, plan.transactionId()).orElseThrow().planId()).isEqualTo("basic");
+        assertThat(reader.findOwn(memberA, topup.transactionId()).orElseThrow().planId()).isNull();
+    }
+
+    @Test
     void aPaymentOfAnotherProviderHasNoCreditsNoTestMarkAndNoExpiry() {
         OpenedPayment payment = open(memberA, 50_000L);
         moveTo(payment, "pending", "succeeded", "0", BASE, true);

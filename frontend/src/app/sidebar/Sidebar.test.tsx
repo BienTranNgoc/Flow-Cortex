@@ -60,7 +60,7 @@ describe('Sidebar brand and collapse control', () => {
     const brand = screen.getByRole('link', { name: 'FlowCortex home' });
     expect(brand).toHaveAttribute('href', '/');
     expect(brand.querySelector('svg.nodi-mark')).not.toBeNull();
-    expect(brand).toHaveTextContent('Nodi');
+    expect(brand).toHaveTextContent('Flow Cortex');
     expect(document.querySelector('aside.sidebar')).toHaveAttribute('data-mode', 'pinned');
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));

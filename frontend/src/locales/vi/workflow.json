@@ -23,11 +23,11 @@
     "provider_quota_exceeded": "Dịch vụ AI hiện đang vượt giới hạn xử lý. Hãy thử chạy lại sau ít phút.",
     "provider_unavailable": "Dịch vụ AI hiện tạm thời không phản hồi. Hãy thử chạy lại sau ít phút.",
     "provider_busy": "Hiện có quá nhiều video đang được xử lý. Hãy thử chạy lại sau ít phút.",
-    "provider_no_capacity": "Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ credit. Thử lại sau ít phút.",
+    "provider_no_capacity": "Máy tạo clip đang hết chỗ nên lượt này đã dừng, chưa trừ điểm. Thử lại sau ít phút.",
     "sibling_failed": "Đã dừng do cảnh quay còn lại gặp lỗi.",
     "run_cancelled": "Đã dừng theo yêu cầu của bạn.",
     "APPROVAL_REJECTED": "Bạn đã từ chối nội dung này nên lượt chạy đã dừng.",
-    "INSUFFICIENT_CREDITS": "Không đủ credit để chạy bước này. Hãy nạp thêm credit rồi thử lại.",
+    "INSUFFICIENT_CREDITS": "Không đủ điểm để chạy bước này. Hãy nạp thêm điểm rồi thử lại.",
     "dub_disabled": "Tính năng lồng tiếng hiện đang tạm tắt.",
     "store_unavailable": "Không lưu được tệp kết quả do hệ thống lưu trữ tạm thời gián đoạn. Hãy thử chạy lại.",
     "translation_invalid": "Không thể tạo bản dịch hợp lệ ở bước này. Hãy thử chạy lại.",
@@ -101,7 +101,7 @@
       "configuration": "Bước này được thiết lập theo cách không thể chạy.",
       "contract": "Bước này trả về kết quả mà hệ thống không dùng được.",
       "review_rejected": "Buổi duyệt kết thúc mà không được chấp thuận nên lượt chạy đã dừng.",
-      "insufficient_credits": "Không đủ credit để chạy bước này.",
+      "insufficient_credits": "Không đủ điểm để chạy bước này.",
       "timeout": "Bước này chạy quá lâu nên đã bị dừng.",
       "provider_error": "Dịch vụ mà bước này sử dụng đã trả về lỗi.",
       "quota_exceeded": "Dịch vụ mà bước này sử dụng đã chạm giới hạn sử dụng trong lúc này.",
@@ -113,7 +113,7 @@
       "retry": "Bạn có thể chạy lại bước này.",
       "change_input": "Hãy bắt đầu một lượt chạy mới với tệp hoặc đầu vào khác.",
       "edit_workflow": "Hãy sửa bước này trong quy trình, rồi bắt đầu một lượt chạy mới.",
-      "top_up": "Hãy nạp thêm credit, rồi chạy lại bước này."
+      "top_up": "Hãy nạp thêm điểm, rồi chạy lại bước này."
     }
   },
   "step": {
@@ -323,14 +323,14 @@
   "runMeta": {
     "label": "Thông tin lượt chạy",
     "position": "Bước {{current}} trên {{total}} · {{name}}",
-    "credits_one": "{{amount}} Credit",
-    "credits_other": "{{amount}} Credit"
+    "credits_one": "{{amount}} Điểm",
+    "credits_other": "{{amount}} Điểm"
   },
   "runStep": {
-    "creditsBoth_one": "Đã tính {{charged}} / ước tính {{estimate}} Credit",
-    "creditsBoth_other": "Đã tính {{charged}} / ước tính {{estimate}} Credit",
-    "creditsNoEstimate_one": "Đã tính {{charged}} Credit · chưa có ước tính",
-    "creditsNoEstimate_other": "Đã tính {{charged}} Credit · chưa có ước tính"
+    "creditsBoth_one": "Đã tính {{charged}} / ước tính {{estimate}} Điểm",
+    "creditsBoth_other": "Đã tính {{charged}} / ước tính {{estimate}} Điểm",
+    "creditsNoEstimate_one": "Đã tính {{charged}} Điểm · chưa có ước tính",
+    "creditsNoEstimate_other": "Đã tính {{charged}} Điểm · chưa có ước tính"
   },
   "inputPanel": {
     "title": "Đầu vào",
@@ -505,7 +505,7 @@
     "regenerate": "Tạo lại ảnh",
     "regenerating": "Đang tạo lại…",
     "regenerateFailed": "Không tạo lại được ảnh khung hình.",
-    "confirmCostPrompt": "Tạo lại ảnh sẽ trừ thêm tín dụng.",
+    "confirmCostPrompt": "Tạo lại ảnh sẽ trừ thêm điểm.",
     "confirmCostAction": "Xác nhận tạo lại",
     "approveAndGenerate": "Duyệt & Sinh video"
   },
@@ -577,7 +577,7 @@
     "aspectRatioBadge": "9:16 Dọc",
     "durationBadge": "10s",
     "voiceBadge": "Giọng tiếng Việt",
-    "creditsBadge": "~{{amount}} tín dụng",
+    "creditsBadge": "~{{amount}} Điểm",
     "specAspectShort": "9:16",
     "specDurationShort": "10s",
     "specFormatShort": "MP4",
@@ -638,7 +638,7 @@
     "restoreFailed_one": "Không khôi phục được {{count}} ảnh từ lượt chạy trước. Hãy thêm lại ảnh đó trước khi bắt đầu.",
     "restoreFailed_other": "Không khôi phục được {{count}} ảnh từ lượt chạy trước. Hãy thêm lại các ảnh đó trước khi bắt đầu.",
     "templateLabel": "Chọn mẫu video",
-    "templateCredits": "~{{credits}} credits",
+    "templateCredits": "~{{credits}} Điểm",
     "templateComingSoon": "Sắp ra mắt",
     "templatesLoading": "Đang tải các mẫu video…",
     "templatesError": "Không tải được các mẫu video.",
@@ -717,7 +717,9 @@
         "sceneNote": "Mô tả bối cảnh"
       },
       "issues": {
-        "invalid_image": "{{target}} không hợp lệ hoặc đã hết hạn. Hãy chọn lại ảnh.",
+        "invalid_image": "{{target}} không phải ảnh JPG, PNG hoặc WebP hợp lệ. Hãy chọn ảnh khác.",
+        "expired_image": "{{target}} đã hết hạn. Hãy chọn lại ảnh.",
+        "image_too_large": "{{target}} vượt quá 25 megapixel. Hãy chọn ảnh nhỏ hơn.",
         "duplicate_image": "{{target}} trùng với {{related}}.",
         "product_mismatch": "Ảnh có vẻ không khớp với loại sản phẩm đã mô tả.",
         "product_unclear": "Sản phẩm khó nhận ra trong ảnh. Cân nhắc dùng ảnh rõ hơn.",
@@ -862,7 +864,7 @@
     "busy": "Đang tạo…",
     "stepCount_one": "{{n}} bước",
     "stepCount_other": "{{n}} bước",
-    "credits": "Khoảng {{n}} Credit",
+    "credits": "Khoảng {{n}} Điểm",
     "sampleInput": "Đầu vào mẫu",
     "copy": "Sao chép",
     "copied": "Đã sao chép",
@@ -903,6 +905,7 @@
     "stepCount_other": "{{n}} bước",
     "rowActions": "Thao tác trên dòng",
     "runTitle": "Chạy quy trình",
+    "runShort": "Chạy",
     "runNamed": "Chạy {{name}}",
     "showing_one": "Đang hiển thị {{shown}} trên {{total}} quy trình",
     "showing_other": "Đang hiển thị {{shown}} trên {{total}} quy trình"
@@ -996,7 +999,7 @@
       "by": "Bởi {{name}}",
       "product": "Nodi",
       "untitled": "Quy trình chưa đặt tên",
-      "credits": "Khoảng {{amount}} Credit",
+      "credits": "Khoảng {{amount}} Điểm",
       "noRating": "Chưa có đánh giá",
       "rating": "{{average}} ({{count}})",
       "ratingLabel_one": "Được {{count}} thành viên đánh giá {{average}} trên 5",

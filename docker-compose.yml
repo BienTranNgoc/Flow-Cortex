@@ -397,6 +397,7 @@ services:
       FLOWCORTEX_IMAGE_INSPECTION_MODELS:
       FLOWCORTEX_CV_CHECK_MODELS:
       FLOWCORTEX_CV_CHECK_CALL_TIMEOUT:
+      FLOWCORTEX_CV_CHECK_SHORT_REPORT:
       FLOWCORTEX_CV_RANK_MODEL:
       FLOWCORTEX_CV_RANK_CALL_TIMEOUT:
       FLOWCORTEX_QA_QUESTIONS_MODELS:
@@ -620,7 +621,10 @@ services:
       FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR: ${FLOWCORTEX_COMMUNITY_POSTS_PER_HOUR:-10}
       FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR: ${FLOWCORTEX_COMMUNITY_REPLIES_PER_HOUR:-60}
       # Member Trash: off makes its routes answer 503 and the sweep and reminder jobs do nothing; recording still works.
-      FLOWCORTEX_TRASH_ENABLED: ${FLOWCORTEX_TRASH_ENABLED:-false}
+      # On by default: a purged library upload is the only way its storage comes back.
+      FLOWCORTEX_TRASH_ENABLED: ${FLOWCORTEX_TRASH_ENABLED:-true}
+      # Bytes of files uploaded straight into the asset library, per space; Trash counts, run results do not.
+      FLOWCORTEX_ASSETS_UPLOAD_MAX_BYTES_PER_SPACE: ${FLOWCORTEX_ASSETS_UPLOAD_MAX_BYTES_PER_SPACE:-5368709120}
       # Member onboarding journey: off hides it and makes progress writes answer 409.
       FLOWCORTEX_ONBOARDING_ENABLED: ${FLOWCORTEX_ONBOARDING_ENABLED:-true}
       # Confirmation mail goes to the Mailpit sink unless .env names a relay; links in it point
@@ -872,6 +876,9 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        # Build-time flag: a change needs a rebuild of the image.
+        VITE_OAUTH_ENABLED: ${VITE_OAUTH_ENABLED:-false}
     image: flow-cortex-frontend:local
     networks: [default, internal]
     ports:

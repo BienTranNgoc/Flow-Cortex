@@ -108,7 +108,7 @@
 
 .sched-error {
   margin: 0;
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
   font-size: 0.88rem;
 }
 
@@ -269,7 +269,7 @@
 
 .sched-fires__error {
   margin: 0;
-  color: var(--pill-error-fg);
+  color: var(--status-danger-fg);
   font-size: 0.88rem;
 }
 
@@ -277,7 +277,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sched-pager button {
+  margin: 0;
 }
 
 /* ===== Schedules page ===================================================== */

@@ -152,20 +152,20 @@
 }
 
 .workflow-card__status--ready {
-  color: var(--green-bright);
-  background: var(--green-soft);
-  border-color: color-mix(in srgb, var(--green-bright) 35%, transparent);
+  color: var(--status-success-fg);
+  background: var(--status-success-bg);
+  border-color: color-mix(in srgb, var(--status-success-fg) 35%, transparent);
 }
 
 .workflow-card__status--experimental {
-  color: var(--pill-warning-fg);
-  background: var(--pill-warning-bg);
+  color: var(--status-warning-fg);
+  background: var(--status-warning-bg);
   border-color: color-mix(in srgb, var(--warning) 35%, transparent);
 }
 
 .workflow-card__status--attention {
-  color: var(--pill-error-fg);
-  background: var(--pill-error-bg);
+  color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
   border-color: color-mix(in srgb, var(--red) 35%, transparent);
 }
 

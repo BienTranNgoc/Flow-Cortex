@@ -7259,7 +7259,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
           description: "Another order is open (code open_order_exists, with orderId,\
-            \ description, amount and expiresAt)"
+            \ description, amount and expiresAt), or no paid plan is running (code\
+            \ topup_requires_active_plan)"
           content:
             application/problem+json:
               schema:
@@ -7402,6 +7403,53 @@ paths:
           description: "billing_profile_invalid with errors.<field> (type, legalName,\
             \ taxCode, personalIdNumber, address, email, isDefault), or billing_profile_limit_reached\
             \ when the member already holds 20 profiles"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/billing/plan-orders:
+    post:
+      tags:
+      - plan-orders-controller
+      summary: Open an order for a month of a paid plan
+      operationId: openPlanOrder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenPlanOrderRequest"
+        required: true
+      responses:
+        "200":
+          description: The open order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopupOrderResponse"
+        "401":
+          description: Not signed in
+        "403":
+          description: Payments are not available in the caller's region
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No such paid plan on sale (code plan_not_found)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Another order is open (code open_order_exists), or the plan\
+            \ running is the same (code plan_already_active) or higher (code plan_change_not_allowed),\
+            \ with its planId and endsAt"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "503":
+          description: Switched off
           content:
             application/problem+json:
               schema:
@@ -8032,6 +8080,141 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
       security: []
+  /api/v1/assets:
+    get:
+      tags:
+      - assets-controller
+      operationId: listAssets
+      parameters:
+      - name: kind
+        in: query
+        description: "Comma-separated kinds: video, image, audio, document"
+        schema:
+          type: string
+      - name: source
+        in: query
+        description: "Comma-separated sources: run, upload, library"
+        schema:
+          type: string
+      - name: group
+        in: query
+        description: "A group key: workflow:<id>, upload or day:<YYYY-MM-DD>"
+        schema:
+          type: string
+      - name: runId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        description: "Search in titles and tags, at most 200 characters"
+        schema:
+          type: string
+      - name: tag
+        in: query
+        schema:
+          type: string
+      - name: favorite
+        in: query
+        schema:
+          type: boolean
+      - name: time
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - 7d
+          - 30d
+          - custom
+      - name: from
+        in: query
+        description: "First day, Asia/Ho_Chi_Minh; with time=custom"
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        description: "Last day, inclusive; with time=custom"
+        schema:
+          type: string
+          format: date
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - size_desc
+          - size_asc
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 100
+          minimum: 1
+      - name: cursor
+        in: query
+        description: meta.nextCursor of the previous page
+        schema:
+          type: string
+      - name: mark
+        in: query
+        description: Snapshot instant of a walk
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetPageResponse"
+    post:
+      tags:
+      - asset-uploads-controller
+      operationId: createAsset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetItemResponse"
+  /api/v1/assets/uploads:
+    post:
+      tags:
+      - asset-uploads-controller
+      operationId: requestAssetUpload
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetUploadRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetUploadResponse"
   /api/v1/assets/bulk:
     post:
       tags:
@@ -13694,6 +13877,8 @@ paths:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
       - name: from
         in: query
         required: false
@@ -14823,6 +15008,27 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlanListResponse"
       security: []
+  /api/v1/billing/plan:
+    get:
+      tags:
+      - plan-orders-controller
+      summary: Read the member's running paid plan
+      operationId: getRunningPlan
+      responses:
+        "200":
+          description: "The running plan, or null"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunningPlanResponse"
+        "401":
+          description: Not signed in
+        "503":
+          description: Switched off
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/billing/checkout/orders/{orderRef}:
     get:
       tags:
@@ -15176,100 +15382,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MeResponse"
-  /api/v1/assets:
-    get:
-      tags:
-      - assets-controller
-      operationId: listAssets
-      parameters:
-      - name: kind
-        in: query
-        description: "Comma-separated kinds: video, image, audio"
-        schema:
-          type: string
-      - name: source
-        in: query
-        description: "Comma-separated sources: run, upload"
-        schema:
-          type: string
-      - name: group
-        in: query
-        description: "A group key: workflow:<id>, upload or day:<YYYY-MM-DD>"
-        schema:
-          type: string
-      - name: runId
-        in: query
-        schema:
-          type: string
-          format: uuid
-      - name: q
-        in: query
-        description: "Search in titles and tags, at most 200 characters"
-        schema:
-          type: string
-      - name: tag
-        in: query
-        schema:
-          type: string
-      - name: favorite
-        in: query
-        schema:
-          type: boolean
-      - name: time
-        in: query
-        schema:
-          type: string
-          enum:
-          - all
-          - 7d
-          - 30d
-          - custom
-      - name: from
-        in: query
-        description: "First day, Asia/Ho_Chi_Minh; with time=custom"
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        description: "Last day, inclusive; with time=custom"
-        schema:
-          type: string
-          format: date
-      - name: sort
-        in: query
-        schema:
-          type: string
-          enum:
-          - newest
-          - oldest
-          - size_desc
-          - size_asc
-      - name: pageSize
-        in: query
-        schema:
-          type: integer
-          default: 48
-          maximum: 100
-          minimum: 1
-      - name: cursor
-        in: query
-        description: meta.nextCursor of the previous page
-        schema:
-          type: string
-      - name: mark
-        in: query
-        description: Snapshot instant of a walk
-        schema:
-          type: string
-          format: date-time
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AssetPageResponse"
   /api/v1/assets/{id}/view-url:
     get:
       tags:
@@ -15391,12 +15503,12 @@ paths:
           minimum: 1
       - name: kind
         in: query
-        description: "Comma-separated kinds: video, image, audio"
+        description: "Comma-separated kinds: video, image, audio, document"
         schema:
           type: string
       - name: source
         in: query
-        description: "Comma-separated sources: run, upload"
+        description: "Comma-separated sources: run, upload, library"
         schema:
           type: string
       - name: runId
@@ -15703,6 +15815,8 @@ paths:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
       - name: from
         in: query
         required: false
@@ -22592,6 +22706,32 @@ components:
       required:
       - expectedVnd
       - receivedVnd
+    OrderPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - waiting
+          - active
+          - held
+        endsAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - outcome
+      - planId
     TopupOrderResponse:
       type: object
       properties:
@@ -22599,7 +22739,9 @@ components:
           type: string
           format: uuid
         packageId:
-          type: string
+          type:
+          - string
+          - "null"
         description:
           type: string
         amount:
@@ -22638,6 +22780,16 @@ components:
         mismatch:
           type: "null"
           $ref: "#/components/schemas/Mismatch"
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/OrderPlan"
       required:
       - accountName
       - accountNumber
@@ -22648,8 +22800,10 @@ components:
       - expiresAt
       - hasNotice
       - id
+      - kind
       - late
       - packageId
+      - plan
       - qrDataUrl
       - serverTime
       - status
@@ -22674,7 +22828,9 @@ components:
           type: string
           format: uuid
         packageId:
-          type: string
+          type:
+          - string
+          - "null"
         description:
           type: string
         amount:
@@ -22713,6 +22869,16 @@ components:
         mismatch:
           type: "null"
           $ref: "#/components/schemas/Mismatch"
+        kind:
+          type: string
+          enum:
+          - plan_purchase
+          - topup
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/OrderPlan"
         outcome:
           type: string
           enum:
@@ -22732,9 +22898,11 @@ components:
       - expiresAt
       - hasNotice
       - id
+      - kind
       - late
       - outcome
       - packageId
+      - plan
       - qrDataUrl
       - serverTime
       - status
@@ -22883,6 +23051,18 @@ components:
       - legalName
       - type
       - updatedAt
+    OpenPlanOrderRequest:
+      type: object
+      properties:
+        planId:
+          type: string
+          minLength: 1
+        replaceOrderId:
+          type:
+          - string
+          - "null"
+      required:
+      - planId
     TopupCheckoutRequest:
       type: object
       properties:
@@ -23141,6 +23321,117 @@ components:
           type: string
       required:
       - status
+    AssetCreateRequest:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+          maxLength: 255
+          minLength: 0
+      required:
+      - fileName
+      - uploadId
+    AssetItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - video
+          - image
+          - audio
+          - document
+        title:
+          type: string
+        source:
+          type: string
+          enum:
+          - run
+          - upload
+          - library
+        mimeType:
+          type: string
+        bytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        workflowName:
+          type: string
+        favorite:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        missing:
+          type: boolean
+        thumbnailUrl:
+          type: string
+      required:
+      - bytes
+      - createdAt
+      - favorite
+      - id
+      - kind
+      - mimeType
+      - missing
+      - source
+      - tags
+      - title
+    AssetUploadRequest:
+      type: object
+      properties:
+        fileName:
+          type: string
+          maxLength: 255
+          minLength: 0
+        size:
+          type: integer
+          format: int64
+      required:
+      - fileName
+      - size
+    AssetUploadResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        url:
+          type: string
+        method:
+          type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+        maxBytes:
+          type: integer
+          format: int64
+      required:
+      - expiresAt
+      - headers
+      - maxBytes
+      - method
+      - uploadId
+      - url
     AssetBulkBody:
       type: object
       properties:
@@ -24699,63 +24990,6 @@ components:
             \ folded key"
           items:
             type: string
-    AssetItemResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          enum:
-          - video
-          - image
-          - audio
-        title:
-          type: string
-        source:
-          type: string
-          enum:
-          - run
-          - upload
-        mimeType:
-          type: string
-        bytes:
-          type: integer
-          format: int64
-        createdAt:
-          type: string
-          format: date-time
-        runId:
-          type: string
-          format: uuid
-        workflowId:
-          type: string
-          format: uuid
-        workflowName:
-          type: string
-        favorite:
-          type: boolean
-        tags:
-          type: array
-          items:
-            type: string
-        missing:
-          type: boolean
-        thumbnailUrl:
-          type: string
-      required:
-      - bytes
-      - createdAt
-      - favorite
-      - id
-      - kind
-      - mimeType
-      - missing
-      - runId
-      - source
-      - tags
-      - title
     AdminTrendTagUpdateRequest:
       type: object
       properties:
@@ -27637,6 +27871,11 @@ components:
         balance:
           type: integer
           format: int64
+        carriedOver:
+          type:
+          - integer
+          - "null"
+          format: int64
     CreditLedgerItem:
       type: object
       properties:
@@ -27652,6 +27891,8 @@ components:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
         amount:
           type: integer
           format: int64
@@ -27688,6 +27929,9 @@ components:
           type: integer
           format: int64
         granted:
+          type: integer
+          format: int64
+        planBalance:
           type: integer
           format: int64
     LegalIndex:
@@ -28385,6 +28629,10 @@ components:
           format: date-time
         late:
           type: boolean
+        planId:
+          type:
+          - string
+          - "null"
       required:
       - amountVnd
       - credits
@@ -28394,6 +28642,7 @@ components:
       - kind
       - late
       - openedAt
+      - planId
       - simulated
       - status
       - succeededAt
@@ -28481,6 +28730,10 @@ components:
           format: date-time
         late:
           type: boolean
+        planId:
+          type:
+          - string
+          - "null"
       required:
       - amountVnd
       - creditStatus
@@ -28494,6 +28747,7 @@ components:
       - openedAt
       - orderRef
       - outcomeCode
+      - planId
       - provider
       - providerPayType
       - providerTransactionId
@@ -28835,6 +29089,37 @@ components:
       - campaign
       - percent
       - priceVnd
+    RunningPlan:
+      type: object
+      properties:
+        planId:
+          type: string
+        name:
+          type: string
+        nameEn:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - name
+      - nameEn
+      - planId
+      - startedAt
+    RunningPlanResponse:
+      type: object
+      properties:
+        plan:
+          type:
+          - object
+          - "null"
+          $ref: "#/components/schemas/RunningPlan"
+      required:
+      - plan
     ChangeOfMindResponse:
       type: object
       properties:
@@ -29191,12 +29476,16 @@ components:
         audio:
           type: integer
           format: int64
+        document:
+          type: integer
+          format: int64
         favorite:
           type: integer
           format: int64
       required:
       - all
       - audio
+      - document
       - favorite
       - image
       - video
@@ -29240,6 +29529,18 @@ components:
       required:
       - expiresAt
       - url
+    AssetUploadUsageResponse:
+      type: object
+      properties:
+        usedBytes:
+          type: integer
+          format: int64
+        maxBytes:
+          type: integer
+          format: int64
+      required:
+      - maxBytes
+      - usedBytes
     AssetUsageByKindResponse:
       type: object
       properties:
@@ -29249,8 +29550,11 @@ components:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
         audio:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
+        document:
+          $ref: "#/components/schemas/AssetUsageEntryResponse"
       required:
       - audio
+      - document
       - image
       - video
     AssetUsageEntryResponse:
@@ -29272,9 +29576,12 @@ components:
           $ref: "#/components/schemas/AssetUsageEntryResponse"
         byKind:
           $ref: "#/components/schemas/AssetUsageByKindResponse"
+        uploads:
+          $ref: "#/components/schemas/AssetUploadUsageResponse"
       required:
       - byKind
       - total
+      - uploads
     AssetTagListResponse:
       type: object
       properties:
@@ -29593,6 +29900,8 @@ components:
           - ADJUSTMENT
           - PURCHASE
           - REVERSAL
+          - PLAN
+          - EXPIRY
         amount:
           type: integer
           format: int64
@@ -30206,6 +30515,7 @@ components:
           - paid_after_close
           - partial_refund
           - refund_before_payment
+          - plan_not_applicable
         transactionId:
           type: string
           format: uuid

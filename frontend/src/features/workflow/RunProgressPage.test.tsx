@@ -1852,7 +1852,9 @@ describe('RunProgressPage', () => {
 
       expect(await screen.findByRole('heading', { name: 'Run completed' })).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Steps' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      // The breadcrumb is the page's only list: no step is listed.
+      const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(screen.getAllByRole('list')).toEqual([within(breadcrumb).getByRole('list')]);
       expect(document.querySelector('.step-detail')).toBeNull();
     });
 
@@ -2725,12 +2727,22 @@ describe('RunProgressPage', () => {
         }
         return item;
       });
-      stubApi({ 'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) } });
+      // On the canvas each completed video step asks for the link of its own preview.
+      const preview = {
+        status: 200,
+        body: { url: 'http://localhost:9000/out/clip.mp4', expiresAt: '2099-01-01T00:00:00Z' },
+      };
+      stubApi({
+        'GET /api/v1/runs/r1': { status: 200, body: run(steps, { status: 'completed' }) },
+        'GET /api/v1/runs/r1/steps/5/outputs/clip.mp4/url': preview,
+        'GET /api/v1/runs/r1/steps/6/outputs/clip.mp4/url': preview,
+        'GET /api/v1/runs/r1/steps/7/outputs/video.mp4/url': preview,
+      });
       renderRoute('/runs/:runId', '/runs/r1', <RunProgressPage />);
 
       const details = await screen.findByRole('button', { name: 'Run details' }, { timeout: 4000 });
       await user.click(details);
-      const script = await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
+      const script =await screen.findByRole('button', { name: /Draft script|Write script|Generate script/i });
       expect(script).toHaveAttribute('aria-pressed', 'false');
       script.focus();
       await user.keyboard('{Enter}');

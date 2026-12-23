@@ -29,6 +29,10 @@ export function BuilderDashboardPage() {
   return (
     <div className="builder-dash">
       <PageHeading
+        breadcrumbs={[
+          { label: t('common.nav.workflows'), to: '/workflows' },
+          { label: t('workflow.builderDashboard.heading') },
+        ]}
         title={t('workflow.builderDashboard.heading')}
         lede={t('workflow.builderDashboard.lede')}
       />
