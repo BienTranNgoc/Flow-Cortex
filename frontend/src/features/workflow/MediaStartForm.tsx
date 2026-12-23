@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { StartRunRequest } from '@flow-cortex/api-client';
+import type { SalesRequest, StartRunRequest } from '@flow-cortex/api-client';
 import { useTransitionNavigate } from '../../app/useTransitionNavigate';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { invalidateBalance } from '../credits/useBalance';
@@ -9,8 +9,12 @@ import { startProblem, type IncompleteWorkflow } from './startProblem';
 import {
   mediaFileProblem,
   NO_FILE,
+  PRICE_PROBLEM,
+  priceSchema,
+  SALES_TEXT_MAX,
   voiceSchema,
   type FileProblem,
+  type SalesField,
   type Voice,
 } from './startRunSchema';
 import { createStartWithUpload, StartStageError, type StartPhase } from './startWithUpload';
@@ -23,6 +27,22 @@ const VOICES: readonly { value: Voice; label: string }[] = [
   { value: 'female', label: 'Nữ' },
   { value: 'male', label: 'Nam' },
 ];
+
+const SALES_FIELDS: readonly { name: SalesField; label: string }[] = [
+  { name: 'product', label: 'Product name' },
+  { name: 'price', label: 'Price (VND)' },
+  { name: 'offer', label: 'Offer' },
+];
+
+/** The `sales` option for what was typed, or `undefined` when every field is blank. */
+function salesOption(typed: Record<SalesField, string>): SalesRequest | undefined {
+  const product = typed.product.trim();
+  const price = priceSchema.safeParse(typed.price).data;
+  const offer = typed.offer.trim();
+  return product || price || offer
+    ? { ...(product && { product }), ...(price && { price }), ...(offer && { offer }) }
+    : undefined;
+}
 
 type Failure =
   | { kind: 'upload' }
@@ -41,7 +61,8 @@ function startButtonLabel(phase: StartPhase | null): string {
  * picked file and then starts the run, as one sequence; Start stays focusable while it runs and a
  * press during it changes nothing. A refusal because a step is not configured goes to
  * `onIncomplete`, which the page shows next to the pipeline; every new start clears it.
- * The dub workflow also asks for a voice and says where the speech goes and which videos fit.
+ * The dub workflow also asks for a voice and, optionally, for what the video sells, and says where
+ * the speech goes and which videos fit.
  */
 export function MediaStartForm({
   workflowId,
@@ -75,6 +96,12 @@ export function MediaStartForm({
   const [phase, setPhase] = useState<StartPhase | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [voice, setVoice] = useState<Voice>('female');
+  const [sales, setSales] = useState<Record<SalesField, string>>({
+    product: '',
+    price: '',
+    offer: '',
+  });
+  const [salesProblems, setSalesProblems] = useState<Partial<Record<SalesField, string>>>({});
 
   // A run started from here still starts after the member left, but must not pull them back to it.
   const mounted = useRef(false);
@@ -104,6 +131,8 @@ export function MediaStartForm({
     const problem = startProblem(stageError ? stageError.cause : error);
     if (problem.kind === 'field') {
       setFieldProblem({ message: problem.message });
+    } else if (problem.kind === 'sales') {
+      setSalesProblems(problem.errors);
     } else if (problem.kind === 'incomplete') {
       onIncomplete(problem);
     } else if (problem.kind === 'credits') {
@@ -137,12 +166,21 @@ export function MediaStartForm({
   const clearProblems = () => {
     setFailure(null);
     setFieldProblem(null);
+    setSalesProblems({});
     onIncomplete(null);
+  };
+
+  const priceRefused = () => {
+    const refused = sales.price.trim() !== '' && !priceSchema.safeParse(sales.price).success;
+    setSalesProblems(refused ? { price: PRICE_PROBLEM } : {});
+    return refused;
   };
 
   const run = (picked: File) => {
     clearProblems();
-    return settle(start(picked, setPhase, dub ? { voice } : undefined));
+    const sold = salesOption(sales);
+    const options = { voice, ...(sold && { sales: sold }) };
+    return settle(start(picked, setPhase, dub ? options : undefined));
   };
 
   const runAnyway = (request: StartRunRequest) => {
@@ -155,11 +193,12 @@ export function MediaStartForm({
     if (phase || unavailable) {
       return;
     }
+    const badPrice = priceRefused();
     if (!file) {
       setFieldProblem(NO_FILE);
       return;
     }
-    if (mediaFileProblem(file)) {
+    if (badPrice || mediaFileProblem(file)) {
       return;
     }
     void run(file);
@@ -190,6 +229,45 @@ export function MediaStartForm({
               />
               {option.label}
             </label>
+          ))}
+        </fieldset>
+      )}
+      {dub && (
+        <fieldset
+          className="voice-choice sales-details"
+          disabled={phase !== null}
+          aria-describedby="run-sales-hint"
+        >
+          <legend>Sales video (optional)</legend>
+          <p id="run-sales-hint" className="field-hint">
+            Fill in any of these to get a Vietnamese sales script instead of a plain translation.
+            Chinese text in the picture stays. Use only clips you have the right to reuse.
+          </p>
+          {SALES_FIELDS.map(({ name, label }) => (
+            <div key={name} className="field">
+              <label htmlFor={`run-sales-${name}`}>{label}</label>
+              <input
+                id={`run-sales-${name}`}
+                type="text"
+                lang="vi"
+                autoComplete="off"
+                inputMode={name === 'price' ? 'decimal' : undefined}
+                maxLength={name === 'price' ? undefined : SALES_TEXT_MAX}
+                value={sales[name]}
+                onChange={(event) => {
+                  const typed = event.target.value;
+                  setSales((current) => ({ ...current, [name]: typed }));
+                  setSalesProblems((current) => ({ ...current, [name]: undefined }));
+                }}
+                aria-invalid={salesProblems[name] ? true : undefined}
+                aria-describedby={salesProblems[name] ? `run-sales-${name}-problem` : undefined}
+              />
+              {salesProblems[name] && (
+                <div id={`run-sales-${name}-problem`} className="field-error" role="alert">
+                  <p>{salesProblems[name]}</p>
+                </div>
+              )}
+            </div>
           ))}
         </fieldset>
       )}
@@ -225,7 +303,7 @@ export function MediaStartForm({
       {failure?.kind === 'upload' && (
         <div role="alert">
           <p>The upload didn&apos;t finish. Try again.</p>
-          <button type="button" onClick={() => file && void run(file)}>
+          <button type="button" onClick={() => file && !priceRefused() && void run(file)}>
             Retry
           </button>
         </div>
@@ -245,7 +323,8 @@ export function MediaStartForm({
       )}
       {dub && (
         <p className="field-hint">
-          The speech in your video is sent to Google Gemini to translate and voice it.
+          The speech in your video, and any sales details you fill in, are sent to Google Gemini to
+          translate and voice it.
         </p>
       )}
       {unavailable && dub && <p className="start-switched-off">{DUB_SWITCHED_OFF}</p>}

@@ -24,6 +24,20 @@ describe('startProblem', () => {
     });
   });
 
+  it('shows a 400 on options.sales.* as the message of each named sales field', () => {
+    expect(
+      startProblem(
+        refused(400, {
+          errors: { 'options.sales.price': 'Bad price', 'options.sales.product': 'Too long' },
+        }),
+      ),
+    ).toEqual({
+      kind: 'sales',
+      message: 'Too long',
+      errors: { product: 'Too long', price: 'Bad price' },
+    });
+  });
+
   it('turns a 422 WORKFLOW_INCOMPLETE into the summary, every failing step in order, and the first one', () => {
     const problem = startProblem(
       refused(422, {

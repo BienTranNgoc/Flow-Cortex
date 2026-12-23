@@ -40,7 +40,9 @@ const GRANT = {
   maxBytes: 524288000,
 };
 
-const GEMINI = 'The speech in your video is sent to Google Gemini to translate and voice it.';
+const GEMINI =
+  'The speech in your video, and any sales details you fill in, are sent to Google Gemini to translate and voice it.';
+const PRICE_PROBLEM = 'Enter a price from 1.000 to 1.000.000.000 VND, for example 199.000.';
 const UP_TO_60 = 'Videos up to 60 seconds.';
 const SAVE_FIRST = 'Save the video to your phone or computer first, then upload it here.';
 const SWITCHED_OFF = 'Vietnamese dubbing is switched off right now.';
@@ -51,7 +53,13 @@ function clip() {
   return picked;
 }
 
-function renderForm(workflow: WorkflowResponse) {
+function renderForm(
+  workflow: WorkflowResponse,
+  started: { status: number; body: object } = {
+    status: 200,
+    body: { id: 'r1', status: 'running' },
+  },
+) {
   const calls = stubApi({
     'GET /api/v1/workflows/w1': { status: 200, body: workflow },
     'GET /api/v1/capabilities': {
@@ -59,7 +67,7 @@ function renderForm(workflow: WorkflowResponse) {
       body: { mediaEnabled: true, productVideoEnabled: false },
     },
     'POST /api/v1/uploads': { status: 201, body: GRANT },
-    'POST /api/v1/workflows/w1/runs': { status: 200, body: { id: 'r1', status: 'running' } },
+    'POST /api/v1/workflows/w1/runs': started,
   });
   const view = renderRoute(
     '/workflows/:id',
@@ -127,6 +135,66 @@ describe('MediaStartForm — the dub workflow', () => {
     });
   });
 
+  it.each(['199000', '199.000', ' 199,000 '])(
+    'sends the sales details with the price %j as whole VND',
+    async (price) => {
+      const user = userEvent.setup();
+      const calls = renderForm(DUB);
+
+      await user.type(await screen.findByLabelText('Product name'), ' Quạt mini ');
+      await user.type(screen.getByLabelText('Price (VND)'), price);
+      await user.type(screen.getByLabelText('Offer'), '  ');
+
+      await submit(user);
+      expect(runStart(calls)?.body).toEqual({
+        uploadId: 'up-1',
+        originalName: 'clip.mp4',
+        options: { voice: 'female', sales: { product: 'Quạt mini', price: 199000 } },
+      });
+    },
+  );
+
+  it.each(['999', '199k', '19.90', '1.250,000', '1000000001'])(
+    'refuses the price %s beside its field before anything is uploaded',
+    async (price) => {
+      const user = userEvent.setup();
+      const calls = renderForm(DUB);
+
+      const field = await screen.findByLabelText('Price (VND)');
+      await user.type(field, price);
+      await user.upload(screen.getByLabelText('Media file'), clip());
+      await user.click(screen.getByRole('button', { name: 'Start run' }));
+
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(PRICE_PROBLEM);
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+
+      await user.type(field, '0');
+      expect(field).not.toBeInvalid();
+    },
+  );
+
+  it('shows a server refusal of a sales detail beside that field', async () => {
+    const user = userEvent.setup();
+    const message = 'Keep the offer to 80 characters.';
+    renderForm(DUB, {
+      status: 400,
+      body: { status: 400, errors: { 'options.sales.offer': message } },
+    });
+
+    const offer = await screen.findByLabelText('Offer');
+    await user.type(offer, 'mua 1 tặng 1');
+    await user.upload(screen.getByLabelText('Media file'), clip());
+    await user.click(screen.getByRole('button', { name: 'Start run' }));
+    await waitFor(() => expect(FakeXhr.instances).toHaveLength(1));
+    expect(offer).toBeDisabled();
+    act(() => FakeXhr.instances[0]!.respond(200));
+
+    await waitFor(() => expect(offer).toHaveAccessibleDescription(message));
+    expect(offer).toBeEnabled();
+    expect(offer).toHaveValue('mua 1 tặng 1');
+  });
+
   it('shows the Gemini notice, the 60-second limit and the save-first line before submit', async () => {
     renderForm(DUB);
 
@@ -151,6 +219,7 @@ describe('MediaStartForm — the dub workflow', () => {
 
     await screen.findByLabelText('Media file');
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Product name')).not.toBeInTheDocument();
     expect(screen.queryByText(GEMINI)).not.toBeInTheDocument();
     expect(screen.queryByText(UP_TO_60)).not.toBeInTheDocument();
 

@@ -1,6 +1,7 @@
 import { ApiError, type ProblemDetail } from '@flow-cortex/api-client';
 import { formatCredits } from '../credits/formatCredits';
 import { DUB_SWITCHED_OFF } from './dubWorkflow';
+import type { SalesField } from './startRunSchema';
 
 export interface IncompleteStep {
   order: number;
@@ -25,6 +26,7 @@ export interface NotEnoughCredits {
 /** What a start form shows for a failed upload request or run start. */
 export type StartProblem =
   | { kind: 'field'; message: string }
+  | { kind: 'sales'; message: string; errors: Partial<Record<SalesField, string>> }
   | IncompleteWorkflow
   | NotEnoughCredits
   | { kind: 'alert'; message: string };
@@ -63,6 +65,16 @@ const readFileField: Reader = (problem) => {
   return message ? { kind: 'field', message } : null;
 };
 
+const readSalesFields: Reader = (problem) => {
+  const errors: Partial<Record<SalesField, string>> = {};
+  for (const field of ['product', 'price', 'offer'] as const) {
+    const message = problem.errors?.[`options.sales.${field}`];
+    if (message) errors[field] = message;
+  }
+  const message = Object.values(errors)[0];
+  return message ? { kind: 'sales', message, errors } : null;
+};
+
 function amount(problem: ProblemDetail, name: 'balance' | 'required' | 'shortfall') {
   const value: unknown = name in problem ? (problem as Record<string, unknown>)[name] : undefined;
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -98,6 +110,7 @@ const READERS: readonly Reader[] = [
   readNotEnoughCredits,
   readDubDisabled,
   readFileField,
+  readSalesFields,
 ];
 
 /**

@@ -31,7 +31,12 @@ const CHECKPOINT = 'APPROVAL_CHECKPOINT';
 const LABELS: Record<string, string> = {
   probe: 'Inspect the file',
   extract_audio: 'Extract source audio',
+  transcribe: 'Transcribe the speech',
+  translate: 'Write the Vietnamese lines',
   [CHECKPOINT]: 'Review',
+  separate_audio: 'Separate the background sound',
+  tts: 'Voice the lines',
+  compose_dub: 'Assemble the video',
 };
 
 /** The id of the element holding a node's name, so the detail panel can be labelled by it. */

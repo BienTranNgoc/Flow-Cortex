@@ -91,9 +91,28 @@ export const RunOptionsRequestVoice = {
   male: 'male',
 } as const;
 
+export interface SalesRequest {
+  /**
+   * @minLength 0
+   * @maxLength 80
+   */
+  product?: string;
+  /**
+   * @minimum 1000
+   * @maximum 1000000000
+   */
+  price?: number;
+  /**
+   * @minLength 0
+   * @maxLength 80
+   */
+  offer?: string;
+}
+
 export interface RunOptionsRequest {
   /** @pattern female|male */
   voice?: RunOptionsRequestVoice;
+  sales?: SalesRequest;
 }
 
 export interface StartRunRequest {

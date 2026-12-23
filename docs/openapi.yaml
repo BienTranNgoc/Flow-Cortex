@@ -993,6 +993,24 @@ components:
           - female
           - male
           pattern: female|male
+        sales:
+          $ref: "#/components/schemas/SalesRequest"
+    SalesRequest:
+      type: object
+      properties:
+        product:
+          type: string
+          maxLength: 80
+          minLength: 0
+        price:
+          type: integer
+          format: int64
+          maximum: 1000000000
+          minimum: 1000
+        offer:
+          type: string
+          maxLength: 80
+          minLength: 0
     StartRunRequest:
       type: object
       properties:

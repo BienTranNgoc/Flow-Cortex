@@ -17,8 +17,8 @@ public interface WorkflowRunService {
      * <p>When the first step processes media, the run takes the caller's upload {@code uploadId} as that step's
      * input, and keeps {@code originalName} (cleaned) as its display input; {@code input} is not used. Otherwise
      * {@code input} is the run's input and the upload is not consulted.
-     * <p>The run keeps {@code options} for its steps; {@code null}, or a {@code null} voice, means
-     * {@link RunOptions#DEFAULTS}. The caller has checked the voice is one the steps know.
+     * <p>The run keeps {@code options} for its steps; {@code null} means {@link RunOptions#DEFAULTS}, and a
+     * {@code null} voice the default voice. The caller has checked the voice is one the steps know.
      * @throws ResponseStatusException 503 if {@code flowcortex.workflow.enabled} is off, or if the workflow has a
      *         remote (media) step while the media engine is disabled; nothing is created either way
      * @throws com.flowcortex.media.api.UploadRejectedException if a media first step has no upload, or the upload

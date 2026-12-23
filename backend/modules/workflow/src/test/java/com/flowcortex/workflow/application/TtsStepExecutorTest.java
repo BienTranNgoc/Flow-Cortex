@@ -23,6 +23,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.media.api.MediaOutput;
 import com.flowcortex.media.api.MediaStoreUnavailableException;
+import com.flowcortex.workflow.api.RunOptions;
 import com.flowcortex.workflow.application.provider.DubProperties;
 import com.flowcortex.workflow.application.provider.GeminiClient;
 import com.flowcortex.workflow.application.provider.GeminiException;
@@ -161,6 +162,29 @@ class TtsStepExecutorTest {
                 segment(2, 10000, 12600, LONG_LINE, false)), "female"));
 
         verify(gemini).speak(LONG_LINE + " <long pause> " + LONG_LINE, "Kore");
+    }
+
+    @Test
+    void aRewordingIsVoicedOnlyWhenItKeepsTheLinesAmounts() {
+        when(gemini.generateJson(anyString(), anyString())).thenReturn("[{\"index\":1,\"vi\":\"Chỉ 199k thôi\"},"
+                + "{\"index\":2,\"vi\":\"Chỉ 99 nghìn thôi\"},{\"index\":3,\"vi\":\"Mua ngay\"}]");
+        String line = "Hôm nay cả nhà mình mua chỉ với giá 199 nghìn thôi";
+
+        executor().execute(context("tts", 7, reviewed(
+                segment(1, 500, 3100, line, false),
+                segment(2, 3500, 6100, line, false),
+                segment(3, 6500, 9100, line, false)), "female"));
+
+        verify(gemini).speak("Chỉ 199k thôi <long pause> " + line + " <long pause> " + line, "Kore");
+    }
+
+    @Test
+    void anApprovedLineOfASalesRunIsNeverReworded() {
+        executor().execute(context("tts", 7, reviewed(segment(1, 500, 3100, LONG_LINE, false)),
+                new RunOptions("female", new RunOptions.Sales(null, 199_000L, null))));
+
+        verify(gemini, never()).generateJson(anyString(), anyString());
+        verify(gemini).speak(LONG_LINE, "Kore");
     }
 
     @Test

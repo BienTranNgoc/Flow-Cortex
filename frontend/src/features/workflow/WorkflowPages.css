@@ -158,6 +158,11 @@
   font-weight: 600;
 }
 
+.sales-details .field {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+}
+
 .voice-option {
   display: inline-flex;
   align-items: center;

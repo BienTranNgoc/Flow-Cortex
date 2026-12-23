@@ -15,11 +15,21 @@ const segmentSchema = z
 
 export type DubSegment = z.infer<typeof segmentSchema>;
 
+/** What the member entered for a sales video; `price` as the lines should say it. */
+const salesSchema = z.object({
+  product: z.string().optional(),
+  price: z.string().optional(),
+  offer: z.string().optional(),
+  priceMissing: z.boolean(),
+});
+
 /** The translated lines a dub review holds, either `{ segments: [...] }` or the list alone. */
 export interface SegmentPayload {
   /** The parsed payload as received, so an approval sends back everything but the `vi` lines. */
   root: unknown;
   segments: DubSegment[];
+  /** Absent for a plain dub. */
+  sales: z.infer<typeof salesSchema> | undefined;
 }
 
 export function parseSegmentPayload(payload: string | undefined): SegmentPayload | null {
@@ -36,7 +46,12 @@ export function parseSegmentPayload(payload: string | undefined): SegmentPayload
       ? root.segments
       : undefined;
   const parsed = z.array(segmentSchema).min(1).safeParse(list);
-  return parsed.success ? { root, segments: parsed.data } : null;
+  if (!parsed.success) return null;
+  const sales =
+    typeof root === 'object' && root !== null && 'sales' in root
+      ? salesSchema.safeParse(root.sales).data
+      : undefined;
+  return { root, segments: parsed.data, sales };
 }
 
 /** The longest line a segment's time can be read in, counted as the server counts it. */

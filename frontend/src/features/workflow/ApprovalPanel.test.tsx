@@ -245,6 +245,30 @@ describe('ApprovalPanel — a dub review', () => {
     expect(within(lines[0]!).getAllByRole('textbox')).toEqual([first]);
     expect(first).toHaveAccessibleDescription(/0:00\.5 – 0:03\.1/);
     expect(screen.queryByLabelText('Content to approve')).not.toBeInTheDocument();
+    expect(screen.queryByText(/You entered/)).not.toBeInTheDocument();
+  });
+
+  it('shows what the member entered for a sales video, and says when no line has the price', async () => {
+    const task = (priceMissing: boolean) => ({
+      ...DUB_TASK,
+      originalPayload: JSON.stringify({
+        segments: SEGMENTS,
+        sales: { product: 'Quạt mini', price: '199 nghìn', priceMissing },
+      }),
+    });
+    const { view } = renderDub({}, task(false));
+    expect(await screen.findByText('Quạt mini · 199 nghìn')).toBeInTheDocument();
+    expect(screen.queryByText(/No line says the price/)).not.toBeInTheDocument();
+    view.unmount();
+
+    renderDub({}, task(true));
+    expect(await screen.findByText(/No line says the price/)).toHaveTextContent(
+      'No line says the price 199 nghìn. Add it to a line before you approve.',
+    );
+    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
   });
 
   it('offers no control to add, remove or re-time a segment', async () => {

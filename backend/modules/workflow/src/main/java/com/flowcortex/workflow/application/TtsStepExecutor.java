@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>A line the member did not change that would take longer than the configured multiple of its
  * slot is first reworded shorter — one translation request for all such lines; a line the member
- * changed is voiced as written. The manifest records the text actually voiced.
+ * changed, and every line of a sales run, is voiced as approved. The manifest records the text actually voiced.
  */
 @Component
 class TtsStepExecutor implements StepExecutor {
@@ -98,7 +98,9 @@ class TtsStepExecutor implements StepExecutor {
         }
         Map<Integer, String> text = voiced.stream().collect(Collectors.toMap(DubSegments.Segment::index,
                 DubSegments.Segment::vi, (a, b) -> a, LinkedHashMap::new));
-        shortenOverruns(voiced, text);
+        if (context.options().sales() == null) {
+            shortenOverruns(voiced, text);
+        }
 
         String model = null;
         if (!voiced.isEmpty()) {
@@ -115,7 +117,10 @@ class TtsStepExecutor implements StepExecutor {
         return "{\"voiced\":" + voiced.size() + "}";
     }
 
-    /** Rewords, in one request, every unedited line expected to overrun its slot; keeps a line the answer did not shorten. */
+    /**
+     * Rewords, in one request, every unedited line expected to overrun its slot; keeps a line the answer did not
+     * shorten or whose amounts of money it changed.
+     */
     private void shortenOverruns(List<DubSegments.Segment> voiced, Map<Integer, String> text) {
         List<DubSegments.Segment> overruns = voiced.stream()
                 .filter(segment -> !segment.edited())
@@ -144,7 +149,8 @@ class TtsStepExecutor implements StepExecutor {
             String shorter = answer == null || answer.get(segment.index()) == null ? null
                     : withoutTags(answer.get(segment.index()));
             if (shorter != null && !shorter.isBlank()
-                    && DubSegments.length(shorter) < DubSegments.length(segment.vi())) {
+                    && DubSegments.length(shorter) < DubSegments.length(segment.vi())
+                    && SalesText.amounts(shorter).equals(SalesText.amounts(segment.vi()))) {
                 text.put(segment.index(), shorter);
                 shortened++;
             }

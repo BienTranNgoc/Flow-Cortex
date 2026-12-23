@@ -249,6 +249,7 @@ interface SegmentReviewProps {
  */
 function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
   const baseId = useId();
+  const { sales } = payload;
   const [original] = useState(() => payload.segments.map((segment) => segment.vi ?? ''));
   const [lines, setLines] = useState(original);
   const [confirming, setConfirming] = useState(false);
@@ -288,6 +289,22 @@ function SegmentReview({ runId, task, payload }: Readonly<SegmentReviewProps>) {
 
   return (
     <section className="approval-panel" aria-label="Review before the run continues">
+      {sales && (
+        <p>
+          You entered:{' '}
+          <span lang="vi">
+            {[sales.product, sales.price, sales.offer].filter(Boolean).join(' · ')}
+          </span>
+        </p>
+      )}
+      {sales?.priceMissing && (
+        <p>
+          <strong>
+            No line says the price <span lang="vi">{sales.price}</span>. Add it to a line before you
+            approve.
+          </strong>
+        </p>
+      )}
       <ol className="dub-segments" aria-label="Lines to voice">
         {payload.segments.map((segment, position) => {
           const line = lines[position] ?? '';
