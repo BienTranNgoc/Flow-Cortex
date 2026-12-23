@@ -159,6 +159,14 @@ class WordingSuggestionsIT extends AbstractWorkflowHttpIT {
                 .contains("\"vi\":\"" + DRAFT + "\",\"rules\":[{\"zh\":\"家人们\",\"vi\":\"cả nhà ơi\"}]");
         verify(gemini).generateJson(contains("Preferred wording: [{\"zh\":\"家人们\",\"vi\":\"cả nhà ơi\"}]"),
                 anyString());
+
+        UserView other = newUser("wording-other");
+        String otherToken = loginAs(other);
+        assertThat(post("/api/v1/dub-rules", otherToken, Map.of("zh", "家人们", "vi", "mọi người ơi"), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(waitingRun(other, otherToken).task().originalPayload())
+                .contains("\"rules\":[{\"zh\":\"家人们\",\"vi\":\"mọi người ơi\"}]")
+                .doesNotContain("cả nhà ơi");
     }
 
     @Test

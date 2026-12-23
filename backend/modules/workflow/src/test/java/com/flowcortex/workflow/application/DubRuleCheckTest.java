@@ -53,7 +53,9 @@ class DubRuleCheckTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"199k", "199 nghìn", "giảm 50%", "rẻ hơn $", "chín mươi", "hai người", "tháng NĂM",
-        "một triệu rưỡi", "vài đồng", "mấy tệ", "trăm đô", "giá vnđ", "nồi Sunhouse", "chị Hà ơi", "TV đẹp"})
+        "một triệu rưỡi", "vài đồng", "mấy tệ", "trăm đô", "giá vnđ", "nồi Sunhouse", "chị Hà ơi", "TV đẹp",
+        "Sunhouse", "nửa giá", "vài chục cái", "thứ tư tới", "Chủ nhật này", "đang giảm sâu", "sale lớn",
+        "khuyến mãi lớn", "miễn phí ship", "freeship nhé", "tặng quà"})
     void aPriceNumberOrNameIsRefused(String vi) {
         assertThat(refusal(ZH, vi)).isEqualTo(Refusal.NOT_ALLOWED);
         assertThat(refusal(ZH, Normalizer.normalize(vi, Normalizer.Form.NFD))).isEqualTo(Refusal.NOT_ALLOWED);
@@ -108,5 +110,14 @@ class DubRuleCheckTest {
         assertThat(comesFrom("礼物", "tặng kèm quà xinh", edit, sales)).isFalse();
         assertThat(comesFrom("礼物", "quà xinh", edit, sales)).isTrue();
         assertThat(comesFrom("礼物", "quà xinh", edit, new RunOptions.Sales(null, 199_000L, null))).isTrue();
+    }
+
+    @Test
+    void aWordingWithANameFromTheProductIsRefused() {
+        Edit edit = new Edit(1, "这个锅", "Cái này", "Sunhouse này tốt");
+
+        assertThat(comesFrom("这个锅", "Sunhouse này", edit, null)).isTrue();
+        assertThat(comesFrom("这个锅", "Sunhouse này", edit,
+                new RunOptions.Sales("Nồi chiên Sunhouse", null, null))).isFalse();
     }
 }

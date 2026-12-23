@@ -99,6 +99,19 @@ class DubRulesIT extends AbstractWorkflowHttpIT {
     }
 
     @Test
+    void differentWordingsForOnePhraseSavedTogetherLeaveOneEntry() {
+        String token = loginAs(newUser("rules-race"));
+
+        List<HttpStatus> answers = List.of("cả nhà ơi", "mọi người ơi", "các bạn ơi", "bà con ơi").stream()
+                .map(vi -> CompletableFuture.supplyAsync(() -> HttpStatus.valueOf(
+                        send(HttpMethod.POST, PATH, token, body(vi), String.class).getStatusCode().value())))
+                .toList().stream().map(CompletableFuture::join).toList();
+
+        assertThat(answers).containsOnlyOnce(HttpStatus.OK).containsOnly(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(list(token)).hasSize(1);
+    }
+
+    @Test
     void anotherWordingForThePhraseIsAConflictUntilItReplacesTheFirst() {
         String token = loginAs(newUser("rules-replace"));
         saved(token, body("cả nhà ơi"));
@@ -155,7 +168,7 @@ class DubRulesIT extends AbstractWorkflowHttpIT {
     void aWordingThatMayNotBeRememberedIsRefusedWithItsCode() {
         String token = loginAs(newUser("rules-refused"));
 
-        for (String vi : List.of("199k", "nồi Sunhouse")) {
+        for (String vi : List.of("199k", "nồi Sunhouse", "Sunhouse")) {
             assertThat(refused(token, body(vi), HttpStatus.UNPROCESSABLE_CONTENT).code())
                     .as(vi).isEqualTo("WORDING_NOT_ALLOWED");
         }

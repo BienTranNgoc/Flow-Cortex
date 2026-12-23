@@ -35,15 +35,20 @@ final class DubRuleCheck {
     private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final Pattern AMOUNT = Pattern.compile("[\\p{N}\\p{Sc}%％]|" + WORD_START
             + "(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|rưỡi"
-            + "|đồng|tệ|đô|vnd|vnđ)" + WORD_END, IGNORE_CASE);
+            + "|nửa|chục|đồng|tệ|đô|vnd|vnđ|thứ tư|chủ nhật"
+            + "|giảm|sale|khuyến mãi|miễn phí|freeship|tặng)" + WORD_END, IGNORE_CASE);
     private static final Pattern SENTENCE_START = Pattern.compile("(?:^|[.!?…])[^\\p{L}\\p{N}]*$");
 
     private DubRuleCheck() {
     }
 
-    /** The pair as it is stored: outer blanks gone, the wording composed and starting in lower case. */
+    /**
+     * The pair as it is stored: outer blanks gone, the wording composed and starting in lower case. A single word
+     * keeps its capital, which marks it as a name.
+     */
     static WordingPair normalized(String zh, String vi) {
-        return new WordingPair(zh.strip(), lowerFirstLetter(plain(vi)));
+        String wording = plain(vi);
+        return new WordingPair(zh.strip(), wording.contains(" ") ? lowerFirstLetter(wording) : wording);
     }
 
     /** Why {@code pair}, already {@link #normalized}, may not be remembered; {@code null} when it may. */
@@ -85,7 +90,13 @@ final class DubRuleCheck {
         }
         String wording = vi.toLowerCase(Locale.ROOT);
         String entered = plain(typed).toLowerCase(Locale.ROOT);
-        return entered.contains(wording) || wording.contains(entered);
+        return entered.contains(wording) || wording.contains(entered) || sharesCapitalizedWord(vi, typed);
+    }
+
+    private static boolean sharesCapitalizedWord(String vi, String typed) {
+        Set<String> wording = words(vi);
+        return NOT_A_WORD.splitAsStream(plain(typed)).filter(DubRuleCheck::hasUpperCase)
+                .anyMatch(name -> wording.contains(name.toLowerCase(Locale.ROOT)));
     }
 
     private static Set<String> words(String text) {
