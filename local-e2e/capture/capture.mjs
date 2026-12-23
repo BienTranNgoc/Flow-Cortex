@@ -326,6 +326,67 @@ async function shootCvRuns(page) {
   }
 }
 
+/** Two seconds of moving shapes, recorded by the browser itself: the seed has no video to upload. */
+async function sampleClip(page) {
+  const base64 = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 360, height: 480 });
+    const pen = canvas.getContext('2d');
+    const recorder = new MediaRecorder(canvas.captureStream(12), { mimeType: 'video/webm' });
+    const parts = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+    recorder.start();
+    for (let frame = 0; frame < 24; frame += 1) {
+      pen.fillStyle = '#7d8f7f';
+      pen.fillRect(0, 0, 360, 480);
+      pen.fillStyle = '#b8714f';
+      pen.fillRect(120, 180 + frame, 120, 180);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+    recorder.stop();
+    await stopped;
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  });
+  return Buffer.from(base64, 'base64');
+}
+
+/** The dubbing review as it is with an uploaded video, on a line of the video and with one edit. */
+async function shootDubReview(page) {
+  const review = extra.member.find((route) => route.name === 'run-waiting-approval');
+  if (!review) return;
+  const clip = await sampleClip(page);
+  const clipUrl = `${MEMBER_URL}/capture-sample.webm`;
+  const input = {
+    bindingKey: 'video',
+    kind: 'video',
+    mimeType: 'video/webm',
+    url: clipUrl,
+    expiresAt: '2999-01-01T00:00:00Z',
+  };
+  await page.route(clipUrl, (route) =>
+    route.fulfill({ status: 200, contentType: 'video/webm', body: clip }),
+  );
+  await page.route('**/api/v1/runs/*/inputs', (route) => route.fulfill(json(200, [input])));
+  const open = async () => {
+    await page.goto(MEMBER_URL + review.path, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+    await settle(page);
+    const lines = page.locator('.dub-segment textarea');
+    await lines.nth(1).fill('Đất được nhào thật đều tay để không còn sót lại một bọt khí nào bên trong.');
+    await lines.first().focus();
+    await settle(page);
+  };
+  const route = { path: review.path, name: 'run-waiting-approval-video' };
+  await shoot(page, 'member', route, open, { needsSession: true, canReload: false });
+  // The kept edit must not reach the plain capture of the same review.
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('flow-cortex:dub-draft:')) sessionStorage.removeItem(key);
+    }
+  });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
 const browser = await chromium.launch();
 
 async function withPage(work) {
@@ -362,6 +423,7 @@ const jobs = await Promise.allSettled([
   withPage(async (page) => {
     await signIn(page, MEMBER_URL, MEMBER);
     await shootCvRuns(page);
+    await shootDubReview(page);
     await shootRoutes(page, 'member', MEMBER_URL, half(1), true);
   }),
   withPage(async (page) => {
