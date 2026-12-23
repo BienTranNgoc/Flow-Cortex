@@ -45,7 +45,8 @@ class CvCheckMeteringTest {
     }
 
     private CvCheckMetering metering(boolean enabled, int perMinute, int checkPerDay, int translatePerDay) {
-        CvCheckProperties properties = new CvCheckProperties(enabled, perMinute, checkPerDay, 2, translatePerDay);
+        CvCheckProperties properties = new CvCheckProperties(enabled, perMinute, checkPerDay, 2, translatePerDay,
+                false);
         RateLimiters limiters = new RateLimiters(List.of(CvCheckConfig.definition(properties)),
                 new InMemoryRateLimitStore(clock), new RateLimitTelemetry(new SimpleMeterRegistry(), clock));
         return new CvCheckMetering(properties, limiters, quota, credits, clock);

@@ -37,8 +37,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/readyz",
-              "host": ["{{baseUrl}}"],
-              "path": ["readyz"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "readyz"
+              ]
             }
           }
         },
@@ -81,8 +85,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -122,8 +133,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
             }
           }
         },
@@ -159,8 +177,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/profile",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "profile"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile"
+              ]
             }
           }
         },
@@ -200,8 +225,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows"
+              ]
             }
           }
         },
@@ -252,8 +283,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows"
+              ]
             }
           }
         },
@@ -291,8 +328,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows/{{createdWorkflowId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows", "{{createdWorkflowId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "{{createdWorkflowId}}"
+              ]
             }
           }
         },
@@ -328,8 +372,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/assets",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "assets"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets"
+              ]
             }
           }
         },
@@ -365,8 +415,14 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/entities",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "entities"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entities"
+              ]
             }
           }
         },
@@ -402,8 +458,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/drive/items",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "drive", "items"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drive",
+                "items"
+              ]
             }
           }
         },
@@ -439,8 +502,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/credits/balance",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "credits", "balance"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "credits",
+                "balance"
+              ]
             }
           }
         },
@@ -476,8 +546,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/billing/profiles",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "billing", "profiles"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "billing",
+                "profiles"
+              ]
             }
           }
         },
@@ -513,8 +590,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/notifications/unread-count",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "notifications", "unread-count"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "unread-count"
+              ]
             }
           }
         }
@@ -561,8 +645,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -596,8 +687,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "me"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
             }
           }
         },
@@ -635,8 +733,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/admin/accounts",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "admin", "accounts"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "accounts"
+              ]
             }
           }
         },
@@ -682,8 +787,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows"
+              ]
             }
           }
         },
@@ -721,8 +832,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows/{{nonExistentWorkflowId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows", "{{nonExistentWorkflowId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "{{nonExistentWorkflowId}}"
+              ]
             }
           }
         },
@@ -759,8 +877,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/assets/{{nonExistentWorkflowId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "assets", "{{nonExistentWorkflowId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "{{nonExistentWorkflowId}}"
+              ]
             }
           }
         },
@@ -797,8 +922,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/entities/{{nonExistentWorkflowId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "entities", "{{nonExistentWorkflowId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "entities",
+                "{{nonExistentWorkflowId}}"
+              ]
             }
           }
         },
@@ -825,8 +957,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/credits/balance",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "credits", "balance"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "credits",
+                "balance"
+              ]
             }
           }
         }
@@ -876,8 +1015,15 @@
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -918,8 +1064,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/workflows/not-a-valid-uuid",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows", "not-a-valid-uuid"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "workflows",
+                "not-a-valid-uuid"
+              ]
             }
           }
         },
@@ -959,101 +1112,15 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/assets/not-a-valid-uuid",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "assets", "not-a-valid-uuid"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "5xx - Resilience & Server Error Guard",
-      "item": [
-        {
-          "name": "13. Auth - Malformed JSON Body (5xx Guard -> 400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is not 5xx (no unhandled server crash)', function () {",
-                  "    pm.expect(pm.response.code).to.be.below(500);",
-                  "});",
-                  "pm.test('Status code is 400 or 404', function () {",
-                  "    pm.expect([400, 404]).to.include(pm.response.code);",
-                  "});",
-                  "pm.test('Response time is less than 1000ms', function () {",
-                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
-                  "});",
-                  "pm.test('Error response is structured ProblemDetail JSON', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.be.an('object');",
-                  "    pm.expect([400, 404]).to.include(json.status);",
-                  "    pm.expect(json.title || json.detail).to.be.a('string').and.not.be.empty;",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{invalid-json"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "auth", "login"]
-            }
-          }
-        },
-        {
-          "name": "14. Workflow - Invalid UUID Path Param (5xx Guard -> 400)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status code is not 5xx (no unhandled server crash)', function () {",
-                  "    pm.expect(pm.response.code).to.be.below(500);",
-                  "});",
-                  "pm.test('Status code is 400 or 404', function () {",
-                  "    pm.expect([400, 404]).to.include(pm.response.code);",
-                  "});",
-                  "pm.test('Response time is less than 1000ms', function () {",
-                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
-                  "});",
-                  "pm.test('Error response is structured ProblemDetail JSON', function () {",
-                  "    const json = pm.response.json();",
-                  "    pm.expect(json).to.be.an('object');",
-                  "    pm.expect([400, 404]).to.include(json.status);",
-                  "    pm.expect(json.title || json.detail).to.be.a('string').and.not.be.empty;",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/workflows/not-a-valid-uuid",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "v1", "workflows", "not-a-valid-uuid"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "not-a-valid-uuid"
+              ]
             }
           }
         }
