@@ -21,6 +21,7 @@ import com.flowcortex.asset.application.AssetViews.Item;
 import com.flowcortex.asset.application.AssetViews.Page;
 import com.flowcortex.asset.application.AssetViews.SpaceUsage;
 import com.flowcortex.asset.application.AssetViews.Tag;
+import com.flowcortex.asset.application.AssetViews.Uploads;
 import com.flowcortex.asset.application.AssetViews.Usage;
 import com.flowcortex.asset.application.RunResults;
 import com.flowcortex.asset.application.RunResults.RunResult;
@@ -88,7 +89,7 @@ class AssetsControllerTest {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
 
         when(library.list(spaceId, params)).thenReturn(
-                new Page(List.of(item), 1, new Counts(1, 0, 1, 0, 1), "next", NOW));
+                new Page(List.of(item), 1, new Counts(1, 0, 1, 0, 0, 1), "next", NOW));
         ResponseEntity<AssetPageResponse> listRes = controller.list(jwt, params);
         assertThat(listRes.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(listRes.getBody().items()).hasSize(1);
@@ -102,10 +103,14 @@ class AssetsControllerTest {
         assertThat(groupRes.getBody().meta().totalGroups()).isEqualTo(1);
 
         when(library.usage(spaceId)).thenReturn(
-                new SpaceUsage(new Usage(3, 900), new Usage(1, 500), new Usage(1, 300), new Usage(1, 100)));
+                new SpaceUsage(new Usage(4, 940), new Usage(1, 500), new Usage(1, 300), new Usage(1, 100),
+                        new Usage(1, 40), new Uploads(15, 1_000)));
         ResponseEntity<AssetUsageResponse> usageRes = controller.usage(jwt);
-        assertThat(usageRes.getBody().total().bytes()).isEqualTo(900);
+        assertThat(usageRes.getBody().total().bytes()).isEqualTo(940);
         assertThat(usageRes.getBody().byKind().audio().count()).isEqualTo(1);
+        assertThat(usageRes.getBody().byKind().document().bytes()).isEqualTo(40);
+        assertThat(usageRes.getBody().uploads().usedBytes()).isEqualTo(15);
+        assertThat(usageRes.getBody().uploads().maxBytes()).isEqualTo(1_000);
 
         when(library.tags(spaceId)).thenReturn(List.of(new Tag("Hero", 4)));
         ResponseEntity<AssetTagListResponse> tagsRes = controller.tags(jwt);
