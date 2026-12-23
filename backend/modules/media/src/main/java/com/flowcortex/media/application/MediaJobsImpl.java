@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -669,29 +670,105 @@ class MediaJobsImpl implements MediaJobs {
         }
         String bucket = properties.s3().bucket();
         String targetKey = DRIVE_PREFIX + spaceId + "/" + itemId;
-        MediaJobInput source = new MediaJobInput(DRIVE_INPUT_KEY, asset.getBucket(), asset.getObjectKey());
-        long bytes = asset.getBytes();
-        if ("image".equals(asset.getKind())) {
-            HardenedImage image = hardenedImage(source, asset.getMimeType(),
-                    purposes.maxBytes(UploadPurpose.DRIVE_ITEM, "image"), "uploadId", reason -> {
-                        LOG.info("Drive file refused: bucket={} key={} reason={}", source.bucket(),
-                                source.objectKey(), reason);
-                        return new UploadRejectedException("uploadId", invalidContentDetail("image"));
-                    });
-            store.put(bucket, targetKey, image.contentType(), image.bytes(), DRIVE_PENDING);
-            bytes = image.bytes().length;
-        } else {
-            try {
-                store.copy(source.bucket(), source.objectKey(), bucket, targetKey, DRIVE_PENDING);
-            } catch (UploadRejectedException e) {
-                throw new UploadRejectedException("uploadId", e.detail());
-            }
-        }
+        long bytes = copyPending(UploadPurpose.DRIVE_ITEM, asset, targetKey);
         if (properties.upload().contentCheck().enabled()) {
             checkContent(asset.getKind(), bucket, targetKey);
         }
         return new StoredDriveFile(bucket, targetKey, itemId + "." + extensionOf(asset.getMimeType()),
                 asset.getMimeType(), bytes, asset.getKind());
+    }
+
+    /**
+     * Copies a registered upload to {@code targetKey} of the media bucket, tagged pending: an image is read,
+     * checked and written without its metadata, anything else is copied server-side.
+     *
+     * @return the size of the stored bytes
+     */
+    private long copyPending(UploadPurpose purpose, MediaAsset asset, String targetKey) {
+        String bucket = properties.s3().bucket();
+        MediaJobInput source = new MediaJobInput(DRIVE_INPUT_KEY, asset.getBucket(), asset.getObjectKey());
+        if ("image".equals(asset.getKind())) {
+            HardenedImage image = hardenedImage(source, asset.getMimeType(), purposes.maxBytes(purpose, "image"),
+                    "uploadId", reason -> {
+                        LOG.info("Drive file refused: bucket={} key={} reason={}", source.bucket(),
+                                source.objectKey(), reason);
+                        return new UploadRejectedException("uploadId", invalidContentDetail(purpose, "image"));
+                    });
+            store.put(bucket, targetKey, image.contentType(), image.bytes(), DRIVE_PENDING);
+            return image.bytes().length;
+        }
+        try {
+            store.copy(source.bucket(), source.objectKey(), bucket, targetKey, DRIVE_PENDING);
+        } catch (UploadRejectedException e) {
+            throw new UploadRejectedException("uploadId", e.detail());
+        }
+        return asset.getBytes();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public StoredDriveFile keepLibraryFile(UUID ownerId, UUID uploadId, UUID spaceId, UUID assetId) {
+        if (!properties.enabled()) {
+            throw new MediaStoreUnavailableException("Media is switched off; no library file is kept", null);
+        }
+        try {
+            return keepRegisteredLibraryFile(ownerId, uploadId, spaceId, assetId);
+        } catch (UploadRejectedException e) {
+            // The store and the image checks name the batch field of run starts; this port has one upload.
+            throw "uploadId".equals(e.field()) ? e : new UploadRejectedException("uploadId", e.detail());
+        } catch (SdkException e) {
+            LOG.warn("Library file not kept: upload={} space={} asset={}", uploadId, spaceId, assetId, e);
+            throw new MediaStoreUnavailableException("Library file not kept: the object store did not answer", e);
+        }
+    }
+
+    private StoredDriveFile keepRegisteredLibraryFile(UUID ownerId, UUID uploadId, UUID spaceId, UUID assetId) {
+        Map<String, String> types = purposes.mimeTypes(UploadPurpose.LIBRARY_ASSET);
+        MediaAsset asset = registerUpload(UploadPurpose.LIBRARY_ASSET, ownerId, uploadId,
+                List.copyOf(types.keySet()), null);
+        String extension = types.entrySet().stream()
+                .filter(type -> type.getValue().equals(asset.getMimeType()))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseThrow();
+        String bucket = properties.s3().bucket();
+        String targetKey = DRIVE_PREFIX + spaceId + "/" + assetId;
+        long bytes = copyPending(UploadPurpose.LIBRARY_ASSET, asset, targetKey);
+        checkLibraryContent(asset.getKind(), extension, bucket, targetKey);
+        return new StoredDriveFile(bucket, targetKey, assetId + "." + extension, asset.getMimeType(), bytes,
+                asset.getKind());
+    }
+
+    /** Always on, whatever the content-check switch says: the copy is out of the member's reach, the upload is not. */
+    private void checkLibraryContent(String kind, String extension, String bucket, String key) {
+        if (!MediaProperties.Upload.DOCUMENT.equals(kind)) {
+            byte[] prefix = libraryPrefix(bucket, key);
+            if (!ContentSniffer.matches(kind, prefix)) {
+                throw refused(bucket, key, "content is not " + kind,
+                        invalidContentDetail(UploadPurpose.LIBRARY_ASSET, kind));
+            }
+            return;
+        }
+        int cap = Math.toIntExact(MediaProperties.Upload.DOCUMENT_MAX_BYTES);
+        byte[] content = "pdf".equals(extension) ? libraryPrefix(bucket, key) : store.read(bucket, key, cap);
+        if (content.length > cap) {
+            throw refused(bucket, key, "over " + cap + " bytes",
+                    purposes.sizeDetail(UploadPurpose.LIBRARY_ASSET, kind));
+        }
+        DocumentInspection.Verdict verdict = DocumentInspection.inspect(extension, content);
+        if (verdict != DocumentInspection.Verdict.OK) {
+            String type = extension.toUpperCase(Locale.ROOT);
+            throw refused(bucket, key, "not a " + extension + " (" + verdict + ")",
+                    verdict == DocumentInspection.Verdict.PROTECTED_OR_OLD
+                            ? new LocalizedMessage("upload.documentProtected", type)
+                            : new LocalizedMessage("upload.documentMismatch", type));
+        }
+    }
+
+    private byte[] libraryPrefix(String bucket, String key) {
+        return store.readPrefix(bucket, key, ContentSniffer.PREFIX_LENGTH)
+                .orElseThrow(() -> refused(bucket, key, "gone before the content check",
+                        new LocalizedMessage("upload.again")));
     }
 
     @Override
@@ -924,9 +1001,20 @@ class MediaJobsImpl implements MediaJobs {
         if (stored.size() < 1 || stored.size() > purposes.maxBytes(purpose, kind)) {
             throw refused(bucket, key, stored.size() + " bytes", purposes.sizeDetail(purpose, kind));
         }
-        MediaAsset asset = existing.orElseGet(() -> new MediaAsset(uploadId, ownerId,
-                personalSpaces.personalSpaceOf(ownerId), kind, bucket, key, stored.contentType(), stored.size(),
-                stored.checksum(), Instant.now()));
+        MediaAsset asset = existing.orElse(null);
+        if (asset == null) {
+            UUID spaceId = personalSpaces.personalSpaceOf(ownerId);
+            Instant now = Instant.now();
+            // Two calls can register one upload at once: the insert of the second one does nothing, without an
+            // error that would abort a caller's transaction, and it reads the first one's row.
+            assets.insertIfAbsent(uploadId, ownerId, spaceId, kind, bucket, key, stored.contentType(), stored.size(),
+                    stored.checksum(), now);
+            asset = assets.findById(uploadId).orElseGet(() -> new MediaAsset(uploadId, ownerId, spaceId, kind, bucket,
+                    key, stored.contentType(), stored.size(), stored.checksum(), now));
+            if (!asset.getOwnerId().equals(ownerId)) {
+                throw refused(bucket, key, "another owner", new LocalizedMessage("upload.again"));
+            }
+        }
         asset.refresh(stored.contentType(), stored.size(), stored.checksum());
         assets.save(asset);
         return asset;

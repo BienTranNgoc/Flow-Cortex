@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Assets",
-    "lede": "The videos, images and audio your runs and uploads produced.",
+    "lede": "Files you upload and files AI makes, in one place. Only you can see them.",
     "listLabel": "Assets",
     "loading": "Loading your assets",
     "loadingMore": "Loading more assets",
@@ -15,16 +15,52 @@
     "loading": "Loading storage use",
     "failed": "Could not load storage use.",
     "retry": "Retry",
-    "used": "{{size}} used",
-    "files_one": "{{count}} file",
-    "files_other": "{{count}} files",
-    "kindLine": "{{kind}}: {{size}}"
+    "used": "{{size}} of {{max}} used",
+    "meterLabel": "Storage used",
+    "trash": "Trash",
+    "note": "Only files you upload count, Trash included. AI-made files do not.",
+    "full": "There is no room for more uploads. Delete files you uploaded for good to free space. Workflows still run and AI results are still saved."
   },
   "kind": {
     "all": "All",
     "video": "Video",
     "image": "Image",
-    "audio": "Audio"
+    "audio": "Audio",
+    "document": "Document"
+  },
+  "upload": {
+    "action": "Upload",
+    "title": "Upload to library",
+    "choose": "Choose files",
+    "drop": "or drop them here",
+    "limits": "Images JPG, PNG, WebP: up to 10 MB. Video MP4, MOV: 500 MB. Audio MP3, WAV, M4A: 100 MB. Documents PDF, DOCX, PPTX: 20 MB.",
+    "chosenLabel": "Chosen files",
+    "remove": "Remove {{name}}",
+    "submit_one": "Upload {{count}} file",
+    "submit_other": "Upload {{count}} files",
+    "problem": {
+      "type": "The library does not take this file type.",
+      "empty": "The file is empty.",
+      "size": "{{kind}} is {{size}}, the limit is {{max}}. Nothing was uploaded.",
+      "space": "{{left}} left for uploads, this file is {{size}}."
+    },
+    "queueLabel": "Uploads",
+    "waiting": "Waiting",
+    "sending": "Sending {{percent}}% · {{sent}} of {{size}}",
+    "saving": "Saving to library…",
+    "done": "Saved to library",
+    "savedAnnounce": "{{name}} saved to library",
+    "stopped": "Stopped at {{percent}}%, connection lost. The file is not in the library. Trying again starts over.",
+    "failed": "The file could not be sent. Trying again starts over.",
+    "saveFailed": "The file was sent but could not be saved. Try again.",
+    "retry": "Try again",
+    "retryNamed": "Try again with {{name}}",
+    "discard": "Discard",
+    "discardNamed": "Discard {{name}}",
+    "cancelNamed": "Cancel {{name}}",
+    "open": "Open",
+    "openNamed": "Open {{name}}",
+    "hide": "Hide {{name}}"
   },
   "filters": {
     "label": "Filters",
@@ -32,8 +68,9 @@
     "kindOption": "{{kind}} ({{count}})",
     "sourceLabel": "Source",
     "sourceAll": "All sources",
-    "sourceRun": "From runs",
-    "sourceUpload": "Uploads",
+    "sourceRun": "From a run",
+    "sourceUpload": "Run input",
+    "sourceLibrary": "Uploaded",
     "favorite": "Favorites",
     "favoriteCount": "Favorites ({{count}})",
     "tagLabel": "Tag",
@@ -80,13 +117,14 @@
   },
   "list": {
     "loadMore": "Load more",
-    "emptyTitle": "No assets yet. Run a workflow or upload a file and the results appear here.",
-    "emptyAction": "Browse workflows",
+    "emptyTitle": "No files yet",
+    "emptyBody": "Upload a product photo, a price list or a recording. What AI makes lands here too.",
+    "emptyAction": "Upload your first file",
     "noMatch": "No assets match these filters.",
     "noMatchAction": "Clear filters"
   },
   "groups": {
-    "uploads": "Uploads",
+    "uploads": "Uploads and run inputs",
     "untitled": "Untitled workflow",
     "count_one": "{{count}} asset",
     "count_other": "{{count}} assets",
@@ -189,9 +227,12 @@
       "origin": "Origin"
     },
     "source": {
-      "run": "Workflow run",
-      "upload": "Upload"
+      "run": "From a run",
+      "upload": "Run input",
+      "library": "Uploaded"
     },
+    "noPreviewTitle": "This file type has no preview",
+    "noPreview": "The file is intact. Download it to open it on your device.",
     "noTags": "No tags",
     "openRun": "Open the run",
     "openWorkflow": "Open the workflow {{name}}",

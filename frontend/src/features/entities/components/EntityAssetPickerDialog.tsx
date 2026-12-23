@@ -72,7 +72,8 @@ export function EntityAssetPickerDialog({
   function choose(item: AssetItemResponse) {
     onSelect({
       id: item.id,
-      kind: item.kind,
+      // The list is filtered to this kind, so the item has it.
+      kind: requiredKind,
       title: item.title,
       mimeType: item.mimeType,
     });
