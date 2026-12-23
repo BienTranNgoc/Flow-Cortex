@@ -124,7 +124,7 @@ class WorkflowSharingServiceTest {
         Workflow workflow = locked(privateWorkflow());
 
         ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
-                WorkflowVisibility.UNLISTED, null, ORIGIN);
+                WorkflowVisibility.UNLISTED, ShareExpiry.KEEP, ORIGIN);
 
         assertThat(settings.visibility()).isEqualTo(WorkflowVisibility.UNLISTED);
         assertThat(settings.shareKey()).matches("[A-Za-z0-9_-]{22}");
@@ -140,7 +140,7 @@ class WorkflowSharingServiceTest {
         Workflow workflow = locked(unlisted("K", tomorrow));
 
         ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
-                WorkflowVisibility.UNLISTED, null, ORIGIN);
+                WorkflowVisibility.UNLISTED, ShareExpiry.KEEP, ORIGIN);
 
         assertThat(settings.shareKey()).isEqualTo("K");
         assertThat(settings.keyExpiresAt()).isEqualTo(tomorrow);
@@ -153,7 +153,7 @@ class WorkflowSharingServiceTest {
         Instant later = NOW.plus(Duration.ofDays(7));
 
         ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
-                WorkflowVisibility.UNLISTED, later.toString(), ORIGIN);
+                WorkflowVisibility.UNLISTED, ShareExpiry.at(later.toString()), ORIGIN);
 
         assertThat(settings.shareKey()).isEqualTo("K");
         assertThat(settings.keyExpiresAt()).isEqualTo(later);
@@ -161,11 +161,23 @@ class WorkflowSharingServiceTest {
     }
 
     @Test
+    void askingForNoExpiryRemovesItAndKeepsTheKey() {
+        Workflow workflow = locked(unlisted("K", NOW.plus(Duration.ofDays(1))));
+
+        ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
+                WorkflowVisibility.UNLISTED, ShareExpiry.NONE, ORIGIN);
+
+        assertThat(settings.shareKey()).isEqualTo("K");
+        assertThat(settings.keyExpiresAt()).isNull();
+        verify(grants, never()).deleteByWorkflowId(any());
+    }
+
+    @Test
     void reconfirmingAfterExpiryMintsANewKey() {
         Workflow workflow = locked(unlisted("K", NOW.minus(Duration.ofDays(1))));
 
         ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
-                WorkflowVisibility.UNLISTED, null, ORIGIN);
+                WorkflowVisibility.UNLISTED, ShareExpiry.KEEP, ORIGIN);
 
         assertThat(settings.shareKey()).isNotEqualTo("K").matches("[A-Za-z0-9_-]{22}");
         assertThat(settings.keyGeneratedAt()).isEqualTo(NOW);
@@ -177,7 +189,7 @@ class WorkflowSharingServiceTest {
         Workflow workflow = locked(unlisted("K", null));
 
         ShareSettingsView settings = service.setVisibility(Caller.member(ANA), workflow.getId(),
-                WorkflowVisibility.PRIVATE, null, ORIGIN);
+                WorkflowVisibility.PRIVATE, ShareExpiry.KEEP, ORIGIN);
 
         assertThat(settings.visibility()).isEqualTo(WorkflowVisibility.PRIVATE);
         assertThat(settings.shareKey()).isNull();
@@ -197,7 +209,7 @@ class WorkflowSharingServiceTest {
 
         for (Object[] c : cases) {
             assertThatThrownBy(() -> service.setVisibility(Caller.member(ANA), target.getId(),
-                    (WorkflowVisibility) c[0], (String) c[1], ORIGIN))
+                    (WorkflowVisibility) c[0], ShareExpiry.at((String) c[1]), ORIGIN))
                     .isInstanceOfSatisfying(UnprocessableEntityException.class, e -> {
                         assertThat(e.getErrors()).containsOnlyKeys("expiresAt");
                         assertThat(e.getErrors().get("expiresAt").code()).isEqualTo("workflow.share.expiresAtInvalid");
@@ -216,7 +228,7 @@ class WorkflowSharingServiceTest {
 
         for (String text : List.of("tomorrow", "", "2030-01-01")) {
             assertThatThrownBy(() -> service.setVisibility(Caller.member(ANA), target.getId(),
-                    WorkflowVisibility.UNLISTED, text, ORIGIN))
+                    WorkflowVisibility.UNLISTED, ShareExpiry.at(text), ORIGIN))
                     .isInstanceOfSatisfying(UnprocessableEntityException.class, e -> {
                         assertThat(e.getErrors()).containsOnlyKeys("expiresAt");
                         assertThat(e.getErrors().get("expiresAt").code()).isEqualTo("workflow.share.expiresAtInvalid");
@@ -276,7 +288,7 @@ class WorkflowSharingServiceTest {
     void anAuditEntryIsWrittenOnlyWhenTheTierChangesOrTheKeyRotates() {
         Workflow workflow = locked(privateWorkflow());
 
-        service.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PUBLIC, null, ORIGIN);
+        service.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PUBLIC, ShareExpiry.KEEP, ORIGIN);
         WorkflowVisibilityAuditEntry byOwner = savedAudit();
         assertThat(byOwner.getTriggeredBy()).isEqualTo(VisibilityChangeTrigger.OWNER);
         assertThat(byOwner.getChangedBy()).isEqualTo(ANA);
@@ -286,10 +298,10 @@ class WorkflowSharingServiceTest {
         assertThat(byOwner.getUserAgent()).isEqualTo("Mozilla/5.0");
         assertThat(byOwner.getCreatedAt()).isEqualTo(NOW);
 
-        service.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PUBLIC, null, ORIGIN);
+        service.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PUBLIC, ShareExpiry.KEEP, ORIGIN);
         verify(audits).save(any());
 
-        service.setVisibility(Caller.admin(CLEO), workflow.getId(), WorkflowVisibility.PRIVATE, null, ORIGIN);
+        service.setVisibility(Caller.admin(CLEO), workflow.getId(), WorkflowVisibility.PRIVATE, ShareExpiry.KEEP, ORIGIN);
         ArgumentCaptor<WorkflowVisibilityAuditEntry> all = ArgumentCaptor.forClass(WorkflowVisibilityAuditEntry.class);
         verify(audits, org.mockito.Mockito.times(2)).save(all.capture());
         WorkflowVisibilityAuditEntry byAdmin = all.getAllValues().get(1);
@@ -312,7 +324,7 @@ class WorkflowSharingServiceTest {
             when(steps.findByWorkflowIdOrderByStepOrderAsc(workflow.getId())).thenReturn(List.of(
                     new WorkflowStep(UUID.randomUUID(), workflow.getId(), (short) 1, "Caption", "echo", null)));
 
-            pinning.setVisibility(Caller.member(ANA), workflow.getId(), target, null, ORIGIN);
+            pinning.setVisibility(Caller.member(ANA), workflow.getId(), target, ShareExpiry.KEEP, ORIGIN);
 
             assertThat(workflow.getPublishedVersionId()).as(target.wire()).isNotNull();
         }
@@ -324,8 +336,8 @@ class WorkflowSharingServiceTest {
         Workflow workflow = locked(unlisted("K", null));
         Workflow draft = locked(Workflow.draft(UUID.randomUUID(), ANA, "D"));
 
-        pinning.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PRIVATE, null, ORIGIN);
-        pinning.setVisibility(Caller.member(ANA), draft.getId(), WorkflowVisibility.PUBLIC, null, ORIGIN);
+        pinning.setVisibility(Caller.member(ANA), workflow.getId(), WorkflowVisibility.PRIVATE, ShareExpiry.KEEP, ORIGIN);
+        pinning.setVisibility(Caller.member(ANA), draft.getId(), WorkflowVisibility.PUBLIC, ShareExpiry.KEEP, ORIGIN);
 
         assertThat(workflow.getPublishedVersionId()).isNull();
         assertThat(draft.getPublishedVersionId()).isNull();

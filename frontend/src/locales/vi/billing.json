@@ -232,6 +232,109 @@
     "lede": "Theo dõi lịch sử nạp Điểm, trạng thái giao dịch và hồ sơ xuất hóa đơn.",
     "navigation": "Các mục thanh toán"
   },
+  "checkout": {
+    "listLabel": "Các gói Credit",
+    "buy": "Mua gói này",
+    "buyNamed": "Mua gói {{name}}",
+    "opening": "Đang mở đơn hàng…",
+    "empty": "Hiện chưa có gói Credit nào được bán.",
+    "turnedOff": "Tính năng nạp Credit đang tắt.",
+    "packagesError": "Không thể tải các gói Credit.",
+    "openError": "Không thể mở đơn hàng. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "credits": "{{amount}} Credit",
+    "testNotice": "Thanh toán thử, không có tiền thật.",
+    "loadError": "Không thể tải đơn hàng này.",
+    "notFound": "Không tìm thấy đơn hàng này.",
+    "back": "Về trang Nạp Credit",
+    "fact": {
+      "credits": "Số Credit",
+      "amount": "Số tiền",
+      "orderRef": "Mã đơn hàng"
+    }
+  },
+  "testGateway": {
+    "title": "Cổng thanh toán thử",
+    "orderLabel": "Đơn hàng cần thanh toán",
+    "pay": "Thanh toán",
+    "fail": "Thanh toán lỗi",
+    "cancel": "Hủy thanh toán",
+    "sending": "Đang gửi…",
+    "error": "Không gửi được lựa chọn của bạn. Vui lòng thử lại."
+  },
+  "result": {
+    "title": "Kết quả nạp Credit",
+    "next": "Bước tiếp theo",
+    "pay": "Mở trang thanh toán",
+    "again": "Nạp lại",
+    "payment": "Xem khoản thanh toán",
+    "ledger": "Xem sổ Credit",
+    "WAITING": {
+      "title": "Đang chờ thanh toán",
+      "text": "Trang này tự cập nhật khi cổng thanh toán xác nhận."
+    },
+    "CREDITING": {
+      "title": "Đã thanh toán, đang cộng Credit",
+      "text": "Chúng tôi đã nhận thanh toán. Credit sẽ có trong ví sau ít phút."
+    },
+    "PAID": {
+      "title": "Nạp Credit thành công",
+      "text": "Credit đã được cộng vào ví của bạn."
+    },
+    "FAILED": {
+      "title": "Thanh toán thất bại",
+      "text": "Không có Credit nào được cộng. Bạn có thể nạp lại."
+    },
+    "CANCELLED": {
+      "title": "Đã hủy thanh toán",
+      "text": "Bạn đã hủy đơn hàng này nên không có Credit nào được cộng."
+    },
+    "EXPIRED": {
+      "title": "Đơn hàng đã hết hạn",
+      "text": "Đơn hàng không được thanh toán đúng hạn. Hãy mở đơn hàng mới."
+    },
+    "REFUNDED": {
+      "title": "Đã hoàn tiền",
+      "text": "Khoản thanh toán này đã được hoàn lại và Credit của đơn hàng được thu hồi."
+    },
+    "HELD": {
+      "title": "Khoản thanh toán này đang được kiểm tra",
+      "text": "Khoản thanh toán này cần được kiểm tra nên Credit chưa được cộng vào ví. Nhân viên của chúng tôi sẽ xem xét khoản này."
+    },
+    "HELD_REFUNDED": {
+      "title": "Đã hoàn tiền",
+      "text": "Khoản thanh toán này đã được hoàn lại. Credit của đơn hàng chưa từng được cộng nên ví của bạn không thay đổi."
+    }
+  },
+  "pricing": {
+    "title": "Bảng giá",
+    "plans": "Gói đăng ký",
+    "plansNote": "Đăng ký gói chưa mở. Giá dưới đây để tham khảo.",
+    "packages": "Gói Credit",
+    "popular": "Phổ biến",
+    "free": "Miễn phí",
+    "perMonth": "{{price}} / tháng",
+    "perYear": "{{price}} / năm",
+    "creditsPerMonth": "{{amount}} Credit mỗi tháng",
+    "noPrice": "Chưa có giá.",
+    "notOpen": "Chưa mở",
+    "notOpenNamed": "{{name}}: chưa mở",
+    "plansEmpty": "Hiện chưa có gói đăng ký nào.",
+    "plansError": "Không thể tải các gói đăng ký.",
+    "retry": "Thử lại"
+  },
+  "terms": {
+    "link": "Xem điều khoản đã đồng ý",
+    "title": "Điều khoản đã đồng ý",
+    "back": "Quay lại khoản thanh toán",
+    "recorded": "Đây là bản điều khoản được ghi lại khi bạn tạo khoản thanh toán này vào {{date}}.",
+    "reconstructed": "Đây là bản điều khoản có hiệu lực khi bạn tạo khoản thanh toán này vào {{date}}.",
+    "no_record": "Khoản thanh toán này không ghi lại bản điều khoản nào. Đây là bản đang được công bố.",
+    "notFound": "Không tìm thấy khoản thanh toán này.",
+    "unavailable": "Hiện không có bản điều khoản nào để hiển thị cho khoản thanh toán này.",
+    "loadError": "Không thể tải điều khoản.",
+    "retry": "Thử lại"
+  },
   "history": {
     "visibleCount": "Hiển thị {{shown}} / {{total}} giao dịch",
     "title": "Lịch sử thanh toán",
@@ -281,7 +384,17 @@
       "paid": "Đã nhận thanh toán",
       "payment_failed": "Thanh toán thất bại",
       "payment_expired": "Thanh toán đã hết hạn",
+      "partially_refunded": "Đã hoàn tiền một phần",
+      "refunded": "Đã hoàn tiền",
+      "disputed": "Có khiếu nại về khoản thanh toán",
       "code": "Mã nhà cung cấp {{code}}"
+    },
+    "openOrder": "Mở đơn hàng",
+    "creditStatus": {
+      "waiting": "Đang được cộng vào ví",
+      "added": "Đã cộng vào ví",
+      "taken_back": "Đã thu hồi",
+      "held": "Chưa cộng, đang chờ kiểm tra"
     }
   },
   "refund": {

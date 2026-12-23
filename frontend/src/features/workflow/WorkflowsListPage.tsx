@@ -21,6 +21,8 @@ import { isDemoWorkflow, metaFor, type StatusTone } from '../dashboard/workflowM
 import { WorkflowIcon } from '../dashboard/WorkflowIcon';
 import { NewWorkflowButton } from '../workflowBuilder/NewWorkflowButton';
 import { isHiddenAdVideoWorkflow } from './ad-video/adVideoSchemas';
+import { CardCover, CardSample } from './showcase/CardShowcase';
+import { useShowcases } from './showcase/useShowcase';
 import { useCapabilitiesQuery } from './useCapabilities';
 import { useWorkflowsQuery } from './useWorkflows';
 import { BookmarkButton } from './BookmarkButton';
@@ -111,6 +113,7 @@ export function WorkflowsListPage() {
     previousSavedCount.current = savedCount;
   }, [savedOnly, savedCount]);
 
+  const showcases = useShowcases((visible ?? []).map((workflow) => workflow.id));
   const total = visible?.length ?? 0;
   const showLoading =
     workflowsQuery.isLoading || (capabilitiesQuery.isPending && !workflowsQuery.isError);
@@ -331,11 +334,15 @@ export function WorkflowsListPage() {
                 const status = statusFromMeta(workflow, t);
                 const steps = workflow.steps ?? [];
                 const label = safeName(workflow, t);
+                const showcase = showcases.get(workflow.id ?? '');
                 return (
                   <li key={workflow.id} className="wf-list__grid-card">
-                    <div className="wf-list__grid-cover" aria-hidden="true">
-                      <WorkflowCoverMedia workflow={workflow} />
-                    </div>
+                    <CardCover
+                      showcase={showcase}
+                      fallback={<WorkflowCoverMedia workflow={workflow} />}
+                      className="wf-list__grid-cover"
+                      imageClassName="wf-list__grid-cover-img"
+                    />
                     <div className="wf-list__grid-head">
                       <div className="wf-list__name">
                         <span className="wf-list__icon" aria-hidden="true">
@@ -353,6 +360,7 @@ export function WorkflowsListPage() {
                     <div className="wf-list__owner-wrap">
                       <OwnerCell workflow={workflow} />
                     </div>
+                    <CardSample showcase={showcase} />
                     <div className="wf-list__grid-foot">
                       <span className="wf-list__steps-chip">{stepCount(steps.length, t)}</span>
                       <div className="wf-list__grid-actions">

@@ -118,6 +118,8 @@ class StepFileOutputsTest {
         assertThat(StepFileOutputs.declared("ingest_image")).contains(Set.of("image"));
         assertThat(StepFileOutputs.declared("separate_audio")).contains(Set.of("vocals.m4a", "no_vocals.m4a"));
         assertThat(StepFileOutputs.declared("compose_dub")).contains(Set.of("video.mp4"));
+        assertThat(StepFileOutputs.declared("transcribe")).contains(Set.of());
+        assertThat(StepFileOutputs.declared("compose_sales_dub")).contains(Set.of("dubbed.mp4"));
     }
 
     @Test

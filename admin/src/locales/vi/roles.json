@@ -146,7 +146,8 @@
       "system": "Hệ thống",
       "ai": "AI",
       "payment": "Thanh toán",
-      "moderation": "Kiểm duyệt"
+      "moderation": "Kiểm duyệt",
+      "chat": "Trò chuyện"
     },
     "features": {
       "user": {
@@ -180,11 +181,15 @@
         "model": "Mô hình AI"
       },
       "payment": {
-        "setting": "Cài đặt thanh toán"
+        "setting": "Cài đặt thanh toán",
+        "review": "Thanh toán cần kiểm tra"
       },
       "moderation": {
         "report": "Báo cáo quy trình",
         "content": "Nội dung quy trình"
+      },
+      "chat": {
+        "conversation": "Hội thoại của thành viên"
       }
     },
     "actions": {
@@ -197,7 +202,8 @@
           "suspend": "Tạm khóa tài khoản",
           "delete": "Xóa tài khoản",
           "export": "Xuất danh sách tài khoản",
-          "view_pii": "Xem thông tin liên hệ của thành viên"
+          "view_pii": "Xem thông tin liên hệ của thành viên",
+          "adjust_credit": "Cộng hoặc trừ credit"
         }
       },
       "workflow": {
@@ -279,6 +285,9 @@
         "setting": {
           "view": "Xem cài đặt thanh toán",
           "update": "Đổi cài đặt thanh toán"
+        },
+        "review": {
+          "view": "Xem thanh toán cần kiểm tra"
         }
       },
       "moderation": {
@@ -288,6 +297,11 @@
         },
         "content": {
           "hide": "Ẩn hoặc gỡ quy trình"
+        }
+      },
+      "chat": {
+        "conversation": {
+          "view": "Đọc hội thoại của thành viên"
         }
       }
     }

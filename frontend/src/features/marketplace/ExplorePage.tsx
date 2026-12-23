@@ -17,6 +17,7 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { isDemoWorkflow } from '../dashboard/workflowMeta';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
+import { useShowcases } from '../workflow/showcase/useShowcase';
 import {
   EXPLORE_SORTS,
   MAX_SEARCH_LENGTH,
@@ -67,8 +68,7 @@ type Update = (patch: Partial<ExploreState>, replace?: boolean) => void;
 
 const itemKey = (item: MarketplaceItem) => item.workflow.id ?? item.workflow.name ?? '';
 const savedKey = (item: Item) => item.workflow.id ?? item.bookmarkedAt;
-const catalogueCard = (item: MarketplaceItem) => <MarketplaceCard item={item} />;
-const savedCard = (item: Item) => <MarketplaceCard saved={item} />;
+const isListed = (item: Item | MarketplaceItem) => !isDemoWorkflow(item.workflow.name);
 
 function SearchField({
   value,
@@ -171,7 +171,8 @@ function Row({
   onSeeAll,
 }: Readonly<{ id: string; title: string; items: MarketplaceItem[]; onSeeAll?: () => void }>) {
   const { t } = useTranslation();
-  const visible = items.filter((item) => !isDemoWorkflow(item.workflow.name));
+  const visible = items.filter(isListed);
+  const showcases = useShowcases(visible.map((item) => item.workflow.id));
   if (visible.length === 0) return null;
   return (
     <section className="mp-section" aria-labelledby={id}>
@@ -193,7 +194,7 @@ function Row({
       <ul className="mp-grid">
         {visible.map((item) => (
           <li key={itemKey(item)}>
-            <MarketplaceCard item={item} />
+            <MarketplaceCard item={item} showcase={showcases.get(item.workflow.id ?? '')} />
           </li>
         ))}
       </ul>
@@ -216,6 +217,9 @@ function DiscoverPanel({
   const filtered = hasFilters(state);
   const results = useMarketplaceBrowse({ q: state.q, types: state.types, sort: state.sort });
   const recommended = useRecommended(3, !filtered);
+  const showcases = useShowcases(
+    (results.data?.items ?? []).filter(isListed).map((item) => item.workflow.id),
+  );
 
   const choose = (sort: ExploreSort) => update({ sort, sortChosen: true });
   const clearFilters = () => update({ q: '', types: [], sort: 'trending', sortChosen: false });
@@ -251,9 +255,11 @@ function DiscoverPanel({
       <PagedCards
         query={results}
         heading={t('workflow.marketplace.results.heading')}
-        card={catalogueCard}
+        card={(item) => (
+          <MarketplaceCard item={item} showcase={showcases.get(item.workflow.id ?? '')} />
+        )}
         itemKey={itemKey}
-        filter={(item) => !isDemoWorkflow(item.workflow.name)}
+        filter={isListed}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
         empty={
@@ -281,13 +287,18 @@ function SavedPanel({
 }>) {
   const { t } = useTranslation();
   const saved = useSavedWorkflows();
+  const showcases = useShowcases(
+    (saved.data?.items ?? []).filter(isListed).map((item) => item.workflow.id),
+  );
   return (
     <PagedCards
       query={saved}
       heading={t('workflow.marketplace.results.savedHeading')}
-      card={savedCard}
+      card={(item) => (
+        <MarketplaceCard saved={item} showcase={showcases.get(item.workflow.id ?? '')} />
+      )}
       itemKey={savedKey}
-      filter={(item) => !isDemoWorkflow(item.workflow.name)}
+      filter={isListed}
       viewMode={viewMode}
       onViewModeChange={onViewModeChange}
       empty={

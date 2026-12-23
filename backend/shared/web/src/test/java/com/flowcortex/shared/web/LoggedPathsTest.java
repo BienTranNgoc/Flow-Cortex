@@ -25,6 +25,11 @@ class LoggedPathsTest {
     }
 
     @Test
+    void redactsThePassportCode() {
+        assertThat(LoggedPaths.redact("/api/v1/passports/Ab3_-xyz")).isEqualTo("/api/v1/passports/[redacted]");
+    }
+
+    @Test
     void leavesOtherPathsUnchanged() {
         assertThat(LoggedPaths.redact("/api/v1/workflows/3f2a")).isEqualTo("/api/v1/workflows/3f2a");
         assertThat(LoggedPaths.redact("/api/v1/workflows/by-key")).isEqualTo("/api/v1/workflows/by-key");

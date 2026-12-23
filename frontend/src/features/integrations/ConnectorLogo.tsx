@@ -1,4 +1,4 @@
-import { Plugs } from '@phosphor-icons/react';
+import { Plugs, SlackLogo } from '@phosphor-icons/react';
 
 interface ConnectorLogoProps {
   readonly connector: string;
@@ -38,6 +38,8 @@ function BrandMark({ connector, label }: Readonly<ConnectorLogoProps>) {
           />
         </svg>
       );
+    case 'slack':
+      return <SlackLogo size={22} weight="regular" />;
     case 'http':
       return <Plugs size={22} weight="duotone" color="var(--primary)" />;
     case 'gmail':

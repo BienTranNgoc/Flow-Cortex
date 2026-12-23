@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
+import { deliverySentence, parseDelivery } from './deliveryModel';
 import './Pipeline.css';
 import {
   edgeState,
@@ -41,13 +42,23 @@ interface PipelineProps {
 
 const CURRENT_STATES: ReadonlySet<StepState> = new Set(['waiting', 'running', 'needs-you']);
 
-/** "Retried N×" for a redelivered job, else the first labelled field of a completed step. */
+/**
+ * "Retried N×" for a redelivered job, else what a completed step gave: where a delivery went, nothing for a
+ * chart, the first labelled field of any other report.
+ */
 function metaLine(step: RunStepResponse, t: TFunction): string {
   const deliveries = step.deliveryCount ?? 0;
   if (deliveries >= 1) {
     return t('workflow.pipeline.retried', { n: deliveries });
   }
-  const report = step.status === 'completed' && step.output ? parseReport(step.output) : null;
+  if (step.status !== 'completed' || !step.output || step.type === 'table.chart') {
+    return '';
+  }
+  if (step.type?.endsWith('.deliver')) {
+    const delivery = parseDelivery(step.output);
+    return delivery ? deliverySentence(delivery, t) : '';
+  }
+  const report = parseReport(step.output);
   const first = report ? outputFields(report, t, activeLocale())[0] : undefined;
   return first ? `${first.label}: ${first.value}` : '';
 }

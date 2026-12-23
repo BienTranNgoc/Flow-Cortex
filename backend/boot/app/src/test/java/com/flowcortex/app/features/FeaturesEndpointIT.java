@@ -30,7 +30,8 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
     record FeaturesView(Boolean emailConfirmation, Boolean phoneVerification, Boolean uploadContentCheck,
             Boolean runCancellation, Boolean credits, Boolean passwordReset, Boolean supportWidget,
             Boolean supportAssistant, Boolean personalAccessTokens, Boolean onboarding, Boolean chat,
-            Boolean drive, Boolean schedules, Boolean simulatedTopups) {
+            Boolean drive, Boolean schedules, Boolean community, Boolean checkout, Boolean testPayments,
+            Boolean trash, Boolean simulatedTopups) {
     }
 
     record LoginRequest(String email, String password) {
@@ -55,7 +56,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody())
                 .isEqualTo(new FeaturesView(false, false, true, false, false, false, false, false, false, false,
-                        false, false, false, false));
+                        false, false, false, false, false, false, false, false));
     }
 
     @Nested
@@ -73,7 +74,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, false, true, false, false, false, false,
-                            false, false, false, false));
+                            false, false, false, false, false, false, false, false));
         }
     }
 
@@ -115,7 +116,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, true, false, false, false, false, false,
-                            false, false, false, false));
+                            false, false, false, false, false, false, false, false));
         }
     }
 
@@ -134,7 +135,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, false, false, true, true, false, false,
-                            false, false, false, false));
+                            false, false, false, false, false, false, false, false));
         }
     }
 
@@ -153,7 +154,7 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, false, false, false, false, false, true,
-                            false, false, false, false));
+                            false, false, false, false, false, false, false, false));
         }
     }
 
@@ -173,8 +174,8 @@ class FeaturesEndpointIT extends AbstractPostgresBootTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody())
                     .isEqualTo(new FeaturesView(false, false, true, false, false, false, false, false, false, false,
-                            false, false, true, false));
-            assertThat(raw.getBody()).endsWith("\"schedules\":true,\"simulatedTopups\":false}");
+                            false, false, true, false, false, false, false, false));
+            assertThat(raw.getBody()).containsSubsequence("\"schedules\":true", "\"simulatedTopups\":false");
         }
     }
 }

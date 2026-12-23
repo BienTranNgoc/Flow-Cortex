@@ -34,6 +34,8 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import tools.jackson.databind.json.JsonMapper;
@@ -58,6 +60,9 @@ class ChatCardsIT extends ChatItSupport {
 
     @Autowired
     private WorkflowEstimates workflowEstimates;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void priceProbeForTheScenarios() {
@@ -247,6 +252,92 @@ class ChatCardsIT extends ChatItSupport {
         assertThat(second.card().payload()).containsEntry("state", "started");
         assertThat(runsOf(owner)).isEqualTo(1);
         assertThat(runMessages(conversation)).isEqualTo(1);
+    }
+
+    private void replace(UUID card) {
+        jdbcTemplate.update("UPDATE chat_message SET superseded_at = now() WHERE id = ?", card);
+    }
+
+    /** Waits, inside the test's own transaction, until another session is blocked by it. */
+    private void awaitBlockedByThisTransaction() {
+        await().pollInSameThread().atMost(WAIT).until(() -> jdbcTemplate.queryForObject("SELECT count(*) "
+                + "FROM pg_stat_activity WHERE pg_backend_pid() = ANY (pg_blocking_pids(pid))", Integer.class) > 0);
+    }
+
+    @Test
+    void aCardAnEditReplacedCannotBeReadAmendedExpiredOrStarted() {
+        workflows();
+        UserView owner = fundedMember("card-replaced", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID card = card(conversation, runCard(textWorkflow.id(), textWorkflow.name(), List.of(), "say hi"));
+        replace(card);
+
+        ResponseEntity<Refusal> refused = confirm(token, conversation, card, null, Refusal.class);
+
+        assertThat(refused.getStatusCode().value()).isEqualTo(404);
+        assertThat(refused.getBody().code()).isEqualTo("chat-message-not-found");
+        assertThat(runsOf(owner)).isZero();
+        assertThat(cardStore.card(conversation, card)).isEmpty();
+        assertThat(cardStore.amendOpen(card, "{\"input\":\"x\"}")).isZero();
+        assertThat(cardStore.markImagesExpired(card)).isZero();
+        assertThat(cardStore.markStarted(card, UUID.randomUUID(), "{}")).isZero();
+        assertThat(cardState(card)).isEqualTo("pending");
+    }
+
+    @Test
+    void aCardReplacedWhileItsConfirmIsBeingCheckedStartsNothing() throws Exception {
+        workflows();
+        UserView owner = fundedMember("card-replace-race", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID card = card(conversation, runCard(textWorkflow.id(), textWorkflow.name(), List.of(), "say hi"));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<ResponseEntity<Refusal>> confirming = new TransactionTemplate(transactionManager).execute(tx -> {
+                replace(card);
+                Future<ResponseEntity<Refusal>> call = pool.submit(
+                        () -> confirm(token, conversation, card, null, Refusal.class));
+                awaitBlockedByThisTransaction();
+                return call;
+            });
+
+            assertThat(confirming.get(15, TimeUnit.SECONDS).getStatusCode().value()).isEqualTo(404);
+            assertThat(runsOf(owner)).isZero();
+            assertThat(runMessages(conversation)).isZero();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aCardReplacedWhileItsRunIsStartingAnswersTheRunWithoutADeadlockAndAddsNothingToTheThread()
+            throws Exception {
+        workflows();
+        UserView owner = fundedMember("card-replace-late", 1000);
+        String token = login(owner.email());
+        UUID conversation = conversation(owner.id(), "Thread");
+        UUID card = card(conversation, runCard(textWorkflow.id(), textWorkflow.name(), List.of(), "say hi"));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<ResponseEntity<Confirmed>> confirming = new TransactionTemplate(transactionManager).execute(tx -> {
+                jdbcTemplate.queryForList("SELECT id FROM chat_conversation WHERE id = ? FOR UPDATE", conversation);
+                Future<ResponseEntity<Confirmed>> call = pool.submit(
+                        () -> confirm(token, conversation, card, null, Confirmed.class));
+                awaitBlockedByThisTransaction();
+                replace(card);
+                return call;
+            });
+
+            ResponseEntity<Confirmed> answered = confirming.get(15, TimeUnit.SECONDS);
+            assertThat(answered.getStatusCode().value()).isEqualTo(200);
+            assertThat(answered.getBody().runId()).isNotNull();
+            assertThat(runsOf(owner)).isEqualTo(1);
+            assertThat(runMessages(conversation)).isZero();
+            assertThat(cardState(card)).isEqualTo("pending");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     private Map<String, Object> pricedCard(UUID workflowId, String name, long total, Instant expiresAt) {

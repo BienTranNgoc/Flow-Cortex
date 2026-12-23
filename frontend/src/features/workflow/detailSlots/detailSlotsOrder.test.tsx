@@ -16,6 +16,7 @@ const OTHERS: WorkflowResponse = {
   bookmarked: false,
   forkCount: 0,
   startInput: 'text',
+  inputFields: [],
   steps: [{ id: 'ws1', stepOrder: 1, name: 'Echo', type: 'echo', mode: 'inline' }],
 };
 
@@ -30,7 +31,7 @@ describe('WorkflowDetailPage slot children', () => {
     vi.unstubAllGlobals();
   });
 
-  it('puts Bookmark before Fork in the header and Schedule, Batch, Versions after the start form', async () => {
+  it('puts Bookmark before Fork in the header and Schedule, Batch, Versions, Reviews after the start form', async () => {
     stubApi({
       'GET /api/v1/workflows/w1': { status: 200, body: OTHERS },
       'GET /api/v1/capabilities': {
@@ -59,6 +60,8 @@ describe('WorkflowDetailPage slot children', () => {
     expect(before(startForm, schedule)).toBe(true);
     expect(before(schedule, batch as Element)).toBe(true);
     expect(before(batch as Element, versions as Element)).toBe(true);
+    const reviews = screen.getByRole('region', { name: 'Reviews' });
+    expect(before(versions as Element, reviews)).toBe(true);
   });
 
   it('puts the owner Edit link before Bookmark in the header', async () => {

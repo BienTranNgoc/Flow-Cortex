@@ -1,54 +1,53 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  emptyTrash,
+  authHeaders,
   listTrash,
   purgeTrashItems,
   restoreTrashItems,
   unwrap,
-  type ListTrashParams,
+  type ListTrashSort,
   type TrashItemKey,
 } from '@flow-cortex/api-client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assetKeys } from '../assets/assetsApi';
 
-export function useTrashListQuery(params: ListTrashParams) {
+export const TRASH_PAGE_SIZE = 20;
+
+const TRASH_KEY = ['trash'] as const;
+
+export interface TrashFilters {
+  /** One item type, or every type. */
+  readonly type: string | null;
+  readonly sort: ListTrashSort;
+  readonly page: number;
+}
+
+export function useTrashList({ type, sort, page }: TrashFilters) {
   return useQuery({
-    queryKey: ['trash', params],
-    queryFn: () => unwrap(listTrash(params)),
+    queryKey: [...TRASH_KEY, { type, sort, page }],
+    queryFn: () =>
+      unwrap(
+        listTrash(
+          { sort, page, size: TRASH_PAGE_SIZE, ...(type === null ? {} : { type }) },
+          authHeaders(),
+        ),
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 
-function useInvalidateAfterTrash() {
+/** One item a call, so a refusal comes back as an error that carries the server's reason. */
+export function useTrashAction(action: 'restore' | 'purge') {
   const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['trash'] });
-    void queryClient.invalidateQueries({ queryKey: ['assets'] });
-    void queryClient.invalidateQueries({ queryKey: ['entities'] });
-    void queryClient.invalidateQueries({ queryKey: ['workflows'] });
-    void queryClient.invalidateQueries({ queryKey: ['drive'] });
-  };
-}
-
-export function useRestoreTrashMutation() {
-  const invalidate = useInvalidateAfterTrash();
+  const send = action === 'restore' ? restoreTrashItems : purgeTrashItems;
   return useMutation({
-    mutationFn: (items: readonly TrashItemKey[]) =>
-      unwrap(restoreTrashItems({ items: [...items] })),
-    onSuccess: invalidate,
-  });
-}
-
-export function usePurgeTrashMutation() {
-  const invalidate = useInvalidateAfterTrash();
-  return useMutation({
-    mutationFn: (items: readonly TrashItemKey[]) =>
-      unwrap(purgeTrashItems({ items: [...items] })),
-    onSuccess: invalidate,
-  });
-}
-
-export function useEmptyTrashMutation() {
-  const invalidate = useInvalidateAfterTrash();
-  return useMutation({
-    mutationFn: () => unwrap(emptyTrash()),
-    onSuccess: invalidate,
+    mutationFn: ({ type, id }: TrashItemKey) =>
+      unwrap(send({ items: [{ type, id }] }, authHeaders())),
+    // An item someone else already handled is refused and gone, so the list reloads either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TRASH_KEY }),
+    onSuccess: () => {
+      if (action === 'purge') return;
+      void queryClient.invalidateQueries({ queryKey: ['workflows'] });
+      void queryClient.invalidateQueries({ queryKey: assetKeys.root });
+    },
   });
 }

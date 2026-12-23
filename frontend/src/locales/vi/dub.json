@@ -1,0 +1,45 @@
+{
+  "start": {
+    "voice": "Giọng đọc",
+    "voiceFemale": "Nữ",
+    "voiceMale": "Nam",
+    "sales": "Video bán hàng (không bắt buộc)",
+    "salesHint": "Điền bất kỳ ô nào để có kịch bản bán hàng tiếng Việt thay cho bản dịch thường. Chữ Trung trong hình vẫn giữ nguyên. Chỉ dùng clip mà bạn có quyền sử dụng lại.",
+    "product": "Tên sản phẩm",
+    "price": "Giá (VND)",
+    "offer": "Ưu đãi",
+    "priceProblem": "Nhập giá từ 1.000 đến 1.000.000.000 VND, ví dụ 199.000.",
+    "length": "Video dài tối đa 60 giây.",
+    "saveFirst": "Hãy lưu video về điện thoại hoặc máy tính trước, rồi tải lên ở đây.",
+    "sentToGemini": "Lời nói trong video và thông tin bán hàng bạn điền sẽ được gửi tới dịch vụ AI mà FlowCortex đang dùng để dịch và lồng tiếng.",
+    "switchedOff": "Tính năng lồng tiếng Việt hiện đang tắt."
+  },
+  "review": {
+    "entered": "Bạn đã nhập:",
+    "priceMissing": "Chưa câu nào nói giá <price>{{price}}</price>. Hãy thêm giá vào một câu trước khi duyệt.",
+    "lines": "Các câu sẽ được đọc",
+    "lineTime": "Câu {{number}} · {{start}} – {{end}}",
+    "chinese": "Tiếng Trung",
+    "vietnamese": "Tiếng Việt",
+    "lineNumber": "câu {{number}}",
+    "overLimit": "Câu này có thể bị đọc nhanh hơn hoặc cắt bớt cho vừa thời gian.",
+    "cancel": "Huỷ video này",
+    "cancelling": "Đang huỷ…",
+    "cancelFailed": "Chưa huỷ được video này. Hãy thử lại.",
+    "cancelText": "Lượt chạy sẽ kết thúc. Muốn lồng tiếng lại, bạn cần tải video lên lần nữa.",
+    "cancelKeep": "Quay lại",
+    "cancelConfirm": "Huỷ video"
+  },
+  "run": {
+    "yourVideo": "Video của bạn",
+    "downloadVideo": "Tải video",
+    "again": "Lồng tiếng video khác"
+  },
+  "stepError": {
+    "run_timeout": "Bước này lâu hơn dự kiến nên đã bị dừng. Hãy thử lại sau, hoặc thử một đoạn video ngắn hơn.",
+    "APPROVAL_REJECTED": "Bạn đã huỷ video này.",
+    "duration_exceeded": "Video này dài hơn 60 giây. Hãy cắt còn 60 giây trở xuống rồi bắt đầu lại.",
+    "no_audio_stream": "Video này không có tiếng để lồng. Hãy tải lên video có lời nói.",
+    "dub_disabled": "Tính năng lồng tiếng Việt đã bị tắt trong lúc xử lý video này. Hãy bắt đầu lại sau."
+  }
+}

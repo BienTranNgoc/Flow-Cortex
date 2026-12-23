@@ -34,6 +34,7 @@ Flow-Cortex/
 ├─ observability/   optional overlay config: collector, Tempo, Loki, Prometheus, Grafana dashboards
 ├─ docker-compose.yml          one-command stack: postgres, rabbitmq, store, backend, worker, both SPAs
 ├─ compose.observability.yaml  the optional traces/logs/metrics overlay
+├─ compose.gpu.yaml            optional: the local model server on an NVIDIA GPU
 ├─ docs/         ADR.md — the decision log · ERD.md — the schema · openapi.yaml — committed contract-first snapshot (ADR-0005)
 ├─ openspec/     spec-driven change workspace (local, gitignored)
 ├─ scripts/      hook setup, commit-subject validation, smoke-probe.sh (compose smoke), check-telemetry.sh
@@ -49,12 +50,15 @@ Flow-Cortex/
 bash scripts/setup-hooks.sh
 
 # 2. Backend — needs a JDK 25 on JAVA_HOME (no auto-provision configured)
-cd backend && ./gradlew build      # compiles + runs tests
+cd backend && ./gradlew build      # compiles + runs tests (on Windows, add --max-workers=2 if parallel CPU load causes timeout flakes)
 
 # 3. Member app and admin console (npm workspaces — install once at the root)
 npm install
 npm run dev -w frontend    # member app
 npm run dev -w admin       # admin console
+
+# 4. 5-layer QA & E2E test suite (Unit, Integration, API/Newman, Playwright UI/E2E, k6 Performance)
+# See local-e2e/README.md for full clean-machine instructions and local-e2e/TEST-PLAN.md for the IEEE 829 test plan.
 ```
 
 Prefer one command? `cp .env.example .env`, replace the `change-me` values, then

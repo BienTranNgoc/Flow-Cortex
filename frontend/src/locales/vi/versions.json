@@ -58,6 +58,7 @@
     "close": "Đóng",
     "loading": "Đang tải khác biệt",
     "skeleton": "Nội dung các bước bị ẩn vì bạn không sở hữu quy trình này.",
+    "inputFormChanged": "Biểu mẫu đầu vào đã thay đổi.",
     "nameChanged": "Tên: {{before}} thành {{after}}",
     "noChanges": "Không có khác biệt.",
     "tableLabel": "Khác biệt giữa các bước của hai phiên bản",

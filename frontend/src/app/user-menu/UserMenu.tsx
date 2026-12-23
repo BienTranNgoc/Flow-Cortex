@@ -5,6 +5,7 @@ import {
   Receipt,
   SignOut,
   Sparkle,
+  Translate,
   UserCircle,
 } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -176,6 +177,14 @@ export function UserMenu({ name, email, onSwitchLocale }: Readonly<UserMenuProps
           >
             <BellRinging className="cortex-user-menu__icon" size={18} aria-hidden="true" />
             <span>{t('common.userMenu.notificationPreferences')}</span>
+          </Link>
+          <Link
+            to="/wording-memory"
+            className="cortex-user-menu__item"
+            onClick={() => setOpen(false)}
+          >
+            <Translate className="cortex-user-menu__icon" size={18} aria-hidden="true" />
+            <span>{t('common.userMenu.wordingMemory')}</span>
           </Link>
           {canReplay && (
             <button

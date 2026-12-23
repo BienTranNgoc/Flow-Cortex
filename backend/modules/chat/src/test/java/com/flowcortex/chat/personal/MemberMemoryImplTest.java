@@ -1,7 +1,11 @@
 package com.flowcortex.chat.personal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -116,6 +120,16 @@ class MemberMemoryImplTest {
 
         assertThat(subject().facts(ownerId)).isEmpty();
         verifyNoInteractions(factStore);
+    }
+
+    @Test
+    void nothingRememberedIsUsedForAMemberWhoSwitchedItOff() {
+        when(memorySwitch.enabled()).thenReturn(true);
+        when(factStore.optedOut(ownerId)).thenReturn(true);
+
+        assertThat(subject().facts(ownerId)).isEmpty();
+        assertThat(subject().promptBlock(ownerId)).isEmpty();
+        verify(factStore, never()).newest(any(), anyInt());
     }
 
     @Test

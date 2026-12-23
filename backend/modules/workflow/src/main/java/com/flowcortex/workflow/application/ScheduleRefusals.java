@@ -33,6 +33,7 @@ final class ScheduleRefusals {
         WORKFLOW_INCOMPLETE("workflowIncomplete"),
         TEXT_INPUT_ONLY("textInputOnly"),
         CONNECTOR_NOT_OWNED("connectorNotOwned"),
+        DELIVERY_NOT_READY("deliveryNotReady"),
         RULE_INVALID("ruleInvalid");
 
         private final String wire;
@@ -59,6 +60,7 @@ final class ScheduleRefusals {
     }
 
     private static final List<Rule> RULES = List.of(
+            new Rule(ScheduleRefusals::isDeliveryNotReady, pause(PauseReason.DELIVERY_NOT_READY)),
             new Rule(ScheduleRefusals::isUnavailable, keep(false, "unavailable")),
             new Rule(error -> error instanceof InsufficientCreditsException, keep(true, "insufficient_credits")),
             new Rule(error -> error instanceof ClipDailyLimitException, keep(true, "clip_daily_limit")),
@@ -89,6 +91,13 @@ final class ScheduleRefusals {
 
     private static Outcome pause(PauseReason reason) {
         return new Outcome(Action.PAUSE, reason, true, false, reason.wire());
+    }
+
+    /** A channel that is switched off is a 503 like any other, but no later slot sends anything until it is back. */
+    private static boolean isDeliveryNotReady(Throwable error) {
+        return hasCode(error, DeliveryReadinessGuard.CODE)
+                || error instanceof LocalizedStatusException status
+                        && DeliveryStepExecutor.SWITCHED_OFF.equals(status.getDetailMessageCode());
     }
 
     private static boolean isUnavailable(Throwable error) {

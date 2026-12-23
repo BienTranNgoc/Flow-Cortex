@@ -58,7 +58,8 @@ class WorkflowReadinessGuardTest {
                         "Reads from step 5, which is not an earlier step"));
     }
 
-    private static final String MALFORMED = "Reads a reference that is not written as {step:ORDER} or {step:NAME}";
+    private static final String MALFORMED = "Reads a reference that is not written as {step:ORDER}, {step:NAME} or "
+            + "{data:KEY}";
 
     @Test
     void anAmbiguousNameIsRefusedAtTheReader() {

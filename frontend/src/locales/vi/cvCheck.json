@@ -13,7 +13,7 @@
   },
   "intro": {
     "title": "Khung đối soát hồ sơ CV PDF",
-    "desc": "Tải trực tiếp file CV PDF để xem trước toàn diện và trích xuất nội dung tự động bằng Apache PDFBox + Google Gemini 3.5 Flash."
+    "desc": "Tải trực tiếp file CV PDF để xem trước toàn diện và trích xuất nội dung tự động bằng Apache PDFBox và mô hình AI."
   },
   "verdict": {
     "tier1": "Hạng 1 — Xuất sắc (Chuẩn Big Tech)",

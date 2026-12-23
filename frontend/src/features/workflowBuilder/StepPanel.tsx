@@ -9,9 +9,15 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@flow-cortex/api-client';
-import type { ProblemKind, StepFiles, WorkflowStepResponse } from '@flow-cortex/api-client';
+import type {
+  ProblemKind,
+  StepFiles,
+  WorkflowInputField,
+  WorkflowStepResponse,
+} from '@flow-cortex/api-client';
 import { BusyRegion } from '../../app/BusyRegion';
 import { Skeleton } from '../../app/Skeleton';
+import { useDataStore } from '../workflow/dataStore/useDataStore';
 import {
   stepEditBody,
   storedConfig,
@@ -30,6 +36,7 @@ import { StepPriceLine } from './EstimateText';
 import { FieldConflict } from './FieldConflict';
 import { slotsOf, type FileEnv } from './fileRefs';
 import { FileRefsSection, type FileReport } from './FileRefsSection';
+import { InputFieldPicker } from './InputFieldPicker';
 import { ParamForm, type ParamFormResult } from './ParamForm';
 import { PinControl } from './PinControl';
 import { checkConfig } from './paramRules';
@@ -78,6 +85,8 @@ interface StepPanelProps {
   readonly onReferenceRefused?: () => void;
   /** Every step of the workflow in order, for the reference picker and the duplicate-name fix. */
   readonly steps?: readonly PickerStep[];
+  /** The workflow's input form: a step can read one of its answers instead of an earlier step. */
+  readonly inputFields?: readonly WorkflowInputField[] | undefined;
   /** What the graph read reports for this step. */
   readonly problems?: readonly ProblemKind[];
   /** Moves the editor to another step's name field, for a name more than one step carries. */
@@ -123,6 +132,7 @@ export function StepPanel({
   readersOf,
   onReferenceRefused,
   steps = [],
+  inputFields,
   problems = [],
   onFocusStepName,
   flushRef,
@@ -141,6 +151,18 @@ export function StepPanel({
   const configRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const lastBody = useRef<StepEditBody | null>(null);
+
+  // Without the list the picker still offers the steps, and a key can be typed.
+  const store = useDataStore(workflowId ?? '', Boolean(workflowId));
+  const dataKeys = useMemo(
+    () => (store.data?.entries ?? []).flatMap((entry) => entry.key ?? []).sort(),
+    [store.data],
+  );
+  // A file is left out: only the first step receives it, and no step reads it as text.
+  const formFields = useMemo(
+    () => (inputFields ?? []).filter((field) => field.type !== 'file'),
+    [inputFields],
+  );
 
   const storedName = step.name ?? '';
   const storedRef = step.inputRef ?? '';
@@ -543,6 +565,8 @@ export function StepPanel({
           value={inputRef}
           onChange={setInputRef}
           steps={steps}
+          dataKeys={dataKeys}
+          formFields={formFields}
           order={order}
           open={pickerOpen}
           onOpenChange={setPickerOpen}
@@ -556,11 +580,17 @@ export function StepPanel({
           )}
         />
         <RefusalLine refusal={refRefusal} id={`${refId}-error`} />
-        {order > 1 && (
+        {(order > 1 || dataKeys.length > 0 || formFields.length > 0) && (
           <button type="button" disabled={gone} onClick={openPicker}>
             {t('workflowBuilder.readsFrom.open')}
           </button>
         )}
+        <InputFieldPicker
+          fields={inputFields}
+          inputRef={inputRef}
+          disabled={gone}
+          onChange={setInputRef}
+        />
         {refConflict.conflict !== null && (
           <FieldConflict
             id={`${refId}-conflict`}
@@ -583,6 +613,9 @@ export function StepPanel({
       )}
       {workflowId && step.id && (
         <StepPriceLine workflowId={workflowId} stepId={step.id} type={step.type ?? ''} />
+      )}
+      {step.type?.endsWith('.deliver') && (
+        <p className="wb-params__none">{t('workflowBuilder.form.deliveryOwnRuns')}</p>
       )}
       {settingsView === 'pending' && (
         <BusyRegion label={t('workflowBuilder.form.loading')}>

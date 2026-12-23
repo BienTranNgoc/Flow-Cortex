@@ -91,8 +91,12 @@ class MediaTopologyConfig {
      */
     private static final Set<MediaCapability> OVERLAY_LANE = EnumSet.of(
             MediaCapability.CLEAN_OVERLAY, MediaCapability.DERIVE, MediaCapability.REFRAME);
-    /** CPU-bound audio analysis runs on its own worker pool, apart from the default and render lanes. */
-    private static final Set<MediaCapability> AUDIO_LANE = EnumSet.of(MediaCapability.SEPARATE_AUDIO);
+    /**
+     * CPU-bound audio analysis runs on its own worker pool, apart from the default and render lanes. The
+     * sales dub is an encode too, but it needs the speech model only the audio image carries.
+     */
+    private static final Set<MediaCapability> AUDIO_LANE = EnumSet.of(MediaCapability.SEPARATE_AUDIO,
+            MediaCapability.TRANSCRIBE, MediaCapability.COMPOSE_SALES_DUB);
     /** The one lane whose worker may reach the internet, so no other capability shares it. */
     private static final Set<MediaCapability> FETCH_LANE = EnumSet.of(MediaCapability.FETCH_VIDEO);
     /**

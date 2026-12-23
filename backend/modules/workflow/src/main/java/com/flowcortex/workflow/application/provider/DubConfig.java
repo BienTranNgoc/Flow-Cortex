@@ -13,11 +13,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @EnableConfigurationProperties(DubProperties.class)
 class DubConfig {
 
-    /** Stops boot, naming the slot, when a slot the dub steps call is not configured. */
+    /** Stops boot, naming the slot, when a slot dubbing calls is not configured. */
     @Bean
     InitializingBean dubSlotsPresent(LlmSlots llm) {
         return () -> {
             llm.jsonWorstCase(DubSlots.TRANSLATE);
+            llm.jsonWorstCase(DubSlots.AUDIENCE);
             llm.speechWorstCase(DubSlots.SPEECH);
         };
     }

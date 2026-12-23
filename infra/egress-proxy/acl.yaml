@@ -32,6 +32,7 @@ default:
     - ftp.lacnic.net
     - ftp.afrinic.net
     - api.telegram.org
+    - hooks.slack.com
     - api.vilao.ai
     - payment.momo.vn
     - test-payment.momo.vn

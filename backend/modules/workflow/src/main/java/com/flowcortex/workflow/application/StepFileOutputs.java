@@ -105,6 +105,7 @@ final class StepFileOutputs {
         types.put("caption_burn", Set.of("preview.png", "video.mp4"));
         types.put("clean_overlay", Set.of("clean.png"));
         types.put("compose_dub", Set.of("video.mp4"));
+        types.put("compose_sales_dub", Set.of("dubbed.mp4"));
         types.put("concat_video", Set.of("video.mp4"));
         types.put("contact_sheet", Set.of("sheet.jpg"));
         types.put("derive", Set.of("derive.mp4"));
@@ -128,6 +129,7 @@ final class StepFileOutputs {
         types.put("render_video", Set.of("manifest.json", "video.mp4"));
         types.put("separate_audio", Set.of("no_vocals.m4a", "vocals.m4a"));
         types.put("still", Set.of("still.mp4"));
+        types.put("transcribe", Set.of());
         types.put("translate", Set.of());
         types.put("tts", Set.of("voice-manifest.json", "voice.wav"));
         types.replaceAll((type, names) -> Collections.unmodifiableSet(new TreeSet<>(names)));

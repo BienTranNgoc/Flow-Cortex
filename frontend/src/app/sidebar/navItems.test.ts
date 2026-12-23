@@ -9,7 +9,6 @@ import {
   Images,
   PlayCircle,
   PlugsConnected,
-  Trash,
 } from '@phosphor-icons/react';
 import { DOCS_ICON, primaryNavItems } from './navItems';
 
@@ -29,7 +28,6 @@ describe('primaryNavItems', () => {
       'Runs',
       'Assets',
       'Entities',
-      'Recently deleted',
       'Integrations',
     ]);
   });
@@ -47,7 +45,6 @@ describe('primaryNavItems', () => {
       ['Runs', PlayCircle],
       ['Assets', Images],
       ['Entities', IdentificationCard],
-      ['Recently deleted', Trash],
       ['Integrations', PlugsConnected],
     ]);
     expect(DOCS_ICON).toBe(BookOpen);
@@ -63,7 +60,6 @@ describe('primaryNavItems', () => {
       'Runs',
       'Assets',
       'Entities',
-      'Recently deleted',
       'Integrations',
     ]);
     expect(withChat.find((item) => item.label === 'Chat')?.to).toBe('/chat');
@@ -71,6 +67,14 @@ describe('primaryNavItems', () => {
     expect(primaryNavItems(undefined, { chat: false }).map((item) => item.label)).not.toContain(
       'Chat',
     );
+  });
+
+  it('adds Community in the Workspace group only while the community switch is on', () => {
+    const on = primaryNavItems(undefined, { chat: true, community: true });
+    const names = on.map((item) => item.label);
+    expect(names[names.indexOf('Chat') + 1]).toBe('Community');
+    expect(on.find((item) => item.label === 'Community')?.to).toBe('/community');
+    expect(labels()).not.toContain('Community');
   });
 
   it('adds Drive in the Data group after Entities when the drive switch is on', () => {
@@ -92,5 +96,16 @@ describe('primaryNavItems', () => {
     const drive = primaryNavItems(undefined, { drive: true }).find((item) => item.label === 'Drive');
     expect(drive?.to).toBe('/drive');
     expect(drive?.icon).toBe(HardDrives);
+  });
+
+  it('ends the data entries with Trash only while its option is on', () => {
+    const on = primaryNavItems(undefined, { drive: true, trash: true });
+    const at = on.findIndex((item) => item.to === '/trash');
+
+    expect(on[at]?.label).toBe('Trash');
+    expect(on[at - 1]?.to).toBe('/drive');
+    expect(primaryNavItems(undefined, { drive: true }).some((item) => item.to === '/trash')).toBe(
+      false,
+    );
   });
 });

@@ -36,6 +36,19 @@ class ProfileImageRepositoryTest {
     }
 
     @Test
+    void ownersAreAskedForOnceAndNeverForNobody() {
+        UUID owner = UUID.randomUUID();
+        assertThat(repository.findOwnersWithCurrent(List.of(), Slot.AVATAR)).isEmpty();
+        verify(jdbc, never()).queryForList(anyString(), any(MapSqlParameterSource.class), eq(UUID.class));
+
+        when(jdbc.queryForList(anyString(), any(MapSqlParameterSource.class), eq(UUID.class)))
+                .thenReturn(List.of(owner));
+
+        assertThat(repository.findOwnersWithCurrent(List.of(owner, UUID.randomUUID()), Slot.AVATAR))
+                .containsExactly(owner);
+    }
+
+    @Test
     void lockSlotExecutesAdvisoryLock() {
         UUID userId = UUID.randomUUID();
         repository.lockSlot(userId, Slot.AVATAR);

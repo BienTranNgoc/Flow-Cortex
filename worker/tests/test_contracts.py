@@ -269,26 +269,28 @@ def test_compose_dub_capability_validates() -> None:
         "concat_video",
         "caption_burn",
         "clean_overlay",
+        "transcribe",
+        "compose_sales_dub",
     ],
 )
-def test_video_ops_capabilities_validate(capability: str) -> None:
+def test_later_capabilities_validate(capability: str) -> None:
     MediaJob.model_validate(job() | {"capability": capability})
 
 
-@pytest.mark.parametrize("capability", ["transcribe", "video.inspect", "image.clean_overlay"])
+@pytest.mark.parametrize("capability", ["video.inspect", "image.clean_overlay"])
 def test_removed_capabilities_are_rejected(capability: str) -> None:
     with pytest.raises(ValidationError):
         MediaJob.model_validate(job() | {"capability": capability})
 
 
-def test_removed_error_code_is_rejected() -> None:
+def test_an_unlisted_error_code_is_rejected() -> None:
     with pytest.raises(ValidationError):
         MediaResult.model_validate(
             result()
             | {
                 "status": "error",
                 "outputs": [],
-                "error": {"code": "voice_alignment_failed", "message": "x", "retryable": False},
+                "error": {"code": "transcription_failed", "message": "x", "retryable": False},
             }
         )
 
@@ -310,6 +312,8 @@ def test_the_worker_error_codes_are_exactly_the_schemas() -> None:
         "audio_mix_failed",
         "video_concat_failed",
         "too_many_segments_dropped",
+        "no_speech_detected",
+        "voice_alignment_failed",
     ],
 )
 def test_dub_error_codes_validate(code: str) -> None:

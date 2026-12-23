@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Grades a parsed artifact from the faults the authoring validator and the run-start readiness check report for its
@@ -17,9 +18,10 @@ import java.util.regex.Pattern;
  * refuses is advisory, since a draft may legally hold it.
  *
  * <p>Each issue's message key is {@code workflow.artifact.issue.<code>} with the step order as its first argument
- * ({@code reference_not_earlier} adds the referenced step as its second); a readiness reason without a code of its
- * own travels under {@code run_start_reason} carrying its own message, as does an entry the data store refuses
- * ({@code data_store_entry_invalid}, the store's own message, at {@code dataStore[i].key|dataType|value}).
+ * ({@code reference_not_earlier} adds the referenced step as its second, {@code data_store_key_missing} the key); a
+ * readiness reason without a code of its own travels under {@code run_start_reason} carrying its own message, as
+ * does an entry the data store refuses ({@code data_store_entry_invalid}, the store's own message, at
+ * {@code dataStore[i].key|dataType|value}).
  */
 final class ImportGrading {
 
@@ -51,6 +53,10 @@ final class ImportGrading {
         definitionFaults.keySet().forEach(path -> issues.add(definitionIssue(artifact, path)));
         unresolvedCalls.forEach(order -> issues.add(blocking("reference_unresolved", order, "config")));
         issues.addAll(dataStoreIssues(artifact.dataStore()));
+        DataStoreReferences.unknownKeys(artifact.steps(), artifact.dataStore().stream()
+                        .map(WorkflowDataStore.Seed::key).collect(Collectors.toSet()))
+                .forEach((order, key) -> issues.add(advisory("data_store_key_missing", order, "inputRef",
+                        new LocalizedMessage("workflow.artifact.issue.data_store_key_missing", order, key))));
         readinessFaults.forEach((order, reason) -> issues.add(readinessIssue(order, reason)));
         issues.sort(Comparator.comparingInt(issue -> issue.stepOrder() == null ? 0 : issue.stepOrder()));
         boolean blocked = issues.stream().anyMatch(issue -> issue.severity() == Severity.BLOCKING);

@@ -39,11 +39,12 @@
     "workflows": "Quy trình",
     "cvCheck": "Kiểm tra CV",
     "chat": "Trò chuyện",
+    "community": "Cộng đồng",
     "runs": "Lượt chạy",
     "assets": "Thư viện",
     "entities": "Thực thể",
     "drive": "Kho tài nguyên",
-    "trash": "Đã xóa gần đây",
+    "trash": "Thùng rác",
     "integrations": "Tích hợp",
     "docs": "Tài liệu",
     "docsGroup": "Các mục tài liệu",
@@ -72,6 +73,7 @@
     "accountSettings": "Cài đặt tài khoản",
     "billing": "Thanh toán & Hóa đơn",
     "notificationPreferences": "Tùy chọn thông báo",
+    "wordingMemory": "Bộ nhớ cách nói",
     "supportButton": "Nút Trợ giúp",
     "hideSupportButton": "Ẩn nút Trợ giúp",
     "connectedServices": "Dịch vụ đã kết nối",
@@ -80,9 +82,14 @@
   },
   "state": {
     "retry": "Thử lại",
+    "loading": "Đang tải…",
     "empty": "Chưa có quy trình nào.",
     "noMatch": "Không có quy trình nào khớp với tìm kiếm của bạn.",
     "clearFilters": "Xóa bộ lọc"
+  },
+  "dialog": {
+    "loadFailed": "Không tải được hộp thoại này.",
+    "close": "Đóng"
   },
   "networkStatus": {
     "offline": "Bạn đang ngoại tuyến. Nội dung sẽ không tải được cho đến khi kết nối lại.",
@@ -205,47 +212,6 @@
       "approveOnRuns": "<strong>Duyệt một bước.</strong> Khi lượt chạy tới bước duyệt, nó ở trạng thái <em>Chờ duyệt</em> trên trang <runsLink>Lượt chạy</runsLink> cho tới khi bạn xử lý.",
       "approveOnRun": "<strong>Duyệt một bước.</strong> Khi lượt chạy tới bước duyệt, nó ở trạng thái <em>Chờ duyệt</em> trên trang lượt chạy cho tới khi bạn xử lý.",
       "byoProvider": "<strong>Dùng nhà cung cấp AI của riêng bạn.</strong> Thêm khóa trên trang <integrationsLink>Tích hợp</integrationsLink>; mọi quy trình cần mô hình đó sẽ tự động dùng nó."
-    }
-  },
-  "trash": {
-    "title": "Đã xóa gần đây",
-    "lede": "Các mục đã xóa được giữ tạm tại đây để bạn khôi phục trước khi hệ thống tự động dọn sạch.",
-    "loading": "Đang tải danh sách đã xóa gần đây…",
-    "empty": "Chưa có mục nào trong danh sách đã xóa gần đây.",
-    "searchLabel": "Tìm trong mục đã xóa gần đây",
-    "searchPlaceholder": "Tìm theo tên…",
-    "filterLabel": "Lọc theo loại mục",
-    "meta": "Đã xóa {{deletedAt}} · Còn {{days}} ngày",
-    "types": {
-      "all": "Tất cả",
-      "asset": "Thư viện",
-      "entity": "Thực thể",
-      "workflow": "Quy trình",
-      "drive_item": "Drive"
-    },
-    "actions": {
-      "restore": "Khôi phục",
-      "purge": "Xóa vĩnh viễn",
-      "empty": "Dọn sạch",
-      "cancel": "Hủy"
-    },
-    "confirm": {
-      "purgeTitle": "Xóa vĩnh viễn mục này?",
-      "purgeDesc": "\"{{name}}\" sẽ bị xóa vĩnh viễn và không thể khôi phục lại.",
-      "emptyTitle": "Dọn sạch mục đã xóa gần đây?",
-      "emptyDesc": "Tất cả mục đang hiển thị sẽ bị xóa vĩnh viễn và không thể khôi phục."
-    },
-    "status": {
-      "restored": "Đã khôi phục \"{{name}}\".",
-      "purged": "Đã xóa vĩnh viễn \"{{name}}\".",
-      "emptied": "Đã dọn sạch các mục đã xóa gần đây."
-    },
-    "errors": {
-      "loadFailed": "Không tải được danh sách đã xóa gần đây.",
-      "restoreFailed": "Không khôi phục được mục này. Hãy thử lại.",
-      "restoreSkipped": "Mục này chưa thể khôi phục vì xung đột hoặc không còn tồn tại.",
-      "purgeFailed": "Không xóa vĩnh viễn được mục này. Hãy thử lại.",
-      "emptyFailed": "Không dọn sạch được danh sách. Hãy thử lại."
     }
   }
 }

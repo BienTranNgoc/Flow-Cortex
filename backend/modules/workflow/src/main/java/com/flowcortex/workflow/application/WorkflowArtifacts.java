@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.DecimalNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.flowcortex.workflow.api.InputField;
 import java.io.IOException;
 import java.text.Normalizer;
 import java.time.Instant;
@@ -58,6 +59,7 @@ public final class WorkflowArtifacts {
         public static final String TOO_MANY_STEPS = "too_many_steps";
         public static final String NOT_POSITION = "not_position";
         public static final String INVALID_TEXT = "invalid_text";
+        public static final String INVALID_FIELD = "invalid_field";
 
         private Reason() {
         }
@@ -103,7 +105,10 @@ public final class WorkflowArtifacts {
     private static final Instant LATEST_EXPORTED_AT = Instant.parse("9999-12-31T23:59:59.999999999Z");
 
     private static final Set<String> ROOT_KEYS = Set.of("formatVersion", "exportedAt", "workflow", "steps");
-    private static final Set<String> OPTIONAL_ROOT_KEYS = Set.of("dataStore");
+    private static final Set<String> OPTIONAL_ROOT_KEYS = Set.of("dataStore", "inputForm");
+    private static final Set<String> INPUT_FIELD_KEYS = Set.of("key", "label", "type", "required");
+    private static final Set<String> OPTIONAL_INPUT_FIELD_KEYS =
+            Set.of("help", "defaultValue", "maxLength", "min", "max", "options");
     private static final Set<String> WORKFLOW_KEYS = Set.of("name");
     private static final Set<String> DATA_ENTRY_KEYS = WorkflowCarry.CARRIED_ENTRY_FIELDS;
 
@@ -114,9 +119,17 @@ public final class WorkflowArtifacts {
         return write(name, steps, List.of(), exportedAt);
     }
 
-    /** The {@code dataStore} section is written only when there are entries, sorted by key. */
     public static ObjectNode write(String name, List<StepDefinition> steps, List<WorkflowDataStore.Seed> dataStore,
             Instant exportedAt) {
+        return write(name, steps, dataStore, List.of(), exportedAt);
+    }
+
+    /**
+     * The {@code dataStore} section is written only when there are entries, sorted by key, and the {@code inputForm}
+     * section only when the workflow has a form.
+     */
+    public static ObjectNode write(String name, List<StepDefinition> steps, List<WorkflowDataStore.Seed> dataStore,
+            List<InputField> inputForm, Instant exportedAt) {
         ObjectNode artifact = NODES.objectNode();
         artifact.put("formatVersion", FORMAT_VERSION);
         artifact.put("exportedAt", exportedAt.toString());
@@ -138,6 +151,9 @@ public final class WorkflowArtifacts {
                 node.put("dataType", seed.dataType());
                 node.set("value", seed.value());
             });
+        }
+        if (!inputForm.isEmpty()) {
+            artifact.set("inputForm", InputForm.tree(inputForm));
         }
         return artifact;
     }
@@ -171,11 +187,43 @@ public final class WorkflowArtifacts {
         List<StepDefinition> steps = document.has("steps") ? steps(document.get("steps"), faults) : null;
         List<WorkflowDataStore.Seed> dataStore =
                 document.has("dataStore") ? dataStore(document.get("dataStore"), faults) : List.of();
+        List<InputField> inputForm =
+                document.has("inputForm") ? inputForm(document.get("inputForm"), faults) : List.of();
 
         if (!faults.isEmpty()) {
             return new Invalid(faults);
         }
-        return new Parsed(new WorkflowArtifact(FORMAT_VERSION, exportedAt, name, steps, dataStore));
+        return new Parsed(new WorkflowArtifact(FORMAT_VERSION, exportedAt, name, steps, dataStore, inputForm));
+    }
+
+    /** The fields of the optional {@code inputForm} section, held to the rules a form saved in the app is held to. */
+    private static List<InputField> inputForm(JsonNode node, Map<String, String> faults) {
+        if (!node.isArray()) {
+            fault(faults, "inputForm", Reason.WRONG_TYPE);
+            return null;
+        }
+        int before = faults.size();
+        for (int i = 0; i < node.size() && i <= InputForm.MAX_FIELDS; i++) {
+            if (node.get(i).isObject()) {
+                checkKeys((ObjectNode) node.get(i), INPUT_FIELD_KEYS, OPTIONAL_INPUT_FIELD_KEYS,
+                        "inputForm[" + i + "].", faults);
+            } else {
+                fault(faults, "inputForm[" + i + "]", Reason.WRONG_TYPE);
+            }
+        }
+        if (faults.size() > before) {
+            return null;
+        }
+        List<InputField> fields;
+        try {
+            fields = InputForm.normalized(InputForm.read(node));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            fault(faults, "inputForm", Reason.WRONG_TYPE);
+            return null;
+        }
+        InputForm.faults(fields).keySet().forEach(path ->
+                fault(faults, path.replaceFirst("^fields", "inputForm"), Reason.INVALID_FIELD));
+        return fields;
     }
 
     /** Whether a file stays inside the nesting and key-length limits {@link #read} enforces, so it can be read back. */

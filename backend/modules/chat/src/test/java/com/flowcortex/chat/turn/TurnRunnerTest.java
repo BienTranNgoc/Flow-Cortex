@@ -27,8 +27,9 @@ import com.flowcortex.chat.tools.ToolRegistry;
 import com.flowcortex.chat.tools.ToolResult;
 import com.flowcortex.chat.tools.ToolRisk;
 import com.flowcortex.chat.turn.TurnStore.Turn;
-import com.flowcortex.llm.api.LlmChatClient;
 import com.flowcortex.llm.api.LlmChatOutcome;
+import com.flowcortex.llm.api.LlmChatTurn;
+import com.flowcortex.llm.api.LlmChats;
 import com.flowcortex.llm.api.LlmJsonResult;
 import java.time.Clock;
 import java.time.Duration;
@@ -53,9 +54,11 @@ class TurnRunnerTest {
 
     private final TurnStore store = mock(TurnStore.class);
     private final ChatEvents events = mock(ChatEvents.class);
-    private final LlmChatClient llm = mock(LlmChatClient.class);
+    private final LlmChatTurn llm = mock(LlmChatTurn.class);
+    private final LlmChats chats = () -> llm;
     private final ChatQuota quota = mock(ChatQuota.class);
     private final ChatTelemetry telemetry = mock(ChatTelemetry.class);
+    private final TurnUsageLedger usageLedger = mock(TurnUsageLedger.class);
     private final ChatTools tools = mock(ChatTools.class);
     private final MemberContext memberContext = mock(MemberContext.class);
     private final MemoryDue memoryDue = mock(MemoryDue.class);
@@ -77,9 +80,9 @@ class TurnRunnerTest {
                 new ToolDescriptor("find_workflows", "d", "{}", ToolRisk.READ, false, ToolPermission.MODEL)));
         SurfaceProfiles profiles = new SurfaceProfiles(registry, List.of(
                 new SurfaceProfile(ChatSurface.MEMBER_CHAT, List.of("find_workflows"), profileRounds)));
-        runner = new TurnRunner(store, events, llm, quota, telemetry, properties, Clock.fixed(NOW, ZoneOffset.UTC),
-                tools, profiles, new ToolDecider(registry, profiles), JsonMapper.builder().build(), memberContext,
-                memoryDue, messages);
+        runner = new TurnRunner(store, events, chats, quota, telemetry, usageLedger, properties,
+                Clock.fixed(NOW, ZoneOffset.UTC), tools, profiles, new ToolDecider(registry, profiles),
+                JsonMapper.builder().build(), memberContext, memoryDue, messages);
         return runner;
     }
 
@@ -421,6 +424,89 @@ class TurnRunnerTest {
         verify(memoryDue, timeout(WAIT_MS)).turnEnded(stopped.conversationId(), "stopped", NOW);
         verify(telemetry, timeout(WAIT_MS)).turn(eq("superseded"), eq("failed"), anyInt(), anyInt(), anyLong());
         verify(memoryDue, never()).turnEnded(eq(lost.conversationId()), anyString(), any());
+    }
+
+    /** What the ledger was given for the job once its turn ended. */
+    private TurnUsage recorded(TurnJob job, String outcome, String errorCode) {
+        org.mockito.ArgumentCaptor<TurnUsage> usage = org.mockito.ArgumentCaptor.forClass(TurnUsage.class);
+        verify(usageLedger, timeout(WAIT_MS)).record(eq(job), eq(outcome), eq(errorCode), usage.capture());
+        return usage.getValue();
+    }
+
+    @Test
+    void theUsageOfATurnIsTheSumOfEveryToolRound() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", false));
+        LlmChatOutcome.Finished asksForATool = new LlmChatOutcome.Finished("m", 100, 10,
+                List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null)));
+        when(llm.stream(any(), any())).thenReturn(asksForATool, asksForATool).thenAnswer(call -> {
+            call.<com.flowcortex.llm.api.LlmChatListener>getArgument(1).onText("Two");
+            return finished();
+        });
+        when(store.finish(any(), eq("done"), any(), any())).thenReturn(1);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        TurnUsage usage = recorded(job, "done", null);
+        assertThat(usage.inputTokens()).isEqualTo(205);
+        assertThat(usage.outputTokens()).isEqualTo(23);
+        assertThat(usage.state()).isEqualTo(TurnUsage.State.KNOWN);
+    }
+
+    @Test
+    void aFailureAfterACountedRoundIsPartialAndAFailureWithNoCountIsUnknown() {
+        alive();
+        when(tools.call(any(), eq("find_workflows"), any())).thenReturn(new ToolResult("{}", false));
+        when(llm.stream(any(), any())).thenReturn(
+                new LlmChatOutcome.Finished("m", 100, 10,
+                        List.of(new LlmChatOutcome.ToolCall("find_workflows", "{}", null))),
+                new LlmChatOutcome.Failed(LlmJsonResult.Kind.TIMEOUT),
+                new LlmChatOutcome.Failed(LlmJsonResult.Kind.UPSTREAM));
+        when(store.finish(any(), eq("failed"), any(), any())).thenReturn(1);
+        TurnJob partial = job(NOW.plusSeconds(60));
+        TurnJob unknown = job(NOW.plusSeconds(60));
+
+        TurnRunner started = runner(1, 2);
+        started.start(partial);
+        started.start(unknown);
+
+        TurnUsage lowerBound = recorded(partial, "failed", "timeout");
+        assertThat(lowerBound.state()).isEqualTo(TurnUsage.State.PARTIAL);
+        assertThat(lowerBound.inputTokens()).isEqualTo(100);
+        assertThat(recorded(unknown, "failed", "upstream").state()).isEqualTo(TurnUsage.State.UNKNOWN);
+    }
+
+    @Test
+    void aStoppedTurnKeepsTheCountSeenSoFarAsPartialAndABlockedOneItsFinalCount() {
+        when(store.window(any(), anyInt(), anyInt())).thenReturn(
+                List.of(new Turn("user", "text", "done", "hi", null, null, null, null)));
+        when(store.stopRequested(any())).thenReturn(Optional.of(false));
+        when(llm.stream(any(), any())).thenReturn(
+                new LlmChatOutcome.Cancelled(new LlmChatOutcome.Usage(40, 6)),
+                new LlmChatOutcome.Blocked("SAFETY", new LlmChatOutcome.Usage(30, 0)));
+        when(store.finish(any(), any(), any(), any())).thenReturn(1);
+        TurnJob stopped = job(NOW.plusSeconds(60));
+        TurnJob blocked = job(NOW.plusSeconds(60));
+
+        TurnRunner started = runner(1, 2);
+        started.start(stopped);
+        started.start(blocked);
+
+        assertThat(recorded(stopped, "stopped", null).state()).isEqualTo(TurnUsage.State.PARTIAL);
+        assertThat(recorded(blocked, "failed", "blocked").state()).isEqualTo(TurnUsage.State.KNOWN);
+    }
+
+    @Test
+    void aTurnTheSweeperEndedFirstIsStillRecordedAsDiscarded() {
+        alive();
+        when(llm.stream(any(), any())).thenReturn(finished());
+        when(store.finish(any(), any(), any(), any())).thenReturn(0);
+        TurnJob job = job(NOW.plusSeconds(60));
+
+        runner(1, 1).start(job);
+
+        assertThat(recorded(job, "discarded", null).inputTokens()).isEqualTo(5);
     }
 
     @Test

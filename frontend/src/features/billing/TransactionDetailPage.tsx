@@ -9,13 +9,17 @@ import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { RefundBlock } from './RefundBlock';
 import { StatusChip } from './StatusChip';
+import { TestPaymentNotice } from './TestPaymentNotice';
 import { TOPUPS_PATH } from './topups';
+import { resultPath } from './useCheckout';
 import { useTopupsAvailable } from './useTopups';
 import { useTransaction } from './useTransactions';
 import './billing.css';
+import './checkout.css';
 import './topups.css';
 
 const HISTORY_PATH = '/billing/transactions';
+const TEST_PROVIDER = 'test';
 const CODED_EVENTS: ReadonlySet<string> = new Set(['payment_failed', 'payment_expired']);
 const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' };
 
@@ -61,10 +65,28 @@ export function TransactionDetailPage() {
           />
         )}
         {lookup.data?.kind === 'found' && (
-          <TransactionDetails transaction={lookup.data.transaction} />
+          <>
+            {lookup.data.transaction.provider === TEST_PROVIDER && <TestPaymentNotice />}
+            <TransactionDetails transaction={lookup.data.transaction} />
+          </>
         )}
       </section>
     </div>
+  );
+}
+
+/** What the payment buys and, once money arrived, where that credit is. */
+function Credits({ of }: Readonly<{ of: TransactionDetailResponse }>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {t('billing.checkout.credits', { amount: formatNumber(of.credits ?? 0, activeLocale()) })}
+      {of.creditStatus && (
+        <span className="billing-detail__credit-status">
+          {t(`billing.detail.creditStatus.${of.creditStatus}`)}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -84,17 +106,17 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
   const { t } = useTranslation();
   const locale = activeLocale();
   const none = t('billing.none');
-  const { credits } = transaction;
+  const { credits, simulated } = transaction;
   const topups = useTopupsAvailable();
   const dateTime = (value: string) => (
     <time dateTime={value}>{formatDateTime(value, locale, EVENT_TIME_FORMAT)}</time>
   );
 
-  const facts: readonly { key: string; value: ReactNode }[] = [
+  const facts: readonly { key: string; label?: string; value: ReactNode }[] = [
     {
       key: 'description',
       value:
-        locale === 'en' && credits != null
+        locale === 'en' && simulated && credits != null
           ? t('billing.topup.orderName', { credits: formatNumber(credits, locale) })
           : transaction.description,
     },
@@ -103,7 +125,7 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
       key: 'amount',
       value: t('billing.amount', { amount: formatNumber(transaction.amountVnd, locale) }),
     },
-    ...(credits != null
+    ...(simulated && credits != null
       ? [
           {
             key: 'credits',
@@ -115,13 +137,20 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
         ]
       : []),
     { key: 'status', value: <Status transaction={transaction} /> },
+    ...(!simulated && credits != null
+      ? [
+          {
+            key: 'credits',
+            label: t('billing.checkout.fact.credits'),
+            value: <Credits of={transaction} />,
+          },
+        ]
+      : []),
     { key: 'openedAt', value: dateTime(transaction.openedAt) },
     { key: 'paidAt', value: transaction.succeededAt ? dateTime(transaction.succeededAt) : none },
     {
       key: 'payType',
-      value: transaction.simulated
-        ? t('billing.topup.payType')
-        : (transaction.providerPayType ?? none),
+      value: simulated ? t('billing.topup.payType') : (transaction.providerPayType ?? none),
     },
     { key: 'orderRef', value: transaction.orderRef },
     { key: 'providerTransactionId', value: transaction.providerTransactionId ?? none },
@@ -137,12 +166,12 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
           <dl className="billing-facts">
             {facts.map((fact) => (
               <div key={fact.key} className="billing-facts__item">
-                <dt>{t(`billing.detail.fact.${fact.key}`)}</dt>
+                <dt>{fact.label ?? t(`billing.detail.fact.${fact.key}`)}</dt>
                 <dd>{fact.value}</dd>
               </div>
             ))}
           </dl>
-          {topups && transaction.simulated && transaction.status === 'pending' && (
+          {topups && simulated && transaction.status === 'pending' && (
             <div className="topup-actions">
               <Link
                 to={`${TOPUPS_PATH}/${transaction.id}`}
@@ -152,8 +181,18 @@ function TransactionDetails({ transaction }: Readonly<{ transaction: Transaction
               </Link>
             </div>
           )}
+          <nav className="checkout-actions" aria-label={t('billing.result.next')}>
+            {!simulated && transaction.status === 'pending' && credits != null && (
+              <Link to={resultPath(transaction.orderRef)} className="action-link">
+                {t('billing.detail.openOrder')}
+              </Link>
+            )}
+            <Link to={`${HISTORY_PATH}/${transaction.id}/terms`} className="action-link">
+              {t('billing.terms.link')}
+            </Link>
+          </nav>
         </section>
-        {!transaction.simulated && <RefundBlock transactionId={transaction.id} />}
+        {!simulated && <RefundBlock transactionId={transaction.id} />}
       </div>
 
       <section className="page-card billing-timeline" aria-labelledby="billing-timeline-title">

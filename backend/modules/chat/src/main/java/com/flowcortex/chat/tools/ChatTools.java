@@ -9,6 +9,8 @@ import com.flowcortex.chat.turn.ChatEvents;
 import com.flowcortex.shared.web.NotFoundException;
 import com.flowcortex.workflow.api.ChatWorkflowView;
 import com.flowcortex.workflow.api.AdVideoDraft;
+import com.flowcortex.workflow.api.CheckedAnswers;
+import com.flowcortex.workflow.api.InputField;
 import com.flowcortex.workflow.api.RunHistoryService;
 import com.flowcortex.workflow.api.RunView;
 import com.flowcortex.workflow.api.WorkflowEstimateView;
@@ -18,8 +20,10 @@ import com.flowcortex.workflow.api.WorkflowService;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -135,6 +139,24 @@ public class ChatTools {
         List<Attachment> uploads = List.of();
         ObjectNode adVideo = null;
         String input = null;
+        Map<String, String> values = null;
+        Map<String, String> answers = Map.of();
+        if ("form".equals(workflow.inputKind())) {
+            if (workflow.inputFields().stream().anyMatch(InputField::takesFile)) {
+                return refused("document", "This workflow's form asks for a file, which cannot be filled in from "
+                        + "chat; tell the member to start it from the workflow's own page.", List.of());
+            }
+            CheckedAnswers checked = workflows.checkAnswers(workflow.inputFields(), answersIn(args.path("values")));
+            if (!checked.errors().isEmpty()) {
+                return refused("fields", "Some answers of the input form are missing or not valid; read the form with "
+                        + "get_workflow_inputs and ask the member.", checked.errors().keySet().stream().toList());
+            }
+            values = checked.values();
+            answers = checked.answers();
+        } else if ("document".equals(workflow.inputKind())) {
+            return refused("document", "This workflow starts with a PDF, DOCX or XLSX file, which cannot be attached "
+                    + "in chat; tell the member to start it from the workflow's own page.", List.of());
+        }
         if ("image".equals(workflow.inputKind())) {
             if (context.attachments().isEmpty() || context.attachments().size() > MAX_IMAGES) {
                 return refused("attachments", "This workflow needs 1 to " + MAX_IMAGES
@@ -165,7 +187,7 @@ public class ChatTools {
                         + "description (up to 4000) are required; cta, price and promotion are optional.",
                         CardFields.refused(e, cta, price, promotion));
             }
-        } else {
+        } else if (values == null) {
             input = text(args, "inputText").map(String::strip).orElse("");
             if (input.isEmpty() || input.codePointCount(0, input.length()) > MAX_TEXT_INPUT_CHARS) {
                 return refused("input", "This workflow needs a text input of 1 to " + MAX_TEXT_INPUT_CHARS
@@ -180,6 +202,11 @@ public class ChatTools {
         card.set("uploads", json.valueToTree(uploads));
         card.put("input", input);
         card.set("adVideo", adVideo);
+        if (values != null) {
+            card.set("values", json.valueToTree(values));
+            ArrayNode shown = card.putArray("answers");
+            answers.forEach((label, answer) -> shown.addObject().put("label", label).put("value", answer));
+        }
         card.put("estimatedCredits", workflow.estimatedCredits());
         estimateOf(context, workflow).ifPresent(estimate -> card.set("estimate", CardEstimate.node(json, estimate)));
         card.put("expiresAt", clock.instant().plus(CardEstimate.LIFETIME).toString());
@@ -197,6 +224,15 @@ public class ChatTools {
         result.put("message", "A confirmation card is now shown to the member. The run has NOT started; it starts "
                 + "only when the member confirms.");
         return new ToolResult(result.toString(), true);
+    }
+
+    /** The model's {@code [{name, value}]} list as answers by field key; its schema language has no free-form object. */
+    private static Map<String, Object> answersIn(JsonNode list) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (JsonNode entry : list) {
+            text(entry, "name").ifPresent(name -> values.put(name, text(entry, "value").orElse("")));
+        }
+        return values;
     }
 
     /** The price to put on the card; empty while credits are off, or when the estimate cannot be read right now. */

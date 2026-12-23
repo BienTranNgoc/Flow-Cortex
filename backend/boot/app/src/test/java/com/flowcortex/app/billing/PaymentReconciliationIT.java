@@ -130,6 +130,7 @@ class PaymentReconciliationIT extends AbstractPostgresBootTest {
         jdbc.execute("DROP FUNCTION IF EXISTS it_reconcile_enrol()");
         String mine = "(SELECT id FROM payment_transaction WHERE user_id = ?)";
         jdbc.update("DELETE FROM payment_drift_record WHERE transaction_id IN " + mine, user);
+        jdbc.update("DELETE FROM payment_review WHERE transaction_id IN " + mine, user);
         jdbc.update("DELETE FROM payment_reconciliation_schedule WHERE transaction_id IN " + mine, user);
         for (String requestId : requestIds) {
             jdbc.update("DELETE FROM payment_webhook_event WHERE provider_request_id = ?", requestId);

@@ -147,6 +147,30 @@
   color: var(--admin-warning);
 }
 
+.model-catalog-chain {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding-left: 1.5rem;
+}
+
+.model-catalog-chain .cortex-admin-row-actions {
+  margin-top: 0.5rem;
+}
+
+.model-catalog-chain-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+/* Lines the button up with the select, below its label. */
+.model-catalog-chain-add > .cortex-admin-btn {
+  margin-top: 1.6rem;
+}
+
 .model-catalog-section-head {
   display: flex;
   flex-wrap: wrap;

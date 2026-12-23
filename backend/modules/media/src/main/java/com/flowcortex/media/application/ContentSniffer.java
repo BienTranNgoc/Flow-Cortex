@@ -20,6 +20,10 @@ final class ContentSniffer {
     private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47};
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
+    private static final byte[] PDF = ascii("%PDF-");
+    private static final byte[] ZIP = {0x50, 0x4B, 0x03, 0x04};
+    private static final byte[] OLE2 = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
+
     private ContentSniffer() {
     }
 
@@ -29,6 +33,8 @@ final class ContentSniffer {
             case "audio" -> isoMedia(prefix) || at(prefix, 0, ID3) || mpegFrameSync(prefix)
                     || at(prefix, 0, RIFF) && at(prefix, 8, WAVE);
             case "image" -> at(prefix, 0, PNG) || at(prefix, 0, JPEG) || at(prefix, 0, RIFF) && at(prefix, 8, WEBP);
+            // A password-protected DOCX or XLSX is an OLE2 file; it passes so the reading step can say why it stops.
+            case "document" -> at(prefix, 0, PDF) || at(prefix, 0, ZIP) || at(prefix, 0, OLE2);
             default -> false;
         };
     }

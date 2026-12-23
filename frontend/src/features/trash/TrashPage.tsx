@@ -1,296 +1,205 @@
-import type { TrashItem } from '@flow-cortex/api-client';
-import { ConfirmDialog } from '@flow-cortex/ui-kit';
-import { ArrowCounterClockwise } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
-import { MagnifyingGlass } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
-import { Trash } from '@phosphor-icons/react/dist/csr/Trash';
-import { useMemo, useState } from 'react';
+import { ListTrashSort, type TrashItem } from '@flow-cortex/api-client';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusyRegion } from '../../app/BusyRegion';
 import { PageContainer } from '../../app/layout/PageContainer';
 import { PageHeading } from '../../app/PageHeading';
 import { Skeleton } from '../../app/Skeleton';
 import { StatusBlock } from '../../app/StatusBlock';
-import { formatNumber } from '../../lib/format';
+import { formatDateTime, formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { problemDetailOf } from '../../lib/problemMessage';
-import {
-  useEmptyTrashMutation,
-  usePurgeTrashMutation,
-  useRestoreTrashMutation,
-  useTrashListQuery,
-} from './useTrash';
-import './TrashPage.css';
+import { ConfirmDialog } from '../drive/shared/ConfirmDialog';
+import { Pagination } from '../drive/shared/Pagination';
+import { TRASH_PAGE_SIZE, useTrashAction, useTrashList } from './useTrash';
+import './trash.css';
 
-const KNOWN_TYPE_KEYS: Record<string, string> = {
-  asset: 'common.trash.types.asset',
-  entity: 'common.trash.types.entity',
-  workflow: 'common.trash.types.workflow',
-  drive_item: 'common.trash.types.drive_item',
-};
+/** `counts` holds one entry per type the server can restore, and this one for all of them. */
+const ALL = 'all';
+const SORTS = Object.values(ListTrashSort);
 
-type ConfirmTarget =
-  | { readonly kind: 'purge'; readonly item: TrashItem }
-  | { readonly kind: 'empty' };
-
-function formatDate(iso: string, locale: ReturnType<typeof activeLocale>): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
-}
-
-/** `/trash` — list, filter, restore or permanently remove recently deleted items. */
+/** `/trash`: what the member deleted, with the days left; bring an item back or delete it for good. */
 export function TrashPage() {
   const { t } = useTranslation();
+  const [type, setType] = useState<string | null>(null);
+  const [sort, setSort] = useState<ListTrashSort>('recent');
+  const [page, setPage] = useState(0);
+  const [doomed, setDoomed] = useState<TrashItem | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const typeId = useId();
+  const sortId = useId();
+  const trash = useTrashList({ type, sort, page });
+  const restore = useTrashAction('restore');
+  const purge = useTrashAction('purge');
   const locale = activeLocale();
-  const [selectedType, setSelectedType] = useState<string>('all');
-  const [search, setSearch] = useState('');
-  const [confirm, setConfirm] = useState<ConfirmTarget | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const data = trash.data;
+  const lastPage = data ? Math.max(0, Math.ceil(data.total / TRASH_PAGE_SIZE) - 1) : 0;
 
-  const query = useTrashListQuery({
-    ...(selectedType !== 'all' ? { type: selectedType } : {}),
-    ...(search.trim() ? { q: search.trim() } : {}),
-    size: 50,
-  });
-  const restore = useRestoreTrashMutation();
-  const purge = usePurgeTrashMutation();
-  const empty = useEmptyTrashMutation();
+  // The last item of the last page left: show the page that is now the last one.
+  useEffect(() => {
+    if (data && page > lastPage) setPage(lastPage);
+  }, [data, page, lastPage]);
 
-  const items = query.data?.items ?? [];
-  const counts = useMemo(() => query.data?.counts ?? {}, [query.data?.counts]);
-  const totalCount = useMemo(
-    () => Object.values(counts).reduce((sum, n) => sum + n, 0),
-    [counts],
-  );
+  const typeLabel = (key: string) => t(`trash.type.${key}`, { defaultValue: key });
 
-  const typeTabs = useMemo(() => {
-    const keys = Object.keys(counts).filter((k) => (counts[k] ?? 0) > 0 || k === selectedType);
-    return ['all', ...keys];
-  }, [counts, selectedType]);
-
-  const typeLabel = (type: string) =>
-    type === 'all'
-      ? t('common.trash.types.all')
-      : KNOWN_TYPE_KEYS[type]
-        ? t(KNOWN_TYPE_KEYS[type])
-        : type;
-
-  const busy = restore.isPending || purge.isPending || empty.isPending;
-
-  const handleRestore = (item: TrashItem) => {
-    setFeedback(null);
-    restore.mutate([{ type: item.type, id: item.id }], {
-      onSuccess: (res) => {
-        if (res.skipped.length > 0) {
-          setFeedback({ tone: 'error', text: t('common.trash.errors.restoreSkipped') });
-        } else {
-          setFeedback({ tone: 'ok', text: t('common.trash.status.restored', { name: item.name }) });
-        }
-      },
-      onError: (err) => {
-        setFeedback({ tone: 'error', text: problemDetailOf(err) ?? t('common.trash.errors.restoreFailed') });
-      },
-    });
+  /** The row that was acted on is gone, so focus goes to the page heading. */
+  const done = (message: string) => {
+    setStatus(message);
+    headingRef.current?.focus();
   };
 
-  const handleConfirm = () => {
-    if (!confirm) return;
-    setFeedback(null);
-    if (confirm.kind === 'purge') {
-      const target = confirm.item;
-      purge.mutate([{ type: target.type, id: target.id }], {
-        onSuccess: () => {
-          setConfirm(null);
-          setFeedback({ tone: 'ok', text: t('common.trash.status.purged', { name: target.name }) });
-        },
-        onError: (err) => {
-          setConfirm(null);
-          setFeedback({ tone: 'error', text: problemDetailOf(err) ?? t('common.trash.errors.purgeFailed') });
-        },
-      });
-    } else {
-      empty.mutate(undefined, {
-        onSuccess: () => {
-          setConfirm(null);
-          setFeedback({ tone: 'ok', text: t('common.trash.status.emptied') });
-        },
-        onError: (err) => {
-          setConfirm(null);
-          setFeedback({ tone: 'error', text: problemDetailOf(err) ?? t('common.trash.errors.emptyFailed') });
-        },
-      });
-    }
+  const bringBack = (item: TrashItem) => {
+    setStatus(null);
+    setRefusal(null);
+    restore.mutate(
+      { type: item.type, id: item.id },
+      {
+        onSuccess: () =>
+          done(
+            t(item.type === 'workflow' ? 'trash.restoredWorkflow' : 'trash.restored', {
+              name: item.name,
+            }),
+          ),
+        onError: (error) => setRefusal(problemDetailOf(error) ?? t('trash.restoreFailed')),
+      },
+    );
   };
 
   return (
     <PageContainer variant="directory" className="trash-page">
-      <PageHeading
-        title={t('common.trash.title')}
-        lede={t('common.trash.lede')}
-        actions={
-          items.length > 0 && (
-            <button
-              type="button"
-              className="cortex-btn cortex-btn--danger"
-              disabled={busy}
-              onClick={() => setConfirm({ kind: 'empty' })}
-            >
-              <Trash size={16} aria-hidden="true" />
-              {t('common.trash.actions.empty')}
-            </button>
-          )
-        }
-      />
-
-      {feedback && (
-        <div
-          role={feedback.tone === 'error' ? 'alert' : 'status'}
-          className={
-            feedback.tone === 'error'
-              ? 'trash-page__notice trash-page__notice--error'
-              : 'trash-page__notice trash-page__notice--ok'
-          }
+      <PageHeading ref={headingRef} title={t('trash.title')} lede={t('trash.lede')} />
+      <div className="page-toolbar trash-toolbar">
+        <label htmlFor={typeId}>{t('trash.filter')}</label>
+        <select
+          id={typeId}
+          value={type ?? ALL}
+          onChange={(event) => {
+            setType(event.target.value === ALL ? null : event.target.value);
+            setPage(0);
+          }}
         >
-          {feedback.text}
-        </div>
-      )}
-
-      <div className="page-toolbar page-toolbar--surface trash-page__toolbar">
-        <label className="trash-page__search" aria-label={t('common.trash.searchLabel')}>
-          <MagnifyingGlass size={16} aria-hidden="true" />
-          <input
-            type="search"
-            placeholder={t('common.trash.searchPlaceholder')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-
-        {typeTabs.length > 1 && (
-          <div className="trash-page__tabs" role="group" aria-label={t('common.trash.filterLabel')}>
-            {typeTabs.map((tab) => {
-              const count = tab === 'all' ? totalCount : (counts[tab] ?? 0);
-              const active = selectedType === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={active}
-                  className={active ? 'trash-page__tab is-active' : 'trash-page__tab'}
-                  onClick={() => setSelectedType(tab)}
-                >
-                  <span>{typeLabel(tab)}</span>
-                  <span className="trash-page__tab-count">{formatNumber(count, locale)}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+          <option value={ALL}>{t('trash.type.all')}</option>
+          {Object.entries(data?.counts ?? {})
+            .filter(([key]) => key !== ALL)
+            .map(([key, count]) => (
+              <option key={key} value={key}>
+                {t('trash.typeCount', { type: typeLabel(key), n: formatNumber(count, locale) })}
+              </option>
+            ))}
+        </select>
+        <label htmlFor={sortId}>{t('trash.sort')}</label>
+        <select
+          id={sortId}
+          value={sort}
+          onChange={(event) => {
+            setSort(event.target.value as ListTrashSort);
+            setPage(0);
+          }}
+        >
+          {SORTS.map((value) => (
+            <option key={value} value={value}>
+              {t(`trash.sortBy.${value}`)}
+            </option>
+          ))}
+        </select>
       </div>
-
-      {query.isLoading && (
-        <BusyRegion label={t('common.trash.loading')}>
+      <output className="trash-status">{status}</output>
+      {refusal && (
+        <p role="alert" className="trash-refusal">
+          {refusal}
+        </p>
+      )}
+      {trash.isPending && (
+        <BusyRegion label={t('trash.loading')}>
           <Skeleton shape="row" count={4} />
         </BusyRegion>
       )}
-
-      {query.isError && !query.data && (
+      {trash.isError && (
         <StatusBlock
           kind="error"
-          message={problemDetailOf(query.error) ?? t('common.trash.errors.loadFailed')}
-          action={{ label: t('common.state.retry'), onClick: () => void query.refetch() }}
+          message={problemDetailOf(trash.error) ?? t('trash.loadError')}
+          action={{ label: t('common.state.retry'), onClick: () => void trash.refetch() }}
         />
       )}
-
-      {!query.isLoading && !query.isError && items.length === 0 && (
-        <StatusBlock
-          kind="empty"
-          message={
-            search.trim() || selectedType !== 'all'
-              ? t('common.state.noMatch')
-              : t('common.trash.empty')
-          }
-          action={
-            search.trim() || selectedType !== 'all'
-              ? {
-                  label: t('common.state.clearFilters'),
-                  onClick: () => {
-                    setSearch('');
-                    setSelectedType('all');
-                  },
-                }
-              : undefined
-          }
-        />
+      {data?.total === 0 && (
+        <StatusBlock kind="empty" message={t(type === null ? 'trash.empty' : 'trash.noMatch')} />
       )}
-
-      {items.length > 0 && (
-        <ul className="trash-page__list">
-          {items.map((item) => (
-            <li key={`${item.type}:${item.id}`} className="trash-page__row">
-              <div className="trash-page__info">
-                <div className="trash-page__head">
-                  <span className="trash-page__name">{item.name}</span>
-                  <span className="trash-page__type">{typeLabel(item.type)}</span>
-                </div>
-                <p className="trash-page__meta">
-                  {t('common.trash.meta', {
-                    deletedAt: formatDate(item.deletedAt, locale),
-                    days: formatNumber(item.remainingDays, locale),
+      {data && data.items.length > 0 && (
+        <ul className="trash-list" aria-label={t('trash.title')} aria-busy={trash.isFetching}>
+          {data.items.map((item) => (
+            <li key={`${item.type}:${item.id}`} className="page-card trash-item">
+              <div className="trash-item__text">
+                <strong className="trash-item__name">{item.name}</strong>
+                <span className="trash-item__meta">
+                  {typeLabel(item.type)}
+                  {' · '}
+                  {t(`trash.deletedBy.${item.deletedBy}`, {
+                    time: formatDateTime(item.deletedAt, locale, { dateStyle: 'medium' }),
+                    name: item.deletedByName,
                   })}
-                </p>
+                </span>
+                <span className="trash-item__days">
+                  {t(item.remainingDays === 0 ? 'trash.daysNone' : 'trash.days', {
+                    count: item.remainingDays,
+                    n: formatNumber(item.remainingDays, locale),
+                  })}
+                </span>
               </div>
-              <div className="trash-page__actions">
+              <div className="trash-item__actions">
                 <button
                   type="button"
-                  className="cortex-btn cortex-btn--secondary"
-                  disabled={busy}
-                  onClick={() => handleRestore(item)}
+                  disabled={restore.isPending}
+                  aria-label={t('trash.restoreNamed', { name: item.name })}
+                  onClick={() => bringBack(item)}
                 >
-                  <ArrowCounterClockwise size={15} aria-hidden="true" />
-                  {t('common.trash.actions.restore')}
+                  {t('trash.restore')}
                 </button>
                 <button
                   type="button"
-                  className="cortex-btn cortex-btn--danger"
-                  disabled={busy}
-                  onClick={() => setConfirm({ kind: 'purge', item })}
+                  aria-label={t('trash.purgeNamed', { name: item.name })}
+                  onClick={() => {
+                    purge.reset();
+                    setStatus(null);
+                    setRefusal(null);
+                    setDoomed(item);
+                  }}
                 >
-                  <Trash size={15} aria-hidden="true" />
-                  {t('common.trash.actions.purge')}
+                  {t('trash.purge')}
                 </button>
               </div>
             </li>
           ))}
         </ul>
       )}
-
+      {data && (
+        <Pagination page={page} total={data.total} size={TRASH_PAGE_SIZE} onPage={setPage} />
+      )}
       <ConfirmDialog
-        open={confirm !== null}
-        tone="danger"
-        busy={purge.isPending || empty.isPending}
-        title={
-          confirm?.kind === 'purge'
-            ? t('common.trash.confirm.purgeTitle')
-            : t('common.trash.confirm.emptyTitle')
+        open={doomed !== null}
+        title={t('trash.confirmTitle')}
+        message={t(doomed?.type === 'workflow' ? 'trash.confirmWorkflow' : 'trash.confirm', {
+          name: doomed?.name ?? '',
+        })}
+        confirmLabel={t('trash.purge')}
+        busyLabel={t('trash.purging')}
+        error={
+          purge.isError ? (problemDetailOf(purge.error) ?? t('trash.purgeFailed')) : null
         }
-        description={
-          confirm?.kind === 'purge'
-            ? t('common.trash.confirm.purgeDesc', { name: confirm.item.name })
-            : t('common.trash.confirm.emptyDesc')
-        }
-        confirmLabel={
-          confirm?.kind === 'purge'
-            ? t('common.trash.actions.purge')
-            : t('common.trash.actions.empty')
-        }
-        cancelLabel={t('common.trash.actions.cancel')}
-        onConfirm={handleConfirm}
-        onCancel={() => {
-          if (!purge.isPending && !empty.isPending) setConfirm(null);
+        busy={purge.isPending}
+        onCancel={() => setDoomed(null)}
+        onConfirm={() => {
+          if (!doomed) return;
+          purge.mutate(
+            { type: doomed.type, id: doomed.id },
+            {
+              onSuccess: () => {
+                setDoomed(null);
+                done(t('trash.purged', { name: doomed.name }));
+              },
+            },
+          );
         }}
       />
     </PageContainer>

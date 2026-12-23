@@ -3,6 +3,7 @@ package com.flowcortex.billing.refund;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -17,7 +18,7 @@ final class ChangeOfMind {
     static final int TOPUP_WINDOW_DAYS = 3;
 
     private static final String PLAN_PURCHASE = "plan_purchase";
-    private static final String SIMULATED_PROVIDER = "vietqr";
+    private static final Set<String> SIMULATED_PROVIDERS = Set.of("vietqr", "test");
     private static final String YEARLY_SUFFIX = ":yearly";
     private static final long SECONDS_PER_DAY = 86_400;
 
@@ -71,7 +72,7 @@ final class ChangeOfMind {
     private static Refusal refusal(Facts facts, Instant deadline) {
         String status = facts.status();
         // No money was ever collected, so no other reason may invite the member to try again.
-        if (SIMULATED_PROVIDER.equals(facts.provider())) {
+        if (SIMULATED_PROVIDERS.contains(facts.provider())) {
             return Refusal.SIMULATED_PAYMENT;
         }
         if ("partially_refunded".equals(status) || "refunded".equals(status) || facts.hasApprovedRequest()) {

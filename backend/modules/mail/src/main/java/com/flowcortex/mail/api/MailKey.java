@@ -25,7 +25,9 @@ public enum MailKey {
     PHONE_CHANGED("phone-changed", MailCategory.TRANSACTIONAL, "email.phoneChanged.subject",
             "email.phoneChanged.body", 1),
     TRASH_EXPIRING("trash-expiring", MailCategory.TRANSACTIONAL, "trash.mail.expiring.subject",
-            "trash.mail.expiring.body", 3);
+            "trash.mail.expiring.body", 3),
+    WORKFLOW_RESULT("workflow-result", MailCategory.TRANSACTIONAL, "email.workflowResult.subject",
+            "email.workflowResult.body", 3);
 
     private final String id;
     private final MailCategory category;

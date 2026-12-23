@@ -9,7 +9,7 @@ import { activeLocale } from '../../lib/i18n';
 import { BillingHubHeader } from './BillingHubHeader';
 import { localized, monthlyCycle } from './plans';
 import { TickIcon, TierIcon } from './ShopIcons';
-import { TOPUPS_PATH } from './topups';
+import { TOPUP_ENTRY_PATH } from './topups';
 import { usePlans } from './usePlans';
 import { useTopupsAvailable } from './useTopups';
 import './billing.css';
@@ -89,7 +89,7 @@ function Catalogue() {
       </div>
       <p className="shop-note">
         {t('billing.plans.soonNote')}{' '}
-        <Link to={TOPUPS_PATH} className="action-link">
+        <Link to={TOPUP_ENTRY_PATH} className="action-link">
           {t('billing.topup.tab')}
         </Link>
       </p>

@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CreditsRefusal } from '../credits/CreditsRefusal';
 import { resumeProblem } from './runResume/errorMap';
 import { stepLabel } from './stepDisplay';
-import { useRetryRun } from './useRunResume';
+import { useRetryRun, type AcknowledgeRun } from './useRunResume';
 import './runResume/runResume.css';
 
 interface RetryRunControlProps {
@@ -41,14 +41,11 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
 
   if (problem?.effect === 'hideControl') return null;
 
-  const send = (acknowledgeCost: boolean) => {
+  const send = (acknowledged: AcknowledgeRun) => {
     if (sending.current) return;
     sending.current = true;
     retry.mutate(
-      {
-        ...(from === '' ? {} : { fromStepOrder: Number(from) }),
-        ...(acknowledgeCost ? { acknowledgeCost: true } : {}),
-      },
+      { ...(from === '' ? {} : { fromStepOrder: Number(from) }), ...acknowledged },
       {
         onSuccess: (run) => {
           navigate(`/workflows/${run.workflowId ?? workflowId ?? ''}/runs/${run.id}`);
@@ -83,7 +80,11 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
         value={from}
         aria-invalid={fieldError ? true : undefined}
         aria-describedby={fieldError ? fieldId : undefined}
-        onChange={(event) => setFrom(event.target.value)}
+        onChange={(event) => {
+          setFrom(event.target.value);
+          // A refusal and its confirmation are about the step that was chosen before.
+          retry.reset();
+        }}
       >
         <option value="">{t('runResume.run.fromStepDefault')}</option>
         {startOrders(steps).map((step) => (
@@ -100,7 +101,7 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
         className="cortex-btn cortex-btn--secondary run-resume-btn"
         aria-busy={retry.isPending}
         disabled={retry.isPending}
-        onClick={() => send(false)}
+        onClick={() => send({})}
       >
         {t('runResume.run.retry')}
       </button>
@@ -114,7 +115,11 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
           <CreditsRefusal
             message={problem.message}
             busy={retry.isPending}
-            onRunAnyway={problem.credits.canAcknowledge ? () => send(true) : undefined}
+            onRunAnyway={
+              problem.credits.canAcknowledge
+                ? () => send({ ...retry.variables, acknowledgeCost: true })
+                : undefined
+            }
           />
           {!problem.credits.canAcknowledge && (
             <Link className="action-link run-resume-link" to="/profile">
@@ -127,6 +132,15 @@ export function RetryRunControl({ runId, workflowId, steps }: Readonly<RetryRunC
         <div role="alert" className="run-step-error run-retry-field">
           <p>{alert.message}</p>
           {alert.detail && <p>{alert.detail}</p>}
+          {alert.repeatsDelivery && (
+            <button
+              type="button"
+              className="btn-secondary run-resume-btn"
+              onClick={() => send({ ...retry.variables, acknowledgeRepeat: true })}
+            >
+              {t('runResume.run.sendAgain')}
+            </button>
+          )}
           {alert.effect === 'startNew' && workflowId && (
             <Link className="action-link run-resume-link" to={`/workflows/${workflowId}`}>
               {t('runResume.errors.startNew')}

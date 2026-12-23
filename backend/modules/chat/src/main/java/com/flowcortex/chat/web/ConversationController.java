@@ -131,7 +131,14 @@ class ConversationController {
     record MessageView(UUID id, int seq, String role, String kind, String body,
             @Schema(implementation = Object.class, types = {"object", "null"}, description = "Card or run payload; shape depends on kind")
             JsonNode payload, String status,
-            Instant createdAt) {
+            Instant createdAt,
+            @Schema(nullable = true, description = "The caller's rating of this answer; null without one")
+            FeedbackView feedback) {
+    }
+
+    @Schema(name = "ChatMessageFeedback")
+    record FeedbackView(@Schema(allowableValues = {"up", "down"}, requiredMode = Schema.RequiredMode.REQUIRED)
+            String verdict, @Schema(nullable = true, maxLength = FeedbackInput.MAX_REASON_CHARS) String reason) {
     }
 
     /** Not gated by the chat switch: the history stays readable and organizable while sends are off. */
