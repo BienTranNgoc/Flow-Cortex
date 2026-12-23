@@ -129,6 +129,8 @@ The public auth screens (sign in, register, confirm email, set password) are a f
 
 The verify-phone page, which a signed-in member the server holds for an unverified number sees before any product page, uses the same card. It reuses the profile phone form, so its root remaps that form's app tokens (`ink`, `input-bg`, `primary`, `red`, `green` and the like) to the auth palette instead of adding colours; the form's own heading stays for screen readers only, and its title is 28px so the card fits a 1366×650 window.
 
+The auth card fits the window by spacing alone. From 640px wide it is centred between equal gaps (`--auth-gap`), never offset, and the mascot rises no further than that gap. Two height steps shrink the `--auth-*` spacing and heading sizes set on `.auth-shell`: compact at 860px tall and below, tight at 700px and below; phones under 640px wide have one step at 780px. Register and any form with the Google button are taller and tighten from 1010px. Controls keep their size (44px or more) and labels and links stay 14px in every step. Content taller than the window scrolls the page: no inner scroller, no clipping, no `zoom` or scale. Sign-in without the Google button fits without scrolling at 1280×585 and 375×667.
+
 | token               | value     | use                                                                |
 | ------------------- | --------- | ------------------------------------------------------------------ |
 | `auth-ocean`        | `#0b57a6` | banner base; `auth-on-ocean` text 7.17:1                           |
