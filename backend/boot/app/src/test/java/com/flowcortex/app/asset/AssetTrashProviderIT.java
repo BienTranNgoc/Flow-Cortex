@@ -415,6 +415,77 @@ class AssetTrashProviderIT extends AbstractWorkflowHttpIT {
         verify(media, after(500).never()).releaseRunInput(any(), any());
     }
 
+    @Test
+    void purgeOfADirectUploadExpiresItsStoredFileAndFreesItsStorage() {
+        String key = "drive/" + owner.space() + "/" + UUID.randomUUID();
+        putObject(key);
+        UUID asset = trashedUpload(owner, "Báo giá", key);
+        record(owner, asset, "Báo giá");
+        assertThat(uploadedBytes(owner)).isEqualTo(1000L);
+
+        ResponseEntity<BulkView> response = post(TRASH + "/purge", owner, List.of(ref(asset)), BulkView.class);
+
+        assertThat(response.getBody().succeeded()).containsExactly(ref(asset));
+        assertThat(uploadedBytes(owner)).isZero();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(retention(key))
+                .isEqualTo("drive-pending"));
+        verify(media, after(500).never()).releaseRunInput(any(), any());
+    }
+
+    @Test
+    void restoreOfADirectUploadKeepsItsFile() {
+        UUID asset = trashedUpload(owner, "Báo giá", "drive/" + owner.space() + "/" + UUID.randomUUID());
+        record(owner, asset, "Báo giá");
+
+        post(TRASH + "/restore", owner, List.of(ref(asset)), BulkView.class);
+
+        assertThat(library(owner).items()).extracting(AssetItemView::id).containsExactly(asset);
+        verify(media, after(500).never()).releaseLibraryFile(any(), any());
+    }
+
+    @Test
+    void releaseOfADirectUploadRetriesWhenTheStoreFails() {
+        String key = "drive/" + owner.space() + "/" + UUID.randomUUID();
+        UUID asset = trashedUpload(owner, "Báo giá", key);
+        record(owner, asset, "Báo giá");
+        doThrow(new MediaStoreUnavailableException("down", new RuntimeException("boom")))
+                .doNothing().when(media).releaseLibraryFile(any(), any());
+
+        post(TRASH + "/purge", owner, List.of(ref(asset)), BulkView.class);
+
+        verify(media, timeout(10_000).times(1)).releaseLibraryFile(eq(MEDIA_BUCKET), eq(key));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(incompleteReleases()).isOne());
+
+        failedPublications.resubmit(ResubmissionOptions.defaults()
+                .withFilter(publication -> publication.getEvent() instanceof AssetFileReleaseRequested));
+
+        verify(media, timeout(10_000).times(2)).releaseLibraryFile(eq(MEDIA_BUCKET), eq(key));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(incompleteReleases()).isZero());
+    }
+
+    private UUID trashedUpload(Member member, String title, String objectKey) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO space_asset (id, space_id, owner_id, media_asset_id, source, kind, title, "
+                + "title_base, title_version, bucket, object_key, mime_type, bytes, created_at, deleted_at, "
+                + "deleted_by) VALUES (?, ?, ?, ?, 'library', 'document', ?, ?, 1, ?, ?, 'application/pdf', 1000, "
+                + "now(), now(), ?)", id, member.space(), member.id(), UUID.randomUUID(), title, title, MEDIA_BUCKET,
+                objectKey, member.id());
+        return id;
+    }
+
+    private long uploadedBytes(Member member) {
+        return jdbc.queryForObject("SELECT COALESCE(sum(bytes), 0) FROM space_asset WHERE space_id = ? "
+                + "AND source = 'library'", Long.class, member.space());
+    }
+
+    private String retention(String key) {
+        try (S3Client store = objectStore()) {
+            return store.getObjectTagging(o -> o.bucket(MEDIA_BUCKET).key(key)).tagSet().stream()
+                    .filter(tag -> "flowcortex-retention".equals(tag.key())).map(tag -> tag.value()).findFirst()
+                    .orElse(null);
+        }
+    }
+
     private Member member(String prefix) {
         UserView user = newUser(prefix);
         owners.add(user.id());

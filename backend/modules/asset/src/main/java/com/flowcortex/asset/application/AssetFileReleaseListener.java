@@ -7,8 +7,9 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Hands a purged upload asset's copy back to the run-input retention after the purge commits. An object store
- * failure escapes, so the publication stays incomplete and the registry resubmits it.
+ * After a purge commits, hands a run input's copy back to the run-input retention and marks a direct upload's
+ * file, the one under {@code drive/}, pending. An object store failure escapes, so the publication stays
+ * incomplete and the registry resubmits it.
  */
 @Component
 class AssetFileReleaseListener {
@@ -24,9 +25,13 @@ class AssetFileReleaseListener {
     @ApplicationModuleListener
     void on(AssetFileReleaseRequested event) {
         try {
-            media.releaseRunInput(event.bucket(), event.objectKey());
+            if (event.objectKey().startsWith("drive/")) {
+                media.releaseLibraryFile(event.bucket(), event.objectKey());
+            } else {
+                media.releaseRunInput(event.bucket(), event.objectKey());
+            }
         } catch (IllegalArgumentException rejected) {
-            // A key that is not a run-input copy never becomes one on a retry, so the publication completes.
+            // A key of neither shape never becomes one on a retry, so the publication completes.
             LOG.warn("asset.fileRelease outcome=rejected assetId={}", event.assetId());
             return;
         }
