@@ -26,6 +26,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    // nwsapi (jsdom's selector engine) caches 1000 selectors. A page whose stylesheets hold more
+    // recompiles them on every getByRole, about 6 times slower, and whole-form tests pass 5 s on CI.
+    testTimeout: 15_000,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
