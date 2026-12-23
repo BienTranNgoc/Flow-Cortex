@@ -10,6 +10,10 @@ import { StatusBlock } from '../../app/StatusBlock';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { formatCredits } from '../credits/formatCredits';
+import {
+  isBuiltinCvWorkflowName,
+  normalizeBuiltinCvWorkflowName,
+} from '../dashboard/cvCheckCardFilter';
 import { DeleteRunDialog } from './DeleteRunDialog';
 import { downloadRunsCsv } from './downloadRunsCsv';
 import { RenameRunDialog } from './RenameRunDialog';
@@ -346,7 +350,7 @@ export function RunHistoryPage() {
             {selectedMissing && <option value={filters.workflowId}>{filters.workflowId}</option>}
             {workflows.map((workflow) => (
               <option key={workflow.id} value={workflow.id}>
-                {workflow.name}
+                {normalizeBuiltinCvWorkflowName(workflow.name)}
               </option>
             ))}
           </select>
@@ -427,6 +431,10 @@ export function RunHistoryPage() {
               <tbody>
                 {page.items.map((run) => {
                   const name = runName(run);
+                  // shortcut: a CV check is told by the title it is recorded with, which a run of a
+                  // copied workflow lacks until it is renamed; exact once the row carries a kind.
+                  const isCvRun =
+                    isBuiltinCvWorkflowName(run.workflowName) && Boolean(run.title?.trim());
                   return (
                     <tr key={run.id} className="run-row" role="row">
                       <td className="run-row__favorite">
@@ -449,15 +457,21 @@ export function RunHistoryPage() {
                       </td>
                       <td className="run-row__main">
                         <div className="run-row__titles">
-                          <Link
-                            to={`/runs/${run.id}`}
-                            className="run-row__name"
-                            aria-label={t('runHistory.row.open', { name })}
-                          >
-                            {name}
-                          </Link>
+                          {isCvRun ? (
+                            <span className="run-row__name">{name}</span>
+                          ) : (
+                            <Link
+                              to={`/runs/${run.id}`}
+                              className="run-row__name"
+                              aria-label={t('runHistory.row.open', { name })}
+                            >
+                              {name}
+                            </Link>
+                          )}
                           {run.title?.trim() && (
-                            <span className="run-row__workflow">{run.workflowName}</span>
+                            <span className="run-row__workflow">
+                              {normalizeBuiltinCvWorkflowName(run.workflowName)}
+                            </span>
                           )}
                         </div>
                         <RunResultSummary result={resultsByRun.get(run.id)} />

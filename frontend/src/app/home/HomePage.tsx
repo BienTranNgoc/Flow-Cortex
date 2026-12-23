@@ -8,6 +8,7 @@ import { useMeQuery } from '../../features/auth/useAuth';
 import { formatCredits } from '../../features/credits/formatCredits';
 import { WorkflowIcon } from '../../features/dashboard/WorkflowIcon';
 import { iconForWorkflow } from '../../features/dashboard/workflowIconKey';
+import { isBuiltinCvCheckWorkflow } from '../../features/dashboard/cvCheckCardFilter';
 import { metaFor } from '../../features/dashboard/workflowMeta';
 import { formatStart, runName } from '../../features/runHistory/runDisplay';
 import { useRunTrayQuery } from '../../features/runHistory/useRunHistory';
@@ -111,10 +112,14 @@ function toCardItem(
       ? `~${formatCredits(workflow.estimatedCredits, locale)}`
       : t('dashboard.card.steps', { count: steps, n: formatNumber(steps, locale) });
 
+  const isBuiltinCv = isBuiltinCvCheckWorkflow(workflow);
+
   return {
     key: workflow.id ?? workflow.name ?? 'workflow',
-    to: workflow.id ? `/workflows/${workflow.id}` : '/workflows',
-    title: workflow.name ?? t('dashboard.card.untitled'),
+    to: isBuiltinCv ? '/check-cv' : workflow.id ? `/workflows/${workflow.id}` : '/workflows',
+    title: isBuiltinCv
+      ? t('cvCheck.card.title', 'CV Checker')
+      : (workflow.name ?? t('dashboard.card.untitled')),
     description: meta.description,
     categoryLabel: t(`dashboard.filter.${meta.category}`),
     metaLabel,
@@ -193,7 +198,9 @@ export function HomePage() {
         .map((w) => toCardItem(w, t, locale));
     }
 
-    const mapped = workflows.map((w) => toCardItem(w, t, locale));
+    const mapped = workflows
+      .filter((w) => !isBuiltinCvCheckWorkflow(w))
+      .map((w) => toCardItem(w, t, locale));
     const prioritized = [...mapped].sort((a, b) => Number(b.featured) - Number(a.featured));
     return [cvCheckCard, ...prioritized].slice(0, MAX_HOME_CARDS);
   }, [activeTab, workflows, activeRuns, recentTrayRuns, cvCheckCard, t, locale]);
