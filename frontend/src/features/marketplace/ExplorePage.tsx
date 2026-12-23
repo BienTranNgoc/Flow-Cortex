@@ -18,6 +18,7 @@ import { isDemoWorkflow } from '../dashboard/workflowMeta';
 import { formatNumber } from '../../lib/format';
 import { activeLocale } from '../../lib/i18n';
 import { useShowcases } from '../workflow/showcase/useShowcase';
+import { isJobChosen, jobFilters } from './exploreJobs';
 import {
   EXPLORE_SORTS,
   MAX_SEARCH_LENGTH,
@@ -32,7 +33,6 @@ import {
 } from './exploreSearchParams';
 import { MarketplaceCard } from './MarketplaceCard';
 import { PagedCards, type CardsViewMode } from './PagedCards';
-import { stepTypeLabelKey } from './stepTypeLabels';
 import {
   useMarketplaceBrowse,
   useMarketplaceFacets,
@@ -46,6 +46,8 @@ import './MarketplaceGrid.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const EXPLORE_VIEW_KEY = 'nodi.explore.viewMode';
+/** Fewer cards than this leave most of the row empty. */
+const MIN_RECOMMENDED = 3;
 const TABS: readonly ExploreTab[] = ['discover', 'saved'];
 
 function readExploreViewMode(): CardsViewMode {
@@ -108,58 +110,34 @@ function SearchField({
   );
 }
 
-const HIDDEN_EXPLORE_STEP_TYPES: ReadonlySet<string> = new Set(['echo', 'fail']);
-
-function StepTypeChips({ state, update }: Readonly<{ state: ExploreState; update: Update }>) {
+function JobChips({ state, update }: Readonly<{ state: ExploreState; update: Update }>) {
   const { t } = useTranslation();
   const facets = useMarketplaceFacets();
-  const chips = useMemo(() => {
-    const listed = (facets.data?.stepTypes ?? []).filter(
-      ({ type }) => Boolean(stepTypeLabelKey(type)) && !HIDDEN_EXPLORE_STEP_TYPES.has(type),
-    );
-    const missing = state.types
-      .filter(
-        (type) =>
-          Boolean(stepTypeLabelKey(type)) &&
-          !HIDDEN_EXPLORE_STEP_TYPES.has(type) &&
-          !listed.some((facet) => facet.type === type),
-      )
-      .map((type) => ({ type, count: undefined as number | undefined }));
-    return [...listed.map(({ type, count }) => ({ type, count })), ...missing];
-  }, [facets.data, state.types]);
+  const jobs = useMemo(
+    () => jobFilters((facets.data?.stepTypes ?? []).map(({ type }) => type)),
+    [facets.data],
+  );
 
-  if (chips.length === 0) return null;
-  const toggle = (type: string) =>
-    update({
-      types: state.types.includes(type)
-        ? state.types.filter((chosen) => chosen !== type)
-        : [...state.types, type],
-    });
+  if (jobs.length === 0 && state.types.length === 0) return null;
+  const chip = (label: string, pressed: boolean, types: readonly string[]) => (
+    <button
+      key={label}
+      type="button"
+      className={`mp-chip${pressed ? ' is-pressed' : ''}`}
+      aria-pressed={pressed}
+      onClick={() => update({ types })}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <fieldset className="mp-chips">
       <legend className="visually-hidden">{t('workflow.marketplace.filters.legend')}</legend>
-      {chips.map(({ type, count }) => {
-        const key = stepTypeLabelKey(type);
-        const label = key ? t(key) : type;
-        const pressed = state.types.includes(type);
-        return (
-          <button
-            key={type}
-            type="button"
-            className={`mp-chip${pressed ? ' is-pressed' : ''}`}
-            aria-pressed={pressed}
-            onClick={() => toggle(type)}
-          >
-            {count === undefined
-              ? label
-              : t('workflow.marketplace.filters.chip', {
-                  label,
-                  count: formatNumber(count, activeLocale()),
-                })}
-          </button>
-        );
-      })}
+      {chip(t('workflow.marketplace.filters.all'), state.types.length === 0, [])}
+      {jobs.map(({ job, types }) =>
+        chip(t(`workflow.marketplace.filters.${job}`), isJobChosen(job, state.types), types),
+      )}
     </fieldset>
   );
 }
@@ -216,7 +194,9 @@ function DiscoverPanel({
   const { t } = useTranslation();
   const filtered = hasFilters(state);
   const results = useMarketplaceBrowse({ q: state.q, types: state.types, sort: state.sort });
-  const recommended = useRecommended(3, !filtered);
+  // Asks for spares: the demo workflows it leaves out must not empty the row.
+  const recommended = useRecommended(2 * MIN_RECOMMENDED, !filtered);
+  const recommendedItems = (recommended.data ?? []).filter(isListed).slice(0, MIN_RECOMMENDED);
   const showcases = useShowcases(
     (results.data?.items ?? []).filter(isListed).map((item) => item.workflow.id),
   );
@@ -242,13 +222,13 @@ function DiscoverPanel({
           </select>
         </label>
       </div>
-      <StepTypeChips state={state} update={update} />
+      <JobChips state={state} update={update} />
 
-      {!filtered && (
+      {!filtered && recommendedItems.length >= MIN_RECOMMENDED && (
         <Row
           id="mp-row-recommended"
           title={t('workflow.marketplace.rows.recommended')}
-          items={recommended.data ?? []}
+          items={recommendedItems}
         />
       )}
 
