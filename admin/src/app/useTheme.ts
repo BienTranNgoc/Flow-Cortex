@@ -4,7 +4,7 @@ export type { Theme } from '@flow-cortex/ui-kit';
 
 const { initTheme, useTheme } = createUseTheme({
   storageKey: 'flow-cortex:admin:theme',
-  systemDefault: 'dark',
+  systemDefault: 'light',
 });
 
 export { initTheme, useTheme };

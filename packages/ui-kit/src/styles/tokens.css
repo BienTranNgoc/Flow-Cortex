@@ -1,0 +1,280 @@
+/* Shared design tokens for Member and Admin SPAs. Light is default on :root;
+   dark is opt-in via :root[data-theme='dark']. Raw colour and shadow values
+   live here only. */
+
+:root {
+  color-scheme: light;
+
+  /* Surface */
+  --paper: #f7f8fa;
+  --paper-2: #ffffff;
+  --paper-3: #eef1f5;
+  --bg: var(--paper);
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #eef1f5;
+  --input-bg: #ffffff;
+  --chrome-hover: #eef1f5;
+  --chrome-active: var(--primary-soft);
+  --chrome-border: #e6e9ed;
+  --border-subtle: #e6e9ed;
+
+  /* Text */
+  --ink: #0c1620;
+  --ink-2: #1c2530;
+  --ink-3: #2b3641;
+  --ink-4: #4a5762;
+  --ink-5: #596672;
+  --nav-ink: #2b3641;
+
+  /* Border */
+  --line: #98a3ad;
+  --line-2: #76838f;
+  --line-3: #b6c0cb;
+  --line-soft: #c4ccd5;
+  --card-border: #98a3ad;
+  --input-border: #5a6b78;
+  --input-border-hover: #3a4a5b;
+  --edge: #5a6b78;
+
+  /* Brand */
+  --primary: #066058;
+  --primary-foreground: #ffffff;
+  --primary-hover: #054842;
+  --primary-ink: #066058;
+  --accent: var(--primary);
+  --primary-soft: #cfeae6;
+  --teal: #066058;
+  --teal-bright: #054842;
+  --teal-deep: #04332f;
+
+  /* Workflow category tones */
+  --tone-blue-text: #1d4ed8;
+  --tone-blue-bg: #e6efff;
+  --tone-cyan-text: #0b6f7a;
+  --tone-cyan-bg: #dff7fb;
+  --tone-violet-text: #4f3bd6;
+  --tone-violet-bg: #ece6ff;
+  --tone-amber-text: #92580a;
+  --tone-amber-bg: #fff3dd;
+  --tone-green-bg: #d6f3df;
+  --tone-rose-text: #b8264b;
+  --tone-rose-bg: #fde0e6;
+
+  /* Status */
+  --red: #b8264b;
+  --red-soft: #fde0e6;
+  --red-strong: #d12d57;
+  --red-light: #b8264b;
+  --warning: #92580a;
+  --warning-soft: #fff3dd;
+  --green: #0a6b3e;
+  --green-soft: #cdebd6;
+  --green-bright: #0a6b3e;
+  --green-vivid: #0a6b3e;
+  --blue: #1d4ed8;
+  --blue-soft: #dbeafe;
+
+  /* Form controls */
+  --input-text: var(--ink);
+  --input-placeholder: var(--ink-3);
+
+  /* Shadows */
+  --shadow-color: #0c1620;
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 6%, transparent);
+  --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 8%, transparent);
+  --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 12%, transparent);
+  --focus-ring: 0 0 0 2px var(--primary);
+  --shadow-ring-soft: 0 0 0 3px var(--primary-soft);
+
+  /* Shape, spacing, size and layout */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+  --radius-pill: var(--radius-full);
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --target-min: 44px;
+  --control-h: 2.25rem;
+  --hit-min: 2.75rem;
+  --topbar-h: 54px;
+  --sidebar-w: 260px;
+  --run-thumb-size: 1.75rem;
+  --support-launcher-clearance: 88px;
+
+  /* Z-index stacking scale */
+  --z-sticky: 100;
+  --z-header: 300;
+  --z-launcher: 400;
+  --z-sidebar: 450;
+  --z-drawer: 550;
+  --z-modal: 600;
+  --z-popover: 700;
+  --z-toast: 800;
+  --z-skip-link: 900;
+
+  /* Nodi mascot art */
+  --nodi-body: #35e5e0;
+  --nodi-ink: #061016;
+  --nodi-cheek: #5174ff;
+  --nodi-blush: #ff8fa3;
+  --nodi-eye: #ffffff;
+  --nodi-port: #0b6a80;
+  --nodi-headset: #ff7a59;
+  --nodi-earcup: #ffb46b;
+
+  /* Motion */
+  --dur-quick: 120ms;
+  --dur-standard: 220ms;
+  --dur-slow: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Navigation, cards and pills */
+  --nav-active-bg: color-mix(in srgb, var(--primary) 18%, transparent);
+  --nav-active-fg: var(--teal-deep);
+  --nav-inactive-fg: var(--ink-3);
+
+  --card-surface: #ffffff;
+  --card-surface-2: #f7f8fa;
+  --card-edge: #e6e9ed;
+  --card-edge-strong: color-mix(in srgb, var(--primary) 55%, transparent);
+
+  --pill-warning-fg: var(--warning);
+  --pill-warning-bg: var(--warning-soft);
+  --pill-error-fg: var(--red);
+  --pill-error-bg: var(--red-soft);
+
+  --connector: color-mix(in srgb, var(--ink-5) 50%, transparent);
+
+  /* Series colours of a result chart, and the ink of a number drawn on them. */
+  --chart-1: #1d4ed8;
+  --chart-2: #b45309;
+  --chart-3: #166534;
+  --chart-4: #7c3aed;
+  --chart-5: #0e7490;
+  --chart-6: #be123c;
+  --chart-on: #ffffff;
+
+  /* Typography */
+  --font-sans: 'Google Sans Flex Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 0.9375rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 1.75rem;
+  --text-body: var(--fs-md);
+  --text-section: var(--fs-lg);
+  --text-card-title: 1rem;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #0e1419;
+  --paper-2: #161d24;
+  --paper-3: #1d2630;
+  --btn-bg: #161d24;
+  --btn-bg-hover: #1d2630;
+  --input-bg: #0e1419;
+  --chrome-hover: #1d2630;
+  --chrome-active: #0b2a2c;
+  --chrome-border: #25303c;
+  --border-subtle: #25303c;
+
+  --ink: #e8f1f2;
+  --ink-2: #c8d4dc;
+  --ink-3: #b6c4ce;
+  --ink-4: #9aaab6;
+  --ink-5: #8a9cab;
+  --nav-ink: #a3b2c7;
+
+  --line: #25303c;
+  --line-2: #344352;
+  --line-3: #2d3b49;
+  --line-soft: #1d2732;
+  --card-border: #25303c;
+  --input-border: #687886;
+  --input-border-hover: #81919e;
+  --edge: var(--input-border);
+
+  --primary: #35e5e0;
+  --primary-foreground: #061016;
+  --primary-hover: #5ef0e0;
+  --primary-ink: #5ef0e0;
+  --accent: var(--primary);
+  --primary-soft: #0b2a2c;
+  --teal: #00e5db;
+  --teal-bright: #5ef0e0;
+  --teal-deep: #00d4ce;
+
+  --tone-blue-text: #9fc4ff;
+  --tone-blue-bg: #0a1a2c;
+  --tone-cyan-text: #7fe1f5;
+  --tone-cyan-bg: #062028;
+  --tone-violet-text: #c0b0ff;
+  --tone-violet-bg: #16102a;
+  --tone-amber-text: #ffcd6b;
+  --tone-amber-bg: #2a200a;
+  --tone-green-bg: #0a2618;
+  --tone-rose-text: #ff9bb0;
+  --tone-rose-bg: #2a0e16;
+
+  --red: #ff9a9a;
+  --red-soft: #3b1518;
+  --red-strong: #ff7a7a;
+  --red-light: #ffb8b8;
+  --warning: #ffd766;
+  --warning-soft: #3a2f0b;
+  --green: #7ee2a8;
+  --green-soft: #0f3320;
+  --green-bright: #69f0a8;
+  --green-vivid: #4ade80;
+  --blue: #93c5fd;
+  --blue-soft: #172c49;
+
+  --input-text: var(--ink);
+  --input-placeholder: var(--ink-3);
+
+  --shadow-color: #000000;
+  --shadow-sm: 0 1px 2px color-mix(in srgb, var(--shadow-color) 40%, transparent);
+  --shadow: 0 8px 24px color-mix(in srgb, var(--shadow-color) 45%, transparent);
+  --shadow-lg: 0 20px 40px color-mix(in srgb, var(--shadow-color) 55%, transparent);
+
+  --nav-active-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --nav-active-fg: var(--ink);
+  --nav-inactive-fg: var(--ink-3);
+
+  --card-surface: #161d24;
+  --card-surface-2: #1d2630;
+  --card-edge: #25303c;
+  --card-edge-strong: color-mix(in srgb, var(--primary) 40%, transparent);
+
+  --pill-warning-fg: var(--warning);
+  --pill-warning-bg: var(--warning-soft);
+  --pill-error-fg: var(--red);
+  --pill-error-bg: var(--red-soft);
+
+  --connector: color-mix(in srgb, var(--ink-5) 35%, transparent);
+
+  --chart-1: #60a5fa;
+  --chart-2: #f59e0b;
+  --chart-3: #4ade80;
+  --chart-4: #c084fc;
+  --chart-5: #22d3ee;
+  --chart-6: #fb7185;
+  --chart-on: #061016;
+}
+
+@media (any-pointer: coarse), (max-width: 1023px) {
+  :root {
+    --control-h: var(--hit-min);
+  }
+}
