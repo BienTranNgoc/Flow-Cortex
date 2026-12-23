@@ -105,6 +105,9 @@ npx playwright test tests/ui-smoke.spec.ts
 npx playwright test tests/full-ui-audit.spec.ts
 npx playwright test tests/cv-check-jd-pdf.spec.ts
 
+# Smoke test Production: bị bỏ qua nếu không khai báo PROD_BASE_URL
+PROD_BASE_URL="https://<production-host>" PROD_PASSWORD="<member-password>" npx playwright test tests/prod-smoke.spec.ts
+
 # Mở báo cáo HTML sau khi chạy
 npm run report
 ```
