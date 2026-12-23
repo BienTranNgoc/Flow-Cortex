@@ -45,6 +45,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
@@ -549,7 +550,7 @@ class MediaContractSchemaTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"duration_exceeded", "no_audio_stream", "separation_failed", "no_beats_detected",
-            "compose_failed", "too_many_segments_dropped"})
+            "compose_failed", "too_many_segments_dropped", "no_speech_detected", "voice_alignment_failed"})
     void dubErrorCodesConformToTheResultSchema(String code) {
         MediaError.Code parsed = Arrays.stream(MediaError.Code.values())
                 .filter(c -> c.value().equals(code)).findFirst().orElseThrow();
@@ -559,15 +560,16 @@ class MediaContractSchemaTest {
         assertThat(errors(resultSchema, failed)).isEmpty();
     }
 
-    @Test
-    void separateAudioCapabilityConformsToTheJobSchema() {
+    @ParameterizedTest
+    @EnumSource(value = MediaCapability.class, names = {"SEPARATE_AUDIO", "TRANSCRIBE", "COMPOSE_SALES_DUB"})
+    void audioLaneCapabilitiesConformToTheJobSchema(MediaCapability capability) {
         MediaJob source = job();
-        MediaJob separate = new MediaJob(source.schemaVersion(), source.jobId(), source.runId(),
-                source.correlationId(), source.stepOrder(), MediaCapability.SEPARATE_AUDIO,
+        MediaJob audio = new MediaJob(source.schemaVersion(), source.jobId(), source.runId(),
+                source.correlationId(), source.stepOrder(), capability,
                 source.inputs(), source.params(), source.outputPrefix(), source.attempt(),
                 source.maxRuntimeSeconds(), source.maxInputBytes(), source.issuedAt());
 
-        assertThat(errors(jobSchema, separate)).isEmpty();
+        assertThat(errors(jobSchema, audio)).isEmpty();
     }
 
     @Test

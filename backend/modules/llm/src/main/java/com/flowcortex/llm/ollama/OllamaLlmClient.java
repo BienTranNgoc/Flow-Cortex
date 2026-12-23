@@ -5,6 +5,7 @@ import static com.flowcortex.llm.ollama.OllamaModelPort.outcome;
 import static com.flowcortex.llm.ollama.OllamaModelPort.parse;
 import static com.flowcortex.llm.ollama.OllamaModelPort.statusKind;
 import static com.flowcortex.llm.ollama.OllamaModelPort.text;
+import static com.flowcortex.llm.ollama.OllamaModelPort.withoutThinking;
 
 import com.flowcortex.llm.api.LlmClient;
 import com.flowcortex.llm.api.LlmJsonRequest;
@@ -106,6 +107,10 @@ public final class OllamaLlmClient implements LlmClient {
             telemetry.record(SLOT, model, 1, "config_error", 0, 0, " reason=missing_base_url");
             return failed(Kind.REJECTED, "config_error", 0, "");
         }
+        if (!OllamaWindow.fits(body, properties.contextLength())) {
+            telemetry.record(SLOT, model, 1, OllamaModelPort.PROMPT_TOO_LONG, 0, 0, "");
+            return failed(Kind.REJECTED, OllamaModelPort.PROMPT_TOO_LONG, 0, "");
+        }
         byte[] bytes = JSON.writeValueAsBytes(body);
         Observation observation = telemetry.start(SLOT, model, 1);
         long started = System.nanoTime();
@@ -175,6 +180,7 @@ public final class OllamaLlmClient implements LlmClient {
         messages.addObject().put("role", "user").put("content", userText);
         body.put("temperature", temperature);
         body.put("max_completion_tokens", maxOutputTokens);
+        withoutThinking(body);
         return body;
     }
 

@@ -42,6 +42,10 @@ class TurnSweeperIT extends ChatItSupport {
         assertThat(memberCount(owner)).isEqualTo(4);
         assertThat(globalCount()).isEqualTo(39);
         assertThat(events.updatesOf(message)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForMap("SELECT * FROM chat_turn_usage WHERE turn_id = ?", message))
+                .containsEntry("member_id", owner).containsEntry("outcome", "failed")
+                .containsEntry("error_code", "timeout").containsEntry("usage_state", "unknown")
+                .containsEntry("input_tokens", null).containsEntry("cost_credits", null);
     }
 
     @Test

@@ -236,6 +236,30 @@ class TelegramConnectorServiceTest {
     }
 
     @Test
+    void sendUploadsAFileGivenAsBytesInsteadOfAnAddress() {
+        when(access.use(member, "telegram", true)).thenReturn(granted(metadata("b", 1L, 42L, List.of()), TOKEN));
+        when(api.upload(any(), any(), any(), any(), any()))
+                .thenReturn(new Reply(true, 0, null, null, Map.of("message_id", 9)));
+        TelegramMedia sheet = TelegramMedia.ofUpload(Kind.DOCUMENT, "a.xlsx", "application/x", new byte[] {1});
+
+        TelegramDelivery sent = service.send(member, new TelegramMessage(null, "Report", sheet, null));
+
+        verify(api).upload(TOKEN, "sendDocument", Map.of("chat_id", 42L, "caption", "Report", "parse_mode", "HTML"),
+                "document", sheet.upload());
+        assertThat(sent.providerMessageId()).isEqualTo(9L);
+    }
+
+    @Test
+    void readinessNeedsADefaultChatAndCallsNobody() {
+        when(access.use(member, "telegram", true)).thenReturn(granted(metadata("b", 1L, null, List.of()), TOKEN));
+
+        assertThatThrownBy(() -> service.requireReady(member)).isInstanceOfSatisfying(ConnectorException.class,
+                ex -> assertThat(ex.detail().code()).isEqualTo("connector.telegram.noChat"));
+
+        org.mockito.Mockito.verifyNoInteractions(api);
+    }
+
+    @Test
     void sendHandlesInvalidMediaKindRefusalAndMissingMessageId() {
         when(access.use(member, "telegram", true)).thenReturn(granted(metadata("b", 1L, 42L, List.of()), TOKEN));
 

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.flowcortex.media.api.MediaJobs;
 import com.flowcortex.workflow.api.RunStartGuard;
+import com.flowcortex.workflow.application.ServedDefinitions.ServedSteps;
 import com.flowcortex.workflow.domain.Workflow;
 import com.flowcortex.workflow.domain.WorkflowStep;
 import com.flowcortex.workflow.infrastructure.WorkflowRepository;
@@ -27,8 +28,9 @@ class RunStartPreflightClipModeTest {
     RunStartPreflightClipModeTest() {
         RunStartGuard probe = (ownerId, workflowId, steps, context) -> seen.add(ClipClaimMode.current());
         ServedDefinitions served = mock(ServedDefinitions.class);
-        when(served.stepsFor(workflow, OWNER)).thenReturn(List.of(
-                new WorkflowStep(UUID.randomUUID(), UUID.randomUUID(), (short) 1, "Echo", "echo", null)));
+        when(served.served(workflow, OWNER)).thenReturn(new ServedSteps(List.of(
+                new WorkflowStep(UUID.randomUUID(), UUID.randomUUID(), (short) 1, "Echo", "echo", null)), null,
+                List.of()));
         preflight = new RunStartPreflight(mock(WorkflowRepository.class), served,
                 new StepExecutorRegistry(mock(MediaJobs.class), Clock.systemUTC()), mock(MediaJobs.class),
                 new RunStartGuards(List.of(probe)), true);
@@ -42,7 +44,7 @@ class RunStartPreflightClipModeTest {
 
     @Test
     void aRunStartClaims() {
-        preflight.checkSteps(OWNER, workflow, false);
+        preflight.checkSteps(OWNER, workflow, preflight.served(OWNER, workflow), false);
         assertThat(seen).containsExactly(ClipClaimMode.CLAIM);
     }
 }

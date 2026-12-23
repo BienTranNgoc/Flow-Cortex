@@ -22,7 +22,9 @@ public enum MediaCapability {
     GRADE_MATCH("grade_match"),
     CONCAT_VIDEO("concat_video"),
     CAPTION_BURN("caption_burn"),
-    CLEAN_OVERLAY("clean_overlay");
+    CLEAN_OVERLAY("clean_overlay"),
+    TRANSCRIBE("transcribe"),
+    COMPOSE_SALES_DUB("compose_sales_dub");
 
     private final String value;
 

@@ -1,0 +1,24 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Thành viên|
+start
+:Mở trang workflow;
+|Máy chủ|
+if (Workflow có biểu mẫu?) then (Không)
+  |Thành viên|
+  :Nhập một văn bản hoặc một tệp như trước;
+  stop
+else (Có)
+endif
+|Thành viên|
+repeat
+  :Điền các trường và bấm chạy;
+  |Máy chủ|
+  :Đọc biểu mẫu đang phát hành,\nđặt mặc định cho trường không gửi,\nkiểm tra từng câu trả lời;
+  backward:Hiện lý do tại từng trường;
+repeat while (Có câu trả lời sai?) is (Có) not (Không)
+:Tạo lượt chạy, lưu câu trả lời theo khóa;
+:Mỗi bước đọc {input:khóa},\nbước trước hoặc toàn bộ câu trả lời;
+stop
+@enduml

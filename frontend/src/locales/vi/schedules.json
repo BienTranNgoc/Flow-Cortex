@@ -12,6 +12,7 @@
     "workflowIncomplete": "Đã tạm dừng: quy trình chưa hoàn chỉnh. Hãy hoàn thiện rồi tiếp tục.",
     "textInputOnly": "Đã tạm dừng: quy trình giờ bắt đầu từ một tệp tải lên mà lịch không thể cung cấp.",
     "connectorNotOwned": "Đã tạm dừng: quy trình dùng một kết nối của thành viên khác.",
+    "deliveryNotReady": "Đã tạm dừng: có bước gửi tin qua một kênh đang tắt hoặc chưa thiết lập. Hãy kiểm tra rồi tiếp tục.",
     "ruleInvalid": "Đã tạm dừng: không đọc được quy tắc thời gian. Hãy lưu lại lịch.",
     "unknown": "Lịch này đã bị hệ thống tạm dừng."
   },

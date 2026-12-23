@@ -15,6 +15,10 @@ public record TrashItemView(
         @Schema(requiredMode = RequiredMode.REQUIRED) String name,
         @Schema(requiredMode = RequiredMode.REQUIRED, description = "Where the item lived before it was deleted") String location,
         @Schema(requiredMode = RequiredMode.REQUIRED) Instant deletedAt,
+        @Schema(requiredMode = RequiredMode.REQUIRED, allowableValues = {"member", "staff"},
+                description = "Whether the member or someone of the staff deleted it") String deletedBy,
+        @Schema(nullable = true, description = "The member's own display name; null when staff deleted it")
+        String deletedByName,
         @Schema(requiredMode = RequiredMode.REQUIRED, description = "When the sweep deletes the item for good") Instant expiresAt,
         @Schema(requiredMode = RequiredMode.REQUIRED, description = "Whole days to expiresAt, rounded up, never below 0",
                 minimum = "0") int remainingDays) {

@@ -169,6 +169,53 @@ describe('Retry run', () => {
     expect(bodies).toEqual([undefined, { acknowledgeCost: true }]);
   });
 
+  it('says a message was already sent and sends it again only after the member confirms', async () => {
+    const refusals = [
+      { status: 402, body: { status: 402, code: 'INSUFFICIENT_CREDITS', balance: 5, required: 10, shortfall: 5 } },
+      {
+        status: 422,
+        body: { status: 422, code: 'DELIVERY_REPEAT_UNCONFIRMED', detail: 'Step 3 already sent its message.' },
+      },
+    ];
+    const calls = stubApi({
+      [RETRY]: () => refusals.shift() ?? { status: 200, body: run('running', STEPS, 'r2') },
+      'GET /api/v1/credits/balance': { status: 200, body: { balance: 5, granted: 5 } },
+    });
+    renderControl();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Retry run' }));
+    await user.click(await screen.findByRole('button', { name: 'Run anyway' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Step 3 already sent its message.');
+    await user.click(screen.getByRole('button', { name: 'Send it again' }));
+
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/runs/r2'));
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+      undefined,
+      { acknowledgeCost: true },
+      { acknowledgeCost: true, acknowledgeRepeat: true },
+    ]);
+  });
+
+  it('drops the question when another start step is chosen', async () => {
+    stubApi({
+      [RETRY]: {
+        status: 422,
+        body: { status: 422, code: 'DELIVERY_REPEAT_UNCONFIRMED', detail: 'Step 3 already sent its message.' },
+      },
+    });
+    renderControl();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Retry run' }));
+    await screen.findByRole('button', { name: 'Send it again' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'From step' }), '1');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Send it again' })).not.toBeInTheDocument(),
+    );
+  });
+
   it('shows WORKFLOW_RETRY_FROM_INVALID under the select', async () => {
     stubApi({
       [RETRY]: {

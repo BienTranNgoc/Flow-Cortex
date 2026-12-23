@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.flowcortex.user.api.UserView;
 import com.flowcortex.workflow.api.NewWorkflowStep;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,6 +48,25 @@ class WorkflowShareEndpointsIT extends AbstractWorkflowHttpIT {
         }
         assertThat(call(HttpMethod.GET, "/api/v1/workflows/by-key/" + key, "not-a-token", null).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void aVisitorReadsTheOwnersUsernameOrANeutralWordInsteadOfPartOfTheEmail() {
+        UserView owner = newUser("share-named-owner");
+        UUID workflowId = newWorkflow(owner.id(), false, new NewWorkflowStep("only", "echo", null)).id();
+        String path = "/api/v1/workflows/by-key/" + makeUnlisted(workflowId, loginAs(owner));
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", owner.name());
+
+        jdbc.update("UPDATE app_user SET name = split_part(email, '@', 1) WHERE id = ?", owner.id());
+        HttpHeaders vietnamese = new HttpHeaders();
+        vietnamese.set(HttpHeaders.ACCEPT_LANGUAGE, "vi");
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", "A member");
+        assertThat(restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(vietnamese), Map.class).getBody())
+                .containsEntry("authorName", "Một thành viên");
+
+        String username = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        jdbc.update("UPDATE app_user SET username = ? WHERE id = ?", username, owner.id());
+        assertThat(call(HttpMethod.GET, path, null, null).getBody()).containsEntry("authorName", username);
     }
 
     @Test
@@ -174,6 +194,26 @@ class WorkflowShareEndpointsIT extends AbstractWorkflowHttpIT {
         assertThat((Map<String, Object>) response.getBody().get("errors")).containsKey("expiresAt");
         assertThat(jdbc.queryForObject("SELECT visibility FROM workflow WHERE id = ?", String.class, workflowId))
                 .isEqualTo("private");
+    }
+
+    @Test
+    void anAbsentExpiryKeepsTheStoredOneAndANullExpiryRemovesItWithoutChangingTheKey() {
+        UserView owner = newUser("share-clear-expiry");
+        UUID workflowId = newWorkflow(owner.id(), false, new NewWorkflowStep("only", "echo", null)).id();
+        String token = loginAs(owner);
+        String path = "/api/v1/workflows/" + workflowId + "/visibility";
+        String expiry = "2099-01-01T00:00:00Z";
+        Map<String, Object> set = call(HttpMethod.PATCH, path, token,
+                Map.of("visibility", "unlisted", "expiresAt", expiry)).getBody();
+
+        Map<String, Object> kept = call(HttpMethod.PATCH, path, token, Map.of("visibility", "unlisted")).getBody();
+        Map<String, Object> noExpiry = new HashMap<>(Map.of("visibility", "unlisted"));
+        noExpiry.put("expiresAt", null);
+        Map<String, Object> cleared = call(HttpMethod.PATCH, path, token, noExpiry).getBody();
+
+        assertThat(kept).containsEntry("keyExpiresAt", expiry).containsEntry("shareKey", set.get("shareKey"));
+        assertThat(cleared.get("keyExpiresAt")).isNull();
+        assertThat(cleared).containsEntry("shareKey", set.get("shareKey"));
     }
 
     private String makeUnlisted(UUID workflowId, String ownerToken) {

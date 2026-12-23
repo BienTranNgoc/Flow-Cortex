@@ -19,6 +19,8 @@ for key in JWT_SECRET POSTGRES_PASSWORD RABBITMQ_DEFAULT_PASS \
 done
 sed -i "s|^FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1=.*|FLOWCORTEX_CONNECTORS_ENCRYPTION_KEYS_K1=$(openssl rand -base64 32)|" .env
 sed -i "s|^FLOWCORTEX_AUTH_TOTP_KEYS_K1=.*|FLOWCORTEX_AUTH_TOTP_KEYS_K1=$(openssl rand -base64 32)|" .env
+# No CI run asks a model for text: leave the 5 GB local model server out.
+sed -i "s|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=|; s|^OLLAMA_BASE_URL=.*|OLLAMA_BASE_URL=|" .env
 if grep -nE '^[A-Z0-9_]+=change-me' .env; then
   echo "::error::.env still holds a change-me placeholder"
   exit 1

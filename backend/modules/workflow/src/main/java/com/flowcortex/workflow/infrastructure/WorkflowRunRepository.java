@@ -125,6 +125,15 @@ public interface WorkflowRunRepository extends JpaRepository<WorkflowRun, UUID> 
 
     Optional<WorkflowRun> findByOwnerIdAndRequestKey(UUID ownerId, String requestKey);
 
+    /** The newest run of {@code workflowId} that a step, or any copy of the step it repeats, started. */
+    @Query(value = "SELECT child.id FROM run_step caller "
+            + "JOIN run_step copy ON copy.id = COALESCE(caller.origin_step_id, caller.id) "
+            + "OR copy.origin_step_id = COALESCE(caller.origin_step_id, caller.id) "
+            + "JOIN workflow_run child ON child.parent_step_id = copy.id "
+            + "WHERE caller.id = :stepId AND child.workflow_id = :workflowId "
+            + "ORDER BY child.started_at DESC, child.id DESC LIMIT 1", nativeQuery = true)
+    Optional<UUID> findLatestCalledBy(@Param("stepId") UUID stepId, @Param("workflowId") UUID workflowId);
+
     /**
      * Running runs with no step in flight: nothing will move them unless someone advances them
      * (a pending next step whose advance was lost, or all steps completed but the run not closed).

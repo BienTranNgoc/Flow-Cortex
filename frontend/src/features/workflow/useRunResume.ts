@@ -16,6 +16,11 @@ export interface Acknowledge {
   readonly acknowledgeCost?: boolean;
 }
 
+/** What the member confirmed for a new run: its cost, and sending an earlier run's messages again. */
+export interface AcknowledgeRun extends Acknowledge {
+  readonly acknowledgeRepeat?: boolean;
+}
+
 function body(options: Acknowledge | undefined) {
   return options?.acknowledgeCost === true ? { acknowledgeCost: true } : undefined;
 }
@@ -82,10 +87,15 @@ export function useExecuteStep(runId: string) {
 export function useRetryRun(runId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ fromStepOrder, acknowledgeCost }: { fromStepOrder?: number } & Acknowledge) => {
+    mutationFn: ({
+      fromStepOrder,
+      acknowledgeCost,
+      acknowledgeRepeat,
+    }: { fromStepOrder?: number } & AcknowledgeRun) => {
       const request = {
         ...(fromStepOrder === undefined ? {} : { fromStepOrder }),
         ...(acknowledgeCost === true ? { acknowledgeCost: true } : {}),
+        ...(acknowledgeRepeat === true ? { acknowledgeRepeat: true } : {}),
       };
       return unwrap(
         retryRun(runId, Object.keys(request).length === 0 ? undefined : request, authHeaders()),

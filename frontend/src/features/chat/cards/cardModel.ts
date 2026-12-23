@@ -40,8 +40,15 @@ export interface CardModel {
   expiresAt: string | null;
   uploads: CardImage[];
   input: string;
+  /** The answers of the workflow's input form as the run will read them; absent on a card without a form. */
+  answers?: CardAnswer[];
   product: ProductFields;
   runId: string | null;
+}
+
+export interface CardAnswer {
+  label: string;
+  value: string;
 }
 
 export const PRODUCT_FIELD_NAMES = ['productName', 'description', 'cta', 'price', 'promotion'] as const;
@@ -58,6 +65,15 @@ function readUploads(value: unknown): CardImage[] {
   return value.flatMap((item) =>
     isRecord(item) && typeof item.uploadId === 'string'
       ? [{ uploadId: item.uploadId, fileName: text(item.fileName) }]
+      : [],
+  );
+}
+
+function readAnswers(value: unknown): CardAnswer[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    isRecord(item) && typeof item.label === 'string'
+      ? [{ label: item.label, value: text(item.value) }]
       : [],
   );
 }
@@ -104,6 +120,7 @@ export function readCard(payload: ChatMessage['payload']): CardModel | null {
     expiresAt: typeof payload.expiresAt === 'string' && payload.expiresAt !== '' ? payload.expiresAt : null,
     uploads: readUploads(payload.uploads),
     input: text(payload.input),
+    answers: readAnswers(payload.answers),
     product: {
       productName: text(product.productName),
       description: text(product.description),

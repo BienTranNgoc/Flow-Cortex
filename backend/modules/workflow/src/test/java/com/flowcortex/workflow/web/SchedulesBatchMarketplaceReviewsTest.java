@@ -177,8 +177,11 @@ class SchedulesBatchMarketplaceReviewsTest {
         assertThat(controller.resume(jwt, batchId).getStatusCode()).isEqualTo(HttpStatus.OK);
         when(service.cancel(userId, batchId)).thenReturn(view);
         assertThat(controller.cancel(jwt, batchId).getStatusCode()).isEqualTo(HttpStatus.OK);
-        when(service.retry(userId, batchId)).thenReturn(view);
-        assertThat(controller.retry(jwt, batchId).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        when(service.retry(userId, batchId, false)).thenReturn(view);
+        assertThat(controller.retry(jwt, batchId, null).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        when(service.retry(userId, batchId, true)).thenReturn(view);
+        assertThat(controller.retry(jwt, batchId, new BatchRunRequests.RetryBatchRequest(true)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
     }
 
     @Test

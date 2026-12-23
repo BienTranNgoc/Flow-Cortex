@@ -17,13 +17,14 @@ record WorkflowVersionDiffResponse(
         @Schema(requiredMode = RequiredMode.REQUIRED) DiffSideResponse target,
         @Schema(requiredMode = RequiredMode.REQUIRED) boolean skeleton,
         @Schema(requiredMode = RequiredMode.REQUIRED) NameChangeResponse name,
-        @Schema(requiredMode = RequiredMode.REQUIRED) List<StepChangeResponse> steps) {
+        @Schema(requiredMode = RequiredMode.REQUIRED) List<StepChangeResponse> steps,
+        @Schema(requiredMode = RequiredMode.REQUIRED) boolean inputFormChanged) {
 
     static WorkflowVersionDiffResponse from(VersionDiffView view) {
         return new WorkflowVersionDiffResponse(DiffSideResponse.from(view.source()),
                 DiffSideResponse.from(view.target()), view.skeleton(),
                 new NameChangeResponse(view.name().changed(), view.name().before(), view.name().after()),
-                view.steps().stream().map(StepChangeResponse::from).toList());
+                view.steps().stream().map(StepChangeResponse::from).toList(), view.inputFormChanged());
     }
 
     record DiffSideResponse(

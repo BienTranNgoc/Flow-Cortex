@@ -95,7 +95,7 @@ class TableOutputTest {
 
         assertThat(sample.rows()).allSatisfy(row -> assertThat(row).allSatisfy(cell -> assertThat(cell).hasSize(300)));
         int characters = sample.rows().stream().flatMap(List::stream).mapToInt(String::length).sum();
-        assertThat(characters).isLessThanOrEqualTo(20_000);
+        assertThat(characters).isEqualTo(9_000);
         assertThat(sample.rows().size()).isLessThan(60);
         assertThat(sample.rowsLeftOut()).isEqualTo(60 - sample.rows().size());
     }

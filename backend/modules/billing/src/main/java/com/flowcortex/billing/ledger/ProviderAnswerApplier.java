@@ -9,6 +9,8 @@ import com.flowcortex.billing.payment.PaymentProviderEvent;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,16 +19,22 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The one way a provider's account of a payment reaches the payment, whether it arrived as a callback or was
  * asked for. It locks the payment, decides, and on a permitted move writes the status, the provider's facts
- * and one history entry and publishes the status change, all in the caller's transaction.
+ * and one history entry and publishes the status change, all in the caller's transaction. An answer no rule may
+ * settle alone also leaves a review for a person ({@link ReviewReason}).
  */
 @Component
 public class ProviderAnswerApplier {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ProviderAnswerApplier.class);
+
     private final PaymentTransactionRepository payments;
+    private final PaymentReviewRepository reviews;
     private final ApplicationEventPublisher events;
 
-    ProviderAnswerApplier(PaymentTransactionRepository payments, ApplicationEventPublisher events) {
+    ProviderAnswerApplier(PaymentTransactionRepository payments, PaymentReviewRepository reviews,
+            ApplicationEventPublisher events) {
         this.payments = payments;
+        this.reviews = reviews;
         this.events = events;
     }
 
@@ -58,7 +66,25 @@ public class ProviderAnswerApplier {
         if (decision instanceof Applied applied) {
             move(snapshot.orElseThrow().id(), applied, evidenceRef, now);
         }
-        return new AnswerApplication(snapshot, decision, read(event, snapshot));
+        MoneyReading reading = read(event, snapshot);
+        snapshot.ifPresent(payment -> keepForPerson(payment, decision, reading, event.orElseThrow(), evidenceRef,
+                now));
+        return new AnswerApplication(snapshot, decision, reading);
+    }
+
+    private void keepForPerson(TransactionSnapshot payment, Decision decision, MoneyReading reading,
+            PaymentProviderEvent stated, String evidenceRef, Instant now) {
+        boolean withdrawn = reading.codeMoney().filter(MoneyStatus.SUCCEEDED::equals).isPresent()
+                && reviews.orderWithdrawn(payment.id());
+        ReviewReason.of(decision, payment.status(), reading.codeMoney(), withdrawn).ifPresent(reason -> {
+            if (ReviewReason.unpaid(payment.status())) {
+                reviews.holdOrder(payment.id(), now);
+            }
+            if (reviews.insert(payment.id(), reason, stated, evidenceRef, now)) {
+                LOG.error("Payment needs a person: event=billing.payment.review reason={} transaction={}"
+                        + " evidence={}", reason.wire(), payment.id(), evidenceRef);
+            }
+        });
     }
 
     private void move(UUID paymentId, Applied applied, String evidenceRef, Instant now) {

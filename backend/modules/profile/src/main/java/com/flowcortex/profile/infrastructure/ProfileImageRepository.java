@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -67,6 +68,16 @@ public class ProfileImageRepository {
         return jdbc.query("SELECT " + COLUMNS + " FROM profile_image WHERE user_id = :userId AND slot = :slot "
                 + "AND role = 'current'", new MapSqlParameterSource("userId", userId).addValue("slot", slot.wire()),
                 MAPPER).stream().findFirst();
+    }
+
+    /** The ids among {@code userIds} whose slot has a current image. */
+    public Set<UUID> findOwnersWithCurrent(Collection<UUID> userIds, Slot slot) {
+        if (userIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(jdbc.queryForList("SELECT user_id FROM profile_image WHERE user_id IN (:userIds) "
+                + "AND slot = :slot AND role = 'current'",
+                new MapSqlParameterSource("userIds", userIds).addValue("slot", slot.wire()), UUID.class));
     }
 
     /** The newest {@code limit} originals of the slot, newest first. */

@@ -90,7 +90,7 @@ export function SchedulePanel({ workflow, adVideo }: Readonly<SchedulePanelProps
 
   function turnOnAcknowledgement() {
     if (!saved || acknowledge.isPending) return;
-    acknowledge.mutate(buildPayload({ ...formFromSchedule(saved), acknowledgeCost: true }), {
+    acknowledge.mutate(buildPayload({ ...formFromSchedule(saved), acknowledgeCost: true }, saved.values), {
       onSuccess: () => setShown(null),
       onError: (error) => report(scheduleProblem(error, 'save', t)),
     });
@@ -158,6 +158,7 @@ export function SchedulePanel({ workflow, adVideo }: Readonly<SchedulePanelProps
             key={saved?.updatedAt ?? 'none'}
             workflowId={workflowId}
             schedule={saved}
+            fields={workflow.inputFields}
             {...reports}
           />
         )}

@@ -12,7 +12,7 @@
     theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   // Same fallback as systemDefault in src/app/useTheme.ts.
-  if (!theme) theme = 'dark';
+  if (!theme) theme = 'light';
   document.documentElement.setAttribute('data-theme', theme);
   var meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.setAttribute('content', theme);

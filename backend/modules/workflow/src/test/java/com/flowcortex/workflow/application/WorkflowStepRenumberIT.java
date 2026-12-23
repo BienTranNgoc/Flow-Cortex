@@ -61,6 +61,11 @@ class WorkflowStepRenumberIT {
     static class Beans {
 
         @Bean
+        WorkflowTrash workflowTrash() {
+            return mock(WorkflowTrash.class);
+        }
+
+        @Bean
         com.flowcortex.llm.api.ModelCatalog modelCatalog() {
             return CatalogFixtures.UNPRIMED;
         }

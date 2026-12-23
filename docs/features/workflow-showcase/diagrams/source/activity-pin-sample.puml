@@ -1,0 +1,25 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Arial
+|Chủ sở hữu|
+start
+:Mở lần chạy và nhấn Dùng làm kết quả mẫu;
+|Hệ thống|
+if (Lần chạy đã hoàn thành,\nlà của chủ sở hữu và của quy trình này?) then (Có)
+  if (Bước cuối có kết quả,\nkhông phải tệp tải lên\nvà không lặp lại đầu vào?) then (Có)
+    repeat
+      :Trả bản xem trước kèm mã băm;
+      |Chủ sở hữu|
+      :Xem đúng nội dung người khác sẽ thấy rồi xác nhận;
+      |Hệ thống|
+    repeat while (Kết quả còn khớp mã băm?) is (Không: 409) not (Có)
+    :Ghim lần chạy và lưu mã băm;
+    :Hiện kết quả khi nội dung còn khớp mã băm;
+  else (Không)
+    :Từ chối 422;
+  endif
+else (Không)
+  :Từ chối 404 hoặc 409;
+endif
+stop
+@enduml

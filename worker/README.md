@@ -5,12 +5,14 @@ One Python codebase serves two isolated runtimes:
 - the media worker consumes the queue `MEDIA_QUEUE` names — `media.jobs` (the default),
   `media.render.jobs` (`render_video`, `compose_dub`, `still`, `flip`, `grade_match`,
   `concat_video`, `caption_burn`; compose service `render-worker`), `media.audio.jobs`
-  (`separate_audio`, compose service `audio-worker`), `media.fetch.jobs` (`fetch_video`, compose
+  (`separate_audio`, `transcribe`, `compose_sales_dub`, compose service `audio-worker`),
+  `media.fetch.jobs` (`fetch_video`, compose
   service `fetch-worker`) or `media.overlay.jobs` (`clean_overlay`, `derive`, `reframe`, compose
   service `overlay-worker`) — reads assets, runs FFmpeg/FFprobe
   capabilities and publishes through exchange `media`. It runs the capabilities
   `WORKER_CAPABILITIES` lists, comma-separated (empty = every capability except the opt-in
-  `preview_video` and `clean_overlay`, which need a dedicated image and run only when named). An
+  `preview_video`, `clean_overlay`, `transcribe` and `compose_sales_dub`, which need a dedicated
+  image and run only when named). An
   unknown queue or capability name, or a listed handler that fails to import, exits non-zero
   before it connects; a job for a capability the worker does not run is a permanent
   `contract_violation`;
@@ -23,13 +25,14 @@ Message shapes live in `../contracts/*.schema.json`.
 
 **Audio lane** — `audio-worker` builds the `audio-runtime` Dockerfile target (the default `docker
 build` target; `media-runtime` and `provider-runtime` are unchanged) on `media.audio.jobs` and
-runs `separate_audio`. The image bakes torch (CPU), demucs `htdemucs`, the speaker and VAD models
-and the beat model, each verified against a pinned sha256, so the engines need no network at run
-time. Engines (`engines/separate.py`, `speakers.py`, `beats.py`) run as child processes of the
-handler, so an out-of-memory kill or crash fails one job, not the worker. Licence texts for the
+runs `separate_audio`, `transcribe` (Chinese speech as timed segments) and `compose_sales_dub` (the
+dubbed video with subtitles). The image bakes torch (CPU), demucs `htdemucs`, the speaker and VAD
+models, the beat model and faster-whisper `small`, each verified against a pinned sha256, so the
+engines need no network at run time. Engines (`engines/separate.py`, `speakers.py`, `beats.py`) and
+the speech recogniser (`speech.py`) run as child processes of the handler, so an out-of-memory kill or crash fails one job, not the worker. Licence texts for the
 bundled models and libraries are under `/app/licenses` (`worker/docker/AUDIO-LICENSES.md`,
-`speakers-NOTICE.txt`). Pool size: `MEDIA_AUDIO_WORKERS`; longest run:
-`FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`.
+`speakers-NOTICE.txt`). Pool size: `MEDIA_AUDIO_WORKERS`; longest runs:
+`FLOWCORTEX_MEDIA_MAX_RUNTIME_SEPARATE_AUDIO`, `_TRANSCRIBE` and `_COMPOSE_SALES_DUB`.
 
 **Render lane** — `render-worker` runs the `media-runtime` image on `media.render.jobs` and accepts
 `render_video`, `compose_dub`, `still`, `flip`, `grade_match`, `concat_video` and `caption_burn`:

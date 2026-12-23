@@ -69,7 +69,7 @@ class AdminWorkflowsController {
             @Valid @RequestBody SetVisibilityRequest request, HttpServletRequest http) {
         UUID adminId = currentUserResolver.require(jwt);
         return ResponseEntity.ok(ShareSettingsResponse.from(sharingService.setVisibility(Caller.admin(adminId), id,
-                request.target(), request.expiresAt(), WorkflowSharingController.originOf(http))));
+                request.target(), request.expiry(), WorkflowSharingController.originOf(http))));
     }
 
     @ApiResponse(responseCode = "400", content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

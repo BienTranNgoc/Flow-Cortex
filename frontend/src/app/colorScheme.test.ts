@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 const srcDir = '../';
+const sharedTokensPath = '../../../packages/ui-kit/src/styles/tokens.css';
 const stylesheets = readdirSync(new URL(srcDir, import.meta.url), {
   recursive: true,
   encoding: 'utf8',
@@ -10,7 +11,7 @@ const stylesheets = readdirSync(new URL(srcDir, import.meta.url), {
 
 function rule(css: string, selector: string): string {
   const match = new RegExp(
-    `(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`,
+    `(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`,
   ).exec(css);
   return match?.[1] ?? '';
 }
@@ -18,12 +19,15 @@ function rule(css: string, selector: string): string {
 const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
 
 describe('colour scheme', () => {
-  it('advertises light + dark to the browser and the design tokens default to light', () => {
+  it('advertises light + dark to the browser and the shared tokens default to light', () => {
     expect(read('../../index.html')).toMatch(
       /<meta name="color-scheme" content="light dark" \/>/,
     );
-    expect(rule(read('../styles/tokens.css'), ':root')).toMatch(/color-scheme:\s*light;/);
-    expect(read('../styles/tokens.css')).toMatch(/\[data-theme=['"]dark['"]\]/);
+    const localTokens = read('../styles/tokens.css');
+    const sharedTokens = read(sharedTokensPath);
+    expect(localTokens).toMatch(/@import\s+['"]@flow-cortex\/ui-kit\/styles\/tokens\.css['"];/);
+    expect(rule(sharedTokens, ':root')).toMatch(/color-scheme:\s*light;/);
+    expect(sharedTokens).toMatch(/\[data-theme=['"]dark['"]\]/);
   });
 
   it('applies the stored theme before the app bundle loads, with the key the app writes', () => {
@@ -37,11 +41,12 @@ describe('colour scheme', () => {
     expect(read('../../public/theme-init.js')).toContain(`localStorage.getItem('${storageKey}')`);
   });
 
-  it('uses dedicated palette overrides for the dark theme instead of inline hex values', () => {
-    const tokens = read('../styles/tokens.css');
-    // Dark theme is an opt-in, additive override block — it must not change `:root`.
-    expect(tokens).not.toMatch(/:root\s*\{[^}]*color-scheme:\s*dark/);
-    expect(tokens).toMatch(/:root\[data-theme=['"]dark['"]\][\s\S]*color-scheme:\s*dark;/);
+  it('uses dedicated palette overrides for the dark theme and keeps --auth-* fixed light', () => {
+    const localTokens = read('../styles/tokens.css');
+    const sharedTokens = read(sharedTokensPath);
+    expect(sharedTokens).not.toMatch(/:root\s*\{[^}]*color-scheme:\s*dark/);
+    expect(sharedTokens).toMatch(/:root\[data-theme=['"]dark['"]\][\s\S]*color-scheme:\s*dark;/);
+    expect(localTokens.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\[data-theme=['"]dark['"]\]/);
   });
 
   it('paints the page and button text from tokens', () => {
@@ -59,8 +64,9 @@ describe('colour scheme', () => {
     );
   });
 
-  it('never lets the auth card drop below 90% of --auth-card', () => {
+  it('keeps an opaque --auth-card fallback and never lets the auth card drop below 90%', () => {
     const css = read('../features/auth/AuthShell.css');
+    expect(rule(css, '.auth-card')).toMatch(/background-color:\s*var\(--auth-card\);/);
     const cardRules = Array.from(css.matchAll(/(?:^|\n)\.auth-card\s*\{([^}]*)\}/g), (m) => m[1]);
     const stops = cardRules.flatMap((body) =>
       Array.from(body!.matchAll(/var\(--auth-card\)\s+(\d+)%/g), (m) => Number(m[1])),
