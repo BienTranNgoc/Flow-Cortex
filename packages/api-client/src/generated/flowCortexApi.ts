@@ -340,7 +340,8 @@ export interface WorkflowResponse {
   createdAt?: string;
   updatedAt?: string;
   steps?: WorkflowStepResponse[];
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
   available: boolean;
   status?: WorkflowResponseStatus;
   /** @nullable */
@@ -1948,10 +1949,16 @@ export interface RunStepResponse {
   editDiffPct?: number;
   /** The token an edit must send back */
   editRevision: number;
-  /** What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off */
-  chargedCredits?: number;
-  /** The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced */
-  estimatedCredits?: number;
+  /**
+   * What the step has cost so far, debits minus refunds over all its attempts (an iterate step's items included); null while credits are switched off
+   * @nullable
+   */
+  chargedCredits?: number | null;
+  /**
+   * The step priced from the config the run stored for it, at the current prices; null while credits are switched off or when the step cannot be priced
+   * @nullable
+   */
+  estimatedCredits?: number | null;
   /** Where the clip provider says this step waits; present only while the step is running and the provider reported it */
   vendorWait?: RunStepVendorWaitResponse;
 }
@@ -1965,7 +1972,8 @@ export interface RunResponse {
   startedAt?: string;
   finishedAt?: string;
   steps?: RunStepResponse[];
-  chargedCredits?: number;
+  /** @nullable */
+  chargedCredits?: number | null;
   feedback?: RunFeedbackResponse;
   insight?: RunInsightResponse;
   insightPending: boolean;
@@ -5459,7 +5467,8 @@ export interface WorkflowExampleResponse {
   sampleInput?: string;
   stepTypes: string[];
   stepCount: number;
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
 }
 
 export interface PageViewUserResponse {
@@ -8382,7 +8391,8 @@ export interface McPreset {
 export interface TemplateSpec {
   id?: string;
   version?: number;
-  estimatedCredits?: number;
+  /** @nullable */
+  estimatedCredits?: number | null;
   maxProductImages?: number;
   requiredRoles?: string[];
   optionalRoles?: string[];

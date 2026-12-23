@@ -359,6 +359,33 @@ class CvCheckControllerTest {
         verify(service).translateReport(original, "en");
     }
 
+    @Test
+    void recordsCompletedAndFailedRunsWhenRecorderIsPresentAndSurvivesRecorderFailure() {
+        var recorder = mock(com.flowcortex.cvcheck.api.CvCheckRunRecorder.class);
+        var wiredController = new CvCheckController(service, jobs, metering, recorder);
+        ObjectNode okReport = report();
+        when(metering.charge(member, Capability.CHECK)).thenReturn(charge);
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Report(okReport));
+
+        assertThat(wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))
+                .isEqualTo(okReport);
+        verify(recorder).recordCompleted(
+                eq(charge.chargeId()), eq(member), eq("CV Checker"), eq("CV Checker"),
+                eq(okReport.toString()), any(), any());
+
+        doThrow(new RuntimeException("db hiccup"))
+                .when(recorder).recordCompleted(any(), any(), any(), any(), any(), any(), any());
+        assertThat(wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))
+                .isEqualTo(okReport);
+
+        when(service.check(any(), any(), anyInt(), any())).thenReturn(new Outcome.Refused(Refusal.UNAVAILABLE));
+        assertThatThrownBy(() -> wiredController.check(jwt, new CvCheckController.CheckRequest(CV, null, "vi")))
+                .satisfies(e -> assertThat(status(e).getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+        verify(recorder).recordFailed(
+                eq(charge.chargeId()), eq(member), eq("CV Checker"), eq("CV Checker"),
+                eq("unavailable"), any(), any(), any());
+    }
+
     private static byte[] densePdf() throws IOException {
         try (PDDocument document = new PDDocument()) {
             int line = 0;

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * How the chat walks its model chain: {@code attempts} per model with {@code retryWaits} between them.
- * {@code defaultModel} is the model asked while no chain is set.
+ * {@code defaultModel} is the model, or the comma-separated models in order, asked while no chain is set.
  */
 @ConfigurationProperties("flowcortex.llm.chat")
 public record ChatChainProperties(String defaultModel, int attempts, List<Duration> retryWaits) {

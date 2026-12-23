@@ -177,6 +177,30 @@ class OpenApiSnapshotTest extends AbstractPostgresBootTest {
                 .isEqualTo("#/components/schemas/PageViewBatchRowResponse");
     }
 
+    @Test
+    void nullableCreditFieldsPublishOpenApiThreeOneNullTypes() throws IOException {
+        JsonNode schemas = liveDocument().at("/components/schemas");
+        String[][] nullableCreditFields = {
+                {"RunStepResponse", "chargedCredits"},
+                {"RunStepResponse", "estimatedCredits"},
+                {"RunResponse", "chargedCredits"},
+                {"WorkflowResponse", "estimatedCredits"},
+                {"WorkflowExampleResponse", "estimatedCredits"},
+                {"TemplateSpec", "estimatedCredits"}};
+
+        for (String[] field : nullableCreditFields) {
+            JsonNode type = schemas.at("/" + field[0] + "/properties/" + field[1] + "/type");
+            assertThat(type.isArray())
+                    .as("%s.%s type must be [integer, null], was %s", field[0], field[1], type)
+                    .isTrue();
+            List<String> values = new ArrayList<>();
+            type.forEach(node -> values.add(node.asText()));
+            assertThat(values)
+                    .as("%s.%s type", field[0], field[1])
+                    .containsExactly("integer", "null");
+        }
+    }
+
     private JsonNode liveDocument() throws IOException {
         ResponseEntity<String> response = restTemplate.getForEntity("/v3/api-docs.yaml", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
