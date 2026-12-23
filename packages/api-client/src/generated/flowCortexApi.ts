@@ -3080,6 +3080,90 @@ export interface RefundRequestView {
   rejectionReason: string | null;
 }
 
+export interface OpenTopupRequest {
+  /** @minLength 1 */
+  packageId: string;
+  /** @nullable */
+  replaceOrderId?: string | null;
+}
+
+export interface Mismatch {
+  receivedVnd: number;
+  expectedVnd: number;
+}
+
+export interface TopupOrderResponse {
+  id: string;
+  packageId: string;
+  description: string;
+  amount: number;
+  credits: number;
+  status: string;
+  serverTime: string;
+  expiresAt: string;
+  /** @nullable */
+  paidAt?: string | null;
+  late: boolean;
+  transferCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  qrDataUrl: string;
+  hasNotice: boolean;
+  /** @nullable */
+  mismatch?: Mismatch;
+}
+
+export type SimulateNoticeRequestKind =
+  (typeof SimulateNoticeRequestKind)[keyof typeof SimulateNoticeRequestKind];
+
+export const SimulateNoticeRequestKind = {
+  exact: 'exact',
+  short: 'short',
+  over: 'over',
+  wrong_content: 'wrong_content',
+  resend_last: 'resend_last',
+} as const;
+
+export interface SimulateNoticeRequest {
+  kind: SimulateNoticeRequestKind;
+}
+
+export type SimulatedNoticeResponseOutcome =
+  (typeof SimulatedNoticeResponseOutcome)[keyof typeof SimulatedNoticeResponseOutcome];
+
+export const SimulatedNoticeResponseOutcome = {
+  paid: 'paid',
+  amount_mismatch: 'amount_mismatch',
+  not_matched: 'not_matched',
+  already_processed: 'already_processed',
+  already_paid: 'already_paid',
+  pending: 'pending',
+} as const;
+
+export interface SimulatedNoticeResponse {
+  id: string;
+  packageId: string;
+  description: string;
+  amount: number;
+  credits: number;
+  status: string;
+  serverTime: string;
+  expiresAt: string;
+  /** @nullable */
+  paidAt?: string | null;
+  late: boolean;
+  transferCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  qrDataUrl: string;
+  hasNotice: boolean;
+  /** @nullable */
+  mismatch?: Mismatch;
+  outcome: SimulatedNoticeResponseOutcome;
+}
+
 export type BillingProfileRequestType =
   (typeof BillingProfileRequestType)[keyof typeof BillingProfileRequestType];
 
@@ -5527,6 +5611,7 @@ export interface FeaturesResponse {
   chat: boolean;
   drive: boolean;
   schedules: boolean;
+  simulatedTopups: boolean;
 }
 
 export interface EntityKindCounts {
@@ -5716,6 +5801,12 @@ export interface PageViewDriveItemResponse {
   page: number;
   size: number;
   total: number;
+}
+
+export interface TopupCreditResponse {
+  credited?: boolean;
+  amount?: number;
+  balance?: number;
 }
 
 export interface BalanceResponse {
@@ -5965,6 +6056,12 @@ export interface TransactionRow {
   openedAt: string;
   /** @nullable */
   succeededAt: string | null;
+  /** @nullable */
+  credits: number | null;
+  simulated: boolean;
+  /** @nullable */
+  expiresAt: string | null;
+  late: boolean;
 }
 
 export interface TransactionListResponse {
@@ -6042,6 +6139,12 @@ export interface TransactionDetailResponse {
   /** @nullable */
   outcomeCode: string | null;
   timeline: TransactionTimelineEvent[];
+  /** @nullable */
+  credits: number | null;
+  simulated: boolean;
+  /** @nullable */
+  expiresAt: string | null;
+  late: boolean;
 }
 
 export interface LatestRefundRequestResponse {
@@ -6076,6 +6179,7 @@ export const RightViewVerdict = {
 export type RightViewRefusal = (typeof RightViewRefusal)[keyof typeof RightViewRefusal] | null;
 
 export const RightViewRefusal = {
+  simulated_payment: 'simulated_payment',
   already_refunded: 'already_refunded',
   not_settled: 'not_settled',
   previously_rejected: 'previously_rejected',
@@ -6216,6 +6320,7 @@ export type ChangeOfMindRightViewRefusal =
   (typeof ChangeOfMindRightViewRefusal)[keyof typeof ChangeOfMindRightViewRefusal] | null;
 
 export const ChangeOfMindRightViewRefusal = {
+  simulated_payment: 'simulated_payment',
   already_refunded: 'already_refunded',
   not_settled: 'not_settled',
   previously_rejected: 'previously_rejected',
@@ -18463,6 +18568,170 @@ export const cancelRefundRequest = async (
   });
 };
 
+export type openTopupOrderResponse200 = {
+  data: TopupOrderResponse;
+  status: 200;
+};
+
+export type openTopupOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type openTopupOrderResponse403 = {
+  data: ProblemDetail;
+  status: 403;
+};
+
+export type openTopupOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type openTopupOrderResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type openTopupOrderResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type openTopupOrderResponseSuccess = openTopupOrderResponse200 & {
+  headers: Headers;
+};
+export type openTopupOrderResponseError = (
+  | openTopupOrderResponse401
+  | openTopupOrderResponse403
+  | openTopupOrderResponse404
+  | openTopupOrderResponse409
+  | openTopupOrderResponse503
+) & {
+  headers: Headers;
+};
+
+export type openTopupOrderResponse = openTopupOrderResponseSuccess | openTopupOrderResponseError;
+
+export const getOpenTopupOrderUrl = () => {
+  return `/api/v1/billing/topups`;
+};
+
+/**
+ * Returns the open order of the same package when there is one. An open order of another package is replaced only when replaceOrderId names it.
+ * @summary Open a top-up order for a package on sale
+ */
+export const openTopupOrder = async (
+  openTopupRequest: OpenTopupRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<openTopupOrderResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<openTopupOrderResponse>(getOpenTopupOrderUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openTopupRequest),
+  });
+};
+
+export type simulateTopupNoticeResponse200 = {
+  data: SimulatedNoticeResponse;
+  status: 200;
+};
+
+export type simulateTopupNoticeResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type simulateTopupNoticeResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type simulateTopupNoticeResponse409 = {
+  data: ProblemDetail;
+  status: 409;
+};
+
+export type simulateTopupNoticeResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type simulateTopupNoticeResponseSuccess = simulateTopupNoticeResponse200 & {
+  headers: Headers;
+};
+export type simulateTopupNoticeResponseError = (
+  | simulateTopupNoticeResponse401
+  | simulateTopupNoticeResponse404
+  | simulateTopupNoticeResponse409
+  | simulateTopupNoticeResponse503
+) & {
+  headers: Headers;
+};
+
+export type simulateTopupNoticeResponse =
+  simulateTopupNoticeResponseSuccess | simulateTopupNoticeResponseError;
+
+export const getSimulateTopupNoticeUrl = (orderId: string) => {
+  return `/api/v1/billing/topups/${orderId}/simulated-notices`;
+};
+
+/**
+ * The notice takes the path of a real callback; outcome says what it came to.
+ * @summary Send a simulated bank notice for the member's order
+ */
+export const simulateTopupNotice = async (
+  orderId: string,
+  simulateNoticeRequest: SimulateNoticeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<simulateTopupNoticeResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<simulateTopupNoticeResponse>(getSimulateTopupNoticeUrl(orderId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(simulateNoticeRequest),
+  });
+};
+
 export type listBillingProfilesResponse200 = {
   data: BillingProfileResponse[];
   status: 200;
@@ -27369,6 +27638,30 @@ export const getDriveMemoryText = async (
   });
 };
 
+export type getTopupCreditResponse200 = {
+  data: TopupCreditResponse;
+  status: 200;
+};
+
+export type getTopupCreditResponseSuccess = getTopupCreditResponse200 & {
+  headers: Headers;
+};
+export type getTopupCreditResponse = getTopupCreditResponseSuccess;
+
+export const getGetTopupCreditUrl = (paymentId: string) => {
+  return `/api/v1/credits/topups/${paymentId}`;
+};
+
+export const getTopupCredit = async (
+  paymentId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getTopupCreditResponse> => {
+  return customFetch<getTopupCreditResponse>(getGetTopupCreditUrl(paymentId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
 export type balanceResponse200 = {
   data: BalanceResponse;
   status: 200;
@@ -28480,6 +28773,54 @@ export const getBillingTransactionByOrder = async (
       method: 'GET',
     },
   );
+};
+
+export type getTopupOrderResponse200 = {
+  data: TopupOrderResponse;
+  status: 200;
+};
+
+export type getTopupOrderResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getTopupOrderResponse404 = {
+  data: ProblemDetail;
+  status: 404;
+};
+
+export type getTopupOrderResponse503 = {
+  data: ProblemDetail;
+  status: 503;
+};
+
+export type getTopupOrderResponseSuccess = getTopupOrderResponse200 & {
+  headers: Headers;
+};
+export type getTopupOrderResponseError = (
+  getTopupOrderResponse401 | getTopupOrderResponse404 | getTopupOrderResponse503
+) & {
+  headers: Headers;
+};
+
+export type getTopupOrderResponse = getTopupOrderResponseSuccess | getTopupOrderResponseError;
+
+export const getGetTopupOrderUrl = (orderId: string) => {
+  return `/api/v1/billing/topups/${orderId}`;
+};
+
+/**
+ * @summary Read one of the member's top-up orders
+ */
+export const getTopupOrder = async (
+  orderId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getTopupOrderResponse> => {
+  return customFetch<getTopupOrderResponse>(getGetTopupOrderUrl(orderId), {
+    ...options,
+    method: 'GET',
+  });
 };
 
 export type listTopupPackagesResponse200 = {

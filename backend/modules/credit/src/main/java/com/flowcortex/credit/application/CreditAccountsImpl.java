@@ -239,6 +239,12 @@ class CreditAccountsImpl implements CreditAccounts {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<Long> toppedUp(UUID userId, UUID paymentId) {
+        return ledger.findTopupAmount(userId, paymentId);
+    }
+
+    @Override
     @Transactional
     public boolean debitForStep(UUID userId, UUID runId, UUID runStepId, short attempt, String stepType) {
         if (!enabled) {

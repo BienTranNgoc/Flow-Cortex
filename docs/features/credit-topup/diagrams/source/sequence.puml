@@ -1,0 +1,44 @@
+@startuml
+skinparam defaultFontName Arial
+actor "Thành viên" as Member
+participant "Giao diện" as UI
+participant "TopupOrdersController\nvà SimulatedBank" as Api
+participant "NoticeIntake" as Intake
+database "payment_webhook_event\n(hộp thư đến)" as Inbox
+participant "LedgerApplier và\nProviderAnswerApplier" as Ledger
+database "payment_transaction" as Payment
+participant "TopupCreditListener\n(module credit)" as Listener
+database "credit_ledger,\ncredit_wallet" as Wallet
+participant "CreditsController" as Credits
+
+Member -> UI : chọn một thông báo mô phỏng và gửi
+UI -> Api : POST /api/v1/billing/topups/{id}/simulated-notices
+Api -> Payment : đọc đơn của chính người gọi
+Api -> Intake : bytes của thông báo (dạng SePay webhook)
+Intake -> Payment : tìm theo transfer_code
+alt không khớp đúng một đơn
+  Intake -> Inbox : dòng rejected no_matching_order
+  Intake --> Api : not_matched
+else khớp một đơn
+  Intake -> Inbox : dòng accepted (một lần cho mỗi mã giao dịch)
+  Intake -> Ledger : applyPending()
+  Ledger -> Inbox : nhận dòng chưa quyết định
+  Ledger -> Payment : kiểm tra số tiền và trạng thái
+  alt chuyển sang succeeded
+    Ledger -> Payment : cập nhật trạng thái, ghi PaymentStatusChangedEvent
+  else từ chối hoặc bỏ qua
+    Ledger -> Inbox : refused hoặc skipped kèm lý do
+  end
+  Intake -> Inbox : đọc quyết định
+  Intake --> Api : outcome
+end
+Api --> UI : đơn sau thông báo và outcome
+...sau khi giao dịch thanh toán commit (bất đồng bộ, có thử lại)...
+Ledger ->> Listener : PaymentStatusChangedEvent(topup, succeeded, credits)
+Listener -> Wallet : ghi một dòng topup và cộng ví trong một câu lệnh\nON CONFLICT DO NOTHING
+loop sau khi succeeded, tới khi credited = true
+  UI -> Credits : GET /api/v1/credits/topups/{paymentId}
+  Credits -> Wallet : đọc dòng topup và số dư
+  Credits --> UI : credited, amount, balance
+end
+@enduml

@@ -83,7 +83,7 @@ class LedgerApplierAndTelemetryTest {
 
         when(payments.applyMove(eq(TX), eq(MoneyStatus.PENDING), eq(MoneyStatus.SUCCEEDED), any(), eq(NOW)))
                 .thenReturn(1);
-        when(payments.eventFacts(TX)).thenReturn(new EventFacts(USER, "topup", "small", 50_000L));
+        when(payments.eventFacts(TX)).thenReturn(new EventFacts(USER, "topup", "small", 50_000L, null));
         AnswerApplication applied = applier.apply("momo", Optional.of(success), "ev-3", NOW);
         assertThat(applied.decision()).isInstanceOf(Applied.class);
         assertThat(applied.reading().derived()).contains(MoneyStatus.SUCCEEDED);

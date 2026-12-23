@@ -11,7 +11,8 @@ public class PaymentOperationRefusedException extends RuntimeException {
         INSTRUMENT_NOT_OFFERED("instrument_not_offered"),
         INVALID_REFERENCE("invalid_reference"),
         INVALID_DESCRIPTION("invalid_description"),
-        SIGNING_FAILED("signing_failed");
+        SIGNING_FAILED("signing_failed"),
+        NOT_SUPPORTED("not_supported");
 
         private final String value;
 

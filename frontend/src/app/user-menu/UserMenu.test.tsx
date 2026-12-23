@@ -172,6 +172,7 @@ describe('UserMenu', () => {
       supportAssistant: false,
       onboarding: true,
       schedules: false,
+      simulatedTopups: false,
     };
 
     async function openMenu(entry: string | null) {
